@@ -1,0 +1,10 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1/apps/ui
+
+
+ Test Files  10 passed (10)
+      Tests  96 passed (96)
+   Start at  01:31:08
+   Duration  37.09s (transform 22.33s, setup 1.53s, import 34.00s, tests 52.33s, environment 3.95s)
+
+exit 0

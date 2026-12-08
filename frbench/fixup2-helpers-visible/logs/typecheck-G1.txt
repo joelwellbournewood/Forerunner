@@ -1,0 +1,16 @@
+
+> forerunner@1.0.4 typecheck /home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1
+> tsc -p tsconfig.node.json --noEmit && pnpm -r --filter "./apps/*" --if-present typecheck
+
+Scope: 4 of 21 workspace projects
+apps/approvals-web typecheck$ tsc -p tsconfig.json --noEmit
+apps/desktop typecheck$ echo 'no TypeScript in the desktop shell; see @forerunner/ui'
+apps/mobile typecheck$ echo 'no TypeScript in the mobile shell; see @forerunner/ui'
+apps/ui typecheck$ tsc -p tsconfig.json --noEmit
+apps/desktop typecheck: no TypeScript in the desktop shell; see @forerunner/ui
+apps/desktop typecheck: Done
+apps/mobile typecheck: no TypeScript in the mobile shell; see @forerunner/ui
+apps/mobile typecheck: Done
+apps/approvals-web typecheck: Done
+apps/ui typecheck: Done
+exit 0

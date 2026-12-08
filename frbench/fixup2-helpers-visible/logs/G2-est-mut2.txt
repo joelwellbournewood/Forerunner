@@ -1,0 +1,84 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.169Z INFO  [compose] install identity {"humanId":"01a24fbb-3a80-7736-affe-3b60a6efec40","source":"created"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.171Z INFO  [compose] install identity recorded in the settings folder {"humanId":"01a24fbb-3a80-7736-affe-3b60a6efec40"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.218Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.269Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frt-tppdfi/fr-helpers-composed-K5qBpm/state.sqlite","vault":"memory","provider":"anthropic","registry":"/home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1/evals/registry","human":"J","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.297Z INFO  [compose] install identity {"humanId":"01a24fbb-3a80-775a-85f3-39ecec28397e","source":"created"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.297Z INFO  [compose] install identity recorded in the settings folder {"humanId":"01a24fbb-3a80-775a-85f3-39ecec28397e"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.329Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.346Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frt-tppdfi/fr-helpers-composed-kf2fFp/state.sqlite","vault":"memory","provider":"anthropic","registry":"/home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1/evals/registry","human":"J","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.373Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-7759-94d4-a56dd15eb1c3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.479Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-773a-aaed-53da662ea142","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7737-8631-5cf2f2cebe09","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.488Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-777e-b8fc-25b42060c54f","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.493Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdfi/fr-helpers-composed-K5qBpm/data/projects/01a24fbb-3a80-7759-94d4-a56dd15eb1c3/workspace","network":"none","egressProxyPort":34071}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.748Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-773a-aaed-53da662ea142","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7737-8631-5cf2f2cebe09","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.752Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-773a-aaed-53da662ea142","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7737-8631-5cf2f2cebe09","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.765Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-777d-b54d-7041ea1c9e4b","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.860Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-775e-9d4c-e42cd3074753","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-775b-9c67-d59497097126","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.863Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-77a8-8781-5ca3b2c15877","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.865Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdfi/fr-helpers-composed-kf2fFp/data/projects/01a24fbb-3a80-777d-b54d-7041ea1c9e4b/workspace","network":"none","egressProxyPort":35921}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+2026-12-08T01:28:36.992Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-775e-9d4c-e42cd3074753","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-775b-9c67-d59497097126","runner":"pc"}
+
+ ❯ |unit| packages/runtime/test/helpers-room.test.ts (5 tests | 1 failed | 4 skipped) 892ms
+     × the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows 891ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows
+AssertionError: expected 246180 to be greater than 246180
+ ❯ packages/runtime/test/helpers-room.test.ts:274:24
+    272|     expect(a.helperCost).toBeGreaterThan(0);
+    273|     expect(b.helperCost).toBe(0);
+    274|     expect(a.estimate).toBeGreaterThan(b.estimate);
+       |                        ^
+    275|   }, 120_000);
+    276|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
+   Start at  01:28:30
+   Duration  6.22s (transform 3.75s, setup 18ms, import 5.18s, tests 892ms, environment 0ms)
+
+exit 1

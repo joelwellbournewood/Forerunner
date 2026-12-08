@@ -1,0 +1,117 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:37.931Z INFO  [compose] install identity {"humanId":"01a24fbb-3a80-7330-84ab-c259ca8ad502","source":"created"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:37.933Z INFO  [compose] install identity recorded in the settings folder {"humanId":"01a24fbb-3a80-7330-84ab-c259ca8ad502"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:37.976Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.018Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frt-tppd0l/fr-helpers-composed-8o6KPb/state.sqlite","vault":"memory","provider":"anthropic","registry":"/home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1/evals/registry","human":"J","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.048Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.066Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.073Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.079Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.083Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.088Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.093Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.098Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.103Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.108Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.113Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.117Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.121Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.125Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.130Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.141Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.145Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.148Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.152Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.155Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.159Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.162Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+2026-12-08T01:19:38.166Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7334-954e-3b4c67e24cf3","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-7331-bc2d-c9690944ba7b","runner":"pc"}
+
+ ❯ |unit| packages/runtime/test/helpers-room.test.ts (2 tests | 1 failed) 436ms
+     × the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side 278ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "The coder may use helpers, paid from each task's budget.",
++ ]
+
+ ❯ packages/runtime/test/helpers-room.test.ts:88:37
+     86|     }
+     87|     await probe.rt.store.task.patch(task.id, { budget_usd_micro: lo });
+     88|     expect(await startLines(probe)).toEqual([]);
+       |                                     ^
+     89|     await probe.rt.store.task.patch(task.id, { budget_usd_micro: hi });
+     90|     expect(await startLines(probe)).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  01:19:33
+   Duration  5.07s (transform 3.29s, setup 25ms, import 4.47s, tests 436ms, environment 0ms)
+
+exit 1

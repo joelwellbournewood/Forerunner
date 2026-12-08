@@ -1829,3 +1829,14 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Removed seven finished workflow worktrees (wf_ae64943e-52d-1..3, wf_e0037385-0a0-1..3, wf_6fc70491-123-1); only untracked playwright.local.config.ts was in them. Branches kept.
 - Script edited: FIX_FROM cbeef502 + CONTINUE note (apply the patch, review it critically, typecheck, re-show G fails at cbeef502, commit; then B–H); a heavy command killed with 137 may run once more after a memory check.
 - Relaunched as wf_4c8ebb0f-e81 (task w6z67o9tn). /tmp/frbench survived the restart.
+
+## 08 Dec 01:52 UTC: check-in 200
+- No further restart (up 43 min). fixup2 (wf_4c8ebb0f-e81) running in worktree wf_4c8ebb0f-e81-1. Committed since 8b6b783d: cbeef502 A; bfad3aad + cd7d243a G (a helper promised only where one has room; the room is the run's: session budget, outer caps, driver); 0faff999 C (a helper stopped by a limit names it with its CHF).
+- Left: B, D, E, F, H, full validation; then check2.
+- backup-193 pushed ce237a0b. No owner reply.
+- Next: check-in 201 about 02:45 UTC.
+
+## 08 Dec 02:48 UTC: check-in 201
+- No restart (up 1:39). fixup2 (wf_4c8ebb0f-e81) committed since 01:52: 462ee609 B (the review reads a helper's ask, its asker's word and its pages as data); 6234ea01 H (Undo, "at most four", unmeasured specialists); c5f4b0a3 E (a real money bug: a helper could spend its parent's wrap-up reserve; now never; money of helpers on by default read at the boundary); 9eb42321 D (byHelper through the real daemon); 245b9397 (helper room reads the billing pick without logging one; a review's price follows critic.md 1.5.0).
+- F running now (private dockerd /tmp/frbench/fixup2-helpers-visible/docker up). Then full validation, then check2.
+- No owner reply. Next: check-in 202 about 03:45 UTC.

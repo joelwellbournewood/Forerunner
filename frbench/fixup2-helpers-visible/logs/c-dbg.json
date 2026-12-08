@@ -1,0 +1,290 @@
+{
+ "human": {
+  "id": "019cbd02-c017-763f-8b8f-1b5124565406",
+  "created_at": "2026-03-05T08:00:00.023Z",
+  "updated_at": "2026-03-05T08:00:00.943Z",
+  "author_agent": null,
+  "author_human": "019cbd02-c017-763f-8b8f-1b5124565406",
+  "version": 2,
+  "name": "J",
+  "email": "",
+  "timezone": "Europe/Zurich",
+  "notify_prefs": {
+   "monthly_cap_chf_micro": 10000
+  },
+  "default_autonomy": 2,
+  "monthly_cap_usd_micro": 12500,
+  "locale": "en"
+ },
+ "lowered": {
+  "status": "done",
+  "sentence": "Lowered the monthly cap from CHF 150.00 to CHF 0.01. Undo.",
+  "changeLogId": "019cbd02-c3b0-708f-ba48-743893a23fca",
+  "undoToken": "019cbd02-c3b0-708f-ba48-743893a23fca",
+  "card": {
+   "command": "budget.set",
+   "what": "the monthly cap",
+   "oldValue": "CHF 150.00",
+   "newValue": "CHF 0.01",
+   "scope": "global",
+   "scopeLabel": "everything",
+   "duration": "until reverted",
+   "impact": {
+    "risk": "medium",
+    "costUsdMicro": -187487500,
+    "costChfMicro": -149990000
+   },
+   "undoHint": "Say undo or tap Undo in the change log.",
+   "sentence": "Lowered the monthly cap from CHF 150.00 to CHF 0.01. Undo.",
+   "projectId": null,
+   "projectName": null,
+   "usesActiveProject": false,
+   "expiresAt": null,
+   "reversible": true,
+   "ask": "Lower the monthly cap to CHF 0.01?"
+  },
+  "cost": {
+   "usdMicro": -187487500,
+   "chfMicro": -149990000
+  },
+  "commands": [
+   "budget.set"
+  ]
+ },
+ "session": {
+  "id": "019cbd02-c301-7018-95b9-645d4bd7a939",
+  "agentId": "019cbd02-c01a-71ba-ad3d-7d5b09c3abb8",
+  "agentName": "Alice",
+  "projectId": "019cbd02-c2ef-77a8-b41c-c52ee64fd02e",
+  "trigger": "manual",
+  "status": "completed",
+  "startedAt": "2026-03-05T08:00:00.769Z",
+  "endedAt": "2026-03-05T08:00:01.200Z",
+  "budgetCap": {
+   "usdMicro": 6250000,
+   "chfMicro": 5000000
+  },
+  "spent": {
+   "usdMicro": 39265,
+   "chfMicro": 31412
+  },
+  "stepCap": 200,
+  "steps": 22,
+  "currentTask": null,
+  "summary": "Did 1 task: \"Draft tests for src/sum.js\".\nNothing left. CHF 0.03.",
+  "handoff": {
+   "heard": [],
+   "done": [
+    "019cbd02-c2f6-72c6-9125-7944ab57cd11"
+   ],
+   "in_flight": [],
+   "in_flight_files": {},
+   "blocked": [],
+   "cancelled": [],
+   "moved_while_running": [],
+   "blocked_by_findings": [],
+   "review_failed": [],
+   "sent_back": [],
+   "paused": [],
+   "review_waits": [],
+   "reviews": [
+    {
+     "task_id": "019cbd02-c2f6-72c6-9125-7944ab57cd11",
+     "review_id": "019cbd02-c47b-7553-bb65-d662b714a10c",
+     "verdict": "accept",
+     "grade": 86,
+     "decision": "accepted"
+    }
+   ],
+   "merges": [],
+   "next": [],
+   "stop_reason": "completed",
+   "outcome": {
+    "done": [
+     {
+      "id": "019cbd02-c2f6-72c6-9125-7944ab57cd11",
+      "title": "Draft tests for src/sum.js"
+     }
+    ],
+    "failed": [],
+    "needsYou": [],
+    "leftOver": [],
+    "waiting": [],
+    "waitingForDocker": [],
+    "stopReason": "completed",
+    "spentChfMicro": 31412
+   },
+   "spent_usd_micro": 39265,
+   "docs": {
+    "location": "data_dir",
+    "dir": "/tmp/frt-tppdqq/fr-ui-real-needs-me-GhcD7a/data/projects/019cbd02-c2ef-77a8-b41c-c52ee64fd02e/workspace",
+    "path": "docs/status.md",
+    "created": true,
+    "commit": "d9a219d395aec327fb34923c5efac8085c44b4b5"
+   }
+  },
+  "runner": "pc",
+  "stopReason": "completed",
+  "statusText": "Done",
+  "switchLine": null,
+  "waitBlock": null
+ },
+ "events": [
+  [
+   "session.started",
+   "You started the session with a budget of CHF 5.00."
+  ],
+  [
+   "session.skills_reading",
+   "Reading the project's skills."
+  ],
+  [
+   "session.skills_read",
+   "Read the project's skills: none is on."
+  ],
+  [
+   "memory.loaded",
+   "Memory: 0 lessons, 0 of 1500 tokens."
+  ],
+  [
+   "session.brief",
+   "State brief ready: 0 unread, 1 ready task."
+  ],
+  [
+   "peers.feed",
+   "No other agent works on this project right now."
+  ],
+  [
+   "session.planned",
+   "Plan: 1 ready task in priority order."
+  ],
+  [
+   "session.promised",
+   "It promised 1 task, about CHF 0.05."
+  ],
+  [
+   "task.started",
+   "The coder started \"Draft tests for src/sum.js\" (about CHF 0.05)."
+  ],
+  [
+   "task.step",
+   "This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish."
+  ],
+  [
+   "task.step",
+   "looked at the folder"
+  ],
+  [
+   "helper.started",
+   "The coder asked a helper (Haiku) to draft test/sum.test.js for \"Draft tests for src/sum.js\" so each case src/sum.js handles is checked; it may spend up to CHF 0.60 of this task's budget."
+  ],
+  [
+   "helper.finished",
+   "The coder's helper finished in less than a minute for less than CHF 0.01: a draft of 1 line; it could not run checks here: no container sandbox."
+  ],
+  [
+   "task.step",
+   "read src/sum.js"
+  ],
+  [
+   "task.step",
+   "wrote src/sum.js"
+  ],
+  [
+   "task.step",
+   "wrote test/sum.test.js"
+  ],
+  [
+   "task.step",
+   "ran node --check src/sum.js: failed"
+  ],
+  [
+   "helper.used",
+   "The coder used the helper's draft (1 of 1 line kept)."
+  ],
+  [
+   "task.files",
+   "Changed src/sum.js and test/sum.test.js."
+  ],
+  [
+   "task.finished",
+   "The coder finished \"Draft tests for src/sum.js\" (CHF 0.02)."
+  ],
+  [
+   "critic.review_started",
+   "The critic started a light review (attempt 1)."
+  ],
+  [
+   "critic.review",
+   "Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01."
+  ],
+  [
+   "critic.verdict",
+   "The critic accepted \"Draft tests for src/sum.js\"."
+  ],
+  [
+   "docs.status_written",
+   "Created the project status in docs/status.md."
+  ],
+  [
+   "memory.recorded",
+   "Memory: recorded 1 lesson (0 merged, 0 rejected)."
+  ],
+  [
+   "critic.session_review_metrics",
+   "Session review measured: 1 of 1 planned task done; the planned tasks cost CHF 0.03 against an estimate of CHF 0.05."
+  ],
+  [
+   "critic.session_review",
+   "Session review: accepted (grade 100, 0 findings)."
+  ],
+  [
+   "session.ended",
+   "Session over: 1 done. CHF 0.03."
+  ],
+  [
+   "notification",
+   "Notified you: \"Sums again: did 1 task: \"Draft tests for src/sum.js\"\"."
+  ]
+ ],
+ "runs": [
+  [
+   "coder",
+   "completed",
+   22307,
+   "2026-03-05T08:00:00.873Z"
+  ],
+  [
+   "coder-helper",
+   "completed",
+   3475,
+   "2026-03-05T08:00:00.939Z"
+  ],
+  [
+   "critic",
+   "completed",
+   13483,
+   "2026-03-05T08:00:01.146Z"
+  ]
+ ],
+ "calls": [
+  "coder on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js",
+  "coder-helper on Draft tests for src/sum.js",
+  "coder-helper on Draft tests for src/sum.js",
+  "coder-helper on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js",
+  "coder-helper on Draft tests for src/sum.js",
+  "coder-helper on Draft tests for src/sum.js",
+  "coder-helper on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js",
+  "coder on Draft tests for src/sum.js"
+ ]
+}

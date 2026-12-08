@@ -1,0 +1,102 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1/apps/ui
+
+ ❯ test/helpers-sentence.test.tsx (10 tests | 1 failed) 2011ms
+     × a session budget typed too small for a helper takes the sentence away; a larger one brings it back 1114ms
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.437Z INFO  [compose] install identity {"humanId":"019cbd02-c27f-7788-9574-4caef2f66b5d","source":"created"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.461Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.480Z INFO  [compose] runtime composed {"stateUrl":"sqlite::memory:","vault":"memory","provider":"fake","registry":"/home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1/evals/registry","human":"J","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":true,"desktopDevice":"vm","remote":"off"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.488Z INFO  [project-docs] standard docs scaffolded {"projectId":"019cbd02-c27f-77ac-867a-00ebe694ae9e","location":"data_dir","created":9,"prUrl":null,"firstCommit":false}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.498Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c27f-778c-ab4a-e186fa5e2c25","kind":"fake","driver":"loop","agentId":"019cbd02-c27f-7789-bd99-6dbce7b6632a","runner":"pc"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.508Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c27f-778c-ab4a-e186fa5e2c25","kind":"fake","driver":"loop","agentId":"019cbd02-c27f-7789-bd99-6dbce7b6632a","runner":"pc"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.511Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c27f-778c-ab4a-e186fa5e2c25","kind":"fake","driver":"loop","agentId":"019cbd02-c27f-7789-bd99-6dbce7b6632a","runner":"pc"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.522Z INFO  [repo-create] no repository proposed {"projectId":"019cbd02-c27f-77ac-867a-00ebe694ae9e","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.608Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c27f-778c-ab4a-e186fa5e2c25","kind":"fake","driver":"loop","agentId":"019cbd02-c27f-7789-bd99-6dbce7b6632a","runner":"pc"}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.611Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c27f-77ae-a99a-230d8ca5f9f7","riskTier":1}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.612Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdc7/fr-ui-real-needs-me-5LMLhK/data/projects/019cbd02-c27f-77ac-867a-00ebe694ae9e/workspace","network":"none","egressProxyPort":43129}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.682Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"019cbd02-c27f-7788-9574-4caef2f66b5d","outcome":"failed","reasons":["desktop: no shell connected (OS notifier off)","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+2026-12-08T01:26:44.721Z WARN  [notify] not delivered {"kind":"budget_stop","humanId":"019cbd02-c27f-7788-9574-4caef2f66b5d","outcome":"failed","reasons":["desktop: no shell connected (OS notifier off)","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+ ❯ test/real-daemon-helpers-visible.test.ts (15 tests | 1 failed) 6240ms
+     × a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one 319ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/helpers-sentence.test.tsx > helpers-core (HL-8): the Start dialog says which specialists may use helpers > a session budget typed too small for a helper takes the sentence away; a larger one brings it back
+AssertionError: expected <div …(1)><p …(1)></p></div> to be null
+
+- Expected:
+null
+
++ Received:
+<div
+  data-testid="start-session-helpers"
+>
+  <p
+    class="text-sm"
+  >
+    The researcher may use helpers, paid from each task's budget; so far about 20% of its spend went to them.
+  </p>
+</div>
+
+ ❯ test/helpers-sentence.test.tsx:171:69
+    169|     await user.type(field, "0.05");
+    170|     await vi.waitFor(() =>
+    171|       expect(within(dialog).queryByTestId("start-session-helpers")).to…
+       |                                                                     ^
+    172|     );
+    173|     expect(dialog).not.toHaveTextContent(/helpers/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a coder task with no budget of its own in a session of CHF 0.02: the dialog promises a helper only if the session's run can start one
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/real-daemon-helpers-visible.test.ts:575:44
+    573|       const started = events.some((e) => e.type === "helper.started");
+    574|       expect(started).toBe(helpers.length > 0);
+    575|       if (said.length > 0) expect(started).toBe(true);
+       |                                            ^
+    576|       if (sessionChf === null) {
+    577|         expect(said).toEqual(["The coder may use helpers, paid from ea…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 23 passed (25)
+   Start at  01:26:31
+   Duration  13.88s (transform 8.39s, setup 271ms, import 10.66s, tests 8.25s, environment 383ms)
+
+exit 1

@@ -1,0 +1,39 @@
+helpers-visible: the helper sentence's room is the run's: the session's budget, the outer caps and the driver it runs on (HL-8, HL-4)
+
+Reading the first part (the draft that was stopped) against what ask_helper allows showed three
+places where the Start dialog could still promise a helper the run cannot start (a false
+sentence, never cut):
+- The session's budget caps every run (execute: min of the task's cap and the session's work
+  budget), but the room check read only the task's own budget. A coder task of USD 3, or with
+  no budget of its own, in a session the person gives CHF 0.02 still heard "The coder may use
+  helpers, ...".
+- The project's budget and this month's cap cap the run too (outerRemainder); they were not read.
+- On the subscription the parent's first call holds Claude Code's own prompt
+  (CLAUDE_CODE_PROMPT_TOKENS), and the helper's floor too. The draft took the driver with the
+  most room, so a subscription install heard the API key's lower boundary.
+
+Root cause: helperRoomAtStart computed the run's cap from workRunCapOf alone and chose the
+cheaper driver instead of the one the run would get.
+
+Now helperRoomAtStart caps the run as execute does (the task's cap, the session's work budget
+lineFor is handed: the start check's workBudgetUsdMicro or the project's for a plan card, then
+the project's budget and this month's cap with the review's room kept inside), and prices on the
+driver the task's billing pick gives it (read only); when no pick can be read now, the driver with
+the least room answers. The fake daemon bounds its room by the work budget the same way (the
+dialog's typed budget, the project's for a plan card, the session's own for its scripted helper).
+
+Tests that failed with the G2 sources put back to bfad3aad:
+- packages/runtime/test/helpers-room.test.ts "the session's budget caps the run ...": the
+  sentence was said at a session budget of 2 micro-USD while a helper needs 60642 (found by
+  starting sessions); "on the subscription ...": said from 57346 while Claude Code's coder gets a
+  helper only from 95800.
+- apps/ui/test/real-daemon-helpers-visible.test.ts "a coder task with no budget of its own in a
+  session of CHF 0.02", through the UI's client: said, and no helper started.
+- apps/ui/test/helpers-sentence.test.tsx: a session budget typed too small kept the sentence.
+Also: "the Start estimate counts what helpers cost" (helpers-room.test.ts) confirms the Start
+figure after a helper's sample is dearer than after the same task with helpers off; it fails when
+the sample leaves the helper's rows out (shown by mutating sampleOfRows), and the caps, refusals
+and other figures of the start check stay the same with helpers on and off.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01RnhAjh3NRzs8pWu1az7fYz

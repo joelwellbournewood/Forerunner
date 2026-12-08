@@ -1,0 +1,109 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1/apps/ui
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.207Z INFO  [compose] install identity {"humanId":"019cbd02-c017-763f-8b8f-1b5124565406","source":"created"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.263Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.309Z INFO  [compose] runtime composed {"stateUrl":"sqlite::memory:","vault":"memory","provider":"fake","registry":"/home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1/evals/registry","human":"J","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":true,"desktopDevice":"vm","remote":"off"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.341Z INFO  [project-docs] standard docs scaffolded {"projectId":"019cbd02-c090-7294-9447-58ca9928b6b9","location":"data_dir","created":9,"prUrl":null,"firstCommit":false}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.376Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01c-75c7-a3f0-2b092688b29f","kind":"fake","driver":"loop","agentId":"019cbd02-c01a-71ba-ad3d-7d5b09c3abb8","runner":"pc"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.380Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01c-75c7-a3f0-2b092688b29f","kind":"fake","driver":"loop","agentId":"019cbd02-c01a-71ba-ad3d-7d5b09c3abb8","runner":"pc"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.403Z INFO  [repo-create] no repository proposed {"projectId":"019cbd02-c090-7294-9447-58ca9928b6b9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.523Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01c-75c7-a3f0-2b092688b29f","kind":"fake","driver":"loop","agentId":"019cbd02-c01a-71ba-ad3d-7d5b09c3abb8","runner":"pc"}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.531Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c0ac-7278-8077-9ccc808a4898","riskTier":1}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.538Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdqq/fr-ui-real-needs-me-GhcD7a/data/projects/019cbd02-c090-7294-9447-58ca9928b6b9/workspace","network":"none","egressProxyPort":43477}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.604Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c0ac-7278-8077-9ccc808a4898","riskTier":1}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.606Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdqq/fr-ui-real-needs-me-GhcD7a/worktrees/helpers/019cbd02-c153-7062-b5f0-c13969c1146f/019cbd02-c153-7062-b5f0-c13969c1146f-h1","network":"none","egressProxyPort":34737}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.746Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c0ac-7278-8077-9ccc808a4898","riskTier":1}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.748Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdqq/fr-ui-real-needs-me-GhcD7a/data/projects/019cbd02-c090-7294-9447-58ca9928b6b9/workspace","network":"none","egressProxyPort":46267}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.929Z WARN  [notify] not delivered {"kind":"session_ended","humanId":"019cbd02-c017-763f-8b8f-1b5124565406","outcome":"failed","reasons":["desktop: no shell connected (OS notifier off)","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.938Z INFO  [project-docs] standard docs scaffolded {"projectId":"019cbd02-c2ef-77a8-b41c-c52ee64fd02e","location":"data_dir","created":9,"prUrl":null,"firstCommit":false}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.947Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01c-75c7-a3f0-2b092688b29f","kind":"fake","driver":"loop","agentId":"019cbd02-c01a-71ba-ad3d-7d5b09c3abb8","runner":"pc"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.950Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01c-75c7-a3f0-2b092688b29f","kind":"fake","driver":"loop","agentId":"019cbd02-c01a-71ba-ad3d-7d5b09c3abb8","runner":"pc"}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:22.960Z INFO  [repo-create] no repository proposed {"projectId":"019cbd02-c2ef-77a8-b41c-c52ee64fd02e","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:23.054Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01c-75c7-a3f0-2b092688b29f","kind":"fake","driver":"loop","agentId":"019cbd02-c01a-71ba-ad3d-7d5b09c3abb8","runner":"pc"}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:23.058Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c2f6-72c6-9125-7944ab57cd11","riskTier":1}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:23.065Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdqq/fr-ui-real-needs-me-GhcD7a/data/projects/019cbd02-c2ef-77a8-b41c-c52ee64fd02e/workspace","network":"none","egressProxyPort":41449}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:23.120Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c2f6-72c6-9125-7944ab57cd11","riskTier":1}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:23.121Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdqq/fr-ui-real-needs-me-GhcD7a/worktrees/helpers/019cbd02-c367-76d4-ad99-43b6648a46e1/019cbd02-c367-76d4-ad99-43b6648a46e1-h1","network":"none","egressProxyPort":40515}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:23.230Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c2f6-72c6-9125-7944ab57cd11","riskTier":1}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:23.232Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdqq/fr-ui-real-needs-me-GhcD7a/data/projects/019cbd02-c2ef-77a8-b41c-c52ee64fd02e/workspace","network":"none","egressProxyPort":35417}
+
+stderr | test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+2026-12-08T01:35:23.388Z WARN  [notify] not delivered {"kind":"session_ended","humanId":"019cbd02-c017-763f-8b8f-1b5124565406","outcome":"failed","reasons":["desktop: no shell connected (OS notifier off)","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+ ❯ test/real-daemon-helpers-visible.test.ts (16 tests | 1 failed | 15 skipped) 1265ms
+     × a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once 1263ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/real-daemon-helpers-visible.test.ts > a helper the person can see (helpers-visible HL-11, HL-12) > a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once
+AssertionError: expected 'The coder\'s helper finished in less …' to match /^The coder's helper stopped at this m…/
+
+- Expected:
+/^The coder's helper stopped at this month's cap of CHF 0\.01 after (less than a minute|\d+ min)( for (CHF \d+\.\d\d|less than CHF 0\.01))?; (its partial (draft|answer) went back to the coder|it had nothing to hand back)\.$/
+
++ Received:
+"The coder's helper finished in less than a minute for less than CHF 0.01: a draft of 1 line; it could not run checks here: no container sandbox."
+
+ ❯ test/real-daemon-helpers-visible.test.ts:539:23
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 skipped (16)
+   Start at  01:35:14
+   Duration  9.07s (transform 5.63s, setup 245ms, import 7.36s, tests 1.26s, environment 0ms)
+

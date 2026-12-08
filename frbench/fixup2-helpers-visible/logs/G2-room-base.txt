@@ -1,0 +1,694 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.255Z INFO  [compose] install identity {"humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","source":"created"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.257Z INFO  [compose] install identity recorded in the settings folder {"humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.321Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.394Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/state.sqlite","vault":"memory","provider":"anthropic","registry":"/home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1/evals/registry","human":"J","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.438Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.460Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.471Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.479Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.488Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.496Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.505Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.520Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.528Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.537Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.544Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.551Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.557Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.563Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.567Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.571Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.576Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.580Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.584Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.588Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.599Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.603Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.607Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.628Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.720Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.727Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-72c6-98e3-09b627610d49","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.733Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":39473}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:29.976Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.053Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.059Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-72eb-9be2-d3596b40ae4b","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.068Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":38589}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.230Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.285Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.290Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-7310-b6e6-40056b6c1567","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.290Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":46761}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.428Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.477Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.480Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-7335-a842-699398267d68","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.481Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":46877}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.655Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.703Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.707Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-735a-9772-54f1766d9b92","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.707Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":36855}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.843Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.890Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.894Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-737f-93ae-04577ba25e18","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:30.895Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":39403}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.039Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.087Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.091Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-73a4-b0c5-0b1bae7f4e9a","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.091Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":40225}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.243Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.290Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.294Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-73c9-9138-6305218eaab7","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.295Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":43125}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.315Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.358Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.405Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.409Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-73de-b6ee-9dcc0a21e679","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.409Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":46669}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.510Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.553Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.601Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.605Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-73ff-8ebd-a761f2d756a5","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.606Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":38871}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.620Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.664Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.706Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.709Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-7414-a6c3-56341a0982c9","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.713Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":32807}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.807Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.854Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.903Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.907Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-7435-b82b-ef7fc4ae3359","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.908Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":43569}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:31.987Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.041Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.116Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.123Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-7454-85af-7a059dfb3942","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.123Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":40789}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.139Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.185Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.235Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.239Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-7469-a0d3-99f3ed49f1cb","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.240Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":35267}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.314Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.370Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.428Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.432Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-7488-a6ea-f81126a1107a","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.432Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":44597}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.448Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.497Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.544Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.555Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-749d-ab0a-f966bfa2d78d","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.559Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":36843}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.578Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.622Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.667Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.670Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-74b2-a0e7-9b1f48393741","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.671Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":38091}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.752Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.805Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.853Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.856Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-74d1-981e-69d53ccbd588","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.860Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":33381}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.937Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:32.975Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.025Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.028Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-74f0-ae99-a52eb008855f","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.029Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":43175}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.044Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.092Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.144Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.147Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-7505-b8de-942b1e2f2b2e","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.152Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":40657}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.168Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.199Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.236Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.239Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-751a-90b1-4bc9ce84bc67","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.239Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":36907}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.291Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.329Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.370Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.373Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-7539-a8cf-0d4e9b634a21","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.373Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":44779}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.436Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.485Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.538Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.542Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-7558-b47a-46f33e7642d0","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.542Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":36483}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.555Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.597Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-72c4-b0c6-53bfa55168c9","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.645Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-72a5-80b9-02ef21dd5d8c","kind":"fake","driver":"loop","agentId":"01a24fbb-3a80-72a2-bdb4-b2e71db02421","runner":"pc"}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.648Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a24fbb-3a80-756d-af0a-c5ef05109d2a","riskTier":0}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.648Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frt-tppdac/fr-helpers-composed-Ci3KK3/data/projects/01a24fbb-3a80-72c4-b0c6-53bfa55168c9/workspace","network":"none","egressProxyPort":38113}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+2026-12-08T01:25:33.662Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-72a1-9d5e-200f0e5c8cef","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.724Z INFO  [compose] install identity {"humanId":"01a24fbb-3a80-7582-9493-65649ed68347","source":"created"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.724Z INFO  [compose] install identity recorded in the settings folder {"humanId":"01a24fbb-3a80-7582-9493-65649ed68347"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.748Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.761Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frt-tppdac/fr-helpers-composed-GRAPw8/state.sqlite","vault":"memory","provider":"anthropic","registry":"/home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1/evals/registry","human":"J","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["subscription"],"planAllowance":"plan allowance USD 100/month from FORERUNNER_PLAN_USD_MONTHLY","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.770Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.776Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.780Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.785Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.789Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.793Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.798Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.802Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.807Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.811Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.815Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.825Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.829Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.834Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.838Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.842Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.846Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.850Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.855Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.859Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.863Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.867Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.878Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.886Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:33.947Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.153Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.209Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000008}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.320Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.358Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000017}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.482Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.520Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000025}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.638Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.676Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000033}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.692Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-7582-9493-65649ed68347","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.728Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.773Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000033}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.909Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:34.952Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000041}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.090Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.131Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.00005}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.259Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.301Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000058}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.433Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.478Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000066}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.611Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.650Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000074}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.666Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-7582-9493-65649ed68347","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.701Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.746Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000074}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.885Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.925Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000083}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.939Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-7582-9493-65649ed68347","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:35.975Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.021Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000083}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.037Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-7582-9493-65649ed68347","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.067Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.108Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000083}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.252Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.300Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000091}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.437Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.486Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000099}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.506Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-7582-9493-65649ed68347","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.548Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.599Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000099}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.619Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-7582-9493-65649ed68347","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.657Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.708Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000099}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.880Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.937Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000107}
+
+stderr | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:36.958Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a24fbb-3a80-7582-9493-65649ed68347","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:37.004Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:37.057Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000107}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:37.220Z INFO  [repo-create] no repository proposed {"projectId":"01a24fbb-3a80-75a5-8582-ad14470a78a3","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+2026-12-08T01:25:37.269Z INFO  [billing-pick] billing source picked {"sourceId":"01a24fbb-3a80-7586-bed1-50ffa7e66dc0","kind":"subscription","driver":"sdk","agentId":"01a24fbb-3a80-7583-a317-fdafa397b975","runner":"pc","planUsageShare":0.000116}
+
+ ❯ |unit| packages/runtime/test/helpers-room.test.ts (4 tests | 2 failed | 2 skipped) 8208ms
+     × the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions 4495ms
+     × on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start 3711ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions
+AssertionError: expected 2 to be greater than or equal to 60642
+ ❯ packages/runtime/test/helpers-room.test.ts:283:21
+    281|     const runs = await smallest(1, 6_000_000, startsAt);
+    282|     // Never said for a session budget at which no helper starts ...
+    283|     expect(said.at).toBeGreaterThanOrEqual(runs.at);
+       |                     ^
+    284|     // ... and not left out of every budget that has room.
+    285|     expect(said.at).toBeLessThan(2 * runs.at);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| packages/runtime/test/helpers-room.test.ts > fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room > on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start
+AssertionError: expected 57346 to be greater than or equal to 95800
+ ❯ packages/runtime/test/helpers-room.test.ts:312:21
+    310|     expect(own.map((r) => r.specialist).sort()).toEqual(["coder", "cod…
+    311|     for (const r of own) expect(r.provider).toBe(SDK_RUN_PROVIDER);
+    312|     expect(said.at).toBeGreaterThanOrEqual(runs.at);
+       |                     ^
+    313|     expect(said.at).toBeLessThan(2 * runs.at);
+    314|   }, 600_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 skipped (4)
+   Start at  01:25:23
+   Duration  13.43s (transform 3.69s, setup 22ms, import 5.04s, tests 8.21s, environment 0ms)
+
+exit 1

@@ -1,0 +1,10 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_4c8ebb0f-e81-1
+
+
+ Test Files  14 passed (14)
+      Tests  144 passed (144)
+   Start at  01:30:23
+   Duration  37.28s (transform 10.00s, setup 159ms, import 30.36s, tests 55.40s, environment 1ms)
+
+exit 0
