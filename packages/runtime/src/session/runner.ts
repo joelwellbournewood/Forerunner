@@ -3891,6 +3891,10 @@ export class SessionRunner {
                   costUsdMicro: step.costUsdMicro,
                   ended: step.ended,
                   ...(step.stoppedBy ? { stoppedBy: step.stoppedBy } : {}),
+                  // fixup2 of helpers-visible (item C): the stopping limit's cap, for its line.
+                  ...(step.stoppedByCapUsdMicro !== null
+                    ? { stoppedByCapUsdMicro: step.stoppedByCapUsdMicro }
+                    : {}),
                   ...(step.noChecks ? { noChecks: step.noChecks } : {}),
                   capUsdMicro: step.capUsdMicro,
                   durationMs: step.durationMs,

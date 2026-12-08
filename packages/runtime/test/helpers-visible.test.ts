@@ -282,6 +282,73 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
       "The coder's helper finished in 2 min for CHF 0.07: a draft of 41 lines.",
     );
   });
+
+  // fixup2 of helpers-visible (item C): a helper stopped by one of the person's limits names that
+  // limit with its CHF figure, as the session's own end does ("this month's cap of CHF 0.10");
+  // its own share and the subscription's share say no figure of a limit; no payload figure, no
+  // figure (an event written before this change reads as it did).
+  it("a helper stopped by a limit of the person's names that limit with its CHF figure, on every reader", () => {
+    const stopped = {
+      specialist: "coder-helper",
+      ended: "stopped_at_cap",
+      costUsdMicro: 87_500,
+      capUsdMicro: 375_000,
+      durationMs: 120_000,
+      addedLines: 41,
+      answerLines: 0,
+    };
+    const tail = "after 2 min for CHF 0.07; its partial draft went back to the coder.";
+    const cases: [string, number | undefined, string][] = [
+      ["month", 125_000, `this month's cap of ${chf(125_000)}`],
+      ["project", 2_500_000, `the project's budget of ${chf(2_500_000)}`],
+      ["session", 1_250_000, `this session's budget of ${chf(1_250_000)}`],
+      ["task_budget", 625_000, `the task's budget of ${chf(625_000)}`],
+      ["month", 900, "this month's cap of less than CHF 0.01"],
+      ["month", undefined, "this month's cap"],
+      ["helper_share", 125_000, `its cap of ${chf(375_000)}`],
+      ["plan", 125_000, "the subscription's share for Forerunner"],
+    ];
+    expect(chf(125_000)).toBe("CHF 0.10");
+    for (const [stoppedBy, capOfLimit, words] of cases) {
+      const p = {
+        ...stopped,
+        stoppedBy,
+        ...(capOfLimit === undefined ? {} : { stoppedByCapUsdMicro: capOfLimit }),
+      };
+      const want = `The coder's helper stopped at ${words} ${tail}`;
+      expect(helperEventLine(HELPER_FINISHED_EVENT, p, chf)).toBe(want);
+      // approvals-web and the phone read the same words.
+      expect(describeEvent(HELPER_FINISHED_EVENT, p, RATE)).toBe(want);
+      // The drawer, from the helper's own row.
+      expect(
+        helperEntry(
+          {
+            id: "run-1-h1",
+            specialist: "coder-helper",
+            model: "claude-haiku-4-5",
+            duration_ms: 120_000,
+            outcome: "completed",
+            cost_usd_micro: 87_500,
+            artifacts: [
+              { helper_brief: { goal: "Draft tests", capUsdMicro: 375_000 } },
+              {
+                helper_result: {
+                  ended: "stopped_at_cap",
+                  stoppedBy,
+                  ...(capOfLimit === undefined ? {} : { stoppedByCapUsdMicro: capOfLimit }),
+                  addedLines: 41,
+                  answerLines: 0,
+                },
+              },
+            ],
+          },
+          "completed",
+          { usdMicro: 87_500, chfMicro: 70_000 },
+          chf,
+        ).ended,
+      ).toBe(`Stopped at ${words}`);
+    }
+  });
 });
 
 /** 41 distinct test lines, as a helper's draft adds them. */

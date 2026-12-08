@@ -65,6 +65,8 @@ export function helperEventLine(type: string, p: Payload, chfOf: ChfOf): string 
     case HELPER_FINISHED_EVENT: {
       const ended = str(p, "ended");
       const cost = n("costUsdMicro");
+      // fixup2 of helpers-visible (item C): the stopping limit's cap, said as its CHF figure.
+      const limit = n("stoppedByCapUsdMicro");
       const commands =
         p.commands && typeof p.commands === "object" ? (p.commands as Payload) : null;
       return helperFinishedLine({
@@ -72,6 +74,7 @@ export function helperEventLine(type: string, p: Payload, chfOf: ChfOf): string 
         ended: (HELPER_ENDINGS.has(ended) ? ended : "failed") as HelperEnded,
         stoppedBy: (str(p, "stoppedBy") || null) as HelperStop | null,
         cap: chfOf(n("capUsdMicro")),
+        limit: limit > 0 ? moneyWords(chfOf(limit), limit) : null,
         durationMs: typeof p.durationMs === "number" ? p.durationMs : null,
         spent: cost > 0 ? moneyWords(chfOf(cost), cost) : null,
         addedLines: n("addedLines"),

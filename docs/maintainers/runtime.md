@@ -15167,6 +15167,19 @@ other refusals in Details. Every surface words them through one leaf, `helpers/e
 own run's cost; the helper's line carries the helper's, so a person line's sum counts each once.
 `GET /tasks/:id` has `helpers[]` (`helpers/entry.ts`, shared with the fake daemon): the ask, the
 model, how it ended, what it spent, its checks, the used line and "What it returned".
+fixup2 of helpers-visible (item C): a helper stopped by one of the person's limits names it with
+its CHF figure, as the session's own end does ("The coder's helper stopped at this month's cap of
+CHF 0.01 after ..."; the drawer's "Stopped at this month's cap of CHF 0.01"). `run.ts`
+`stopCapOf` keeps the cap the drivers' `budget_exceeded` refusal named (`error.capUsdMicro`, the
+hooks' month or project cap, `SessionBudget`'s session cap) for the month, project, session and
+task levels, never for its own share (its line says its own cap) or the subscription's share; it
+travels as `stoppedByCapUsdMicro` on the step, the `helper.finished` payload and the
+`helper_result` artifact, and `helperCapWords(stoppedBy, cap, limit)` says it at the session's
+rate (an event without it reads as before). Tests: `helpers-visible.test.ts` "a helper stopped by
+a limit of the person's names that limit with its CHF figure, on every reader" (the log line,
+`describeEvent`, the drawer) and `real-daemon-helpers-visible.test.ts` "a helper stopped by this
+month's cap" (the month's cap lowered in Settings while the helper's first call is answered; the
+line and the drawer say the CHF that `GET /me` shows).
 
 **The used measure (HL-12).** `helpers/used.ts` runs once the asker's run ended:
 `addedLinesOf` reads the patch's added lines per file (`normalizeLine`: whitespace at the edges

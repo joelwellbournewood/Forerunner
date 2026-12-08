@@ -12,7 +12,7 @@ import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
 import { formatChf } from "../src/lib/money.ts";
 import { shownCost, shownFigures } from "../src/pages/SessionPage.tsx";
-import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
+import { composeWithRolePlayer, eventually, ShiftedClock } from "./real-daemon-harness.ts";
 
 /**
  * helpers-visible (HL-11, HL-12, ADR 0125): what a helper did, as the person reads it through the
@@ -48,6 +48,14 @@ function patchAdded(text: string): Map<string, string[]> {
   return out;
 }
 
+/** The app's clock, moved on by a case: a minute passes without a wait. */
+class SteppedClock extends ShiftedClock {
+  ahead = 0;
+  override now(): number {
+    return super.now() + this.ahead;
+  }
+}
+
 describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
   let rt: RuntimeApp | undefined;
   const homes: string[] = [];
@@ -60,13 +68,14 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     removeHomes(homes.splice(0));
   });
 
-  async function world(env: Record<string, string> = {}, home?: string) {
+  async function world(env: Record<string, string> = {}, home?: string, clock?: ShiftedClock) {
     // A restart opens the same home (its state, its identity) again.
     const own = home ? { env: { FORERUNNER_HOME: home } } : null;
     const w = await composeWithRolePlayer(
       { FORERUNNER_BENCH_HELPER: TITLE, ...env },
       {
         helpers: { offered: true },
+        ...(clock ? { clock } : {}),
         ...(own
           ? { ...own, dirs: appDirs(own), stateUrl: `sqlite:${join(home ?? "", "state.sqlite")}` }
           : {}),
@@ -475,6 +484,79 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     expect(end?.cost.usdMicro).toBe(helper?.cost_usd_micro);
     const drawer = await w.client.task(created.id);
     expect(drawer.helpers?.map((h) => h.ended)).toEqual(["Stopped"]);
+  }, 120_000);
+
+  // fixup2 of helpers-visible (item C, HL-11's acceptance): a helper stopped by this month's cap
+  // names the cap with its CHF figure, on its log line and in the drawer, as the session's own
+  // end does. The person lowers the month's cap in Settings while the helper's first call is
+  // answered (it was admitted under the old cap); a minute later (the caps are read once a
+  // minute, `DynamicCaps`) the helper's next call meets the new one.
+  it("a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once", async () => {
+    const clock = new SteppedClock("2026-03-05T08:00:00Z");
+    const w = await world({}, undefined, clock);
+    const { projectId } = await project(w);
+    // A first task this month, with its helper, so the month has booked more than CHF 0.01.
+    await w.client.createTask(projectId, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const before = await runToEnd(w.client, w.agentId, projectId);
+    await settleSessions(w.rt);
+    expect((await w.client.session(before)).spent.chfMicro).toBeGreaterThan(10_000);
+    let lowered: Promise<unknown> | null = null;
+    const inner = w.provider.stream.bind(w.provider);
+    w.provider.stream = (req) => {
+      const helperCall = (req.origin?.label ?? "").startsWith("coder-helper ");
+      if (!helperCall || lowered) return inner(req);
+      // As Settings sends a lowered monthly cap: CHF 0.01, below what the month has booked.
+      lowered = w.client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 0.01 } }],
+        source: "ui",
+        confirm: "tap",
+      });
+      const first = lowered;
+      return (async function* (): AsyncIterable<StreamEvent> {
+        await first;
+        // The helper's first answer takes a minute.
+        clock.ahead += 61_000;
+        yield* inner(req);
+      })();
+    };
+    // The second task in a project of its own, so its helper finds no test drafted yet.
+    const again = await w.client.createProject({ name: "Sums again", goal: "A sum module" });
+    const againDir = projectWorkspaceDir(w.rt.data.assets.projectsRoot, again.id);
+    mkdirSync(join(againDir, "src"), { recursive: true });
+    writeFileSync(join(againDir, "src", "sum.js"), SUM_JS);
+    const created = await w.client.createTask(again.id, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const sessionId = await runToEnd(w.client, w.agentId, again.id);
+    expect(lowered, "the helper made a call").not.toBeNull();
+    expect(((await lowered) as { status?: string }).status).toBe("done");
+    await settleSessions(w.rt);
+    const { events, runs } = await moneyAgrees(w, sessionId, created.id);
+    const helper = runs.find((r) => r.parent_run_id);
+    expect(helper, "the helper ran").toBeDefined();
+    // The cap's CHF as Settings shows it now.
+    const capWords = formatChf((await w.client.me()).monthlyCap.chfMicro);
+    expect(capWords).toBe("CHF 0.01");
+    const end = events.find((e) => e.type === "helper.finished");
+    expect(end?.audience).toBe("person");
+    expect(end?.text).toMatch(
+      new RegExp(
+        `^The coder's helper stopped at this month's cap of ${capWords.replace(".", "\\.")} after (less than a minute|\\d+ min)( for (CHF \\d+\\.\\d\\d|less than CHF 0\\.01))?; (its partial (draft|answer) went back to the coder|it had nothing to hand back)\\.$`,
+      ),
+    );
+    expect(end?.cost.usdMicro).toBe(helper?.cost_usd_micro);
+    const drawer = await w.client.task(created.id);
+    expect(drawer.helpers?.map((h) => h.ended)).toEqual([
+      `Stopped at this month's cap of ${capWords}`,
+    ]);
   }, 120_000);
 
   for (const chf of [0.06, 0.02, 0.012])

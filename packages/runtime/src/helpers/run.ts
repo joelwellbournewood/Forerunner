@@ -152,6 +152,12 @@ export interface HelperFinished {
   costUsdMicro: number;
   ended: HelperEnded;
   stoppedBy: HelperStop | null;
+  /**
+   * fixup2 of helpers-visible (item C): the cap of the limit that stopped it (this month's, the
+   * project's, the session's or the task's), as its refusal named it; null for its own share,
+   * the subscription's share or no stop. Its line says the figure, as the session's end does.
+   */
+  stoppedByCapUsdMicro: number | null;
   /** Why no check ran, when the brief asked for commands and none could run here (HL-5, HL-7). */
   noChecks: string | null;
   /** helpers-visible (HL-11): its cap, how long it ran, what it handed back, the checks it ran. */
@@ -242,7 +248,8 @@ export interface HelperDriveOutcome {
   usage: Usage;
   costUsdMicro: number;
   durationMs: number | null;
-  error?: { code: string; message: string; level?: string };
+  /** A budget refusal's level and the cap it met (the drivers' `details`, ADR 0112). */
+  error?: { code: string; message: string; level?: string; capUsdMicro?: number };
 }
 
 /** The figures of a helper's Run row that a late report adds to (R-lateusage). */
@@ -416,6 +423,17 @@ function stopOf(error: HelperDriveOutcome["error"]): HelperStop | null {
     default:
       return "helper_share";
   }
+}
+
+/**
+ * fixup2 of helpers-visible (item C): the cap of the limit that stopped a helper, as the refusal
+ * named it, when that limit is the person's (this month's, the project's, the session's, the
+ * task's); null for its own share (its line says its own cap) and the subscription's share.
+ */
+function stopCapOf(error: HelperDriveOutcome["error"], stop: HelperStop | null): number | null {
+  if (stop === null || stop === "helper_share" || stop === "plan") return null;
+  const cap = error?.capUsdMicro;
+  return typeof cap === "number" && Number.isFinite(cap) && cap > 0 ? cap : null;
 }
 
 function endedOf(outcome: RunOutcome): HelperEnded {
@@ -703,6 +721,7 @@ export class HelperRuns {
         addedLines: 0,
         answerLines: 0,
       },
+      stoppedByCapUsdMicro: number | null = null,
     ): Promise<void> => {
       finished = true;
       ports.onStep({
@@ -713,6 +732,7 @@ export class HelperRuns {
         costUsdMicro,
         ended,
         stoppedBy,
+        stoppedByCapUsdMicro,
         noChecks,
         capUsdMicro: room.capUsdMicro,
         durationMs: handed.durationMs,
@@ -938,6 +958,7 @@ export class HelperRuns {
         .join("")
         .slice(0, HELPER_RESULT_MAX_CHARS);
       const stoppedBy = stopOf(r.error);
+      const stopCap = stopCapOf(r.error, stoppedBy);
       const ended = endedOf(r.outcome);
       // helpers-visible (HL-11, HL-12): what it handed back, and its draft as the measure of the
       // parent's use reads it: each drafted file's added lines, and the file in the parent's
@@ -987,6 +1008,7 @@ export class HelperRuns {
                 text: result,
                 ended,
                 ...(stoppedBy ? { stoppedBy } : {}),
+                ...(stopCap !== null ? { stoppedByCapUsdMicro: stopCap } : {}),
                 // helpers-visible (HL-11): the drawer's Helpers section reads these.
                 addedLines,
                 answerLines,
@@ -996,14 +1018,20 @@ export class HelperRuns {
           ],
         })
         .catch(() => undefined);
-      await finish(ended, cost, stoppedBy, {
-        durationMs:
-          r.durationMs === null
-            ? Math.max(0, ports.clock.now() - now)
-            : Math.max(0, Math.round(r.durationMs)),
-        addedLines,
-        answerLines,
-      });
+      await finish(
+        ended,
+        cost,
+        stoppedBy,
+        {
+          durationMs:
+            r.durationMs === null
+              ? Math.max(0, ports.clock.now() - now)
+              : Math.max(0, Math.round(r.durationMs)),
+          addedLines,
+          answerLines,
+        },
+        stopCap,
+      );
       const head =
         ended === "finished"
           ? `The helper finished (its copy was taken at ${copy.snapshotAt}).`

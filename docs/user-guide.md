@@ -2294,7 +2294,8 @@ asks you anything.
 - **Stop.** Stop now, Stop all and Quit end the helper with its specialist; what it spent until
   then is in the task's and the session's figures.
 - **In the task drawer.** Each helper's run is its own row, "coder's helper", with how it ended
-  and what it spent; it has no report and changed no file of the project. The task's other words
+  and what it spent (a helper stopped by one of your limits names it with its amount: "Stopped at
+  this month's cap of CHF 150.00"); it has no report and changed no file of the project. The task's other words
   (Running, the cost view, Continue after a pause) read the specialist's own run, never its
   helper's.
 

@@ -4803,4 +4803,7 @@ card, the session's own for its scripted helper), with a stand-in for the least 
 Tests: `helpers-visible.test.tsx`, `settings-helpers.test.tsx` (the Settings walk, run on the
 Linux and Windows CI jobs), `tasks.test.tsx` "a page the run's helper read says so",
 `real-daemon-helpers-visible.test.ts` and `real-daemon-helpers.test.ts` (with a repository
-project).
+project). fixup2 of helpers-visible (item C): "a helper stopped by this month's cap" lowers the
+month's cap through the client's `budget.set` while the helper's first call is answered and
+moves the app's clock a minute on (`SteppedClock`, the caps are read once a minute); the
+helper's line and the drawer then say "this month's cap of CHF 0.01", the CHF `GET /me` shows.

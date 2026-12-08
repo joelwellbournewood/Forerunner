@@ -82,6 +82,11 @@ export interface HelperFinishedWords {
   stoppedBy: HelperStop | null;
   /** Its cap in CHF words. */
   cap: string;
+  /**
+   * fixup2 of helpers-visible (item C): the cap of the limit that stopped it, in CHF words, when
+   * its refusal named it (this month's, the project's, the session's, the task's); else absent.
+   */
+  limit?: string | null;
   durationMs: number | null;
   /** What it spent in CHF words ("CHF 0.07", "less than CHF 0.01"); null when nothing. */
   spent: string | null;
@@ -96,16 +101,26 @@ export interface HelperFinishedWords {
 }
 
 /** Where a helper's cap came from, as HL-4 says it. */
-export function helperCapWords(stoppedBy: HelperStop | null, cap: string): string {
+export function helperCapWords(
+  stoppedBy: HelperStop | null,
+  cap: string,
+  /**
+   * fixup2 of helpers-visible (item C): the stopping limit's own cap in CHF words, when its
+   * refusal named it ("this month's cap of CHF 0.01", as the session's end says it); else the
+   * limit alone.
+   */
+  limit: string | null = null,
+): string {
+  const of = limit ? ` of ${limit}` : "";
   switch (stoppedBy) {
     case "task_budget":
-      return "the task's budget";
+      return `the task's budget${of}`;
     case "session":
-      return "this session's budget";
+      return `this session's budget${of}`;
     case "project":
-      return "the project's budget";
+      return `the project's budget${of}`;
     case "month":
-      return "this month's cap";
+      return `this month's cap${of}`;
     case "plan":
       return "the subscription's share for Forerunner";
     default:
@@ -140,7 +155,7 @@ export function helperFinishedLine(w: HelperFinishedWords): string {
     case "finished":
       return `${head} finished in ${dur}${forCost}: ${what}${checks}.`;
     case "stopped_at_cap":
-      return `${head} stopped at ${helperCapWords(w.stoppedBy, w.cap)} after ${dur}${forCost}; ${
+      return `${head} stopped at ${helperCapWords(w.stoppedBy, w.cap, w.limit ?? null)} after ${dur}${forCost}; ${
         w.addedLines > 0 || w.answerLines > 0
           ? `its partial ${w.addedLines > 0 ? "draft" : "answer"} went back to the ${w.asker}`
           : "it had nothing to hand back"
