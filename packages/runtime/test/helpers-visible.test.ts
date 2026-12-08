@@ -217,6 +217,10 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
     expect(helperRefusedLine("helper_no_room", "coder")).toBe(
       "The coder asked for a helper, but its budget has no room for one; it goes on without one.",
     );
+    // The limit in words (fixup of helpers-visible: "a run may have 4" before).
+    expect(helperRefusedLine("helper_limit", "coder")).toBe(
+      "The coder asked for another helper, but a run may have at most four helpers; it goes on without one.",
+    );
     for (const t of [HELPER_STARTED_EVENT, HELPER_FINISHED_EVENT, HELPER_USED_EVENT])
       expect(PERSON_EVENT_TYPES.has(t), t).toBe(true);
   });

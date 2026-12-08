@@ -206,7 +206,9 @@ function helpersTarget(p: ModelSettingsSetParams, agent: AgentRow): Target {
     field: "helpers",
     value: (p.value ?? null) as JsonValue | null,
     current: helpersSwitch(agent.model_config, name),
-    what: `the helpers of the ${name} specialist for ${agent.name}`,
+    // One switch, so its Undo reads "Undone: the helpers switch of ... is back to off." (before:
+    // "the helpers of ... is back to off").
+    what: `the helpers switch of the ${name} specialist for ${agent.name}`,
   };
 }
 

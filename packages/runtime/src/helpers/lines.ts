@@ -167,6 +167,14 @@ export interface HelperUsedWords {
 
 const ORDINALS = ["first", "second", "third", "fourth"];
 
+/** A small count in words ("four"), else its digits. */
+function countWords(n: number): string {
+  return (
+    ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n - 1] ??
+    String(n)
+  );
+}
+
 /**
  * What the parent did with its helper's result, after its run: measured for a draft ('The coder
  * used the helper's draft (34 of 41 lines kept).'), its own word for an answer.
@@ -207,7 +215,7 @@ export function helperRefusedLine(code: HelperRefusalCode, asker: string): strin
     case "helper_no_room":
       return `The ${asker} asked for a helper, but its budget has no room for one; it goes on without one.`;
     case "helper_limit":
-      return `The ${asker} asked for another helper, but a run may have ${HELPERS_PER_RUN}; it goes on without one.`;
+      return `The ${asker} asked for another helper, but a run may have at most ${countWords(HELPERS_PER_RUN)} helpers; it goes on without one.`;
     case "helper_busy":
       return `The ${asker} asked for another helper while one still worked; one works at a time.`;
     case "brief_incomplete":

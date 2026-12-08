@@ -69,7 +69,7 @@ describe("Settings: a specialist's helpers switch (HL-13)", () => {
     ]);
     const done = await within(dialog).findByTestId("command-done");
     expect(within(done).getByTestId("command-sentence")).toHaveTextContent(
-      "Set the helpers of the coder specialist for Alice from the default (on) to off.",
+      "Set the helpers switch of the coder specialist for Alice from the default (on) to off.",
     );
     expect(harness.daemon.state.changes.length).toBe(changesBefore + 1);
     await user.click(within(done).getByTestId("command-close"));

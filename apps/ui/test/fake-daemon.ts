@@ -9568,7 +9568,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const value = params.value as boolean | null;
       const current = helpersSwitch(helpersConfigNow(), sp);
       const say = (v: boolean | null) => (v === null ? "the default (on)" : v ? "on" : "off");
-      const what = `the helpers of the ${sp} specialist for Alice`;
+      const what = `the helpers switch of the ${sp} specialist for Alice`;
       return {
         name,
         params,

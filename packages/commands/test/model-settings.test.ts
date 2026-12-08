@@ -226,7 +226,7 @@ describe("model.settings.set, field helpers (helpers-visible HL-13, ADR 0125)", 
       }),
     );
     expect(off.sentence).toBe(
-      "Set the helpers of the coder specialist for Alice from the default (on) to off. Undo.",
+      "Set the helpers switch of the coder specialist for Alice from the default (on) to off. Undo.",
     );
     expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({
       helpers: { coder: { enabled: false } },
@@ -240,12 +240,15 @@ describe("model.settings.set, field helpers (helpers-visible HL-13, ADR 0125)", 
       }),
     );
     expect(on.sentence).toBe(
-      "Set the helpers of the coder specialist for Alice from off to on. Undo.",
+      "Set the helpers switch of the coder specialist for Alice from off to on. Undo.",
     );
     expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({
       helpers: { coder: { enabled: true } },
     });
-    done(await w.executor.undo(on.changeLogId, w.ctx()));
+    // One switch, one verb (fixup of helpers-visible: "the helpers ... is back to off" before).
+    expect(done(await w.executor.undo(on.changeLogId, w.ctx())).sentence).toBe(
+      "Undone: the helpers switch of the coder specialist for Alice is back to off.",
+    );
     expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({
       helpers: { coder: { enabled: false } },
     });
@@ -293,7 +296,7 @@ describe("model.settings.set, field helpers (helpers-visible HL-13, ADR 0125)", 
       }),
     );
     expect(on.sentence).toBe(
-      "Set the helpers of the coder specialist for Alice from off to on. Undo.",
+      "Set the helpers switch of the coder specialist for Alice from off to on. Undo.",
     );
     expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({
       helpers: { coder: { enabled: true }, researcher: { enabled: false } },
