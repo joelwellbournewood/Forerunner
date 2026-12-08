@@ -1,0 +1,649 @@
+{
+ "v4": {
+  "file": "/tmp/frbench/step5-bundle-plan-v4.json",
+  "bundles": 15,
+  "merge_trains": 3,
+  "never_cut_open": 72,
+  "hours_estimate": "About 209 h of effort in the central case: fixes 134.25 h, reviews 15 h, fix-up rounds 42 h and three train merges 18 h. Each train merge includes its status commit and the CI read on the backup ref. By train: T1 57 h, T2 68.25 h, T3 84 h. The range is about 197 to 236 h. The low end assumes 1.0 fix-up round everywhere and C01 not run. The high end adds half a round per bundle, C01 at 9.1 h and one failed train merge (+2.5 h). C01 costs 0 h if it does not run, about 6.5 h central and 9.1 h high. No fix is above 10 h; A11 and A12 are at exactly 10.0 h. Walks total about 34.75 h. v3 was 205 h.",
+  "calendar": "The weekly allowance resets on Sundays at about 05:00 UTC. About 65 to 90 h of work fit before the 92% line; the plan counts 62 h usable in the high case and 87 h in the low case. W0, the current window, ends at 92% on the evening of Tue 8 Dec 2026. At most B01's first bisect half (2.4 h, which changes no files) fits in it. Step 5 proper starts in W1 (Sun 13 Dec). The two cases: Low case (1.0 fix-up round everywhere, C01 not run): T1 Tue 15 Dec (window of 13 Dec); T2, the stop line, Mon 21 Dec (window of 20 Dec); T3 Mon 28 Dec; F with F2 Tue 29 Dec; P Tue 29 Dec; hand-over (G) Tue 29 Dec, all three in the window of 27 Dec. High case (more fix-up rounds, C01 at 9.1 h, one failed merge): T1 Tue 15 Dec (window of 13 Dec); T2 Sun 27 Dec (window of 27 Dec); T3 Tue 5 Jan 2027 (window of 3 Jan); F Mon 11 Jan, P Tue 12 Jan and hand-over Tue 12 Jan (window of 10 Jan). Central case: T1 15 Dec, T2 22 Dec, T3 29 Dec, hand-over Mon 4 Jan. If the owner narrows to the stop line, the hand-over moves to Wed 23 Dec (low) or Sun 3 Jan (high), about one window sooner. F, P and G hours (26-40 h, 10-16 h, 6-10 h) are estimates made outside the plan's method.",
+  "problems_resolved": [
+   {
+    "ref": "recheck problem 1 (never cut applied unevenly)",
+    "how": "Applied one written never-cut rule to all 179 open items (D1), with the triage marks as a floor. 30 items moved up to never cut, each with code evidence at baf73769. answersmarker stays never cut, and eventtext is decided not never cut. quotematch and stopquote moved into A01, which owns event-audience.ts and the rounding rule. staledialog and doublestop are never cut and now in A08. The wrong A12 narrowing note is gone, and every narrowing note was re-read. never_cut_open went from 42 to 72, all in A01 to A08, before the T2 stop line. Hours were restated."
+   },
+   {
+    "ref": "recheck problem 2 (twopeople fix and open-ended bisect inside a never-cut bundle)",
+    "how": "Open question 4 is now decided (D2). The A07 slot is gone. New conditional bundle C01 in T3, last among the majors, takes the app fix and the leftover bisect. It lists the plan-card files (InboxPage.tsx, intake-card.ts, plan-tasks.ts, the fake daemon) plus its sweep hits. B01's bisect stops at 14 runs and writes its state; C01 runs at most 8 more. T2's two-person walk accepts 41/43 with B01's known marks and the written cause. A tripwire moves C01 into T2, after A08, if the cause turns out to be never cut."
+   },
+   {
+    "ref": "recheck problem 3 (no pause points inside bundles, no calendar)",
+    "how": "Added pause_points: after each fixer commit (part (a), then part (b)), each review, each fix-up round and each train validation stage. At each, the branch is pushed to claude/nifty-knuth-f9udt0-backup/<bundle or train> with a handoff. A stage never starts if its forecast at 1.4%/h crosses 92%, and an overrun rule says what to do if one does. Each bundle lists its stage hours (the largest is about 5 h) and each train its validation stages. The calendar projects T1, T2, T3, F, P and G by weekly window in the low, central, high and narrowed cases."
+   },
+   {
+    "ref": "recheck problem 4 (sweep hits missing, B01/B02 sweeps not run)",
+    "how": "Re-ran every sweep as git grep at baf73769 (174 patterns over all 16 bundles, B01, B02 and C01 included). Each of the 200 map sweep texts records how it was run. Every hit is either in a file list or marked read only with a reason, and the generator asserts this. The files the recheck named are now listed: event-lines.ts and kept-work-check.ts in A04; the resultAfterWait readers in A05; RunIndicator.tsx, its two tests and task-words.ts in A10; agent.ts, cli/main.ts, findings.ts, approval.ts and session-review-answers.ts in A11; smoke.cjs and helpers.cjs in B01; the five RuntimeApp tests and gate5-daemon.ts in B02. Overlap and docs checks re-ran: 0 shared files for A01/B01, A02/B01, A05/B01, A11/B02 and A12/B02, and every docs group is met without a waiver."
+   },
+   {
+    "ref": "recheck problem 5 (no CI ref for trains, no status commits)",
+    "how": "Applied D5 to each train. ci_ref pushes the train head to claude/nifty-knuth-f9udt0-backup/t1..t3 and dispatches ci.yml and desktop.yml there. It reads the named Linux and Windows test jobs, not the run conclusion: gitleaks is red on hand-started runs and is read on the main-line push instead. The merge goes to claude/nifty-knuth-f9udt0 only when those jobs are green. Red after the push means a new bundle on top with the failing test first: no re-run for green, no force-push. android.yml is read only. Each train gets a status commit by its merge agent (0.5 h in merge_h): UPDATE-LOG U-entries with Check in the app steps, CHANGELOG [Unreleased] lines naming each U-NNN, and requirements rows. T3's status commit comes after B02 leaves docs/requirements.md."
+   }
+  ],
+  "reclassified": [
+   {
+    "id": "W8j-lce-reviewround",
+    "now_never_cut": true,
+    "reason": "money: the session review prices each figure with money() separately (views.ts:1270-1272), so the review line and the header can differ by a centime",
+    "bundle": "A01"
+   },
+   {
+    "id": "W8j-lce-sharetasks",
+    "now_never_cut": true,
+    "reason": "missing test of money: a task's share shows in the log line, Tasks in this session and the header (SessionPage.tsx:182, :469), and no test checks they show one figure",
+    "bundle": "A01"
+   },
+   {
+    "id": "W8j-lce-quotematch",
+    "now_never_cut": true,
+    "reason": "money: costQuoteOf keeps the last RUN_SPENT_WORDS match (event-audience.ts:309-325), so a title holding ': it spent CHF x' moves the quoted figure",
+    "bundle": "A01"
+   },
+   {
+    "id": "W8j-lce-stopquote",
+    "now_never_cut": true,
+    "reason": "money: 'this run spent CHF a, CHF b in all' (event-audience.ts:349-353) can pair the wrong figures",
+    "bundle": "A01"
+   },
+   {
+    "id": "W8h-ct8-tests",
+    "now_never_cut": true,
+    "reason": "missing test of money: no test covers the subscription ledger row with planUsageShare (billing caps.ts:126, :194) or the CostsTab render",
+    "bundle": "A01"
+   },
+   {
+    "id": "W8j-mgsk-roomdrift",
+    "now_never_cut": true,
+    "reason": "money: oversize-view.ts:46 converts the room back from USD, so at rate 0.70 it reads 15,999 instead of 16,000 micro-CHF; the triage mark is only a floor",
+    "bundle": "A02"
+   },
+   {
+    "id": "W8i-rv8-phoneclient",
+    "now_never_cut": true,
+    "reason": "missing test of money: the never-cut refreshcase test reaches the phone by writing straight into the store (real-daemon-start-check.test.ts:458, :772, :838) instead of going through the phone client",
+    "bundle": "A02"
+   },
+   {
+    "id": "W8j-sknc-phoneplanold",
+    "now_never_cut": true,
+    "reason": "money: an older plan card on the phone shows 'cost not known' per task but still offers Approve and start (InboxScreen.tsx PlanOfCard); same rule as the never-cut webplancost",
+    "bundle": "A03"
+   },
+   {
+    "id": "W8j-rvpw-stateapiself",
+    "now_never_cut": true,
+    "reason": "missing test: routes.test.ts:1102 and :1174 compare requestView with itself, so the phone's cap, budget and approval card words can never fail the test",
+    "bundle": "A03"
+   },
+   {
+    "id": "W8j-skfrv-ghesource",
+    "now_never_cut": true,
+    "reason": "security: source-git.ts:233 falls back to github.com on a GitHub Enterprise install, so agents may use skill content from a host the person never named",
+    "bundle": "A04"
+   },
+   {
+    "id": "W8j-rvquit-keepahead",
+    "now_never_cut": true,
+    "reason": "money and false sentence: readHeld drops a hold whose commit is no longer the branch tip (pr-executor.ts:1324-1339), while the Quit now line promises 'your next Start pushes it'",
+    "bundle": "A05"
+   },
+   {
+    "id": "W8j-lce-limitzone",
+    "now_never_cut": true,
+    "reason": "false sentence: limit times are worded when the sentence is stored (github-limit-words.ts:52), so after a time zone change the stored time is wrong",
+    "bundle": "A05"
+   },
+   {
+    "id": "W8j-lce-whymissing",
+    "now_never_cut": true,
+    "reason": "false sentence: 'it updates when GitHub answers' (status-board-words.ts:836) shows even when the real cause is GitHub's limit",
+    "bundle": "A05"
+   },
+   {
+    "id": "W8j-lce-changeswording",
+    "now_never_cut": true,
+    "reason": "false sentence: 'GitHub's limit on changes held up ...' (event-lines.ts:630) also shows for limits that are not on changes",
+    "bundle": "A05"
+   },
+   {
+    "id": "W8j-lce-theretests",
+    "now_never_cut": true,
+    "reason": "missing test of a false sentence: only one of the 'there' sentence forms (github-wait.ts:181, :303) is read from the other install",
+    "bundle": "A06"
+   },
+   {
+    "id": "W8j-sknc-docssiblings",
+    "now_never_cut": true,
+    "reason": "false count: a docs pull request updated outside the docs step leaves the Done count wrong; sibling of the never-cut docslag",
+    "bundle": "A06"
+   },
+   {
+    "id": "W8j-skchk-splitother",
+    "now_never_cut": true,
+    "reason": "missing test of security: splits and specialist edits narrow the skills a task part may use, and only one of those paths is tested",
+    "bundle": "A07"
+   },
+   {
+    "id": "W8j-skag-editspecialist",
+    "now_never_cut": true,
+    "reason": "false sentence: after a specialist change, the drawer and plan card still list the old specialist's skills",
+    "bundle": "A07"
+   },
+   {
+    "id": "W8j-skchk-guidesplit",
+    "now_never_cut": true,
+    "reason": "false sentence in the user guide: user-guide.md:2172 says each split part gets the task's skills, which the split rule makes untrue",
+    "bundle": "A07"
+   },
+   {
+    "id": "W8j-stf-doublestop",
+    "now_never_cut": true,
+    "reason": "false sentence: pressing Stop twice while preparing shows 'Stopped by you' while the session still works, which user-guide.md:1895 promises never happens; in code it depends on no other major",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-pm5-staledialog",
+    "now_never_cut": true,
+    "reason": "false sentence: pressing Escape on a dialog whose card was already answered elsewhere says 'You said no; nothing changed.' (request-words.ts:390, :404)",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-stf-readpromise",
+    "now_never_cut": true,
+    "reason": "promise to check first: the Skills group says its list 'updates when' a change arrives (SkillsGroup.tsx:18-19), but compose.ts:3633 sends the change on some paths only",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-lce-handoffday",
+    "now_never_cut": true,
+    "reason": "false day: reachedStatusAt uses the session's ended_at (project-facts.ts:337), so the day said can be one day late",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-lce-planansweredday",
+    "now_never_cut": true,
+    "reason": "false day: a plan answer is dated answered_at ?? updated_at (decision-views.ts:89), so a row without answered_at shows its last edit's day",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-lce-mergedatnow",
+    "now_never_cut": true,
+    "reason": "false day: merges through another pull request record 'now' as the merge date instead of GitHub's merged_at",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-lce-docrecallday",
+    "now_never_cut": true,
+    "reason": "false day in chat: recall dates files by modification time (read-tools.ts:253, recall.ts:1199), which a fresh clone resets",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-wf-diskholds",
+    "now_never_cut": true,
+    "reason": "missing test: diskHolds swallows errors (skills-sources.test.ts:530), so the Windows-names test can never fail",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-skfind-winheldfile",
+    "now_never_cut": true,
+    "reason": "missing test: no test covers pruneStore (skills/fetch.ts:456) on a file Windows holds open",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8i-mb-holdthinui",
+    "now_never_cut": true,
+    "reason": "missing test of a false sentence: the hold test calls scheduler.requestStart directly instead of pressing the person's Start (two-installs-feed-tail.test.ts:5382-5390)",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8i-wnc-tests",
+    "now_never_cut": true,
+    "reason": "missing test of a false sentence: 'Your Yes was not applied' is not tested on the voice path or on the remote watcher's drain path",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-fxpw-answersmarker",
+    "now_never_cut": true,
+    "reason": "decided and no longer an owner question: a request id in the decision record committed to the person's repository counts as writing to their work",
+    "bundle": "A07"
+   },
+   {
+    "id": "W8j-rvquit-eventtext",
+    "now_never_cut": false,
+    "reason": "decided not never cut: a clean Quit already ends 'Stopped: Forerunner was closed.' (quit-ends.ts), and 'Interrupted' appears only for a crash or Quit now, where it is true; the two texts differ in form, not in truth",
+    "bundle": "A10"
+   }
+  ],
+  "summary": "Money comes first. A01 sets one rounding rule for every amount left, spent or quoted. A02 makes the CHF amount set at the Start and at each month check match on every screen. A03 covers run limits, helper costs, planner budgets and the plan card on every device. Alongside them, B01 works out why the two-person test fails, searching past versions for at most 14 test runs. Train T1 then merges. Next, A04 makes sure the GitHub token and skill sources only go to their own host, and guards pushes and outside text. A05 keeps paid work when GitHub's limit hits, corrects the limit messages and the Quit now promise. A06 fixes the messages about kept work and the count of pull requests waiting. A07 fixes wrong messages about split tasks, run state, skill updates and last seen, and removes request ids from committed files. A08 fixes wrong dates, a stale dialog and a double Stop, and adds the missing tests. When T2 merges, every must-fix item is done. This is the point where step 5 can stop early. After that come the larger fixes: A09 (copying repositories on Windows and quit hooks, GitHub waits, the merge that hangs, the update log), then A10 (one message for an interrupted session, Stop keeps the work). C01 runs only if the two-person failure turns out to be in the app or its search hit the 14-run limit. Then the remaining fixes A11, A12 and A13, with B02 (test and CI tools) running alongside A11 and A12. T3 merges and step 5 ends, followed by the final check (F), the real project (P) and the hand-over.",
+  "open_questions": [
+   "Should step 5 be narrowed by Sun 13 Dec by dropping some of the T3 bundles (A09, A10, A11, A12, A13, B02; C01 only runs if needed)? None of them holds a must-fix item. Stopping after T2 would bring the hand-over about one week sooner. Default: no narrowing; every item stays in step 5.",
+   "Should HL-12, the Helpers row on the Performance page, be built? It is about 11 h in lane A after A13, plus about 3.5 h if it merges as its own train. Default: not built; the eight other specialists keep helpers off ('Off until measured')."
+  ]
+ },
+ "critics": [
+  {
+   "verdict": "needs-changes",
+   "problems": [
+    {
+     "what": "SK-hv-16's money half (the helper cap figure) has no never-cut owner. The helper cap is a figure of what may be spent ('it may spend up to CHF X of this task's budget', 'stopped at its cap of CHF X'). It is rounded half-up and is not floored to whole cents. A01's floor-to-cents sweep (leftcent/budgetround) neither names nor lists the files that build it. The plan's checked_not_changed row says both helper figures are already true, and A13's narrowing note says 'two true CHF figures; no figure changes'. Both are false at the base.",
+     "evidence": "At baf73769, packages/runtime/src/helpers/event-line.ts:63 and :76 set `cap: chfOf(n(\"capUsdMicro\"))` with no moneyWords, while limit (:77) and spent (:79) are wrapped. chfOf is packages/runtime/src/daemon/event-lines.ts:459 `formatChf(usdToChfMicro(...))`, and formatAmount (packages/billing/src/money.ts:110-117) uses roundHalfUp. So a cap of CHF 0.296 reads 'may spend up to CHF 0.30', which says more than may be spent, and a cap of CHF 0.004 reads 'CHF 0.00'. The callers are event-lines.ts:272 and :678, the state-api views eventText and the fake at fake-daemon.ts:12755. The plan lists helpers/event-line.ts and helpers/lines.ts only under A03 and A13, never under A01.",
+     "fix": "Put the helper cap in A01's leftcent/budgetround sweep and edit list. List helpers/event-line.ts, event-lines.ts at :272 and :678, the state-api eventText and fake-daemon.ts:12755 as edited files. Send the cap through the single floor-to-whole-cents helper, and keep A03 and A13 to their own halves, sequenced after A01 since lane A is serial. Add cases for a cap of CHF 0.296, which must read CHF 0.29, and for a cap under a centime, which must read 'less than CHF 0.01'. Correct the checked_not_changed row and A13's narrowing note, and recount A13's hours if part of SK-hv-16 moves.",
+     "never_cut": true
+    },
+    {
+     "what": "D5 is not fully applied: android.yml is marked not_dispatched. D5 says to dispatch ci.yml and desktop.yml on the backup ref, plus android.yml read only. The plan's own restatement of D5 leaves android.yml out.",
+     "evidence": "In plan v4 the train ci_ref entries list android.yml as 'not_dispatched'. At base, .github/workflows/android.yml runs on push to main only and on workflow_dispatch, so a push to the backup ref will never run it unless it is dispatched.",
+     "fix": "For each train, add a workflow_dispatch of android.yml on claude/nifty-knuth-f9udt0-backup/<train>. Read its result but do not gate the main-line push on it, and record it in the train's status commit. Correct the plan's restatement of D5.",
+     "never_cut": false
+    },
+    {
+     "what": "A09's narrowing note is not true under narrowing. It says ulogids and NEW-3 'should still be done at the T3 merge', but if the owner narrows to the stop line there is no T3 merge.",
+     "evidence": "The plan's stop line is the T2 merge, and the narrowing option drops T3, including A09 and B02's status commit. The A09 note still points these two items at the T3 merge.",
+     "fix": "Restate the note: under narrowing, ulogids and NEW-3 go into T2's status commit or the continuation handoff, with their hours. Otherwise give them their own line in the narrowed hour total.",
+     "never_cut": false
+    },
+    {
+     "what": "The central calendar counts 1.5 h of W0 (the window that ends Tue 8 Dec) that no stage can use. D3 says never to start a stage that crosses 92%, and the shortest stage ready to start in W0 is longer than 1.5 h, so T1's central date is about 1.5 h optimistic. The low case's 3 h of W0 fits only B01's 2.4 h first stage.",
+     "evidence": "Plan v4 lists W0 usable as 3 / 1.5 / 0 h for low / central / high, but B01's stage 2 is 2.4 h and A01 part (a) is 4 h. The central T1 is Tue 15 Dec ~12:00.",
+     "fix": "Set W0 central to 0 h and shift the central T1 by about 1.5 h. It stays on Tue 15 Dec, so the later dates hold. Alternatively, name a stage of 1.5 h or less that would run in W0.",
+     "never_cut": false
+    },
+    {
+     "what": "Sweep misses in the file lists, none of them never-cut. A01 lacks held-words.ts and session-status-words.test.ts (budgetStopTitle). A09 lacks merged-copy*.test.ts and two-installs.ts (refreshCopy). B02 lacks helpers-container.integration.test.ts:46 (the IMAGE tag, NEW-5) and does not mark runtime.md's '(request <id>)' line as read only. The SK-hv-20 sweep pattern returned 0 hits because the call spans two lines.",
+     "evidence": "A git grep at baf73769 for budgetStopTitle, refreshCopy and the IMAGE tag finds these files, and none is in the matching bundle's list. A multi-line search for the SK-hv-20 call finds the site that the plan's single-line pattern missed.",
+     "fix": "Add the files to A01, A09 and B02 and mark the runtime.md line read only. Re-run the SK-hv-20 sweep with a pattern that matches across lines and place its hits. Then re-run the overlap check: these files must not create a shared file between B02 and A11/A12 or between B01 and A01/A02.",
+     "never_cut": false
+    }
+   ],
+   "checked": [
+    "Coverage: all 179 open items are placed once; the 72 never-cut items are all in A01-A08, before the stop line (the T2 merge)",
+    "Applied the never-cut definition (money, security, privacy, writing, false sentence, missing test) to every item. Borderline calls I accept with their stated reasons: ownpauselog, plannedblind, SK-hv-6/14, and the money-order deviations inside T1 (leftcent before askcardchf, modelcallcap and usd50row; speclimitchf after oversizerate; paidlimit after security)",
+    "Recheck problem 1 fixed: quotematch and stopquote are in A01, staledialog and doublestop in A08, answersmarker in A07; eventtext is decided and matches the code (views.ts:1219, session-ports.ts pauseSession); A12's note is corrected",
+    "Recheck problem 2 fixed: C01 is conditional with its files, the 14-run cap and a tripwire; D2's two-person app fix and the leftover bisect are in conditional T3 among the majors with the plan-card files. B01's bisect is hard-capped; the T2 walk reads 41/43 with the known marks",
+    "Recheck problem 3 fixed: pause points after the fixer commit, each review, each fix-up round and each merge stage, with a backup push and a handoff; the 92% rule; the calendar uses Sunday ~05:00 UTC resets",
+    "Recheck problem 4 fixed: the problem-4 files are listed and the B01/B02 sweeps were run (with the additions noted in problem 5 above)",
+    "Recheck problem 5 fixed: ci_ref uses the backup refs; ci.yml and desktop.yml are dispatched there; the main-line gate is the Windows and Linux test jobs, with gitleaks red on backup refs accepted; a status commit per train of about 0.5 h, T3's after B02 with requirements.md (android.yml is still missing, problem 2 above)",
+    "Fix note binding rules 1-4 and Order 1-6 hold in code: one floor helper (except the helper cap, problem 1), with leftcent/budgetround before the money readers in A01; quit-ends.ts 'Stopped: Forerunner was closed.' and 'Interrupted'; start-gate.ts:379-400 second Continue; views.ts crashContinueOf; the phone Continue (RemoteScreen.tsx:74-90, InboxScreen.tsx:450-460) sends no `continues`; closing.ts runs a cut mirror run again; killswitch.ts stoppedByFreeze",
+    "The four live checks (budgetround, critic-skillread, stopkept-words, badname) are re-measured in step F",
+    "Spot checks with git grep at baf73769 for 12 bundles: B01, B02, A01, A03, A05 (packages/commands/src/commands/summary.ts is listed), A07, A08, A09, A11, A12, A13, C01. File lists match apart from the misses in problems 1 and 5",
+    "Overlap check re-run, including the MODULE_DOCS rules in scripts/docs-check.mjs: B01 against A01/A02 and B02 against A11/A12 share 0 files and 0 required docs",
+    "No never-cut rule is split from its items. D6 (no pipelining), D7 (windows-latest tests for the Windows halves where the behaviour can be reached) and D8 (15 bundles, no rest bundle above a 10 h fix) are applied",
+    "The owner's questions are only narrowing (default no) and HL-12 (default not built)",
+    "Recomputed the hours: total 209.25 = fix 134.25 + review 15 + fix-up 42 + merges 18; per train 57 + 68.25 + 84; range 197-236",
+    "Recomputed the calendar from usable hours per window of 87 / 74.5 / 62 and windows opening Sun 13, 20 and 27 Dec: central T1 Tue 15 Dec, T2 Tue 22 Dec, T3 Tue 29 Dec, F Sun 3 Jan, P/G Mon 4 Jan, all consistent apart from the W0 1.5 h (problem 4)",
+    "D2's never-cut exception: bob-plan-leaves-out-ada (GET /projects/:id/tasks reads 0 tasks) and bob-sees-ada-live (the 60 s FEED_SHOWN_POLL_MS poll) are caught by B01's tripwire, so a never-cut two-person step would land before the stop line"
+   ],
+   "estimate_view": "The hours and dates follow from the plan's own numbers. Total 209.25 h (range 197-236): T1 57, T2 68.25, T3 84. At 87 / 74.5 / 62 usable hours per window (low / central / high), T1 lands Tue 15 Dec in all cases (central about 1.5 h later once the unusable W0 hours are dropped). T2, the stop line, lands Mon 21 to Sun 27 Dec, central Tue 22 Dec. T3 lands Mon 28 Dec to Tue 5 Jan, central Tue 29 Dec, with F about Sun 3 Jan and P/G about Mon 4 Jan, or Tue 12 Jan in the high case. Fixing problem 1 moves a few hours from A13 to A01, about 1-2 h, inside T1's margin. It does not change T2's window, and every never-cut item stays before the stop line. I would start step 5 once problems 1 and 2 are fixed and the notes in problems 3-5 are corrected."
+  },
+  {
+   "verdict": "needs-changes",
+   "problems": [
+    {
+     "what": "D1/D4, never cut: A01's money-rule sweeps (SK-hv-17 booked spent figure, reviewround, sharetasks) miss person-facing money sites. Two of those sites sit only in bundles that are after the stop line or unrelated to the rule, so the fix for the rule is split from parts of its scope.",
+     "evidence": "A01 swept SK-hv-17 with the pattern 'bookedMoney', which finds only the sites that already use the fix. reviewround and sharetasks were recorded as 'no file pattern'. At baf73769, packages/commands/src/commands/summary.ts:54 (spokenProjectSummary) builds `Spent ${(Math.round(spendUsdMicro * chfPerUsd) / 1e6).toFixed(2)} francs.` from the ledger's usd_micro and today's rate. It is called from summary.ts:114 and from daemon/views.ts:653. The same view shows `spend: bookedMoney(spend, chfPerUsd)` (views.ts about line 762). After a rate change, the Overview's Read aloud text and summary.speak say a different CHF figure from the Overview's booked figure, and toFixed on micro/1e6 rounds 1.275 to 1.27. summary.ts is only in A05, for resultAfterWait, not for this rule. packages/runtime/src/session/session-review-answers.ts:112 defines `chf = micro => `CHF ${(micro / 1_000_000).toFixed(2)}``. Lines 146 and 155 use an atRate(m.actualUsdMicro) fallback and the correction sentence '...it spent ${spent}', which can say 'CHF 0.00' above zero and differs in rounding from formatAmount. That file is only in A11 (T3, after the T2 merge). Weaker site: apps/ui/src/components/ChangeCardDialog.tsx:55 'Cost impact: CHF {(.../1_000_000).toFixed(2)}' is in no bundle.",
+     "fix": "Re-run A01's money sweeps at baf73769 with patterns that find the fault, not the fix: `toFixed(`, `/ 1_000_000`, `/ 1e6`, `UsdMicro * `, `* chfPerUsd`, `* rate`. Place every hit. Move summary.ts:54 (booked chf_micro through moneyWords or bookedMoney) and session-review-answers.ts:112/146/155 (formatAmount or chfWords, booked amount, no 'CHF 0.00' above zero) into A01's edit list. Then coordinate A05 and A11 on summary.ts and session-review-answers.ts (A01 runs first, so this is ordering, not a collision). Either place ChangeCardDialog.tsx:55 or mark it read only with a reason. Add boundary cases at rates 0.70, 0.80 and 1.25 and at half-centime amounts, and restate A01's hours (about +1 to 1.5 h).",
+     "never_cut": true
+    },
+    {
+     "what": "D1 not applied by the definition to W8j-lce-critic-skillread. It is kept outside never cut on a triage-mark reason and sits in A12 (T3, a narrowing candidate), after the stop line.",
+     "evidence": "The plan's checked_not_changed reason is 'its own text says not never cut'. D1 makes the triage marks a floor and requires the definition. By the definition (F: a false label the person reads), packages/capabilities skills/uses.ts:137 words the use as 'Used in: <project>: every agent'. packages/critic/src/critic.ts:633 `const held = new Set((parent.allowedSkills ?? []).map(claimName));` filters the critic's skills. Live finding 15 had both skills on for every agent while the review offered no use_skill, so the 'every agent' label the person read was false for the critic.",
+     "fix": "Classify the item by the definition and cite the code. If it is a false label (it reads as one), move at least the label or no-use_skill half into a never-cut bundle before the T2 merge (A07 or A08, whichever owns skills/uses.ts or critic.ts without a concurrent pair). Leave the rest in A12 if it is separable. Recount the never-cut total (72 becomes 73), restate the hours of both bundles, and correct the narrowing note for A12.",
+     "never_cut": true
+    },
+    {
+     "what": "D5 not fully applied, and the status-commit 'when' claims a docs check that CI does not run on these refs.",
+     "evidence": "D5 says to dispatch ci.yml and desktop.yml on the backup ref, 'android.yml too, as a read only'. The plan's ci_ref says `not_dispatched: android.yml: read only, never a gate ...; it runs on pushes to main only`. At baf73769, android.yml has push (main only), pull_request and workflow_dispatch, so it can be dispatched on claude/nifty-knuth-f9udt0-backup/<train>. Without a dispatch it never runs for step-5 work. AGENTS.md's definition of done also says 'CI green on Windows and Linux (and Android for app changes)'. Separately, status_commit.when says 'before the backup-ref CI, so CI and the docs check cover it'. In ci.yml at baf73769 the Docs check step runs only on pull_request, so a workflow_dispatch run does not run it. No local pnpm check or docs check is listed after the status commit. Other workflows checked: release.yml (tags v*), fresh-install.yml (schedule, dispatch, PR paths) and build-item.yml (dispatch) do not affect the trains.",
+     "fix": "Add a workflow_dispatch of android.yml on each train's backup ref, after ci.yml and desktop.yml. Record its job results in the train handoff as read only, not a gate, and say what a red Android job triggers (a note in BLOCKERS.md, not a re-run). Change the status-commit 'when' to say that docs:check (and the secret scan) run locally after the status commit and before the backup push, because CI's Docs check runs only on pull_request.",
+     "never_cut": false
+    },
+    {
+     "what": "D4 sweep defects in non-never-cut bundles: a wrong run_as, a pattern that misses callers, a narrowed path set that hides a collision with a concurrent bundle, and many sweeps with no pattern.",
+     "evidence": "A10 nullproject's sweep run_as is 'refreshCopy' (another item's pattern), which adds docs.ts, intake.ts and ports.ts as spurious sweep edits and leaves nullproject's own sites unswept. A10 freezewindow's pattern 'stoppedByFreeze' misses the killswitch register() callers: agent/loop.ts, agent/sdk.ts, extensions/registry.ts and remote/presence.ts. B02 cdpconfirm's sweep text says 'apps/mobile/e2e and apps/ui/test', but 'Confirm' was run only in apps/mobile/e2e. In apps/ui/test it hits fake-state-service.ts (edited by A01, A03, A10, A11 and A13), mobile-inbox.test.tsx, small-fixes.test.tsx (A13), mobile-shell-signer, security-mobile, state-client and state-signing. A11 runs beside B02, so placing fake-state-service.ts as a B02 edit creates a shared file in a concurrent pair. 54 of 200 map sweeps are 'no file pattern', 21 of them for never-cut items (A01 reviewround and sharetasks; A02 oversizerate and SK-hv-25; A03 SK-hv-21/22/23; A04 httptokentest, SK-hv-3 and SK-hv-12; A06 unnamedgone and storedresult; A07 splitoutcome, guidehome, splitother, editspecialist and guidesplit). Problem 1 shows a real miss behind two of them. Minor: loop/status-board.ts:994 `mergedAt: pr.mergedAt ?? pr.updatedAt ?? this.deps.clock.nowIso()` is a date fallback outside A08, because the sweep searched the snake-case 'merged_at' only.",
+     "fix": "Re-run nullproject with its own pattern, and freezewindow with `register(` and `killswitch` as well. Run cdpconfirm over apps/ui/test too, and mark fake-state-service.ts and the A13 test files read only for B02 with a reason, or move cdpconfirm's ui-test edits out of the B02 and A11 window. Give each of the 54 no-pattern sweeps a pattern that finds the fault, starting with the 21 never-cut ones. Add `mergedAt` to A08's sweep. Place every hit, then re-run the overlap check (docs included) for A01/B01, A02/B01, A05/B01, A11/B02 and A12/B02.",
+     "never_cut": false
+    },
+    {
+     "what": "Contingencies and wording that do not yet follow from the plan: the B01-slip case for the T1 walk, the bisect cap outcome, C01's 'central' figure, and a stage-size slip.",
+     "evidence": "T1 = A01, A02, A03 and B01, and the T2 walk reads 41/43 with B01's `known` marks. If B01 slips past T1's merge, T1 merges without the marks, and the plan states no rule for reading T1's two-person walk in that case. C01's bisect has a 14-run cap and a 'written cause' tripwire. There are 66 first-parent commits since 1 Dec (the recheck said 87), so each check needs about 7 runs and 14 runs leave no slack. The plan does not define 'written cause' when the cap is reached without a cause. C01 is listed as 'central 6.5 h', but the calendar's central case assumes C01 is not run (central 209.2 h without it), so 'central' means two different things. stage_sizes says 'about 7 h unused' where 7% of the window (about 5 h at 1 to 1.4% per hour) is meant.",
+     "fix": "State that if B01 is not merged at T1's validation, T1's walk is read against the list of expected reds (41/43 plus B01's two named items), and B01 merges with T2. Define the cap outcome as 'cause, or the bisect state (last good and first bad commit, runs used) written to the handoff', and then go on to T2. Rename C01's figure to 'if run: 6.5 h (high 9.1 h)', or include it in the central case and restate the dates. Change '7 h' to 'about 5 h (7%)'.",
+     "never_cut": false
+    }
+   ],
+   "checked": [
+    "Coverage: all 179 open items placed exactly once; 72 never cut, all in A01-A08 (before the T2 merge); 5 already fixed and 2 outside step 5 match their reasons; no triage mark was lowered",
+    "D1 decisions: quotematch and stopquote in A01; eventtext decided against daemon/quit-ends.ts (a clean Quit writes 'Stopped: Forerunner was closed.'; 'Interrupted' only for a crash, a power cut or Quit now); staledialog, doublestop and answersmarker classified; Order dependencies against the fix note",
+    "Re-ran all 174 recorded sweep patterns as git grep at baf73769: 0 differences from the recorded hits, 0 unplaced hits",
+    "Ran my own fault-finding sweeps on 12 bundles (A01-A10, B01, B02) and compared them with the edit lists; misses are in problems 1, 2 and 4",
+    "Overlap check with prefix semantics, docs included: A01/B01, A02/B01, A05/B01, A11/B02 and A12/B02 share 0 files as planned; a full cdpconfirm sweep would add fake-state-service.ts against A11",
+    "docs-check MODULE_DOCS groups for each bundle (.test.ts exempt; testenv/, tests/e2e/ and scripts/ need testing.md): met, and no concurrent pair needs testing.md on both sides",
+    "Workflow triggers at baf73769: ci.yml (push main, claude/** and ccr-** except claude/*-backup/**; pull_request; workflow_dispatch; concurrency ci-${ref}; Docs check on pull_request only); desktop.yml (push with backup refs excluded and a paths filter; workflow_dispatch); android.yml (push main; pull_request; workflow_dispatch); release.yml (tags); fresh-install.yml; build-item.yml",
+    "Gate job names in each train's ci_ref match the real jobs of ci.yml and desktop.yml (Windows and Linux test jobs, tauri build, UI unit tests, desktop window check); gitleaks is read on the main-line push",
+    "D5 flow: push to claude/nifty-knuth-f9udt0-backup/<train>, dispatch, push to the main line only when green, a new bundle on top when red, no re-run and no force-push; one status commit per train, T3's after B02",
+    "Hours arithmetic: fix 134.25 + review 15 + fix-up 42 + merges 18 = 209.25 h; lane A 166.75 h, lane B 24.5 h; T1 57.0, T2 68.25, T3 84.0",
+    "Calendar recomputed from the plan's own window sizes (87/74.5/62 h per window), the Sunday 05:00 UTC reset, W0's remaining hours and the 92% line: T1/T2/T3 and hand-over dates for low, central and high agree within about 1 h, and the weekdays are correct",
+    "D2: C01 is conditional, with the plan-card files; 14-run cap and tripwire; the T2 walk reads 41/43 with marks; never-cut cause exception kept before the stop line",
+    "D3: pause points after the fixer's commit, each review, each fix-up round and each validation stage, each with a backup push and a handoff; never start a stage that crosses 92%; calendar projection present",
+    "D6 (no pipelining), D7 (Windows tests in windows-latest CI and the fixer reads the log) and D8 (15 bundles plus conditional C01; no rest bundle above a 10 h fix) applied",
+    "Open questions limited to narrowing and HL-12, each with a default",
+    "Recheck problems from runW8-step5-plan-v2-result.json: P1 mostly fixed (see problem 2); P2 fixed; P3 fixed; P4 partly fixed (see problems 1 and 4); P5 fixed except the android.yml dispatch (see problem 3)",
+    "Pre-step-5 merges (f1214b7c with testing.md and testenv git-config files; fix/win-keystore-stall with release.md and scripts/android-keystore.*): the plan re-checks concurrency after both",
+    "Leads dropped after checking: sandbox/worktree.ts is used only in tests (not a wincopy gap); projects-mirror.ts formatMicro is dead code; the killswitch freeze race and user-guide Stop now wording are minor and defensible"
+   ],
+   "estimate_view": "The plan's numbers agree with each other: 209.25 h central (197.2 h low, 235.8 h high), and the merge dates follow from those hours, the stated rate of about 1 to 1.4% per hour, the Sunday reset and the 92% line. Step 5 spans about three usage windows. Central case: T1 merges Tue 15 Dec, T2 Tue 22 Dec, T3 Tue 29 Dec, hand-over Mon 4 Jan. High case: T3 merges Tue 5 Jan, hand-over Tue 12 Jan. Narrowing T3 at the stop line saves about one window. The fixes asked for here add about 1 to 1.5 h to A01 (money sites and rate cases), about 1 to 2 h to A07 or A08 if the critic-skillread label moves before the stop line, about 0.25 h per train for the android.yml dispatch and the local docs check, and a little sweep time in A10 and B02. That is about 3 to 5 h in all, which stays within the current windows and does not move the T1 or T2 dates. C01, if it runs (6.5 to 9.1 h), moves T3 by about half a day and should be shown as its own case, not as 'central'."
+  }
+ ],
+ "v5": {
+  "file": "/tmp/frbench/step5-bundle-plan-v5.json",
+  "bundles": 15,
+  "merge_trains": 3,
+  "never_cut_open": 73,
+  "hours_estimate": "Central 211.75 h: fix 136.75 h, review 15 h, fix-up 42 h, three train merges 18 h. That is 2.5 h more than v4: A01 +1.5 h, A08 +1.75 h, A12 -1.5 h, and A09, A10 and B02 +0.25 h each. Range is about 200 to 238 h. The low case (200 h) has 1.0 fix-up round everywhere and C01 not run. The high case (238 h) has half a round more on every bundle, C01 at 9.1 h and one failed train merge (+2.5 h). C01: 0 h if not run, 6.5 h if run (high 9.1 h); only the high total counts it. If narrowed to the stop line, T2 gains 2.0 h for ulogids and NEW-3. Per train, central: T1 58.5 h, T2 70.0 h, T3 83.25 h (merges included). Largest fixes: A11 10.0 h, A01 9.75 h; A12 is now 8.5 h; no fix is above 10 h.",
+  "calendar": "Weekly windows reset Sundays at about 05:00 UTC. W0 is the current window, to the 92% line on the evening of Tue 8 Dec 2026. W1 starts Sun 13 Dec, W2 Sun 20 Dec, W3 Sun 27 Dec, W4 Sun 3 Jan 2027, W5 Sun 10 Jan. W0 counts 0 h in the central and high cases (no ready stage is 1.5 h or less) and 2.4 h in the low case (B01's first bisect stage only).\nLOW case (87 h per window): T1 W1 Tue 15 Dec ~10:00 UTC; T2 (stop line) W2 Mon 21 Dec ~12:00; T3 W3 Mon 28 Dec ~04:00; F, P and hand-over all W3, Tue 29 Dec (~06:00, ~16:00, ~22:00).\nCENTRAL case (74.5 h): T1 W1 Tue 15 Dec ~15:00 (v4 ~12:00, same day); T2 W2 Tue 22 Dec ~11:00; T3 W3 Tue 29 Dec ~19:00; F, P and hand-over W4 Mon 4 Jan 2027 (~02:00, ~15:00, ~23:00).\nHIGH case (62 h): T1 Sun 20 Dec ~05:00, at the start of W2, because T1's high effort of 62.5 h is 0.5 h over one window; T2 W3 Sun 27 Dec ~21:00; T3 W4 Tue 5 Jan ~09:00; F W5 Mon 11 Jan; P and hand-over W5 Tue 12 Jan (~03:00, ~13:00).\nNarrowed to the stop line, with T2 +2.0 h: hand-over Wed 23 Dec (low), Mon 28 Dec (central), Mon 4 Jan (high).",
+  "problems_resolved": [
+   {
+    "ref": "P1 (never cut) SK-hv-16's money half, the helper cap figure",
+    "how": "Confirmed at baf73769 that the cap is rounded half-up: helpers/event-line.ts:63 and :76 use cap: chfOf(...), which goes through formatChf (event-lines.ts:459); entry.ts:55 does the same. A01 now owns it under the leftcent/budgetround rule: event-line.ts, entry.ts and lines.ts are edited beside the callers A01 already had (event-lines.ts:272 and :678, state-api views.ts:266 eventText, fake-daemon.ts:12755), with their cases. A01 sweeps capUsdMicro and helperEventLine(. One floor helper: CHF 0.296 reads CHF 0.29, and a cap under a centime reads 'less than CHF 0.01'. The checked_not_changed row and A13's narrowing note are corrected. A13's hours are unchanged because SK-hv-16 keeps 0.25 h for its words; A01 gets +0.5 h. A03 and A13 do their halves after A01."
+   },
+   {
+    "ref": "P2 android.yml not dispatched",
+    "how": "Each train's ci_ref.android dispatches android.yml (it has workflow_dispatch) on claude/nifty-knuth-f9udt0-backup/<train>, after ci.yml and desktop.yml, on the same head. It is read only and never a gate. The result goes into the handoff at once and into the next train's status commit; T3's goes into step F's first status note. The same train's status commit cannot hold it, because that commit is part of the head being tested. D5's how_applied is corrected."
+   },
+   {
+    "ref": "P3 A09 narrowing note assumed a T3 merge",
+    "how": "If the owner narrows, the T2 merge agent does ulogids and NEW-3 (about 2.0 h) in T2's status commit stage, which grows to 2.5 h; if that does not fit, they go first in the continuation handoff with their hours. T2's status_commit names this, and the narrowed calendar counts the 2.0 h."
+   },
+   {
+    "ref": "P4 W0 central 1.5 h could not be used",
+    "how": "W0 is now 0 h central and high, and 2.4 h low (B01's first bisect stage only). Central T1 moves from Tue 15 Dec ~12:00 to Tue 15 Dec ~15:00 UTC, the same day; this also includes A01's added hours."
+   },
+   {
+    "ref": "P5 sweep misses",
+    "how": "A01 sweeps budgetStopTitle: held-words.ts (:72-83) and session-status-words.test.ts (:229-242) are now edits. A09 sweeps refreshCopy: merged-copy.test.ts and merged-copy-restart.test.ts are sweep hits, and two-installs.ts is read only (it ignores the result, :984). B02's NEW-5 adds helpers-container.integration.test.ts:46 and a buildpack-deps sweep. runtime.md is read only for B02: :15168 keeps its tag, and the (request <id>) lines are history. SK-hv-20 now sweeps '\"docker\",' and 'docker events', which find helpers.cjs:221-230. The overlap check was re-run: B02 with A11 and A12, and B01 with A01 and A02, share 0 files, docs included."
+   },
+   {
+    "ref": "P6 (never cut) A01 money sweeps missed sites",
+    "how": "The six fault patterns ran over product source: 69 files. Of these, 19 are A01 edits, 12 are sweep hits and 38 are read only with a reason. New edits: ChangeCardDialog.tsx:55, summary.ts:54, session-review-answers.ts:112/146/155, depth.ts chfSpent :244-248, commands/settings.ts:792/931/1021 and run-words.ts:208. extensions/registry.ts:1334 is a sweep hit. specialist.ts:95 and sdk.ts:251 belong to A03, and start-check.ts:411 is internal. A01 goes before A05 (summary.ts) and A11 (session-review-answers.ts). Boundary cases at rates 0.70, 0.80 and 1.25 and at half-centimes are in A01's walk and T1's checks. A01 gets +1.0 h, so its fix is 9.75 h including P1."
+   },
+   {
+    "ref": "P7 (never cut) critic-skillread kept out",
+    "how": "Classified by the definition, it is a false label (F). The skill row says 'every agent' (skills/uses.ts:136-175 agentsWords), but critic.ts:632-636 filters the review's skills to the token's allowedSkills. The whole item, both halves, moves to A08 before the T2 stop line, with its patterns, its 0.5 h walk and its step F live check. never_cut_open goes from 72 to 73. A08 fix is now 9.25 h (+1.75 h, with mergedAt) and A12 fix is 8.5 h. A12's narrowing note is corrected, and the T3 text now names the train that landed each live check."
+   },
+   {
+    "ref": "P8 docs check, secret scan and Android result",
+    "how": "status_commit.when now says: after the local validation, run pnpm docs:check --base origin/claude/nifty-knuth-f9udt0 and pnpm secrets:scan && pnpm secrets:scan --logs locally, before the backup push. This is needed because ci.yml's Docs check runs only on pull_request. Android is dispatched after ci.yml and desktop.yml and its result is recorded in the handoff as read only. A red Android job gets a docs/status/BLOCKERS.md line and is not re-run."
+   },
+   {
+    "ref": "P9 D4 sweep defects",
+    "how": "nullproject has its own patterns: !m.project_id, !m.projectId and 'if (!projectId) continue'; A10's spurious refreshCopy hits are gone. freezewindow sweeps kill.register( (17 hits): the product callers in loop.ts, sdk.ts and registry.ts are sweep hits, the tests are read only, and presence.ts:86 is device.register, not the kill switch. cdpconfirm runs -w Confirm over apps/ui/test and apps/mobile/e2e (17 hits): mobile-shell-signer.test.ts becomes a B02 edit and every other hit is read only for B02. All 54 sweep texts that had no pattern (21 of them never cut) now have one, and the generator asserts none is left. mergedAt is in A08: status-board.ts:994, memory.ts:283/:536 and merge-record.ts are edits, and the readers are read only. Overlap was re-run for all five concurrent pairs: 0 shared files."
+   },
+   {
+    "ref": "P10 contingencies",
+    "how": "If B01 is not merged by T1's validation, the T1 walk is read against the expected reds (41/43, with bob-plan-leaves-out-ada and bob-sees-ada-live red) and B01 merges with T2. At the cap, B01 writes either the cause or the bisect state (last good, first bad, runs used) to the handoff and moves on; lane A does not wait. There are 61 first-parent commits (66 by the critic's count), so each check needs 6-7 runs and the 14-run cap is 7+7 with no slack. C01 is shown as 0 h if not run, 6.5 h if run (high 9.1 h). The stage-size text now says 'about 5 h (7%)'."
+   }
+  ],
+  "reclassified": [
+   {
+    "id": "W8j-lce-reviewround",
+    "now_never_cut": true,
+    "reason": "money: the session review aggregates each round on their own (daemon/views.ts:1270-1272), so the review line and the header can differ by a centime",
+    "bundle": "A01"
+   },
+   {
+    "id": "W8j-lce-sharetasks",
+    "now_never_cut": true,
+    "reason": "missing test of money: a task's share in the log line, Tasks in this session and the header (SessionPage.tsx:182, :469) has no case reading them as one figure",
+    "bundle": "A01"
+   },
+   {
+    "id": "W8j-lce-quotematch",
+    "now_never_cut": true,
+    "reason": "money: costQuoteOf keeps the last RUN_SPENT_WORDS match (event-audience.ts:309-325), so a title holding ': it spent CHF x' moves the quoted figure",
+    "bundle": "A01"
+   },
+   {
+    "id": "W8j-lce-stopquote",
+    "now_never_cut": true,
+    "reason": "money: 'this run spent CHF a, CHF b in all' (event-audience.ts:349-353, read at views.ts:996 and :1073) can pair the wrong figures",
+    "bundle": "A01"
+   },
+   {
+    "id": "W8h-ct8-tests",
+    "now_never_cut": true,
+    "reason": "missing test of money: the subscription-ledger row with planUsageShare (billing caps.ts:126, :194) and the CostsTab render have no case",
+    "bundle": "A01"
+   },
+   {
+    "id": "W8j-mgsk-roomdrift",
+    "now_never_cut": true,
+    "reason": "money: oversize-view.ts:46 prices the room back from USD, so at rate 0.70 the Start check reads 15,999 micro-CHF of room instead of 16,000",
+    "bundle": "A02"
+   },
+   {
+    "id": "W8i-rv8-phoneclient",
+    "now_never_cut": true,
+    "reason": "missing test of money: the money-lag case reaches the phone by writing straight into the store (real-daemon-start-check.test.ts:458, :772, :838), not through the phone client",
+    "bundle": "A02"
+   },
+   {
+    "id": "W8j-sknc-phoneplanold",
+    "now_never_cut": true,
+    "reason": "money: an older plan card on the phone shows 'cost not known' and still offers Approve and start (InboxScreen.tsx :117-150; state-api views.ts:215)",
+    "bundle": "A03"
+   },
+   {
+    "id": "W8j-rvpw-stateapiself",
+    "now_never_cut": true,
+    "reason": "missing test: routes.test.ts:1102 and :1174 compare requestView with itself, so the phone's card words cannot fail",
+    "bundle": "A03"
+   },
+   {
+    "id": "W8j-skfrv-ghesource",
+    "now_never_cut": true,
+    "reason": "security: source-git.ts:233 reads owner/name from github.com on a GitHub Enterprise install, so an agent may use skill content from a host the person did not name",
+    "bundle": "A04"
+   },
+   {
+    "id": "W8j-rvquit-keepahead",
+    "now_never_cut": true,
+    "reason": "money and a false sentence: readHeld drops a hold whose sha is not the branch tip (pr-executor.ts:1324-1339), while the Quit now line says the work stays",
+    "bundle": "A05"
+   },
+   {
+    "id": "W8j-lce-limitzone",
+    "now_never_cut": true,
+    "reason": "false sentence: limitTimeWords is worded when stored (github-limit-words.ts:52), so after a time zone change it names a wrong clock time",
+    "bundle": "A05"
+   },
+   {
+    "id": "W8j-lce-whymissing",
+    "now_never_cut": true,
+    "reason": "false sentence: 'it updates when GitHub answers' (status-board-words.ts:836) while the cause is GitHub's limit",
+    "bundle": "A05"
+   },
+   {
+    "id": "W8j-lce-changeswording",
+    "now_never_cut": true,
+    "reason": "false sentence: 'GitHub's limit on changes held up ...' (event-lines.ts:630) for a different limit",
+    "bundle": "A05"
+   },
+   {
+    "id": "W8j-lce-theretests",
+    "now_never_cut": true,
+    "reason": "missing test of a false sentence: the other-computer forms (github-wait.ts:181, :303) have no two-installs read",
+    "bundle": "A06"
+   },
+   {
+    "id": "W8j-sknc-docssiblings",
+    "now_never_cut": true,
+    "reason": "false count: a docs pull request opened or updated outside the docs step leaves the Done count wrong (sibling of docslag)",
+    "bundle": "A06"
+   },
+   {
+    "id": "W8j-skchk-splitother",
+    "now_never_cut": true,
+    "reason": "missing test of security: the split paths and the specialist edit narrow the skills a part may use; only one path has a case",
+    "bundle": "A07"
+   },
+   {
+    "id": "W8j-skag-editspecialist",
+    "now_never_cut": true,
+    "reason": "false sentence: after a specialist change, the drawer and plan card still list the old specialist's skills",
+    "bundle": "A07"
+   },
+   {
+    "id": "W8j-skchk-guidesplit",
+    "now_never_cut": true,
+    "reason": "false sentence in the user guide: user-guide.md:2172 says each part gets the skills the task had",
+    "bundle": "A07"
+   },
+   {
+    "id": "W8j-fxpw-answersmarker",
+    "now_never_cut": true,
+    "reason": "writing to the person's work: a request id in the decision record committed to their repository (confirmed under D1)",
+    "bundle": "A07"
+   },
+   {
+    "id": "W8j-pm5-staledialog",
+    "now_never_cut": true,
+    "reason": "false sentence: Escape on a dialog answered elsewhere says 'You said no; nothing changed.' (request-words.ts:390, :404) or 'it may have expired' (executor.ts:2049)",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-stf-readpromise",
+    "now_never_cut": true,
+    "reason": "promise to check: the Skills group says its list 'updates when' a frame arrives (SkillsGroup.tsx:18-19), and not every path sends one",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-lce-handoffday",
+    "now_never_cut": true,
+    "reason": "false day: reachedStatusAt uses the session's ended_at (project-facts.ts:337)",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-lce-planansweredday",
+    "now_never_cut": true,
+    "reason": "false day: answered_at ?? updated_at (decision-views.ts:89)",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-lce-mergedatnow",
+    "now_never_cut": true,
+    "reason": "false day: merges stamp 'now' as merged_at (status-board.ts:994, memory.ts:283/:536, merge-record.ts:28-34)",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-lce-docrecallday",
+    "now_never_cut": true,
+    "reason": "false day in chat: recall dates files by modification time, which a clone sets (read-tools.ts:253, recall.ts:1199)",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-wf-diskholds",
+    "now_never_cut": true,
+    "reason": "missing test: diskHolds swallows every error (skills-sources.test.ts:530), so the Windows-names case cannot fail",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-skfind-winheldfile",
+    "now_never_cut": true,
+    "reason": "missing test: pruneStore (fetch.ts:456) has no case for a file Windows holds open",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8i-mb-holdthinui",
+    "now_never_cut": true,
+    "reason": "missing test of a false sentence: the hold case calls scheduler.requestStart, not the person's Start",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8i-wnc-tests",
+    "now_never_cut": true,
+    "reason": "missing test of a false sentence: the refused verdict has no voice-path or remote-watcher drain case",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-stf-doublestop",
+    "now_never_cut": true,
+    "reason": "false sentence: user-guide.md:1895 promises never 'Stopped by you' while the session still works, but a second Stop while preparing says it",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-lce-critic-skillread",
+    "now_never_cut": true,
+    "reason": "false label (new in v5, P7): the skill row says it is on for 'every agent' (skills/uses.ts:136-175 agentsWords), but critic.ts:632-636 filters the review's skills to the token's allowedSkills, so the critic got no use_skill (finding 15). Moved whole from A12 to A08",
+    "bundle": "A08"
+   },
+   {
+    "id": "W8j-rvquit-eventtext",
+    "now_never_cut": false,
+    "reason": "checked against the definition: a clean Quit writes 'Stopped: Forerunner was closed.'; 'Interrupted' appears only where it is true",
+    "bundle": "A10"
+   }
+  ],
+  "summary": "Money comes first. A01 puts one floor-to-whole-cents rule on every figure of money left, spent or quoted: the helper cap figure, and every site the money fault patterns found. B01 runs beside it and checks why the two-person journey fails, with its bisect capped at 14 runs. A02 makes the CHF figure set at the Start and at each month check read the same on every screen. A03 covers run limits, helper money, planner budgets and the plan card on every device. T1 then merges. A04 keeps the GitHub token and skill sources at their home and guards pushes and outside text. A05 keeps paid work through GitHub's limit and fixes the limit words. A06 fixes kept work that disappears and the waiting counts. A07 fixes the split, run-state, skill-update and last-seen sentences. A08 fixes the wrong days, the stale dialog, the double Stop, the critic's skills label and the missing tests. T2 then merges; this is the stop line, and all 73 never-cut items are done by then. Next come the majors: A09 (Windows copy, GitHub waits, the merge hang, the update log) and A10 (interrupted-session sentence, Stop keeps the work). C01 runs only if the two-person cause turns out to be in the app. Then the rest: A11, A12 and A13, with B02 (bench and CI tooling) running beside A11 and A12. T3 merges, step 5 ends, and F, P and the hand-over follow.",
+  "open_questions": [
+   "Narrowing by Sun 13 Dec: should any T3 bundle be dropped (A09, A10, A11, A12, A13, B02; C01 is conditional)? None of them holds a never-cut item, and narrowing saves about one weekly window. If narrowed, ulogids and NEW-3 move into T2's status commit (+2.0 h). Default: no narrowing; every item stays in step 5.",
+   "HL-12, the Performance page Helpers row: build it (about 11 h in lane A after A13, plus about 3.5 h as its own train)? Default: not built; the eight other specialists keep helpers off ('Off until measured').",
+   "New, owner-only: AGENTS.md:130 asks for 'CI green on Windows and Linux (and Android for app changes)', but D5 makes android.yml read only. Should a red Android job hold the main-line push of a train that changes apps/? Default: no. Android is dispatched on every train's backup ref and read, the result goes into the handoff and the next status commit, and a red job gets a docs/status/BLOCKERS.md line, but it does not hold the push."
+  ]
+ },
+ "recheck": {
+  "verdict": "needs-changes",
+  "problems": [
+   {
+    "what": "A08's critic-skillread rule (never cut: security, a review must never hold a skill that its session's token does not hold) misses the two places that enforce it. The sweeps use narrowed paths: allowedSkills over packages/critic/src and packages/runtime/src/loop only, and use_skill over loop, critic and evals/registry/critic only. They do not reach the use_skill tool's own check or the hook check.",
+    "evidence": "At baf7376: packages/runtime/src/skills/tool.ts:115 has `const held = (claims.allowedSkills ?? []).some(...)`, the use_skill tool's own check. packages/runtime/src/enforcement/hooks.ts:431-432 has the hook-side allowedSkills check. Neither file is in any A08 list (files, sweep hits or read only). compose.ts:8155 `allowedSkills: await sessionSkillClaims(projectId ?? null)` is covered through compose.ts. The rule is therefore split from the code that makes its security half true, and it is one of the 73 never-cut items that must land before the T2 stop line.",
+    "fix": "Run the allowedSkills and use_skill sweeps again over all of packages/runtime/src and packages/critic/src. Put tool.ts and hooks.ts in A08 as edits, or as read only with a stated reason for each line. Add a failing-first case that shows a review session whose token lacks a skill is refused at the tool and at the hook. Restate A08's hours and check again that A08 shares no file with anything that runs beside it (it runs alone in lane A, and B01 must be finished or paused).",
+    "never_cut": true
+   },
+   {
+    "what": "B01 marks bob-plan-leaves-out-ada and bob-sees-ada-live as `known` (the D2 mechanism behind every train's 41/43 walk). This turns pnpm check red, because scripts/bench-scripts.test.ts asserts that the two-person journey has no known checks and limits known-check owners to a fixed list. The file is in no B01 list and is not in C01's conditional list.",
+    "evidence": "At baf7376, scripts/bench-scripts.test.ts, describe 'w8-journey, wave 8: the two-person journey's end state': test W8-journey-5 asserts `expect(checks.allChecks().filter((c) => c.known)).toEqual([])`. An earlier test requires every known check's owner to be in AREAS = [\"w8-shared-repo\",\"w8-repo-guide\",\"w8-status-read\",\"w8-status-write\",\"w8-github-feed\",\"w8-issue-host\"]. In the plan, scripts/bench-scripts.test.ts appears only in A13 and B02, never in B01 or C01. T1's gate (pnpm check on the backup ref, check-linux and unit-windows) would fail as soon as B01 lands the marks.",
+    "fix": "Add scripts/bench-scripts.test.ts to B01. Change W8-journey-5 on purpose so that it allows exactly the two named `known` checks with their owner and reason, and add the owner to AREAS or check it explicitly. Add the same file to C01's conditional list, so that C01 restores the `toEqual([])` assertion when the marks are removed. No collision: A01 and A02 (beside B01) do not touch the file, and A13 and B02 never run beside B01. Add about 0.25 h to B01.",
+    "never_cut": false
+   },
+   {
+    "what": "Three findings that were added to the helpers-visible leftovers file before plan v5 was written are neither placed in a bundle nor declared outside step 5. The plan's 186-item inventory is therefore stale.",
+    "evidence": "/tmp/frbench/helpers-visible-leftovers.md was modified at 10:15:40 and the plan at 10:26:51. The file now has NEW-6 (scripts/android-apk-verify.mjs:138 runs apksigner with spawnSync and no timeout; bound it failing test first; U-entry if a person can see it), NEW-7 (scripts/android-keystore.test.ts `toThrow(/password/i)` always matches; the alias is not pinned) and NEW-8 (the Windows unit shards upload no test-logs artifact; check the ci.yml upload path). The plan has 0 mentions of NEW-6, NEW-7 or NEW-8. It names only the keystore-stall fix (fix/win-keystore-stall, 63f54297) as merging before step 5.",
+    "fix": "Either put NEW-6..8 in B02 (it already edits ci.yml and owns test tooling; about +1.5 to 2 h, sizes S/S/S plus a failing-first test for NEW-6) or list them explicitly as outside step 5 with a reason. Then restate the inventory (186 -> 189), B02's hours, D8's 10 h B02 limit and the T3 date. Run the overlap check again so that B02 still shares no file with A11 or A12 (scripts/android-*.mjs and .test.ts appear in neither).",
+    "never_cut": false
+   },
+   {
+    "what": "The high-case calendar explains T1's slip to Sun 20 Dec in a way that contradicts the plan's own rule_92 and D3. The plan says T1 high (62.5 h) is 0.5 h over the 62 h high window, so its last merge stage 'does not start below the 92% line'. Under rule_92, however, 62 h of work is about 86.8% of the week, and a 0.25 to 0.75 h merge stage ends near 88%, below 92%.",
+    "evidence": "rule_92: forecast = current weekly usage + hours x 1.4%. 62 h x 1.4% = 86.8%; 62.5 h = 87.5%. D3 gives 65 to 90 h of usable work per window. The 62 h 'high' usable figure is a modelling assumption that keeps time unused. The 92% rule does not force it. The hour figures (T1 high 62.5, T2 77.5, T3 98.35; total 238.35) are correct. Only the stated reason and the T1 high date do not follow.",
+    "fix": "Either restate the reason as 'the high case keeps about 3 h unused per window as a margin, so the last 0.5 h of T1 moves to the next window' or move T1 high to about Tue 15 Dec ~19:30 and check the T2 and T3 high dates again (T2 high stays about Sun 27 Dec).",
+    "never_cut": false
+   },
+   {
+    "what": "Small sweep misses (none never cut; lane A is serial, so none causes a collision). One person-facing choice may also need the owner.",
+    "evidence": "docs/maintainers/commands.md:1467 names monthlyCapAt but is not in A02 (A02 owns the monthly-cap words). The 'Doc drift' text in packages/runtime/src/loop/critic.ts is not in A12. scripts/sandbox-full-review.mjs (also runs 'docker events', SK-hv-20) and scripts/bench/journeys/redo-promise.cjs (--clean, SK-hv-9) are not in B02. packages/runtime/src/session/money-words.ts (moneyWords, 'less than CHF 0.01') is in no A01 list, although A01 changes every caller of chfOf/moneyWords. staledialog changes what Escape does, and AGENTS.md says 'a choice about what a person sees or must do ... goes to the owner as options in the U-entry; build only what is decided'.",
+    "fix": "Add commands.md to A02, loop/critic.ts to A12, sandbox-full-review.mjs and redo-promise.cjs to B02 (as edits or read only with a reason; check again that B02 shares no file with A11 or A12), and money-words.ts to A01 as read only or edit. Either show that the Escape behaviour is already decided, or add it to the owner questions with a default.",
+    "never_cut": false
+   }
+  ],
+  "checked": [
+   "The earlier v4 problems P1 to P10 against v5. P1: event-line.ts:63/:76/:77 and helpers/entry.ts:55 capChf are in A01; checked_not_changed and the A13 note are corrected. P2/P8: android.yml is dispatched in every train's ci_ref; status_commit.when runs pnpm docs:check and secrets:scan locally (ci.yml's Docs check step is `if: github.event_name == 'pull_request'`). P3: A09 narrowing note -> +2.0 h at the T2 status commit, counted in the narrowed calendar. P4: W0 central and high 0 h, low 2.4 h. P5: held-words.ts, session-status-words.test.ts, merged-copy*.test.ts, helpers-container.integration.test.ts IMAGE, runtime.md read only for B02, and SK-hv-20 multi-line 'docker events' are all placed. P6: summary.ts:54, session-review-answers.ts and ChangeCardDialog.tsx are in A01. P7: critic-skillread is in A08 before T2, count 73. P9: nullproject, freezewindow, cdpconfirm (apps/ui/test and mobile e2e), kill.register(, replaceOlderUpdates and mergedAt (A08) are placed. P10: B01 slip, cap outcome, C01 figure and the 5 h / 7% wording are stated. All are confirmed fixed.",
+   "Never-cut coverage and order: 73 items (A01 9, A02 10, A03 10, A04 7, A05 7, A06 7, A07 11, A08 12), all before the T2 merge stop line. Spot checks of classifications: eventtext, doublestop (user-guide.md:1895), stopkept-words (user-guide.md:1132-1167 describes behaviour), sdkecho (askPersonResult in person-questions.ts:733 is shared and has no request id). Only the critic-skillread file gap was found.",
+   "Inventory arithmetic: 186 total, 179 open, items sum to 179 (stale by NEW-6..8, see problems).",
+   "Hours: fix 136.75 + review 15 + fix-up 42 + merges 18 = 211.75 central. T1 58.5, T2 70, T3 83.25. Low 199.75 and high 238.35 (with a failed-merge +2.5 and C01 9.1) recomputed and consistent. Largest stage A11 at about 5.12 h.",
+   "Calendar: the low, central, high and narrowed dates recomputed against 87/74.5/62 h usable per window with Sunday ~05:00 UTC resets. Central T1 Tue 15 Dec ~15:00, T2 Tue 22 Dec ~11:00, T3 Tue 29 Dec ~19:00, F/P/G Mon 4 Jan all follow. The high-case T1 reason does not.",
+   "Concurrency (own overlap script, prefix semantics, docs included). Pairs that run at once share no file: A01/B01, A02/B01, A05/B01, A10/B02, A11/B02, A12/B02. Pairs that do share files (A03/B01 and A04/B01: testing.md and bench-role-player.test.ts; A09/B02; A13/B02 with 5 files) are serialised by B01's pause rule and B02's pause through A13. A01, A02, A05, A11 and A12 have no non-test file under testenv/, tests/e2e/, scripts/ or .github/, so the testing.md ownership claim holds.",
+   "Money fault patterns (toFixed(, / 1_000_000, / 1e6, UsdMicro *, * chfPerUsd, * rate) over apps, packages and services, tests excluded: 69 files, all placed in A01 as edit, sweep hit or read only. request-words.ts:864-869 chfAt (half-up cents) is an A01 sweep hit. billing-order-routes.ts:157 is A02's.",
+   "git grep spot checks of file lists at baf7376 for A02, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, B01 and B02. Misses are listed in the problems.",
+   "Workflows at baf7376: ci.yml push filter ('!claude/*-backup/**' excluded, so dispatch is required) and job names (check-linux, app-tests-linux, check-windows, unit-windows x2, gitleaks, dependency-audit, sandbox-image, sandbox-full-review). desktop.yml build/ui-unit/window/installers/drop-unchecked. android.yml push on main only plus workflow_dispatch. They match the plan's gate_jobs. package.json docs:check (scripts/docs-check.mjs --base) and secrets:scan exist.",
+   "Lead decisions D1 to D8: D1 never-cut definition applied, D2 known marks and capped bisect (14 runs, 61 first-parent commits since 2026-12-01 verified), D3 92% rule, D5 backup-ref CI, D6/D7 order and lane rules, and the D8 B02 limit. All are applied, apart from the problems listed (D2 mechanism breaks bench-scripts.test.ts; the D3 reason is misstated for T1 high)."
+  ],
+  "estimate_view": "The hour model is internally consistent: 211.75 h central (low 199.75, high 238.35). The central dates follow from 74.5 usable hours per window: T1 Tue 15 Dec, T2 Tue 22 Dec (the never-cut stop line), T3 Tue 29 Dec, hand-over Mon 4 Jan. Three fixes change the figures slightly. Placing NEW-6..8 in B02 adds about 1.5 to 2 h to T3 (still inside D8's 10 h B02 limit only if B02's own figure leaves room; restate it). The A08 skill-check files add about 0.5 h before the T2 merge. The bench-scripts.test.ts change adds about 0.25 h to B01. Central T2 moves by under an hour and T3 by about 2 h, still Tue 29 Dec. The high-case T1 date of Sun 20 Dec rests on a reason that contradicts rule_92; under the plan's own 1.4%/h, T1 high lands about Tue 15 Dec evening unless the plan states the 3 h margin as its assumption. I would not start step 5 until the never-cut A08 gap and the B01 test break are fixed. The other problems are small and can be fixed in the same revision."
+ },
+ "final": "/tmp/frbench/step5-bundle-plan-v5.json",
+ "verdict": "needs-changes"
+}

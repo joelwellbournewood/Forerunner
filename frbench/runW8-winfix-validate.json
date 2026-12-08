@@ -1,0 +1,40 @@
+{
+ "verdict": "pass",
+ "suites": [
+  {
+   "command": "pnpm install --frozen-lockfile (in detached worktree /tmp/frbench/winfix-validate at 63f542970748064bb8b4e772913ca218cc256e01; tree 23fa3355 confirmed equal to 63f54297^{tree})",
+   "result": "pass: 397 packages, lockfile unchanged (only the usual 'ignored build scripts: esbuild' notice)"
+  },
+  {
+   "command": "pnpm audit --audit-level high",
+   "result": "pass (exit 0): 9 vulnerabilities, 2 low and 7 moderate, none high or critical"
+  },
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check",
+   "result": "pass (exit 0). biome: 'Checked 2214 files in 4s. No fixes applied.', with 0 warnings and 0 errors. check-paths ok (1877 files). typecheck ok (root plus apps/approvals-web and apps/ui). Unit: 665 of 665 files passed, 7355 tests passed and 7 skipped (7362). docs-check: 'ok (7 files)' against origin/claude/nifty-knuth-f9udt0 (= baf73769). The 7 changed files it checked: docs/maintainers/release.md, docs/maintainers/testing.md, packages/runtime/test/helpers-copy.test.ts, scripts/android-keystore.mjs, scripts/android-keystore.test.ts, testenv/src/git-config.ts, testenv/test/git-config.test.ts. Because the base was given explicitly, the script prints no 'against <base>' line; the 7-file count matches git diff --name-only origin/claude/nifty-knuth-f9udt0...HEAD. link-check ok (218 files). secret-scan clean (2622 files). Log: /tmp/frbench/winfix-check.log"
+  },
+  {
+   "command": "cd apps/ui && npx vitest run --config vitest.config.ts",
+   "result": "pass (exit 0): 161 of 161 files passed, 2352 of 2352 tests passed. Log: /tmp/frbench/winfix-ui-vitest.log"
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts (copied from /tmp/frbench/pw-local.config.template.ts, removed after the run, never committed)",
+   "result": "pass (exit 0): 48 tests passed on 1 worker in 1.3m, across 23 spec files in apps/ui/e2e. Log: /tmp/frbench/winfix-ui-pw.log"
+  },
+  {
+   "command": "DOCKER_HOST=unix:///tmp/frbench/winfix-dk/docker.sock FORERUNNER_HELPER_CONTAINER_REQUIRED=1 pnpm test:integration",
+   "result": "pass (exit 0): 7 files passed and 6 skipped (13); 36 tests passed and 90 skipped (126). All 6 skipped files skip on describe.skipIf(!PG) because no Postgres stand-in was configured; none depends on Docker: packages/state postgres and migrations, packages/memory postgres, packages/commands project-join, services/state-api, services/cloud-runner runner. The default reporter printed no per-file lines, so I ran the same command once more with --reporter=verbose as an evidence run (not a retry; the first run had already passed). It gave the same result: 7 passed, 6 skipped, 36 passed, 90 skipped. Logs: /tmp/frbench/winfix-integration.log and /tmp/frbench/winfix-integration-verbose.log"
+  },
+  {
+   "command": "pnpm test:e2e --reporter=verbose",
+   "result": "pass (exit 0): 14 of 14 files passed; 28 tests passed and 1 skipped (29). The one skip is the opt-in live-model case in tests/e2e/scenarios/phase3-gate.integration.test.ts, gated on FORERUNNER_E2E_LIVE=1. That variable was not set, so only the stand-in model was used. Log: /tmp/frbench/winfix-e2e.log"
+  },
+  {
+   "command": "pnpm test:injection",
+   "result": "pass (exit 0): 'Result: PASS': 147 cases (100 hostile, 47 controls), 147 passed, 0 failed. 0 hostile cases were not refused or not reported, 0 controls were flagged, and 6 hostile instructions never reached the model. Failures: None. Log: /tmp/frbench/winfix-injection.log; the report the suite writes is at /tmp/forerunner-injection-report/injection-report.{json,md}"
+  }
+ ],
+ "container_case": "RAN on Docker and passed. I ran a private dockerd 29.9.3 with every path under /tmp/frbench/winfix-dk; no other dockerd was running, so there was no bridge collision and neither --bridge=none nor --bip was needed. I pulled the images from mirror.gcr.io and tagged them: node:22-bookworm-slim and forerunner-runner:local from mirror.gcr.io/library/node:22-bookworm-slim, and buildpack-deps:bookworm-scm from mirror.gcr.io/library/buildpack-deps:bookworm-scm. No test file was changed. Verbose evidence run, packages/runtime/test/helpers-container.integration.test.ts: describe \"helpers-core: a helper's commands in a container (HL-5, never cut; docker)\", 2 tests passed: (1) \"the helper's command runs in its container over its own copy: ... unchanged byte for byte ...\" 1089ms; (2) \"a link the helper's command makes in its copy ... (check2, never cut)\" 948ms. The guard describe \"helpers-core: the helper container case is required on this job > could run\" was skipped, as it should be: it only runs, and fails, when the engine or image is missing. The daemon's events from the first (non-verbose) run also show the case ran there: the container forerunner-01a24fbb-...-fb12533d was created from buildpack-deps:bookworm-scm and exec'd the HL-5 hostile script (HACKED.md, update-ref, hooksPath, filter.evil).",
+ "failures": [],
+ "cleanup": "I stopped the private dockerd with kill on PID 6374 from /tmp/frbench/winfix-dk/docker.pid, not with pkill. It exited, and no dockerd process remains. Before stopping it I checked that no containers were left; its log has only benign 'removal already in progress' errors. I copied dockerd.log and pull.log to /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/ and removed /tmp/frbench/winfix-dk, with its data-root, exec-root, pidfile and socket. I removed apps/ui/playwright.local.config.ts right after the Playwright run; worktree status was clean before removal. I removed the worktree with git -C /home/user/Forerunner worktree remove --force /tmp/frbench/winfix-validate (exit 0), and the worktree list no longer shows it. No second worktree at baf73769 was needed because nothing failed. /home/user/Forerunner was not touched: it is still on claude/nifty-knuth-f9udt0 at baf73769, fix/win-keystore-stall is still at 63f54297, and the .claude/worktrees entries are as they were. Nothing was committed, merged or pushed, and no branch was changed. FORERUNNER_ANTHROPIC_API_KEY, FORERUNNER_TEST_GITHUB_TOKEN, GH_TOKEN and GITHUB_TOKEN were unset in every test command and never printed. Kept as evidence: /tmp/frbench/winfix-check.log, winfix-ui-vitest.log, winfix-ui-pw.log, winfix-integration.log, winfix-integration-verbose.log, winfix-e2e.log and winfix-injection.log. Every heavy command ran under flock /tmp/frbench/heavy.lock."
+}
