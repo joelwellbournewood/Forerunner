@@ -2267,19 +2267,26 @@ model, in its own copy of the project, and hands back what it found or drafted; 
 decides what to use. A helper never changes your project, pushes, merges, comments on GitHub or
 asks you anything.
 
-- **Not on yet.** This version offers helpers only when Forerunner is started with
-  `FORERUNNER_HELPERS=1`; the switch per agent and the helper lines in the session log come in a
-  later version. Tasks your cloud runner runs use no helper; its log says "Helpers are off on the
-  cloud runner until they are checked there." once when it starts.
+- **Who may use one.** Since 7 December 2026 the coder and the researcher may use helpers
+  (see the next paragraph); the other specialists may not yet. Tasks your cloud runner runs use no
+  helper; its log says "Helpers are off on the cloud runner until they are checked there." once
+  when it starts.
 - **One at a time.** A specialist's run has at most one helper working at a time and at most
   four in all.
 - **Money.** A helper is paid from its task's budget: it may spend at most a quarter of what the
   specialist's run has left when it starts, so no helper ever takes a task, a session or your
-  monthly cap past its limit. When there is no room for a helper, the specialist is told so and
+  monthly cap past its limit, and never the part the run keeps to finish ("keeping a reserve of
+  ... to finish" in the session log). When there is no room for a helper, the specialist is told so and
   does the work itself; nothing is spent. What a helper spent is in the task's figure, the
   session's spent figure and the session log's lines once, with Details on or off. When helpers
   are offered, the Start dialog and the plan card say it once per specialist: "The coder may use
-  helpers, paid from each task's budget (so far about 12% of its work)."
+  helpers, paid from each task's budget; so far about 12% of its spend went to them." They say
+  it only when at least one of that specialist's tasks there has room for a helper; when every
+  one of its budgets is too small for one, or the session's budget you set is, there is no such
+  sentence, and those runs start no helper. On your Claude subscription a run needs a somewhat
+  larger budget for a helper than on an API key. The figure is money: of what the coder's recent tasks spent on their work (its
+  helpers included, the critic's reviews not), the part its helpers cost. It is not how much of
+  the work they did; the task drawer's "Used" line says what the coder kept of a helper's draft.
 - **Commands.** A helper runs the project's tests or other commands only in the Docker sandbox,
   on its own copy, never on your computer itself. Without Docker, or on your Claude
   subscription when Claude Code may not run commands on this computer, it does not run them and
@@ -2288,9 +2295,38 @@ asks you anything.
 - **Stop.** Stop now, Stop all and Quit end the helper with its specialist; what it spent until
   then is in the task's and the session's figures.
 - **In the task drawer.** Each helper's run is its own row, "coder's helper", with how it ended
-  and what it spent; it has no report and changed no file of the project. The task's other words
+  and what it spent (a helper stopped by one of your limits names it with its amount: "Stopped at
+  this month's cap of CHF 150.00"); it has no report and changed no file of the project. The task's other words
   (Running, the cost view, Continue after a pause) read the specialist's own run, never its
   helper's.
+
+#### Helpers you can see and switch off (2026-12-07)
+
+- **On for the coder and the researcher.** Settings, Models has a Helpers column. The coder and
+  the researcher read "Helpers: On"; click it, choose Off and click **Save** to switch that
+  specialist's helpers off (it then reads "Helpers: Off"), and the same way on again. The
+  change is one row in Changes, with Undo. A helper already working finishes; the
+  specialist's next ask is refused and the session log says "The coder asked for a
+  helper, but its helpers are switched off now; it goes on without one." The other specialists
+  read "Helpers: Off until measured": they work without helpers, and Settings has no switch for
+  them. Undo in Changes puts the switch back and says so: "Undone: the helpers switch of the
+  coder specialist for Alice is back to off." A run has at most four helpers; a fifth ask is
+  refused, and with Details on the log says "The coder asked for another helper, but a run may
+  have at most four helpers; it goes on without one."
+- **In the session log.** Each helper is a few lines: "The coder asked a helper (Haiku) to draft
+  the tests for src/sum.ts; it may spend up to CHF 0.30 of this task's budget.", then how it
+  ended and what it spent ("The coder's helper finished in 2 min for CHF 0.04: a draft of 12
+  lines."), then what the coder did with it ("The coder used the helper's draft (10 of 12 lines
+  kept)."). "Kept" is counted in the coder's files after its run, not taken from what the coder
+  says. On a computer without Docker a helper cannot run its checks: its line then ends "; it
+  could not run checks here: no container sandbox." and the drawer says the same. When there
+  was no room in the budget for a helper, the log says so and nothing was spent. What each
+  helper spent is on its own line, so the lines still add up to the session's spent figure.
+- **In the task drawer.** A Helpers section below Skills lists each helper: what it was asked,
+  how it ended, what it spent, whether it checked its draft, what the specialist kept, and "What
+  it returned". A web page a helper read is marked "(read by its helper)".
+- **The review.** The critic is told which parts of the work came from a helper and reviews them
+  as the specialist's own.
 
 ## Your agent's name
 

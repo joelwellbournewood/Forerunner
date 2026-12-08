@@ -2321,26 +2321,41 @@ export function createDaemonApp(
       })),
       // helpers-core (HL-8): a sentence for each specialist of the tasks the session takes
       // that may use helpers here; nothing it prices or refuses changes.
-      helpers: await startHelperLines([
-        ...r.runnable.map((t) => t.taskId),
-        ...(r.oversized ? [r.oversized.taskId] : []),
-        ...r.later.map((t) => t.taskId),
-      ]),
+      helpers: await startHelperLines(
+        [
+          ...r.runnable.map((t) => t.taskId),
+          ...(r.oversized ? [r.oversized.taskId] : []),
+          ...r.later.map((t) => t.taskId),
+        ],
+        r.workBudgetUsdMicro,
+      ),
     };
     return c.json(view);
   });
 
-  /** HL-8: the Start dialog's helper sentences for the session's tasks, each specialist once. */
-  const startHelperLines = async (taskIds: readonly string[]): Promise<string[]> => {
+  /**
+   * HL-8: the Start dialog's helper sentences for the session's tasks, each specialist once;
+   * fixup2 of helpers-visible (item G): only for a specialist one of whose tasks here has room
+   * for a helper, its run capped by the session's work budget the check read.
+   */
+  const startHelperLines = async (
+    taskIds: readonly string[],
+    sessionWorkUsdMicro: number,
+  ): Promise<string[]> => {
     const specialists: string[] = [];
+    const tasksOf = new Map<string, TaskRow[]>();
     for (const id of taskIds) {
       const task = await rt.store.task.get(id).catch(() => undefined);
       if (!task) continue;
-      specialists.push(canonicalSpecialistName(task.specialist ?? "coder"));
+      const specialist = canonicalSpecialistName(task.specialist ?? "coder");
+      specialists.push(specialist);
+      tasksOf.set(specialist, [...(tasksOf.get(specialist) ?? []), task]);
     }
     const out: string[] = [];
     for (const specialist of specialistsInOrder(specialists)) {
-      const line = await rt.helpers.lineFor(specialist).catch(() => null);
+      const line = await rt.helpers
+        .lineFor(specialist, tasksOf.get(specialist) ?? [], { sessionWorkUsdMicro })
+        .catch(() => null);
       if (line) out.push(line);
     }
     return out;
@@ -3426,9 +3441,19 @@ export function createDaemonApp(
       // helpers-core (HL-8): the plan's specialists that may use helpers, as the Start dialog
       // says them once its tasks are written.
       if (planTasks && view) {
+        // R-inboxperf: the helper room's billing read goes through this request's chooser batch.
+        batch ??= rt.chooser.batch();
+        const memo = batch.billing;
         const planHelpers = await planHelperLines(row, {
           has: (name) => rt.specialists(name) !== undefined,
-          helpersLine: (specialist) => rt.helpers.lineFor(specialist),
+          // fixup2 of helpers-visible (item G): in the project's session work budget, as the
+          // Start dialog's default.
+          helpersLine: async (specialist, tasks) =>
+            rt.helpers.lineFor(specialist, tasks, {
+              ...(planProject ? { sessionWorkUsdMicro: await workBudgetOf(planProject.id) } : {}),
+              ...(memo ? { billing: memo } : {}),
+            }),
+          ...(planProject ? { project: planProject } : {}),
         });
         if (planHelpers.length > 0) view.planHelpers = planHelpers;
       }
@@ -4396,6 +4421,8 @@ export function createDaemonApp(
         credentials: await rt.chooser.table(),
         // l4-selftasks-carried (L4-other-1 D-5): the typed words name a file to write.
         words: [typed.outcome, ...typed.acceptance_criteria],
+        // helpers-visible (HL-13): each specialist's helpers and their switch.
+        helpersOffered: rt.helpers.offered(),
       }),
     );
   });

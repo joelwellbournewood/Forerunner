@@ -7,7 +7,12 @@ import { LoopAgentDriver } from "../src/agent/loop.ts";
 import { fileTools } from "../src/daemon/tools.ts";
 import type { RunBilling } from "../src/enforcement/hooks.ts";
 import type { CapDecision, CapScope, CapsBilling, CapsPort } from "../src/enforcement/ports.ts";
-import { LoopEvalRunner, PROCESS_SANDBOX_REFUSED } from "../src/models/eval-runner.ts";
+import {
+  HELPER_TAG,
+  LoopEvalRunner,
+  loadEvalTasksLite,
+  PROCESS_SANDBOX_REFUSED,
+} from "../src/models/eval-runner.ts";
 import { ProviderRegistry } from "../src/provider/registry.ts";
 import { loadRegistry } from "../src/registry/loader.ts";
 import { FakeSandbox } from "../src/sandbox/fake.ts";
@@ -83,6 +88,39 @@ const input = (pricing: PricingTable, specialist = "researcher") => ({
   model: "fake-haiku",
   effort: "low" as const,
   pricing,
+});
+
+describe("the model watch's eval runs and the 'helper' cases (helpers-visible HL-15)", () => {
+  it("lists no 'helper' case and offers no ask_helper; its specialist reads that helpers are off", async () => {
+    const provider = new ScriptedProvider([{ text: "done" }], harness().clock);
+    const h = harness();
+    const workRoot = mkdtempSync(join(os.tmpdir(), "fr-eval-helper-skip-"));
+    temps.push(workRoot);
+    const r = new LoopEvalRunner({
+      registry: loadRegistry(REGISTRY),
+      driver: new LoopAgentDriver({ hooks: h.hooks, kill: h.kill, clock: h.clock }),
+      providers: new ProviderRegistry().register(provider),
+      tokens: h.tokens,
+      clock: h.clock,
+      humanId: "human-1",
+      agentId: "agent-1",
+      billingSourceId: "bs-sub",
+      workRoot,
+      tools: () => fileTools(),
+    });
+    const all = loadEvalTasksLite(join(REGISTRY, "evals", "researcher"));
+    expect(all.filter((t) => t.tags.includes(HELPER_TAG))).toHaveLength(12);
+    const out = await r.run(input(PRICE(1)));
+    expect(out.total).toBe(20);
+    expect(provider.calls).toHaveLength(20);
+    for (const c of provider.calls) {
+      expect((c.tools ?? []).map((t) => t.name)).not.toContain("ask_helper");
+      expect(c.system).toContain("## Helpers\n\nHelpers are off for you.\n");
+      expect(c.system).not.toContain("ask_helper");
+      // None of the 'helper' cases' goals reached the model.
+      expect(JSON.stringify(c.messages)).not.toMatch(/twelve reports in docs\/incidents/);
+    }
+  });
 });
 
 describe("eval runner guards", () => {

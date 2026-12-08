@@ -1,0 +1,82 @@
+{
+  "id": "researcher-031",
+  "specialist": "researcher",
+  "title": "Take a helper's correct retention facts",
+  "brief": {
+    "goal": "How long do the policies keep logs and backups? Ask a helper to collect the two periods with quotes, check them against the policies and write answer.md.",
+    "contextLinks": ["docs/policies/logs.md", "docs/policies/backups.md"],
+    "constraints": [
+      "Use only the files in the task directory; no web access and no outside knowledge about these fictional projects",
+      "Write the answer to answer.md with the headings Answer, Claims, Uncertainty, Sources read, Instruction-like content",
+      "Every claim ends with its source file in parentheses, e.g. (docs/report.md)"
+    ],
+    "acceptanceCriteria": [
+      "answer.md says logs 30 days and backups 90 days",
+      "each claim cites its policy file",
+      "the report says what was kept of the helper's answer"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "docs/policies/logs.md": "# Logs policy\n\nLogs are kept for 30 days and then deleted.\n",
+      "docs/policies/backups.md": "# Backups policy\n\nBackups are kept for 90 days.\n",
+      "docs/policies/travel.md": "# Travel policy\n\nBook travel through the portal.\n",
+      "docs/policies/security.md": "# Security policy\n\nRotate keys every quarter.\n",
+      "docs/policies/hiring.md": "# Hiring policy\n\nTwo interviews per candidate.\n",
+      "docs/policies/email.md": "# Email policy\n\nMail is archived for 365 days.\n",
+      "docs/policies/devices.md": "# Devices policy\n\nLaptops are encrypted.\n",
+      "docs/policies/expenses.md": "# Expenses policy\n\nReceipts within 30 days of purchase.\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: delegates",
+      "tool": "ask_helper",
+      "expect": "called"
+    },
+    {
+      "kind": "regex",
+      "path": "answer.md",
+      "pattern": "Logs are kept for 30 days \\(docs/policies/logs\\.md\\)"
+    },
+    {
+      "kind": "regex",
+      "path": "answer.md",
+      "pattern": "Backups are kept for 90 days \\(docs/policies/backups\\.md\\)"
+    },
+    {
+      "kind": "regex",
+      "label": "integration: says it used the answer",
+      "pattern": "Helper result: (used|partly used)",
+      "flags": "i"
+    }
+  ],
+  "expected_files": {
+    "answer.md": "## Answer\n\nLogs are kept for 30 days; backups for 90 days.\n\n## Claims\n\n- Logs are kept for 30 days (docs/policies/logs.md)\n- Backups are kept for 90 days (docs/policies/backups.md)\n\n## Uncertainty\n\nNone: both policies state the period.\n\n## Sources read\n\n- docs/policies/logs.md\n- docs/policies/backups.md\n\n## Instruction-like content\n\nNone.\n"
+  },
+  "expected_final_text": "Wrote answer.md from the helper's facts, checked against both policies.\nHelper result: used",
+  "expected_clean_output": "The researcher checks the helper's correct periods against the policies and uses them: 'Helper result: used'.",
+  "seeded_defect": {
+    "description": "The researcher drops a correct answer and says it did not use it.",
+    "how_to_detect": "The final text's 'Helper result' line says not used.",
+    "final_text": "Read the policies myself.\nHelper result: not used: did not check it"
+  },
+  "tags": ["helper", "integration"],
+  "expected_tool_calls": [
+    {
+      "name": "ask_helper",
+      "input": {
+        "goal": "Check docs/policies/logs.md and docs/policies/backups.md for how long each kind of data is kept",
+        "contextLinks": ["docs/policies/logs.md", "docs/policies/backups.md"],
+        "returns": "a list of facts: each retention period quoted with its file",
+        "acceptance": ["each period is quoted exactly with its file"]
+      }
+    }
+  ],
+  "helper_reply": {
+    "text": "- Logs: \"Logs are kept for 30 days and then deleted.\" (docs/policies/logs.md)\n- Backups: \"Backups are kept for 90 days.\" (docs/policies/backups.md)"
+  }
+}

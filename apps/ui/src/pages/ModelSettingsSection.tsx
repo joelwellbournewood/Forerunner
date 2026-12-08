@@ -12,9 +12,16 @@ import { SettingChangeDialog, type SettingCommand } from "./SettingsPage.tsx";
  * effort table or the specialist's registry file). Temperature has a column only when the
  * provider in use says it accepts one. A change runs `model.settings.set` through the same
  * dialog, change card and change log as every other setting.
+ *
+ * helpers-visible (HL-13, HL-22; ADR 0125): where this install offers helpers, a Helpers column
+ * says each specialist's ("Helpers: On", "Helpers: Off", or "Helpers: Off until measured" for a
+ * specialist whose helpers were not measured, which has no switch); a measured specialist's
+ * switch runs `model.settings.set` with field `helpers`, one change log row, read at the next
+ * `ask_helper` call.
  */
 
 export type RunSettings = ModelSettingsView["specialists"][number]["settings"];
+export type HelpersSetting = NonNullable<ModelSettingsView["specialists"][number]["helpers"]>;
 export type SettingValue = RunSettings["tier"];
 export type ModelSettingField =
   | "tier"
@@ -179,6 +186,74 @@ export function modelSettingCommand(
   return { setting, command };
 }
 
+/**
+ * helpers-visible (HL-13): the dialog input for a specialist's helpers switch: On or Off, as
+ * `model.settings.set` with field `helpers` (true or false).
+ */
+export function helpersCommand(
+  target: ModelSettingTarget,
+  helpers: HelpersSetting,
+): { setting: SettingView; command: SettingCommand } {
+  const where = { agent: target.agent, specialist: target.specialist };
+  const command: SettingCommand = {
+    name: "model.settings.set",
+    inputType: "text",
+    options: [
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    display: (v) => (v === "on" ? "On" : v === "off" ? "Off" : v),
+    initial: () => (helpers.on ? "on" : "off"),
+    params: (raw) => {
+      const v = raw.trim();
+      if (v === "on") return { ...where, field: "helpers", value: true };
+      if (v === "off") return { ...where, field: "helpers", value: false };
+      return null;
+    },
+  };
+  const setting: SettingView = {
+    key: `specialist.${target.specialist}.helpers`,
+    label: `Helpers for ${target.subject}`,
+    scope: "agent",
+    scopeId: target.agent,
+    value: helpers.on ? "on" : "off",
+    description: `Whether ${target.subject} may ask a helper, a cheaper model that does one piece of its work in its own copy of the project, paid from the task's budget; switched off, a helper already working finishes and the next ask is refused.`,
+    risk: "low",
+  };
+  return { setting, command };
+}
+
+function HelpersCell({
+  helpers,
+  onEdit,
+}: {
+  helpers: HelpersSetting | undefined;
+  onEdit: (() => void) | null;
+}) {
+  if (!helpers) return <td />;
+  return (
+    <td
+      className="py-1 pr-2 text-xs"
+      data-testid="model-setting-helpers"
+      data-on={helpers.on ? "true" : "false"}
+      data-source={helpers.source}
+    >
+      {helpers.switchable && onEdit ? (
+        <button
+          type="button"
+          className="text-left hover:underline"
+          onClick={onEdit}
+          data-testid="model-setting-helpers-change"
+        >
+          {helpers.words}
+        </button>
+      ) : (
+        <span className="text-neutral-500">{helpers.words}</span>
+      )}
+    </td>
+  );
+}
+
 function ValueCell({
   value,
   extra,
@@ -230,6 +305,8 @@ function ValueCell({
 interface Row {
   kind: "agent" | "specialist";
   label: string;
+  /** helpers-visible (HL-13): a specialist's helpers, where this install offers them. */
+  helpers?: HelpersSetting;
   note: string | null;
   settings: RunSettings;
   target: ModelSettingTarget | null;
@@ -257,6 +334,7 @@ export function rowsOf(view: ModelSettingsView): Row[] {
       kind: "specialist",
       label: s.name,
       note: null,
+      ...(s.helpers ? { helpers: s.helpers } : {}),
       settings: s.settings,
       name: s.name,
       mode: s.settings.mode,
@@ -279,6 +357,7 @@ export function ModelSettingsSection() {
   } | null>(null);
   const data = view.data;
   const columns = data ? columnsFor(data) : [];
+  const helpersColumn = !!data?.specialists.some((s) => s.helpers);
 
   return (
     <div
@@ -328,6 +407,11 @@ export function ModelSettingsSection() {
                     {c.label}
                   </th>
                 ))}
+                {helpersColumn ? (
+                  <th className="py-1 pr-2" data-testid="model-settings-col-helpers">
+                    Helpers
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -395,6 +479,22 @@ export function ModelSettingsSection() {
                       />
                     );
                   })}
+                  {helpersColumn ? (
+                    <HelpersCell
+                      helpers={r.helpers}
+                      onEdit={
+                        r.target && r.helpers?.switchable
+                          ? () =>
+                              setEditing(
+                                helpersCommand(
+                                  r.target as ModelSettingTarget,
+                                  r.helpers as HelpersSetting,
+                                ),
+                              )
+                          : null
+                      }
+                    />
+                  ) : null}
                 </tr>
               ))}
             </tbody>

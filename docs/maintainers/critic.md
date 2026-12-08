@@ -284,6 +284,18 @@ lines, two bullets of "What you are given" were shortened in 1.4.0 (Checks not r
 Questions the worker's report asks the person), with the same rule. The live calibration subset
 runs again on 1.4.0 in phase F (F-16); the fake-provider calibration passes unchanged.
 
+**Helpers on this task, as data** (fixup2 of helpers-visible, item B, HL-16; critic 1.5.0).
+critic.md lists the "Helpers on this task" block among the sections that are data: what each
+helper was asked, its cost and end, the worker's word on its use and the diff hunks that match
+its draft, reviewed as the worker's work (to stay at 120 lines, "`escalation` is given only with
+an `escalate` verdict" joined the line before the JSON). Every fence of the request is
+`codeFence(lang, body)`: one backtick longer than the longest run of backticks in the body, so a
+page, a check's output or a diff line of three backticks cannot close the fence it is quoted in
+and put a heading after it as the request's own (before, a plain three-backtick fence). The
+runtime's Helpers block fences its matching hunks the same way. Tests: `evidence.test.ts` "a page
+with a line of three backticks stays inside its input file", the injection suite's `to_critic`
+cases (`helper-005` to `helper-007`, `testing.md`).
+
 ### Rules in code (`rules.ts`)
 
 Applied to every verdict, tier 0 included, and recorded as `adjustments` so the review shows
@@ -896,5 +908,8 @@ task's project:
 - A task's planned skills (`task.skills`, ADR 0124 amendment 2026-12-06) narrow only its
   specialist's listing. The critic's listing is still the skills on for the critic in the task's
   project, whatever the plan named for the task, and its price is added as before.
-- The helpers-visible area adds its Helpers block after these fields, here and in
-  `loop/critic.ts`.
+- helpers-visible (HL-16) adds `ReviewContext.helpers` (`{ section, tokens }`): the "Helpers on
+  this task" block, placed after the rendered brief and before the skills listing, its tokens
+  in the room estimate (`sizedToRoom`). `loop/critic.ts` `reviewHelpersFor` builds it from the
+  task's helper rows (`helpers/review.ts`, runtime.md); absent, the review is exactly as
+  before.

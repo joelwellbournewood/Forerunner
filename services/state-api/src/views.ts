@@ -8,7 +8,7 @@ import type {
   SessionView as SessionViewType,
   TaskView as TaskViewType,
 } from "@forerunner/runtime/daemon/api-types";
-import { eventAudience } from "@forerunner/runtime/daemon/event-lines";
+import { chfOf, eventAudience, helperEventLine } from "@forerunner/runtime/daemon/event-lines";
 import { storedPlanTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
 import { resultAfterWait } from "@forerunner/runtime/daemon/run-indicator";
 import { crashContinueOf, requestContexts, requestView } from "@forerunner/runtime/daemon/views";
@@ -256,10 +256,16 @@ function eventLevel(type: string): EventViewType["level"] {
   return "info";
 }
 
-function eventText(e: EventRow): string {
+function eventText(e: EventRow, rate: number): string {
   if (e.redacted) return `${e.type} (redacted)`;
   const p = e.payload;
   if (p && typeof p === "object" && !Array.isArray(p)) {
+    // helpers-visible (HL-11): a helper's line is the daemon's own sentence (how it ended, what
+    // it cost), never its type with no words.
+    const helper = e.type.startsWith("helper.")
+      ? helperEventLine(e.type, p as Record<string, unknown>, (u) => chfOf(u, rate))
+      : null;
+    if (helper) return helper;
     const text = (p as { text?: unknown; message?: unknown; summary?: unknown }).text;
     const message = (p as { message?: unknown }).message;
     const summary = (p as { summary?: unknown }).summary;
@@ -275,7 +281,7 @@ export function eventView(e: EventRow, rate: number): EventViewType {
     sessionId: e.session_id,
     seq: e.seq,
     type: e.type,
-    text: eventText(e),
+    text: eventText(e, rate),
     payload: e.redacted ? null : e.payload,
     cost: money(e.cost_usd_micro, rate),
     at: e.created_at,

@@ -338,6 +338,13 @@ export interface ReviewContext {
    * and the monthly check (`calibrate`) carry none.
    */
   skills?: ReviewSkills;
+  /**
+   * helpers-visible (HL-16, ADR 0125): what the task's specialist asked its helpers, read after
+   * the evidence (before the skills listing): per helper its ask, cost, whether it was used and
+   * the hunks of the diff that match its draft, never the draft. A session review and the
+   * monthly check carry none.
+   */
+  helpers?: ReviewHelpers;
   /** Human to address a sign-off request to. Default: the session token's owner. */
   humanId?: string | null;
   /**
@@ -347,6 +354,14 @@ export interface ReviewContext {
    */
   questionsCardInstead?: boolean;
   onEvent?: (ev: RunEvent) => void;
+}
+
+/** helpers-visible (HL-16): the "Helpers on this task" block of a task review. */
+export interface ReviewHelpers {
+  /** The block, exactly as the model reads it. */
+  section: string;
+  /** Its input tokens, priced into the review's calls as the skills listing's are. */
+  tokens: number;
 }
 
 /**
@@ -668,7 +683,8 @@ export class CriticService {
           .estimate(
             provider.countTokens(`${this.deps.prompt.prompt}${SYSTEM_SUFFIX}`) +
               REVIEW_EVIDENCE_ALLOWANCE_TOKENS +
-              (skills?.tokens ?? 0),
+              (skills?.tokens ?? 0) +
+              (ctx.helpers?.tokens ?? 0),
             REVIEW_TOKENS_PER_CALL,
           );
     const tools = new ToolRegistry().register(
@@ -706,7 +722,9 @@ export class CriticService {
         messages: [
           {
             role: "user",
-            content: skills ? `${rendered.text}\n\n${skills.section}` : rendered.text,
+            content: [rendered.text, ctx.helpers?.section, skills?.section]
+              .filter((s): s is string => !!s)
+              .join("\n\n"),
           },
         ],
         tools,

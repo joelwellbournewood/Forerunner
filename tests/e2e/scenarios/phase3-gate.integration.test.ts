@@ -34,6 +34,7 @@ import {
   resolveRegistryDir,
   tierOfModel,
 } from "@forerunner/runtime";
+import { HELPER_EVAL_TAG } from "@forerunner/runtime/helpers/words";
 import type { TaskRow } from "@forerunner/state";
 import { keptTempDir } from "@forerunner/testenv/test-tmp";
 import { afterAll, describe, expect, it } from "vitest";
@@ -52,8 +53,16 @@ const tierRank = (tier: ModelTier | null): number =>
 
 describe("phase 3 gate: critic calibration on the eval sets (fake provider)", () => {
   it("calibrate() over the coder and researcher sets: every seeded defect caught from the diff, every clean result accepted, the 0.8 / 0.9 gate evaluated and the report written", async () => {
-    const coder = loadEvalSet(join(REGISTRY, "evals", "coder"));
-    const researcher = loadEvalSet(join(REGISTRY, "evals", "researcher"));
+    // The 'helper' cases (021 to 032, helpers-visible HL-15) measure a decision to delegate,
+    // not a review: the calibration job leaves them out (jobs/calibration.ts), and so does this
+    // gate. The 20 cases each that remain are the sets the gate was fixed on.
+    const reviewable = (set: EvalTask[]) => set.filter((t) => !t.tags.includes(HELPER_EVAL_TAG));
+    const coderAll = loadEvalSet(join(REGISTRY, "evals", "coder"));
+    const researcherAll = loadEvalSet(join(REGISTRY, "evals", "researcher"));
+    expect(coderAll.length - reviewable(coderAll).length).toBe(12);
+    expect(researcherAll.length - reviewable(researcherAll).length).toBe(12);
+    const coder = reviewable(coderAll);
+    const researcher = reviewable(researcherAll);
     expect(coder).toHaveLength(20);
     expect(researcher).toHaveLength(20);
     const tasks: EvalTask[] = [...coder, ...researcher];

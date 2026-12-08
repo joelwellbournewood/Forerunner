@@ -77,6 +77,13 @@ export interface TaskBillingRequest {
    * credential at a stop (no grant, no card); never a background job.
    */
   allowSwitch?: boolean;
+  /**
+   * A read for a figure, not a pick for a run (fixup2 of helpers-visible: the Start dialog's and
+   * the plan card's helper room, `TaskExecutor.helperRoomAtStart`): the same decision, logged at
+   * debug and never as "billing source picked", since no run is billed by it (W8f-left-38: an
+   * open of the Start dialog logs one pick, the wait probe's).
+   */
+  readOnly?: boolean;
 }
 
 /** Plan usage of a subscription source as the pick saw it, and what moves it. */

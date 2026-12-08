@@ -1265,8 +1265,9 @@ describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2,
       const spent = (await o.rt.store.costLedger.sum({ projectId })).usd_micro;
       expect(spent).toBeLessThanOrEqual(75_000);
       // The figures of the case: the work spent CHF 0.01, so CHF 0.05 was left for a review whose
-      // smallest first call is CHF 0.04 and whose worst is CHF 0.09.
-      expect([price?.floorUsdMicro, price?.worstUsdMicro]).toEqual([45_663, 107_103]);
+      // smallest first call is CHF 0.04 and whose worst is CHF 0.09 (the critic's prompt of
+      // critic.md 1.5.0, which lists the Helpers block as data: 102 micro-USD more than 1.4.0).
+      expect([price?.floorUsdMicro, price?.worstUsdMicro]).toEqual([45_765, 107_205]);
       expect(sumRuns(runs.filter((r) => r.specialist !== "critic"))).toBe(10_000);
     } finally {
       await settleSessions(o.rt);

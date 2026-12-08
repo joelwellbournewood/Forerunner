@@ -267,9 +267,14 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
    * its place, and "Tasks in this session" says the figures of each task's lines (`taskFigures`).
    */
   it("a run paused at its budget after a priced task says the figure beside its line, and 'Tasks in this session' says the same", async () => {
+    // The usages put the guide's spend on a rounding edge (the session's CHF 0.0537 before it,
+    // the guide's CHF 0.0224: its line's part reads CHF 0.03). They are sized for the daemon's
+    // default since HL-22, helpers offered: each coder call carries its Helpers section and
+    // ask_helper (fixup2 of helpers-visible, item E: before, this case started its daemon with
+    // FORERUNNER_HELPERS=0 and no longer ran the journey the person has).
     const world = await composeWithRolePlayer({
       FORERUNNER_BENCH_LONG: "Write the guide",
-      FORERUNNER_BENCH_USAGE: "Alpha:9760",
+      FORERUNNER_BENCH_USAGE: "Alpha:11403",
       FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:4375",
     });
     rt = world.rt;
@@ -307,6 +312,12 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       async () => (await client.session(id)).status,
       60_000,
     );
+    // The coder's runs were offered a helper, as on the person's own install.
+    const coderTools = world.specialistCalls
+      .filter((c) => / on (Alpha page|Write the guide)$/.test(c.origin?.label ?? ""))
+      .map((c) => (c.tools ?? []).map((t) => t.name));
+    expect(coderTools.length).toBeGreaterThan(0);
+    for (const tools of coderTools) expect(tools).toContain("ask_helper");
     const spent = (await client.session(id)).spent;
     const events = await client.sessionEvents(id);
     const tasks = (await client.sessionTasks(id)).tasks;

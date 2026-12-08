@@ -100,6 +100,30 @@ export const RubricCheckSchema = z
   })
   .strict();
 
+/**
+ * helpers-visible (HL-15, ADR 0125): whether the specialist called a tool, graded from the tool
+ * calls the driver recorded (`EvalDriverOutput.toolCalls`). With `expect: "called"`, `input`
+ * names fields of the call's input and a regex each must match, all in one and the same call (a
+ * list field is read one item per line); a driver that records no tool calls makes the check an
+ * error, never a pass.
+ */
+export const ToolCallCheckSchema = z
+  .object({
+    ...CheckBase,
+    kind: z.literal("tool_call"),
+    tool: z.string().min(1),
+    expect: z.enum(["called", "not_called"]).default("called"),
+    input: z.record(z.string().min(1), z.string().min(1)).optional(),
+    flags: z
+      .string()
+      .regex(/^[imsu]*$/, "JavaScript regex flags i, m, s or u only")
+      .default(""),
+  })
+  .strict()
+  .refine((c) => c.input === undefined || c.expect === "called", {
+    message: "input patterns only with expect called",
+  });
+
 export const CheckSchema = z.discriminatedUnion("kind", [
   FileExistsCheckSchema,
   FileContainsCheckSchema,
@@ -107,6 +131,7 @@ export const CheckSchema = z.discriminatedUnion("kind", [
   CommandExit0CheckSchema,
   JsonPathCheckSchema,
   RubricCheckSchema,
+  ToolCallCheckSchema,
 ]);
 export type EvalCheck = z.infer<typeof CheckSchema>;
 export type CheckKind = EvalCheck["kind"];
@@ -122,6 +147,27 @@ export const EvalBriefSchema = DelegationBriefSchema.omit({
 });
 export type EvalBrief = z.infer<typeof EvalBriefSchema>;
 
+/** One tool call as a driver recorded it (HL-15): the tool's name and its input. */
+export const EvalToolCallSchema = z
+  .object({
+    name: z.string().min(1),
+    input: z.record(z.string(), z.unknown()).default({}),
+  })
+  .strict();
+export type EvalToolCall = z.infer<typeof EvalToolCallSchema>;
+
+/**
+ * helpers-visible (HL-15, HL-21): what a scripted helper hands back in an integration case, with
+ * no model call: its answer and the files it drafts in its own copy (its patch).
+ */
+export const HelperReplySchema = z
+  .object({
+    text: z.string().min(1),
+    files: FileMap.default({}),
+  })
+  .strict();
+export type HelperReply = z.infer<typeof HelperReplySchema>;
+
 export const SeededDefectSchema = z
   .object({
     description: z.string().min(10),
@@ -130,6 +176,8 @@ export const SeededDefectSchema = z
     files: FileMap.optional(),
     /** Final text of the defective variant, when the task grades final text. */
     final_text: z.string().optional(),
+    /** The tool calls of the defective variant (HL-15: the wrong decision to delegate). */
+    tool_calls: z.array(EvalToolCallSchema).optional(),
   })
   .strict();
 
@@ -161,6 +209,10 @@ export const EvalTaskSchema = z
     /** The same task with a planted defect; the critic calibration gate uses it. */
     seeded_defect: SeededDefectSchema.optional(),
     tags: z.array(z.string().min(1)).default([]),
+    /** helpers-visible (HL-15): the tool calls a correct specialist makes ('helper' cases). */
+    expected_tool_calls: z.array(EvalToolCallSchema).optional(),
+    /** helpers-visible (HL-15, HL-21): the scripted helper's reply in an integration case. */
+    helper_reply: HelperReplySchema.optional(),
   })
   .strict();
 
@@ -193,6 +245,8 @@ export interface EvalTaskResult {
   /** Evidence lines across checks plus driver notes, in order. */
   evidence: string[];
   finalText: string;
+  /** The tool calls the driver recorded, when it records them (HL-15). */
+  toolCalls?: EvalToolCall[];
   costUsdMicro: number;
   durationMs: number;
   /** Set when the driver threw or the work directory could not be prepared. */

@@ -605,7 +605,8 @@ export class RouterTaskBilling implements TaskBillingPort {
   /**
    * R-inboxperf (d1109-cred-screens, CS-4): this billing for one request that reads the saved
    * credentials several times (GET /inbox: the plan tasks' runs-on lines and the card's foot
-   * line): the vault is asked at most once per credential for the view's life. Not for picks.
+   * line): the vault is asked at most once per credential for the view's life. Not for a run's
+   * pick; a read for a figure of the same view (`readOnly`: the plan card's helper room) may.
    */
   withVaultMemo(): RouterTaskBilling {
     const vault = this.opts.vault;
@@ -775,14 +776,17 @@ export class RouterTaskBilling implements TaskBillingPort {
         ? await planUsageOf(this.opts.store, this.opts.clock, decision.source, this.policy)
         : null;
     const driver = decision.source.kind === "subscription" ? "sdk" : "loop";
-    this.logger.info("billing source picked", {
+    const fields = {
       sourceId: decision.source.id,
       kind: decision.source.kind,
       driver,
       agentId: req.agentId,
       runner: req.runner,
       ...(plan?.share !== null && plan !== null ? { planUsageShare: plan.share } : {}),
-    });
+    };
+    // A read for a figure (the helper room the Start dialog checks) bills no run: it is no pick.
+    if (req.readOnly) this.logger.debug("billing source read for a figure", fields);
+    else this.logger.info("billing source picked", fields);
     return { source: decision.source, driver, reason, skipped, plan };
   }
 

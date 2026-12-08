@@ -19,15 +19,19 @@ import { HELPER_DEPENDENCY_CAP_BYTES, HELPERS_DIR, HELPERS_GIT_DIR } from "./lim
  *   --exclude-standard`, no index write); a tracked file missing from the folder is the parent's
  *   deletion and stays out; the never-pushed folders (Local only, Forerunner's own) and every
  *   run's skills copy stay out; a folder without git is walked by the same rules;
- * - every file is copied as a plain file; a link is never followed or made;
+ * - every file is copied as a plain file; a link is never followed or made, neither the file
+ *   itself nor a folder on its way (a tracked path under a folder the parent replaced with a link
+ *   to elsewhere stays out), and a link the helper makes in its copy never reaches its patch;
  * - its git data is a fresh repository Forerunner makes outside the copy, at
  *   `<worktrees>/helpers-git/<helper run>`, outside the helper's and the parent's tokens and never
  *   mounted, with one "snapshot" commit; nothing of the parent's `.git` is written, shared or
  *   linked;
  * - Forerunner's own git steps there run with the system and global config off, hooks pointed at
- *   an empty folder, the file system monitor off and no external diff or text conversion, so no
- *   file the helper wrote (a `.gitattributes` naming a filter, a planted `.git` file, a nested
- *   repository) can make a command run on this computer;
+ *   an empty folder, the file system monitor off, no external diff or text conversion, and the
+ *   git data's own `info/attributes` (which outranks every `.gitattributes`) unsetting filters,
+ *   diff drivers and line-end conversion for every path, so no file the helper wrote (a
+ *   `.gitattributes` naming a filter, a planted `.git` file, a nested repository) and no filter a
+ *   config names can make a command run on this computer (helpers-visible, check2);
  * - the caches a command leaves are kept out of the patch (`COMMAND_CACHE_PATTERNS` in the git
  *   data's own `info/exclude`, as `excludeCommandCaches` does for a task's clone).
  *
@@ -57,6 +61,14 @@ export const DEPENDENCY_DIRS: readonly string[] = [
   ".bundle",
   "target",
 ];
+
+/**
+ * helpers-visible (check2): the git data's own `info/attributes`, which outranks every
+ * `.gitattributes` in the copy: no filter (a clean or process command), no diff driver (a
+ * textconv or diff command), no ident, encoding or line-end conversion for any path. The snapshot
+ * and the patch are the files' bytes.
+ */
+export const HELPER_GIT_ATTRIBUTES = "* !filter !diff !ident !working-tree-encoding !text !eol\n";
 
 /** Folders never copied into a helper's copy (git data, skills copies of any run). */
 const NEVER_COPIED = new Set([".git", ".forerunner-skills"]);
@@ -227,11 +239,47 @@ async function dependencyFolders(
   return out;
 }
 
-/** Copy one relative file as a plain file; a link or a missing file (a deletion) is left out. */
-async function copyOne(source: string, dir: string, rel: string): Promise<boolean> {
+/**
+ * Whether every folder between the source and a relative file is a plain folder, not a link
+ * (helpers-visible, review of helpers-core: a tracked `sub/a.txt` whose `sub` the parent replaced
+ * with a link to a folder outside its own was copied from there). Each folder is looked at once
+ * per copy.
+ */
+async function plainFoldersOnTheWay(
+  source: string,
+  rel: string,
+  seen: Map<string, boolean>,
+): Promise<boolean> {
+  const parts = rel.split("/").slice(0, -1);
+  for (let i = 1; i <= parts.length; i++) {
+    const folder = parts.slice(0, i).join("/");
+    let plain = seen.get(folder);
+    if (plain === undefined) {
+      plain = await lstat(join(source, ...parts.slice(0, i))).then(
+        (st) => st.isDirectory() && !st.isSymbolicLink(),
+        () => false,
+      );
+      seen.set(folder, plain);
+    }
+    if (!plain) return false;
+  }
+  return true;
+}
+
+/**
+ * Copy one relative file as a plain file; a link, a file under a folder that is a link, or a
+ * missing file (a deletion) is left out.
+ */
+async function copyOne(
+  source: string,
+  dir: string,
+  rel: string,
+  seen: Map<string, boolean>,
+): Promise<boolean> {
   const from = join(source, ...rel.split("/"));
   const to = join(dir, ...rel.split("/"));
   if (!isInside(source, from) || !isInside(dir, to)) return false;
+  if (!(await plainFoldersOnTheWay(source, rel, seen))) return false;
   let st: Awaited<ReturnType<typeof lstat>>;
   try {
     st = await lstat(from);
@@ -275,7 +323,8 @@ export async function makeHelperCopy(input: MakeCopyInput): Promise<HelperCopy> 
     const env = isolatedGitEnv(emptyConfig);
     const listed = (await listFiles(input.source, env, emptyHooks)).filter(kept);
     let files = 0;
-    for (const rel of listed) if (await copyOne(input.source, dir, rel)) files++;
+    const seen = new Map<string, boolean>();
+    for (const rel of listed) if (await copyOne(input.source, dir, rel, seen)) files++;
     // HL-5 (4): dependency folders only for a helper that runs commands, under the cap.
     const leftOut: string[] = [];
     if (input.commands) {
@@ -288,7 +337,7 @@ export async function makeHelperCopy(input: MakeCopyInput): Promise<HelperCopy> 
           continue;
         }
         used += d.bytes;
-        for (const rel of d.files) if (await copyOne(input.source, dir, rel)) files++;
+        for (const rel of d.files) if (await copyOne(input.source, dir, rel, seen)) files++;
       }
     }
     await git(["init", "--quiet", `--separate-git-dir=${gitDir}`, "--template=", dir], {
@@ -303,6 +352,7 @@ export async function makeHelperCopy(input: MakeCopyInput): Promise<HelperCopy> 
     await rm(join(dir, ".git"), { force: true });
     await mkdir(join(gitDir, "info"), { recursive: true });
     await writeFile(join(gitDir, "info", "exclude"), `${COMMAND_CACHE_PATTERNS.join("\n")}\n`);
+    await writeFile(join(gitDir, "info", "attributes"), HELPER_GIT_ATTRIBUTES);
     await mkdir(emptyHooks, { recursive: true });
     await writeFile(emptyConfig, "");
     const step = stepArgs(gitDir, dir, emptyHooks);
@@ -321,21 +371,52 @@ export async function makeHelperCopy(input: MakeCopyInput): Promise<HelperCopy> 
 
 /**
  * HL-5 (6): the helper's draft, as the diff of its copy against the snapshot. Run with the
- * hooks, the monitor, external diffs and text conversion off, so nothing the helper planted
- * runs. Empty when it changed nothing.
+ * hooks, the monitor, external diffs, text conversion and every filter off, so nothing the
+ * helper planted runs; a link or a nested repository it made is never in it (`resetLinks`).
+ * Empty when it changed nothing.
  */
 export async function helperPatch(copy: Pick<HelperCopy, "dir" | "gitDir">): Promise<string> {
   const { emptyConfig, emptyHooks } = isolation(copy.gitDir);
   await mkdir(emptyHooks, { recursive: true });
   await writeFile(emptyConfig, "");
+  // Written again: whatever filter or diff driver any config names, no path has one (check2).
+  await mkdir(join(copy.gitDir, "info"), { recursive: true });
+  await writeFile(join(copy.gitDir, "info", "attributes"), HELPER_GIT_ATTRIBUTES);
   const env = isolatedGitEnv(emptyConfig);
   const step = stepArgs(copy.gitDir, copy.dir, emptyHooks);
   await git([...step, "add", "-A", "--", "."], { cwd: copy.dir, env });
+  await resetLinks(step, copy.dir, env);
   const out = await git(
     [...step, "diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-color", "HEAD"],
     { cwd: copy.dir, env },
   );
   return out.toString("utf8");
+}
+
+/**
+ * helpers-visible (check2, never cut): the index entries a link or a nested repository the
+ * helper made in its copy would add (modes 120000 and 160000) go back to the snapshot's, so the
+ * patch never carries a link (one could point anywhere on this computer once applied) or a
+ * nested repository: a new one is left out, and a file the helper replaced with one reads as
+ * unchanged.
+ */
+async function resetLinks(step: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<void> {
+  const entries = (await git([...step, "ls-files", "-s", "-z"], { cwd, env }))
+    .toString("utf8")
+    .split("\0")
+    .filter(Boolean);
+  const links = entries.flatMap((e) => {
+    const tab = e.indexOf("\t");
+    return tab > 0 && /^(120000|160000) /.test(e) ? [e.slice(tab + 1)] : [];
+  });
+  for (let i = 0; i < links.length; i += 100)
+    await git(
+      [...step, "--literal-pathspecs", "reset", "-q", "HEAD", "--", ...links.slice(i, i + 100)],
+      {
+        cwd,
+        env,
+      },
+    );
 }
 
 /** The copy and its git data go when the helper ends (and the parent's folder once empty). */

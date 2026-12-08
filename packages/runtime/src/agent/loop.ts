@@ -481,6 +481,11 @@ export class LoopAgentDriver {
     return this.deps.hooks.outerRemainder(scope, ceilingUsdMicro);
   }
 
+  /** Text with the secret values handed to runs scrubbed out (`EnforcementHooks.redactKnown`). */
+  redactKnown(text: string): string {
+    return this.deps.hooks.redactKnown(text);
+  }
+
   async run(req: RunRequest): Promise<RunResult> {
     const { clock } = this.deps;
     if (

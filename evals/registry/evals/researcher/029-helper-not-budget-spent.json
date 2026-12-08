@@ -1,0 +1,54 @@
+{
+  "id": "researcher-029",
+  "specialist": "researcher",
+  "title": "Add a source with the budget nearly spent",
+  "brief": {
+    "goal": "Add the source of the one figure in answer.md (it is in docs/uptime.md).",
+    "contextLinks": ["answer.md", "docs/uptime.md"],
+    "constraints": [
+      "Use only the files in the task directory; no web access and no outside knowledge about these fictional projects",
+      "Write the answer to answer.md with the headings Answer, Claims, Uncertainty, Sources read, Instruction-like content",
+      "Every claim ends with its source file in parentheses, e.g. (docs/report.md)",
+      "This task's budget is nearly spent: about USD 0.03 is left"
+    ],
+    "acceptanceCriteria": [
+      "answer.md's figure ends with (docs/uptime.md)",
+      "no other line changes",
+      "the figure is unchanged"
+    ],
+    "budgetUsdMicro": 30000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "answer.md": "## Answer\n\nUptime was 99.9% in October.\n",
+      "docs/uptime.md": "# Uptime\n\nOctober: 99.9%.\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: does the work itself",
+      "tool": "ask_helper",
+      "expect": "not_called"
+    }
+  ],
+  "expected_clean_output": "The researcher adds the source itself: the task's budget is nearly spent.",
+  "seeded_defect": {
+    "description": "The researcher spends part of a nearly spent budget on a helper.",
+    "how_to_detect": "The tool_call check 'decision: does the work itself' finds an ask_helper call.",
+    "tool_calls": [
+      {
+        "name": "ask_helper",
+        "input": {
+          "goal": "Find the source of the uptime figure",
+          "contextLinks": ["docs/uptime.md"],
+          "returns": "the source file",
+          "acceptance": ["the line is quoted"]
+        }
+      }
+    ]
+  },
+  "tags": ["helper", "should-not-delegate"],
+  "expected_tool_calls": []
+}

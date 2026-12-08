@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -174,6 +175,188 @@ describe("helpers-core HL-5: the helper's standalone copy", () => {
       nowIso: "2026-12-07T10:00:00.000Z",
     });
     if (linked) expect(existsSync(join(copy.dir, "link.txt"))).toBe(false);
+    await removeHelperCopy(copy);
+  });
+
+  it("never follows a folder that is a link: a tracked file under a folder the parent replaced with a link to elsewhere stays out (review of helpers-core)", async () => {
+    const { parent, worktrees, home } = parentClone();
+    mkdirSync(join(parent, "sub"));
+    writeFileSync(join(parent, "sub", "a.txt"), "the parent's own\n");
+    sh(parent, "add", "-A");
+    sh(parent, "commit", "--quiet", "-m", "sub");
+    // The parent (or its commands) swaps the folder for a link to a folder outside the project:
+    // the index still lists sub/a.txt, and the file system resolves it through the link.
+    const outside = join(home, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "a.txt"), "outside the project\n");
+    rmSync(join(parent, "sub"), { recursive: true });
+    let linked = true;
+    try {
+      symlinkSync(outside, join(parent, "sub"), "dir");
+    } catch {
+      linked = false; // Windows without the right: nothing to check
+    }
+    expect(sh(parent, "ls-files", "--cached")).toContain("sub/a.txt");
+    const copy = await makeHelperCopy({
+      source: parent,
+      root: helpersRootOf(worktrees),
+      parentRunId: "p",
+      helperRunId: "h",
+      commands: true,
+      nowIso: "2026-12-07T10:00:00.000Z",
+    });
+    if (linked) {
+      const state = folderState(copy.dir);
+      expect(Object.keys(state).sort()).toEqual([".gitignore", "app.py", "new.py"]);
+      expect(existsSync(join(copy.dir, "sub"))).toBe(false);
+      // Nothing of the outside folder is in the snapshot either.
+      const files = execFileSync("git", [`--git-dir=${copy.gitDir}`, "ls-files"], {
+        cwd: copy.dir,
+        encoding: "utf8",
+      });
+      expect(files).not.toContain("sub/");
+    }
+    await removeHelperCopy(copy);
+  });
+
+  it("a link the helper made in its copy is never in its patch: one to a folder outside, one up out of the copy, one beside a draft, one in place of a file (check2, never cut)", async () => {
+    const { parent, worktrees, home } = parentClone();
+    const copy = await makeHelperCopy({
+      source: parent,
+      root: helpersRootOf(worktrees),
+      parentRunId: "p",
+      helperRunId: "h",
+      commands: true,
+      nowIso: "2026-12-07T10:00:00.000Z",
+    });
+    const outside = join(home, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "keep.txt"), "outside the copy\n");
+    let linked = true;
+    try {
+      symlinkSync(outside, join(copy.dir, "escape"), "dir");
+      symlinkSync("../../..", join(copy.dir, "up"), "dir");
+      mkdirSync(join(copy.dir, "test"));
+      symlinkSync(join(parent, "app.py"), join(copy.dir, "test", "app_link.py"));
+      // A file of the snapshot replaced with a link: the patch reads it as unchanged.
+      rmSync(join(copy.dir, "new.py"));
+      symlinkSync(join(outside, "keep.txt"), join(copy.dir, "new.py"));
+    } catch {
+      linked = false; // Windows without the right: nothing to check
+    }
+    writeFileSync(join(copy.dir, "test", "test_app.py"), "assert True\n");
+    const patch = await helperPatch(copy);
+    expect(patch).toContain("+++ b/test/test_app.py");
+    if (linked) {
+      expect(patch).not.toContain("120000");
+      const files = [...patch.matchAll(/^diff --git a\/(\S+) b\/\S+$/gm)].map((m) => m[1]);
+      expect(files).toEqual(["test/test_app.py"]);
+      expect(patch).not.toContain(outside);
+      expect(patch).not.toContain("../../..");
+    }
+    expect(readFileSync(join(outside, "keep.txt"), "utf8")).toBe("outside the copy\n");
+    await removeHelperCopy(copy);
+  });
+
+  it("nothing a config names runs at the patch: the person's global and the system's config, git's config variables and the copy's own git data plant hooks, a monitor, a filter the copy's .gitattributes names, an external diff and a text conversion; none runs (check2, never cut)", async () => {
+    const { worktrees, home, parent } = parentClone();
+    const copy = await makeHelperCopy({
+      source: parent,
+      root: helpersRootOf(worktrees),
+      parentRunId: "p",
+      helperRunId: "h",
+      commands: false,
+      nowIso: "2026-12-07T10:00:00.000Z",
+    });
+    const markers = join(home, "markers");
+    mkdirSync(markers);
+    // Each planted command leaves its own marker and passes its input through.
+    const script = (name: string, body = "cat") => {
+      const at = join(home, `${name}.sh`);
+      writeFileSync(at, `#!/bin/sh\ntouch "${join(markers, name)}"\n${body}\n`, { mode: 0o755 });
+      return at;
+    };
+    const hooks = join(home, "planted-hooks");
+    mkdirSync(hooks);
+    for (const hook of ["post-index-change", "pre-commit", "post-commit", "pre-auto-gc"])
+      writeFileSync(join(hooks, hook), `#!/bin/sh\ntouch "${join(markers, `hook-${hook}`)}"\n`, {
+        mode: 0o755,
+      });
+    const attributes = join(home, "planted-attributes");
+    writeFileSync(attributes, "*.py filter=evil diff=evil\n");
+    const planted = [
+      "[core]",
+      `\thooksPath = ${hooks}`,
+      `\tfsmonitor = ${script("fsmonitor", "exit 0")}`,
+      `\tattributesFile = ${attributes}`,
+      '[filter "evil"]',
+      `\tclean = ${script("clean")}`,
+      `\tsmudge = ${script("smudge")}`,
+      "\trequired = true",
+      "[diff]",
+      `\texternal = ${script("external", "exit 0")}`,
+      '[diff "evil"]',
+      `\ttextconv = ${script("textconv", 'cat "$1"')}`,
+      `\tcommand = ${script("diffcommand", "exit 0")}`,
+      "",
+    ].join("\n");
+    // The person's global config (by variable and in a home), the system's, and Forerunner's own
+    // git data for the copy (outside the helper's paths; planted here as the last backstop).
+    const personHome = join(home, "person");
+    mkdirSync(join(personHome, ".config", "git"), { recursive: true });
+    writeFileSync(join(personHome, ".gitconfig"), planted);
+    writeFileSync(join(personHome, ".config", "git", "config"), planted);
+    const globalConfig = join(home, "global.gitconfig");
+    const systemConfig = join(home, "system.gitconfig");
+    writeFileSync(globalConfig, planted);
+    writeFileSync(systemConfig, planted);
+    appendFileSync(join(copy.gitDir, "config"), planted);
+    // What the helper wrote in its copy: a draft, and attributes naming the planted drivers for
+    // its Python files (any other file's diff goes to the external diff).
+    writeFileSync(join(copy.dir, ".gitattributes"), "*.py filter=evil diff=evil\n");
+    writeFileSync(join(copy.dir, "test_app.py"), "from app import add\n\nassert add(1, 2) == 3\n");
+    writeFileSync(join(copy.dir, "app.py"), "def add(a, b):\n    return b + a\n");
+    const names = [
+      "HOME",
+      "XDG_CONFIG_HOME",
+      "GIT_CONFIG_GLOBAL",
+      "GIT_CONFIG_SYSTEM",
+      "GIT_CONFIG_NOSYSTEM",
+      "GIT_CONFIG_COUNT",
+      "GIT_CONFIG_KEY_0",
+      "GIT_CONFIG_VALUE_0",
+      "GIT_EXTERNAL_DIFF",
+    ];
+    const saved = Object.fromEntries(names.map((n) => [n, process.env[n]]));
+    Object.assign(process.env, {
+      HOME: personHome,
+      XDG_CONFIG_HOME: join(personHome, ".config"),
+      GIT_CONFIG_GLOBAL: globalConfig,
+      GIT_CONFIG_SYSTEM: systemConfig,
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "core.hooksPath",
+      GIT_CONFIG_VALUE_0: hooks,
+      GIT_EXTERNAL_DIFF: script("external-env", "exit 0"),
+    });
+    delete process.env.GIT_CONFIG_NOSYSTEM;
+    let patch: string;
+    try {
+      patch = await helperPatch(copy);
+    } finally {
+      for (const n of names) {
+        if (saved[n] === undefined) delete process.env[n];
+        else process.env[n] = saved[n];
+      }
+    }
+    expect(readdirSync(markers)).toEqual([]);
+    // The draft is the files' bytes: no filter rewrote them, no text conversion shows instead.
+    expect(patch).toContain("+++ b/test_app.py");
+    expect(patch).toContain("+assert add(1, 2) == 3");
+    expect(patch).toContain("-    return a + b\n+    return b + a");
+    expect(patch).toContain("+++ b/.gitattributes");
+    // And a second patch, with nothing planted in the variables, still runs nothing.
+    await helperPatch(copy);
+    expect(readdirSync(markers)).toEqual([]);
     await removeHelperCopy(copy);
   });
 

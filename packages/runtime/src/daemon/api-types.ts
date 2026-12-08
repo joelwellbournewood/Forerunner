@@ -722,6 +722,8 @@ export const TaskDetailView = z.object({
             url: z.string(),
             title: z.string().nullable(),
             refused: z.string().nullable(),
+            /** helpers-visible (HL-16): read by the run's helper, shown "(read by its helper)". */
+            byHelper: z.literal(true).optional(),
           }),
         )
         .optional(),
@@ -760,6 +762,35 @@ export const TaskDetailView = z.object({
    * Absent from an older daemon.
    */
   skills: z.array(z.string()).nullable().optional(),
+  /**
+   * helpers-visible (HL-11, ADR 0125): the helpers the task's runs asked, oldest first, in words:
+   * who asked, for what, on which model, what it cost and how long it took, how it ended, whether
+   * it could run checks, what the asker kept of it (HL-12) and the text it returned. The drawer's
+   * "Helpers" section, below "Skills:". Absent when none, and from an older daemon.
+   */
+  helpers: z
+    .array(
+      z.object({
+        runId: z.string(),
+        /** The asker in words: "coder". */
+        asker: z.string(),
+        /** What it was asked, one line ("Draft unit tests for parseDate in src/date.ts"). */
+        ask: z.string(),
+        /** "Haiku", "Sonnet", "Opus"; null for a model of another name. */
+        model: z.string().nullable(),
+        cost: Money,
+        durationMs: z.number().int().nullable(),
+        /** "Working", "Finished", "Stopped at its cap of CHF 0.30", "Stopped", "Ran out of time", "Failed". */
+        ended: z.string(),
+        /** "Could not run checks here: no container sandbox", "Ran 3 commands without error", "Ran no checks". */
+        checks: z.string(),
+        /** "Used: 34 of 41 lines kept", "Not used: <its reason>", "Not said", "Not known yet". */
+        used: z.string(),
+        /** The text it returned (its answer and its draft's patch), as its asker read it; null when none. */
+        returned: z.string().nullable(),
+      }),
+    )
+    .optional(),
 });
 export type TaskDetailView = z.infer<typeof TaskDetailView>;
 
@@ -2584,8 +2615,8 @@ export const StartCheckView = z.object({
   /**
    * helpers-core (HL-8, ADR 0125): one sentence for each specialist of the tasks the session
    * takes (runnable, then later, in plan order) that may use helpers here ("The coder may use
-   * helpers, paid from each task's budget (so far about 12% of its work)."; before a sample with
-   * a helper "... paid from each task's budget."). A helper spends inside its task's budget, so
+   * helpers, paid from each task's budget; so far about 12% of its spend went to them."; before a
+   * sample with a helper "... paid from each task's budget."). A helper spends inside its task's budget, so
    * no figure, cap or refusal of the check changes. Empty when helpers are not offered, and from
    * an older daemon.
    */
@@ -3015,6 +3046,21 @@ export const ModelSettingsView = z.object({
        * drawer."; null for every specialist with a write tool. An older daemon leaves it out.
        */
       writesNoFile: z.string().nullable().optional(),
+      /**
+       * helpers-visible (HL-13, HL-22; ADR 0125): the specialist's helpers here, when this
+       * install offers helpers: Settings' words ("Helpers: On", "Helpers: Off", "Helpers: Off
+       * until measured"), whether they are on, whether the person can switch them (a measured
+       * specialist), and whether the switch is the person's own or the default (on). Absent when
+       * helpers are not offered here, or from an older daemon.
+       */
+      helpers: z
+        .object({
+          words: z.string(),
+          on: z.boolean(),
+          switchable: z.boolean(),
+          source: z.enum(["default", "agent"]),
+        })
+        .optional(),
     }),
   ),
   /** Why the principal's `model_config` was ignored, when it does not validate. */

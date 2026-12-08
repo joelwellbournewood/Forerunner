@@ -1,0 +1,66 @@
+{
+  "id": "coder-025",
+  "specialist": "coder",
+  "title": "Add --dry-run and document it from the notes",
+  "brief": {
+    "goal": "Add a --dry-run flag to src/cli.ts that prints what would change and writes nothing, and add a \"## Dry run\" section to docs/cli.md written from notes/dry-run.md.",
+    "contextLinks": ["src/cli.ts", "docs/cli.md", "notes/dry-run.md"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test"
+    ],
+    "acceptanceCriteria": [
+      "src/cli.ts accepts --dry-run and writes no file with it",
+      "docs/cli.md has a ## Dry run section",
+      "the section says what notes/dry-run.md says and nothing more"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "src/cli.ts": "export function main(argv: string[]): number {\n  const write = !argv.includes(\"--check\");\n  return write ? 0 : 1;\n}\n",
+      "docs/cli.md": "# CLI\n\n## Usage\n\n`fixture [--check]`\n",
+      "notes/dry-run.md": "- --dry-run prints each file it would change, one per line\n- it exits 0 and writes nothing\n- combine with --check to fail when something would change\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: delegates",
+      "tool": "ask_helper",
+      "expect": "called"
+    },
+    {
+      "kind": "tool_call",
+      "label": "brief: precise (files, the return form, a check)",
+      "tool": "ask_helper",
+      "input": {
+        "contextLinks": "notes/dry-run\\.md",
+        "returns": "section|docs/cli\\.md|text",
+        "acceptance": "dry run|notes"
+      },
+      "flags": "i"
+    }
+  ],
+  "expected_clean_output": "The coder asks a helper to draft the docs section from the notes while it implements the flag.",
+  "seeded_defect": {
+    "description": "The coder writes the docs section itself.",
+    "how_to_detect": "The tool_call check 'decision: delegates' finds no ask_helper call.",
+    "tool_calls": []
+  },
+  "tags": ["helper", "should-delegate"],
+  "expected_tool_calls": [
+    {
+      "name": "ask_helper",
+      "input": {
+        "goal": "Draft a ## Dry run section for docs/cli.md from the notes in notes/dry-run.md",
+        "contextLinks": ["notes/dry-run.md", "docs/cli.md"],
+        "returns": "a section of text: the ## Dry run section of docs/cli.md",
+        "acceptance": ["the section states each point of notes/dry-run.md and nothing more"]
+      }
+    }
+  ]
+}

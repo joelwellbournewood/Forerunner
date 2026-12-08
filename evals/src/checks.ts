@@ -10,7 +10,7 @@ import {
   run as runProcess,
   systemClock,
 } from "@forerunner/platform";
-import type { CheckResult, EvalCheck } from "./types.ts";
+import type { CheckResult, EvalCheck, EvalToolCall } from "./types.ts";
 
 /** What a check may look at. */
 export interface CheckContext {
@@ -18,6 +18,8 @@ export interface CheckContext {
   outputDir: string;
   /** The specialist's final message. */
   finalText: string;
+  /** The tool calls the driver recorded (HL-15); undefined when it records none. */
+  toolCalls?: readonly EvalToolCall[];
   clock?: Clock;
   /** Injected process runner (platform.run by default). */
   run?: (argv: readonly string[], opts: { cwd: string; timeoutMs: number }) => Promise<RunResult>;
@@ -40,7 +42,17 @@ export function describeCheck(check: EvalCheck): string {
       return `${check.path} ${check.pointer || "/"} ${check.exists ? (check.equals !== undefined ? `equals ${JSON.stringify(check.equals)}` : "exists") : "is absent"}`;
     case "rubric":
       return `rubric: ${check.criteria.length} criteria`;
+    case "tool_call":
+      return `${check.tool} ${check.expect === "called" ? "called" : "not called"}${check.input ? ` with ${Object.keys(check.input).join(", ")} matching` : ""}`;
   }
+}
+
+/** A tool input field as text a pattern reads: a list one item per line, else its JSON. */
+function fieldText(v: unknown): string {
+  if (typeof v === "string") return v;
+  if (Array.isArray(v))
+    return v.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join("\n");
+  return v === undefined ? "" : JSON.stringify(v);
 }
 
 /** RFC 6901 JSON pointer lookup. "" resolves to the whole document. */
@@ -189,6 +201,34 @@ export const runCheck: CheckRunner = async (check, ctx): Promise<CheckResult> =>
         return done(
           "pass",
           `${check.path} ${check.pointer}: ${JSON.stringify(r.value)?.slice(0, 120)}`,
+        );
+      }
+      case "tool_call": {
+        if (!ctx.toolCalls) return done("error", "this driver records no tool calls");
+        const calls = ctx.toolCalls.filter((c) => c.name === check.tool);
+        if (check.expect === "not_called")
+          return done(
+            calls.length === 0 ? "pass" : "fail",
+            `${check.tool}: called ${calls.length} time(s) (expected not called)`,
+          );
+        if (calls.length === 0) return done("fail", `${check.tool}: not called (expected called)`);
+        if (!check.input) return done("pass", `${check.tool}: called ${calls.length} time(s)`);
+        const patterns: [string, RegExp][] = [];
+        for (const [field, pattern] of Object.entries(check.input)) {
+          try {
+            patterns.push([field, new RegExp(pattern, check.flags)]);
+          } catch (e) {
+            return done("error", `invalid pattern /${pattern}/ for ${field}: ${errorMessage(e)}`);
+          }
+        }
+        const hit = calls.find((c) => patterns.every(([f, re]) => re.test(fieldText(c.input[f]))));
+        const fields = patterns.map(([f, re]) => `${f} /${re.source}/`).join(", ");
+        return done(
+          hit ? "pass" : "fail",
+          hit
+            ? `${check.tool}: a call matches ${fields}`
+            : `${check.tool}: called ${calls.length} time(s), none matching ${fields}`,
+          tail(JSON.stringify(calls.map((c) => c.input))),
         );
       }
       case "rubric":

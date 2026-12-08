@@ -900,6 +900,7 @@ export function SessionPage() {
                 ) : null}
               </div>
               {e.changeId ? <ChangeUndo line={e} /> : null}
+              {e.type === "helper.finished" ? <HelperReturned line={e} /> : null}
               {showRaw ? (
                 <pre
                   className="overflow-auto rounded bg-neutral-100 p-1 text-[11px] dark:bg-neutral-900"
@@ -913,6 +914,53 @@ export function SessionPage() {
         </ol>
       </div>
     </section>
+  );
+}
+
+/**
+ * helpers-visible (HL-11): a helper's end line opens what it returned to its asker, read from the
+ * task's drawer (`GET /tasks/:id`, its Helpers section) when opened, never carried in the log's
+ * own events: the text can be 20,000 characters.
+ */
+export function HelperReturned({ line }: { line: EventView }) {
+  const client = useClient();
+  const p = (line.payload ?? {}) as { taskId?: unknown; helperRunId?: unknown };
+  const taskId = typeof p.taskId === "string" ? p.taskId : null;
+  const runId = typeof p.helperRunId === "string" ? p.helperRunId : null;
+  const [text, setText] = useState<string | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  if (!taskId || !runId) return null;
+  const open = () => {
+    if (text !== undefined || failed) return;
+    client
+      .task(taskId)
+      .then((d) => setText(d.helpers?.find((h) => h.runId === runId)?.returned ?? null))
+      .catch(() => setFailed(true));
+  };
+  return (
+    <details
+      className="font-sans text-xs"
+      data-testid="helper-returned"
+      onToggle={(ev) => {
+        if ((ev.currentTarget as HTMLDetailsElement).open) open();
+      }}
+    >
+      <summary className="cursor-pointer text-neutral-500">What it returned</summary>
+      {failed ? (
+        <p className="mt-1 text-neutral-500">It could not be read now; the task's drawer has it.</p>
+      ) : text === undefined ? (
+        <p className="mt-1 text-neutral-500">Reading…</p>
+      ) : text === null ? (
+        <p className="mt-1 text-neutral-500">It returned nothing.</p>
+      ) : (
+        <pre
+          className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded bg-neutral-50 p-2 dark:bg-neutral-900"
+          data-testid="helper-returned-text"
+        >
+          {text}
+        </pre>
+      )}
+    </details>
   );
 }
 

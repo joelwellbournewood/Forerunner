@@ -464,6 +464,8 @@ describe("helpers-core: the helper brief (HL-3)", () => {
         "- Your working folder is your own copy of the project, taken at 2026-12-07T10:00:00.000Z; nothing you change there reaches the project. Your parent decides what to use.",
         "- You may draft files in your copy; your changes are handed back as a patch.",
         "- You cannot run commands here: this computer has no container sandbox. Read, research and draft only.",
+        "## Evidence",
+        "- Give each fact you return its source: the file's path in your copy (with the line when it matters) or the web page's address. Your parent's work is reviewed against the files and pages that were read; a fact without its source counts as unsourced.",
         "## Skills you may use",
         "none",
       ].join("\n"),

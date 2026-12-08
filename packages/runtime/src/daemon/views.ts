@@ -1906,6 +1906,9 @@ export async function costView(
   };
 }
 
+/** A helper's specialist key (`<asker>-helper`, helpers-core HL-9). */
+const HELPER_KEY = /-helper$/;
+
 /**
  * L4-github-116 with L4-money-301: one task-run helper. For each task, its own work runs in the
  * period (`store.run.forTask` without the critic's, whatever project their ledger rows name),
@@ -2098,11 +2101,14 @@ async function costFacts(
   }
   // The planning run and the critic's reviews are no work for the critic to accept.
   // d1109-selftasks-run: the task check is planning too (ADR 0119).
+  // helpers-visible (review of helpers-core, item 5): a helper's run is its asker's, never a try
+  // the critic accepts.
   const notWork = (key: string) =>
     key === "critic" ||
     key === "(none)" ||
     key === INTAKE_RUN_SPECIALIST ||
-    key === TASK_CHECK_RUN_SPECIALIST;
+    key === TASK_CHECK_RUN_SPECIALIST ||
+    HELPER_KEY.test(key);
   // A task's runs are its work runs (its own, wherever their rows are booked); the critic's
   // reviews of it are not attempts.
   const runsByTask = runsByTaskOwn;
@@ -2133,7 +2139,10 @@ async function costFacts(
               ? "planning"
               : key === TASK_CHECK_RUN_SPECIALIST
                 ? "checking the task list"
-                : `the ${saidByName(key) ?? key}`,
+                : HELPER_KEY.test(key)
+                  ? // helpers-visible (review item 5): "the coder's helpers", never "coder-helper".
+                    `the ${saidByName(key.replace(HELPER_KEY, "")) ?? "specialist"}'s helpers`
+                  : `the ${saidByName(key) ?? key}`,
       usdMicro: s.usdMicro,
       runs: s.runs.size || s.entries,
       accepted: notWork(key) ? null : s.accepted,

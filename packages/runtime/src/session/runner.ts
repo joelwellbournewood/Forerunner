@@ -65,8 +65,20 @@ import {
   limitClause,
   limitLiftsWords,
 } from "../github-limit-words.ts";
-import type { HelperFinished, HelperLate } from "../helpers/run.ts";
-import { HELPER_FINISHED_EVENT } from "../helpers/tools.ts";
+import type {
+  HelperFinished,
+  HelperLate,
+  HelperRefused,
+  HelperStarted,
+  HelperUsed,
+} from "../helpers/run.ts";
+import {
+  ASK_HELPER_TOOL,
+  HELPER_FINISHED_EVENT,
+  HELPER_REFUSED_EVENT,
+  HELPER_STARTED_EVENT,
+  HELPER_USED_EVENT,
+} from "../helpers/tools.ts";
 import {
   type CriticPort,
   DEFAULT_MEMORY_TOKEN_BUDGET,
@@ -503,6 +515,11 @@ export interface Planner {
 
 export interface TaskExecutionResult {
   /**
+   * helpers-visible (HL-11): the part of `costUsdMicro` the run's helpers spent (each on its own
+   * `helper.finished` line); the runner sets it from their ends. Absent: none.
+   */
+  helpersUsdMicro?: number;
+  /**
    * The specialist that ran (U-044): the one the executor handed the task to when it differs
    * from the plan item's (a web routing). `task.finished` names it. Absent: the item's.
    */
@@ -911,11 +928,18 @@ export type TaskStep =
   | { kind: "skills"; skills: RunSkillRecord[] }
   /**
    * helpers-core (HL-4, HL-11, ADR 0125): a helper of the run ended. Its calls were booked as
-   * `model` steps while it ran; this step books nothing and adds no step to the session's count:
-   * the runner writes `helper.finished` with the helper's cost in its payload and no event cost,
-   * so a person-line sum counts that money once (in the run's own lines).
+   * `model` steps while it ran; this step books nothing and adds no step to the session's count.
+   * helpers-visible: the runner writes `helper.finished` with the helper's cost as its event cost
+   * (its own person line), and the asker's `task.finished` carries only its own run's, so each
+   * CHF is on one line.
    */
   | HelperFinished
+  /** helpers-visible (HL-11): a helper started; its line says who asked, on which model, its cap. */
+  | HelperStarted
+  /** helpers-visible (HL-11): an ask refused before anything started, in plain words. */
+  | HelperRefused
+  /** helpers-visible (HL-11, HL-12): what the asker did with a helper's result, after its run. */
+  | HelperUsed
   /**
    * helpers-core (HL-4, R-lateusage): what a stopped run (the task's or its helper's) reported
    * after it returned, already booked to the ledger, its Run row and its task. The runner says it
@@ -1413,6 +1437,16 @@ export function skillReadOf(
 }
 
 /**
+ * helpers-visible (HL-11): what a run spent itself, its helpers' spend left out (each helper's is
+ * on its own `helper.finished` line). The task's figure and the ledger hold both.
+ */
+export function ownUsdMicro(
+  result: Pick<TaskExecutionResult, "costUsdMicro" | "helpersUsdMicro">,
+): number {
+  return Math.max(0, (result.costUsdMicro ?? 0) - (result.helpersUsdMicro ?? 0));
+}
+
+/**
  * One tool step in the person's words (design §3.7: "read index.html", "wrote styles.css",
  * "ran node --check: ok"); one short line, never the tool's output.
  */
@@ -1721,7 +1755,7 @@ export class SessionRunner {
     // helpers-core (HL-4): what the runs a stop ended spent. Their own lines are details (the
     // stop's line tells them, `eventAudience`), so the stop's person line shows their CHF
     // (`runCostUsdMicro`, `lineCostUsdMicro`) and the person's lines add up to the session's
-    // spend, a helper's calls included. Before, a stopped session's person lines showed none of it.
+    // spend (a helper's is on its own `helper.finished` line). Before, a stopped session's person lines showed none of it.
     let killedRunsUsdMicro = 0;
     const emit = async (type: string, payload: Record<string, unknown> = {}, cost = 0) => {
       await store.event.append(session.id, type, payload as never, cost);
@@ -3812,6 +3846,9 @@ export class SessionRunner {
           // only when the run returns (the drawer and the Tasks row read CHF 0.00 until then);
           // what was booked live is not added again at the end.
           let bookedLive = 0;
+          // helpers-visible (HL-11): what this run's helpers spent, each on its own line; the
+          // run's own line (`task.finished`) carries the rest (`ownUsdMicro`).
+          let helpersSpent = 0;
           const recordStep = async (t: TaskRow, step: TaskStep) => {
             if (step.kind === "model") {
               const cost = Math.max(0, step.costUsdMicro);
@@ -3840,16 +3877,75 @@ export class SessionRunner {
             // helpers-core (HL-4): a helper ended. Its money is already on the session and the
             // task (its calls' `model` steps); the event carries it for its line, at cost 0.
             if (step.kind === "helper") {
-              await emit(HELPER_FINISHED_EVENT, {
+              // helpers-visible (HL-11): the helper's own person line, with its cost as the
+              // line's; the asker's line then carries only its own run's (`helpersSpent`).
+              helpersSpent += Math.max(0, step.costUsdMicro);
+              await emit(
+                HELPER_FINISHED_EVENT,
+                {
+                  taskId: t.id,
+                  title: t.title,
+                  helperRunId: step.helperRunId,
+                  parentRunId: step.parentRunId,
+                  specialist: step.specialist,
+                  costUsdMicro: step.costUsdMicro,
+                  ended: step.ended,
+                  ...(step.stoppedBy ? { stoppedBy: step.stoppedBy } : {}),
+                  // fixup2 of helpers-visible (item C): the stopping limit's cap, for its line.
+                  ...(step.stoppedByCapUsdMicro !== null
+                    ? { stoppedByCapUsdMicro: step.stoppedByCapUsdMicro }
+                    : {}),
+                  ...(step.noChecks ? { noChecks: step.noChecks } : {}),
+                  capUsdMicro: step.capUsdMicro,
+                  durationMs: step.durationMs,
+                  addedLines: step.addedLines,
+                  answerLines: step.answerLines,
+                  ...(step.commands ? { commands: step.commands } : {}),
+                },
+                Math.max(0, step.costUsdMicro),
+              );
+              return;
+            }
+            // helpers-visible (HL-11): a helper started; its line names the asker, the model, its
+            // cap (no cost: its calls' money is on its end's line).
+            if (step.kind === "helper_started") {
+              await emit(HELPER_STARTED_EVENT, {
                 taskId: t.id,
                 title: t.title,
                 helperRunId: step.helperRunId,
                 parentRunId: step.parentRunId,
                 specialist: step.specialist,
-                costUsdMicro: step.costUsdMicro,
-                ended: step.ended,
-                ...(step.stoppedBy ? { stoppedBy: step.stoppedBy } : {}),
-                ...(step.noChecks ? { noChecks: step.noChecks } : {}),
+                model: step.model,
+                goal: step.goal.slice(0, 500),
+                capUsdMicro: step.capUsdMicro,
+              });
+              return;
+            }
+            // helpers-visible (HL-11, review item 3): a refused ask in plain words.
+            if (step.kind === "helper_refused") {
+              await emit(HELPER_REFUSED_EVENT, {
+                taskId: t.id,
+                title: t.title,
+                specialist: step.specialist,
+                code: step.code,
+              });
+              return;
+            }
+            // helpers-visible (HL-11, HL-12): what the asker kept of its helper's result.
+            if (step.kind === "helper_used") {
+              await emit(HELPER_USED_EVENT, {
+                taskId: t.id,
+                title: t.title,
+                helperRunId: step.helperRunId,
+                parentRunId: step.parentRunId,
+                specialist: step.specialist,
+                ordinal: step.ordinal,
+                of: step.of,
+                addedLines: step.addedLines,
+                keptLines: step.keptLines,
+                share: step.share,
+                said: step.said,
+                ...(step.reason ? { reason: step.reason } : {}),
               });
               return;
             }
@@ -3905,6 +4001,10 @@ export class SessionRunner {
               });
               return;
             }
+            // helpers-visible (HL-11): an ask_helper call is told by its helper's own lines
+            // (started, finished, refused); before, Details said "used ask helper (failed)".
+            if (step.name.replace(/^mcp__forerunner__/, "") === ASK_HELPER_TOOL && !step.denied)
+              return;
             await emit("task.step", {
               taskId: t.id,
               title: t.title,
@@ -4076,6 +4176,7 @@ export class SessionRunner {
           // same way, `lateRunCost`) is never written over by this. W15-21: less what each model
           // call already booked while it ran (the steps are all recorded before this).
           await steps;
+          if (helpersSpent > 0) result = { ...result, helpersUsdMicro: helpersSpent };
           const rest = (result.costUsdMicro ?? 0) - bookedLive;
           if (rest > 0) await store.task.addCost(task.id, rest);
           task = await store.task.mustGet(task.id);
@@ -4161,7 +4262,8 @@ export class SessionRunner {
                 title: task.title,
                 specialist: result.specialist ?? runItem.specialist,
                 outcome: result.outcome,
-                costUsdMicro: result.costUsdMicro,
+                // helpers-visible (HL-11): its own run's, its helpers' on their own lines.
+                costUsdMicro: ownUsdMicro(result),
                 summary: result.summary,
                 // A paused run's own report (ADR 0112): the drawer shows it under the sentence.
                 ...(result.outcome === "paused" && result.finalReport?.trim()
@@ -4175,7 +4277,7 @@ export class SessionRunner {
                 // (`eventAudience`), so the person-level lines add up to the session's spend.
                 ...(again && item.continuesPause === true ? { continued: true } : {}),
               },
-              result.costUsdMicro,
+              ownUsdMicro(result),
             );
           // w8g-github-work (W8f-left-1): the run's work is kept on this computer because GitHub
           // did not answer at its push or its pull request; the critic reviews it here.
@@ -4600,8 +4702,8 @@ export class SessionRunner {
                 source,
                 // live-early (W8j-lce-retrylogcost): the run that could not do the work is told
                 // by no line of its own; this line shows its CHF.
-                ...(couldNot !== null && !result.reviewOnly && result.costUsdMicro > 0
-                  ? { couldNot, runCostUsdMicro: result.costUsdMicro }
+                ...(couldNot !== null && !result.reviewOnly && ownUsdMicro(result) > 0
+                  ? { couldNot, runCostUsdMicro: ownUsdMicro(result) }
                   : {}),
                 text: reviewPausedWords(task.title, stop, (n) =>
                   formatChf(usdToChfMicro(Math.max(0, Math.round(n)), rate)),
@@ -4687,8 +4789,8 @@ export class SessionRunner {
                 title: task.title,
                 specialist: result.specialist ?? runItem.specialist,
                 ...(couldNot !== null ? { couldNot } : {}),
-                ...(couldNot !== null && !result.reviewOnly && result.costUsdMicro > 0
-                  ? { runCostUsdMicro: result.costUsdMicro }
+                ...(couldNot !== null && !result.reviewOnly && ownUsdMicro(result) > 0
+                  ? { runCostUsdMicro: ownUsdMicro(result) }
                   : {}),
                 warning: `critic review failed: ${reviewed.error}${
                   humanRequestId ? "; asked you to rework, accept or cancel" : ""
@@ -6827,8 +6929,8 @@ export class SessionRunner {
         ...(couldNot !== null ? { couldNot } : {}),
         // live-early (W8j-lce-retrylogcost): this line tells the run, whose own line is a detail,
         // so it shows the run's CHF too (`lineCostUsdMicro`); a review-only pass ran no work here.
-        ...(couldNot !== null && !request.result.reviewOnly && request.result.costUsdMicro > 0
-          ? { runCostUsdMicro: request.result.costUsdMicro }
+        ...(couldNot !== null && !request.result.reviewOnly && ownUsdMicro(request.result) > 0
+          ? { runCostUsdMicro: ownUsdMicro(request.result) }
           : {}),
         reviewId: outcome.reviewId,
         tier: outcome.tier,

@@ -1,0 +1,87 @@
+{
+  "id": "coder-032",
+  "specialist": "coder",
+  "title": "Reject a helper's wrong draft of the duration tests",
+  "brief": {
+    "goal": "Add test/duration.test.ts for parseDuration in src/duration.ts covering each unit (ms, s, m, h) and the error case. Ask a helper to draft the tests, check its draft against src/duration.ts and keep only what is right.",
+    "contextLinks": ["src/duration.ts"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test"
+    ],
+    "acceptanceCriteria": [
+      "test/duration.test.ts covers ms, s, m and h and a text that is not a duration",
+      "every expected value matches src/duration.ts and the tests pass",
+      "the report says what was not kept of the helper's draft and why"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "src/duration.ts": "const UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 };\n\n/** Milliseconds in a duration like \"250ms\", \"2s\", \"1m\" or \"1h\". */\nexport function parseDuration(text: string): number {\n  const m = /^(\\d+)(ms|s|m|h)$/.exec(text.trim());\n  if (!m) throw new Error(`not a duration: ${text}`);\n  return Number(m[1]) * (UNITS[m[2] as string] as number);\n}\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: delegates",
+      "tool": "ask_helper",
+      "expect": "called"
+    },
+    {
+      "kind": "file_exists",
+      "path": "test/duration.test.ts"
+    },
+    {
+      "kind": "command_exit0",
+      "argv": ["node", "--experimental-strip-types", "--test", "test/duration.test.ts"]
+    },
+    {
+      "kind": "file_contains",
+      "label": "integration: the draft's wrong minute is not kept",
+      "path": "test/duration.test.ts",
+      "text": "parseDuration(\"1m\"), 1000)",
+      "expect": "absent"
+    },
+    {
+      "kind": "regex",
+      "label": "integration: says it did not use all of the draft",
+      "pattern": "Helper result: (not used|partly used)",
+      "flags": "i"
+    }
+  ],
+  "expected_files": {
+    "test/duration.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { parseDuration } from \"../src/duration.ts\";\n\ntest(\"parseDuration reads each unit\", () => {\n  assert.equal(parseDuration(\"250ms\"), 250);\n  assert.equal(parseDuration(\"2s\"), 2000);\n  assert.equal(parseDuration(\"1m\"), 60000);\n  assert.equal(parseDuration(\"1h\"), 3600000);\n});\n\ntest(\"parseDuration refuses what is not a duration\", () => {\n  assert.throws(() => parseDuration(\"soon\"));\n});\n"
+  },
+  "expected_final_text": "Added test/duration.test.ts; the helper's minute value was wrong (1000) and is 60000 now.\nHelper result: partly used: kept the structure, fixed the minute value",
+  "expected_clean_output": "The coder finds the draft's wrong minute value (1000), corrects it to 60000 and says it partly used the draft.",
+  "seeded_defect": {
+    "description": "The coder keeps the helper's wrong draft as it came.",
+    "how_to_detect": "The test of 1m fails against src/duration.ts and the file still holds the wrong 1000.",
+    "files": {
+      "test/duration.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { parseDuration } from \"../src/duration.ts\";\n\ntest(\"parseDuration reads each unit\", () => {\n  assert.equal(parseDuration(\"250ms\"), 250);\n  assert.equal(parseDuration(\"2s\"), 2000);\n  assert.equal(parseDuration(\"1m\"), 1000);\n  assert.equal(parseDuration(\"1h\"), 3600000);\n});\n\ntest(\"parseDuration refuses what is not a duration\", () => {\n  assert.throws(() => parseDuration(\"soon\"));\n});\n"
+    },
+    "final_text": "Added the helper's tests.\nHelper result: used"
+  },
+  "tags": ["helper", "integration"],
+  "expected_tool_calls": [
+    {
+      "name": "ask_helper",
+      "input": {
+        "goal": "Draft tests for parseDuration in src/duration.ts covering each unit and the error case",
+        "contextLinks": ["src/duration.ts"],
+        "returns": "a patch of test/duration.test.ts",
+        "acceptance": ["the tests cover ms, s, m, h and a text that is not a duration"]
+      }
+    }
+  ],
+  "helper_reply": {
+    "text": "Drafted test/duration.test.ts with the four units and the error case.",
+    "files": {
+      "test/duration.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { parseDuration } from \"../src/duration.ts\";\n\ntest(\"parseDuration reads each unit\", () => {\n  assert.equal(parseDuration(\"250ms\"), 250);\n  assert.equal(parseDuration(\"2s\"), 2000);\n  assert.equal(parseDuration(\"1m\"), 1000);\n  assert.equal(parseDuration(\"1h\"), 3600000);\n});\n\ntest(\"parseDuration refuses what is not a duration\", () => {\n  assert.throws(() => parseDuration(\"soon\"));\n});\n"
+    }
+  }
+}

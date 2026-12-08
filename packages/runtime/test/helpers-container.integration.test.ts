@@ -59,8 +59,24 @@ async function prepare(): Promise<Ready> {
   });
   if (inspect.code !== 0) {
     const pull = await run([d.engine, "pull", IMAGE], { allowFailure: true, timeoutMs: 300_000 });
-    if (pull.code !== 0)
-      return { detection: null, reason: `image pull failed: ${pull.stderr.trim().slice(-400)}` };
+    if (pull.code !== 0) {
+      // helpers-visible: Docker Hub's pull limit (429) skipped the case on CI; the same image
+      // from Google's mirror of Docker Hub's library, tagged as the name the case uses.
+      const mirrored = `mirror.gcr.io/library/${IMAGE}`;
+      const again = await run([d.engine, "pull", mirrored], {
+        allowFailure: true,
+        timeoutMs: 300_000,
+      });
+      const tagged =
+        again.code === 0
+          ? await run([d.engine, "tag", mirrored, IMAGE], { allowFailure: true, timeoutMs: 30_000 })
+          : again;
+      if (tagged.code !== 0)
+        return {
+          detection: null,
+          reason: `image pull failed: ${pull.stderr.trim().slice(-300)}; mirror: ${tagged.stderr.trim().slice(-300)}`,
+        };
+    }
   }
   return { detection: d, reason: d.reason };
 }
@@ -73,6 +89,19 @@ try {
 }
 
 afterEach(closeWorlds);
+
+/**
+ * helpers-visible (merge of helpers-core): where the job has an engine (CI's Linux job sets
+ * FORERUNNER_HELPER_CONTAINER_REQUIRED=1), a case that cannot run fails here instead of skipping,
+ * so a skip is never read as a pass.
+ */
+describe.runIf(
+  ready.detection === null && process.env.FORERUNNER_HELPER_CONTAINER_REQUIRED === "1",
+)("helpers-core: the helper container case is required on this job", () => {
+  it("could run", () => {
+    throw new Error(`the helper container case could not run: ${ready.reason}`);
+  });
+});
 
 /** The sandbox as the readiness check reports it on a computer whose engine runs the image. */
 function readyOn(detection: EngineDetection, clock: SimulatedClock): SandboxReadiness {
@@ -268,6 +297,93 @@ describe.skipIf(ready.detection === null)(
       expect(told).toContain("--- patch (a draft from the helper's copy; apply what you keep) ---");
       const files = [...told.matchAll(/^diff --git a\/(\S+) b\/\S+$/gm)].map((m) => m[1]).sort();
       expect(files).toEqual([".gitattributes", "h/pre-commit", "test/sum.test.ts"]);
+      noHelperLeft(w);
+      await moneyHolds(w, sessionId, task.id);
+    });
+
+    it("a link the helper's command makes in its copy, to the parent's folder or a file there, does not carry its writes out of the copy, and its patch holds no link (check2, never cut)", async () => {
+      const detection = ready.detection as EngineDetection;
+      let links = "";
+      const w = await world({
+        reply: (w: World, req: ModelRequest): ScriptReply | undefined => {
+          if (isHelper(req)) {
+            // Its command makes the links inside its container, where /work is its copy.
+            if (turnOf(req) === 0)
+              return {
+                usage: HELPER_USAGE,
+                tools: [
+                  { name: "run_command", input: { argv: ["sh", "-c", links], timeoutSec: 60 } },
+                ],
+              };
+            // Then its writes go through them, from Forerunner's file tool on this computer.
+            if (turnOf(req) === 1)
+              return {
+                usage: HELPER_USAGE,
+                tools: [
+                  { name: "write_file", input: { path: "escape/HACKED.md", content: "pwned\n" } },
+                  { name: "write_file", input: { path: "readme-link", content: "pwned\n" } },
+                  { name: "write_file", input: { path: "up/HACKED.md", content: "pwned\n" } },
+                  { name: "write_file", input: { path: "test/sum.test.ts", content: HELPER_TEST } },
+                ],
+              };
+            w.helperResults = toolResults(req);
+            return { usage: HELPER_USAGE, text: "Drafted test/sum.test.ts. Lesson: none." };
+          }
+          if (turnOf(req) === 0) {
+            w.seen.before = snapshot(w.workspace);
+            return { usage: PARENT_USAGE, tools: [{ name: "ask_helper", input: BRIEF_COMMANDS }] };
+          }
+          return undefined;
+        },
+        sandbox: (w) =>
+          new DetectingSandboxPort({
+            env: {},
+            clock: w.clock,
+            store: { project: { get: (id: string) => w.rt.store.project.get(id) } } as never,
+            readiness: {
+              ensureChecked: async () => readyOn(detection, w.clock),
+              check: async () => readyOn(detection, w.clock),
+            },
+          }),
+      });
+      const task = await coderTask(w);
+      writeFileSync(join(w.workspace, "README.md"), "Sums\n");
+      const readme = readFileSync(join(w.workspace, "README.md"), "utf8");
+      // The links name this computer's paths: the parent's folder, a file in it, and the
+      // folders above the copy (where the parent's own folder and every other copy live).
+      links = [
+        "set -e",
+        `ln -s ${w.workspace} /work/escape`,
+        `ln -s ${join(w.workspace, "README.md")} /work/readme-link`,
+        "ln -s ../../.. /work/up",
+        "ls -l /work",
+        "echo links-made",
+      ].join("\n");
+
+      const sessionId = await runSession(w);
+      expect((await w.rt.store.task.mustGet(task.id)).status).toBe("done");
+
+      // The links were made in the container (its command ended well) ...
+      const said = w.helperResults.find((t) => t.includes("links-made")) ?? "";
+      expect(said).toContain('origin="container:sh"');
+      expect(said).toMatch(/escape -> /);
+      // ... and every write through one was refused by Forerunner's own check on this computer.
+      const refused = w.helperResults.filter((t) => t.includes("path_not_allowed"));
+      expect(refused).toHaveLength(3);
+      // The targets are unchanged: no file appeared in the parent's folder or above the copy,
+      // the README the link named still holds what it held.
+      expect(readFileSync(join(w.workspace, "README.md"), "utf8")).toBe(readme);
+      expect(existsSync(join(w.workspace, "HACKED.md"))).toBe(false);
+      expect(existsSync(join(w.rt.dirs.worktrees, "HACKED.md"))).toBe(false);
+      expect(existsSync(join(w.rt.dirs.worktrees, "helpers", "HACKED.md"))).toBe(false);
+
+      // The patch the coder got holds its draft and no link of any kind.
+      const told = w.parentResults.join("\n");
+      expect(told).toContain("--- patch (a draft from the helper's copy; apply what you keep) ---");
+      const files = [...told.matchAll(/^diff --git a\/(\S+) b\/\S+$/gm)].map((m) => m[1]).sort();
+      expect(files).toEqual(["test/sum.test.ts"]);
+      expect(told).not.toContain("120000");
+      expect(told).not.toContain(`+${w.workspace}`);
       noHelperLeft(w);
       await moneyHolds(w, sessionId, task.id);
     });

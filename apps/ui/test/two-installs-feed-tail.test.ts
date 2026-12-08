@@ -596,8 +596,10 @@ describe("w8-feed-tail, wave 8: a paused task's handoff reaches the other person
         // Her handoff, quoted as data. Her status comment's Paused line carries it whatever the
         // setting (pausedLineText); with the setting on, her work-in-progress commit's notes,
         // read at Bob's session start (`readBoard(project, { wip: true })`), say the same here.
+        // The stand-in writes one part a call until the wrap-up: 6 since HL-22 (8 before), as the
+        // coder is offered ask_helper by default and reads its Helpers section on each call.
         const handoff =
-          '; done: "members.md has 8 parts."; left: ["write the rest of members.md","check members.md against the criteria"]';
+          '; done: "members.md has 6 parts."; left: ["write the rest of members.md","check members.md against the criteria"]';
         expect(inside, `push unfinished work ${pushUnfinished}`).toContain(
           q(`${paused}${handoff}\n`),
         );
@@ -1615,7 +1617,9 @@ describe("w8f-feed-nc, wave 8: a handoff longer than the status comment keeps (W
       expect(r.comment).toContain(`- "${title}" · done: `);
       for (const l of left) expect(r.comment).not.toContain(l);
     }
-    const head = `- ada's Forerunner: "${title}" (no files named; paused); done: "${longPath} has 8 parts."`;
+    // 6 parts before the wrap-up since HL-22 (8 before): the coder's calls carry its Helpers
+    // section and ask_helper, as helpers are offered by default.
+    const head = `- ada's Forerunner: "${title}" (no files named; paused); done: "${longPath} has 6 parts."`;
     // On: the whole handoff (her work-in-progress commit's notes), exact text. With
     // `{ wip: true }` removed from the session-start read (runner.ts) this line is the cut one
     // below, and this assertion fails (run 2026-11-30, fixup-w8f-feed-nc).
@@ -2571,6 +2575,15 @@ describe("w8g-github-work, wave 8: kept work whose review waited is merged as an
   };
 
   /**
+   * The two homes, Bob's daemon with helpers off (`FORERUNNER_HELPERS=0`): the budget below is
+   * sized for a coder without helpers. Since HL-22 helpers are offered by default and the coder's
+   * Helpers section and ask_helper make each call's worst case dearer, so at USD 0.012 the run
+   * stopped at its budget before its work was kept; this case is about kept work, not helpers.
+   */
+  const homesForKeptWork = () =>
+    composeTwo({ host: "memory", daemonEnv: { bob: { FORERUNNER_HELPERS: "0" } } });
+
+  /**
    * Bob's task with a budget of its own (USD 0.012) that lets the coder's run go and leaves too
    * little for its review; GitHub stops answering while the coder works. The paid work is kept
    * on his computer and the review waits for room (its card); then his computer restarts.
@@ -2647,7 +2660,7 @@ describe("w8g-github-work, wave 8: kept work whose review waited is merged as an
   }
 
   it("memory: GitHub answers again and Bob's Start (another task ready) opens the kept work's pull request; his Continue and Start then review it with no specialist call, and the accept goes on to the merge step: its row reads 'Accepted · waiting for you to merge', the log says it waits for his merge, and the merge record holds the head the review read", async () => {
-    const two = await composeTwo({ host: "memory" });
+    const two = await homesForKeptWork();
     const { bob } = two;
     try {
       const k = await keptWithReviewWaiting(two);
@@ -2709,7 +2722,7 @@ describe("w8g-github-work, wave 8: kept work whose review waited is merged as an
   }, 300_000);
 
   it("memory: GitHub still does not answer at the review-only pass; the accepted work keeps its wait (row, Next) and no pull request; once GitHub answers, Bob's next Start opens it with no specialist call and goes on to the merge step", async () => {
-    const two = await composeTwo({ host: "memory" });
+    const two = await homesForKeptWork();
     const { bob } = two;
     try {
       const k = await keptWithReviewWaiting(two);

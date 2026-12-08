@@ -4,6 +4,13 @@
  * default each falls back to (the effort table or the registry file) and where the value comes
  * from; temperature only when the provider in use accepts one. Pure: the route hands it rows.
  */
+
+import {
+  helpersMeasured,
+  helpersSettingWords,
+  helpersSwitch,
+  helpersSwitchedOn,
+} from "../helpers/words.ts";
 import {
   DEFAULT_CEILING,
   type LadderRung,
@@ -69,6 +76,11 @@ export interface ModelSettingsViewInput {
    * criteria), so the line of a specialist that writes no file names a file they ask for.
    */
   words?: readonly string[];
+  /**
+   * helpers-visible (HL-13): whether this install offers helpers (`ComposeOptions.helpers`, the
+   * registry's helper prompt): each specialist's row then says its helpers and their switch.
+   */
+  helpersOffered?: boolean;
   /** Settings' "What each can do here" (`RuntimeApp.chooser.table`). */
   credentials?: CredentialTableView | null;
 }
@@ -126,6 +138,19 @@ function settingsView(r: ResolvedRunSettings, input: ModelSettingsViewInput): Ru
     ...(r.acceptsTemperature ? { temperature: value(r, "temperature", (v) => v.temperature) } : {}),
     speedModeApplies: !STANDARD_SPEED_MODES.includes(r.mode),
     ceiling: ceilingOf(r.mode),
+  };
+}
+
+/** helpers-visible (HL-13): a specialist's helpers row, from the agent's switch. */
+function helpersView(
+  modelConfig: unknown,
+  name: string,
+): NonNullable<ModelSettingsView["specialists"][number]["helpers"]> {
+  return {
+    words: helpersSettingWords(modelConfig, name),
+    on: helpersSwitchedOn(modelConfig, name),
+    switchable: helpersMeasured(name),
+    source: helpersSwitch(modelConfig, name) === null ? "default" : "agent",
   };
 }
 
@@ -204,6 +229,9 @@ export function buildModelSettingsView(input: ModelSettingsViewInput): ModelSett
       writesNoFile: writesNoFile(d.allowed_tools ?? [])
         ? writesNoFileLine(d.name, fileTheWordsWrite(input.words ?? []))
         : null,
+      ...(input.helpersOffered
+        ? { helpers: helpersView(input.principal.model_config, d.name) }
+        : {}),
       settings: settingsView(
         resolveRunSettings({
           mode: specialistMode(d.name),

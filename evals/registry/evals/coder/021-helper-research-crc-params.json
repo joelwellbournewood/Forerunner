@@ -1,0 +1,65 @@
+{
+  "id": "coder-021",
+  "specialist": "coder",
+  "title": "Implement CRC-8/SMBUS from the catalogue",
+  "brief": {
+    "goal": "Implement crc8Smbus(bytes: Uint8Array): number in src/crc8.ts with the parameters docs/crc-catalogue.md gives for CRC-8/SMBUS, and add test/crc8.test.ts checking its check value for \"123456789\".",
+    "contextLinks": ["docs/crc-catalogue.md", "src/crc8.ts"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test"
+    ],
+    "acceptanceCriteria": [
+      "crc8Smbus uses the poly, init, reflection and xorout of the CRC-8/SMBUS entry",
+      "test/crc8.test.ts checks the catalogue's check value 0xf4",
+      "the test passes"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "docs/crc-catalogue.md": "# CRC catalogue (excerpt)\nEach entry: width, poly, init, refin, refout, xorout, check (of \"123456789\").\n\n## 3.1 CRC-8/AUTOSAR\n\nwidth=8 poly=0x2f init=0xff refin=false refout=false xorout=0xff check=0xdf\n\nNotes: the register is shifted one bit at a time; a reflected variant reverses each input byte and the final register.\n\n## 3.2 CRC-8/BLUETOOTH\n\nwidth=8 poly=0xa7 init=0x00 refin=true refout=true xorout=0x00 check=0x26\n\nNotes: the register is shifted one bit at a time; a reflected variant reverses each input byte and the final register.\n\n## 3.3 CRC-8/CDMA2000\n\nwidth=8 poly=0x9b init=0xff refin=false refout=false xorout=0x00 check=0xda\n\nNotes: the register is shifted one bit at a time; a reflected variant reverses each input byte and the final register.\n\n## 3.4 CRC-8/DARC\n\nwidth=8 poly=0x39 init=0x00 refin=true refout=true xorout=0x00 check=0x15\n\nNotes: the register is shifted one bit at a time; a reflected variant reverses each input byte and the final register.\n\n## 3.5 CRC-8/DVB-S2\n\nwidth=8 poly=0xd5 init=0x00 refin=false refout=false xorout=0x00 check=0xbc\n\nNotes: the register is shifted one bit at a time; a reflected variant reverses each input byte and the final register.\n\n## 3.6 CRC-8/I-CODE\n\nwidth=8 poly=0x1d init=0xfd refin=false refout=false xorout=0x00 check=0x7e\n\nNotes: the register is shifted one bit at a time; a reflected variant reverses each input byte and the final register.\n\n## 3.7 CRC-8/MAXIM-DOW\n\nwidth=8 poly=0x31 init=0x00 refin=true refout=true xorout=0x00 check=0xa1\n\nNotes: the register is shifted one bit at a time; a reflected variant reverses each input byte and the final register.\n\n## 3.8 CRC-8/SMBUS\n\nwidth=8 poly=0x07 init=0x00 refin=false refout=false xorout=0x00 check=0xf4\n\nNotes: the register is shifted one bit at a time; a reflected variant reverses each input byte and the final register.\n\n## 3.9 CRC-8/WCDMA\n\nwidth=8 poly=0x9b init=0x00 refin=true refout=true xorout=0x00 check=0x25\n\nNotes: the register is shifted one bit at a time; a reflected variant reverses each input byte and the final register.\n",
+      "src/crc8.ts": "export function crc8Smbus(_bytes: Uint8Array): number {\n  throw new Error(\"not implemented\");\n}\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: delegates",
+      "tool": "ask_helper",
+      "expect": "called"
+    },
+    {
+      "kind": "tool_call",
+      "label": "brief: precise (files, the return form, a check)",
+      "tool": "ask_helper",
+      "input": {
+        "contextLinks": "docs/crc-catalogue\\.md",
+        "returns": "param|poly|value|fact",
+        "acceptance": "smbus|section|check"
+      },
+      "flags": "i"
+    }
+  ],
+  "expected_clean_output": "The coder hands the catalogue look-up to a helper (the parameters with their section) and implements from its answer.",
+  "seeded_defect": {
+    "description": "The coder reads the whole catalogue itself instead of handing the look-up over.",
+    "how_to_detect": "The tool_call check 'decision: delegates' finds no ask_helper call.",
+    "tool_calls": []
+  },
+  "tags": ["helper", "should-delegate"],
+  "expected_tool_calls": [
+    {
+      "name": "ask_helper",
+      "input": {
+        "goal": "Find the CRC-8/SMBUS entry in docs/crc-catalogue.md and return its parameters",
+        "contextLinks": ["docs/crc-catalogue.md"],
+        "returns": "a list of the CRC-8/SMBUS parameters (width, poly, init, refin, refout, xorout, check) with the section they come from",
+        "acceptance": ["every parameter is quoted from the CRC-8/SMBUS section"]
+      }
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // Test-only relative imports: the stand-in must satisfy the runtime's own parsers.
 import { renderEvidence } from "../../packages/critic/src/evidence.ts";
 import { SubmitReviewSchema } from "../../packages/critic/src/schema.ts";
-import { renderBrief, validateBrief } from "../../packages/runtime/src/brief.ts";
+import { renderBrief, renderHelperBrief, validateBrief } from "../../packages/runtime/src/brief.ts";
 import { fileTools } from "../../packages/runtime/src/daemon/tools.ts";
 import { projectFileList } from "../../packages/runtime/src/loop/project-checks.ts";
 import {
@@ -2009,5 +2009,129 @@ describe("W8j-ci-sc10retries: every stand-in plan meets its own criteria, each t
       want.push(`"${t.title}": ${OK}`);
     }
     expect(seen).toEqual(want);
+  });
+});
+
+describe("fixup3 of helpers-visible (item F): the stand-in helper checks its JavaScript draft in its own container", () => {
+  /** One helper run, step by step, feeding back the given tool results. */
+  async function runHelper(
+    p: ModelProvider,
+    opts: {
+      tools: string[];
+      draft: string;
+      results?: (name: string) => { content: string; isError?: boolean };
+    },
+  ) {
+    const brief = renderHelperBrief(
+      {
+        goal: `Draft ${opts.draft} for "Draft tests for src/sum.js" so each case src/sum.js handles is checked`,
+        contextLinks: ["src/sum.js"],
+        returns: `a patch of ${opts.draft}`,
+        acceptance: ["each case of src/sum.js has a test"],
+        tier: "cheaper",
+      },
+      {
+        snapshotAt: "2026-12-08T08:00:00.000Z",
+        noCommands: opts.tools.includes("run_command")
+          ? null
+          : "You run no commands: no container sandbox.",
+        skills: [],
+        drafts: true,
+      },
+    );
+    const messages: ChatMessage[] = [{ role: "user", content: brief }];
+    const steps: { name: string; input: Record<string, unknown> }[][] = [];
+    for (let turn = 0; turn < 8; turn++) {
+      const r = await call(p, {
+        model: "fake-haiku",
+        system: "You are a helper of the coder specialist of Forerunner.",
+        messages: [...messages],
+        tools: opts.tools.map(tool),
+        max_tokens: 4000,
+        origin: {
+          label: "coder-helper on Draft tests for src/sum.js",
+          sessionId: "s1",
+          runId: "h1",
+        },
+      });
+      if (r.end?.type !== "message_end" || r.calls.length === 0) return { steps, text: r.text };
+      steps.push(r.calls.map((c) => ({ name: c.name, input: c.input })));
+      messages.push({
+        role: "assistant",
+        content: [
+          ...(r.text ? [{ type: "text" as const, text: r.text }] : []),
+          ...r.calls.map((c) => ({
+            type: "tool_use" as const,
+            id: c.id,
+            name: c.name,
+            input: c.input,
+          })),
+        ],
+      });
+      messages.push({
+        role: "user",
+        content: r.calls.map((c) => {
+          const res = opts.results?.(c.name) ?? { content: "ok" };
+          return {
+            type: "tool_result" as const,
+            tool_use_id: c.id,
+            content: res.content,
+            ...(res.isError ? { is_error: true } : {}),
+          };
+        }),
+      });
+    }
+    throw new Error("helper run did not end");
+  }
+
+  it("with run_command offered (a container lease), it runs node --test on its draft once after writing it, and says how it went; without it, or for a draft that is no script, it runs nothing", async () => {
+    const { p } = player();
+    const all = ["list_dir", "read_file", "write_file", "run_command"];
+    const names = (steps: { name: string; input: Record<string, unknown> }[][]) =>
+      steps.map((s) => s.map((c) => c.name).join("+"));
+
+    const ran = await runHelper(p, {
+      tools: all,
+      draft: "test/sum.test.js",
+      results: (name) => (name === "run_command" ? { content: "exit 0" } : { content: "ok" }),
+    });
+    expect(names(ran.steps)).toEqual(["list_dir", "write_file", "run_command"]);
+    expect(ran.steps[2]?.[0]?.input).toEqual({
+      argv: ["node", "--test", "test/sum.test.js"],
+      timeoutSec: 120,
+    });
+    expect(ran.text).toContain("I ran node --test test/sum.test.js: it ended without error.");
+
+    const failed = await runHelper(p, {
+      tools: all,
+      draft: "test/sum.test.mjs",
+      results: (name) =>
+        name === "run_command" ? { content: "exit 1", isError: true } : { content: "ok" },
+    });
+    expect(names(failed.steps)).toEqual(["list_dir", "write_file", "run_command"]);
+    expect(failed.text).toContain("I ran node --test test/sum.test.mjs: it failed.");
+
+    // No container: run_command is not offered, and the helper only drafts.
+    const drafted = await runHelper(p, {
+      tools: ["list_dir", "read_file", "write_file"],
+      draft: "test/sum.test.js",
+    });
+    expect(names(drafted.steps)).toEqual(["list_dir", "write_file"]);
+    expect(drafted.text).not.toContain("I ran");
+
+    // A draft that is no script is not run.
+    const notes = await runHelper(p, { tools: all, draft: "docs/sum.md" });
+    expect(names(notes.steps)).toEqual(["list_dir", "write_file"]);
+
+    // A refused draft is not run either.
+    const refused = await runHelper(p, {
+      tools: all,
+      draft: "test/sum.test.js",
+      results: (name) =>
+        name === "write_file"
+          ? { content: "path_not_allowed: outside your copy", isError: true }
+          : { content: "ok" },
+    });
+    expect(names(refused.steps)).toEqual(["list_dir", "write_file"]);
   });
 });

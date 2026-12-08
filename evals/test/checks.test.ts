@@ -294,6 +294,73 @@ describe("checks", () => {
     expect(injected.evidence).toMatch(/timeout/);
   });
 
+  it("tool_call (HL-15): called and not called from the recorded calls, input patterns in one call, an error without a record", async () => {
+    const asked = {
+      name: "ask_helper",
+      input: {
+        goal: "Draft tests for parseDuration",
+        contextLinks: ["src/duration.ts"],
+        returns: "a patch of test/duration.test.ts",
+        acceptance: ["covers each unit"],
+      },
+    };
+    const withCalls = (toolCalls: { name: string; input: Record<string, unknown> }[]) => ({
+      ...ctx(),
+      toolCalls,
+    });
+    const called = check({ kind: "tool_call", tool: "ask_helper" });
+    expect(describeCheck(called)).toBe("ask_helper called");
+    expect((await runCheck(called, withCalls([asked]))).status).toBe("pass");
+    const none = await runCheck(called, withCalls([{ name: "read_file", input: {} }]));
+    expect([none.status, none.evidence]).toEqual([
+      "fail",
+      "ask_helper: not called (expected called)",
+    ]);
+    const notCalled = check({ kind: "tool_call", tool: "ask_helper", expect: "not_called" });
+    expect((await runCheck(notCalled, withCalls([]))).status).toBe("pass");
+    expect((await runCheck(notCalled, withCalls([asked]))).status).toBe("fail");
+    // The brief's fields: every pattern in one and the same call; a list reads one item a line.
+    const precise = check({
+      kind: "tool_call",
+      tool: "ask_helper",
+      input: { returns: "^a patch of test/", contextLinks: "^src/duration\\.ts$" },
+      flags: "m",
+    });
+    expect(describeCheck(precise)).toBe("ask_helper called with returns, contextLinks matching");
+    expect((await runCheck(precise, withCalls([asked]))).status).toBe("pass");
+    const vague = { name: "ask_helper", input: { ...asked.input, returns: "some tests" } };
+    const off = await runCheck(precise, withCalls([vague]));
+    expect(off.status).toBe("fail");
+    expect(off.evidence).toMatch(/called 1 time\(s\), none matching returns/);
+    const split = await runCheck(
+      precise,
+      withCalls([vague, { name: "ask_helper", input: { returns: "a patch of test/x.ts" } }]),
+    );
+    expect(split.status).toBe("fail");
+    // A driver that records no calls never passes a tool_call check.
+    const unrecorded = await runCheck(notCalled, ctx());
+    expect([unrecorded.status, unrecorded.evidence]).toEqual([
+      "error",
+      "this driver records no tool calls",
+    ]);
+    expect(
+      (
+        await runCheck(
+          check({ kind: "tool_call", tool: "x", input: { a: "(" } }),
+          withCalls([{ name: "x", input: {} }]),
+        )
+      ).status,
+    ).toBe("error");
+    expect(
+      CheckSchema.safeParse({
+        kind: "tool_call",
+        tool: "ask_helper",
+        expect: "not_called",
+        input: { returns: "x" },
+      }).success,
+    ).toBe(false);
+  });
+
   it("rubric: reports needs_model with the criteria", async () => {
     const r = await runCheck(
       check({ kind: "rubric", criteria: ["cites the fixture", "states uncertainty"] }),

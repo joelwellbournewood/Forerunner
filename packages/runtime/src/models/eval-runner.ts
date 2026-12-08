@@ -20,6 +20,8 @@ import { SessionBudget } from "../enforcement/budget.ts";
 import type { RunBilling } from "../enforcement/hooks.ts";
 import type { CapsBilling, CapsPort } from "../enforcement/ports.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
+import { withHelpersSection } from "../helpers/prompt.ts";
+import { HELPER_EVAL_TAG } from "../helpers/words.ts";
 import type { ProviderRegistry } from "../provider/registry.ts";
 import type { Registry } from "../registry/index.ts";
 import { loopToolsFor } from "../registry/tools.ts";
@@ -99,6 +101,8 @@ const Check = z.discriminatedUnion("kind", [
     })
     .loose(),
   z.object({ kind: z.literal("rubric") }).loose(),
+  // helpers-visible (HL-15): a 'helper' case's check; the watch never runs those cases.
+  z.object({ kind: z.literal("tool_call") }).loose(),
 ]);
 type Check = z.infer<typeof Check>;
 
@@ -123,11 +127,15 @@ const EvalTaskLite = z
       .default({ files: {} }),
     checks: z.array(Check).min(1),
     grader_files: FileMap.optional(),
+    tags: z.array(z.string()).default([]),
   })
   .loose();
 export type EvalTaskLite = z.infer<typeof EvalTaskLite>;
 
 export const EVAL_TASK_FILE_RE = /^(\d{3})-([a-z0-9-]+)\.json$/;
+
+/** helpers-visible (HL-15): the tag of a delegation case (graded by its `tool_call` checks). */
+export const HELPER_TAG = HELPER_EVAL_TAG;
 
 /** Load the task files of one eval set directory (sorted); a malformed file is `validation`. */
 export function loadEvalTasksLite(dir: string): EvalTaskLite[] {
@@ -248,7 +256,9 @@ export class LoopEvalRunner implements EvalRunnerPort {
     // Unknown prices throw here, before any call: the watch never costs a run by guessing.
     const pricing = pricingFor(input.model, input.pricing);
     const started = clock.monotonic();
-    const all = loadEvalTasksLite(spec.evalSetDir);
+    // helpers-visible (HL-15): the 'helper' cases measure delegation through a run that is
+    // offered ask_helper (HL-21's driver); this runner offers none, so it skips them.
+    const all = loadEvalTasksLite(spec.evalSetDir).filter((t) => !t.tags.includes(HELPER_TAG));
     const tasks = this.deps.maxTasks ? all.slice(0, this.deps.maxTasks) : all;
     const counts = { total: tasks.length, passed: 0, failed: 0, needsModel: 0 };
     let cost = 0;
@@ -353,7 +363,8 @@ export class LoopEvalRunner implements EvalRunnerPort {
           provider,
           model: input.model,
           billingSourceId: this.deps.billingSourceId,
-          system: spec.prompt,
+          // HL-13: no ask_helper here, so its prompt says helpers are off.
+          system: withHelpersSection(spec.prompt, false),
           messages: [{ role: "user", content: renderBrief(brief) }],
           tools,
           pricing,
@@ -529,6 +540,9 @@ export class LoopEvalRunner implements EvalRunnerPort {
       }
       case "rubric":
         return "needs_model";
+      case "tool_call":
+        // A 'helper' case is skipped before it runs; one that reached here is not graded.
+        return "error";
     }
   }
 }

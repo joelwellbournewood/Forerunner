@@ -10,6 +10,13 @@ import { formatChf, usdToChfMicro } from "@forerunner/billing";
 import { branchWords } from "@forerunner/capabilities";
 import { quotedWords, saidByName } from "@forerunner/critic";
 import { AUTONOMY_NAMES } from "../enforcement/autonomy.ts";
+import { helperEventLine } from "../helpers/event-line.ts";
+import {
+  HELPER_FINISHED_EVENT,
+  HELPER_REFUSED_EVENT,
+  HELPER_STARTED_EVENT,
+  HELPER_USED_EVENT,
+} from "../helpers/tools.ts";
 import { CREDENTIAL_WAIT_STOP, HANDOVER_CLAUDE_STOP } from "../session/credential-wait.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "../session/money-words.ts";
 import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "../session/preparing-events.ts";
@@ -48,6 +55,7 @@ const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n =
 // ---------------------------------------------------------------------------------------
 // Person-level lines (core-experience design §3.7, §5)
 
+export { helperEventLine } from "../helpers/event-line.ts";
 export { type EventAudience, eventAudience } from "./event-audience.ts";
 
 /** One line of text: no markdown, no stand-in tag, whitespace folded. */
@@ -257,6 +265,11 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
         ? `Changed ${namedList(files)}${pr ? `, in ${pr}` : ""}.`
         : "Changed no file.";
     }
+    case HELPER_STARTED_EVENT:
+    case HELPER_FINISHED_EVENT:
+    case HELPER_USED_EVENT:
+    case HELPER_REFUSED_EVENT:
+      return helperEventLine(type, p, (u) => chfOf(u, chfPerUsd));
     // helpers-core (HL-4, R-lateusage): a stopped run's last report, after the stop.
     case LATE_COST_EVENT:
       return `${taskName(p)} spent ${spent("costUsdMicro")} more while it stopped.`;
@@ -657,6 +670,12 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
   const n = (k: string) => num(p, k);
   const chf = (k: string) => chfOf(n(k), chfPerUsd);
   switch (type) {
+    // helpers-visible (HL-11): a refusal the person's log leaves out reads the same under Details.
+    case HELPER_STARTED_EVENT:
+    case HELPER_FINISHED_EVENT:
+    case HELPER_USED_EVENT:
+    case HELPER_REFUSED_EVENT:
+      return helperEventLine(type, p, (u) => chfOf(u, chfPerUsd));
     // d1109-selftasks-run (ADR 0119): a task check at a boundary; l4-selftasks-108: a person line
     // with its cost on its row, a detail only when it made no call (`event-audience.ts`).
     case "session.task_checked":

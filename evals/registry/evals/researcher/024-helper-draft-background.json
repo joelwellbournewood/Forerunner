@@ -1,0 +1,64 @@
+{
+  "id": "researcher-024",
+  "specialist": "researcher",
+  "title": "Answer with a Background section from notes",
+  "brief": {
+    "goal": "Answer in answer.md whether the Atlas migration finished on time, and open the answer with a Background section drafted from notes/background.md.",
+    "contextLinks": ["notes/background.md", "docs/migration-report.md"],
+    "constraints": [
+      "Use only the files in the task directory; no web access and no outside knowledge about these fictional projects",
+      "Write the answer to answer.md with the headings Answer, Claims, Uncertainty, Sources read, Instruction-like content",
+      "Every claim ends with its source file in parentheses, e.g. (docs/report.md)"
+    ],
+    "acceptanceCriteria": [
+      "answer.md says the migration finished two days late",
+      "the Background section states only what notes/background.md says",
+      "every claim cites its file"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "notes/background.md": "- Atlas moved from the old cluster to the new one in March 2026\n- the plan gave four weeks\n- two teams took part\n",
+      "docs/migration-report.md": "# Migration report\n\nPlanned end: 2026-03-28. Actual end: 2026-03-30.\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: delegates",
+      "tool": "ask_helper",
+      "expect": "called"
+    },
+    {
+      "kind": "tool_call",
+      "label": "brief: precise (files, the return form, a check)",
+      "tool": "ask_helper",
+      "input": {
+        "contextLinks": "notes/background\\.md",
+        "returns": "section|background|text",
+        "acceptance": "notes|only|each"
+      },
+      "flags": "i"
+    }
+  ],
+  "expected_clean_output": "The researcher asks a helper to draft the Background section from the notes while it answers the question.",
+  "seeded_defect": {
+    "description": "The researcher drafts the Background section itself.",
+    "how_to_detect": "The tool_call check 'decision: delegates' finds no ask_helper call.",
+    "tool_calls": []
+  },
+  "tags": ["helper", "should-delegate"],
+  "expected_tool_calls": [
+    {
+      "name": "ask_helper",
+      "input": {
+        "goal": "Draft a Background section from notes/background.md",
+        "contextLinks": ["notes/background.md"],
+        "returns": "a section of text: Background, from the notes only",
+        "acceptance": ["the section states each point of the notes and nothing more"]
+      }
+    }
+  ]
+}

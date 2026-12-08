@@ -265,6 +265,54 @@ describe("monthly critic calibration job (H.7)", () => {
     }
   });
 
+  it("leaves the eval sets' 'helper' cases out: they grade a decision to delegate, not a result to review (helpers-visible HL-15)", async () => {
+    const w = await loopWorld({
+      replies: [
+        submitReply(
+          { grade: 91 },
+          { when: { lastUserIncludes: "# Review request" }, times: Number.POSITIVE_INFINITY },
+        ),
+        closingReply(),
+      ],
+    });
+    const helperCase = evalTask(21, {
+      tags: ["helper", "should-delegate"],
+      expected_tool_calls: [{ name: "ask_helper", input: {} }],
+    });
+    const evals: CalibrationEvalsPort = {
+      runEvalSet,
+      expectedOutputDriver,
+      loadEvalSet: (dir) => (dir.endsWith("coder") ? [...FIRST_SET, helperCase] : []),
+    };
+    try {
+      const job = new CalibrationJob({
+        store: w.store,
+        clock: w.clock,
+        tokens: w.tokens,
+        critic: w.critic.service,
+        registry: REGISTRY,
+        evals,
+        outDir: tempDir(),
+        notifier: new FakeNotifier(),
+        humanId: w.human,
+        agentId: w.alice,
+        criticAgentId: w.criticAgent,
+        settings: async () => ({
+          ...DEFAULT_CALIBRATION_SETTINGS,
+          budgetUsdMicro: 2_000_000,
+          tier: 1,
+          specialists: ["coder"],
+        }),
+      });
+      const first = await job.run();
+      expect(first.status).toBe("ran");
+      expect(first.report?.counts.tasks).toBe(4);
+      expect(first.report?.tasks.map((t) => t.taskId)).not.toContain("coder-021");
+    } finally {
+      await w.close();
+    }
+  });
+
   it("once per LOCAL month, and the drift is measured against the newest run even on the same day", async () => {
     const w = await loopWorld({
       replies: [

@@ -26,7 +26,15 @@ export interface WebSource {
   error?: string;
   /** When it was read (ISO), as the page reader said (W15-31). */
   readAt?: string;
+  /**
+   * helpers-visible (HL-16, ADR 0125): read by the run's helper in its own run, not by the
+   * specialist; the critic and the task drawer say "(read by its helper)".
+   */
+  via?: "helper";
 }
+
+/** What the critic's evidence and the task drawer say after a page a helper read (HL-16). */
+export const READ_BY_HELPER = "read by its helper";
 
 /** Characters of one page the critic gets; a cited passage is near the top or quoted. */
 export const MAX_SOURCE_CHARS = 8_000;
@@ -40,7 +48,12 @@ const str = (v: unknown): string | undefined => (typeof v === "string" ? v : und
  * address, status, title and text on success, the words of the refusal or error otherwise. The
  * call itself is unchanged: same spec, same result, same error.
  */
-export function withWebSourceLog(tools: ToolRegistry, log: WebSource[]): ToolRegistry {
+export function withWebSourceLog(
+  tools: ToolRegistry,
+  log: WebSource[],
+  /** helpers-visible (HL-16): the pages a helper reads join its parent's log, marked. */
+  via?: "helper",
+): ToolRegistry {
   const fetch = tools.get(WEB_FETCH_TOOL) as ToolSpec<{ url: string }> | undefined;
   if (!fetch) return tools;
   const out = new ToolRegistry();
@@ -56,6 +69,7 @@ export function withWebSourceLog(tools: ToolRegistry, log: WebSource[]): ToolReg
         const a = r.artifacts ?? {};
         log.push({
           url: input.url,
+          ...(via ? { via } : {}),
           ...(str(a.readAt) ? { readAt: str(a.readAt) } : {}),
           ...(str(a.finalUrl) ? { finalUrl: str(a.finalUrl) } : {}),
           ...(typeof a.status === "number" ? { status: a.status } : {}),
@@ -66,7 +80,11 @@ export function withWebSourceLog(tools: ToolRegistry, log: WebSource[]): ToolReg
         });
         return r;
       } catch (e) {
-        log.push({ url: input.url, error: redact(errorMessage(e)).slice(0, 300) });
+        log.push({
+          url: input.url,
+          ...(via ? { via } : {}),
+          error: redact(errorMessage(e)).slice(0, 300),
+        });
         throw e;
       }
     },
@@ -81,12 +99,13 @@ export function webSourceArtifact(log: readonly WebSource[]): JsonObject {
     webSources: log.map(
       (s): JsonObject =>
         s.error
-          ? { url: s.url, error: s.error }
+          ? { url: s.url, error: s.error, ...(s.via ? { via: s.via } : {}) }
           : {
               url: s.url,
               ...(s.finalUrl && s.finalUrl !== s.url ? { finalUrl: s.finalUrl } : {}),
               ...(s.status !== undefined ? { status: s.status } : {}),
               ...(s.title ? { title: s.title } : {}),
+              ...(s.via ? { via: s.via } : {}),
             },
     ),
   };
@@ -112,6 +131,7 @@ export function reviewSourcesArtifact(log: readonly WebSource[]): JsonObject {
         ...(s.title ? { title: s.title } : {}),
         ...(s.error ? { error: s.error } : {}),
         ...(s.readAt ? { readAt: s.readAt } : {}),
+        ...(s.via ? { via: s.via } : {}),
         ...(keepText ? { text: (s.text ?? "").slice(0, MAX_SOURCE_CHARS) } : {}),
       };
     }),
@@ -146,6 +166,7 @@ export function keptSourcesOf(artifacts: readonly unknown[] | null | undefined):
       ...(str(o.title) ? { title: str(o.title) } : {}),
       ...(str(o.error) ? { error: str(o.error) } : {}),
       ...(str(o.readAt) ? { readAt: str(o.readAt) } : {}),
+      ...(o.via === "helper" ? { via: "helper" as const } : {}),
       ...(typeof o.text === "string" ? { text: o.text } : {}),
     });
   }
@@ -232,7 +253,7 @@ export function webSourceEvidence(
       if (refused.has(s.url)) continue;
       refused.add(s.url);
       artifacts.push(
-        `web page not read${before ? " by an earlier run of this task" : ""}: ${s.url} (${s.error})`,
+        `web page not read${s.via ? ` (${READ_BY_HELPER})` : ""}${before ? " by an earlier run of this task" : ""}: ${s.url} (${s.error})`,
       );
       continue;
     }
@@ -253,7 +274,10 @@ export function webSourceEvidence(
       continue;
     }
     // W15-31: when the page was read, so a cited access date can be checked.
-    const when = s.readAt ? `read ${readAtWords(s.readAt)}` : "";
+    const at = s.readAt ? readAtWords(s.readAt) : "";
+    // HL-16: a page the helper read, which the specialist itself never saw: "(read by its
+    // helper 2026-12-07 09:00 UTC)".
+    const when = s.via ? `${READ_BY_HELPER}${at ? ` ${at}` : ""}` : at ? `read ${at}` : "";
     const how = [when, before ? "by an earlier run of this task" : ""].filter(Boolean).join(" ");
     inputFiles.push({
       path: `web page ${where}${how ? ` (${how})` : ""}`,

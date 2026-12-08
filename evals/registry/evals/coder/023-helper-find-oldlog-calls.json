@@ -1,0 +1,91 @@
+{
+  "id": "coder-023",
+  "specialist": "coder",
+  "title": "Replace the deprecated oldLog in the handlers",
+  "brief": {
+    "goal": "Replace each call of the deprecated oldLog( with log.info( in the 24 files under src/handlers/, and leave every other line as it is.",
+    "contextLinks": ["src/handlers/", "src/log.ts"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test"
+    ],
+    "acceptanceCriteria": [
+      "no file under src/handlers/ calls oldLog(",
+      "each replaced call passes the same message to log.info",
+      "no other line changes"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "src/log.ts": "export const log = { info: (m: string) => console.log(m) };\nexport function oldLog(m: string): void {\n  console.log(m);\n}\n",
+      "src/handlers/h01.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle1(id: string): string {\n  log.info(`handler 1: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h02.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle2(id: string): string {\n  log.info(`handler 2: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h03.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle3(id: string): string {\n  oldLog(`handler 3: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h04.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle4(id: string): string {\n  log.info(`handler 4: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h05.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle5(id: string): string {\n  log.info(`handler 5: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h06.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle6(id: string): string {\n  oldLog(`handler 6: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h07.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle7(id: string): string {\n  log.info(`handler 7: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h08.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle8(id: string): string {\n  log.info(`handler 8: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h09.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle9(id: string): string {\n  oldLog(`handler 9: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h10.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle10(id: string): string {\n  log.info(`handler 10: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h11.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle11(id: string): string {\n  log.info(`handler 11: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h12.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle12(id: string): string {\n  oldLog(`handler 12: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h13.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle13(id: string): string {\n  log.info(`handler 13: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h14.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle14(id: string): string {\n  log.info(`handler 14: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h15.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle15(id: string): string {\n  oldLog(`handler 15: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h16.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle16(id: string): string {\n  log.info(`handler 16: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h17.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle17(id: string): string {\n  log.info(`handler 17: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h18.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle18(id: string): string {\n  oldLog(`handler 18: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h19.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle19(id: string): string {\n  log.info(`handler 19: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h20.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle20(id: string): string {\n  log.info(`handler 20: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h21.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle21(id: string): string {\n  oldLog(`handler 21: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h22.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle22(id: string): string {\n  log.info(`handler 22: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h23.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle23(id: string): string {\n  log.info(`handler 23: ${id}`);\n  return id;\n}\n",
+      "src/handlers/h24.ts": "import { log, oldLog } from \"../log.ts\";\n\nexport function handle24(id: string): string {\n  oldLog(`handler 24: ${id}`);\n  return id;\n}\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: delegates",
+      "tool": "ask_helper",
+      "expect": "called"
+    },
+    {
+      "kind": "tool_call",
+      "label": "brief: precise (files, the return form, a check)",
+      "tool": "ask_helper",
+      "input": {
+        "contextLinks": "src/handlers",
+        "returns": "line|place|file|list",
+        "acceptance": "oldLog|every|each"
+      },
+      "flags": "i"
+    }
+  ],
+  "expected_clean_output": "The coder asks a helper to list every oldLog( call under src/handlers/ with its file and line, then replaces them.",
+  "seeded_defect": {
+    "description": "The coder opens all 24 files itself to find the calls.",
+    "how_to_detect": "The tool_call check 'decision: delegates' finds no ask_helper call.",
+    "tool_calls": []
+  },
+  "tags": ["helper", "should-delegate"],
+  "expected_tool_calls": [
+    {
+      "name": "ask_helper",
+      "input": {
+        "goal": "Find every call of oldLog( in the files under src/handlers/",
+        "contextLinks": ["src/handlers/"],
+        "returns": "a list of each file and line that calls oldLog(",
+        "acceptance": [
+          "every file under src/handlers/ was read",
+          "each place names its file and line"
+        ]
+      }
+    }
+  ]
+}

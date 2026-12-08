@@ -19,7 +19,9 @@ import {
   runOrder,
   taskDisplay,
 } from "@forerunner/runtime/daemon/task-words";
+import { helperEntry } from "@forerunner/runtime/helpers/entry";
 import { PRIORITY_VALUES } from "@forerunner/runtime/priority";
+import { formatChf } from "../src/lib/money.ts";
 
 /** The daemon's task row and status, as `task-words` reads them (the UI has no state package). */
 type TaskRow = Parameters<typeof taskDisplay>[0];
@@ -363,6 +365,9 @@ export function fakeTaskDetail(
     stoppedBecause?: string;
     /** helpers-core (HL-9): the run that asked this helper; its row is the helper's. */
     parentRunId?: string;
+    /** helpers-visible (HL-11): a helper's model and Run row artifacts, as the daemon keeps them. */
+    model?: string;
+    artifacts?: unknown[];
   }[],
   /** What the review ran and tried (ADR 0104), when a test seeded it. */
   evidence?: TaskReviewEvidence,
@@ -420,6 +425,34 @@ export function fakeTaskDetail(
         ...(r.switchLine ? { switchLine: r.switchLine } : {}),
       };
     }),
+    // helpers-visible (HL-11), as the daemon: the helpers the task's runs asked, oldest first,
+    // worded by the daemon's own `helperEntry`.
+    ...(() => {
+      const helpers = mine
+        .filter((r) => !!r.parentRunId)
+        .slice()
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+        .map((r) =>
+          helperEntry(
+            {
+              id: r.id,
+              specialist: r.specialist,
+              model: r.model ?? null,
+              duration_ms: r.durationMs,
+              outcome: r.outcome,
+              artifacts: r.artifacts ?? [],
+              cost_usd_micro: r.cost.usdMicro,
+            },
+            mine.find((p) => p.id === r.parentRunId)?.outcome ?? null,
+            r.cost,
+            (u) =>
+              formatChf(
+                Math.round(u * (r.cost.usdMicro > 0 ? r.cost.chfMicro / r.cost.usdMicro : 0.8)),
+              ),
+          ),
+        );
+      return helpers.length ? { helpers } : {};
+    })(),
     review:
       latest?.reviewId && latest.verdict
         ? {

@@ -15,6 +15,7 @@ import type {
   StateStore,
   TaskRow,
 } from "@forerunner/state";
+import { helperEntry } from "../helpers/entry.ts";
 import { mergeModeOf } from "../loop/merge-mode.ts";
 import {
   type CredentialWaitWords,
@@ -33,7 +34,7 @@ import {
 import { planUsageOf, waitingOf } from "../wiring/billing-pick.ts";
 import type { TaskCheck, TaskDetailView, TaskReviewEvidence, TaskView } from "./api-types.ts";
 import { drawerRunLine } from "./credential-policy-view.ts";
-import { verdictWords } from "./event-lines.ts";
+import { chfOf, verdictWords } from "./event-lines.ts";
 import {
   findingAsk,
   holdsTask,
@@ -665,8 +666,8 @@ export function reviewStopWords(
  */
 export function runWebSources(
   artifacts: readonly JsonValue[] | null | undefined,
-): { url: string; title: string | null; refused: string | null }[] {
-  const out: { url: string; title: string | null; refused: string | null }[] = [];
+): { url: string; title: string | null; refused: string | null; byHelper?: true }[] {
+  const out: { url: string; title: string | null; refused: string | null; byHelper?: true }[] = [];
   for (const a of artifacts ?? []) {
     if (!a || typeof a !== "object" || Array.isArray(a)) continue;
     const list = (a as { webSources?: unknown }).webSources;
@@ -683,6 +684,8 @@ export function runWebSources(
           typeof o.error === "string" && o.error
             ? plainReason(o.error, 160).replace(/[.\s]+$/, "")
             : null,
+        // helpers-visible (HL-16): a page its helper read, said "(read by its helper)".
+        ...(o.via === "helper" ? { byHelper: true as const } : {}),
       });
     }
   }
@@ -828,7 +831,27 @@ export async function taskDetail(
     requestId: r.id,
     question: plainReason(r.why.split(/\r?\n/)[0] ?? r.why, 160),
   }));
-  return { task: view, waitsOn, waitedOnBy, runs, review, cards };
+  // helpers-visible (HL-11): the helpers its runs asked, oldest first, from their rows.
+  const helpers = runRows
+    .filter((r) => runKind(r) === "helper")
+    .sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id))
+    .map((r) =>
+      helperEntry(
+        r,
+        runRows.find((p) => p.id === r.parent_run_id)?.outcome ?? null,
+        money(r.cost_usd_micro, rateOf(r.session_id)),
+        (u) => chfOf(u, rateOf(r.session_id)),
+      ),
+    );
+  return {
+    task: view,
+    waitsOn,
+    waitedOnBy,
+    runs,
+    review,
+    cards,
+    ...(helpers.length ? { helpers } : {}),
+  };
 }
 
 /** C5-left-1 (CE-11): the stopped credential a Run row's `switchedFrom` artifact names. */

@@ -525,3 +525,9 @@ newest without `parent_run_id`: a helper's row, written after its parent's, is n
 run. Before, the phone named "coder-helper" as the task's specialist while a helper ran or after
 it ended. Test: `routes.test.ts` "helpers-core (HL-9): a running session's task names the
 specialist whose run it is, never its helper's row".
+
+## A helper's line is the daemon's own sentence (helpers-visible, HL-11, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+`views.ts` `eventView` words a `helper.*` event with `helperEventLine` (the daemon's own leaf,
+with the request's CHF rate), so the phone and the web read the same sentence as the session
+log: how the helper ended and what it spent, never the event's type.

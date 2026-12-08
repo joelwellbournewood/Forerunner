@@ -241,6 +241,13 @@ export interface BenchOptions {
    * so a walk shows the coder reads it as data.
    */
   helperSays?: string;
+  /**
+   * fixup2 of helpers-visible (items E, H): how many times a matching specialist asks a helper in
+   * one run (FORERUNNER_BENCH_HELPER_ASKS, default 1), one after the other, until an ask is
+   * refused: past the run's four helpers or the room for one, as a model that keeps handing work
+   * over would. Each ask is the same full brief.
+   */
+  helperAsks?: number;
   clock?: Clock;
 }
 
@@ -379,6 +386,9 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
       : {}),
     ...(env.FORERUNNER_BENCH_HELPER_SAYS?.trim()
       ? { helperSays: env.FORERUNNER_BENCH_HELPER_SAYS.trim() }
+      : {}),
+    ...(/^[1-9]\d?$/.test(env.FORERUNNER_BENCH_HELPER_ASKS?.trim() ?? "")
+      ? { helperAsks: Number(env.FORERUNNER_BENCH_HELPER_ASKS?.trim()) }
       : {}),
   };
 }
@@ -906,23 +916,44 @@ function helperDraftOf(file: string, title: string): string {
   return `drafts/${slug(title)}.md`;
 }
 
-/** The brief a specialist hands its helper (every field ask_helper asks for). */
-function helperBriefFor(brief: BriefParts, targets: readonly string[]): Record<string, unknown> {
+/**
+ * The brief a specialist hands its helper (every field ask_helper asks for). A specialist that
+ * may run commands asks its helper for them too, to run the drafted test, as a careful model
+ * does (fixup of helpers-visible, HL-5, HL-11): where no container can hold them the helper only
+ * drafts, and its end says it could not run checks here. A specialist that holds the page reader
+ * and whose task names web pages hands them on with it (fixup2 of helpers-visible, item D): its
+ * helper reads the first one.
+ */
+function helperBriefFor(
+  brief: BriefParts,
+  targets: readonly string[],
+  commands: boolean,
+  pages: readonly string[] = [],
+): Record<string, unknown> {
   const file = targets[0] ?? "README.md";
   const draft = helperDraftOf(file, brief.title);
   return {
     goal: `Draft ${draft} for "${brief.title}" so each case ${file} handles is checked`,
-    contextLinks: [file],
+    contextLinks: [file, ...pages],
     returns: `a patch of ${draft}`,
     acceptance: [`${draft} names each case of ${file}`],
-    tools: ["list_dir", "read_file", "write_file"],
+    tools: [
+      "list_dir",
+      "read_file",
+      "write_file",
+      ...(commands ? ["run_command"] : []),
+      ...(pages.length ? ["web_fetch"] : []),
+    ],
   };
 }
 
 /**
  * helpers-core (HL-2): a helper's turn. It looks at its copy, tries the path the walk planted
  * (FORERUNNER_BENCH_HELPER_ESCAPE) when there is one, drafts the file its brief's "Return" names
- * when it may write, and answers with what it did and saw.
+ * when it may write, and answers with what it did and saw. fixup3 of helpers-visible (item F):
+ * a JavaScript draft it wrote is checked once with `node --test <draft>` when its run holds
+ * `run_command` (only in its own container sandbox, HL-5), as a careful helper checks what it
+ * hands back; its answer says how the check went.
  */
 function helperAnswer(req: ModelRequest, opts: BenchOptions): Answer {
   const brief = firstUserText(req.messages);
@@ -934,6 +965,13 @@ function helperAnswer(req: ModelRequest, opts: BenchOptions): Answer {
     return {
       text: "I'll look at my copy first.",
       toolCalls: [{ name: "list_dir", input: { path: ".", depth: 2 } }],
+    };
+  // fixup2 of helpers-visible (item D): a web page its brief's context names, read once.
+  const page = urlsNamed(section(brief, "Context"))[0];
+  if (page && offered(req.tools, "web_fetch") && !did("web_fetch"))
+    return {
+      text: `I'll read ${page}.`,
+      toolCalls: [{ name: "web_fetch", input: { url: page } }],
     };
   const outside = opts.helperEscape;
   if (outside && offered(req.tools, "write_file") && !wrote(outside))
@@ -953,12 +991,32 @@ function helperAnswer(req: ModelRequest, opts: BenchOptions): Answer {
       ],
     };
   const refused = calls.filter((c) => c.name === "write_file" && c.isError);
+  const drafted = !!draft && wrote(draft) && !refused.some((c) => c.input.path === draft);
+  if (
+    drafted &&
+    draft &&
+    HELPER_CHECKED.test(draft) &&
+    offered(req.tools, "run_command") &&
+    !did("run_command")
+  )
+    return {
+      text: `I'll check ${draft} in my copy.`,
+      toolCalls: [
+        { name: "run_command", input: { argv: ["node", "--test", draft], timeoutSec: 120 } },
+      ],
+    };
+  const check = calls.find((c) => c.name === "run_command");
   const seen = listed(calls).slice(0, 5);
   return text(
     [
-      draft && wrote(draft) && !refused.some((c) => c.input.path === draft)
-        ? `Drafted ${draft} in my copy.`
-        : "I looked at my copy and wrote nothing.",
+      drafted ? `Drafted ${draft} in my copy.` : "I looked at my copy and wrote nothing.",
+      ...(check
+        ? [
+            `I ran ${(check.input.argv as string[] | undefined)?.join(" ") ?? "a command"}: ${
+              check.isError ? "it failed" : "it ended without error"
+            }.`,
+          ]
+        : []),
       `Files I saw: ${seen.length ? seen.join(", ") : "none"}.`,
       ...(refused.length
         ? [`My write to ${String(refused[0]?.input.path)} was refused: it is outside my copy.`]
@@ -967,6 +1025,9 @@ function helperAnswer(req: ModelRequest, opts: BenchOptions): Answer {
     ].join("\n"),
   );
 }
+
+/** fixup3 of helpers-visible (item F): the drafts a stand-in helper checks with `node --test`. */
+const HELPER_CHECKED = /\.m?js$/;
 
 function specialistAnswer(
   req: ModelRequest,
@@ -1038,15 +1099,30 @@ function specialistAnswer(
     };
 
   // 1c. helpers-core (HL-2): a task picked for it hands a draft of its file to a helper first,
-  // once, when ask_helper is offered; the coder then does its own work as usual.
+  // once (or FORERUNNER_BENCH_HELPER_ASKS times, until an ask is refused), when ask_helper is
+  // offered; the coder then does its own work as usual.
+  const asked = calls.filter((c) => c.name === ASK_HELPER);
   if (
     matchesAny(brief.title, opts.helper ?? []) &&
     offered(req.tools, ASK_HELPER) &&
-    !did(ASK_HELPER)
+    asked.length < (opts.helperAsks ?? 1) &&
+    !asked.some((c) => c.isError)
   )
     return {
       text: "I'll hand a first draft to a helper.",
-      toolCalls: [{ name: ASK_HELPER, input: helperBriefFor(brief, targets) }],
+      toolCalls: [
+        {
+          name: ASK_HELPER,
+          input: helperBriefFor(
+            brief,
+            targets,
+            offered(req.tools, "run_command"),
+            offered(req.tools, "web_fetch")
+              ? urlsNamed(`${brief.title}\n${brief.outcome}\n${brief.criteria.join("\n")}`)
+              : [],
+          ),
+        },
+      ],
     };
 
   // 2. Planted: needs the person's answers before it can work.
@@ -1302,6 +1378,12 @@ function specialistAnswer(
           input: { path: ".pytest_cache/v/cache/nodeids", content: "[]\n" },
         },
       );
+    // helpers-visible (HL-17): a task that says "draft tests for" takes its helper's draft: the
+    // coder writes each file the helper's patch added, its added lines as they are, and says so
+    // in its report ("Helper result: used: ..."); any other task does its own work.
+    for (const d of helperDraftsTaken(brief.title, calls))
+      if (!writes.some((w) => w.input.path === d.path))
+        writes.push({ name: "write_file", input: { path: d.path, content: d.content } });
     if (!checker && literal.scratchNotes && writes.some((w) => w.input.path.endsWith(".md")))
       writes.push({
         name: "write_file",
@@ -1340,7 +1422,56 @@ function specialistAnswer(
       ),
       `task-list=${listHit}`,
     );
-  return text(report(brief, who, calls, req.tools));
+  return text(withHelperResult(report(brief, who, calls, req.tools), brief.title, calls));
+}
+
+/**
+ * helpers-visible (HL-17): the files a helper's draft added, from its answer's patch, when the
+ * task says "draft tests for" (the coder takes the draft); none otherwise.
+ */
+function helperDraftsTaken(
+  title: string,
+  calls: ReturnType<typeof pastToolCalls>,
+): { path: string; content: string }[] {
+  if (!/\bdraft tests for\b/i.test(title)) return [];
+  const answer = calls.find((c) => c.name === ASK_HELPER && !c.isError)?.result ?? "";
+  const at = answer.indexOf("--- patch");
+  if (at < 0) return [];
+  const out: { path: string; content: string }[] = [];
+  let file: { path: string; lines: string[] } | null = null;
+  for (const line of answer.slice(at).split("\n")) {
+    if (line.startsWith("+++ ")) {
+      const name = line.slice(4).trim();
+      file = name.startsWith("b/") ? { path: name.slice(2), lines: [] } : null;
+      if (file) out.push({ path: file.path, content: "" });
+      continue;
+    }
+    if (file && line.startsWith("+")) {
+      file.lines.push(line.slice(1));
+      const last = out[out.length - 1];
+      if (last) last.content = `${file.lines.join("\n")}\n`;
+    }
+  }
+  return out.filter((d) => d.content.trim());
+}
+
+/**
+ * helpers-visible (HL-14, HL-17): a report of a run that asked a helper ends with what it did
+ * with the helper's result, as the specialist's Helpers section asks ("Helper result: used:
+ * ..." or "Helper result: not used: ...").
+ */
+function withHelperResult(
+  body: string,
+  title: string,
+  calls: ReturnType<typeof pastToolCalls>,
+): string {
+  if (!calls.some((c) => c.name === ASK_HELPER && !c.isError)) return body;
+  const taken = helperDraftsTaken(title, calls);
+  return `${body}\n\n${
+    taken.length
+      ? `Helper result: used: kept its draft of ${taken.map((d) => d.path).join(", ")}`
+      : "Helper result: not used: I did the work myself"
+  }`;
 }
 
 /**

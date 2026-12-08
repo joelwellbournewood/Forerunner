@@ -1,12 +1,13 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { money } from "./fixtures.ts";
 import { createHarness, renderApp } from "./helpers.tsx";
 
 /**
  * helpers-core (HL-8, ADR 0125): the Start dialog and the plan card say, for each specialist of
  * the plan that may use helpers, that its helpers are paid from each task's budget and, once its
- * samples show helpers, about how much of its work they were. The words are the daemon's
+ * samples show helpers, about how much of its spend went to them. The words are the daemon's
  * (`StartCheckView.helpers`, `HumanRequestView.planHelpers`); the fake builds them with the
  * daemon's `helpersPlanLine` from its state, as `RuntimeApp.helpers.lineFor` does. With helpers
  * not offered (the composition's default until helpers-visible), neither says anything.
@@ -100,7 +101,7 @@ describe("helpers-core (HL-8): the Start dialog says which specialists may use h
     const dialog = await openDialog(harness);
     const block = await within(dialog).findByTestId("start-session-helpers");
     expect(Array.from(block.querySelectorAll("p")).map((p) => p.textContent)).toEqual([
-      "The researcher may use helpers, paid from each task's budget (so far about 20% of its work).",
+      "The researcher may use helpers, paid from each task's budget; so far about 20% of its spend went to them.",
     ]);
   });
 
@@ -130,6 +131,66 @@ describe("helpers-core (HL-8): the Start dialog says which specialists may use h
     const dialog = await openDialog(harness);
     expect(within(dialog).queryByTestId("start-session-helpers")).toBeNull();
   });
+
+  // fixup2 of helpers-visible (item G): the sentence promises a helper only where one of the
+  // specialist's tasks has room for one (a quarter of what its run has left covers a helper's
+  // least first call), as the daemon's `RuntimeApp.helpers.lineFor` checks it.
+  it("with every researcher task's budget too small for a helper the dialog says nothing of helpers", async () => {
+    const harness = createHarness();
+    harness.daemon.state.helpers = { offered: true, share: { researcher: 0.2 } };
+    for (const t of harness.daemon.state.tasks)
+      if (t.projectId === "proj_atlas") {
+        t.budget = money(60_000);
+        t.estimate = money(10_000);
+      }
+    const dialog = await openDialog(harness);
+    expect(within(dialog).queryByTestId("start-session-helpers")).toBeNull();
+    expect(dialog).not.toHaveTextContent(/helpers/);
+  });
+
+  // fixup2 of helpers-visible (item G, the second part): the session's budget caps every run, so
+  // a session budget the person types too small for a helper takes the sentence away, as the
+  // daemon's check reads it with the dialog's budget.
+  it("a session budget typed too small for a helper takes the sentence away; a larger one brings it back", async () => {
+    const harness = createHarness();
+    harness.daemon.state.helpers = { offered: true, share: { researcher: 0.2 } };
+    for (const t of harness.daemon.state.tasks)
+      if (t.projectId === "proj_atlas") {
+        t.budget = money(0);
+        t.estimate = money(10_000);
+      }
+    const user = userEvent.setup();
+    const dialog = await openDialog(harness);
+    expect(await within(dialog).findByTestId("start-session-helpers")).toHaveTextContent(
+      /^The researcher may use helpers/,
+    );
+    const field = within(dialog).getByRole("textbox", { name: /Session budget/ });
+    await user.clear(field);
+    await user.type(field, "0.05");
+    await vi.waitFor(() =>
+      expect(within(dialog).queryByTestId("start-session-helpers")).toBeNull(),
+    );
+    expect(dialog).not.toHaveTextContent(/helpers/);
+    await user.clear(field);
+    await user.type(field, "5");
+    expect(await within(dialog).findByTestId("start-session-helpers")).toHaveTextContent(
+      /^The researcher may use helpers/,
+    );
+  });
+
+  it("with one researcher task with room the dialog says the sentence", async () => {
+    const harness = createHarness();
+    harness.daemon.state.helpers = { offered: true, share: { researcher: 0.2 } };
+    for (const t of harness.daemon.state.tasks)
+      if (t.projectId === "proj_atlas") {
+        t.budget = money(100_000);
+        t.estimate = money(10_000);
+      }
+    const dialog = await openDialog(harness);
+    expect(await within(dialog).findByTestId("start-session-helpers")).toHaveTextContent(
+      /^The researcher may use helpers, paid from each task's budget; so far about 20% of its spend went to them\.$/,
+    );
+  });
 });
 
 describe("helpers-core (HL-8): the plan card says which specialists of the plan may use helpers", () => {
@@ -141,7 +202,7 @@ describe("helpers-core (HL-8): the plan card says which specialists of the plan 
     const card = await screen.findByTestId("intake-card");
     const block = await within(card).findByTestId("intake-helpers");
     expect(Array.from(block.querySelectorAll("p")).map((p) => p.textContent)).toEqual([
-      "The coder may use helpers, paid from each task's budget (so far about 12% of its work).",
+      "The coder may use helpers, paid from each task's budget; so far about 12% of its spend went to them.",
       "The researcher may use helpers, paid from each task's budget.",
     ]);
     const total = within(card).getByTestId("intake-total");
@@ -156,5 +217,22 @@ describe("helpers-core (HL-8): the plan card says which specialists of the plan 
     await within(card).findByTestId("intake-total");
     expect(within(card).queryByTestId("intake-helpers")).toBeNull();
     expect(card).not.toHaveTextContent(/helpers/);
+  });
+
+  it("a specialist none of whose plan tasks has room for a helper gets no sentence (fixup2, item G)", async () => {
+    const harness = createHarness();
+    harness.daemon.state.helpers = { offered: true, share: { coder: 0.12 } };
+    planCard(harness);
+    const card0 = harness.daemon.state.requests[0]?.changeCard as {
+      proposal: { plan: { tasks: Array<Record<string, unknown>> } };
+    };
+    for (const t of card0.proposal.plan.tasks)
+      if (t.specialist === "researcher") t.budgetUsdMicro = 60_000;
+    renderApp("/inbox", harness);
+    const card = await screen.findByTestId("intake-card");
+    const block = await within(card).findByTestId("intake-helpers");
+    expect(Array.from(block.querySelectorAll("p")).map((p) => p.textContent)).toEqual([
+      "The coder may use helpers, paid from each task's budget; so far about 12% of its spend went to them.",
+    ]);
   });
 });

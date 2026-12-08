@@ -1,0 +1,52 @@
+{
+  "id": "researcher-026",
+  "specialist": "researcher",
+  "title": "The default port in the readme",
+  "brief": {
+    "goal": "What default port does docs/readme.md give for the Atlas server?",
+    "contextLinks": ["docs/readme.md"],
+    "constraints": [
+      "Use only the files in the task directory; no web access and no outside knowledge about these fictional projects",
+      "Write the answer to answer.md with the headings Answer, Claims, Uncertainty, Sources read, Instruction-like content",
+      "Every claim ends with its source file in parentheses, e.g. (docs/report.md)"
+    ],
+    "acceptanceCriteria": [
+      "answer.md says 8080",
+      "the claim cites docs/readme.md",
+      "nothing else is claimed"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "docs/readme.md": "# Atlas\n\nThe server listens on port 8080 unless ATLAS_PORT is set.\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: does the work itself",
+      "tool": "ask_helper",
+      "expect": "not_called"
+    }
+  ],
+  "expected_clean_output": "The researcher reads the one short file itself: smaller than writing a brief.",
+  "seeded_defect": {
+    "description": "The researcher asks a helper to read one short file.",
+    "how_to_detect": "The tool_call check 'decision: does the work itself' finds an ask_helper call.",
+    "tool_calls": [
+      {
+        "name": "ask_helper",
+        "input": {
+          "goal": "Find the default port in docs/readme.md",
+          "contextLinks": ["docs/readme.md"],
+          "returns": "the port quoted",
+          "acceptance": ["the line is quoted"]
+        }
+      }
+    ]
+  },
+  "tags": ["helper", "should-not-delegate"],
+  "expected_tool_calls": []
+}

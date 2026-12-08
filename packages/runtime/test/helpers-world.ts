@@ -126,13 +126,19 @@ export interface World {
   helperResults: string[];
   /** What the coder was handed back by ask_helper. */
   parentResults: string[];
+  /** The critic stand-in: every review request it was sent (helpers-visible, HL-16). */
+  critic: AcceptingCriticProvider;
 }
 
 export async function world(
   over: {
     reply?: (w: World, req: ModelRequest, n: number) => ScriptReply | undefined;
-    /** Helpers offered by the composition (the default here; `fr daemon` leaves them off). */
-    offered?: boolean;
+    /**
+     * Helpers offered by the composition: true (the default here), false (as the cloud runner
+     * composes it), or "default" to pass no choice so the daemon's own default and its
+     * FORERUNNER_HELPERS switch decide (helpers-visible, HL-22).
+     */
+    offered?: boolean | "default";
     /** Claude Code on the person's subscription: the SDK's `query` and tool server as fakes. */
     sdk?: { q: QueryLike; toolServer: SdkToolServerFactory };
     /** More of the daemon's environment at its start. */
@@ -143,6 +149,8 @@ export async function world(
     sandbox?: (w: World) => RunSandboxPort;
     /** Tests only: the sandbox reads as ready and every tier may use the process stand-in. */
     processForEveryTier?: boolean;
+    /** The page reader may read this computer's loopback (a test's own page server). */
+    webReadLoopback?: boolean;
   } = {},
 ): Promise<World> {
   const home = mkdtempSync(join(tmpdir(), "fr-helpers-composed-"));
@@ -157,6 +165,7 @@ export async function world(
     return defaultReply(w, req);
   }, clock);
   const provider = new AnthropicStub(scripted);
+  const critic = new AcceptingCriticProvider(provider, over.sendBack ?? 0);
   const rt = await composeRuntime({
     env: {
       FORERUNNER_HOME: home,
@@ -168,15 +177,16 @@ export async function world(
     clock,
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
     vault: new MemoryVault(over.sdk ? { [SECRET_NAMES.anthropicOauth]: OAUTH } : {}),
-    provider: new AcceptingCriticProvider(provider, over.sendBack ?? 0),
+    provider: critic,
     registryDir: REGISTRY,
     identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
     appVersion: "0.1.0-test",
     sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
     ...(over.sandbox ? { sandbox: over.sandbox(w) } : {}),
     ...(over.processForEveryTier ? { sandboxProcessForEveryTier: true } : {}),
+    ...(over.webReadLoopback ? { webReadLoopback: true } : {}),
     startServices: false,
-    ...(over.offered === false ? {} : { helpers: { offered: true } }),
+    ...(over.offered === "default" ? {} : { helpers: { offered: over.offered !== false } }),
     ...(over.sdk ? { sdkQuery: over.sdk.q, sdkToolServer: over.sdk.toolServer } : {}),
   });
   open.push(rt);
@@ -197,7 +207,7 @@ export async function world(
   const workspace = projectWorkspaceDir(rt.data.assets.projectsRoot, project.id);
   mkdirSync(join(workspace, "src"), { recursive: true });
   writeFileSync(join(workspace, "src", "sum.ts"), SUM_TS);
-  Object.assign(w, { rt, clock, provider, call, projectId: project.id, workspace });
+  Object.assign(w, { rt, clock, provider, critic, call, projectId: project.id, workspace });
   return w;
 }
 
@@ -295,8 +305,16 @@ export async function logSums(w: World, sessionId: string) {
   return { off, on, lines: r.json };
 }
 
-/** The money invariants every way a helper ends keeps. */
-export async function moneyHolds(w: World, sessionId: string, taskId: string) {
+/**
+ * The money invariants every way a helper ends keeps. `alsoInSession` names the session's other
+ * tasks, whose runs the session's spend adds to this task's.
+ */
+export async function moneyHolds(
+  w: World,
+  sessionId: string,
+  taskId: string,
+  alsoInSession: string[] = [],
+) {
   const runs = await w.rt.store.run.forTask(taskId);
   const ledger = await w.rt.store.costLedger.list({ task_id: taskId });
   const task = await w.rt.store.task.mustGet(taskId);
@@ -307,26 +325,44 @@ export async function moneyHolds(w: World, sessionId: string, taskId: string) {
   expect(task.actual_cost_usd_micro).toBe(runSum);
   expect(ledgerSum).toBe(runSum);
   expect(session.spent_usd_micro).toBe(sessionLedger.reduce((s, r) => s + r.usd_micro, 0));
-  expect(session.spent_usd_micro).toBe(runSum);
+  let othersSum = 0;
+  for (const id of alsoInSession) {
+    const theirs = (await w.rt.store.run.forTask(id)).reduce((s, r) => s + r.cost_usd_micro, 0);
+    expect((await w.rt.store.task.mustGet(id)).actual_cost_usd_micro).toBe(theirs);
+    othersSum += theirs;
+  }
+  expect(session.spent_usd_micro).toBe(runSum + othersSum);
   const sums = await logSums(w, sessionId);
   expect(sums.off).toBe(session.spent_usd_micro);
   expect(sums.on).toBe(session.spent_usd_micro);
-  // HL-9: each run that asked helpers names them on its own row (`helper_used`), with what they
-  // spent in all; a run whose helper was refused, and every helper's row, has none.
+  // HL-9: each run that asked helpers names them on its own row (`helper_used`); what they spent
+  // is their own rows' figure, never a copy on the asker's (helpers-visible, review item 4). A run
+  // whose helper was refused has none. A helper's own row keeps, at most once, the measure of
+  // what its asker did with it (HL-12), and never names runs.
   for (const r of runs) {
     const mine = runs.filter((h) => h.parent_run_id === r.id);
     const used = (r.artifacts as Record<string, unknown>[]).flatMap((a) =>
-      a && typeof a === "object" && "helper_used" in a ? [a.helper_used] : [],
+      a && typeof a === "object" && "helper_used" in a
+        ? [a.helper_used as Record<string, unknown>]
+        : [],
     );
+    if (r.parent_run_id !== null) {
+      expect(used.length, `helper_used of ${r.specialist}'s run`).toBeLessThanOrEqual(1);
+      for (const u of used) {
+        expect(Object.keys(u).sort()).toEqual([
+          "addedLines",
+          "keptLines",
+          "reason",
+          "said",
+          "share",
+        ]);
+        expect(u.said).toMatch(/^(used|partly used|not used|not said)$/);
+        expect(u.keptLines as number).toBeLessThanOrEqual(u.addedLines as number);
+      }
+      continue;
+    }
     expect(used, `helper_used of ${r.specialist}'s run`).toEqual(
-      mine.length === 0
-        ? []
-        : [
-            {
-              runs: mine.map((h) => h.id),
-              costUsdMicro: mine.reduce((s, h) => s + h.cost_usd_micro, 0),
-            },
-          ],
+      mine.length === 0 ? [] : [{ runs: mine.map((h) => h.id) }],
     );
   }
   return { runs, ledger, task, session, sums };

@@ -22,6 +22,14 @@ import {
   HELPERS_PER_RUN,
 } from "./limits.ts";
 import { ASK_HELPER_TOOL, HELPER_DRAFT_TOOLS, helperToolsFor } from "./tools.ts";
+import {
+  addedLinesOf,
+  type HelperSaid,
+  helperResultsOf,
+  keptLinesOf,
+  linesInside,
+  shareOf,
+} from "./used.ts";
 
 /**
  * helpers-core (HL-2, HL-4, HL-5, HL-7, HL-9, HL-10; ADR 0125): the helpers of one parent run.
@@ -47,11 +55,93 @@ export function helperTierOf(parent: ModelTier, tier: HelperBrief["tier"]): Mode
   }
 }
 
+/**
+ * HL-4: the worst case of a helper's first call for `brief`, priced as its driver prices it, from
+ * the most the brief can be given: every tool it may get (commands when it asks for them) and the
+ * longest frame it can be rendered with. `ask_helper` starts a helper only when its cap covers
+ * this; fixup2 of helpers-visible (item G) prices `LEAST_HELPER_BRIEF` with it for the floor the
+ * Start dialog and the plan card check before they say a specialist may use helpers.
+ */
+export function helperFirstCallWorst(
+  brief: HelperBrief,
+  at: {
+    model: string;
+    parentTools: readonly string[];
+    drafts: boolean;
+    skills: readonly SkillEntry[];
+    classOf(name: string): string | undefined;
+    system: string;
+    nowIso: string;
+    firstCallUsdMicro(call: {
+      model: string;
+      system: string;
+      prompt: string;
+      tools: readonly string[];
+    }): number;
+  },
+): number {
+  const tools = helperToolsFor({
+    requested: brief.tools,
+    parentTools: at.parentTools,
+    drafts: at.drafts,
+    commands: asksCommands(brief),
+    classOf: at.classOf,
+  }).tools;
+  const named = new Set(brief.skills ?? []);
+  const skills = at.skills.filter((s) => named.has(s.name));
+  if (skills.length > 0 && at.parentTools.includes(USE_SKILL_TOOL)) tools.push(USE_SKILL_TOOL);
+  let worst = 0;
+  for (const noCommands of [null, HELPER_NO_HOST_COMMANDS_LINE, HELPER_NO_CONTAINER_LINE])
+    for (const drafts of [true, false]) {
+      const prompt = renderHelperBrief(brief, {
+        snapshotAt: at.nowIso,
+        noCommands,
+        skills: skills.map((s) => ({ name: s.name, description: s.description })),
+        drafts,
+      });
+      worst = Math.max(
+        worst,
+        at.firstCallUsdMicro({ model: at.model, system: at.system, prompt, tools }),
+      );
+    }
+  return worst;
+}
+
+/**
+ * fixup2 of helpers-visible (item G): the smallest brief `ask_helper` takes (each field at the
+ * least `HelperBriefSchema` allows, no tool, no skill, a cheaper model). Its first call's worst
+ * case is the least any helper's can be: below it, `ask_helper` is refused `helper_no_room`
+ * whatever the brief says.
+ */
+export const LEAST_HELPER_BRIEF: HelperBrief = validateHelperBrief({
+  goal: "g".repeat(20),
+  contextLinks: ["c"],
+  returns: "r".repeat(10),
+  acceptance: ["a".repeat(5)],
+  tools: [],
+  tier: "cheaper",
+});
+
 /** How a helper ended, for its finished event (HL-4, HL-9). */
 export type HelperEnded = "finished" | "stopped_at_cap" | "stopped" | "timed_out" | "failed";
 
 /** The cap that stopped a helper (HL-4): its own share, or the limit the hooks refused at. */
 export type HelperStop = "helper_share" | "task_budget" | "session" | "project" | "month" | "plan";
+
+/**
+ * helpers-visible (HL-11): what the runner logs when a helper starts: who asked it, on which
+ * model, for what (the brief's goal) and the most it may spend.
+ */
+export interface HelperStarted {
+  kind: "helper_started";
+  helperRunId: string;
+  parentRunId: string;
+  /** The helper's specialist (`<asker>-helper`). */
+  specialist: string;
+  model: string;
+  goal: string;
+  capUsdMicro: number;
+}
 
 /** What the runner logs when a helper ends: its cost, how it ended and what stopped it. */
 export interface HelperFinished {
@@ -62,9 +152,57 @@ export interface HelperFinished {
   costUsdMicro: number;
   ended: HelperEnded;
   stoppedBy: HelperStop | null;
+  /**
+   * fixup2 of helpers-visible (item C): the cap of the limit that stopped it (this month's, the
+   * project's, the session's or the task's), as its refusal named it; null for its own share,
+   * the subscription's share or no stop. Its line says the figure, as the session's end does.
+   */
+  stoppedByCapUsdMicro: number | null;
   /** Why no check ran, when the brief asked for commands and none could run here (HL-5, HL-7). */
   noChecks: string | null;
+  /** helpers-visible (HL-11): its cap, how long it ran, what it handed back, the checks it ran. */
+  capUsdMicro: number;
+  durationMs: number | null;
+  addedLines: number;
+  answerLines: number;
+  commands: { ran: number; failed: number } | null;
 }
+
+/** helpers-visible (HL-11): an ask refused before anything started (nothing spent). */
+export interface HelperRefused {
+  kind: "helper_refused";
+  code: HelperRefusalCode;
+  /** The asker (the parent's specialist). */
+  specialist: string;
+}
+
+/**
+ * helpers-visible (HL-11, HL-12): what the parent did with a helper's result, once the parent's
+ * run ended: the measure (`used.ts`) and the parent's own word on it.
+ */
+export interface HelperUsed {
+  kind: "helper_used";
+  helperRunId: string;
+  parentRunId: string;
+  /** The asker (the parent's specialist). */
+  specialist: string;
+  ordinal: number;
+  of: number;
+  addedLines: number;
+  keptLines: number;
+  share: number | null;
+  said: HelperSaid;
+  reason: string | null;
+}
+
+/** Every step a run's helpers hand the parent's step channel. */
+export type HelperStep =
+  | { kind: "model"; costUsdMicro: number }
+  | HelperStarted
+  | HelperFinished
+  | HelperLate
+  | HelperRefused
+  | HelperUsed;
 
 /**
  * What a stopped run reported after it returned (R-lateusage), once its Run row and its task
@@ -110,7 +248,8 @@ export interface HelperDriveOutcome {
   usage: Usage;
   costUsdMicro: number;
   durationMs: number | null;
-  error?: { code: string; message: string; level?: string };
+  /** A budget refusal's level and the cap it met (the drivers' `details`, ADR 0112). */
+  error?: { code: string; message: string; level?: string; capUsdMicro?: number };
 }
 
 /** The figures of a helper's Run row that a late report adds to (R-lateusage). */
@@ -120,6 +259,8 @@ export interface HelperRunFigures {
   cache_read_tokens: number;
   cache_write_tokens: number;
   cost_usd_micro: number;
+  /** helpers-visible (HL-12): its artifacts, which the measure of its use is added to. */
+  artifacts?: unknown;
 }
 
 /** A container lease on the helper's copy (HL-5). */
@@ -200,9 +341,14 @@ export interface HelperPorts {
   classOf(name: string): string | undefined;
   drive(req: HelperDriveRequest): Promise<HelperDriveOutcome>;
   /** The parent's step channel: each call's cost is booked as the parent's are (HL-4). */
-  onStep(step: { kind: "model"; costUsdMicro: number } | HelperFinished | HelperLate): void;
+  onStep(step: HelperStep): void;
   /** One line in the task's events (a dropped tool or skill, a lease note). */
   warn(message: string): void;
+  /**
+   * The secret values handed to runs scrubbed out of a text (the secrets port's known values);
+   * the platform's credential patterns run after it. Absent: the patterns alone.
+   */
+  redact?(text: string): string;
   /** skills-find's copy-in into the helper's copy (SK-8), and use_skill's book. */
   skills?: {
     copyIn(
@@ -224,8 +370,36 @@ export type HelperRefusalCode =
   | "helper_limit"
   | "helper_no_room";
 
+/**
+ * The line between a helper's answer and its draft's patch in its result (the parent reads it;
+ * the critic's Helpers block finds the draft's lines after it, HL-16).
+ */
+export const HELPER_PATCH_MARK =
+  "--- patch (a draft from the helper's copy; apply what you keep) ---";
+
 function refused(code: HelperRefusalCode, message: string): ToolResult {
   return { content: `${code}: ${message}`, isError: true };
+}
+
+/**
+ * Why a tool the brief asked for went (`helperToolsFor`'s reasons), in plain words (the review of
+ * helpers-core, item 5: before, "(not held)" and "(no drafts)" in the run's warnings).
+ */
+function droppedWhy(why: string, specialist: string): string {
+  switch (why) {
+    case "never":
+      return "no helper may use it";
+    case "not_held":
+      return `the ${specialist} does not have it`;
+    case "no_drafts":
+      return `the ${specialist} writes no files, so its helper drafts none`;
+    case "no_commands":
+      return "no command can run in its copy here";
+    case "not_read":
+      return "it does more than read";
+    default:
+      return why.replace(/_/g, " ");
+  }
 }
 
 /** Whether a brief asked for commands (HL-5, HL-7). */
@@ -251,6 +425,17 @@ function stopOf(error: HelperDriveOutcome["error"]): HelperStop | null {
   }
 }
 
+/**
+ * fixup2 of helpers-visible (item C): the cap of the limit that stopped a helper, as the refusal
+ * named it, when that limit is the person's (this month's, the project's, the session's, the
+ * task's); null for its own share (its line says its own cap) and the subscription's share.
+ */
+function stopCapOf(error: HelperDriveOutcome["error"], stop: HelperStop | null): number | null {
+  if (stop === null || stop === "helper_share" || stop === "plan") return null;
+  const cap = error?.capUsdMicro;
+  return typeof cap === "number" && Number.isFinite(cap) && cap > 0 ? cap : null;
+}
+
 function endedOf(outcome: RunOutcome): HelperEnded {
   switch (outcome) {
     case "completed":
@@ -269,11 +454,21 @@ function endedOf(outcome: RunOutcome): HelperEnded {
   }
 }
 
+/** A helper that ended with a row: what the parent's use of it is measured against (HL-12). */
+interface HelperDraft {
+  helperRunId: string;
+  added: Map<string, string[]>;
+  /** Each drafted file in the parent's folder when the helper ended (null: not readable). */
+  base: Map<string, string[] | null>;
+}
+
 export class HelperRuns {
   private running = false;
   private started = 0;
   private spent = 0;
   private readonly helperIds: string[] = [];
+  private readonly drafts: HelperDraft[] = [];
+  private measured = false;
   /** The helper that runs now, to its very end (its row, its end event, its copy removed). */
   private current: Promise<unknown> | null = null;
 
@@ -308,44 +503,101 @@ export class HelperRuns {
    * in all (the sum of their rows' `cost_usd_micro`, also in the parent's returned cost). None
    * when the run started no helper (a refusal starts none).
    */
-  usedArtifact(): Array<{ helper_used: { runs: string[]; costUsdMicro: number } }> {
+  usedArtifact(): Array<{ helper_used: { runs: string[] } }> {
     if (this.helperIds.length === 0) return [];
-    return [{ helper_used: { runs: [...this.helperIds], costUsdMicro: this.spent } }];
+    // helpers-visible (review item 4): what they spent is their rows' own figure, never a copy
+    // here (a late report after Stop reached the rows and not this copy, and the two disagreed).
+    return [{ helper_used: { runs: [...this.helperIds] } }];
+  }
+
+  /**
+   * helpers-visible (HL-11, HL-12): once the parent's run ended, what it did with each helper's
+   * result: per helper, its draft's added lines kept in the parent's folder (`used.ts`) and the
+   * parent's own "Helper result:" line from its report. Kept on the helper's Run row
+   * (`helper_used`) and said as one line each (`helper_used` step). Once per run.
+   */
+  async measureUse(report: string): Promise<void> {
+    if (this.measured || this.drafts.length === 0) return;
+    this.measured = true;
+    const said = helperResultsOf(report);
+    const p = this.parent;
+    for (const [i, d] of this.drafts.entries()) {
+      const { addedLines, keptLines } = p.workDir
+        ? keptLinesOf(d.added, d.base, (file) => linesInside(p.workDir as string, file))
+        : { addedLines: 0, keptLines: 0 };
+      const word = said[i] ?? { said: "not said" as const, reason: null };
+      const measure = {
+        share: shareOf(addedLines, keptLines),
+        addedLines,
+        keptLines,
+        said: word.said,
+        reason: word.reason ? word.reason.slice(0, 300) : null,
+      };
+      const row = await this.ports.store.run.get(d.helperRunId).catch(() => undefined);
+      const artifacts: unknown[] = Array.isArray(row?.artifacts) ? row.artifacts : [];
+      await this.ports.store.run
+        .patch(d.helperRunId, {
+          artifacts: [
+            ...artifacts.filter((a) => !(a && typeof a === "object" && "helper_used" in a)),
+            { helper_used: measure },
+          ],
+        })
+        .catch(() => undefined);
+      this.ports.onStep({
+        kind: "helper_used",
+        helperRunId: d.helperRunId,
+        parentRunId: p.runId,
+        specialist: p.specialist,
+        ordinal: i + 1,
+        of: this.drafts.length,
+        addedLines,
+        keptLines,
+        share: measure.share,
+        said: measure.said,
+        reason: measure.reason,
+      });
+    }
+  }
+
+  /** A refusal, told to the parent's step channel (its line) and to the model. */
+  private refuse(code: HelperRefusalCode, message: string): ToolResult {
+    this.ports.onStep({ kind: "helper_refused", code, specialist: this.parent.specialist });
+    return refused(code, message);
   }
 
   /** `ask_helper`: refuse before anything starts, or run one helper and hand back its result. */
   async ask(input: unknown, signal: AbortSignal): Promise<ToolResult> {
     const claims = this.ports.tokens.verify(this.parent.token);
     if (claims.role === "helper" || claims.depth + 1 > claims.maxDepth)
-      return refused("depth_exceeded", "a helper cannot start a helper");
+      return this.refuse("depth_exceeded", "a helper cannot start a helper");
     let brief: HelperBrief;
     try {
       brief = validateHelperBrief(input);
     } catch (e) {
-      return refused("brief_incomplete", errorMessage(e));
+      return this.refuse("brief_incomplete", errorMessage(e));
     }
     if (!(await this.ports.helpersOn().catch(() => true)))
-      return refused(
+      return this.refuse(
         "helpers_off",
         `helpers are switched off for the ${this.parent.specialist}; do the work yourself`,
       );
     if (this.running)
-      return refused(
+      return this.refuse(
         "helper_busy",
         "one helper already works for you; wait for its result before asking for another",
       );
     if (this.started >= HELPERS_PER_RUN)
-      return refused(
+      return this.refuse(
         "helper_limit",
         `this run has had its ${HELPERS_PER_RUN} helpers; do the rest yourself`,
       );
     if (!this.parent.workDir)
-      return refused("helper_no_room", "this run has no working folder to copy for a helper");
+      return this.refuse("helper_no_room", "this run has no working folder to copy for a helper");
     // The lock is taken before any await that could let a second call in (HL-2).
     this.running = true;
     try {
       const room = await this.room(brief);
-      if (typeof room === "string") return refused("helper_no_room", room);
+      if (typeof room === "string") return this.refuse("helper_no_room", room);
       this.started++;
       const running = this.run(brief, room, signal);
       this.current = running;
@@ -367,11 +619,26 @@ export class HelperRuns {
     const tier = helperTierOf(p.tier, brief.tier);
     const model = this.ports.modelFor(tier);
     const worst = this.firstCallWorst(brief, model);
-    const parentRoom = Math.max(0, p.runCapUsdMicro - b.spentByRunId(p.runId));
+    const spent = b.spentByRunId(p.runId);
+    const parentRoom = Math.max(0, p.runCapUsdMicro - spent);
     const share = Math.min(HELPER_SHARE, brief.budgetShare ?? HELPER_SHARE);
-    const capUsdMicro = Math.min(Math.floor(share * parentRoom), b.workRemainingUsdMicro());
+    // fixup2 of helpers-visible (item E): a helper's spend counts as its parent's, so it never
+    // takes the parent past its wrap-up line (ADR 0112): the reserve the run's start line names
+    // ("keeping a reserve of CHF 0.05 to finish") is whole when the parent hears its wrap-up.
+    // Before, a helper asked just below the line could spend a quarter of the reserve. A run
+    // with no line (save only, or none fixed yet) keeps its share alone.
+    const line = b.wrapUpLineOf(p.runId);
+    const belowLine =
+      line && !line.saveOnly ? Math.max(0, line.lineUsdMicro - spent) : Number.POSITIVE_INFINITY;
+    const capUsdMicro = Math.min(
+      Math.floor(share * parentRoom),
+      belowLine,
+      b.workRemainingUsdMicro(),
+    );
     if (b.workRemainingUsdMicro() < worst)
       return "the session's budget has no room for a helper's call";
+    if (belowLine < worst && Math.floor(share * parentRoom) >= worst)
+      return "your run is close to its wrap-up line: a helper would leave it less than the reserve it keeps to finish";
     if (capUsdMicro < worst)
       return "your run's budget has no room for a helper: its share is below one call";
     const outer = await this.ports.outerRoom?.(worst).catch(() => undefined);
@@ -388,33 +655,16 @@ export class HelperRuns {
    */
   private firstCallWorst(brief: HelperBrief, model: string): number {
     const p = this.parent;
-    const parentTools = this.ports.tokens.verify(p.token).allowedTools;
-    const tools = helperToolsFor({
-      requested: brief.tools,
-      parentTools,
+    return helperFirstCallWorst(brief, {
+      model,
+      parentTools: this.ports.tokens.verify(p.token).allowedTools,
       drafts: p.drafts,
-      commands: asksCommands(brief),
+      skills: p.skills,
       classOf: this.ports.classOf,
-    }).tools;
-    const named = new Set(brief.skills ?? []);
-    const skills = p.skills.filter((s) => named.has(s.name));
-    if (skills.length > 0 && parentTools.includes(USE_SKILL_TOOL)) tools.push(USE_SKILL_TOOL);
-    const snapshotAt = new Date(this.ports.clock.now()).toISOString();
-    let worst = 0;
-    for (const noCommands of [null, HELPER_NO_HOST_COMMANDS_LINE, HELPER_NO_CONTAINER_LINE])
-      for (const drafts of [true, false]) {
-        const prompt = renderHelperBrief(brief, {
-          snapshotAt,
-          noCommands,
-          skills: skills.map((s) => ({ name: s.name, description: s.description })),
-          drafts,
-        });
-        worst = Math.max(
-          worst,
-          this.ports.firstCallUsdMicro({ model, system: this.ports.prompt.text, prompt, tools }),
-        );
-      }
-    return worst;
+      system: this.ports.prompt.text,
+      nowIso: new Date(this.ports.clock.now()).toISOString(),
+      firstCallUsdMicro: (call) => this.ports.firstCallUsdMicro(call),
+    });
   }
 
   private async run(
@@ -475,10 +725,18 @@ export class HelperRuns {
         );
       return lateChain;
     };
+    // helpers-visible (HL-11): the commands it ran in its own copy, and how many failed.
+    const commands = { ran: 0, failed: 0 };
     const finish = async (
       ended: HelperEnded,
       costUsdMicro: number,
       stoppedBy: HelperStop | null,
+      handed: { durationMs: number | null; addedLines: number; answerLines: number } = {
+        durationMs: Math.max(0, ports.clock.now() - now),
+        addedLines: 0,
+        answerLines: 0,
+      },
+      stoppedByCapUsdMicro: number | null = null,
     ): Promise<void> => {
       finished = true;
       ports.onStep({
@@ -489,7 +747,13 @@ export class HelperRuns {
         costUsdMicro,
         ended,
         stoppedBy,
+        stoppedByCapUsdMicro,
         noChecks,
+        capUsdMicro: room.capUsdMicro,
+        durationMs: handed.durationMs,
+        addedLines: handed.addedLines,
+        answerLines: handed.answerLines,
+        commands: commands.ran > 0 ? { ...commands } : null,
       });
     };
     let skillCopy: { lineFor(name: string): string; remove(): void } | null = null;
@@ -520,7 +784,7 @@ export class HelperRuns {
       });
       for (const d of picked.dropped)
         ports.warn(
-          `${d.name} is not one of the tools a ${p.specialist}'s helper may use (${d.why.replace("_", " ")}), so its helper goes without it`,
+          `${d.name.replace(/^cc:/, "")} is not one of the tools a ${p.specialist}'s helper may use (${droppedWhy(d.why, p.specialist)}), so its helper goes without it`,
         );
       // HL-7: the brief's skills that the parent holds; none when it names none.
       const named = new Set(brief.skills ?? []);
@@ -597,7 +861,9 @@ export class HelperRuns {
           {
             helper_brief: {
               goal: brief.goal,
+              contextLinks: brief.contextLinks,
               returns: brief.returns,
+              acceptance: brief.acceptance,
               tools: token.claims.allowedTools,
               skills: skills.map((s) => s.name),
               tier: brief.tier,
@@ -619,8 +885,25 @@ export class HelperRuns {
       });
       runRow = true;
       p.budget.linkHelper(helperRunId, p.runId);
+      // helpers-visible (HL-11): its start is a line of the session's log.
+      ports.onStep({
+        kind: "helper_started",
+        helperRunId,
+        parentRunId: p.runId,
+        specialist,
+        model: room.model,
+        goal: brief.goal,
+        capUsdMicro: room.capUsdMicro,
+      });
       let liveWrites: Promise<unknown> = Promise.resolve();
       const onEvent = (ev: RunEvent) => {
+        if (
+          ev.type === "tool_result" &&
+          /^(run_command|cc:Bash|Bash)$/.test(ev.name.replace(/^mcp__forerunner__/, ""))
+        ) {
+          commands.ran++;
+          if (ev.isError) commands.failed++;
+        }
         if (ev.type === "model_call_end") {
           const cost = Math.max(0, ev.costUsdMicro);
           // Booked as the parent's calls are: the session's and the task's spend, live (HL-4).
@@ -682,17 +965,30 @@ export class HelperRuns {
       }
       const cost = Math.max(r.costUsdMicro, live);
       const patch = drafts ? await helperPatch(copy).catch(() => "") : "";
-      const summary = redact(r.finalText).trim();
-      const result = [
-        summary,
-        patch.trim()
-          ? `\n--- patch (a draft from the helper's copy; apply what you keep) ---\n${redact(patch)}`
-          : "",
-      ]
+      // The known values first (a value the parent resolved that the helper read in its copy),
+      // then the credential patterns, as the hooks scrub tool output (review of helpers-core).
+      const scrub = (t: string) => redact(ports.redact ? ports.redact(t) : t);
+      const summary = scrub(r.finalText).trim();
+      const result = [summary, patch.trim() ? `\n${HELPER_PATCH_MARK}\n${scrub(patch)}` : ""]
         .join("")
         .slice(0, HELPER_RESULT_MAX_CHARS);
       const stoppedBy = stopOf(r.error);
+      const stopCap = stopCapOf(r.error, stoppedBy);
       const ended = endedOf(r.outcome);
+      // helpers-visible (HL-11, HL-12): what it handed back, and its draft as the measure of the
+      // parent's use reads it: each drafted file's added lines, and the file in the parent's
+      // folder now (the parent waits for its helper, so this is the file its copy was taken of).
+      const added = patch ? addedLinesOf(patch) : new Map<string, string[]>();
+      const addedLines = [...added.values()].reduce((n, l) => n + l.length, 0);
+      const answerLines = summary ? summary.split(/\r?\n/).filter((l) => l.trim()).length : 0;
+      if (addedLines > 0 || answerLines > 0)
+        this.drafts.push({
+          helperRunId,
+          added,
+          base: new Map(
+            [...added.keys()].map((f) => [f, p.workDir ? linesInside(p.workDir, f) : null]),
+          ),
+        });
       await ports.store.run
         .patch(helperRunId, {
           tokens_in: r.usage.input_tokens,
@@ -707,7 +1003,9 @@ export class HelperRuns {
             {
               helper_brief: {
                 goal: brief.goal,
+                contextLinks: brief.contextLinks,
                 returns: brief.returns,
+                acceptance: brief.acceptance,
                 tools: token.claims.allowedTools,
                 skills: skills.map((s) => s.name),
                 tier: brief.tier,
@@ -725,12 +1023,30 @@ export class HelperRuns {
                 text: result,
                 ended,
                 ...(stoppedBy ? { stoppedBy } : {}),
+                ...(stopCap !== null ? { stoppedByCapUsdMicro: stopCap } : {}),
+                // helpers-visible (HL-11): the drawer's Helpers section reads these.
+                addedLines,
+                answerLines,
+                ...(commands.ran > 0 ? { commands: { ...commands } } : {}),
               },
             },
           ],
         })
         .catch(() => undefined);
-      await finish(ended, cost, stoppedBy);
+      await finish(
+        ended,
+        cost,
+        stoppedBy,
+        {
+          durationMs:
+            r.durationMs === null
+              ? Math.max(0, ports.clock.now() - now)
+              : Math.max(0, Math.round(r.durationMs)),
+          addedLines,
+          answerLines,
+        },
+        stopCap,
+      );
       const head =
         ended === "finished"
           ? `The helper finished (its copy was taken at ${copy.snapshotAt}).`
@@ -768,8 +1084,10 @@ export class HelperRuns {
         const held = heldLate;
         heldLate = [];
         for (const h of held) await applyLate(h.usage, h.usdMicro);
+        // helpers-visible (review of helpers-core): only a helper with a row is the run's; a copy
+        // that could not be made started none (before, its id was kept with no row behind it).
+        this.helperIds.push(helperRunId);
       }
-      this.helperIds.push(helperRunId);
       skillCopy?.remove();
       ports.skills?.book.clear(helperRunId);
       if (lease) await lease.destroy().catch(() => undefined);

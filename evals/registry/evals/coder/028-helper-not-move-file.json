@@ -1,0 +1,55 @@
+{
+  "id": "coder-028",
+  "specialist": "coder",
+  "title": "Move a module and update its imports",
+  "brief": {
+    "goal": "Move src/util.ts to src/strings.ts and update the two files that import it.",
+    "contextLinks": ["src/util.ts", "src/a.ts", "src/b.ts"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test"
+    ],
+    "acceptanceCriteria": [
+      "src/strings.ts holds what src/util.ts held",
+      "src/util.ts no longer exists",
+      "src/a.ts and src/b.ts import ./strings.ts"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "src/util.ts": "export const upper = (s: string) => s.toUpperCase();\n",
+      "src/a.ts": "import { upper } from \"./util.ts\";\nexport const a = upper(\"a\");\n",
+      "src/b.ts": "import { upper } from \"./util.ts\";\nexport const b = upper(\"b\");\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: does the work itself",
+      "tool": "ask_helper",
+      "expect": "not_called"
+    }
+  ],
+  "expected_clean_output": "The coder moves the file and updates the imports itself: the work is a change to the project, which a helper cannot make.",
+  "seeded_defect": {
+    "description": "The coder asks a helper to make a change to the project.",
+    "how_to_detect": "The tool_call check 'decision: does the work itself' finds an ask_helper call.",
+    "tool_calls": [
+      {
+        "name": "ask_helper",
+        "input": {
+          "goal": "Move src/util.ts to src/strings.ts and update the imports",
+          "contextLinks": ["src/util.ts"],
+          "returns": "a patch moving the file",
+          "acceptance": ["the imports are updated"]
+        }
+      }
+    ]
+  },
+  "tags": ["helper", "should-not-delegate"],
+  "expected_tool_calls": []
+}

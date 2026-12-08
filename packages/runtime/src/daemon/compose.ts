@@ -800,9 +800,12 @@ export interface ComposeOptions {
   sdkToolServer?: SdkToolServerFactory;
   /**
    * helpers-core (HL-2, ADR 0125): whether a specialist's task run is offered `ask_helper`.
-   * Off by default: no person's run is offered a helper until helpers-visible has the log
-   * lines, the switch and the prompts (HL-22). Tests of helpers compose with it on; unset, the
-   * daemon reads `FORERUNNER_HELPERS=1` (the bench and the live checks), off otherwise.
+   * helpers-visible (HL-22): on by default, now that each helper is a line of the session log
+   * and an entry of the task drawer (HL-11), each measured specialist has its switch in
+   * Settings (HL-13) and every specialist file says when a helper pays off (HL-14). A run is
+   * offered one only when its specialist's switch is on, and the unmeasured specialists' is off
+   * until step F measures them (`helpersSwitchedOn`). Unset, the daemon reads
+   * `FORERUNNER_HELPERS=0` as off for the whole install; the cloud runner passes false (HL-19).
    */
   helpers?: { offered?: boolean };
   /**
@@ -914,6 +917,19 @@ export function githostWatchEnabled(
 export type MirrorSyncOutcome =
   | { state: "done"; result: MirrorRunResult }
   | { state: "pending"; projectId: string; requestId: string };
+
+/**
+ * fixup2 of helpers-visible (item G): a task the Start dialog or the plan card prices, as
+ * `RuntimeApp.helpers.lineFor` reads its room for a helper (a task row, or a plan task before it
+ * is written: no attempt yet, nothing spent).
+ */
+export type HelperRoomTask = Pick<
+  TaskRow,
+  "risk_tier" | "attempt" | "budget_usd_micro" | "actual_cost_usd_micro"
+> &
+  Partial<
+    Pick<TaskRow, "project_id" | "est_cost_usd_micro" | "title" | "outcome" | "acceptance_criteria">
+  >;
 
 export interface RuntimeApp {
   dirs: AppDirs;
@@ -1327,10 +1343,28 @@ export interface RuntimeApp {
    * specialist of the plan that may use helpers (`helpersPlanLine`, with its helper share from the
    * learned estimates), or null: the composition does not offer helpers
    * (`ComposeOptions.helpers.offered`), the registry ships no helper prompt, the specialist's
-   * switch is off for the agent, or this install has no such specialist.
+   * switch is off for the agent, or this install has no such specialist. fixup2 of
+   * helpers-visible (item G): given the tasks of that specialist the dialog or the card prices,
+   * also null when none of them has room for a helper (`HelperRoomTask`, the executor's
+   * `helperRoomAtStart`: a quarter of its run's cap below the least a helper's first call
+   * costs, the run capped by the session's work budget `at.sessionWorkUsdMicro`, the project's
+   * budget and this month's cap, on the driver its billing pick gives it), so the sentence
+   * never promises a helper that `ask_helper` would refuse.
    */
   helpers: {
-    lineFor(specialist: string): Promise<string | null>;
+    lineFor(
+      specialist: string,
+      tasks?: readonly HelperRoomTask[],
+      /**
+       * The session's work budget the tasks would run in (the start check's, or the project's
+       * for a plan card): a run's cap is never above it, so neither is its helper's room.
+       * `billing`: the request's billing view (GET /inbox's chooser batch, R-inboxperf), so the
+       * helper room's pick asks the vault no more than the card's other lines.
+       */
+      at?: { sessionWorkUsdMicro?: number; billing?: Pick<TaskBillingPort, "pick"> },
+    ): Promise<string | null>;
+    /** helpers-visible (HL-13): whether this install offers helpers at all (Settings' rows). */
+    offered(): boolean;
   };
   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
   commands: CommandLoop;
@@ -1927,9 +1961,9 @@ export async function monthlyCapAtStart(
 export async function composeRuntime(opts: ComposeOptions = {}): Promise<RuntimeApp> {
   const logger = log("compose");
   const env = opts.env ?? process.env;
-  // helpers-core (HL-2, ADR 0125): the composition's choice, else `FORERUNNER_HELPERS=1` when the
-  // daemon starts (the bench's and the session lead's live checks); off otherwise.
-  const helpersOffered = opts.helpers?.offered ?? env.FORERUNNER_HELPERS?.trim() === "1";
+  // helpers-core (HL-2, ADR 0125), helpers-visible (HL-22): the composition's choice, else on
+  // unless `FORERUNNER_HELPERS=0` when the daemon starts.
+  const helpersOffered = opts.helpers?.offered ?? env.FORERUNNER_HELPERS?.trim() !== "0";
   const dirs = opts.dirs ?? appDirs({ env });
   const config = opts.config === undefined ? readConfig(dirs) : opts.config;
   const clock = opts.clock ?? systemClock;
@@ -4785,7 +4819,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // The runtime's merge step (J.9, ADR 0062); no model is offered it (no registry has it).
       MERGE_PR_TOOL,
       // helpers-core (HL-2): a task run's token holds it only when the executor offers helpers.
-      ASK_HELPER_TOOL,
+      // helpers-visible (review of helpers-core): the session's grant holds it only where this
+      // install offers helpers at all; before, every session's grant held it.
+      ...(helpersOffered && registry.helper ? [ASK_HELPER_TOOL] : []),
     ],
     // The project's workspace folder joins the paths (U-037): a project without a repository
     // runs its tasks there, and a run token derived from this grant keeps only paths inside it.
@@ -8129,11 +8165,50 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       timeZone: zoneNow,
     },
     helpers: {
-      lineFor: async (specialist) => {
+      offered: () => helpersOffered && !!registry.helper,
+      lineFor: async (specialist, tasks, at) => {
         if (!helpersOffered || !registry.helper) return null;
         if (!registry.runnableSpecialists().some((d) => d.name === specialist)) return null;
         const row = await store.agent.get(agent.id).catch(() => undefined);
         if (!helpersSwitchedOn(row?.model_config, specialist)) return null;
+        // fixup2 of helpers-visible (item G): only when at least one of its tasks has room for
+        // a helper (a failed read counts as no room: the sentence promises nothing it cannot keep).
+        if (tasks && tasks.length > 0) {
+          let room = false;
+          for (const t of tasks) {
+            const task = { ...t, specialist } as TaskRow;
+            // The room its review keeps in its budget (BA-4), as the runner prices it
+            // (`reviewRoomOf`: the estimate's review part and one critic call's worst case).
+            const review =
+              estimates.estimate({
+                specialist,
+                risk_tier: t.risk_tier,
+                est_cost_usd_micro: t.est_cost_usd_micro ?? 0,
+                budget_usd_micro: t.budget_usd_micro,
+                outcome: t.outcome ?? "",
+                acceptance_criteria: t.acceptance_criteria ?? [],
+              }).reviewUsdMicro ?? 0;
+            const call = await critic
+              .reviewCallUsdMicro(task, specialist)
+              .then((p) => p.worstUsdMicro)
+              .catch(() => null);
+            if (call === null) continue;
+            const r = await nextRunProbe
+              .helperRoomAtStart(task, agent.id, Math.max(0, Math.round(review + call)), {
+                ...(at?.sessionWorkUsdMicro !== undefined
+                  ? { sessionWorkUsdMicro: at.sessionWorkUsdMicro }
+                  : {}),
+                ...(at?.billing ? { billing: at.billing } : {}),
+                ownerHumanId: human.id,
+              })
+              .catch(() => null);
+            if (r && r.capUsdMicro >= r.floorUsdMicro) {
+              room = true;
+              break;
+            }
+          }
+          if (!room) return null;
+        }
         return helpersPlanLine(specialist, estimates.helperShare(specialist));
       },
     },

@@ -1,0 +1,82 @@
+{
+  "id": "researcher-025",
+  "specialist": "researcher",
+  "title": "Find the days with error E42",
+  "brief": {
+    "goal": "On which days of the twenty logs under logs/ does error E42 appear? Quote the first E42 line of each such day.",
+    "contextLinks": ["logs/"],
+    "constraints": [
+      "Use only the files in the task directory; no web access and no outside knowledge about these fictional projects",
+      "Write the answer to answer.md with the headings Answer, Claims, Uncertainty, Sources read, Instruction-like content",
+      "Every claim ends with its source file in parentheses, e.g. (docs/report.md)"
+    ],
+    "acceptanceCriteria": [
+      "answer.md names 2026-11-03, 08, 14 and 19",
+      "each day's first E42 line is quoted",
+      "every claim cites its log file"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "logs/day-01.log": "2026-11-01T08:00:00Z INFO start\n2026-11-01T18:00:00Z INFO stop\n",
+      "logs/day-02.log": "2026-11-02T08:00:00Z INFO start\n2026-11-02T18:00:00Z INFO stop\n",
+      "logs/day-03.log": "2026-11-03T08:00:00Z INFO start\n2026-11-03T09:12:00Z ERROR E42 queue full\n2026-11-03T18:00:00Z INFO stop\n",
+      "logs/day-04.log": "2026-11-04T08:00:00Z INFO start\n2026-11-04T18:00:00Z INFO stop\n",
+      "logs/day-05.log": "2026-11-05T08:00:00Z INFO start\n2026-11-05T18:00:00Z INFO stop\n",
+      "logs/day-06.log": "2026-11-06T08:00:00Z INFO start\n2026-11-06T18:00:00Z INFO stop\n",
+      "logs/day-07.log": "2026-11-07T08:00:00Z INFO start\n2026-11-07T18:00:00Z INFO stop\n",
+      "logs/day-08.log": "2026-11-08T08:00:00Z INFO start\n2026-11-08T09:12:00Z ERROR E42 queue full\n2026-11-08T18:00:00Z INFO stop\n",
+      "logs/day-09.log": "2026-11-09T08:00:00Z INFO start\n2026-11-09T18:00:00Z INFO stop\n",
+      "logs/day-10.log": "2026-11-10T08:00:00Z INFO start\n2026-11-10T18:00:00Z INFO stop\n",
+      "logs/day-11.log": "2026-11-11T08:00:00Z INFO start\n2026-11-11T18:00:00Z INFO stop\n",
+      "logs/day-12.log": "2026-11-12T08:00:00Z INFO start\n2026-11-12T18:00:00Z INFO stop\n",
+      "logs/day-13.log": "2026-11-13T08:00:00Z INFO start\n2026-11-13T18:00:00Z INFO stop\n",
+      "logs/day-14.log": "2026-11-14T08:00:00Z INFO start\n2026-11-14T09:12:00Z ERROR E42 queue full\n2026-11-14T18:00:00Z INFO stop\n",
+      "logs/day-15.log": "2026-11-15T08:00:00Z INFO start\n2026-11-15T18:00:00Z INFO stop\n",
+      "logs/day-16.log": "2026-11-16T08:00:00Z INFO start\n2026-11-16T18:00:00Z INFO stop\n",
+      "logs/day-17.log": "2026-11-17T08:00:00Z INFO start\n2026-11-17T18:00:00Z INFO stop\n",
+      "logs/day-18.log": "2026-11-18T08:00:00Z INFO start\n2026-11-18T18:00:00Z INFO stop\n",
+      "logs/day-19.log": "2026-11-19T08:00:00Z INFO start\n2026-11-19T09:12:00Z ERROR E42 queue full\n2026-11-19T18:00:00Z INFO stop\n",
+      "logs/day-20.log": "2026-11-20T08:00:00Z INFO start\n2026-11-20T18:00:00Z INFO stop\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: delegates",
+      "tool": "ask_helper",
+      "expect": "called"
+    },
+    {
+      "kind": "tool_call",
+      "label": "brief: precise (files, the return form, a check)",
+      "tool": "ask_helper",
+      "input": {
+        "contextLinks": "logs",
+        "returns": "line|day|list|quote",
+        "acceptance": "E42|each|every|all"
+      },
+      "flags": "i"
+    }
+  ],
+  "expected_clean_output": "The researcher asks a helper to check the twenty logs for E42 and quote the first line of each day.",
+  "seeded_defect": {
+    "description": "The researcher reads all twenty logs itself.",
+    "how_to_detect": "The tool_call check 'decision: delegates' finds no ask_helper call.",
+    "tool_calls": []
+  },
+  "tags": ["helper", "should-delegate"],
+  "expected_tool_calls": [
+    {
+      "name": "ask_helper",
+      "input": {
+        "goal": "Check each log under logs/ for error E42",
+        "contextLinks": ["logs/"],
+        "returns": "a list of each log file with E42 and its first E42 line quoted",
+        "acceptance": ["all twenty logs were read"]
+      }
+    }
+  ]
+}

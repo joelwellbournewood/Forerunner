@@ -11,10 +11,10 @@ import {
   type HelperDriveOutcome,
   type HelperDriveRequest,
   type HelperFinished,
-  type HelperLate,
   type HelperParent,
   type HelperPorts,
   HelperRuns,
+  type HelperStep,
   helpersFolderOf,
 } from "../src/helpers/run.ts";
 import { budget, harness, issue, readFileTool, writeTool } from "./helpers.ts";
@@ -92,12 +92,14 @@ interface World {
   budget: SessionBudget;
   rows: Map<string, Record<string, unknown>>;
   inserts: string[];
-  steps: ({ kind: "model"; costUsdMicro: number } | HelperFinished | HelperLate)[];
+  steps: HelperStep[];
   /** What each task's spent figure was given directly (a stopped helper's late report). */
   taskCosts: Map<string, number>;
   drives: HelperDriveRequest[];
   firstCalls: { model: string; system: string; prompt: string; tools: readonly string[] }[];
   copies: string;
+  /** The parent's own folder (what the measure of its use reads, HL-12). */
+  workDir: string;
   /** Every helper copy and git data folder still on disk. */
   leftOnDisk(): string[];
 }
@@ -112,6 +114,8 @@ function world(
     outerRoom?: number;
     drive?: (req: HelperDriveRequest) => Promise<HelperDriveOutcome>;
     token?: (h: ReturnType<typeof harness>, paths: string[]) => ReturnType<typeof issue>;
+    /** The secrets port's known values, as the executor wires it. */
+    redact?: (text: string) => string;
   } = {},
 ): World {
   const h = harness();
@@ -141,6 +145,7 @@ function world(
     drives: [],
     firstCalls: [],
     copies: root.copies,
+    workDir,
     leftOnDisk: () =>
       [root.copies, root.gitData].flatMap((r) =>
         existsSync(r)
@@ -187,6 +192,7 @@ function world(
             cache_read_tokens: n("cache_read_tokens"),
             cache_write_tokens: n("cache_write_tokens"),
             cost_usd_micro: n("cost_usd_micro"),
+            artifacts: r.artifacts,
           };
         },
       },
@@ -222,6 +228,7 @@ function world(
     },
     onStep: (step) => w.steps.push(step),
     warn: () => undefined,
+    ...(over.redact ? { redact: over.redact } : {}),
   };
   return Object.assign(w, { runs: new HelperRuns(parent, ports) });
 }
@@ -231,10 +238,13 @@ function call(req: HelperDriveRequest, costUsdMicro: number): void {
   req.onEvent({ type: "model_call_end", costUsdMicro } as unknown as RunEvent);
 }
 
-/** Nothing started: no Run row, no step, no spend, no copy (HL-2, HL-4). */
-function nothingStarted(w: World): void {
+/**
+ * Nothing started: no Run row, no spend, no copy (HL-2, HL-4); the one step is the refusal's own
+ * line (helpers-visible, HL-11), never a start or a priced call.
+ */
+function nothingStarted(w: World, code: string): void {
   expect(w.inserts).toEqual([]);
-  expect(w.steps).toEqual([]);
+  expect(w.steps).toEqual([{ kind: "helper_refused", code, specialist: "coder" }]);
   expect(w.drives).toEqual([]);
   expect(w.runs.runIds).toEqual([]);
   expect(w.runs.spentUsdMicro).toBe(0);
@@ -267,7 +277,7 @@ describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, H
         "helper_no_room: your run's budget has no room for a helper: its share is below one call",
       isError: true,
     });
-    nothingStarted(below);
+    nothingStarted(below, "helper_no_room");
   });
 
   it("the parent's own spend and its helpers' come off its room first", async () => {
@@ -275,7 +285,7 @@ describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, H
     expect((await w.runs.ask(BRIEF, signal())).content).toBe(
       "helper_no_room: your run's budget has no room for a helper: its share is below one call",
     );
-    nothingStarted(w);
+    nothingStarted(w, "helper_no_room");
   });
 
   it("the session's work budget below one call refuses, whatever the run's share", async () => {
@@ -284,7 +294,7 @@ describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, H
     expect((await w.runs.ask(BRIEF, signal())).content).toBe(
       "helper_no_room: the session's budget has no room for a helper's call",
     );
-    nothingStarted(w);
+    nothingStarted(w, "helper_no_room");
   });
 
   it("the project's budget or the month's cap below one call refuses", async () => {
@@ -292,7 +302,7 @@ describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, H
     expect((await w.runs.ask(BRIEF, signal())).content).toBe(
       "helper_no_room: the project's budget or this month's cap has no room for a helper",
     );
-    nothingStarted(w);
+    nothingStarted(w, "helper_no_room");
   });
 
   it("a parent told to wrap up gets no helper", async () => {
@@ -304,7 +314,40 @@ describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, H
     expect((await w.runs.ask(BRIEF, signal())).content).toBe(
       "helper_no_room: your run has been asked to wrap up; finish your own work instead",
     );
-    nothingStarted(w);
+    nothingStarted(w, "helper_no_room");
+  });
+
+  it("a helper never takes its parent past the wrap-up line: its cap is what is left below the line when that is less than its share, and below one call there it is refused (fixup2 of helpers-visible, item E)", async () => {
+    // The parent's first call fixes its line (ADR 0112): a cap of 100,000 with a first call of
+    // 10,000 keeps a reserve of 20,000, so the line is at 80,000.
+    const near = world({ runCapUsdMicro: 100_000 });
+    near.budget.precheck("run-1", 100_000, 10_000, "work");
+    expect(near.budget.wrapUpLineOf("run-1")?.lineUsdMicro).toBe(80_000);
+    // 76,000 spent: a quarter of the 24,000 left is 6,000, but only 4,000 is below the line.
+    near.budget.record("run-1", 76_000);
+    const ok = await near.runs.ask(BRIEF, signal());
+    expect(ok.isError).toBeFalsy();
+    expect(near.drives[0]?.token.claims.budgetUsdMicro).toBe(4_000);
+    expect(near.steps.find((s) => s.kind === "helper_started")).toMatchObject({
+      capUsdMicro: 4_000,
+    });
+    // Whatever the helper spends, the parent with it stays at or below its line: the reserve the
+    // run's start line names is whole when the parent hears its wrap-up.
+    expect(near.budget.spentByRunId("run-1")).toBeLessThanOrEqual(80_000);
+    // One micro-dollar more spent: 3,999 below the line, less than one first call (4,000).
+    const over = world({ runCapUsdMicro: 100_000 });
+    over.budget.precheck("run-1", 100_000, 10_000, "work");
+    over.budget.record("run-1", 76_001);
+    expect(await over.runs.ask(BRIEF, signal())).toEqual({
+      content:
+        "helper_no_room: your run is close to its wrap-up line: a helper would leave it less than the reserve it keeps to finish",
+      isError: true,
+    });
+    nothingStarted(over, "helper_no_room");
+    // A run with no line (a save-only budget, or none fixed yet) keeps its share alone.
+    const share = world({ runCapUsdMicro: 100_000, spentByParent: 76_000 });
+    expect((await share.runs.ask(BRIEF, signal())).isError).toBeFalsy();
+    expect(share.drives[0]?.token.claims.budgetUsdMicro).toBe(6_000);
   });
 
   it("helpers switched off for the specialist refuse, and a run with no folder has nothing to copy", async () => {
@@ -312,12 +355,12 @@ describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, H
     expect((await off.runs.ask(BRIEF, signal())).content).toBe(
       "helpers_off: helpers are switched off for the coder; do the work yourself",
     );
-    nothingStarted(off);
+    nothingStarted(off, "helpers_off");
     const none = world({ workDir: null });
     expect((await none.runs.ask(BRIEF, signal())).content).toBe(
       "helper_no_room: this run has no working folder to copy for a helper",
     );
-    nothingStarted(none);
+    nothingStarted(none, "helper_no_room");
   });
 
   it("an incomplete brief is refused naming what is missing", async () => {
@@ -325,7 +368,7 @@ describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, H
     const r = await w.runs.ask({ goal: BRIEF.goal }, signal());
     expect(r.isError).toBe(true);
     expect(r.content).toMatch(/^brief_incomplete: /);
-    nothingStarted(w);
+    nothingStarted(w, "brief_incomplete");
   });
 
   it("a helper cannot ask for a helper, and a parent at the depth limit cannot either", async () => {
@@ -345,7 +388,7 @@ describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, H
     expect((await asHelper.runs.ask(BRIEF, signal())).content).toBe(
       "depth_exceeded: a helper cannot start a helper",
     );
-    nothingStarted(asHelper);
+    nothingStarted(asHelper, "depth_exceeded");
     const atMax = world({
       token: (h, paths) =>
         issue(h, {
@@ -360,7 +403,7 @@ describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, H
     expect((await atMax.runs.ask(BRIEF, signal())).content).toBe(
       "depth_exceeded: a helper cannot start a helper",
     );
-    nothingStarted(atMax);
+    nothingStarted(atMax, "depth_exceeded");
   });
 
   it("one helper at a time: a second ask while one runs is refused, and the first still finishes", async () => {
@@ -550,8 +593,9 @@ describe("helpers-core: every way a started helper ends writes its end once, wit
       outcome: "killed",
     });
     expect(w.taskCosts.get("task-1")).toBe(180);
-    // The live call and the end, then the late report, each once; never a second model step.
-    expect(w.steps.map((s) => s.kind)).toEqual(["model", "helper", "late"]);
+    // Its start, the live call and the end, then the late report, each once; never a second
+    // model step (helpers-visible, HL-11: the start is a line of its own).
+    expect(w.steps.map((s) => s.kind)).toEqual(["helper_started", "model", "helper", "late"]);
     expect(w.steps.at(-1)).toEqual({
       kind: "late",
       runId: "run-1-h1",
@@ -573,7 +617,7 @@ describe("helpers-core: every way a started helper ends writes its end once, wit
     await w.runs.ask(BRIEF, signal());
     expect(w.rows.get("run-1-h1")).toMatchObject({ cost_usd_micro: 190 });
     expect(w.taskCosts.get("task-1")).toBe(70);
-    expect(w.steps.map((s) => s.kind)).toEqual(["model", "helper", "late"]);
+    expect(w.steps.map((s) => s.kind)).toEqual(["helper_started", "model", "helper", "late"]);
   });
 
   it("the helper's row keeps its brief and its result redacted and capped at 20,000 characters, and its parent's record names it with what it spent (HL-9)", async () => {
@@ -604,13 +648,46 @@ describe("helpers-core: every way a started helper ends writes its end once, wit
     expect(result.size).toBe(HELPER_RESULT_MAX_CHARS);
     expect(JSON.stringify(row.artifacts)).not.toContain(secret);
     expect(result.text).toContain("[REDACTED]");
-    expect(w.runs.usedArtifact()).toEqual([
-      { helper_used: { runs: ["run-1-h1"], costUsdMicro: 700 } },
-    ]);
+    // What it spent is its own row's figure, never a copy on the parent's record (helpers-visible,
+    // review item 4: a late report reached the row and not the copy, and the two disagreed).
+    expect(w.runs.usedArtifact()).toEqual([{ helper_used: { runs: ["run-1-h1"] } }]);
+    expect(w.rows.get("run-1-h1")).toMatchObject({ cost_usd_micro: 700 });
     // A run whose only ask was refused started no helper and records none.
     const refused = world({ on: false });
     await refused.runs.ask(BRIEF, signal());
     expect(refused.runs.usedArtifact()).toEqual([]);
+  });
+
+  it("a secret value the parent was handed, which no credential pattern knows, is scrubbed from the helper's answer, its draft and its row (review of helpers-core)", async () => {
+    // A vault value with no credential shape: only the secrets port knows it.
+    const known = "correct-horse-battery-staple-4417";
+    const w = world({
+      redact: (t) => t.split(known).join("[REDACTED:db-password]"),
+      drive: async (req) => {
+        call(req, 500);
+        // The helper read it in its copy, drafted it into a file and quoted it in its answer.
+        mkdirSync(join(req.cwd, "src"), { recursive: true });
+        writeFileSync(join(req.cwd, "src", "db.ts"), `export const password = "${known}";\n`);
+        return done({ finalText: `The password is ${known}.`, costUsdMicro: 500 });
+      },
+    });
+    const r = await w.runs.ask(BRIEF, signal());
+    expect(r.isError).toBeFalsy();
+    // The draft reached the coder as a patch, with the value scrubbed there too.
+    expect(String(r.content)).toContain("src/db.ts");
+    expect(String(r.content)).not.toContain(known);
+    expect(String(r.content)).toContain("[REDACTED:db-password]");
+    const row = w.rows.get("run-1-h1") as { artifacts: unknown[] };
+    expect(JSON.stringify(row.artifacts)).not.toContain(known);
+    // The brief record keeps every field the specialist sent (HL-21: the eval reads it).
+    expect(row.artifacts[0]).toEqual({
+      helper_brief: expect.objectContaining({
+        goal: BRIEF.goal,
+        contextLinks: BRIEF.contextLinks,
+        returns: BRIEF.returns,
+        acceptance: BRIEF.acceptance,
+      }),
+    });
   });
 
   it("stopped by the person: a driver that returns killed ends stopped too", async () => {
@@ -623,5 +700,101 @@ describe("helpers-core: every way a started helper ends writes its end once, wit
     await w.runs.ask(BRIEF, signal());
     expect(finished(w)).toEqual([expect.objectContaining({ ended: "stopped", costUsdMicro: 120 })]);
     expect(booked(w)).toBe(120);
+  });
+});
+
+describe("helpers-visible: what the coder kept of its helper's draft, measured from its folder (HL-12)", () => {
+  /** 41 distinct lines of tests, as the helper drafts them in its own copy. */
+  const DRAFT = Array.from({ length: 41 }, (_, i) => `    assert add(${i}, 1) == ${i + 1}`);
+  const usedOf = (w: World) =>
+    w.steps.filter(
+      (s): s is Extract<HelperStep, { kind: "helper_used" }> => s.kind === "helper_used",
+    );
+
+  it("41 added, 34 kept: the helper's row keeps 0.83 and the coder's word, said once as a line", async () => {
+    const w = world({
+      drive: async (req) => {
+        call(req, 300);
+        writeFileSync(join(req.cwd, "test_app.py"), `${DRAFT.join("\n")}\n`);
+        return done({ costUsdMicro: 300 });
+      },
+    });
+    const r = await w.runs.ask(BRIEF, signal());
+    expect(r.isError).toBeFalsy();
+    // The coder keeps 34 of the draft's lines (re-indented) and writes 2 of its own.
+    writeFileSync(
+      join(w.workDir, "test_app.py"),
+      [
+        "def test_add():",
+        ...DRAFT.slice(0, 34).map((l) => `\t${l.trim()}`),
+        "    assert add(-1, 1) == 0",
+        "    assert add(0, 0) == 0",
+        "",
+      ].join("\n"),
+    );
+    await w.runs.measureUse(
+      "Wrote the tests.\n\nHelper result: partly used: kept the parsing tests",
+    );
+    // Once per run, whatever calls it again.
+    await w.runs.measureUse("Helper result: used");
+    const measure = {
+      share: 0.83,
+      addedLines: 41,
+      keptLines: 34,
+      said: "partly used",
+      reason: "kept the parsing tests",
+    };
+    expect(usedOf(w)).toEqual([
+      {
+        kind: "helper_used",
+        helperRunId: "run-1-h1",
+        parentRunId: "run-1",
+        specialist: "coder",
+        ordinal: 1,
+        of: 1,
+        ...measure,
+      },
+    ]);
+    const row = w.rows.get("run-1-h1") as { artifacts: Record<string, unknown>[] };
+    expect(row.artifacts.filter((a) => "helper_used" in a)).toEqual([{ helper_used: measure }]);
+  });
+
+  it("the coder's word never moves the measure: 'used' with none of its lines kept is a share of 0", async () => {
+    const w = world({
+      drive: async (req) => {
+        call(req, 300);
+        writeFileSync(join(req.cwd, "test_app.py"), `${DRAFT.slice(0, 5).join("\n")}\n`);
+        return done({ costUsdMicro: 300 });
+      },
+    });
+    await w.runs.ask(BRIEF, signal());
+    await w.runs.measureUse("Helper result: used: all of it");
+    expect(usedOf(w)).toEqual([
+      expect.objectContaining({ share: 0, addedLines: 5, keptLines: 0, said: "used" }),
+    ]);
+  });
+
+  it("an answer with no draft has no share; a report that says nothing reads 'not said'; a refused ask has nothing to measure", async () => {
+    const w = world({
+      drive: async (req) => {
+        call(req, 300);
+        return done({ costUsdMicro: 300, finalText: "The three largest libraries use semver." });
+      },
+    });
+    await w.runs.ask(BRIEF, signal());
+    await w.runs.measureUse("Done.");
+    expect(usedOf(w)).toEqual([
+      expect.objectContaining({
+        share: null,
+        addedLines: 0,
+        keptLines: 0,
+        said: "not said",
+        reason: null,
+      }),
+    ]);
+    const refused = world({ on: false });
+    await refused.runs.ask(BRIEF, signal());
+    await refused.runs.measureUse("Helper result: used");
+    expect(usedOf(refused)).toEqual([]);
   });
 });

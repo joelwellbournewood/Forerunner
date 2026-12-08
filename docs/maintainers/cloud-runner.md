@@ -588,3 +588,12 @@ own composition. Until it is, no run here is offered `ask_helper`: it is in neit
 grant nor any run's registry. The runner logs `CLOUD_HELPERS_OFF_LINE` once at start: "Helpers
 are off on the cloud runner until they are checked there." Test: `runner.test.ts` (the line is
 logged once and no run's tools hold `ask_helper`).
+
+## The runner says no to helpers itself (helpers-visible, HL-22, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+The daemon's composition now offers helpers by default, so the runner composes with
+`helpers: { offered: false }` instead of relying on the old default: `rt.helpers.offered()` is
+false, no plan line names a helper and no run here is offered `ask_helper` (HL-19 stands).
+`runner.test.ts` "helpers-core (HL-19), helpers-visible (HL-22)" asserts it, and fails with the
+explicit choice removed. A coder's prompt here reads its Helpers section as "Helpers are off for
+you." (`withHelpersSection`).

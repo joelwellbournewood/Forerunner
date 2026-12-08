@@ -10,6 +10,7 @@ import { createDaemonApp } from "../src/daemon/server.ts";
 import { fileBudgetStopCard } from "../src/session/budget-card.ts";
 import { CREDENTIAL_ASK_KEY } from "../src/session/credential-ask.ts";
 import { startPendingOf } from "../src/session/prepared-work.ts";
+import { startBudgetAt } from "../src/session/triggers.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import { credWorld, startSession as pressedSession, seedProject, setPolicy } from "./cred-world.ts";
 import {
@@ -1086,5 +1087,45 @@ describe("w8i-fake-drift, wave 8: the start check picks no billing source per re
     // Before: 4 per open (8 here), the probe's one and one for every ready task.
     expect(picks).toHaveLength(2);
     expect(second.json.credential?.line ?? null).toBe(first.json.credential?.line ?? null);
+  });
+});
+
+/**
+ * fixup2 of helpers-visible (money, never cut): a Continue goes on with the USD left of the
+ * session it continues, its CHF at the rate of now (`start-gate.ts`), and the scheduler reads the
+ * start through `startBudgetAt`. Before, the CHF alone was read back, and at CHF 0.80 a USD a CHF
+ * micro cannot reach came back one micro-USD more than was left (real-daemon-sessions.test.ts
+ * L4-money-207: 6236933 for 6236932 left).
+ */
+describe("fixup2 of helpers-visible: a start's USD that is its CHF's at the rate stands", () => {
+  it("a Continue's rest never grows in the CHF round trip; a USD of another rate gives way to the CHF", () => {
+    const rate = 0.8;
+    // 7 micro-USD is CHF 0.000006 at 0.8 (5.6 rounded), which reads back as 8 (7.5 rounded).
+    expect(startBudgetAt({ budgetUsdMicro: 7, budgetChfMicro: 6 }, rate)).toEqual({
+      usdMicro: 7,
+      chfMicro: 6,
+    });
+    expect(startBudgetAt({ budgetUsdMicro: 6_236_932, budgetChfMicro: 4_989_546 }, rate)).toEqual({
+      usdMicro: 6_236_932,
+      chfMicro: 4_989_546,
+    });
+    // Every USD left in a range, as the start check hands it on: never more after the read.
+    for (let left = 1; left <= 2_000; left++) {
+      const chfMicro = Math.round(left * rate);
+      expect(
+        startBudgetAt({ budgetUsdMicro: left, budgetChfMicro: chfMicro }, rate)?.usdMicro,
+      ).toBe(left);
+    }
+    // A start kept at another rate: its CHF is the budget, its USD built at the rate of now.
+    expect(startBudgetAt({ budgetUsdMicro: 5_000_000, budgetChfMicro: 4_000_000 }, 0.9)).toEqual({
+      usdMicro: 4_444_444,
+      chfMicro: 4_000_000,
+    });
+    // The CHF typed alone, and the USD alone, as before.
+    expect(startBudgetAt({ budgetChfMicro: 4_000_000 }, rate)).toEqual({
+      usdMicro: 5_000_000,
+      chfMicro: 4_000_000,
+    });
+    expect(startBudgetAt({ budgetUsdMicro: 7 }, rate)).toEqual({ usdMicro: 7, chfMicro: 6 });
   });
 });

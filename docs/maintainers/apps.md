@@ -4412,7 +4412,8 @@ names only push and sync.
   rate of the moment the session starts. The dialog no longer converts, so its `reference` prop
   (a Money pair that carried a rate) and the rate it kept from the first start check are gone, and
   the six callers no longer pass one. The fake daemon takes `budgetChfMicro` on both routes the
-  same way and keeps the CHF on the session it starts. Tests changed for this design:
+  same way and keeps the CHF on the session it starts; a USD sent beside it stands when it is that
+  CHF's at the rate, as the daemon's `startBudgetAt` (fixup2 of helpers-visible). Tests changed for this design:
   project.test.tsx "starts a session from the dialog ..." (body `budgetChfMicro: 4_000_000`),
   d1109-oversize.test.tsx "the only ready task is larger ..." (`budgetChfMicro: 2_000_000`) and
   start-tail-w8h.test.tsx (a typed CHF 5 at 1.25 is sent as CHF 5.00, and the fake's session
@@ -4778,4 +4779,71 @@ coder's helper…" and `real-daemon-helpers.test.ts` (both drawer cases through 
 
 The Start dialog and the plan card show one line per specialist that may use helpers
 (`helpers` on the start check, `planHelpers` on a plan card's view), when the daemon offers
-them; `helpers-sentence.test.tsx`.
+them and one of the specialist's tasks has room for a helper; `helpers-sentence.test.tsx`. The
+fake daemon's `helpersLineNow(specialist, tasks, workUsdMicro)` checks the room as the daemon
+does, within the session's work budget (the dialog's typed budget, the project's for a plan
+card, the session's own for its scripted helper), with a stand-in for the least first call
+(`FAKE_HELPER_FLOOR_USD_MICRO`).
+
+## Helpers the person sees, and the switch (helpers-visible, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+- **Session page.** The four helper events are lines like any other (`text` is the daemon's
+  sentence, `helperEventLine`); a helper's finished line carries its own CHF, the asker's end
+  line its own run's, so the lines add up to the header's spend with Details off and on. The
+  ended line of a helper has "What it returned".
+- **Task drawer.** `Helpers` (`TaskDrawer.tsx`) lists `detail.helpers` below "Skills:": who asked
+  and the ask, how it ended, what it spent, its checks, the used line and "What it returned". A
+  page a helper read says "(read by its helper)" in the pages the review read.
+- **Settings, Models.** `ModelSettingsSection.tsx` shows a Helpers column where the install
+  offers helpers: "Helpers: On", "Helpers: Off" (a switch for a measured specialist, running
+  `model.settings.set` with field `helpers`, one Changes row) or "Helpers: Off until measured"
+  (no switch).
+- **Fake daemon.** `fake-daemon.ts` and `fake-tasks.ts` build the same views from the daemon's
+  own leaves (`helpers/entry.ts`, `helpers/event-line.ts`, `helpersSwitchedOn`).
+
+Tests: `helpers-visible.test.tsx`, `settings-helpers.test.tsx` (the Settings walk, run on the
+Linux and Windows CI jobs), `tasks.test.tsx` "a page the run's helper read says so",
+`real-daemon-helpers-visible.test.ts` and `real-daemon-helpers.test.ts` (with a repository
+project). fixup2 of helpers-visible (item C): "a helper stopped by this month's cap" lowers the
+month's cap through the client's `budget.set` while the helper's first call is answered and
+moves the app's clock a minute on (`SteppedClock`, the caps are read once a minute); the
+helper's line and the drawer then say "this month's cap of CHF 0.01", the CHF `GET /me` shows.
+Item H: the Settings case also reads the switch's sentence, switches the coder on again and
+undoes it through the client ("Undone: the helpers switch of the coder specialist for Alice is
+back to off."), and sends the tester's switch, refused in words with Settings still reading
+"Helpers: Off until measured"; "a coder that asks a fifth helper" (`FORERUNNER_BENCH_HELPER_ASKS=5`)
+has four helpers run and the fifth refused with "... a run may have at most four helpers; it goes
+on without one." Both fail with 1ca8358c's two sources put back. Item E:
+`real-daemon-helpers.test.ts` "helpers on by default, a coder that keeps asking under a task
+budget" composes with no helpers choice (the default) and reads, for a coder task of USD 0.04
+whose coder asks up to nine times: the task's and the session's budgets never passed; each helper's
+cap (its `helper.started` line) at most a quarter of what its parent's run had left (the run's
+`budget_line` and `model_call_end` events on `rt.events`, the helpers' rows) and its spend within
+it; the parent with its helpers at or below its wrap-up line at each helper's end, so the reserve
+is whole; the person's no-room line once, after the last helper; the lines adding up to the
+header (`moneyAddsUp`). It fails with `HELPER_SHARE` at 0.5 ("helper 1: expected 16890 to be
+less than or equal to 8445") and without the share-below-one-call refusal (a third helper
+starts on a cap below one call). At USD 0.04 the wrap-up line never decides a helper's room (its
+share is smaller each time), so it passes with that guard removed; fixup3 of helpers-visible
+(item E) adds two cases there. "a coder that asks for a helper close to its wrap-up line" runs a
+`FORERUNNER_BENCH_LONG` coder (one part of its file per call) at task budgets of USD 0.29 and
+USD 0.30 and steers the stand-in to ask once, at the first call after which a quarter of what its
+run has left would reach past its line (`w.bench.helper` set from the run's `budget_line` and
+`model_call_end` events, read before each coder call): at USD 0.29 the helper starts with exactly
+what is left below the line as its cap (and its line says that cap in CHF), at USD 0.30 that is
+less than one helper call and the ask is refused with "your run is close to its wrap-up line";
+each time the parent with its helper reaches its wrap-up with the reserve whole and the lines add
+up. With `HelperRuns.room`'s `belowLine` replaced by infinity it fails ("USD 0.29: expected 13736
+to be 9006"; USD 0.30 alone: "expected 13089 to be 4419", the helper started on its share), and
+without the close-to-line refusal it fails on the reason the coder was told. "a coder task with a
+budget whose coder has a helper and finishes" (USD 0.04, one ask): the review runs inside the
+task's budget, and the task's figure is the coder's run, the helper's run and the critic's review
+together, at or below the budget, as the drawer's rows and the session's spend say; it fails when
+the review's calls are not booked to the task ("expected 25849 to be 34516"). Item D: "a page the researcher's helper read" serves a page on
+127.0.0.1, runs a researcher task naming it with `FORERUNNER_BENCH_HELPER` on its title, and
+reads `GET /tasks/:id` through the client: the work run's `webSources` hold the page twice, the
+helper's read with `byHelper: true` and the researcher's own without, no page text, and the
+drawer's Helpers section names the researcher's helper. It fails with the executor's `"helper"`
+mark dropped from the helper's `withWebSourceLog` and with `runWebSources`' `byHelper` dropped.
+`real-daemon-session-log-money.test.ts`'s rounding case runs on
+the default again (its usages re-sized; it asserts every coder call was offered `ask_helper`).

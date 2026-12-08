@@ -319,7 +319,7 @@ describe("loading task files", () => {
       ...task({ id: "coder-003" }),
       seeded_defect: { description: "something wrong", how_to_detect: "look closely" },
     });
-    expect(() => loadEvalSet(dir)).toThrow(/seeded_defect: needs files or final_text/);
+    expect(() => loadEvalSet(dir)).toThrow(/seeded_defect: needs files, final_text or tool_calls/);
     rmSync(join(dir, "003-no-defect-files.json"));
 
     write("003-schema.json", { ...task({ id: "coder-003" }), checks: [] });

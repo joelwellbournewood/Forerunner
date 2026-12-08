@@ -125,7 +125,15 @@ import {
   pullRequestClosedSentence,
 } from "@forerunner/runtime/daemon/pull-request-close-words";
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
-import { helpersPlanLine, specialistsInOrder } from "@forerunner/runtime/helpers/words";
+import { HELPER_SHARE } from "@forerunner/runtime/helpers/limits";
+import {
+  helpersMeasured,
+  helpersPlanLine,
+  helpersSettingWords,
+  helpersSwitch,
+  helpersSwitchedOn,
+  specialistsInOrder,
+} from "@forerunner/runtime/helpers/words";
 import {
   createRefusedSentence,
   firstPushFailedSentence,
@@ -262,6 +270,7 @@ import {
 } from "@forerunner/runtime/daemon/task-proposal-words";
 import { ACTION_WORDS } from "@forerunner/runtime/daemon/task-words";
 import { ImportResultView } from "@forerunner/runtime/data/types";
+import { helperEventLine } from "@forerunner/runtime/helpers/event-line";
 import {
   MERGE_MODE_WORDS,
   mergeModeEffect,
@@ -813,7 +822,7 @@ export interface FakeDaemonState {
     report?: string;
     fullReport?: string;
     files?: string[];
-    webSources?: { url: string; title: string | null; refused: string | null }[];
+    webSources?: { url: string; title: string | null; refused: string | null; byHelper?: true }[];
     stoppedBecause?: string;
     /** C5-left-1, CS-6: a run the policy moved to another credential (the daemon's words). */
     switchLine?: string;
@@ -822,6 +831,8 @@ export interface FakeDaemonState {
      * it a `helper` run (never the critic's review) with no report or files of its own.
      */
     parentRunId?: string;
+    /** helpers-visible (HL-11): a helper run's Run row artifacts (brief, result, measure). */
+    artifacts?: unknown[];
   })[];
   /**
    * What the critic's last review of a task ran and tried (ADR 0104), by task id; a done task
@@ -1028,7 +1039,17 @@ export interface FakeDaemonState {
    * each specialist's helper share (`EstimateModel.helperShare`); a test sets it. The Start
    * dialog and the plan card then say `helpersPlanLine` for each specialist of the plan.
    */
-  helpers: { offered: boolean; share: Record<string, number | null>; off?: string[] };
+  /**
+   * helpers-core (HL-8) and helpers-visible (HL-13): whether helpers are offered here, each
+   * specialist's helper share, and the person's switch per specialist (`set`: true on, false off;
+   * `off` is the older list of specialists switched off).
+   */
+  helpers: {
+    offered: boolean;
+    share: Record<string, number | null>;
+    off?: string[];
+    set?: Record<string, boolean>;
+  };
   credentialGrants: string[];
   /**
    * w8i-fake-drift (W8f-left-36): the person's quiet hours hold a start now, as the daemon's
@@ -1680,6 +1701,32 @@ function fakePrice(t: TaskView): number {
  */
 const FAKE_REVIEW_CALL_WORST_USD_MICRO = 18_000;
 
+/**
+ * fixup2 of helpers-visible (item G), as the daemon's `helperRoomAtStart`: a task as the helper
+ * sentence's room check reads it (its budget, 0 for none, and what it has spent).
+ */
+type FakeHelperRoomTask = { budgetUsdMicro: number; spentUsdMicro: number };
+
+/**
+ * The fake's stand-in for the least a helper's first call may cost (the daemon prices the least
+ * brief at the helper's model): a quarter of what a task's run has left must cover it.
+ */
+const FAKE_HELPER_FLOOR_USD_MICRO = 20_000;
+
+/**
+ * As the daemon's room rule: a quarter of what a task's run may spend (what is left of its own
+ * budget, none for no budget of its own, within the session's work budget when one is given)
+ * covers the least first call.
+ */
+function fakeHelperRoom(tasks: readonly FakeHelperRoomTask[], workUsdMicro?: number): boolean {
+  return tasks.some((t) => {
+    const own =
+      t.budgetUsdMicro > 0 ? Math.max(0, t.budgetUsdMicro - t.spentUsdMicro) : Number.MAX_VALUE;
+    const cap = workUsdMicro === undefined ? own : Math.min(own, Math.max(0, workUsdMicro));
+    return Math.floor(HELPER_SHARE * cap) >= FAKE_HELPER_FLOOR_USD_MICRO;
+  });
+}
+
 function fakeTotal(t: Pick<TaskView, "actual" | "spent">): number {
   return Math.max(t.actual.usdMicro, t.spent?.usdMicro ?? 0);
 }
@@ -1784,7 +1831,11 @@ function fakeStartCheck(
      * helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`: the sentence for a
      * specialist that may use helpers here, or null. Absent: none (helpers not offered).
      */
-    helpersLine?: (specialist: string) => string | null;
+    helpersLine?: (
+      specialist: string,
+      tasks: readonly FakeHelperRoomTask[],
+      workUsdMicro?: number,
+    ) => string | null;
   } = {},
 ): StartCheckView {
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -2051,7 +2102,17 @@ function fakeStartCheck(
         (r) => byId.get(r.taskId)?.specialist ?? "coder",
       ),
     ).flatMap((sp) => {
-      const line = opts.helpersLine?.(sp) ?? null;
+      // fixup2 of helpers-visible (item G), as the daemon: with the specialist's tasks, so it is
+      // said only when one of them has room for a helper.
+      const ofSpecialist = [...runnable, ...(oversized ? [oversized] : []), ...later].flatMap(
+        (r) => {
+          const t = byId.get(r.taskId);
+          return t && (t.specialist ?? "coder") === sp
+            ? [{ budgetUsdMicro: t.budget.usdMicro, spentUsdMicro: fakeTotal(t) }]
+            : [];
+        },
+      );
+      const line = opts.helpersLine?.(sp, ofSpecialist, work) ?? null;
       return line ? [line] : [];
     }),
     busy: opts.busy ?? false,
@@ -5259,10 +5320,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const parsed = StartSessionBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
     // w8j-start-truth (W8j-chf-queuedstart), as the daemon's `startBudgetAt`: the CHF typed is
-    // the budget; its USD is built at the day's rate (a CHF figure wins over a USD one).
-    if ((parsed.data.budgetChfMicro ?? 0) > 0)
-      parsed.data.budgetUsdMicro = budgetOfChf(parsed.data.budgetChfMicro as number).usdMicro;
-    else if ((parsed.data.budgetUsdMicro ?? 0) > 0)
+    // the budget; its USD is built at the day's rate (a CHF figure wins over a USD one, unless
+    // that USD is the CHF's at the rate already: fixup2 of helpers-visible).
+    if ((parsed.data.budgetChfMicro ?? 0) > 0) {
+      const usd = parsed.data.budgetUsdMicro ?? 0;
+      if (!(usd > 0 && chfAt(usd) === parsed.data.budgetChfMicro))
+        parsed.data.budgetUsdMicro = budgetOfChf(parsed.data.budgetChfMicro as number).usdMicro;
+    } else if ((parsed.data.budgetUsdMicro ?? 0) > 0)
       parsed.data.budgetChfMicro = chfAt(parsed.data.budgetUsdMicro as number);
     // w8f-own-devices (W8e-left-28), as the daemon: another person's or an unknown agent id is
     // 403 in the same words, before every other answer of this route.
@@ -5862,7 +5926,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           { change_card: r.changeCard as never, status: r.status as never },
           {
             has: (name) => name in FAKE_REGISTRY_TOOLS,
-            helpersLine: async (specialist) => helpersLineNow(specialist),
+            // fixup2 of helpers-visible (item G), as the daemon: in the project's session work
+            // budget (the fake's default session cap less the fifth kept for reviews).
+            helpersLine: async (specialist, tasks) =>
+              helpersLineNow(
+                specialist,
+                tasks.map((t) => ({
+                  budgetUsdMicro: t.budget_usd_micro,
+                  spentUsdMicro: t.actual_cost_usd_micro,
+                })),
+                Math.floor(fakeSessionCapUsd(state.chfPerUsd ?? 0.8) * 0.8),
+              ),
           },
         );
         if (planHelpers.length > 0) r.planHelpers = planHelpers;
@@ -7351,6 +7425,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     };
     const words = typed.title || typed.outcome || typed.acceptance_criteria.length ? typed : null;
     for (const sp of view.specialists) sp.runsOn = runsOnFor(sp.name, projectId, words);
+    // helpers-visible (HL-13), as the daemon: each specialist's helpers where they are offered.
+    if (state.helpers.offered)
+      for (const sp of view.specialists) {
+        const config = helpersConfigNow();
+        sp.helpers = {
+          words: helpersSettingWords(config, sp.name),
+          on: helpersSwitchedOn(config, sp.name),
+          switchable: helpersMeasured(sp.name),
+          source: helpersSwitch(config, sp.name) === null ? "default" : "agent",
+        };
+      }
     // l4-selftasks-carried (L4-other-1 D-5), as the daemon: the line of a specialist that writes
     // no file names a file the typed words ask for.
     const file = fileTheWordsWrite([typed.outcome, ...typed.acceptance_criteria]);
@@ -7952,10 +8037,28 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // skills-agents (SK-26, SK-32), as the daemon's `skillsOnFor`: the names of the skills on now
   // for a specialist in a project (usable, switched on, Use in covering both), sorted.
   /** helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`. */
-  function helpersLineNow(specialist: string): string | null {
+  function helpersLineNow(
+    specialist: string,
+    tasks?: readonly FakeHelperRoomTask[],
+    workUsdMicro?: number,
+  ): string | null {
     if (!state.helpers.offered || !(specialist in FAKE_REGISTRY_TOOLS)) return null;
-    if (state.helpers.off?.includes(specialist)) return null;
+    if (!helpersSwitchedOn(helpersConfigNow(), specialist)) return null;
+    // fixup2 of helpers-visible (item G), as the daemon: only where a task has room for a helper
+    // in the session's work budget.
+    if (tasks && tasks.length > 0 && !fakeHelperRoom(tasks, workUsdMicro)) return null;
     return helpersPlanLine(specialist, state.helpers.share[specialist] ?? null);
+  }
+
+  /**
+   * helpers-visible (HL-13): the agent's `model_config` as far as helpers go, from the fake's
+   * switches, so the daemon's own rule (`helpersSwitchedOn`) and words read it.
+   */
+  function helpersConfigNow(): { helpers: Record<string, { enabled: boolean }> } {
+    const helpers: Record<string, { enabled: boolean }> = {};
+    for (const n of state.helpers.off ?? []) helpers[n] = { enabled: false };
+    for (const [n, v] of Object.entries(state.helpers.set ?? {})) helpers[n] = { enabled: v };
+    return { helpers };
   }
 
   function skillsOnNow(projectId: string, specialist: string): string[] {
@@ -9508,6 +9611,47 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           // w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure, read at the rate.
           state.sessionBudgets[project.id] = Math.round(amountChf * 1_000_000);
           return { before: { sessionBudgetChf: 5 }, after: { sessionBudgetChf: amountChf } };
+        },
+      };
+    }
+    if (name === "model.settings.set" && params.field === "helpers") {
+      // helpers-visible (HL-13), as the daemon's command: a measured specialist's helpers on
+      // (true), off (false) or back to the default (null: on); one change log row.
+      const sp = typeof params.specialist === "string" ? params.specialist : "";
+      if (!state.modelSettings.specialists.some((x) => x.name === sp))
+        return refuse("no such agent mode or specialist", "not_found");
+      if (!helpersMeasured(sp))
+        return refuse(
+          `the ${sp} specialist's helpers are off until measured; there is no switch to set`,
+        );
+      if (params.value !== null && typeof params.value !== "boolean")
+        return refuse("helpers: on is true, off is false, the default null");
+      const value = params.value as boolean | null;
+      const current = helpersSwitch(helpersConfigNow(), sp);
+      const say = (v: boolean | null) => (v === null ? "the default (on)" : v ? "on" : "off");
+      const what = `the helpers switch of the ${sp} specialist for Alice`;
+      return {
+        name,
+        params,
+        risk: "low",
+        card: card(
+          {
+            command: name,
+            what,
+            oldValue: say(current),
+            newValue: say(value),
+            scope: "global",
+            sentence: `Set ${what} from ${say(current)} to ${say(value)}. Undo.`,
+          },
+          "low",
+        ),
+        apply: () => {
+          const set = { ...(state.helpers.set ?? {}) };
+          if (value === null) delete set[sp];
+          else set[sp] = value;
+          state.helpers.set = set;
+          state.helpers.off = (state.helpers.off ?? []).filter((n) => n !== sp);
+          return { before: { value: current }, after: { value } };
         },
       };
     }
@@ -12551,6 +12695,114 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     return session;
   }
 
+  /**
+   * helpers-visible (HL-11): the scripted researcher's helper, as the daemon logs one (its
+   * `helper.started`, `helper.finished` and `helper.used`), when helpers are offered to the
+   * researcher here (`state.helpers`); none otherwise. Its run row goes to `state.runs` as its
+   * end is logged (`atEnd`, as the daemon writes the row before the line), so the drawer's
+   * Helpers section says the same.
+   */
+  function scriptedHelper(
+    session: SessionView,
+    task: { taskId: string; title: string; specialist: string },
+  ): {
+    events: Array<[string, string, EventView["level"], number, Record<string, unknown>]>;
+    atEnd: () => void;
+  } {
+    const own = state.tasks.find((t) => t.id === task.taskId);
+    const room = own
+      ? [{ budgetUsdMicro: own.budget.usdMicro, spentUsdMicro: fakeTotal(own) }]
+      : [];
+    // As the daemon's run: its cap is also within the session's work budget (its cap less the
+    // fifth kept for reviews).
+    if (
+      helpersLineNow(task.specialist, room, Math.floor(session.budgetCap.usdMicro * 0.8)) === null
+    )
+      return { events: [], atEnd: () => undefined };
+    const helperRunId = `${session.id}-h1`;
+    const parentRunId = `${session.id}-run`;
+    const base = { ...task, helperRunId, parentRunId };
+    const started = {
+      ...base,
+      specialist: `${task.specialist}-helper`,
+      model: "claude-haiku-4-5",
+      goal: "Find which versioning schemes the three largest libraries use and why",
+      capUsdMicro: 300_000,
+    };
+    const finished = {
+      ...base,
+      specialist: `${task.specialist}-helper`,
+      costUsdMicro: 70_000,
+      ended: "finished",
+      capUsdMicro: 300_000,
+      durationMs: 120_000,
+      addedLines: 0,
+      answerLines: 6,
+    };
+    const used = {
+      ...base,
+      ordinal: 1,
+      of: 1,
+      addedLines: 0,
+      keptLines: 0,
+      share: null,
+      said: "partly used",
+      reason: "kept the two libraries that use calendar versions",
+    };
+    const returned =
+      "Library A: semantic versions, for its plugin authors.\nLibrary B: calendar versions.\nLibrary C: calendar versions.";
+    const line = (type: string, p: Record<string, unknown>) =>
+      helperEventLine(type, p, (u) => formatChf(money(u).chfMicro)) ?? type;
+    const atEnd = () => {
+      if (!state.runs.some((r) => r.id === helperRunId))
+        state.runs.push({
+          ...clone(RUNS[0] as (typeof RUNS)[number]),
+          id: helperRunId,
+          taskId: task.taskId,
+          taskTitle: task.title,
+          sessionId: session.id,
+          specialist: `${task.specialist}-helper`,
+          model: "claude-haiku-4-5",
+          cost: money(70_000),
+          durationMs: 120_000,
+          outcome: "completed",
+          verdict: null,
+          reviewId: null,
+          prUrl: null,
+          createdAt: new Date().toISOString(),
+          parentRunId,
+          artifacts: [
+            { helper_brief: { goal: started.goal, capUsdMicro: 300_000 } },
+            {
+              helper_result: {
+                text: returned,
+                ended: "finished",
+                addedLines: 0,
+                answerLines: 6,
+              },
+            },
+            {
+              helper_used: {
+                share: null,
+                addedLines: 0,
+                keptLines: 0,
+                said: used.said,
+                reason: used.reason,
+              },
+            },
+          ],
+        });
+    };
+    return {
+      events: [
+        ["helper.started", line("helper.started", started), "info", 0, started],
+        ["helper.finished", line("helper.finished", finished), "info", 70_000, finished],
+        ["helper.used", line("helper.used", used), "info", 0, used],
+      ],
+      atEnd,
+    };
+  }
+
   /** After POST /sessions: a short scripted run with a warning and an escalation. */
   function scheduleScriptedEvents(session: SessionView) {
     // The real runner's event types and payloads (session/runner.ts): a task begins
@@ -12561,6 +12813,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       title: "Decide the versioning scheme",
       specialist: "researcher",
     };
+    const helper = scriptedHelper(session, task);
     const script: Array<[string, string, EventView["level"], number, Record<string, unknown>]> = [
       ["session.started", "Session started", "info", 0, {}],
       ["task.started", 'Started "Decide the versioning scheme"', "info", 0, task],
@@ -12571,46 +12824,62 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         0,
         { ...task, text: "read docs/versioning.md" },
       ],
+      // helpers-visible (HL-11), as the daemon: with helpers offered to the researcher, it asks
+      // one; its start, its end with its own CHF and what the researcher kept of it are lines,
+      // each worded by the daemon's own `helperEventLine`.
+      ...helper.events,
       ["budget.warning", "Session spend at 80% of the cap", "warning", 2_000_000, {}],
       ["escalation", "Choice of versioning scheme needs your decision", "escalation", 0, {}],
       ["task.finished", 'Finished "Decide the versioning scheme"', "info", 2_500_000, task],
     ];
-    script.forEach(([type, text, level, cost, extra], i) => {
+    // helpers-visible: the lines go out in the script's order whatever order the timers run in
+    // (Node runs timers of different delays that are all overdue out of order once the event
+    // loop was busy): a timer first sends each earlier line not yet sent, as the daemon's log
+    // is written in order.
+    let sent = 0;
+    const send = (i: number) => {
+      const entry = script[i];
+      if (!entry) return;
+      const [type, text, level, cost, extra] = entry;
+      // Stop after this task (the real daemon's pause): the task in flight finishes, then
+      // the session ends.
+      if (session.status === "paused" && type === "task.finished") {
+        session.status = "stopped";
+        session.endedAt = new Date().toISOString();
+        session.currentTask = null;
+        session.stopReason = "stopped_after_task";
+        session.statusText = "Stopped after the task, as asked";
+        pushEvent(session, type, text, level, { step: session.steps, ...extra }, cost);
+        emit("session.changed", clone(session));
+        return;
+      }
+      if (session.status !== "running" && session.status !== "paused") return;
+      session.steps += 1;
+      session.spent = money(session.spent.usdMicro + cost);
+      if (type === "task.started") {
+        session.currentTask = {
+          id: "task_3",
+          title: "Decide the versioning scheme",
+          specialist: "researcher",
+        };
+      }
+      if (type === "helper.finished") helper.atEnd();
+      pushEvent(session, type, text, level, { step: session.steps, ...extra }, cost);
+      emit("session.changed", clone(session));
+      if (i === script.length - 1 && !state.holdSessions) {
+        session.status = "completed";
+        session.statusText = "Done";
+        session.stopReason = "completed";
+        session.endedAt = new Date().toISOString();
+        session.currentTask = null;
+        session.summary = "Decided the versioning scheme and wrote the ADR.";
+        emit("session.changed", clone(session));
+      }
+    };
+    script.forEach((_, i) => {
       later(
         () => {
-          // Stop after this task (the real daemon's pause): the task in flight finishes, then
-          // the session ends.
-          if (session.status === "paused" && type === "task.finished") {
-            session.status = "stopped";
-            session.endedAt = new Date().toISOString();
-            session.currentTask = null;
-            session.stopReason = "stopped_after_task";
-            session.statusText = "Stopped after the task, as asked";
-            pushEvent(session, type, text, level, { step: session.steps, ...extra }, cost);
-            emit("session.changed", clone(session));
-            return;
-          }
-          if (session.status !== "running" && session.status !== "paused") return;
-          session.steps += 1;
-          session.spent = money(session.spent.usdMicro + cost);
-          if (type === "task.started") {
-            session.currentTask = {
-              id: "task_3",
-              title: "Decide the versioning scheme",
-              specialist: "researcher",
-            };
-          }
-          pushEvent(session, type, text, level, { step: session.steps, ...extra }, cost);
-          emit("session.changed", clone(session));
-          if (i === script.length - 1 && !state.holdSessions) {
-            session.status = "completed";
-            session.statusText = "Done";
-            session.stopReason = "completed";
-            session.endedAt = new Date().toISOString();
-            session.currentTask = null;
-            session.summary = "Decided the versioning scheme and wrote the ADR.";
-            emit("session.changed", clone(session));
-          }
+          while (sent <= i) send(sent++);
         },
         eventDelayMs * (i + 1),
       );

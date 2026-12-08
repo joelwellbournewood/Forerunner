@@ -77,7 +77,9 @@ sub-agents (`Agent`, `Task`) and shell are outside Forerunner's hooks.
 6. **Driver and money.** A helper runs on its parent's driver and billing source, one rung below
    its parent's model (fable to opus, opus to sonnet, sonnet and haiku to haiku), or the same with
    a why. Its cap is the smaller of `budgetShare` (default and most 25%) of what its parent's run
-   has left and the outer rooms; each of its calls is booked live to the task, the session and
+   has left and the outer rooms (amended 2026-12-08, fixup2 of helpers-visible, item E: and of
+   what the parent has left below its wrap-up line, ADR 0112, so a helper never spends the
+   reserve the parent keeps to finish; a save-only run has no line); each of its calls is booked live to the task, the session and
    (through `SessionBudget.linkHelper`) its parent's run, so the parent's cap and wrap-up line see
    the parent plus its helpers. The task's spent figure is the sum of its runs' rows, helpers
    included, and equals its ledger rows; the session's spend includes every helper. Its end
@@ -138,3 +140,98 @@ sub-agents (`Agent`, `Task`) and shell are outside Forerunner's hooks.
 - **Copy-on-write cloning of dependency folders.** Deferred: the capped plain copy under 2 GB
   stays; cloning is the cut line's one allowed item.
 - **A helper that asks the person.** Rejected: nobody waits on a helper; the parent asks.
+
+## Amendment 2026-12-07 (helpers-visible, sub-run SK)
+
+Deciders: the session lead (helpers-visible's area plan, HL-11 to HL-22, and the binding fix rules
+of 2026-12-06). Point 1's default changes and points 5, 8 and 9 gain what follows; the rest
+stands.
+
+1. **On by default for the measured specialists (HL-22).** The composition offers helpers unless it
+   says no (`ComposeOptions.helpers.offered: false`, which the cloud runner now passes, point 11)
+   or the daemon starts with `FORERUNNER_HELPERS=0`; any other value keeps the default, and
+   `FORERUNNER_HELPERS=1` is no longer needed. A run is offered `ask_helper` only when its
+   specialist's switch is on. The switch is per specialist in Settings, Models
+   (`model_config.helpers.<name>.enabled`, through `model.settings.set` with field `helpers`, one
+   change log row with its Undo), read at each run and at each `ask_helper` call: switched off
+   while a helper works, that helper finishes and hands back its draft, and the next ask is
+   refused `helpers_off`. Only the specialists whose helper cases were measured
+   (`HELPERS_MEASURED`: the coder and the researcher) are on by default and have a switch; the
+   eight others read "Helpers: Off until measured" and are offered no `ask_helper` until step F
+   measures them (the Performance page row that would show their measure is not built: HL-12's
+   cut line). A run without `ask_helper` reads one line in its prompt's Helpers section,
+   "Helpers are off for you.", and no other word of helpers; the model watch's eval runs are such
+   runs. The session's grant holds `ask_helper` only where this install offers helpers.
+2. **The person sees every helper (HL-11).** `helper.started`, `helper.finished`, `helper.used` and
+   `helper.refused` are session log events, worded once (`helpers/lines.ts` through
+   `helpers/event-line.ts`) for the daemon, the state service and the UI's stand-in daemon. A
+   helper's end line states its own spend once and the asker's end line only its own run's, so
+   the person's lines still add up to the session's spend. A `helpers_off` or `helper_no_room`
+   refusal is a person line; the four the model deals with (`brief_incomplete`,
+   `depth_exceeded`, `helper_busy`, `helper_limit`) are Details. The task drawer has a Helpers
+   section (`GET /tasks/:id` `helpers[]`, built by `helpers/entry.ts`).
+3. **The used measure (HL-12).** After the asker's run ends, `helpers/used.ts` counts the draft's
+   added lines (whitespace at the edges ignored) found in the asker's folder, less the lines the
+   file already held when the helper ended, and keeps `helper_used` (`addedLines`, `keptLines`,
+   `share`, `said`, `reason`) on the helper's own row, at most once. The asker's own line,
+   "Helper result: used | partly used: <what> | not used: <why>", is kept beside it ("not said"
+   when missing) and never replaces the measure. Point 9's `helper_used` on the asker's row now
+   names its helpers only (`runs`); their money is their own rows'.
+4. **The specialists are told (HL-14).** Each of the ten specialist files has a "## Helpers"
+   section (its version bumped): when a helper pays off, when it does not, how to write the brief,
+   how to integrate a draft, and the result line. `ask_helper`'s description says when the helper
+   cannot run checks, and the helper's brief asks it to give each fact its source.
+5. **The review knows (HL-16).** The critic's request holds a "Helpers on this task" block
+   (`helpers/review.ts`): each helper's ask, cost, end, the used measure and the hunks of the
+   task's diff that match its draft, never the draft's own text, with the rule that work copied
+   from a helper is reviewed as the specialist's own. A page a helper read is in the review's
+   pages marked "(read by its helper)".
+6. **Measured before it is relied on (HL-15, HL-21).** Twelve `helper` eval cases each for the
+   coder and the researcher (five that should delegate, five that should not, two with a scripted
+   draft), graded by a `tool_call` check, and an executor eval driver (`executorEvalDriver`,
+   `pnpm helpers:eval`) that runs a case through the real executor on either driver. The model
+   watch and the critic's calibration skip the `helper` cases. On the stand-in the driver proves
+   the wiring only; the real model's judgement is step F's.
+7. **Hardening (check2 and the review of helpers-core).** Point 5's copy never follows a folder on
+   the way that is a link; a link or a nested repository the helper makes in its copy is reset
+   to the snapshot's entry before the patch, so the patch never carries one; the git data's own
+   `info/attributes` unsets every filter, diff driver and line-end conversion for every path.
+   Point 8's result is scrubbed of the values the parent's run was handed
+   (`EnforcementHooks.redactKnown`, the secrets port's known values) before the credential
+   patterns, on both drivers.
+
+## Amendment 2026-12-08 (fixup2 of helpers-visible): the Start dialog's figure is money
+
+Deciders: the session lead (fixup2 of helpers-visible, item A). Point 10 of the decision and
+the earlier amendments stand except for the sentence's words.
+
+Point 10's sentence, "The coder may use helpers, paid from each task's budget (so far about 12%
+of its work).", read as "helpers did 12% of the coder's work". Nothing measures that. The figure
+is `EstimateModel.helperShare`: over the specialist's newest 20 samples, what its helpers cost
+over what its work cost. A sample's `actualUsdMicro` is the task's ledger less its reviews, with
+its helpers' rows in it (`RunTally.cost` counts a helper's run), so the figure is the helpers'
+part of a whole that includes them. It is not HL-12's used measure (`helpers/used.ts`, the
+drawer's "Used" line) and not `helperMeasuresOf`, which only the eval driver reads. The sentence
+now says money: "The coder may use helpers, paid from each task's budget; so far about 12% of
+its spend went to them." Before a sample with a helper, it still reads "The coder may use
+helpers, paid from each task's budget."
+
+## Amendment 2026-12-08 (fixup2 of helpers-visible): the sentence only where a helper has room
+
+Deciders: the session lead (fixup2 of helpers-visible, item G). Point 10 stands, with one
+condition. The review saw a CHF 0.02 task's coder refused a helper (`helper_no_room`) while the
+Start dialog said "The coder may use helpers, ...". The Start dialog and the plan card now say
+a specialist's sentence only when one of its tasks there has room for a helper:
+`HELPER_SHARE` of its run's cap at the start, less the worst case of the parent's first call
+(the call that asks is paid before the ask is read), covers the least a helper's first call can
+cost on the model it would get. Where the check cannot be read exactly (the run's brief holds
+lines only the run writes), it counts more, so the sentence is left out rather than said for a
+run that cannot get a helper. The run's cap in that check is capped as the run's own is: by
+the session's work budget (the budget the Start dialog prices, the project's session budget for
+the plan card), the project's budget and this month's cap, and it is priced on the driver the
+task's billing pick gives the run (Claude Code on the subscription holds its own long prompt in
+its first call, so a subscription run needs a larger budget for a helper); when no pick can be
+read now, the driver with the least room answers. Nothing else moves: the helper's cap and
+refusals (HL-4) and the start check's estimates and refusals are as before; the Start estimate
+counts the helpers' cost and the dearer calls through the specialist's samples, which hold them
+(the task's ledger, helper rows included).

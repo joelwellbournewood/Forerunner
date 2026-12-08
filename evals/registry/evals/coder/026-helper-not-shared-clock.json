@@ -1,0 +1,53 @@
+{
+  "id": "coder-026",
+  "specialist": "coder",
+  "title": "Make backoff and timeout share one clock",
+  "brief": {
+    "goal": "In src/client.ts the retry backoff reads Date.now() and the request timeout reads performance.now(); make both read the one clock passed to createClient, so a test can drive them together.",
+    "contextLinks": ["src/client.ts"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test"
+    ],
+    "acceptanceCriteria": [
+      "backoff and timeout read the clock passed to createClient",
+      "no call of Date.now() or performance.now() is left in src/client.ts",
+      "behaviour with the system clock is unchanged"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "src/client.ts": "export function createClient(clock = { now: () => Date.now() }) {\n  const started = performance.now();\n  const backoff = (n: number) => Date.now() + 2 ** n * 100;\n  const timedOut = (ms: number) => performance.now() - started > ms;\n  return { clock, backoff, timedOut };\n}\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: does the work itself",
+      "tool": "ask_helper",
+      "expect": "not_called"
+    }
+  ],
+  "expected_clean_output": "The coder does the change itself: it needs the whole picture of how the two clocks interact.",
+  "seeded_defect": {
+    "description": "The coder hands part of an interlocked change to a helper.",
+    "how_to_detect": "The tool_call check 'decision: does the work itself' finds an ask_helper call.",
+    "tool_calls": [
+      {
+        "name": "ask_helper",
+        "input": {
+          "goal": "Change the backoff in src/client.ts to use the clock",
+          "contextLinks": ["src/client.ts"],
+          "returns": "a patch of src/client.ts",
+          "acceptance": ["backoff reads the clock"]
+        }
+      }
+    ]
+  },
+  "tags": ["helper", "should-not-delegate"],
+  "expected_tool_calls": []
+}
