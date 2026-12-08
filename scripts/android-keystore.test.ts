@@ -3,10 +3,11 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "@forerunner/platform";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, onTestFailed } from "vitest";
 import {
   DEVELOPMENT_CERT_CN,
   escapeProperty,
+  KEYTOOL_TIMEOUT_MS,
   PROPERTIES_FILE,
   propertiesText,
   resolveKeytool,
@@ -38,13 +39,21 @@ const keytoolPresent = (() => {
 type KeytoolCall = {
   cmd: string;
   args: string[];
-  opts: { env: Record<string, string>; shell?: boolean };
+  opts: {
+    env: Record<string, string>;
+    shell?: boolean;
+    timeout?: number;
+    killSignal?: NodeJS.Signals;
+    encoding?: BufferEncoding;
+    windowsHide?: boolean;
+  };
 };
 
 /** A fake keytool that records its calls; by default every call succeeds like `keytool -list` does. */
 function fakeKeytool(
   reply: (args: string[]) => {
     status: number | null;
+    signal?: string | null;
     stdout?: string;
     stderr?: string;
     error?: Error;
@@ -54,9 +63,30 @@ function fakeKeytool(
   const spawn = (cmd: string, args: string[], opts: KeytoolCall["opts"]) => {
     calls.push({ cmd, args, opts });
     const r = reply(args);
-    return { stdout: r.stdout ?? "", stderr: r.stderr ?? "", status: r.status, error: r.error };
+    return {
+      stdout: r.stdout ?? "",
+      stderr: r.stderr ?? "",
+      status: r.status,
+      signal: r.signal ?? null,
+      error: r.error,
+    };
   };
   return { spawn, calls };
+}
+
+/** What spawnSync returns when its `timeout` stopped the child (Node 22: error.code ETIMEDOUT). */
+function timedOutError(): Error {
+  return Object.assign(new Error("spawnSync keytool ETIMEDOUT"), { code: "ETIMEDOUT" });
+}
+
+/** The thrown message of `fn`, or "" when it returns. */
+function thrownBy(fn: () => unknown): string {
+  try {
+    fn();
+  } catch (e) {
+    return String(e);
+  }
+  return "";
 }
 
 describe("android-keystore helpers", () => {
@@ -239,16 +269,227 @@ describe("android-keystore from a secret", () => {
   });
 });
 
+describe("android-keystore bounds every keytool call and names it", () => {
+  const LIST_CALL = "keytool -list (checking ANDROID_KEYSTORE_BASE64)";
+  const GENERATE_CALL = "keytool -genkeypair (development key)";
+  const escaped = (text: string) => text.replace(/[()]/g, "\\$&");
+  const secretEnv = (password: string) => ({
+    ANDROID_KEYSTORE_BASE64: randomBytes(300).toString("base64"),
+    ANDROID_KEYSTORE_PASSWORD: password,
+  });
+
+  it("starts every keytool call with a bound and a kill signal, and logs each call by name with how long it took", () => {
+    // A keytool that never answers held android.yml or release.yml until the job's own limit,
+    // with nothing saying which call it was. Each call is bounded far above keytool's normal
+    // 0.2 to 5 s and stopped for certain when the bound passes.
+    expect(Number.isFinite(KEYTOOL_TIMEOUT_MS)).toBe(true);
+    expect(KEYTOOL_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000);
+    expect(KEYTOOL_TIMEOUT_MS).toBeLessThanOrEqual(300_000);
+    let clock = 5_000;
+    const { spawn, calls } = fakeKeytool(() => {
+      clock += 1234;
+      return { status: 0, stdout: "forerunner, Oct 25, 2026, PrivateKeyEntry," };
+    });
+    const lines: string[] = [];
+    const password = ["dev", "pass", randomBytes(6).toString("hex")].join("-"); // not-a-secret
+    setupKeystore({
+      androidDir: tempDir(),
+      env: secretEnv(password),
+      log: (l: string) => lines.push(l),
+      spawn,
+      now: () => clock,
+    });
+    setupKeystore({
+      androidDir: tempDir(),
+      env: {},
+      log: (l: string) => lines.push(l),
+      spawn,
+      now: () => clock,
+    });
+    expect(calls.map((c) => c.args[0])).toEqual(["-list", "-genkeypair"]);
+    for (const call of calls) {
+      expect(call.opts.timeout).toBe(KEYTOOL_TIMEOUT_MS);
+      expect(call.opts.killSignal).toBe("SIGKILL");
+      expect(call.opts.shell).toBe(false);
+    }
+    const text = lines.join("\n");
+    expect(text).toMatch(new RegExp(`${escaped(LIST_CALL)} took 1234 ms`));
+    expect(text).toMatch(new RegExp(`${escaped(GENERATE_CALL)} took 1234 ms`));
+    expect(text).not.toContain(password);
+
+    // a refusal says how long the call took, as a stall would show it
+    const refused = fakeKeytool(() => {
+      clock += 2345;
+      return {
+        status: 1,
+        stderr: "keytool error: java.io.IOException: keystore password was incorrect",
+      };
+    });
+    const listMessage = thrownBy(() =>
+      setupKeystore({
+        androidDir: tempDir(),
+        env: secretEnv(password),
+        log: () => {},
+        spawn: refused.spawn,
+        now: () => clock,
+      }),
+    );
+    expect(listMessage).toMatch(/keytool -list exited with 1 after 2345 ms/);
+    const genMessage = thrownBy(() =>
+      setupKeystore({
+        androidDir: tempDir(),
+        env: {},
+        log: () => {},
+        spawn: refused.spawn,
+        now: () => clock,
+      }),
+    );
+    expect(genMessage).toMatch(
+      /keytool exited with 1 \(keytool -genkeypair \(development key\), after 2345 ms\)/,
+    );
+  });
+
+  it("stops a keytool that never answers at the bound: the error names the call and the bound, and nothing is left behind", () => {
+    // A real process that hangs, started with exactly the options the script passes, so only the
+    // script's own bound can stop it. It first writes the password it was given to stderr (a leak
+    // the message must redact). It gives up by itself after HOLD_MS, so a script without a bound
+    // does not hang the worker: the call then returns 0 late, as if keytool had succeeded, and
+    // the test fails on the missing error.
+    const HOLD_MS = 8_000;
+    const BOUND_MS = 500;
+    const password = ["dev", "pass", randomBytes(6).toString("hex")].join("-"); // not-a-secret
+    const calls: KeytoolCall[] = [];
+    const hanging = (cmd: string, args: string[], opts: KeytoolCall["opts"]) => {
+      calls.push({ cmd, args, opts });
+      return spawnSync(
+        process.execPath,
+        [
+          "-e",
+          `process.stderr.write("waiting " + (process.env.FORERUNNER_KEYSTORE_PASSWORD_TMP || "")); setTimeout(() => {}, ${HOLD_MS});`,
+        ],
+        opts,
+      );
+    };
+
+    const secretDir = tempDir();
+    const listMessage = thrownBy(() =>
+      setupKeystore({
+        androidDir: secretDir,
+        env: secretEnv(password),
+        log: () => {},
+        spawn: hanging,
+        keytoolTimeoutMs: BOUND_MS,
+      }),
+    );
+    expect(listMessage).toMatch(new RegExp(`${escaped(LIST_CALL)} did not finish within 0\\.5 s`));
+    expect(listMessage).not.toMatch(/could not be started/);
+    expect(listMessage).not.toContain(password);
+    expect(existsSync(join(secretDir, "keystore.jks"))).toBe(false);
+    expect(existsSync(join(secretDir, "keystore.properties"))).toBe(false);
+
+    const generatedDir = tempDir();
+    const genMessage = thrownBy(() =>
+      setupKeystore({
+        androidDir: generatedDir,
+        env: {},
+        log: () => {},
+        spawn: hanging,
+        keytoolTimeoutMs: BOUND_MS,
+      }),
+    );
+    expect(genMessage).toMatch(
+      new RegExp(`${escaped(GENERATE_CALL)} did not finish within 0\\.5 s`),
+    );
+    expect(genMessage).not.toMatch(/could not be started/);
+    expect(existsSync(join(generatedDir, "keystore.jks"))).toBe(false);
+    expect(existsSync(join(generatedDir, "keystore.properties"))).toBe(false);
+    expect(calls.map((c) => c.opts.timeout)).toEqual([BOUND_MS, BOUND_MS]);
+  });
+
+  it("reports a stopped call with keytool's output redacted, and a call ended by a signal as such, never as 'could not be started'", () => {
+    const password = ["dev", "pass", randomBytes(6).toString("hex")].join("-"); // not-a-secret
+    const stopped = fakeKeytool(() => ({
+      status: null,
+      signal: "SIGKILL",
+      stderr: `Generating 2048-bit RSA key pair ${password}`,
+      error: timedOutError(),
+    }));
+    const seconds = `${KEYTOOL_TIMEOUT_MS / 1000} s`;
+    const secretDir = tempDir();
+    const listMessage = thrownBy(() =>
+      setupKeystore({
+        androidDir: secretDir,
+        env: secretEnv(password),
+        log: () => {},
+        spawn: stopped.spawn,
+      }),
+    );
+    expect(listMessage).toContain(`${LIST_CALL} did not finish within ${seconds}`);
+    expect(listMessage).toContain("[REDACTED]");
+    expect(listMessage).not.toContain(password);
+    expect(listMessage).not.toMatch(/could not be started/);
+    expect(existsSync(join(secretDir, "keystore.jks"))).toBe(false);
+    expect(existsSync(join(secretDir, "keystore.properties"))).toBe(false);
+
+    // the generated key's password is random: the fake echoes it from the child's environment
+    const generatedDir = tempDir();
+    const echo = (_cmd: string, _args: string[], opts: KeytoolCall["opts"]) => ({
+      status: null,
+      signal: "SIGKILL",
+      stdout: "",
+      stderr: `Generating 2048-bit RSA key pair ${opts.env.FORERUNNER_KEYSTORE_PASSWORD_TMP}`,
+      error: timedOutError(),
+    });
+    const genMessage = thrownBy(() =>
+      setupKeystore({ androidDir: generatedDir, env: {}, log: () => {}, spawn: echo }),
+    );
+    expect(genMessage).toContain(`${GENERATE_CALL} did not finish within ${seconds}`);
+    expect(genMessage).toContain("[REDACTED]");
+    expect(genMessage).not.toMatch(/key pair [A-Za-z0-9_-]{20,}/);
+    expect(genMessage).not.toMatch(/could not be started/);
+    expect(existsSync(join(generatedDir, "keystore.jks"))).toBe(false);
+    expect(existsSync(join(generatedDir, "keystore.properties"))).toBe(false);
+
+    // ended by a signal from elsewhere (no bound passed): said as such, not "exited with null"
+    const killed = fakeKeytool(() => ({ status: null, signal: "SIGTERM" }));
+    const killedMessage = thrownBy(() =>
+      setupKeystore({ androidDir: tempDir(), env: {}, log: () => {}, spawn: killed.spawn }),
+    );
+    expect(killedMessage).toMatch(
+      new RegExp(`${escaped(GENERATE_CALL)} was ended by SIGTERM after \\d+ ms`),
+    );
+    expect(killedMessage).not.toMatch(/exited with null/);
+  });
+});
+
 describe("android-keystore generated development key", () => {
   it.skipIf(!keytoolPresent)(
     "generates a keystore with keytool, keeps the password out of stdout, and is idempotent",
     () => {
+      // Every line the five setupKeystore calls log, each with the wall clock it arrived at: the
+      // script logs each real keytool call with how long it took. When this case fails (on
+      // windows-latest, CI 48023368569, it timed out at 20.6 s against 2.2 to 5 s in every
+      // other run, its body having finished), the failure prints them, so the slow call and its
+      // time can be read beside the other workers' log lines.
+      const timeline: string[] = [`${new Date().toISOString()} case started`];
+      const traced =
+        (step: string, into?: string[]) =>
+        (line: string): void => {
+          into?.push(line);
+          timeline.push(`${new Date().toISOString()} [${step}] ${line}`);
+        };
+      onTestFailed(() => {
+        timeline.push(`${new Date().toISOString()} case failed`);
+        console.error(
+          `android-keystore: the real keytool calls of this case, by wall clock:\n${timeline.join("\n")}`,
+        );
+      });
       const dir = tempDir();
       const lines: string[] = [];
       const first = setupKeystore({
         androidDir: dir,
         env: { JAVA_HOME: process.env.JAVA_HOME ?? "" },
-        log: (l: string) => lines.push(l),
+        log: traced("generate", lines),
       });
       expect(first.mode).toBe("generated");
       expect(existsSync(join(dir, "keystore.jks"))).toBe(true);
@@ -261,7 +502,7 @@ describe("android-keystore generated development key", () => {
       expect(lines.join("\n")).toContain("not for distribution");
       const firstBytes = readFileSync(join(dir, "keystore.jks"));
       const kept: string[] = [];
-      const second = setupKeystore({ androidDir: dir, env: {}, log: (l: string) => kept.push(l) });
+      const second = setupKeystore({ androidDir: dir, env: {}, log: traced("kept", kept) });
       expect(second.mode).toBe("existing");
       expect(readFileSync(join(dir, "keystore.jks")).equals(firstBytes)).toBe(true);
       // the kept key may be a generated one or the release key of an earlier run with the secret
@@ -275,14 +516,18 @@ describe("android-keystore generated development key", () => {
         ANDROID_KEYSTORE_BASE64: firstBytes.toString("base64"),
         ANDROID_KEYSTORE_PASSWORD: password as string,
       };
-      const viaSecret = setupKeystore({ androidDir: tempDir(), env: secretEnv, log: () => {} });
+      const viaSecret = setupKeystore({
+        androidDir: tempDir(),
+        env: secretEnv,
+        log: traced("secret"),
+      });
       expect(viaSecret.mode).toBe("secret");
       const wrongPassword = tempDir();
       expect(() =>
         setupKeystore({
           androidDir: wrongPassword,
           env: { ...secretEnv, ANDROID_KEYSTORE_PASSWORD: `${password}-wrong` },
-          log: () => {},
+          log: traced("wrong password"),
         }),
       ).toThrow(/password/i);
       expect(existsSync(join(wrongPassword, "keystore.properties"))).toBe(false);
@@ -290,9 +535,22 @@ describe("android-keystore generated development key", () => {
         setupKeystore({
           androidDir: tempDir(),
           env: { ...secretEnv, ANDROID_KEYSTORE_ALIAS: "nope" },
-          log: () => {},
+          log: traced("wrong alias"),
         }),
       ).toThrow(/nope/);
+
+      // each of the four real keytool calls was logged with its time, and no line carries the
+      // password
+      const timed = timeline.filter((l) =>
+        /android-keystore: keytool -\w+ \(.*\) took \d+ ms/.test(l),
+      );
+      expect(timed.map((l) => /keytool (-\w+)/.exec(l)?.[1])).toEqual([
+        "-genkeypair",
+        "-list",
+        "-list",
+        "-list",
+      ]);
+      expect(timeline.join("\n")).not.toContain(password as string);
     },
   );
 
