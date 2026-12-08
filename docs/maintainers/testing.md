@@ -4400,6 +4400,23 @@ the drawer's Helpers section, the project's files holding only the coder's write
 Settings' Helpers column. On the base of helpers-visible every helper check failed (helpers were
 off by default); after it, each passes.
 
+**The helper's check in its container (fixup3 of helpers-visible, item F).** A stand-in helper
+whose run holds `run_command` (only on a container lease, HL-5) checks the JavaScript draft it
+wrote, once, with `node --test <draft>` (timeout 120 s), and its answer says how that went
+(`testenv/test/bench-role-player.test.ts` "fixup3 of helpers-visible (item F)": the call, its
+place after the write, none without `run_command`, for a draft that is no script or for a refused
+write). On a bench whose sandbox is ready, the helpers journey reads it on the engine: the
+daemon's log line "container sandbox started" for the helper's own copy
+(`worktrees/helpers/<parent run>/<helper run>`, the drawer's `runId`) with network none; the
+engine's events between the session's start and end (`docker events --since --until`, so run
+the journey with the bench's `DOCKER_HOST`) with `node --test test/sum.test.js` as the one
+`exec_start` in that container (the review later runs the project's tests in its own container
+over the project's folder, which the result lists apart), and only the `none` network joined; the log's
+finished line ending ", checked in its own copy: 1 command ran without error." and the drawer's
+"Ran 1 command in its own copy without error" (API and page). Before it, the stand-in helper ran
+nothing, the drawer said "Ran no checks", and these checks fail; a command that ran on this
+computer instead of the container has no exec in the helper's container and fails them too.
+
 **The tool_call check (HL-15).** `evals/src/checks.ts` grades `{ kind: "tool_call", tool,
 expect: "called" | "not_called", input?: { <field>: <regex> } }` from the calls a driver records
 (`EvalRunResult.toolCalls`; every regex must match in one call). The expected-output driver reads

@@ -15,7 +15,14 @@
 //    commands (to run the drafted test): on a bench whose sandbox is not ready (no container
 //    engine, GET /sandbox) the helper's line ends "; it could not run checks here: no container
 //    sandbox." and the drawer says "Could not run checks here: no container sandbox"; on a bench
-//    with the sandbox ready, neither (the helper ran in a container).
+//    with the sandbox ready (fixup3 of helpers-visible, item F) the stand-in helper checks its
+//    draft with `node --test test/sum.test.js`, and the walk reads it on the engine itself: the
+//    daemon's log names the helper's container (its own copy under worktrees/helpers, network
+//    none), the engine's events show that command as the one exec in that container (the
+//    review later runs the project's tests in its own container), with only the "none" network
+//    joined; the log's line ends ", checked in its own copy: 1 command
+//    ran without error." and the drawer says "Ran 1 command in its own copy without error".
+//    Run it with the engine's DOCKER_HOST in the environment, as the bench's daemon has it.
 // 3. The task's drawer has a Helpers section with the helper's ask and its used line.
 // 4. The project's folder holds the coder's own writes only: the test file, no file the helper
 //    wrote itself.
@@ -25,6 +32,7 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 const R = require("../recorder.cjs");
 
 const NAME = process.argv[2] || "hv";
@@ -86,12 +94,14 @@ const SUM_JS = "export function sum(a, b) {\n  return a + b;\n}\n";
       await page.keyboard.press("Escape").catch(() => undefined);
     } else await step(page, "tasks before the session");
 
-    // 2. The session and its log.
+    // 2. The session and its log. The engine's events are read from here to its end.
+    const since = new Date(Date.now() - 2000).toISOString();
     const started = await R.startSession(NAME, project.id, "helpers journey");
     const sessionId = started.session?.id;
     result.sessionId = sessionId;
     const ended = await R.waitForSession(NAME, sessionId, 240_000);
     result.sessionStatus = ended.status;
+    const until = new Date(Date.now() + 2000).toISOString();
     await open(page, `/sessions/${enc(sessionId)}`);
     const log = (await step(page, "session log")) ?? "";
     check("the log says the coder asked a helper", /The coder asked a helper/.test(log));
@@ -156,6 +166,116 @@ const SUM_JS = "export function sum(a, b) {\n  return a + b;\n}\n";
         : !/could not run checks here/i.test(`${log}\n${drawer}`),
       JSON.stringify({ sandbox: result.sandboxState, drawerChecks }),
     );
+    if (!noEngine) {
+      // fixup3 of helpers-visible (item F): the helper's check ran, and the person reads it.
+      const RAN = "Ran 1 command in its own copy without error";
+      check(
+        `with the sandbox ready, the drawer says "${RAN}"`,
+        drawerChecks === RAN && drawer.includes(RAN),
+        JSON.stringify({ drawerChecks }),
+      );
+      const ranLine =
+        /The coder's helper finished in .+ for (CHF \d+\.\d\d|less than CHF 0\.01): a draft of \d+ lines?, checked in its own copy: 1 command ran without error\./;
+      check(
+        "with the sandbox ready, the log says the helper's check ran without error in its own copy",
+        ranLine.test(log),
+        (log.match(/The coder's helper finished[^\n]*/) ?? [""])[0],
+      );
+      // Where that command ran, on the engine: the helper's container over its own copy, with
+      // no network, and the command's exec in it.
+      const helperRun = (detail.helpers ?? [])[0]?.runId ?? "";
+      const started = fs
+        .readFileSync(b.logs.daemon, "utf8")
+        .split("\n")
+        .filter((l) => l.includes("container sandbox started"))
+        .map((l) => {
+          try {
+            return JSON.parse(l.slice(l.indexOf("{")));
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean);
+      const helperBox = started.find(
+        (s) =>
+          typeof s.worktree === "string" &&
+          s.worktree.split(path.sep).includes("helpers") &&
+          path.basename(s.worktree) === helperRun,
+      );
+      result.containers = started.map((s) => ({
+        name: s.name,
+        network: s.network,
+        worktree: s.worktree,
+      }));
+      check(
+        "the daemon started the helper's own container over its copy (worktrees/helpers/<run>), with network none",
+        !!helperRun &&
+          !!helperBox &&
+          helperBox.network === "none" &&
+          helperBox.worktree !== workspace &&
+          started.filter((s) => s.name === helperBox.name).length === 1,
+        JSON.stringify({ helperRun, helperBox: helperBox ?? null }),
+      );
+      let events = [];
+      try {
+        events = execFileSync(
+          "docker",
+          ["events", "--since", since, "--until", until, "--format", "{{json .}}"],
+          { encoding: "utf8", timeout: 60_000 },
+        )
+          .split("\n")
+          .filter((l) => l.trim())
+          .map((l) => JSON.parse(l));
+      } catch (e) {
+        result.notes.push(`docker events failed: ${e?.message ?? e}`);
+      }
+      const nameOf = (e) => e.Actor?.Attributes?.name ?? "";
+      const execs = events
+        .filter((e) => (e.Type ?? e.type) === "container" && /^exec_start: /.test(e.Action ?? ""))
+        .map((e) => ({ container: nameOf(e), command: e.Action.slice("exec_start: ".length) }));
+      // The helper's own check, in its container: the only exec there. (The review runs the
+      // project's tests later in its own container over the project's folder: not the helper's.)
+      const inHelper = execs.filter((x) => !!helperBox && x.container === helperBox.name);
+      const testRuns = execs
+        .filter((x) => /\bnode --test test\/sum\.test\.js$/.test(x.command))
+        .map((x) => ({
+          ...x,
+          over:
+            started.find((s) => s.name === x.container)?.worktree === workspace
+              ? "the project's folder"
+              : x.container === helperBox?.name
+                ? "the helper's copy"
+                : "another folder",
+        }));
+      const helperId = events.find(
+        (e) =>
+          (e.Type ?? e.type) === "container" &&
+          e.Action === "start" &&
+          nameOf(e) === helperBox?.name,
+      )?.Actor?.ID;
+      const joined = events
+        .filter(
+          (e) =>
+            (e.Type ?? e.type) === "network" &&
+            e.Action === "connect" &&
+            !!helperId &&
+            e.Actor?.Attributes?.container === helperId,
+        )
+        .map((e) => e.Actor?.Attributes?.name ?? "");
+      result.engine = { execs, helperId: helperId ?? null, joined };
+      check(
+        "the engine ran the helper's node --test test/sum.test.js in the helper's own container, its only command there",
+        !!helperBox &&
+          inHelper.length === 1 &&
+          /\bnode --test test\/sum\.test\.js$/.test(inHelper[0].command),
+        JSON.stringify({ helper: helperBox?.name ?? null, inHelper, testRuns }),
+      );
+      check(
+        "the helper's container joined the 'none' network only",
+        joined.length > 0 && joined.every((n) => n === "none"),
+        JSON.stringify(joined),
+      );
+    }
 
     // 4. The project's folder: the coder's own writes only.
     const files = [];

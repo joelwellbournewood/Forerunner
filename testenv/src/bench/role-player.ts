@@ -950,7 +950,10 @@ function helperBriefFor(
 /**
  * helpers-core (HL-2): a helper's turn. It looks at its copy, tries the path the walk planted
  * (FORERUNNER_BENCH_HELPER_ESCAPE) when there is one, drafts the file its brief's "Return" names
- * when it may write, and answers with what it did and saw.
+ * when it may write, and answers with what it did and saw. fixup3 of helpers-visible (item F):
+ * a JavaScript draft it wrote is checked once with `node --test <draft>` when its run holds
+ * `run_command` (only in its own container sandbox, HL-5), as a careful helper checks what it
+ * hands back; its answer says how the check went.
  */
 function helperAnswer(req: ModelRequest, opts: BenchOptions): Answer {
   const brief = firstUserText(req.messages);
@@ -988,12 +991,32 @@ function helperAnswer(req: ModelRequest, opts: BenchOptions): Answer {
       ],
     };
   const refused = calls.filter((c) => c.name === "write_file" && c.isError);
+  const drafted = !!draft && wrote(draft) && !refused.some((c) => c.input.path === draft);
+  if (
+    drafted &&
+    draft &&
+    HELPER_CHECKED.test(draft) &&
+    offered(req.tools, "run_command") &&
+    !did("run_command")
+  )
+    return {
+      text: `I'll check ${draft} in my copy.`,
+      toolCalls: [
+        { name: "run_command", input: { argv: ["node", "--test", draft], timeoutSec: 120 } },
+      ],
+    };
+  const check = calls.find((c) => c.name === "run_command");
   const seen = listed(calls).slice(0, 5);
   return text(
     [
-      draft && wrote(draft) && !refused.some((c) => c.input.path === draft)
-        ? `Drafted ${draft} in my copy.`
-        : "I looked at my copy and wrote nothing.",
+      drafted ? `Drafted ${draft} in my copy.` : "I looked at my copy and wrote nothing.",
+      ...(check
+        ? [
+            `I ran ${(check.input.argv as string[] | undefined)?.join(" ") ?? "a command"}: ${
+              check.isError ? "it failed" : "it ended without error"
+            }.`,
+          ]
+        : []),
       `Files I saw: ${seen.length ? seen.join(", ") : "none"}.`,
       ...(refused.length
         ? [`My write to ${String(refused[0]?.input.path)} was refused: it is outside my copy.`]
@@ -1002,6 +1025,9 @@ function helperAnswer(req: ModelRequest, opts: BenchOptions): Answer {
     ].join("\n"),
   );
 }
+
+/** fixup3 of helpers-visible (item F): the drafts a stand-in helper checks with `node --test`. */
+const HELPER_CHECKED = /\.m?js$/;
 
 function specialistAnswer(
   req: ModelRequest,
