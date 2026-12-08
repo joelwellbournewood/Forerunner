@@ -2307,9 +2307,10 @@ asks you anything.
   ended and what it spent ("The coder's helper finished in 2 min for CHF 0.04: a draft of 12
   lines."), then what the coder did with it ("The coder used the helper's draft (10 of 12 lines
   kept)."). "Kept" is counted in the coder's files after its run, not taken from what the coder
-  says. When there was no room in the budget for a helper, the log says so and nothing was
-  spent. What each helper spent is on its own line, so the lines still add up to the session's
-  spent figure.
+  says. On a computer without Docker a helper cannot run its checks: its line then ends "; it
+  could not run checks here: no container sandbox." and the drawer says the same. When there
+  was no room in the budget for a helper, the log says so and nothing was spent. What each
+  helper spent is on its own line, so the lines still add up to the session's spent figure.
 - **In the task drawer.** A Helpers section below Skills lists each helper: what it was asked,
   how it ended, what it spent, whether it checked its draft, what the specialist kept, and "What
   it returned". A web page a helper read is marked "(read by its helper)".
