@@ -77,7 +77,9 @@ sub-agents (`Agent`, `Task`) and shell are outside Forerunner's hooks.
 6. **Driver and money.** A helper runs on its parent's driver and billing source, one rung below
    its parent's model (fable to opus, opus to sonnet, sonnet and haiku to haiku), or the same with
    a why. Its cap is the smaller of `budgetShare` (default and most 25%) of what its parent's run
-   has left and the outer rooms; each of its calls is booked live to the task, the session and
+   has left and the outer rooms (amended 2026-12-08, fixup2 of helpers-visible, item E: and of
+   what the parent has left below its wrap-up line, ADR 0112, so a helper never spends the
+   reserve the parent keeps to finish; a save-only run has no line); each of its calls is booked live to the task, the session and
    (through `SessionBudget.linkHelper`) its parent's run, so the parent's cap and wrap-up line see
    the parent plus its helpers. The task's spent figure is the sum of its runs' rows, helpers
    included, and equals its ledger rows; the session's spend includes every helper. Its end

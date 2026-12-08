@@ -2275,7 +2275,8 @@ asks you anything.
   four in all.
 - **Money.** A helper is paid from its task's budget: it may spend at most a quarter of what the
   specialist's run has left when it starts, so no helper ever takes a task, a session or your
-  monthly cap past its limit. When there is no room for a helper, the specialist is told so and
+  monthly cap past its limit, and never the part the run keeps to finish ("keeping a reserve of
+  ... to finish" in the session log). When there is no room for a helper, the specialist is told so and
   does the work itself; nothing is spent. What a helper spent is in the task's figure, the
   session's spent figure and the session log's lines once, with Details on or off. When helpers
   are offered, the Start dialog and the plan card say it once per specialist: "The coder may use

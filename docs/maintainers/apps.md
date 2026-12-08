@@ -4812,4 +4812,15 @@ undoes it through the client ("Undone: the helpers switch of the coder specialis
 back to off."), and sends the tester's switch, refused in words with Settings still reading
 "Helpers: Off until measured"; "a coder that asks a fifth helper" (`FORERUNNER_BENCH_HELPER_ASKS=5`)
 has four helpers run and the fifth refused with "... a run may have at most four helpers; it goes
-on without one." Both fail with 1ca8358c's two sources put back.
+on without one." Both fail with 1ca8358c's two sources put back. Item E:
+`real-daemon-helpers.test.ts` "helpers on by default, a coder that keeps asking under a task
+budget" composes with no helpers choice (the default) and reads, for a coder task of USD 0.04
+whose coder asks up to nine times: the task's and the session's budgets never passed; each helper's
+cap (its `helper.started` line) at most a quarter of what its parent's run had left (the run's
+`budget_line` and `model_call_end` events on `rt.events`, the helpers' rows) and its spend within
+it; the parent with its helpers at or below its wrap-up line at each helper's end, so the reserve
+is whole; the person's no-room line once, after the last helper; the lines adding up to the
+header (`moneyAddsUp`). It fails with `HELPER_SHARE` at 0.5 ("helper 1: expected 16890 to be
+less than or equal to 8445") and without the share-below-one-call refusal (a third helper
+starts on a cap below one call). `real-daemon-session-log-money.test.ts`'s rounding case runs on
+the default again (its usages re-sized; it asserts every coder call was offered `ask_helper`).

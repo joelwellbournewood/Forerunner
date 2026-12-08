@@ -619,11 +619,26 @@ export class HelperRuns {
     const tier = helperTierOf(p.tier, brief.tier);
     const model = this.ports.modelFor(tier);
     const worst = this.firstCallWorst(brief, model);
-    const parentRoom = Math.max(0, p.runCapUsdMicro - b.spentByRunId(p.runId));
+    const spent = b.spentByRunId(p.runId);
+    const parentRoom = Math.max(0, p.runCapUsdMicro - spent);
     const share = Math.min(HELPER_SHARE, brief.budgetShare ?? HELPER_SHARE);
-    const capUsdMicro = Math.min(Math.floor(share * parentRoom), b.workRemainingUsdMicro());
+    // fixup2 of helpers-visible (item E): a helper's spend counts as its parent's, so it never
+    // takes the parent past its wrap-up line (ADR 0112): the reserve the run's start line names
+    // ("keeping a reserve of CHF 0.05 to finish") is whole when the parent hears its wrap-up.
+    // Before, a helper asked just below the line could spend a quarter of the reserve. A run
+    // with no line (save only, or none fixed yet) keeps its share alone.
+    const line = b.wrapUpLineOf(p.runId);
+    const belowLine =
+      line && !line.saveOnly ? Math.max(0, line.lineUsdMicro - spent) : Number.POSITIVE_INFINITY;
+    const capUsdMicro = Math.min(
+      Math.floor(share * parentRoom),
+      belowLine,
+      b.workRemainingUsdMicro(),
+    );
     if (b.workRemainingUsdMicro() < worst)
       return "the session's budget has no room for a helper's call";
+    if (belowLine < worst && Math.floor(share * parentRoom) >= worst)
+      return "your run is close to its wrap-up line: a helper would leave it less than the reserve it keeps to finish";
     if (capUsdMicro < worst)
       return "your run's budget has no room for a helper: its share is below one call";
     const outer = await this.ports.outerRoom?.(worst).catch(() => undefined);

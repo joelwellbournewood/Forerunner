@@ -15018,7 +15018,11 @@ cheaper model, inside the task's budget; it never changes the project, pushes, m
 on GitHub or asks the person. Everything lives in `packages/runtime/src/helpers/`:
 
 - `limits.ts`: the numbers in one place. `HELPER_SHARE` 0.25 (a helper's cap is at most a
-  quarter of what its parent's run has left), `HELPERS_PER_RUN` 4, `HELPER_TIMEOUT_MS` 15
+  quarter of what its parent's run has left, and never more than what the parent has left below
+  its wrap-up line: `HelperRuns.room`, fixup2 of helpers-visible item E, so a helper never takes
+  its parent into the reserve its start line names; a run with no line, save only, keeps its
+  share alone; below one call there `ask_helper` is refused `helper_no_room`, "your run is close
+  to its wrap-up line"), `HELPERS_PER_RUN` 4, `HELPER_TIMEOUT_MS` 15
   minutes (less when the parent has less than that plus `HELPER_MARGIN_MS` 5 minutes left),
   `HELPER_DEPENDENCY_CAP_BYTES` 2 GB, `HELPER_RESULT_MAX_CHARS` 20,000, and the `helpers` and
   `helpers-git` folders under the worktrees root.
@@ -15082,7 +15086,8 @@ plan card's (`plan-tasks.ts` `planHelperLines`) sentence. Both hand it the speci
 (the start check's ready rows; the plan's tasks with the tier and budget the apply gives them,
 `PlanHelperTask`), and it says the sentence only when one of them has room for a helper (fixup2
 of helpers-visible, item G): `TaskExecutor.helperRoomAtStart(task, agentId, reviewRoom)` reads,
-for each driver it has, `HELPER_SHARE` of the run's cap at its start (`workRunCapOf`, with the
+for each driver it has, `HELPER_SHARE` of the run's cap at its start, never above what the
+parent's first call leaves below the run's wrap-up line (`wrapUpLineOf`, item E) (`workRunCapOf`, with the
 review room the runner keeps, then the session's work budget `at.sessionWorkUsdMicro`: the
 start check's `workBudgetUsdMicro`, the project's for a plan card; then `outerRemainder` for the
 project's budget and this month's cap, as `execute` caps the run) less the worst case of the

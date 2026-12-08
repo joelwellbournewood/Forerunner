@@ -317,6 +317,39 @@ describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, H
     nothingStarted(w, "helper_no_room");
   });
 
+  it("a helper never takes its parent past the wrap-up line: its cap is what is left below the line when that is less than its share, and below one call there it is refused (fixup2 of helpers-visible, item E)", async () => {
+    // The parent's first call fixes its line (ADR 0112): a cap of 100,000 with a first call of
+    // 10,000 keeps a reserve of 20,000, so the line is at 80,000.
+    const near = world({ runCapUsdMicro: 100_000 });
+    near.budget.precheck("run-1", 100_000, 10_000, "work");
+    expect(near.budget.wrapUpLineOf("run-1")?.lineUsdMicro).toBe(80_000);
+    // 76,000 spent: a quarter of the 24,000 left is 6,000, but only 4,000 is below the line.
+    near.budget.record("run-1", 76_000);
+    const ok = await near.runs.ask(BRIEF, signal());
+    expect(ok.isError).toBeFalsy();
+    expect(near.drives[0]?.token.claims.budgetUsdMicro).toBe(4_000);
+    expect(near.steps.find((s) => s.kind === "helper_started")).toMatchObject({
+      capUsdMicro: 4_000,
+    });
+    // Whatever the helper spends, the parent with it stays at or below its line: the reserve the
+    // run's start line names is whole when the parent hears its wrap-up.
+    expect(near.budget.spentByRunId("run-1")).toBeLessThanOrEqual(80_000);
+    // One micro-dollar more spent: 3,999 below the line, less than one first call (4,000).
+    const over = world({ runCapUsdMicro: 100_000 });
+    over.budget.precheck("run-1", 100_000, 10_000, "work");
+    over.budget.record("run-1", 76_001);
+    expect(await over.runs.ask(BRIEF, signal())).toEqual({
+      content:
+        "helper_no_room: your run is close to its wrap-up line: a helper would leave it less than the reserve it keeps to finish",
+      isError: true,
+    });
+    nothingStarted(over, "helper_no_room");
+    // A run with no line (a save-only budget, or none fixed yet) keeps its share alone.
+    const share = world({ runCapUsdMicro: 100_000, spentByParent: 76_000 });
+    expect((await share.runs.ask(BRIEF, signal())).isError).toBeFalsy();
+    expect(share.drives[0]?.token.claims.budgetUsdMicro).toBe(6_000);
+  });
+
   it("helpers switched off for the specialist refuse, and a run with no folder has nothing to copy", async () => {
     const off = world({ on: false });
     expect((await off.runs.ask(BRIEF, signal())).content).toBe(

@@ -45,6 +45,7 @@ import {
   searchOfferAtStart,
   WRAP_UP_CALLS,
   WRAP_UP_SHARE,
+  wrapUpLineOf,
 } from "../enforcement/budget.ts";
 import type { RunBilling } from "../enforcement/hooks.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
@@ -2671,7 +2672,8 @@ export class LoopTaskExecutor implements TaskExecutor {
    * its first call can be sure of, is `HELPER_SHARE` of the run's cap at its start
    * (`workRunCapOf`: its task's budget, what is left of it, less the room its review keeps,
    * `reviewRoomUsdMicro` as the runner prices it; or its specialist's limit) less that first
-   * call's worst case, and 0 when that worst case is above the cap. Both are counted from the least they can be (the
+   * call's worst case, and 0 when that worst case is above the cap; never more than what that
+   * first call leaves below the run's wrap-up line (item E), as `ask_helper` caps it. Both are counted from the least they can be (the
    * specialist's prompt with its Helpers section, its tools with `ask_helper`, and the task's own
    * words; the brief the run gets holds more). The run's cap is also what the session's work
    * budget allows (`at.sessionWorkUsdMicro`, the start check's or the project's) and what the
@@ -2778,11 +2780,19 @@ export class LoopTaskExecutor implements TaskExecutor {
         nowIso: new Date(this.deps.clock.now()).toISOString(),
         firstCallUsdMicro: price,
       });
-    const roomOf = (parent: { worst: number; input: number }, floorUsdMicro: number) => ({
-      capUsdMicro:
-        parent.worst > runCap ? 0 : Math.floor(HELPER_SHARE * Math.max(0, runCap - parent.worst)),
-      floorUsdMicro,
-    });
+    const roomOf = (parent: { worst: number; input: number }, floorUsdMicro: number) => {
+      if (parent.worst > runCap) return { capUsdMicro: 0, floorUsdMicro };
+      // fixup2 of helpers-visible (item E): as `ask_helper` caps it, never past the parent's
+      // wrap-up line, which its first call fixes (a save-only run has none).
+      const line = wrapUpLineOf(runCap, parent.worst);
+      const share = Math.floor(HELPER_SHARE * Math.max(0, runCap - parent.worst));
+      return {
+        capUsdMicro: line.saveOnly
+          ? share
+          : Math.min(share, Math.max(0, line.lineUsdMicro - parent.worst)),
+        floorUsdMicro,
+      };
+    };
     // The API key's loop: the loop's own count of system, words and tool definitions.
     const loopModel = modelIdFor(tier, this.deps.provider.name, ladder);
     const loopPricing = this.loopPricing(loopModel, { kind: "off" } as FastModeDecision);

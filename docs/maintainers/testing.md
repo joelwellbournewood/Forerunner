@@ -4370,8 +4370,10 @@ makes it try a write outside its copy first (refused by the tool), and
 `FORERUNNER_BENCH_HELPER_ASKS=<n>` (1 to 99, default 1; fixup2 of helpers-visible, items E and
 H) makes the matching specialist ask `n` times in one run, one helper after the other, and stop
 at the first refused ask: `real-daemon-helpers-visible.test.ts` asks five times for the refused
-fifth ask's line ("... a run may have at most four helpers; it goes on without one."). The
-real-daemon cases (`apps/ui/test/real-daemon-helpers.test.ts`) compose with
+fifth ask's line ("... a run may have at most four helpers; it goes on without one."), and
+`real-daemon-helpers.test.ts` asks up to nine times under a task budget of USD 0.04, until the room for
+one is gone (item E: the money invariants, with no usage inflated, so each call costs at most
+its worst case as with a real model). The real-daemon cases (`apps/ui/test/real-daemon-helpers.test.ts`) compose with
 `helpers: { offered: true }`, or with no choice where they test the default, and use the same
 stand-in through `benchOptions`.
 

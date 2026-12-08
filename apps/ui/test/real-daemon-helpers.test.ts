@@ -23,6 +23,7 @@ import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
+import { formatChf } from "../src/lib/money.ts";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { shownCost } from "../src/pages/SessionPage.tsx";
 import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
@@ -374,6 +375,144 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
         .filter(kept)
         .some((p) => p.startsWith(".git/")),
     ).toBe(true);
+  }, 120_000);
+
+  /**
+   * fixup2 of helpers-visible (item E): money with helpers on by default (no composition choice,
+   * HL-22). A coder task with a budget of USD 0.04 asks for a helper again and again
+   * (`FORERUNNER_BENCH_HELPER_ASKS`) until the room for one is gone. Every figure is the app's:
+   * the run's line from its own `budget_line` event, the parent's calls from its
+   * `model_call_end` events, each helper's cap from its `helper.started` line, each helper's
+   * spend from its Run row. No usage is inflated: each call bills what it was sent, so it costs at
+   * most its worst case, as with a real model.
+   */
+  it("helpers on by default, a coder that keeps asking under a task budget: the task's and the session's budgets are never passed, the wrap-up reserve is kept, each helper's cap is at most a quarter of what is left, the no-room line comes once room runs out, and the lines add up", async () => {
+    const w = await composeWithRolePlayer({
+      FORERUNNER_BENCH_HELPER: TITLE,
+      FORERUNNER_BENCH_HELPER_ASKS: "9",
+    });
+    rt = w.rt;
+    homes.push(dirname(w.rt.dirs.data));
+    const { client } = w;
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const project = await client.createProject({ name: "Sums", goal: "A sum module with tests" });
+    const workspace = projectWorkspaceDir(w.rt.data.assets.projectsRoot, project.id);
+    mkdirSync(join(workspace, "src"), { recursive: true });
+    writeFileSync(join(workspace, "src", "sum.js"), SUM_JS);
+    // The coder's run as the app saw it, in order: its line, its calls' cost, its asks.
+    type Seen =
+      | { kind: "line"; capUsdMicro: number; lineUsdMicro: number; reserveUsdMicro: number }
+      | { kind: "call"; costUsdMicro: number }
+      | { kind: "ask" };
+    const seen: Seen[] = [];
+    w.rt.events.on("run", (e: { taskId: string; ev: Record<string, unknown> }) => {
+      if (e.ev.type === "budget_line" && !seen.some((s) => s.kind === "line"))
+        seen.push({
+          kind: "line",
+          capUsdMicro: e.ev.capUsdMicro as number,
+          lineUsdMicro: e.ev.lineUsdMicro as number,
+          reserveUsdMicro: e.ev.reserveUsdMicro as number,
+        });
+      if (e.ev.type === "model_call_end")
+        seen.push({ kind: "call", costUsdMicro: e.ev.costUsdMicro as number });
+      if (e.ev.type === "tool_call" && e.ev.name === "ask_helper") seen.push({ kind: "ask" });
+    });
+    const budget = 40_000;
+    const created = await client.createTask(project.id, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+      budgetUsdMicro: budget,
+    });
+    const sessionId = await runToEnd(client, agentId, project.id);
+    // The money lines add up to the header's spent figure, Details off and on (moneyAddsUp).
+    const { task, runs, events, session } = await moneyAddsUp(
+      { rt: w.rt, client, projectId: project.id },
+      sessionId,
+      created.id,
+    );
+    // Helpers were offered by default: every call of the coder had ask_helper.
+    const coderCalls = w.specialistCalls.filter(isCoderCall);
+    expect(coderCalls.length).toBeGreaterThan(0);
+    for (const c of coderCalls) expect((c.tools ?? []).map((t) => t.name)).toContain("ask_helper");
+
+    // The task's budget and the session's are never passed.
+    expect(task.budget?.usdMicro).toBe(budget);
+    expect(task.actual.usdMicro).toBeLessThanOrEqual(budget);
+    expect(session.spent.usdMicro).toBeLessThanOrEqual(session.budgetCap.usdMicro);
+
+    const line = seen.find((s) => s.kind === "line");
+    if (line?.kind !== "line") throw new Error("the coder's run said no budget line");
+    const parent = runs.find((r) => r.specialist === "coder" && !r.parent_run_id);
+    if (!parent) throw new Error("no coder run");
+    const helpers = runs
+      .filter((r) => r.parent_run_id === parent.id)
+      .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+    const started = events.filter((e) => e.type === "helper.started");
+    const finished = events.filter((e) => e.type === HELPER_FINISHED_EVENT);
+    const refused = events.filter((e) => e.type === "helper.refused");
+    // At least one helper ran before the room ran out.
+    expect(helpers.length).toBeGreaterThanOrEqual(1);
+    expect(started.map((e) => (e.payload as { helperRunId: string }).helperRunId)).toEqual(
+      helpers.map((h) => h.id),
+    );
+    // The last ask found no room: the person's line says so once, after the last helper ended,
+    // and nothing started or was spent for it.
+    expect(refused.map((e) => [e.audience, e.text, e.cost.usdMicro])).toEqual([
+      [
+        "person",
+        "The coder asked for a helper, but its budget has no room for one; it goes on without one.",
+        0,
+      ],
+    ]);
+    expect((refused[0]?.payload as { code?: string } | undefined)?.code).toBe("helper_no_room");
+    const order = events.map((e) => e.type);
+    expect(order.lastIndexOf(HELPER_FINISHED_EVENT)).toBeLessThan(order.indexOf("helper.refused"));
+    expect(order.lastIndexOf("helper.started")).toBeLessThan(order.indexOf("helper.refused"));
+    // The parent's spend, its helpers' included, when each ask was made.
+    const asks: number[] = [];
+    let own = 0;
+    for (const s of seen) {
+      if (s.kind === "call") own += s.costUsdMicro;
+      if (s.kind === "ask") {
+        const before = helpers.slice(0, asks.length).reduce((n, h) => n + h.cost_usd_micro, 0);
+        asks.push(own + before);
+      }
+    }
+    expect(asks.length).toBe(helpers.length + 1);
+    for (const [k, h] of helpers.entries()) {
+      const spentAtAsk = asks[k] ?? Number.NaN;
+      const cap = (started[k]?.payload as { capUsdMicro?: number } | undefined)?.capUsdMicro ?? 0;
+      // Each helper's cap is at most a quarter of what its parent's run had left.
+      expect(cap, `helper ${k + 1}`).toBeLessThanOrEqual(
+        Math.floor(0.25 * (line.capUsdMicro - spentAtAsk)),
+      );
+      expect(cap, `helper ${k + 1}`).toBeGreaterThan(0);
+      // It spent within its cap, and the parent with it stayed below its wrap-up line: the
+      // reserve the run's start line names was whole when the parent heard its wrap-up.
+      expect(h.cost_usd_micro, `helper ${k + 1}`).toBeLessThanOrEqual(cap);
+      expect(spentAtAsk + h.cost_usd_micro, `helper ${k + 1}`).toBeLessThanOrEqual(
+        line.lineUsdMicro,
+      );
+      expect(finished[k]?.cost.usdMicro).toBe(h.cost_usd_micro);
+    }
+    // The run with its helpers within its cap, and the reserve still there after the helpers.
+    const parentAndHelpers =
+      parent.cost_usd_micro + helpers.reduce((n, h) => n + h.cost_usd_micro, 0);
+    expect(parentAndHelpers).toBeLessThanOrEqual(line.capUsdMicro);
+    const afterHelpers = asks.at(-1) ?? Number.NaN;
+    expect(line.capUsdMicro - afterHelpers).toBeGreaterThanOrEqual(line.reserveUsdMicro);
+    // Each helper's line names its cap as the person reads money.
+    const rate = session.spent.chfMicro / session.spent.usdMicro;
+    for (const [k, e] of started.entries()) {
+      const cap = (e.payload as { capUsdMicro: number }).capUsdMicro;
+      const shown = formatChf(Math.round(cap * rate));
+      const words = shown === "CHF 0.00" ? "less than CHF 0.01" : shown;
+      expect(e.text, `helper ${k + 1}`).toContain(
+        `; it may spend up to ${words} of this task's budget.`,
+      );
+    }
   }, 120_000);
 
   it("helpers not offered (the daemon composed with helpers off): no line in the Start dialog or on the plan card, no helper runs", async () => {
