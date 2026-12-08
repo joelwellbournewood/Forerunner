@@ -14,3 +14,13 @@ Should-fix:
 8. model.settings.set's refusal reason for an unmeasured specialist starts lower-case and reaches the client as is (design section 5).
 9. Tooling: scripts/bench/stop.mjs --clean removes /tmp/frbench/<name> whole, including a running private dockerd's data-root if it sits there. Put engines outside the bench folder or make --clean refuse.
 10. Tooling: a dockerd started with run_in_background is stopped at the background time limit; long validations need the longest limit.
+
+From check2 (8 Dec 04:54 UTC, /tmp/frbench/runW8-SK-check2-helpers-visible.json; non-blocking):
+11. Test gap: helper share over every specialist instead of the asked one (A3) is caught only by the unit case helperShare('writer') === null; add a second specialist's samples to the real-daemon A case.
+12. Test gap (security): the helper hunk fence in packages/runtime/src/helpers/review.ts shortened to three backticks is caught only by the helpers-review unit; add an injection case whose helper hunk holds a run of backticks.
+13. Cold start: the Start estimate and the plan-card figures are the same with helpers on and off until learned samples exist (no budget 70000; plan card coder 162000, tester 168000, researcher 363333). Decide whether a first-run estimate should allow for the default-on helpers (money sentence: it may under-estimate the first tasks), and add a plan-card estimate case.
+14. two-installs-feed-tail and budget-pause still run with FORERUNNER_HELPERS=0 ("about kept work"); see 6.
+15. The tester's refusal reason in Details starts lower-case and names no next step (see 8).
+16. Words: "stopped at its cap of CHF 0.01 … for less than CHF 0.01" reads oddly when both figures round to the same CHF.
+17. Money, pre-existing: CHF rounding 1 micro apart: task.actual chfMicro 31769 vs session spent 31768. The task's figure and the session's must agree (owner rule 2026-11-16); find which side rounds.
+18. Tooling: tests run from packages/runtime pick up the root config with no tests; use root `vitest run --project unit` (note in docs/maintainers/testing.md).

@@ -1851,3 +1851,9 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Its new_problems went to /tmp/frbench/helpers-visible-leftovers.md (4 must-fix for step 5: DynamicCaps cache, credential-wait CHF round trip, injection judge ignores web_fetch, bench usage hides money).
 - check2 running (agent a39e1782d638412b8, worktree /tmp/frbench/check2-helpers-visible, dockerd /tmp/frbench/check2hv-docker).
 - Next: check-in 204 about 05:40 UTC.
+
+## 08 Dec 05:37 UTC: check-in 204
+- check2 returned at 04:54 (saved /tmp/frbench/runW8-SK-check2-helpers-visible.json): fix-needed, 3 blocking, all test gaps on never-cut items: E (the wrap-up-line part of the helper cap has no boundary case that can fail; the critic-inside-budget part never exercised), F (on the bench the helper's container runs no command; drawer says "Ran no checks"), G (the plan card's own room check has no daemon-side test; skipping it promises helpers at CHF 0.02). A, B, C, D, H, calibration: covered, each weakening caught. Money invariants held on the bench (39711 = 22317 + 3761 + 13633; 14% share matches 14.42%).
+- fixup3 (agent a73c110e90f2fd331, worktree wf_4c8ebb0f-e81-3) committed 7f8d0224 (G through the daemon's route), 5ac1ed3b (E near the wrap-up line; review inside the task budget), 2211d970 (F: the bench helper checks its draft in its own container; the walk reads that exec on the engine); validation running. check3 follows automatically.
+- check2's 8 non-blocking items added to /tmp/frbench/helpers-visible-leftovers.md (11-18). backup-195 pushed 483380a4. No owner reply.
+- Next: check-in 205 about 06:30 UTC.

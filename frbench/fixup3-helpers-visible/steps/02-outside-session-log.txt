@@ -1,0 +1,51 @@
+Forerunner
+Sums outside
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums outside · session at 05:26
+Done
+Agent
+Open the project
+All sessions
+Steps
+24
+Spent of this session's budget
+CHF 0.03 of CHF 5.00 (1%)
+Tasks in this session
+"Draft tests for src/sum.js"
+Done
+CHF 0.03
+
+Did 1 task: "Draft tests for src/sum.js". Nothing left. CHF 0.03.
+
+Read aloud
+Details
+Follow
+05:26
+You started the session with a budget of CHF 5.00.
+05:26
+The coder started "Draft tests for src/sum.js" (about CHF 0.08).
+05:26
+The coder asked a helper (Haiku) to draft test/sum.test.js for "Draft tests for src/sum.js" so each case src/sum.js handles is checked; it may spend up to CHF 0.60 of this task's budget.
+05:26
+The coder's helper finished in less than a minute for less than CHF 0.01: a draft of 1 line, checked in its own copy: 1 command ran without error.
+less than CHF 0.01
+What it returned
+05:26
+The coder used the helper's draft (1 of 1 line kept).
+05:26
+Changed src/sum.js and test/sum.test.js.
+05:26
+The coder finished "Draft tests for src/sum.js" (CHF 0.02).
+CHF 0.02
+05:26
+The critic accepted "Draft tests for src/sum.js".
+CHF 0.01
+05:26
+Session over: 1 done. CHF 0.03.

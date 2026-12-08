@@ -1,0 +1,171 @@
+{
+  "label": "outside",
+  "checks": [
+    {
+      "name": "the Start dialog says the coder may use helpers",
+      "ok": true,
+      "detail": "[\"The coder may use helpers, paid from each task's budget.\"]"
+    },
+    {
+      "name": "the log says the coder asked a helper",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the log says how the helper ended and what it spent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the log says the coder used the helper's draft, measured in lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the person's lines add up to the session's spent figure",
+      "ok": true,
+      "detail": "{\"personSum\":41363,\"spent\":41363}"
+    },
+    {
+      "name": "the drawer lists the helper with its ask and its used line",
+      "ok": true,
+      "detail": "[{\"runId\":\"01a2541e-1c1c-7357-98fb-cc614a29eabd-h1\",\"asker\":\"coder\",\"ask\":\"Draft test/sum.test.js for \\\"Draft tests for src/sum.js\\\" so each case src/sum.js handles is checked\",\"model\":\"Haiku\",\"cost\":{\"usdMicro\":5353,\"chfMicro\":4282},\"durationMs\":1096,\"ended\":\"Finished\",\"checks\":\"Ran 1 command in its own copy without error\",\"used\":\"Used: 1 of 1 line kept\",\"returned\":\"Drafted test/sum.test.js in my"
+    },
+    {
+      "name": "with the sandbox ready, neither the log nor the drawer says the helper could not run checks",
+      "ok": true,
+      "detail": "{\"sandbox\":\"ready\",\"drawerChecks\":\"Ran 1 command in its own copy without error\"}"
+    },
+    {
+      "name": "with the sandbox ready, the drawer says \"Ran 1 command in its own copy without error\"",
+      "ok": true,
+      "detail": "{\"drawerChecks\":\"Ran 1 command in its own copy without error\"}"
+    },
+    {
+      "name": "with the sandbox ready, the log says the helper's check ran without error in its own copy",
+      "ok": true,
+      "detail": "The coder's helper finished in less than a minute for less than CHF 0.01: a draft of 1 line, checked in its own copy: 1 command ran without error."
+    },
+    {
+      "name": "the daemon started the helper's own container over its copy (worktrees/helpers/<run>), with network none",
+      "ok": true,
+      "detail": "{\"helperRun\":\"01a2541e-1c1c-7357-98fb-cc614a29eabd-h1\",\"helperBox\":{\"engine\":\"docker\",\"image\":\"forerunner-runner:local\",\"name\":\"forerunner-01a2541e-0c52-77e8-b08d-37e2786792eb-27232b7e\",\"network\":\"none\",\"networkName\":null,\"egressRoute\":null,\"worktree\":\"/tmp/frbench/fixup3-helpers-visible/home/worktrees/helpers/01a2541e-1c1c-7357-98fb-cc614a29eabd/01a2541e-1c1c-7357-98fb-cc614a29eabd-h1\"}}"
+    },
+    {
+      "name": "the engine ran the helper's node --test test/sum.test.js in the helper's own container, its only command there",
+      "ok": false,
+      "detail": "{\"helper\":\"forerunner-01a2541e-0c52-77e8-b08d-37e2786792eb-27232b7e\",\"inHelper\":[],\"testRuns\":[{\"container\":\"forerunner-01a2541e-0c52-77e8-b08d-37e2786792eb-1b7b6b5a\",\"command\":\"timeout -s KILL 300 node --test test/sum.test.js\",\"over\":\"the project's folder\"}]}"
+    },
+    {
+      "name": "the helper's container joined the 'none' network only",
+      "ok": true,
+      "detail": "[\"none\"]"
+    },
+    {
+      "name": "the project's folder holds the coder's test and no file of the helper's own",
+      "ok": true,
+      "detail": ".forerunner/project.json, .gitignore, AGENTS.md, CLAUDE.md, README.md, docs/architecture.md, docs/data.md, docs/decisions/README.md, docs/overview.md, docs/runbook.md, docs/status.md, docs/testing.md, src/sum.js, test/sum.test.js"
+    },
+    {
+      "name": "Settings reads Helpers: On for the coder and Off until measured for the tester",
+      "ok": true,
+      "detail": "{\"coder\":{\"words\":\"Helpers: On\",\"on\":true,\"switchable\":true,\"source\":\"default\"},\"tester\":{\"words\":\"Helpers: Off until measured\",\"on\":false,\"switchable\":false,\"source\":\"default\"}}"
+    }
+  ],
+  "notes": [],
+  "projectId": "01a2541e-0c34-71fe-8671-425853cbfbf7",
+  "startHelpers": [
+    "The coder may use helpers, paid from each task's budget."
+  ],
+  "sessionId": "01a2541e-1b59-766f-aba0-906bc1e306d6",
+  "sessionStatus": "completed",
+  "sandboxState": "ready",
+  "money": {
+    "personSum": 41363,
+    "spent": 41363
+  },
+  "drawerHelpers": [
+    {
+      "runId": "01a2541e-1c1c-7357-98fb-cc614a29eabd-h1",
+      "asker": "coder",
+      "ask": "Draft test/sum.test.js for \"Draft tests for src/sum.js\" so each case src/sum.js handles is checked",
+      "model": "Haiku",
+      "cost": {
+        "usdMicro": 5353,
+        "chfMicro": 4282
+      },
+      "durationMs": 1096,
+      "ended": "Finished",
+      "checks": "Ran 1 command in its own copy without error",
+      "used": "Used: 1 of 1 line kept",
+      "returned": "Drafted test/sum.test.js in my copy.\nI ran node --test test/sum.test.js: it ended without error.\nFiles I saw: .forerunner/project.json, .gitignore, AGENTS.md, CLAUDE.md, README.md.\n--- patch (a draft from the helper's copy; apply what you keep) ---\ndiff --git a/test/sum.test.js b/test/sum.test.js\nnew file mode 100644\nindex 0000000..baf5eea\n--- /dev/null\n+++ b/test/sum.test.js\n@@ -0,0 +1 @@\n+// Drafted by the helper: Draft test/sum.test.js for \"Draft tests for src/sum.js\" so each case src/sum.js handles is checked\n"
+    }
+  ],
+  "containers": [
+    {
+      "name": "forerunner-01a2541e-0c52-77e8-b08d-37e2786792eb-70029a13",
+      "network": "none",
+      "worktree": "/tmp/frbench/fixup3-helpers-visible/home/data/projects/01a2541e-0c34-71fe-8671-425853cbfbf7/workspace"
+    },
+    {
+      "name": "forerunner-01a2541e-0c52-77e8-b08d-37e2786792eb-27232b7e",
+      "network": "none",
+      "worktree": "/tmp/frbench/fixup3-helpers-visible/home/worktrees/helpers/01a2541e-1c1c-7357-98fb-cc614a29eabd/01a2541e-1c1c-7357-98fb-cc614a29eabd-h1"
+    },
+    {
+      "name": "forerunner-01a2541e-0c52-77e8-b08d-37e2786792eb-1b7b6b5a",
+      "network": "none",
+      "worktree": "/tmp/frbench/fixup3-helpers-visible/home/data/projects/01a2541e-0c34-71fe-8671-425853cbfbf7/workspace"
+    }
+  ],
+  "engine": {
+    "execs": [
+      {
+        "container": "forerunner-01a2541e-0c52-77e8-b08d-37e2786792eb-70029a13",
+        "command": "timeout -s KILL 60 node --check src/sum.js"
+      },
+      {
+        "container": "forerunner-01a2541e-0c52-77e8-b08d-37e2786792eb-1b7b6b5a",
+        "command": "timeout -s KILL 30 node -e process.exit(+process.versions.node.split(\".\")[0] >= 18 ? 0 : 1)"
+      },
+      {
+        "container": "forerunner-01a2541e-0c52-77e8-b08d-37e2786792eb-1b7b6b5a",
+        "command": "timeout -s KILL 300 node --test test/sum.test.js"
+      }
+    ],
+    "helperId": "d2c4d3420cffbba4d9a1f3e40f864f36af6f3cc0c6e80eac5436bed8bfa1fe7e",
+    "joined": [
+      "none"
+    ]
+  },
+  "files": [
+    ".forerunner/project.json",
+    ".gitignore",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    "docs/architecture.md",
+    "docs/data.md",
+    "docs/decisions/README.md",
+    "docs/overview.md",
+    "docs/runbook.md",
+    "docs/status.md",
+    "docs/testing.md",
+    "src/sum.js",
+    "test/sum.test.js"
+  ],
+  "settings": {
+    "coder": {
+      "words": "Helpers: On",
+      "on": true,
+      "switchable": true,
+      "source": "default"
+    },
+    "tester": {
+      "words": "Helpers: Off until measured",
+      "on": false,
+      "switchable": false,
+      "source": "default"
+    }
+  }
+}
