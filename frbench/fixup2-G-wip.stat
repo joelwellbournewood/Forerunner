@@ -1,0 +1,13 @@
+ apps/ui/test/fake-daemon.ts                      |  60 +++++-
+ apps/ui/test/helpers-sentence.test.tsx           |  48 +++++
+ apps/ui/test/real-daemon-helpers-visible.test.ts |  36 ++++
+ docs/decisions/0125-specialists-helpers.md       |  14 ++
+ docs/maintainers/apps.md                         |   4 +-
+ docs/maintainers/runtime.md                      |  14 +-
+ docs/user-guide.md                               |  10 +-
+ packages/runtime/src/daemon/compose.ts           |  55 ++++-
+ packages/runtime/src/daemon/plan-tasks.ts        |  52 ++++-
+ packages/runtime/src/daemon/server.ts            |  18 +-
+ packages/runtime/src/helpers/run.ts              | 100 ++++++---
+ packages/runtime/src/session/executor.ts         | 247 +++++++++++++++++++++--
+ 12 files changed, 592 insertions(+), 66 deletions(-)

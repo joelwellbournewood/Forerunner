@@ -1,0 +1,1089 @@
+diff --git a/apps/ui/test/fake-daemon.ts b/apps/ui/test/fake-daemon.ts
+index 19ef5c52..4eafd22e 100644
+--- a/apps/ui/test/fake-daemon.ts
++++ b/apps/ui/test/fake-daemon.ts
+@@ -125,6 +125,7 @@ import {
+   pullRequestClosedSentence,
+ } from "@forerunner/runtime/daemon/pull-request-close-words";
+ import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
++import { HELPER_SHARE } from "@forerunner/runtime/helpers/limits";
+ import {
+   helpersMeasured,
+   helpersPlanLine,
+@@ -1700,6 +1701,28 @@ function fakePrice(t: TaskView): number {
+  */
+ const FAKE_REVIEW_CALL_WORST_USD_MICRO = 18_000;
+ 
++/**
++ * fixup2 of helpers-visible (item G), as the daemon's `helperRoomAtStart`: a task as the helper
++ * sentence's room check reads it (its budget, 0 for none, and what it has spent).
++ */
++type FakeHelperRoomTask = { budgetUsdMicro: number; spentUsdMicro: number };
++
++/**
++ * The fake's stand-in for the least a helper's first call may cost (the daemon prices the least
++ * brief at the helper's model): a quarter of what a task's run has left must cover it.
++ */
++const FAKE_HELPER_FLOOR_USD_MICRO = 20_000;
++
++/** As the daemon's room rule: a task with no budget of its own, or a quarter of what it has left. */
++function fakeHelperRoom(tasks: readonly FakeHelperRoomTask[]): boolean {
++  return tasks.some(
++    (t) =>
++      !(t.budgetUsdMicro > 0) ||
++      Math.floor(HELPER_SHARE * Math.max(0, t.budgetUsdMicro - t.spentUsdMicro)) >=
++        FAKE_HELPER_FLOOR_USD_MICRO,
++  );
++}
++
+ function fakeTotal(t: Pick<TaskView, "actual" | "spent">): number {
+   return Math.max(t.actual.usdMicro, t.spent?.usdMicro ?? 0);
+ }
+@@ -1804,7 +1827,7 @@ function fakeStartCheck(
+      * helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`: the sentence for a
+      * specialist that may use helpers here, or null. Absent: none (helpers not offered).
+      */
+-    helpersLine?: (specialist: string) => string | null;
++    helpersLine?: (specialist: string, tasks: readonly FakeHelperRoomTask[]) => string | null;
+   } = {},
+ ): StartCheckView {
+   const byId = new Map(tasks.map((t) => [t.id, t]));
+@@ -2071,7 +2094,17 @@ function fakeStartCheck(
+         (r) => byId.get(r.taskId)?.specialist ?? "coder",
+       ),
+     ).flatMap((sp) => {
+-      const line = opts.helpersLine?.(sp) ?? null;
++      // fixup2 of helpers-visible (item G), as the daemon: with the specialist's tasks, so it is
++      // said only when one of them has room for a helper.
++      const ofSpecialist = [...runnable, ...(oversized ? [oversized] : []), ...later].flatMap(
++        (r) => {
++          const t = byId.get(r.taskId);
++          return t && (t.specialist ?? "coder") === sp
++            ? [{ budgetUsdMicro: t.budget.usdMicro, spentUsdMicro: fakeTotal(t) }]
++            : [];
++        },
++      );
++      const line = opts.helpersLine?.(sp, ofSpecialist) ?? null;
+       return line ? [line] : [];
+     }),
+     busy: opts.busy ?? false,
+@@ -5882,7 +5915,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+           { change_card: r.changeCard as never, status: r.status as never },
+           {
+             has: (name) => name in FAKE_REGISTRY_TOOLS,
+-            helpersLine: async (specialist) => helpersLineNow(specialist),
++            helpersLine: async (specialist, tasks) =>
++              helpersLineNow(
++                specialist,
++                tasks.map((t) => ({
++                  budgetUsdMicro: t.budget_usd_micro,
++                  spentUsdMicro: t.actual_cost_usd_micro,
++                })),
++              ),
+           },
+         );
+         if (planHelpers.length > 0) r.planHelpers = planHelpers;
+@@ -7983,9 +8023,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+   // skills-agents (SK-26, SK-32), as the daemon's `skillsOnFor`: the names of the skills on now
+   // for a specialist in a project (usable, switched on, Use in covering both), sorted.
+   /** helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`. */
+-  function helpersLineNow(specialist: string): string | null {
++  function helpersLineNow(
++    specialist: string,
++    tasks?: readonly FakeHelperRoomTask[],
++  ): string | null {
+     if (!state.helpers.offered || !(specialist in FAKE_REGISTRY_TOOLS)) return null;
+     if (!helpersSwitchedOn(helpersConfigNow(), specialist)) return null;
++    // fixup2 of helpers-visible (item G), as the daemon: only where a task has room for a helper.
++    if (tasks && tasks.length > 0 && !fakeHelperRoom(tasks)) return null;
+     return helpersPlanLine(specialist, state.helpers.share[specialist] ?? null);
+   }
+ 
+@@ -12648,7 +12693,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     events: Array<[string, string, EventView["level"], number, Record<string, unknown>]>;
+     atEnd: () => void;
+   } {
+-    if (helpersLineNow(task.specialist) === null) return { events: [], atEnd: () => undefined };
++    const own = state.tasks.find((t) => t.id === task.taskId);
++    const room = own
++      ? [{ budgetUsdMicro: own.budget.usdMicro, spentUsdMicro: fakeTotal(own) }]
++      : [];
++    if (helpersLineNow(task.specialist, room) === null)
++      return { events: [], atEnd: () => undefined };
+     const helperRunId = `${session.id}-h1`;
+     const parentRunId = `${session.id}-run`;
+     const base = { ...task, helperRunId, parentRunId };
+diff --git a/apps/ui/test/helpers-sentence.test.tsx b/apps/ui/test/helpers-sentence.test.tsx
+index 66d91bad..c9d87072 100644
+--- a/apps/ui/test/helpers-sentence.test.tsx
++++ b/apps/ui/test/helpers-sentence.test.tsx
+@@ -1,6 +1,7 @@
+ import { screen, within } from "@testing-library/react";
+ import userEvent from "@testing-library/user-event";
+ import { describe, expect, it } from "vitest";
++import { money } from "./fixtures.ts";
+ import { createHarness, renderApp } from "./helpers.tsx";
+ 
+ /**
+@@ -130,6 +131,36 @@ describe("helpers-core (HL-8): the Start dialog says which specialists may use h
+     const dialog = await openDialog(harness);
+     expect(within(dialog).queryByTestId("start-session-helpers")).toBeNull();
+   });
++
++  // fixup2 of helpers-visible (item G): the sentence promises a helper only where one of the
++  // specialist's tasks has room for one (a quarter of what its run has left covers a helper's
++  // least first call), as the daemon's `RuntimeApp.helpers.lineFor` checks it.
++  it("with every researcher task's budget too small for a helper the dialog says nothing of helpers", async () => {
++    const harness = createHarness();
++    harness.daemon.state.helpers = { offered: true, share: { researcher: 0.2 } };
++    for (const t of harness.daemon.state.tasks)
++      if (t.projectId === "proj_atlas") {
++        t.budget = money(60_000);
++        t.estimate = money(10_000);
++      }
++    const dialog = await openDialog(harness);
++    expect(within(dialog).queryByTestId("start-session-helpers")).toBeNull();
++    expect(dialog).not.toHaveTextContent(/helpers/);
++  });
++
++  it("with one researcher task with room the dialog says the sentence", async () => {
++    const harness = createHarness();
++    harness.daemon.state.helpers = { offered: true, share: { researcher: 0.2 } };
++    for (const t of harness.daemon.state.tasks)
++      if (t.projectId === "proj_atlas") {
++        t.budget = money(100_000);
++        t.estimate = money(10_000);
++      }
++    const dialog = await openDialog(harness);
++    expect(await within(dialog).findByTestId("start-session-helpers")).toHaveTextContent(
++      /^The researcher may use helpers, paid from each task's budget; so far about 20% of its spend went to them\.$/,
++    );
++  });
+ });
+ 
+ describe("helpers-core (HL-8): the plan card says which specialists of the plan may use helpers", () => {
+@@ -157,4 +188,21 @@ describe("helpers-core (HL-8): the plan card says which specialists of the plan
+     expect(within(card).queryByTestId("intake-helpers")).toBeNull();
+     expect(card).not.toHaveTextContent(/helpers/);
+   });
++
++  it("a specialist none of whose plan tasks has room for a helper gets no sentence (fixup2, item G)", async () => {
++    const harness = createHarness();
++    harness.daemon.state.helpers = { offered: true, share: { coder: 0.12 } };
++    planCard(harness);
++    const card0 = harness.daemon.state.requests[0]?.changeCard as {
++      proposal: { plan: { tasks: Array<Record<string, unknown>> } };
++    };
++    for (const t of card0.proposal.plan.tasks)
++      if (t.specialist === "researcher") t.budgetUsdMicro = 60_000;
++    renderApp("/inbox", harness);
++    const card = await screen.findByTestId("intake-card");
++    const block = await within(card).findByTestId("intake-helpers");
++    expect(Array.from(block.querySelectorAll("p")).map((p) => p.textContent)).toEqual([
++      "The coder may use helpers, paid from each task's budget; so far about 12% of its spend went to them.",
++    ]);
++  });
+ });
+diff --git a/apps/ui/test/real-daemon-helpers-visible.test.ts b/apps/ui/test/real-daemon-helpers-visible.test.ts
+index 8f4f69ee..03803d75 100644
+--- a/apps/ui/test/real-daemon-helpers-visible.test.ts
++++ b/apps/ui/test/real-daemon-helpers-visible.test.ts
+@@ -501,4 +501,40 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
+       for (const e of events.filter((x) => x.type === "helper.refused"))
+         expect(e.text).toMatch(/^The coder asked for (a|another) helper/);
+     }, 120_000);
++
++  // fixup2 of helpers-visible (item G): the Start dialog's helper sentence ("The coder may use
++  // helpers, ...") is said only where a task of the coder has room for a helper. At a budget too
++  // small for one (CHF 0.012, CHF 0.02: a quarter of what the run has left after its first call
++  // is below a helper's first call), the dialog says nothing of helpers and the run starts none;
++  // wherever it says the sentence, the run's helper starts. Each figure is the store's (helper
++  // run rows) and the session's own lines; the sentence is the daemon's.
++  for (const chf of [0.012, 0.02, 0.03, 0.06, null])
++    it(`a task budget of ${chf === null ? "none of its own" : `CHF ${chf}`}: the Start dialog promises a helper only if the run can start one`, async () => {
++      const w = await world();
++      const { projectId } = await project(w);
++      const created = await w.client.createTask(projectId, {
++        title: TITLE,
++        outcome: OUTCOME,
++        riskTier: 1,
++        specialist: "coder",
++        ...(chf === null ? {} : { budgetChfMicro: Math.round(chf * 1_000_000) }),
++      });
++      const said = (await w.client.startCheck(projectId)).helpers;
++      const sessionId = await runToEnd(w.client, w.agentId, projectId);
++      const runs = await w.rt.store.run.forTask(created.id);
++      const helpers = runs.filter((r) => r.parent_run_id);
++      const events = await w.client.sessionEvents(sessionId);
++      const started = events.some((e) => e.type === "helper.started");
++      expect(started).toBe(helpers.length > 0);
++      // Never a promise the run cannot keep.
++      if (said.length > 0) expect(started).toBe(true);
++      if (chf === 0.012 || chf === 0.02) {
++        expect(said).toEqual([]);
++        expect(started).toBe(false);
++      } else {
++        // Not dropped where there is room: the sentence and the helper both.
++        expect(said).toEqual(["The coder may use helpers, paid from each task's budget."]);
++        expect(started).toBe(true);
++      }
++    }, 120_000);
+ });
+diff --git a/docs/decisions/0125-specialists-helpers.md b/docs/decisions/0125-specialists-helpers.md
+index 02e6aaf1..4d9afc22 100644
+--- a/docs/decisions/0125-specialists-helpers.md
++++ b/docs/decisions/0125-specialists-helpers.md
+@@ -213,3 +213,17 @@ drawer's "Used" line) and not `helperMeasuresOf`, which only the eval driver rea
+ now says money: "The coder may use helpers, paid from each task's budget; so far about 12% of
+ its spend went to them." Before a sample with a helper, it still reads "The coder may use
+ helpers, paid from each task's budget."
++
++## Amendment 2026-12-08 (fixup2 of helpers-visible): the sentence only where a helper has room
++
++Deciders: the session lead (fixup2 of helpers-visible, item G). Point 10 stands, with one
++condition. The review saw a CHF 0.02 task's coder refused a helper (`helper_no_room`) while the
++Start dialog said "The coder may use helpers, ...". The Start dialog and the plan card now say
++a specialist's sentence only when one of its tasks there has room for a helper:
++`HELPER_SHARE` of its run's cap at the start, less the worst case of the parent's first call
++(the call that asks is paid before the ask is read), covers the least a helper's first call can
++cost on the model it would get. Where the check cannot be read exactly (the run's brief holds
++lines only the run writes), it counts more, so the sentence is left out rather than said for a
++run that cannot get a helper. Nothing else moves: the helper's cap and refusals (HL-4) and the
++start check's estimates and refusals are as before; the Start estimate counts the helpers'
++cost and the dearer calls through the specialist's samples, which hold them.
+diff --git a/docs/maintainers/apps.md b/docs/maintainers/apps.md
+index 6bc571a4..4bfdd305 100644
+--- a/docs/maintainers/apps.md
++++ b/docs/maintainers/apps.md
+@@ -4778,7 +4778,9 @@ coder's helper…" and `real-daemon-helpers.test.ts` (both drawer cases through
+ 
+ The Start dialog and the plan card show one line per specialist that may use helpers
+ (`helpers` on the start check, `planHelpers` on a plan card's view), when the daemon offers
+-them; `helpers-sentence.test.tsx`.
++them and one of the specialist's tasks has room for a helper; `helpers-sentence.test.tsx`. The
++fake daemon's `helpersLineNow(specialist, tasks)` checks the room as the daemon does, with a
++stand-in for the least first call (`FAKE_HELPER_FLOOR_USD_MICRO`).
+ 
+ ## Helpers the person sees, and the switch (helpers-visible, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+ 
+diff --git a/docs/maintainers/runtime.md b/docs/maintainers/runtime.md
+index 1b3a1c59..22f9021e 100644
+--- a/docs/maintainers/runtime.md
++++ b/docs/maintainers/runtime.md
+@@ -15078,7 +15078,19 @@ full-length helper before its patch is back. `composeRuntime` offers helpers unl
+ `FORERUNNER_HELPERS=0` (helpers-visible, HL-22: on by default; before, only with
+ `FORERUNNER_HELPERS=1`). A registry file that names `cc:Task` or `cc:Agent` is refused (`CC_TASK_REFUSAL`).
+ `RuntimeApp.helpers.lineFor` gives the Start dialog's (`server.ts` `startHelperLines`) and the
+-plan card's (`plan-tasks.ts` `planHelperLines`) sentence. The estimates count a helper row's
++plan card's (`plan-tasks.ts` `planHelperLines`) sentence. Both hand it the specialist's tasks
++(the start check's ready rows; the plan's tasks with the tier and budget the apply gives them,
++`PlanHelperTask`), and it says the sentence only when one of them has room for a helper (fixup2
++of helpers-visible, item G): `TaskExecutor.helperRoomAtStart(task, agentId, reviewRoom)` reads,
++for each driver it has, `HELPER_SHARE` of the run's cap at its start (`workRunCapOf`, with the
++review room the runner keeps) less the worst case of the parent's first call (its prompt with
++the Helpers section, its tools with `ask_helper`, the task's least brief, `leastBriefText`,
++and `FIRST_BRIEF_ALLOWANCE_TOKENS` plus the memory budget for what the brief adds), against
++the least a helper's first call can cost (`helperFirstCallWorst` of `LEAST_HELPER_BRIEF` in
++`helpers/run.ts`, the same arithmetic `ask_helper` refuses with). A failed read counts as no
++room. The caps, the refusals and the start check's other figures are unchanged
++(`helpers-room.test.ts`; `real-daemon-helpers-visible.test.ts` "a task budget of CHF 0.012 ...
++promises a helper only if the run can start one"). The estimates count a helper row's
+ cost in its task's work cost and keep `helperShare(specialist)` over the newest 20 samples.
+ `task.late_cost` (`LATE_COST_EVENT`) says what a stopped run reported after it returned, and
+ `SessionRepo.syncSpent` sets the session row's spend to its ledger sum, so a late report counts
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index c61e3aec..5bdad881 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -2279,10 +2279,12 @@ asks you anything.
+   does the work itself; nothing is spent. What a helper spent is in the task's figure, the
+   session's spent figure and the session log's lines once, with Details on or off. When helpers
+   are offered, the Start dialog and the plan card say it once per specialist: "The coder may use
+-  helpers, paid from each task's budget; so far about 12% of its spend went to them." The figure
+-  is money: of what the coder's recent tasks spent on their work (its helpers included, the
+-  critic's reviews not), the part its helpers cost. It is not how much of the work they did;
+-  the task drawer's "Used" line says what the coder kept of a helper's draft.
++  helpers, paid from each task's budget; so far about 12% of its spend went to them." They say
++  it only when at least one of that specialist's tasks there has room for a helper; when every
++  one of its budgets is too small for one, there is no such sentence, and those runs start no
++  helper. The figure is money: of what the coder's recent tasks spent on their work (its
++  helpers included, the critic's reviews not), the part its helpers cost. It is not how much of
++  the work they did; the task drawer's "Used" line says what the coder kept of a helper's draft.
+ - **Commands.** A helper runs the project's tests or other commands only in the Docker sandbox,
+   on its own copy, never on your computer itself. Without Docker, or on your Claude
+   subscription when Claude Code may not run commands on this computer, it does not run them and
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index 7899bac5..4ff4b059 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -918,6 +918,19 @@ export type MirrorSyncOutcome =
+   | { state: "done"; result: MirrorRunResult }
+   | { state: "pending"; projectId: string; requestId: string };
+ 
++/**
++ * fixup2 of helpers-visible (item G): a task the Start dialog or the plan card prices, as
++ * `RuntimeApp.helpers.lineFor` reads its room for a helper (a task row, or a plan task before it
++ * is written: no attempt yet, nothing spent).
++ */
++export type HelperRoomTask = Pick<
++  TaskRow,
++  "risk_tier" | "attempt" | "budget_usd_micro" | "actual_cost_usd_micro"
++> &
++  Partial<
++    Pick<TaskRow, "project_id" | "est_cost_usd_micro" | "title" | "outcome" | "acceptance_criteria">
++  >;
++
+ export interface RuntimeApp {
+   dirs: AppDirs;
+   config: SetupConfig | null;
+@@ -1330,10 +1343,14 @@ export interface RuntimeApp {
+    * specialist of the plan that may use helpers (`helpersPlanLine`, with its helper share from the
+    * learned estimates), or null: the composition does not offer helpers
+    * (`ComposeOptions.helpers.offered`), the registry ships no helper prompt, the specialist's
+-   * switch is off for the agent, or this install has no such specialist.
++   * switch is off for the agent, or this install has no such specialist. fixup2 of
++   * helpers-visible (item G): given the tasks of that specialist the dialog or the card prices,
++   * also null when none of them has room for a helper (`HelperRoomTask`, the executor's
++   * `helperRoomAtStart`: a quarter of its run's cap below the least a helper's first call
++   * costs), so the sentence never promises a helper that `ask_helper` would refuse.
+    */
+   helpers: {
+-    lineFor(specialist: string): Promise<string | null>;
++    lineFor(specialist: string, tasks?: readonly HelperRoomTask[]): Promise<string | null>;
+     /** helpers-visible (HL-13): whether this install offers helpers at all (Settings' rows). */
+     offered(): boolean;
+   };
+@@ -8137,11 +8154,43 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+     },
+     helpers: {
+       offered: () => helpersOffered && !!registry.helper,
+-      lineFor: async (specialist) => {
++      lineFor: async (specialist, tasks) => {
+         if (!helpersOffered || !registry.helper) return null;
+         if (!registry.runnableSpecialists().some((d) => d.name === specialist)) return null;
+         const row = await store.agent.get(agent.id).catch(() => undefined);
+         if (!helpersSwitchedOn(row?.model_config, specialist)) return null;
++        // fixup2 of helpers-visible (item G): only when at least one of its tasks has room for
++        // a helper (a failed read counts as no room: the sentence promises nothing it cannot keep).
++        if (tasks && tasks.length > 0) {
++          let room = false;
++          for (const t of tasks) {
++            const task = { ...t, specialist } as TaskRow;
++            // The room its review keeps in its budget (BA-4), as the runner prices it
++            // (`reviewRoomOf`: the estimate's review part and one critic call's worst case).
++            const review =
++              estimates.estimate({
++                specialist,
++                risk_tier: t.risk_tier,
++                est_cost_usd_micro: t.est_cost_usd_micro ?? 0,
++                budget_usd_micro: t.budget_usd_micro,
++                outcome: t.outcome ?? "",
++                acceptance_criteria: t.acceptance_criteria ?? [],
++              }).reviewUsdMicro ?? 0;
++            const call = await critic
++              .reviewCallUsdMicro(task, specialist)
++              .then((p) => p.worstUsdMicro)
++              .catch(() => null);
++            if (call === null) continue;
++            const r = await nextRunProbe
++              .helperRoomAtStart(task, agent.id, Math.max(0, Math.round(review + call)))
++              .catch(() => null);
++            if (r && r.capUsdMicro >= r.floorUsdMicro) {
++              room = true;
++              break;
++            }
++          }
++          if (!room) return null;
++        }
+         return helpersPlanLine(specialist, estimates.helperShare(specialist));
+       },
+     },
+diff --git a/packages/runtime/src/daemon/plan-tasks.ts b/packages/runtime/src/daemon/plan-tasks.ts
+index 83057177..ee4e1aaf 100644
+--- a/packages/runtime/src/daemon/plan-tasks.ts
++++ b/packages/runtime/src/daemon/plan-tasks.ts
+@@ -285,15 +285,24 @@ export async function planTaskViews(
+  * helpers-core (HL-8, ADR 0125): an open plan card's sentence for each specialist its tasks run
+  * as (each once, in plan order; a task naming none is the coder's, as the executor runs it; the
+  * person's questions and specialists this install does not have say none) that may use helpers
+- * here (`helpersLine`: `RuntimeApp.helpers.lineFor`). Empty for any other card.
++ * here (`helpersLine`: `RuntimeApp.helpers.lineFor`). Empty for any other card. fixup2 of
++ * helpers-visible (item G): each specialist's tasks go with it (their risk tier and the budget
++ * the plan gives each, as the apply writes them when the card's project shapes them), so a
++ * specialist none of whose tasks has room for a helper gets no sentence.
+  */
+ export async function planHelperLines(
+-  row: Pick<HumanRequestRow, "change_card" | "status">,
+-  deps: Pick<PlanTasksDeps, "has"> & { helpersLine(specialist: string): Promise<string | null> },
++  row: Pick<HumanRequestRow, "change_card" | "status"> &
++    Partial<Pick<HumanRequestRow, "project_id">>,
++  deps: Pick<PlanTasksDeps, "has"> & {
++    helpersLine(specialist: string, tasks: readonly PlanHelperTask[]): Promise<string | null>;
++    /** The card's project, to shape the plan as the apply does (each task's tier and budget). */
++    project?: Pick<ProjectRow, "name" | "small_project_mode">;
++  },
+ ): Promise<string[]> {
+   if (row.status !== "open") return [];
+   const tasks = planTasksOfCard(row.change_card);
+   if (!tasks) return [];
++  const shaped = deps.project ? shapedByKey(row.change_card, deps.project) : null;
+   const runsAs = tasks.map((t) => {
+     if (!str(t.title)) return null;
+     const named = str(t.specialist);
+@@ -302,14 +311,49 @@ export async function planHelperLines(
+     if (!named) return "coder";
+     return canonical && deps.has(canonical) ? canonical : null;
+   });
++  const tasksOf = new Map<string, PlanHelperTask[]>();
++  tasks.forEach((t, i) => {
++    const specialist = runsAs[i];
++    if (!specialist) return;
++    const key = str(t.key);
++    const s = key ? shaped?.get(key) : undefined;
++    const budget = s
++      ? s.budgetUsdMicro
++      : typeof t.budgetUsdMicro === "number" && Number.isFinite(t.budgetUsdMicro)
++        ? Math.max(0, Math.round(t.budgetUsdMicro))
++        : 0;
++    const risk = s ? s.riskTier : typeof t.riskTier === "number" ? t.riskTier : 1;
++    tasksOf.set(specialist, [
++      ...(tasksOf.get(specialist) ?? []),
++      {
++        risk_tier: risk,
++        attempt: 0,
++        budget_usd_micro: budget,
++        actual_cost_usd_micro: 0,
++        ...(s
++          ? { title: s.title, outcome: s.outcome, acceptance_criteria: s.acceptanceCriteria }
++          : {}),
++        ...(row.project_id ? { project_id: row.project_id } : {}),
++      },
++    ]);
++  });
+   const out: string[] = [];
+   for (const specialist of specialistsInOrder(runsAs)) {
+-    const line = await deps.helpersLine(specialist).catch(() => null);
++    const line = await deps
++      .helpersLine(specialist, tasksOf.get(specialist) ?? [])
++      .catch(() => null);
+     if (line) out.push(line);
+   }
+   return out;
+ }
+ 
++/** fixup2 of helpers-visible (item G): a plan task as `planHelperLines` hands it to `helpersLine`. */
++export type PlanHelperTask = Pick<
++  TaskRow,
++  "risk_tier" | "attempt" | "budget_usd_micro" | "actual_cost_usd_micro"
++> &
++  Partial<Pick<TaskRow, "project_id" | "title" | "outcome" | "acceptance_criteria">>;
++
+ /**
+  * sk-carried-nc (W8j-pm5-phoneplan): the figure of each plan task as the daemon priced it when
+  * it filed the card (`change_card.plan_figures`, task key to micro-USD: `planTaskViews` over the
+diff --git a/packages/runtime/src/daemon/server.ts b/packages/runtime/src/daemon/server.ts
+index 0e4ecba0..64f58954 100644
+--- a/packages/runtime/src/daemon/server.ts
++++ b/packages/runtime/src/daemon/server.ts
+@@ -2330,17 +2330,26 @@ export function createDaemonApp(
+     return c.json(view);
+   });
+ 
+-  /** HL-8: the Start dialog's helper sentences for the session's tasks, each specialist once. */
++  /**
++   * HL-8: the Start dialog's helper sentences for the session's tasks, each specialist once;
++   * fixup2 of helpers-visible (item G): only for a specialist one of whose tasks here has room
++   * for a helper.
++   */
+   const startHelperLines = async (taskIds: readonly string[]): Promise<string[]> => {
+     const specialists: string[] = [];
++    const tasksOf = new Map<string, TaskRow[]>();
+     for (const id of taskIds) {
+       const task = await rt.store.task.get(id).catch(() => undefined);
+       if (!task) continue;
+-      specialists.push(canonicalSpecialistName(task.specialist ?? "coder"));
++      const specialist = canonicalSpecialistName(task.specialist ?? "coder");
++      specialists.push(specialist);
++      tasksOf.set(specialist, [...(tasksOf.get(specialist) ?? []), task]);
+     }
+     const out: string[] = [];
+     for (const specialist of specialistsInOrder(specialists)) {
+-      const line = await rt.helpers.lineFor(specialist).catch(() => null);
++      const line = await rt.helpers
++        .lineFor(specialist, tasksOf.get(specialist) ?? [])
++        .catch(() => null);
+       if (line) out.push(line);
+     }
+     return out;
+@@ -3428,7 +3437,8 @@ export function createDaemonApp(
+       if (planTasks && view) {
+         const planHelpers = await planHelperLines(row, {
+           has: (name) => rt.specialists(name) !== undefined,
+-          helpersLine: (specialist) => rt.helpers.lineFor(specialist),
++          helpersLine: (specialist, tasks) => rt.helpers.lineFor(specialist, tasks),
++          ...(planProject ? { project: planProject } : {}),
+         });
+         if (planHelpers.length > 0) view.planHelpers = planHelpers;
+       }
+diff --git a/packages/runtime/src/helpers/run.ts b/packages/runtime/src/helpers/run.ts
+index 112a08d6..b57eeba3 100644
+--- a/packages/runtime/src/helpers/run.ts
++++ b/packages/runtime/src/helpers/run.ts
+@@ -55,6 +55,73 @@ export function helperTierOf(parent: ModelTier, tier: HelperBrief["tier"]): Mode
+   }
+ }
+ 
++/**
++ * HL-4: the worst case of a helper's first call for `brief`, priced as its driver prices it, from
++ * the most the brief can be given: every tool it may get (commands when it asks for them) and the
++ * longest frame it can be rendered with. `ask_helper` starts a helper only when its cap covers
++ * this; fixup2 of helpers-visible (item G) prices `LEAST_HELPER_BRIEF` with it for the floor the
++ * Start dialog and the plan card check before they say a specialist may use helpers.
++ */
++export function helperFirstCallWorst(
++  brief: HelperBrief,
++  at: {
++    model: string;
++    parentTools: readonly string[];
++    drafts: boolean;
++    skills: readonly SkillEntry[];
++    classOf(name: string): string | undefined;
++    system: string;
++    nowIso: string;
++    firstCallUsdMicro(call: {
++      model: string;
++      system: string;
++      prompt: string;
++      tools: readonly string[];
++    }): number;
++  },
++): number {
++  const tools = helperToolsFor({
++    requested: brief.tools,
++    parentTools: at.parentTools,
++    drafts: at.drafts,
++    commands: asksCommands(brief),
++    classOf: at.classOf,
++  }).tools;
++  const named = new Set(brief.skills ?? []);
++  const skills = at.skills.filter((s) => named.has(s.name));
++  if (skills.length > 0 && at.parentTools.includes(USE_SKILL_TOOL)) tools.push(USE_SKILL_TOOL);
++  let worst = 0;
++  for (const noCommands of [null, HELPER_NO_HOST_COMMANDS_LINE, HELPER_NO_CONTAINER_LINE])
++    for (const drafts of [true, false]) {
++      const prompt = renderHelperBrief(brief, {
++        snapshotAt: at.nowIso,
++        noCommands,
++        skills: skills.map((s) => ({ name: s.name, description: s.description })),
++        drafts,
++      });
++      worst = Math.max(
++        worst,
++        at.firstCallUsdMicro({ model: at.model, system: at.system, prompt, tools }),
++      );
++    }
++  return worst;
++}
++
++/**
++ * fixup2 of helpers-visible (item G): the smallest brief `ask_helper` takes (each field at the
++ * least `HelperBriefSchema` allows, no tool, no skill, a cheaper model). Its first call's worst
++ * case is the least any helper's can be: below it, `ask_helper` is refused `helper_no_room`
++ * whatever the brief says.
++ */
++export const LEAST_HELPER_BRIEF: HelperBrief = validateHelperBrief({
++  goal: "g".repeat(20),
++  contextLinks: ["c"],
++  returns: "r".repeat(10),
++  acceptance: ["a".repeat(5)],
++  tools: [],
++  tier: "cheaper",
++});
++
+ /** How a helper ended, for its finished event (HL-4, HL-9). */
+ export type HelperEnded = "finished" | "stopped_at_cap" | "stopped" | "timed_out" | "failed";
+ 
+@@ -555,33 +622,16 @@ export class HelperRuns {
+    */
+   private firstCallWorst(brief: HelperBrief, model: string): number {
+     const p = this.parent;
+-    const parentTools = this.ports.tokens.verify(p.token).allowedTools;
+-    const tools = helperToolsFor({
+-      requested: brief.tools,
+-      parentTools,
++    return helperFirstCallWorst(brief, {
++      model,
++      parentTools: this.ports.tokens.verify(p.token).allowedTools,
+       drafts: p.drafts,
+-      commands: asksCommands(brief),
++      skills: p.skills,
+       classOf: this.ports.classOf,
+-    }).tools;
+-    const named = new Set(brief.skills ?? []);
+-    const skills = p.skills.filter((s) => named.has(s.name));
+-    if (skills.length > 0 && parentTools.includes(USE_SKILL_TOOL)) tools.push(USE_SKILL_TOOL);
+-    const snapshotAt = new Date(this.ports.clock.now()).toISOString();
+-    let worst = 0;
+-    for (const noCommands of [null, HELPER_NO_HOST_COMMANDS_LINE, HELPER_NO_CONTAINER_LINE])
+-      for (const drafts of [true, false]) {
+-        const prompt = renderHelperBrief(brief, {
+-          snapshotAt,
+-          noCommands,
+-          skills: skills.map((s) => ({ name: s.name, description: s.description })),
+-          drafts,
+-        });
+-        worst = Math.max(
+-          worst,
+-          this.ports.firstCallUsdMicro({ model, system: this.ports.prompt.text, prompt, tools }),
+-        );
+-      }
+-    return worst;
++      system: this.ports.prompt.text,
++      nowIso: new Date(this.ports.clock.now()).toISOString(),
++      firstCallUsdMicro: (call) => this.ports.firstCallUsdMicro(call),
++    });
+   }
+ 
+   private async run(
+diff --git a/packages/runtime/src/session/executor.ts b/packages/runtime/src/session/executor.ts
+index 3d870d5b..6c3f5c03 100644
+--- a/packages/runtime/src/session/executor.ts
++++ b/packages/runtime/src/session/executor.ts
+@@ -30,7 +30,12 @@ import {
+   wholeMs,
+   wrapUpText,
+ } from "../agent/loop.ts";
+-import { type SdkAgentDriver, type SdkRunRequest, sdkFirstCallUsdMicro } from "../agent/sdk.ts";
++import {
++  CLAUDE_CODE_PROMPT_TOKENS,
++  type SdkAgentDriver,
++  type SdkRunRequest,
++  sdkFirstCallUsdMicro,
++} from "../agent/sdk.ts";
+ import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
+ import { type DelegationBrief, renderBrief, validateBrief } from "../brief.ts";
+ import { headroomHeaders, isProxyable } from "../context/headroom.ts";
+@@ -44,8 +49,14 @@ import {
+ import type { RunBilling } from "../enforcement/hooks.ts";
+ import type { TokenIssuer } from "../enforcement/token.ts";
+ import { parentHelpersFolder } from "../helpers/copy.ts";
++import { HELPER_SHARE } from "../helpers/limits.ts";
+ import { withHelpersSection } from "../helpers/prompt.ts";
+-import { HelperRuns } from "../helpers/run.ts";
++import {
++  HelperRuns,
++  helperFirstCallWorst,
++  helperTierOf,
++  LEAST_HELPER_BRIEF,
++} from "../helpers/run.ts";
+ import { withHelperTool } from "../helpers/tool.ts";
+ import { ASK_HELPER_TOOL } from "../helpers/tools.ts";
+ import { helpersSwitchedOn } from "../helpers/words.ts";
+@@ -895,6 +906,55 @@ export function workRunCapOf(
+   return { capUsdMicro: cap.usdMicro, roomUsdMicro: 0, source: cap.source };
+ }
+ 
++/**
++ * fixup2 of helpers-visible (item G): the tokens a run's first message may hold beyond the least
++ * brief `helperRoomAtStart` reads (its git, date, retry and web lines and the task's context
++ * block), on top of the lessons' own budget.
++ */
++const FIRST_BRIEF_ALLOWANCE_TOKENS = 1_000;
++
++/** U-022: the brief's line for questions only the person can answer. */
++const ASK_PERSON_BRIEF_LINE = `If the acceptance criteria need answers only the person can give (a choice of stack, hosting, repository, domain, an account), do not guess: call ${ASK_PERSON_TOOL} with the questions when it is offered, else end the report with "Questions for the person:" and one question per line.`;
++
++/**
++ * fixup2 of helpers-visible (item G): the least of a task's first brief, read before it runs: the
++ * task's own words and the constraint lines every work run's brief carries, whatever its task
++ * (the run's brief adds its git, date, retry and web lines and its context blocks).
++ */
++function leastBriefText(
++  task: Partial<Pick<TaskRow, "title" | "outcome" | "acceptance_criteria">>,
++  specialist: string,
++): string {
++  const goal = `${task.title ?? ""}: ${task.outcome ?? ""}`;
++  const criteria = task.acceptance_criteria?.length ? task.acceptance_criteria : [goal];
++  try {
++    return renderBrief(
++      validateBrief({
++        goal: goal.length >= 10 ? goal : `${goal}..........`,
++        contextLinks: ["task:"],
++        constraints: [
++          "Stay inside the worktree and the allowed tools.",
++          "Report evidence (commands and output), not claims.",
++          HOW_WORK_IS_CHECKED,
++          TESTS_FOR_BEHAVIOUR,
++          LESSONS_CONSTRAINT,
++          TASK_LIST_BRIEF_LINE,
++          ASK_PERSON_BRIEF_LINE,
++          WRAP_UP_BRIEF_LINE,
++        ],
++        acceptanceCriteria: criteria,
++        budgetUsdMicro: 1,
++        riskTier: 0,
++        specialist,
++        skills: [],
++        timeoutMs: 60_000,
++      }),
++    );
++  } catch {
++    return [goal, ...criteria].join("\n");
++  }
++}
++
+ /** What either driver came back with, in the shape the Run row and the result need. */
+ interface DriverOutcome {
+   outcome: RunOutcome;
+@@ -1345,7 +1405,7 @@ export class LoopTaskExecutor implements TaskExecutor {
+         // ADR 0119 point 12(e): a task the agent wrote from a report says so, once.
+         ...(agentWrittenOf(project).includes(task.id) ? [AGENT_WROTE_TASK_LINE] : []),
+         // U-022: the person is the one who can answer; a specialist never guesses for them.
+-        `If the acceptance criteria need answers only the person can give (a choice of stack, hosting, repository, domain, an account), do not guess: call ${ASK_PERSON_TOOL} with the questions when it is offered, else end the report with "Questions for the person:" and one question per line.`,
++        ASK_PERSON_BRIEF_LINE,
+         // ADR 0112: what the wrap-up's two headings are for.
+         WRAP_UP_BRIEF_LINE,
+         // W15-31: today's date, in the person's time zone (a brief that asks for access dates or
+@@ -2572,6 +2632,170 @@ export class LoopTaskExecutor implements TaskExecutor {
+     return helpersSwitchedOn(row?.model_config, specialist);
+   }
+ 
++  /**
++   * HL-4: how a helper's first call is priced before it is sent, on its parent's driver: the
++   * subscription's pre-flight (`sdkFirstCallUsdMicro`), or the loop's count of system, brief and
++   * tool definitions at the run's output cap. One pricer for `ask_helper`'s room and for the
++   * floor the Start dialog and the plan card check (`helperRoomAtStart`).
++   */
++  private helperFirstCallPricer(
++    sdk: SdkExecutorDeps | null,
++    provider: ModelProvider,
++    maxTokens: number,
++  ): (call: { model: string; system: string; prompt: string; tools: readonly string[] }) => number {
++    const registry = () => this.deps.toolsFor?.() ?? this.deps.tools;
++    return ({ model, system, prompt, tools }) => {
++      if (sdk) return sdkFirstCallUsdMicro(sdk.pricing(model), system, prompt);
++      const defs = registry().definitions(
++        [...tools],
++        (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
++      );
++      return this.loopPricing(model, { kind: "off" } as FastModeDecision).estimate(
++        loopCallTokens(
++          (t) => provider.countTokens(t),
++          system,
++          [{ role: "user", content: prompt }],
++          defs,
++        ),
++        maxTokens,
++      );
++    };
++  }
++
++  /**
++   * fixup2 of helpers-visible (item G): whether `task`'s next run could start a helper at all,
++   * read before it runs (nothing is spent). A helper may spend at most `HELPER_SHARE` of what
++   * its parent's run has left when it asks (HL-4), and the parent's first call comes before any
++   * ask: a run whose cap is below that call's worst case pauses before it, and the call that asks
++   * is paid before the ask is read. So `capUsdMicro`, the most a helper of a run that asks in
++   * its first call can be sure of, is `HELPER_SHARE` of the run's cap at its start
++   * (`workRunCapOf`: its task's budget, what is left of it, less the room its review keeps,
++   * `reviewRoomUsdMicro` as the runner prices it; or its specialist's limit) less that first
++   * call's worst case, and 0 when that worst case is above the cap. Both are counted from the least they can be (the
++   * specialist's prompt with its Helpers section, its tools with `ask_helper`, and the task's own
++   * words; the brief the run gets holds more), and before the session's budget or an outer limit
++   * take any of the cap (each only makes it smaller). `floorUsdMicro` is the least a helper's
++   * first call can cost: `LEAST_HELPER_BRIEF` on the model a cheaper helper of that run gets,
++   * priced as `ask_helper` prices it. Each driver this executor has is read (the API key's loop
++   * and, with one, Claude Code on the subscription); the one with the most room answers. When
++   * the cap is below the floor, every `ask_helper` of that run is refused (`helper_no_room`) or
++   * never made, so the Start dialog and the plan card do not say the specialist may use helpers
++   * for it. Null: no helper is offered here, or no specialist of this install runs the task.
++   */
++  async helperRoomAtStart(
++    task: Pick<
++      TaskRow,
++      "specialist" | "risk_tier" | "attempt" | "budget_usd_micro" | "actual_cost_usd_micro"
++    > &
++      Partial<Pick<TaskRow, "project_id" | "title" | "outcome" | "acceptance_criteria">>,
++    agentId: string,
++    reviewRoomUsdMicro = 0,
++  ): Promise<{ capUsdMicro: number; floorUsdMicro: number } | null> {
++    const port = this.deps.helpers;
++    if (!port?.offered) return null;
++    const named = task.specialist ?? "coder";
++    const spec =
++      this.deps.specialists(named) ?? this.deps.specialists(canonicalSpecialistName(named));
++    if (!spec) return null;
++    const project = task.project_id
++      ? await this.deps.store.project.get(task.project_id).catch(() => undefined)
++      : undefined;
++    const { settings } = await this.runSettingsOf(spec, agentId);
++    const tier = this.tierOf(task as TaskRow, settings.tier, project);
++    const helperTier = helperTierOf(tier, LEAST_HELPER_BRIEF.tier);
++    const ladder = this.deps.modelConfig?.()?.ladder;
++    const runCap = workRunCapOf(task, spec.maxBudgetUsdMicro, reviewRoomUsdMicro).capUsdMicro;
++    const registry = this.deps.toolsFor?.() ?? this.deps.tools;
++    const system = withHelpersSection(spec.prompt, true);
++    const words = leastBriefText(task, spec.name);
++    // What the run's first message adds that is not read here (its git, date, retry and web
++    // lines, the task's context block, and the lessons recalled for it, up to their budget), as
++    // tokens on top: the sentence is left out rather than said for a run that cannot get one.
++    const extraTokens =
++      FIRST_BRIEF_ALLOWANCE_TOKENS +
++      (this.deps.memory
++        ? memoryBudgetOf(
++            project?.settings,
++            TASK_MEMORY_BUDGET_SETTING,
++            this.deps.taskMemoryTokenBudget ?? DEFAULT_TASK_MEMORY_TOKEN_BUDGET,
++          )
++        : 0);
++    const helperFloorOn = (
++      model: string,
++      price: (call: {
++        model: string;
++        system: string;
++        prompt: string;
++        tools: readonly string[];
++      }) => number,
++    ) =>
++      helperFirstCallWorst(LEAST_HELPER_BRIEF, {
++        model,
++        parentTools: spec.allowedTools,
++        drafts: !writesNoFile(profileOf(spec).registryTools),
++        skills: [],
++        classOf: (name) => registry.get(name)?.actionClass,
++        system: port.prompt().text,
++        nowIso: new Date(this.deps.clock.now()).toISOString(),
++        firstCallUsdMicro: price,
++      });
++    const roomOf = (parent: { worst: number; input: number }, floorUsdMicro: number) => ({
++      capUsdMicro:
++        parent.worst > runCap ? 0 : Math.floor(HELPER_SHARE * Math.max(0, runCap - parent.worst)),
++      floorUsdMicro,
++    });
++    // The API key's loop: the loop's own count of system, words and tool definitions.
++    const loopModel = modelIdFor(tier, this.deps.provider.name, ladder);
++    const loopPricing = this.loopPricing(loopModel, { kind: "off" } as FastModeDecision);
++    const loopInput =
++      loopCallTokens(
++        (t) => this.deps.provider.countTokens(t),
++        system,
++        [{ role: "user", content: words }],
++        registry.definitions(
++          [...spec.allowedTools, ASK_HELPER_TOOL],
++          (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
++        ),
++      ) + extraTokens;
++    const rooms = [
++      roomOf(
++        {
++          worst: loopPricing.estimate(loopInput, settings.maxTokens),
++          input: loopPricing.estimate(loopInput, 0),
++        },
++        helperFloorOn(
++          modelIdFor(helperTier, this.deps.provider.name, ladder),
++          this.helperFirstCallPricer(null, this.deps.provider, settings.maxTokens),
++        ),
++      ),
++    ];
++    // Claude Code on the subscription: its pre-flight of the first call.
++    const sdk = this.deps.sdk;
++    if (sdk) {
++      const provider = sdk.providerName ?? "anthropic";
++      const sdkPricing = sdk.pricing(modelIdFor(tier, provider, ladder));
++      const padded = `${words}${" ".repeat(4 * extraTokens)}`;
++      rooms.push(
++        roomOf(
++          {
++            worst: sdkFirstCallUsdMicro(sdkPricing, system, padded),
++            input: sdkPricing.estimate(
++              CLAUDE_CODE_PROMPT_TOKENS + Math.ceil((system.length + padded.length) / 4),
++              0,
++            ),
++          },
++          helperFloorOn(
++            modelIdFor(helperTier, provider, ladder),
++            this.helperFirstCallPricer(sdk, this.deps.provider, settings.maxTokens),
++          ),
++        ),
++      );
++    }
++    return rooms.reduce((best, r) =>
++      r.capUsdMicro - r.floorUsdMicro > best.capUsdMicro - best.floorUsdMicro ? r : best,
++    );
++  }
++
+   /** helpers-core: the helpers of one parent run, wired to its driver and source. */
+   private helperRunsFor(at: {
+     ctx: Parameters<TaskExecutor["execute"]>[0];
+@@ -2630,22 +2854,7 @@ export class LoopTaskExecutor implements TaskExecutor {
+             : modelIdFor(tier, this.deps.provider.name, at.modelLadder),
+         pricingFor: (model) =>
+           sdk ? sdk.pricing(model) : this.loopPricing(model, { kind: "off" } as FastModeDecision),
+-        firstCallUsdMicro: ({ model, system, prompt, tools }) => {
+-          if (sdk) return sdkFirstCallUsdMicro(sdk.pricing(model), system, prompt);
+-          const defs = registry().definitions(
+-            tools,
+-            (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
+-          );
+-          return this.loopPricing(model, { kind: "off" } as FastModeDecision).estimate(
+-            loopCallTokens(
+-              (t) => at.provider.countTokens(t),
+-              system,
+-              [{ role: "user", content: prompt }],
+-              defs,
+-            ),
+-            at.maxTokens,
+-          );
+-        },
++        firstCallUsdMicro: this.helperFirstCallPricer(sdk, at.provider, at.maxTokens),
+         provider: sdk ? SDK_RUN_PROVIDER : this.deps.provider.name,
+         billingSourceId: choice.sourceId,
+         helpersOn: () => this.helpersOn(child.claims.agentId, spec.name),
+diff --git a/home/user/Forerunner/.claude/worktrees/wf_6fc70491-123-1/packages/runtime/test/helpers-room.test.ts b/home/user/Forerunner/.claude/worktrees/wf_6fc70491-123-1/packages/runtime/test/helpers-room.test.ts
+new file mode 100644
+index 00000000..c23706a8
+--- /dev/null
++++ b/home/user/Forerunner/.claude/worktrees/wf_6fc70491-123-1/packages/runtime/test/helpers-room.test.ts
+@@ -0,0 +1,142 @@
++import type { EventRow } from "@forerunner/state";
++import { afterEach, describe, expect, it } from "vitest";
++import type { ModelRequest } from "../src/provider/types.ts";
++import type { ScriptReply } from "./helpers.ts";
++import {
++  closeWorlds,
++  coderTask,
++  defaultReply,
++  isHelper,
++  moneyHolds,
++  runSession,
++  turnOf,
++  type World,
++  world,
++} from "./helpers-world.ts";
++
++/**
++ * fixup2 of helpers-visible (item G, ADR 0125): the Start dialog says "The coder may use helpers,
++ * ..." only when one of the coder's tasks there has room for a helper. A helper may spend at most
++ * a quarter of what its parent's run has left when it asks (HL-4); the parent's first call comes
++ * before any ask; below the least a helper's first call can cost, `ask_helper` is refused
++ * `helper_no_room` whatever the brief says. The review saw a CHF 0.02 task refused while the
++ * dialog promised helpers.
++ *
++ * Both boundaries are found through the runtime itself, never from its own arithmetic: the
++ * smallest task budget whose Start check says the sentence (the daemon's route), and the smallest
++ * budget at which a session's coder, asking with the least brief `ask_helper` takes, gets a
++ * helper (its Run row, its log line). The coder's own calls are priced near nothing, so its run
++ * has all of its cap left when it asks: the most room a run of that budget can have.
++ */
++const LEAST_ASK = {
++  goal: "Draft one test file.",
++  contextLinks: ["src/sum.ts"],
++  returns: "a patch.!!",
++  acceptance: ["runs."],
++  tools: [],
++};
++
++const TINY = { input_tokens: 1, output_tokens: 1 };
++
++/** The coder asks with the least brief, then says it is done; its calls cost next to nothing. */
++function leastAsk(w: World, req: ModelRequest): ScriptReply | undefined {
++  if (isHelper(req)) return undefined;
++  if (turnOf(req) === 0) return { usage: TINY, tools: [{ name: "ask_helper", input: LEAST_ASK }] };
++  return { ...defaultReply(w, req), usage: TINY, tools: [], text: "Done. Lesson: none." };
++}
++
++async function startLines(w: World): Promise<string[]> {
++  const r = await w.call<{ helpers: string[] }>(`/projects/${w.projectId}/start-check`);
++  expect(r.status).toBe(200);
++  return r.json.helpers;
++}
++
++/** A fresh coder task of this budget, run alone: whether its coder got a helper. */
++async function helperStarts(w: World, budgetUsdMicro: number) {
++  const task = await coderTask(w, "Draft the tests for sum", budgetUsdMicro);
++  const sessionId = await runSession(w);
++  const helpers = (await w.rt.store.run.forTask(task.id)).filter((r) => r.parent_run_id);
++  const events = await w.rt.store.event.list(sessionId, 0, 1000);
++  const started = events.filter((e: EventRow) => e.type === "helper.started").length;
++  // Every way it went, the money holds (a refused ask spends nothing).
++  await moneyHolds(w, sessionId, task.id);
++  expect(started).toBe(helpers.length);
++  await w.rt.store.task.patch(task.id, { status: "cancelled" });
++  return { started: helpers.length > 0, helpers, task };
++}
++
++afterEach(closeWorlds);
++
++describe("fixup2 of helpers-visible (item G): the Start dialog promises a helper only where one has room", () => {
++  it("the dialog says the sentence only for a task budget at which the coder can get a helper, and near that boundary, found by running sessions on each side", async () => {
++    const probe = await world({ reply: leastAsk });
++    const task = await coderTask(probe, "Draft the tests for sum", 3_000_000);
++    // A budget that holds a helper says the sentence.
++    expect(await startLines(probe)).toEqual([
++      "The coder may use helpers, paid from each task's budget.",
++    ]);
++    // The smallest budget whose dialog says it, through the route.
++    let lo = 1;
++    let hi = 3_000_000;
++    while (hi - lo > 1) {
++      const mid = Math.floor((lo + hi) / 2);
++      await probe.rt.store.task.patch(task.id, { budget_usd_micro: mid });
++      if ((await startLines(probe)).length > 0) hi = mid;
++      else lo = mid;
++    }
++    await probe.rt.store.task.patch(task.id, { budget_usd_micro: lo });
++    expect(await startLines(probe)).toEqual([]);
++    await probe.rt.store.task.patch(task.id, { budget_usd_micro: hi });
++    expect(await startLines(probe)).toHaveLength(1);
++    await probe.rt.store.task.patch(task.id, { status: "cancelled" });
++
++    // The smallest budget at which a helper starts, by running sessions.
++    expect((await helperStarts(probe, 3_000_000)).started).toBe(true);
++    let runLo = 1;
++    let runHi = 3_000_000;
++    while (runHi - runLo > 1) {
++      const mid = Math.floor((runLo + runHi) / 2);
++      if ((await helperStarts(probe, mid)).started) runHi = mid;
++      else runLo = mid;
++    }
++    expect((await helperStarts(probe, runLo)).started).toBe(false);
++    const at = await helperStarts(probe, runHi);
++    expect(at.started).toBe(true);
++    // Its cap was a quarter of the run's room at most, and it never passed the task's budget.
++    expect(at.helpers[0]?.cost_usd_micro ?? 0).toBeLessThanOrEqual(Math.floor(runHi / 4));
++    expect(at.task.budget_usd_micro).toBe(runHi);
++
++    // The sentence is never said for a budget at which no helper can start (the review's CHF
++    // 0.02 task among them): its boundary is at or above the helpers' ...
++    expect(hi).toBeGreaterThanOrEqual(runHi);
++    expect((await helperStarts(probe, lo)).started).toBe(runHi <= lo);
++    // ... and close to it: it leaves the sentence out only where the run's first message may
++    // be larger than the least the dialog can read (its date, git and context lines, and the
++    // lessons recalled for it), never for every small budget.
++    expect(hi).toBeLessThan(2 * runHi);
++  }, 300_000);
++
++  it("the sentence's check moves no other figure: the Start check's estimates, refusals and budgets are the same with helpers offered and not; only its helper lines differ", async () => {
++    const on = await world({ reply: leastAsk });
++    const off = await world({ reply: leastAsk, offered: false });
++    const view = async (w: World) => {
++      const ids: string[] = [w.projectId];
++      for (const budget of [20_000, 3_000_000, 90_000_000])
++        ids.push((await coderTask(w, `Draft the tests for sum at ${budget}`, budget)).id);
++      const r = await w.call<Record<string, unknown>>(`/projects/${w.projectId}/start-check`);
++      expect(r.status).toBe(200);
++      const { helpers, ...rest } = r.json;
++      let text = JSON.stringify(rest);
++      ids.forEach((id, i) => {
++        text = text.split(id).join(`id${i}`);
++      });
++      return { helpers, rest: JSON.parse(text) as unknown };
++    };
++    const a = await view(on);
++    const b = await view(off);
++    expect(a.rest).toEqual(b.rest);
++    // The task of CHF 0.02 or so has no room, the others do: one sentence; none without helpers.
++    expect(a.helpers).toEqual(["The coder may use helpers, paid from each task's budget."]);
++    expect(b.helpers).toEqual([]);
++  }, 120_000);
++});

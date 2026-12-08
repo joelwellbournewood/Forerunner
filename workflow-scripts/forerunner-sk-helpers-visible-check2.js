@@ -13,6 +13,9 @@ const REPO = '/home/user/Forerunner'
 const AREA_FROM = '960dba1e229a1ed6669f1e37baf09bbb1fc9ef55'
 const HEAD = '8b6b783d349c21a28301ab967376e473b81f6e50'
 const BASE = '960dba1e229a1ed6669f1e37baf09bbb1fc9ef55'
+// The first fixup2 run (wf_6fc70491-123) was stopped by a container restart at about 01:07 UTC on 8 Dec.
+const FIX_FROM = 'cbeef50219cb652e5891256f0424c03c40899daf'
+const CONTINUE = `CONTINUATION (session lead, 8 Dec 01:15 UTC). An earlier run of this fix-up was stopped by a container restart. It had committed item A as ${FIX_FROM} ("helpers-visible: the Start dialog's helper figure says money, not work (HL-8, HL-12)"); fix/helpers-visible points at it. Item G was almost done but not committed: its uncommitted work is saved as /tmp/frbench/fixup2-G-wip.patch (12 files changed plus the new packages/runtime/test/helpers-room.test.ts; it applies cleanly to ${FIX_FROM}). Its approach: the Start dialog and the plan card give a specialist's helper sentence only when at least one of its tasks there has room for a helper (helperRoomAtStart in the executor, a pure room function in helpers/run.ts shared with firstCallWorst, startHelperLines in server.ts, planHelperLines in plan-tasks.ts, the fake daemon); its new cases in helpers-room.test.ts, apps/ui/test/helpers-sentence.test.tsx and apps/ui/test/real-daemon-helpers-visible.test.ts were shown to fail with the G sources swapped back to ${FIX_FROM}'s; the docs were updated. Its last step, pnpm typecheck, was killed (exit 137) by the restart. Do this first: after the setup below, \`git apply /tmp/frbench/fixup2-G-wip.patch\`; read the whole patch critically (it is a draft, not a fact: check the room rule matches what the helper ask really allows, at the boundary budgets, on both billing paths, and that the worst case, caps and start check are unchanged); run the typecheck and G's tests on head; show again that G's boundary cases fail with its sources at ${FIX_FROM}; then commit G. Then items B, C, D, E, F, H and the full validation. Item A is done: do not redo it, but the check will read it.`
 const TRAILER = `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01RnhAjh3NRzs8pWu1az7fYz`
 
@@ -39,6 +42,7 @@ Rules (binding):
 - Playwright: \`cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts\` and run with --config playwright.local.config.ts (never commit that file; never run playwright install).
 - Real-daemon UI tests live in apps/ui/test/real-daemon-<topic>.test.ts with apps/ui/test/real-daemon-harness.ts; never re-create real-daemon.test.ts. A composed test that runs a session waits with settleSessions(rt) before each close and removes its homes with removeHomes(homes).
 - Windows CI is several times slower: in new tests wait for the event, not for real time.
+- If a heavy command is killed (exit 137), check free memory (free -g), stop your bench and dockerd, and run it once more; say so in the report. That is not a flaky test: never retry a failing test.
 - Words the person reads follow design section 5: one sentence read at a glance, CHF only, names not ids, no markdown, no raw states, a sentence promises only what the app does.
 - Do not edit docs/status/UPDATE-LOG.md, CHANGELOG.md, docs/requirements.md or docs/design/core-experience.md. Do update the maintainer doc of every module you change.
 - Never push, never open a pull request, never touch ${REPO}'s working tree or its checked-out branch. Never git add -N. Never cd into another agent's worktree.
@@ -74,8 +78,8 @@ const LENS = {
   required: ['verdict', 'blocking', 'non_blocking', 'items', 'tests_run', 'container_case', 'money_check'],
 }
 
-const fixPrompt = (items, from, label, daemonPort, uiPort) => `${COMMON}
-You make a fix-up of fix/helpers-visible (${label}).
+const fixPrompt = (items, from, label, daemonPort, uiPort, cont) => `${COMMON}
+You make a fix-up of fix/helpers-visible (${label}).${cont ? `\n${cont}` : ''}
 You run in a fresh git worktree (your current directory). Set it up: \`git checkout -B ${label}-helpers-visible fix/helpers-visible\` (check HEAD is ${from}; if not, stop and report it), \`flock /tmp/frbench/heavy.lock pnpm install --frozen-lockfile\`. A bench, if you start one, uses daemon port ${daemonPort} and UI port ${uiPort} (scripts/bench/README.md), with its home under /tmp/frbench/${label}-helpers-visible/.
 Fix these, each with a test that fails on ${from} and passes after, at the boundary the person uses and in the unit (if you judge one wrong, say why with evidence instead; an item marked never_cut cannot go to not_done for lack of time):
 ${items.map((f, i) => `${i + 1}. ${JSON.stringify(f)}`).join('\n')}
@@ -96,8 +100,8 @@ Work only in your own detached worktree under /tmp/frbench/ (\`git -C ${REPO} wo
 Verdict fix-needed only for an item not covered (a never-cut item partly covered counts as not covered), a test that cannot fail, a container case that does not really run, a money invariant that does not hold, a false sentence, or a regression. Everything else is non_blocking.`
 
 phase('Fix')
-const fix = await agent(fixPrompt(ITEMS, HEAD, 'fixup2', 49860, 3460), { label: 'fixup2:helpers-visible', phase: 'Fix', isolation: 'worktree', schema: FIX_SCHEMA })
-if (!fix || !/^[0-9a-f]{40}$/.test(String(fix.head_sha)) || fix.head_sha === HEAD) {
+const fix = await agent(fixPrompt(ITEMS, FIX_FROM, 'fixup2', 49860, 3460, CONTINUE), { label: 'fixup2:helpers-visible', phase: 'Fix', isolation: 'worktree', schema: FIX_SCHEMA })
+if (!fix || !/^[0-9a-f]{40}$/.test(String(fix.head_sha)) || fix.head_sha === HEAD || fix.head_sha === FIX_FROM) {
   return { fix, check: null, fix3: null, check3: null, verdict: 'no-fix-head' }
 }
 log(`fixup2: head ${fix.head_sha.slice(0, 8)}, ${fix.commits.length} commits, ${fix.fixed.length} fixed, ${fix.not_done.length} not done`)

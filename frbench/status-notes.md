@@ -1816,3 +1816,16 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Ports: fixup2 49860/3460, check2 49870/3470, fixup3 49880/3480, check3 49890/3490.
 - Owner should know (hand-over): HQ-2 (a)'s "you can switch any of them" changed: the eight unmeasured specialists have no switch until measured.
 - Then: node /tmp/frbench/build-sk-merge.cjs helpers-visible 960dba1e229a1ed6669f1e37baf09bbb1fc9ef55 fix/helpers-core
+
+## 08 Dec 00:57 UTC: check-in 199
+- Review (wf_e0037385-0a0) and fixup were already read at 00:35; fixup2 + check2 (wf_6fc70491-123, task wslt63mvm) launched 00:39 with items A–H. The check-in's watch items are covered: HL-22 money = E, the small-budget promise (incl. the subscription USD 0.50 budget) = G, jobs/calibration.ts = check step 6; merge-extra still runs at the merge.
+- fixup2 progress: item A committed (cbeef502 "the Start dialog's helper figure says money, not work"); fix/helpers-visible follows it.
+- backup-191 pushed 796a4f68; backup-192 pushed 9eb84086. Dashboard v330.
+- No owner reply yet (usage %, GitHub plan, 4 decisions by Sun 13 Dec).
+- Next: check-in 200 about 01:50 UTC.
+
+## 08 Dec 01:11 UTC: container restart at about 01:07; fixup2 relaunched
+- The restart stopped wf_6fc70491-123 mid-Fix. Saved: item A committed (cbeef502, fix/helpers-visible); item G uncommitted (12 files + helpers-room.test.ts), saved as /tmp/frbench/fixup2-G-wip.patch (paths fixed; applies cleanly to cbeef502; copy .keep holds the raw version). Its last step, pnpm typecheck, got exit 137 from the restart.
+- Removed seven finished workflow worktrees (wf_ae64943e-52d-1..3, wf_e0037385-0a0-1..3, wf_6fc70491-123-1); only untracked playwright.local.config.ts was in them. Branches kept.
+- Script edited: FIX_FROM cbeef502 + CONTINUE note (apply the patch, review it critically, typecheck, re-show G fails at cbeef502, commit; then B–H); a heavy command killed with 137 may run once more after a memory check.
+- Relaunched as wf_4c8ebb0f-e81 (task w6z67o9tn). /tmp/frbench survived the restart.
