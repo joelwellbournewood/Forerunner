@@ -2673,14 +2673,18 @@ export class LoopTaskExecutor implements TaskExecutor {
    * `reviewRoomUsdMicro` as the runner prices it; or its specialist's limit) less that first
    * call's worst case, and 0 when that worst case is above the cap. Both are counted from the least they can be (the
    * specialist's prompt with its Helpers section, its tools with `ask_helper`, and the task's own
-   * words; the brief the run gets holds more), and before the session's budget or an outer limit
-   * take any of the cap (each only makes it smaller). `floorUsdMicro` is the least a helper's
-   * first call can cost: `LEAST_HELPER_BRIEF` on the model a cheaper helper of that run gets,
-   * priced as `ask_helper` prices it. Each driver this executor has is read (the API key's loop
-   * and, with one, Claude Code on the subscription); the one with the most room answers. When
-   * the cap is below the floor, every `ask_helper` of that run is refused (`helper_no_room`) or
-   * never made, so the Start dialog and the plan card do not say the specialist may use helpers
-   * for it. Null: no helper is offered here, or no specialist of this install runs the task.
+   * words; the brief the run gets holds more). The run's cap is also what the session's work
+   * budget allows (`at.sessionWorkUsdMicro`, the start check's or the project's) and what the
+   * project's budget or this month's cap still allow (`outerRemainder`, with the review's room
+   * kept inside it as the run keeps it), as `execute` caps the run. `floorUsdMicro` is the
+   * least a helper's first call can cost: `LEAST_HELPER_BRIEF` on the model a cheaper helper of
+   * that run gets, priced as `ask_helper` prices it. The driver is the one the run's billing
+   * pick gives it (`at.ownerHumanId`): the API key's loop, or Claude Code on the subscription,
+   * whose first call holds Claude Code's own prompt; when the pick cannot be read now (a wait
+   * for a credential), the driver with the least room answers. When the cap is below the
+   * floor, every `ask_helper` of that run is refused (`helper_no_room`) or never made, so the
+   * Start dialog and the plan card do not say the specialist may use helpers for it. Null: no
+   * helper is offered here, or no specialist of this install runs the task.
    */
   async helperRoomAtStart(
     task: Pick<
@@ -2690,6 +2694,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       Partial<Pick<TaskRow, "project_id" | "title" | "outcome" | "acceptance_criteria">>,
     agentId: string,
     reviewRoomUsdMicro = 0,
+    at: { sessionWorkUsdMicro?: number; ownerHumanId?: string } = {},
   ): Promise<{ capUsdMicro: number; floorUsdMicro: number } | null> {
     const port = this.deps.helpers;
     if (!port?.offered) return null;
@@ -2704,7 +2709,41 @@ export class LoopTaskExecutor implements TaskExecutor {
     const tier = this.tierOf(task as TaskRow, settings.tier, project);
     const helperTier = helperTierOf(tier, LEAST_HELPER_BRIEF.tier);
     const ladder = this.deps.modelConfig?.()?.ladder;
-    const runCap = workRunCapOf(task, spec.maxBudgetUsdMicro, reviewRoomUsdMicro).capUsdMicro;
+    // As `execute` caps the run: its own cap (its task's budget less its review's room, or its
+    // specialist's limit), then the session's work budget, then the project's budget or this
+    // month's cap at their stop lines, the review's room kept inside when it fits.
+    let runCap = workRunCapOf(task, spec.maxBudgetUsdMicro, reviewRoomUsdMicro).capUsdMicro;
+    if (at.sessionWorkUsdMicro !== undefined)
+      runCap = Math.min(runCap, Math.max(0, Math.floor(at.sessionWorkUsdMicro)));
+    if (at.ownerHumanId) {
+      const outer = await this.deps.driver
+        .outerRemainder?.(
+          { humanId: at.ownerHumanId, ...(task.project_id ? { projectId: task.project_id } : {}) },
+          runCap,
+        )
+        .catch(() => undefined);
+      if (outer && outer.usdMicro < runCap) {
+        const room = Math.max(0, Math.round(reviewRoomUsdMicro));
+        runCap = room > 0 && room * 2 <= outer.usdMicro ? outer.usdMicro - room : outer.usdMicro;
+      }
+    }
+    // The driver the run's billing pick gives it; unknown (no pick now): the least room answers.
+    let driver: "loop" | "sdk" | null = this.deps.billing ? null : "loop";
+    if (this.deps.billing && at.ownerHumanId) {
+      try {
+        const needs = await this.taskNeeds(task as TaskRow, at.ownerHumanId, spec);
+        const pick = await this.deps.billing.pick(
+          await this.billingRequestOf(
+            { runner: "pc", agentId, ownerHumanId: at.ownerHumanId },
+            tier,
+            needs,
+          ),
+        );
+        driver = pick.driver === "sdk" ? "sdk" : "loop";
+      } catch {
+        driver = null;
+      }
+    }
     const registry = this.deps.toolsFor?.() ?? this.deps.tools;
     const system = withHelpersSection(spec.prompt, true);
     const words = leastBriefText(task, spec.name);
@@ -2757,30 +2796,36 @@ export class LoopTaskExecutor implements TaskExecutor {
           (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
         ),
       ) + extraTokens;
-    const rooms = [
-      roomOf(
-        {
-          worst: loopPricing.estimate(loopInput, settings.maxTokens),
-          input: loopPricing.estimate(loopInput, 0),
-        },
-        helperFloorOn(
-          modelIdFor(helperTier, this.deps.provider.name, ladder),
-          this.helperFirstCallPricer(null, this.deps.provider, settings.maxTokens),
+    const rooms: { capUsdMicro: number; floorUsdMicro: number }[] = [];
+    if (driver !== "sdk" || !this.deps.sdk)
+      rooms.push(
+        roomOf(
+          {
+            worst: loopPricing.estimate(loopInput, settings.maxTokens),
+            input: loopPricing.estimate(loopInput, 0),
+          },
+          helperFloorOn(
+            modelIdFor(helperTier, this.deps.provider.name, ladder),
+            this.helperFirstCallPricer(null, this.deps.provider, settings.maxTokens),
+          ),
         ),
-      ),
-    ];
-    // Claude Code on the subscription: its pre-flight of the first call.
+      );
+    // Claude Code on the subscription: its pre-flight of the first call, its own prompt included.
     const sdk = this.deps.sdk;
-    if (sdk) {
+    if (sdk && driver !== "loop") {
       const provider = sdk.providerName ?? "anthropic";
       const sdkPricing = sdk.pricing(modelIdFor(tier, provider, ladder));
+      const sdkSystem = withHelpersSection(
+        (this.deps.specialists(spec.name, "sdk") ?? spec).prompt,
+        true,
+      );
       const padded = `${words}${" ".repeat(4 * extraTokens)}`;
       rooms.push(
         roomOf(
           {
-            worst: sdkFirstCallUsdMicro(sdkPricing, system, padded),
+            worst: sdkFirstCallUsdMicro(sdkPricing, sdkSystem, padded),
             input: sdkPricing.estimate(
-              CLAUDE_CODE_PROMPT_TOKENS + Math.ceil((system.length + padded.length) / 4),
+              CLAUDE_CODE_PROMPT_TOKENS + Math.ceil((sdkSystem.length + padded.length) / 4),
               0,
             ),
           },
@@ -2791,8 +2836,8 @@ export class LoopTaskExecutor implements TaskExecutor {
         ),
       );
     }
-    return rooms.reduce((best, r) =>
-      r.capUsdMicro - r.floorUsdMicro > best.capUsdMicro - best.floorUsdMicro ? r : best,
+    return rooms.reduce((least, r) =>
+      r.capUsdMicro - r.floorUsdMicro < least.capUsdMicro - least.floorUsdMicro ? r : least,
     );
   }
 

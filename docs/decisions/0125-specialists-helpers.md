@@ -224,6 +224,12 @@ a specialist's sentence only when one of its tasks there has room for a helper:
 (the call that asks is paid before the ask is read), covers the least a helper's first call can
 cost on the model it would get. Where the check cannot be read exactly (the run's brief holds
 lines only the run writes), it counts more, so the sentence is left out rather than said for a
-run that cannot get a helper. Nothing else moves: the helper's cap and refusals (HL-4) and the
-start check's estimates and refusals are as before; the Start estimate counts the helpers'
-cost and the dearer calls through the specialist's samples, which hold them.
+run that cannot get a helper. The run's cap in that check is capped as the run's own is: by
+the session's work budget (the budget the Start dialog prices, the project's session budget for
+the plan card), the project's budget and this month's cap, and it is priced on the driver the
+task's billing pick gives the run (Claude Code on the subscription holds its own long prompt in
+its first call, so a subscription run needs a larger budget for a helper); when no pick can be
+read now, the driver with the least room answers. Nothing else moves: the helper's cap and
+refusals (HL-4) and the start check's estimates and refusals are as before; the Start estimate
+counts the helpers' cost and the dearer calls through the specialist's samples, which hold them
+(the task's ledger, helper rows included).

@@ -15083,14 +15083,21 @@ plan card's (`plan-tasks.ts` `planHelperLines`) sentence. Both hand it the speci
 `PlanHelperTask`), and it says the sentence only when one of them has room for a helper (fixup2
 of helpers-visible, item G): `TaskExecutor.helperRoomAtStart(task, agentId, reviewRoom)` reads,
 for each driver it has, `HELPER_SHARE` of the run's cap at its start (`workRunCapOf`, with the
-review room the runner keeps) less the worst case of the parent's first call (its prompt with
-the Helpers section, its tools with `ask_helper`, the task's least brief, `leastBriefText`,
-and `FIRST_BRIEF_ALLOWANCE_TOKENS` plus the memory budget for what the brief adds), against
-the least a helper's first call can cost (`helperFirstCallWorst` of `LEAST_HELPER_BRIEF` in
-`helpers/run.ts`, the same arithmetic `ask_helper` refuses with). A failed read counts as no
-room. The caps, the refusals and the start check's other figures are unchanged
-(`helpers-room.test.ts`; `real-daemon-helpers-visible.test.ts` "a task budget of CHF 0.012 ...
-promises a helper only if the run can start one"). The estimates count a helper row's
+review room the runner keeps, then the session's work budget `at.sessionWorkUsdMicro`: the
+start check's `workBudgetUsdMicro`, the project's for a plan card; then `outerRemainder` for the
+project's budget and this month's cap, as `execute` caps the run) less the worst case of the
+parent's first call (its prompt with the Helpers section, its tools with `ask_helper`, the
+task's least brief, `leastBriefText`, and `FIRST_BRIEF_ALLOWANCE_TOKENS` plus the memory budget
+for what the brief adds), against the least a helper's first call can cost
+(`helperFirstCallWorst` of `LEAST_HELPER_BRIEF` in `helpers/run.ts`, the same arithmetic
+`ask_helper` refuses with). It prices on the driver the task's billing pick gives the run
+(`at.ownerHumanId`; Claude Code's first call holds `CLAUDE_CODE_PROMPT_TOKENS`), and on the
+driver with the least room when no pick can be read now. A failed read counts as no room. The caps, the refusals and the start check's other figures are unchanged
+(`helpers-room.test.ts`, which finds each boundary through the start check's route and by
+running sessions: the task's budget on the API key and on the subscription, the session's
+budget, and the Start estimate with and without a helper's sample;
+`real-daemon-helpers-visible.test.ts` "a task budget of CHF 0.012 ... promises a helper only if
+the run can start one" and "a coder task with no budget of its own in a session of CHF 0.02"). The estimates count a helper row's
 cost in its task's work cost and keep `helperShare(specialist)` over the newest 20 samples.
 `task.late_cost` (`LATE_COST_EVENT`) says what a stopped run reported after it returned, and
 `SessionRepo.syncSpent` sets the session row's spend to its ledger sum, so a late report counts

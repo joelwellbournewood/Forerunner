@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { money } from "./fixtures.ts";
 import { createHarness, renderApp } from "./helpers.tsx";
 
@@ -146,6 +146,36 @@ describe("helpers-core (HL-8): the Start dialog says which specialists may use h
     const dialog = await openDialog(harness);
     expect(within(dialog).queryByTestId("start-session-helpers")).toBeNull();
     expect(dialog).not.toHaveTextContent(/helpers/);
+  });
+
+  // fixup2 of helpers-visible (item G, the second part): the session's budget caps every run, so
+  // a session budget the person types too small for a helper takes the sentence away, as the
+  // daemon's check reads it with the dialog's budget.
+  it("a session budget typed too small for a helper takes the sentence away; a larger one brings it back", async () => {
+    const harness = createHarness();
+    harness.daemon.state.helpers = { offered: true, share: { researcher: 0.2 } };
+    for (const t of harness.daemon.state.tasks)
+      if (t.projectId === "proj_atlas") {
+        t.budget = money(0);
+        t.estimate = money(10_000);
+      }
+    const user = userEvent.setup();
+    const dialog = await openDialog(harness);
+    expect(await within(dialog).findByTestId("start-session-helpers")).toHaveTextContent(
+      /^The researcher may use helpers/,
+    );
+    const field = within(dialog).getByRole("textbox", { name: /Session budget/ });
+    await user.clear(field);
+    await user.type(field, "0.05");
+    await vi.waitFor(() =>
+      expect(within(dialog).queryByTestId("start-session-helpers")).toBeNull(),
+    );
+    expect(dialog).not.toHaveTextContent(/helpers/);
+    await user.clear(field);
+    await user.type(field, "5");
+    expect(await within(dialog).findByTestId("start-session-helpers")).toHaveTextContent(
+      /^The researcher may use helpers/,
+    );
   });
 
   it("with one researcher task with room the dialog says the sentence", async () => {

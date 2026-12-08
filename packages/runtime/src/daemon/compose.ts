@@ -1347,10 +1347,20 @@ export interface RuntimeApp {
    * helpers-visible (item G): given the tasks of that specialist the dialog or the card prices,
    * also null when none of them has room for a helper (`HelperRoomTask`, the executor's
    * `helperRoomAtStart`: a quarter of its run's cap below the least a helper's first call
-   * costs), so the sentence never promises a helper that `ask_helper` would refuse.
+   * costs, the run capped by the session's work budget `at.sessionWorkUsdMicro`, the project's
+   * budget and this month's cap, on the driver its billing pick gives it), so the sentence
+   * never promises a helper that `ask_helper` would refuse.
    */
   helpers: {
-    lineFor(specialist: string, tasks?: readonly HelperRoomTask[]): Promise<string | null>;
+    lineFor(
+      specialist: string,
+      tasks?: readonly HelperRoomTask[],
+      /**
+       * The session's work budget the tasks would run in (the start check's, or the project's
+       * for a plan card): a run's cap is never above it, so neither is its helper's room.
+       */
+      at?: { sessionWorkUsdMicro?: number },
+    ): Promise<string | null>;
     /** helpers-visible (HL-13): whether this install offers helpers at all (Settings' rows). */
     offered(): boolean;
   };
@@ -8154,7 +8164,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     helpers: {
       offered: () => helpersOffered && !!registry.helper,
-      lineFor: async (specialist, tasks) => {
+      lineFor: async (specialist, tasks, at) => {
         if (!helpersOffered || !registry.helper) return null;
         if (!registry.runnableSpecialists().some((d) => d.name === specialist)) return null;
         const row = await store.agent.get(agent.id).catch(() => undefined);
@@ -8182,7 +8192,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
               .catch(() => null);
             if (call === null) continue;
             const r = await nextRunProbe
-              .helperRoomAtStart(task, agent.id, Math.max(0, Math.round(review + call)))
+              .helperRoomAtStart(task, agent.id, Math.max(0, Math.round(review + call)), {
+                ...(at?.sessionWorkUsdMicro !== undefined
+                  ? { sessionWorkUsdMicro: at.sessionWorkUsdMicro }
+                  : {}),
+                ownerHumanId: human.id,
+              })
               .catch(() => null);
             if (r && r.capUsdMicro >= r.floorUsdMicro) {
               room = true;

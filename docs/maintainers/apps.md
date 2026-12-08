@@ -4779,8 +4779,10 @@ coder's helper…" and `real-daemon-helpers.test.ts` (both drawer cases through 
 The Start dialog and the plan card show one line per specialist that may use helpers
 (`helpers` on the start check, `planHelpers` on a plan card's view), when the daemon offers
 them and one of the specialist's tasks has room for a helper; `helpers-sentence.test.tsx`. The
-fake daemon's `helpersLineNow(specialist, tasks)` checks the room as the daemon does, with a
-stand-in for the least first call (`FAKE_HELPER_FLOOR_USD_MICRO`).
+fake daemon's `helpersLineNow(specialist, tasks, workUsdMicro)` checks the room as the daemon
+does, within the session's work budget (the dialog's typed budget, the project's for a plan
+card, the session's own for its scripted helper), with a stand-in for the least first call
+(`FAKE_HELPER_FLOOR_USD_MICRO`).
 
 ## Helpers the person sees, and the switch (helpers-visible, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
 

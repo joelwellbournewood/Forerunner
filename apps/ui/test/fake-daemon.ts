@@ -1713,14 +1713,18 @@ type FakeHelperRoomTask = { budgetUsdMicro: number; spentUsdMicro: number };
  */
 const FAKE_HELPER_FLOOR_USD_MICRO = 20_000;
 
-/** As the daemon's room rule: a task with no budget of its own, or a quarter of what it has left. */
-function fakeHelperRoom(tasks: readonly FakeHelperRoomTask[]): boolean {
-  return tasks.some(
-    (t) =>
-      !(t.budgetUsdMicro > 0) ||
-      Math.floor(HELPER_SHARE * Math.max(0, t.budgetUsdMicro - t.spentUsdMicro)) >=
-        FAKE_HELPER_FLOOR_USD_MICRO,
-  );
+/**
+ * As the daemon's room rule: a quarter of what a task's run may spend (what is left of its own
+ * budget, none for no budget of its own, within the session's work budget when one is given)
+ * covers the least first call.
+ */
+function fakeHelperRoom(tasks: readonly FakeHelperRoomTask[], workUsdMicro?: number): boolean {
+  return tasks.some((t) => {
+    const own =
+      t.budgetUsdMicro > 0 ? Math.max(0, t.budgetUsdMicro - t.spentUsdMicro) : Number.MAX_VALUE;
+    const cap = workUsdMicro === undefined ? own : Math.min(own, Math.max(0, workUsdMicro));
+    return Math.floor(HELPER_SHARE * cap) >= FAKE_HELPER_FLOOR_USD_MICRO;
+  });
 }
 
 function fakeTotal(t: Pick<TaskView, "actual" | "spent">): number {
@@ -1827,7 +1831,11 @@ function fakeStartCheck(
      * helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`: the sentence for a
      * specialist that may use helpers here, or null. Absent: none (helpers not offered).
      */
-    helpersLine?: (specialist: string, tasks: readonly FakeHelperRoomTask[]) => string | null;
+    helpersLine?: (
+      specialist: string,
+      tasks: readonly FakeHelperRoomTask[],
+      workUsdMicro?: number,
+    ) => string | null;
   } = {},
 ): StartCheckView {
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -2104,7 +2112,7 @@ function fakeStartCheck(
             : [];
         },
       );
-      const line = opts.helpersLine?.(sp, ofSpecialist) ?? null;
+      const line = opts.helpersLine?.(sp, ofSpecialist, work) ?? null;
       return line ? [line] : [];
     }),
     busy: opts.busy ?? false,
@@ -5915,6 +5923,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           { change_card: r.changeCard as never, status: r.status as never },
           {
             has: (name) => name in FAKE_REGISTRY_TOOLS,
+            // fixup2 of helpers-visible (item G), as the daemon: in the project's session work
+            // budget (the fake's default session cap less the fifth kept for reviews).
             helpersLine: async (specialist, tasks) =>
               helpersLineNow(
                 specialist,
@@ -5922,6 +5932,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
                   budgetUsdMicro: t.budget_usd_micro,
                   spentUsdMicro: t.actual_cost_usd_micro,
                 })),
+                Math.floor(fakeSessionCapUsd(state.chfPerUsd ?? 0.8) * 0.8),
               ),
           },
         );
@@ -8026,11 +8037,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   function helpersLineNow(
     specialist: string,
     tasks?: readonly FakeHelperRoomTask[],
+    workUsdMicro?: number,
   ): string | null {
     if (!state.helpers.offered || !(specialist in FAKE_REGISTRY_TOOLS)) return null;
     if (!helpersSwitchedOn(helpersConfigNow(), specialist)) return null;
-    // fixup2 of helpers-visible (item G), as the daemon: only where a task has room for a helper.
-    if (tasks && tasks.length > 0 && !fakeHelperRoom(tasks)) return null;
+    // fixup2 of helpers-visible (item G), as the daemon: only where a task has room for a helper
+    // in the session's work budget.
+    if (tasks && tasks.length > 0 && !fakeHelperRoom(tasks, workUsdMicro)) return null;
     return helpersPlanLine(specialist, state.helpers.share[specialist] ?? null);
   }
 
@@ -12697,7 +12710,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const room = own
       ? [{ budgetUsdMicro: own.budget.usdMicro, spentUsdMicro: fakeTotal(own) }]
       : [];
-    if (helpersLineNow(task.specialist, room) === null)
+    // As the daemon's run: its cap is also within the session's work budget (its cap less the
+    // fifth kept for reviews).
+    if (
+      helpersLineNow(task.specialist, room, Math.floor(session.budgetCap.usdMicro * 0.8)) === null
+    )
       return { events: [], atEnd: () => undefined };
     const helperRunId = `${session.id}-h1`;
     const parentRunId = `${session.id}-run`;

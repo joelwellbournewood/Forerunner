@@ -1,7 +1,14 @@
 import type { EventRow } from "@forerunner/state";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+  type QueryLike,
+  type SdkServerTool,
+  type SdkToolServerFactory,
+  sdkToolServer,
+} from "../src/agent/sdk.ts";
 import type { ModelRequest } from "../src/provider/types.ts";
-import type { ScriptReply } from "./helpers.ts";
+import { SDK_RUN_PROVIDER } from "../src/session/executor.ts";
+import { type ScriptReply, settleSessions } from "./helpers.ts";
 import {
   closeWorlds,
   coderTask,
@@ -63,6 +70,106 @@ async function helperStarts(w: World, budgetUsdMicro: number) {
   expect(started).toBe(helpers.length);
   await w.rt.store.task.patch(task.id, { status: "cancelled" });
   return { started: helpers.length > 0, helpers, task };
+}
+
+/**
+ * fixup2 of helpers-visible (item G, the second part): a session of `sessionUsdMicro` (the
+ * person's budget for it), started as the Start button starts one; a start the runtime refuses
+ * starts nothing.
+ */
+async function runSessionAt(w: World, sessionUsdMicro: number): Promise<string | null> {
+  const grant = await w.rt.sessionGrant(w.projectId);
+  try {
+    const result = await w.rt.runner.start({
+      agentId: w.rt.agent.id,
+      projectId: w.projectId,
+      trigger: "manual",
+      budgetCapUsdMicro: sessionUsdMicro,
+      grant,
+    });
+    await settleSessions(w.rt);
+    return result.sessionId;
+  } catch {
+    await settleSessions(w.rt);
+    return null;
+  }
+}
+
+/** The smallest of (lo, hi] where `holds` is true, `holds(hi)` being true (`holds` grows). */
+async function smallest(lo: number, hi: number, holds: (n: number) => Promise<boolean>) {
+  let a = lo;
+  let b = hi;
+  while (b - a > 1) {
+    const mid = Math.floor((a + b) / 2);
+    if (await holds(mid)) b = mid;
+    else a = mid;
+  }
+  return { below: a, at: b };
+}
+
+type Hook = (input: Record<string, unknown>) => Promise<Record<string, unknown>>;
+const hookOf = (options: Record<string, unknown>, event: "PreToolUse" | "PostToolUse"): Hook => {
+  const hooks = options.hooks as Record<string, { hooks: Hook[] }[]>;
+  const h = hooks[event]?.[0]?.hooks[0];
+  if (!h) throw new Error(`no ${event} hook`);
+  return h;
+};
+
+/**
+ * Claude Code on the subscription, as a fake: the coder asks with the least brief through
+ * Forerunner's own tool server (the real one) and then says it is done; its helper answers at
+ * once; every message costs next to nothing, so the coder asks with all of its run's cap left.
+ */
+function leastClaudeCode() {
+  const served: SdkServerTool[][] = [];
+  const toolServer: SdkToolServerFactory = async (name, tools, built) => {
+    served.push(tools);
+    return sdkToolServer(name, tools, built);
+  };
+  const q: QueryLike = ({ options }) => {
+    const o = options ?? {};
+    const tools = served.at(-1) ?? [];
+    const helper = String((o.systemPrompt as { prompt?: string }).prompt ?? "").startsWith(
+      "# Helper",
+    );
+    return (async function* () {
+      yield { type: "system", subtype: "init", session_id: helper ? "sdk-helper" : "sdk-coder" };
+      if (helper) {
+        const text = "An answer. Lesson: none.";
+        yield {
+          type: "assistant",
+          message: { id: "h1", content: [{ type: "text", text }], usage: TINY },
+        };
+        yield { type: "result", subtype: "success", is_error: false, result: text };
+        return;
+      }
+      const pre = hookOf(o, "PreToolUse");
+      const post = hookOf(o, "PostToolUse");
+      yield {
+        type: "assistant",
+        message: { id: "c1", content: [{ type: "text", text: "Asking." }], usage: TINY },
+      };
+      await pre({
+        tool_name: "mcp__forerunner__ask_helper",
+        tool_use_id: "a1",
+        tool_input: LEAST_ASK,
+      });
+      const out = await tools.find((t) => t.name === "ask_helper")?.handler(LEAST_ASK);
+      await post({
+        tool_name: "mcp__forerunner__ask_helper",
+        tool_use_id: "a1",
+        tool_input: LEAST_ASK,
+        tool_response: out?.content,
+      });
+      const done = "Done. Lesson: none.";
+      yield {
+        type: "assistant",
+        message: { id: "c2", content: [{ type: "text", text: done }], usage: TINY },
+      };
+      yield { type: "result", subtype: "success", is_error: false, result: done };
+    })();
+  };
+  return { q, toolServer };
 }
 
 afterEach(closeWorlds);
@@ -139,4 +246,97 @@ describe("fixup2 of helpers-visible (item G): the Start dialog promises a helper
     expect(a.helpers).toEqual(["The coder may use helpers, paid from each task's budget."]);
     expect(b.helpers).toEqual([]);
   }, 120_000);
+
+  it("the Start estimate counts what helpers cost: after one task whose helper ran, the next task's figure is dearer than after the same task with helpers off, by the samples, which hold the helper's rows", async () => {
+    // The same scripted coder in both: it asks one helper (refused as no tool where none is
+    // offered), writes the test and says it is done; the helper's two calls are its only extra.
+    const on = await world();
+    const off = await world({ offered: false });
+    const figure = async (w: World) => {
+      const first = await coderTask(w);
+      await runSession(w);
+      const helperCost = (await w.rt.store.run.forTask(first.id))
+        .filter((r) => r.parent_run_id)
+        .reduce((s, r) => s + r.cost_usd_micro, 0);
+      const next = await coderTask(w, "Draft more tests for sum");
+      const r = await w.call<{ runnable: { taskId: string; estimate: { usdMicro: number } }[] }>(
+        `/projects/${w.projectId}/start-check`,
+      );
+      expect(r.status).toBe(200);
+      const row = r.json.runnable.find((t) => t.taskId === next.id);
+      expect(row, "the next task is in the Start dialog's plan").toBeDefined();
+      return { estimate: row?.estimate.usdMicro ?? 0, helperCost };
+    };
+    const a = await figure(on);
+    const b = await figure(off);
+    expect(a.helperCost).toBeGreaterThan(0);
+    expect(b.helperCost).toBe(0);
+    expect(a.estimate).toBeGreaterThan(b.estimate);
+  }, 120_000);
+
+  it("the session's budget caps the run, so it caps the promise: a coder task of USD 3 in a session too small for a helper hears no sentence, and that session starts none; the boundary is found by starting sessions", async () => {
+    const probe = await world({ reply: leastAsk });
+    const task = await coderTask(probe, "Draft the tests for sum", 3_000_000);
+    const saysAt = async (session: number) => {
+      const r = await probe.call<{ helpers: string[] }>(
+        `/projects/${probe.projectId}/start-check?budgetUsdMicro=${session}`,
+      );
+      expect(r.status).toBe(200);
+      return r.json.helpers.length > 0;
+    };
+    expect(await saysAt(6_000_000)).toBe(true);
+    const said = await smallest(1, 6_000_000, saysAt);
+    expect(await saysAt(said.below)).toBe(false);
+    await probe.rt.store.task.patch(task.id, { status: "cancelled" });
+
+    // The smallest session budget at which the task's coder gets a helper, by starting sessions.
+    const startsAt = async (session: number) => {
+      const t = await coderTask(probe, "Draft the tests for sum", 3_000_000);
+      const sessionId = await runSessionAt(probe, session);
+      const helpers = (await probe.rt.store.run.forTask(t.id)).filter((r) => r.parent_run_id);
+      if (sessionId) {
+        const events = await probe.rt.store.event.list(sessionId, 0, 1000);
+        expect(events.filter((e: EventRow) => e.type === "helper.started")).toHaveLength(
+          helpers.length,
+        );
+        await moneyHolds(probe, sessionId, t.id);
+      }
+      await probe.rt.store.task.patch(t.id, { status: "cancelled" });
+      return helpers.length > 0;
+    };
+    expect(await startsAt(6_000_000)).toBe(true);
+    const runs = await smallest(1, 6_000_000, startsAt);
+    // Never said for a session budget at which no helper starts ...
+    expect(said.at).toBeGreaterThanOrEqual(runs.at);
+    // ... and not left out of every budget that has room.
+    expect(said.at).toBeLessThan(2 * runs.at);
+  }, 600_000);
+
+  it("on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start", async () => {
+    const cc = leastClaudeCode();
+    const probe = await world({ sdk: cc });
+    const task = await coderTask(probe, "Draft the tests for sum", 3_000_000);
+    expect(await startLines(probe)).toEqual([
+      "The coder may use helpers, paid from each task's budget.",
+    ]);
+    const said = await smallest(1, 3_000_000, async (budget) => {
+      await probe.rt.store.task.patch(task.id, { budget_usd_micro: budget });
+      return (await startLines(probe)).length > 0;
+    });
+    await probe.rt.store.task.patch(task.id, { status: "cancelled" });
+    const runs = await smallest(1, 3_000_000, async (budget) => {
+      const r = await helperStarts(probe, budget);
+      return r.started;
+    });
+    // The runs were Claude Code's: the coder's and its helper's run rows say so.
+    const last = await coderTask(probe, "Draft the tests for sum", runs.at);
+    await runSession(probe);
+    const own = (await probe.rt.store.run.forTask(last.id)).filter((r) =>
+      r.specialist.startsWith("coder"),
+    );
+    expect(own.map((r) => r.specialist).sort()).toEqual(["coder", "coder-helper"]);
+    for (const r of own) expect(r.provider).toBe(SDK_RUN_PROVIDER);
+    expect(said.at).toBeGreaterThanOrEqual(runs.at);
+    expect(said.at).toBeLessThan(2 * runs.at);
+  }, 600_000);
 });

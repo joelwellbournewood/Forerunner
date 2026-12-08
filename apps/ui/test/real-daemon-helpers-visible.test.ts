@@ -537,4 +537,48 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
         expect(started).toBe(true);
       }
     }, 120_000);
+
+  // fixup2 of helpers-visible (item G, the second part): the session's budget caps every run of
+  // it, so a coder task with no budget of its own, in a session the person gives CHF 0.02 in the
+  // Start dialog, hears no helper sentence and its run starts none; the same task with the
+  // project's own session budget hears it and its helper starts.
+  for (const sessionChf of [0.02, null])
+    it(`a coder task with no budget of its own in a session of ${sessionChf === null ? "the project's budget" : `CHF ${sessionChf}`}: the dialog promises a helper only if the session's run can start one`, async () => {
+      const w = await world();
+      const { projectId } = await project(w);
+      const created = await w.client.createTask(projectId, {
+        title: TITLE,
+        outcome: OUTCOME,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const budget =
+        sessionChf === null ? {} : { budgetChfMicro: Math.round(sessionChf * 1_000_000) };
+      const said = (await w.client.startCheck(projectId, budget)).helpers;
+      const startedSession = await w.client.startSession({
+        agentId: w.agentId,
+        projectId,
+        ...budget,
+      });
+      const sessionId = startedSession.session?.id ?? "";
+      expect(sessionId).toBeTruthy();
+      await eventually(
+        async () => !["running", "paused"].includes((await w.client.session(sessionId)).status),
+        "the session to end",
+        async () => "",
+        60_000,
+      );
+      const helpers = (await w.rt.store.run.forTask(created.id)).filter((r) => r.parent_run_id);
+      const events = await w.client.sessionEvents(sessionId);
+      const started = events.some((e) => e.type === "helper.started");
+      expect(started).toBe(helpers.length > 0);
+      if (said.length > 0) expect(started).toBe(true);
+      if (sessionChf === null) {
+        expect(said).toEqual(["The coder may use helpers, paid from each task's budget."]);
+        expect(started).toBe(true);
+      } else {
+        expect(said).toEqual([]);
+        expect(started).toBe(false);
+      }
+    }, 120_000);
 });
