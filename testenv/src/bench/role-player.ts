@@ -920,21 +920,30 @@ function helperDraftOf(file: string, title: string): string {
  * The brief a specialist hands its helper (every field ask_helper asks for). A specialist that
  * may run commands asks its helper for them too, to run the drafted test, as a careful model
  * does (fixup of helpers-visible, HL-5, HL-11): where no container can hold them the helper only
- * drafts, and its end says it could not run checks here.
+ * drafts, and its end says it could not run checks here. A specialist that holds the page reader
+ * and whose task names web pages hands them on with it (fixup2 of helpers-visible, item D): its
+ * helper reads the first one.
  */
 function helperBriefFor(
   brief: BriefParts,
   targets: readonly string[],
   commands: boolean,
+  pages: readonly string[] = [],
 ): Record<string, unknown> {
   const file = targets[0] ?? "README.md";
   const draft = helperDraftOf(file, brief.title);
   return {
     goal: `Draft ${draft} for "${brief.title}" so each case ${file} handles is checked`,
-    contextLinks: [file],
+    contextLinks: [file, ...pages],
     returns: `a patch of ${draft}`,
     acceptance: [`${draft} names each case of ${file}`],
-    tools: ["list_dir", "read_file", "write_file", ...(commands ? ["run_command"] : [])],
+    tools: [
+      "list_dir",
+      "read_file",
+      "write_file",
+      ...(commands ? ["run_command"] : []),
+      ...(pages.length ? ["web_fetch"] : []),
+    ],
   };
 }
 
@@ -953,6 +962,13 @@ function helperAnswer(req: ModelRequest, opts: BenchOptions): Answer {
     return {
       text: "I'll look at my copy first.",
       toolCalls: [{ name: "list_dir", input: { path: ".", depth: 2 } }],
+    };
+  // fixup2 of helpers-visible (item D): a web page its brief's context names, read once.
+  const page = urlsNamed(section(brief, "Context"))[0];
+  if (page && offered(req.tools, "web_fetch") && !did("web_fetch"))
+    return {
+      text: `I'll read ${page}.`,
+      toolCalls: [{ name: "web_fetch", input: { url: page } }],
     };
   const outside = opts.helperEscape;
   if (outside && offered(req.tools, "write_file") && !wrote(outside))
@@ -1071,7 +1087,14 @@ function specialistAnswer(
       toolCalls: [
         {
           name: ASK_HELPER,
-          input: helperBriefFor(brief, targets, offered(req.tools, "run_command")),
+          input: helperBriefFor(
+            brief,
+            targets,
+            offered(req.tools, "run_command"),
+            offered(req.tools, "web_fetch")
+              ? urlsNamed(`${brief.title}\n${brief.outcome}\n${brief.criteria.join("\n")}`)
+              : [],
+          ),
         },
       ],
     };

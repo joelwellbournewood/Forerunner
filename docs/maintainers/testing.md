@@ -4367,6 +4367,10 @@ with a full brief before its own work, and the stand-in plays the helper (its ru
 when it may write, and answers with what it did. `FORERUNNER_BENCH_HELPER_ESCAPE=<absolute path>`
 makes it try a write outside its copy first (refused by the tool), and
 `FORERUNNER_BENCH_HELPER_SAYS=<line>` ends its answer with that line (an injection fixture).
+A matching specialist that holds `web_fetch` and whose task names web pages hands them to its
+helper in the brief's context with `web_fetch` among its tools, and the stand-in helper reads the
+first one before it drafts (fixup2 of helpers-visible, item D: the researcher's helper in
+`real-daemon-helpers-visible.test.ts`).
 `FORERUNNER_BENCH_HELPER_ASKS=<n>` (1 to 99, default 1; fixup2 of helpers-visible, items E and
 H) makes the matching specialist ask `n` times in one run, one helper after the other, and stop
 at the first refused ask: `real-daemon-helpers-visible.test.ts` asks five times for the refused

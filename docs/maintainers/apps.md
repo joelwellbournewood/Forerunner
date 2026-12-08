@@ -4822,5 +4822,11 @@ it; the parent with its helpers at or below its wrap-up line at each helper's en
 is whole; the person's no-room line once, after the last helper; the lines adding up to the
 header (`moneyAddsUp`). It fails with `HELPER_SHARE` at 0.5 ("helper 1: expected 16890 to be
 less than or equal to 8445") and without the share-below-one-call refusal (a third helper
-starts on a cap below one call). `real-daemon-session-log-money.test.ts`'s rounding case runs on
+starts on a cap below one call). Item D: "a page the researcher's helper read" serves a page on
+127.0.0.1, runs a researcher task naming it with `FORERUNNER_BENCH_HELPER` on its title, and
+reads `GET /tasks/:id` through the client: the work run's `webSources` hold the page twice, the
+helper's read with `byHelper: true` and the researcher's own without, no page text, and the
+drawer's Helpers section names the researcher's helper. It fails with the executor's `"helper"`
+mark dropped from the helper's `withWebSourceLog` and with `runWebSources`' `byHelper` dropped.
+`real-daemon-session-log-money.test.ts`'s rounding case runs on
 the default again (its usages re-sized; it asserts every coder call was offered `ask_helper`).

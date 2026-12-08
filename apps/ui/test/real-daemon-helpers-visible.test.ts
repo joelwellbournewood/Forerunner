@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { appDirs } from "@forerunner/platform";
 import { dirname, join } from "@forerunner/platform/paths";
@@ -521,6 +523,50 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
       .filter((c) => c.name === "ask_helper");
     expect(asks.at(-1)?.isError).toBe(true);
     expect((await w.client.task(created.id)).helpers?.length).toBe(4);
+  }, 120_000);
+
+  it("a page the researcher's helper read: GET /tasks/:id lists it as read by its helper, beside the researcher's own read of it, and the drawer's Helpers section has that helper (fixup2, item D)", async () => {
+    // A page on this computer (the page reader refuses private addresses, not this one).
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(
+        "<!doctype html><html><head><title>Quotes people like</title></head><body><main>" +
+          "<p>Most people keep a favourite quote.</p></main></body></html>",
+      );
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    try {
+      const pageUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/quotes.html`;
+      const title = "Find what quotes people like";
+      const w = await world({ FORERUNNER_BENCH_HELPER: title });
+      const p = await w.client.createProject({ name: "Quotes", goal: "Notes on quotes" });
+      const created = await w.client.createTask(p.id, {
+        title,
+        outcome: `docs/research.md says what ${pageUrl} says`,
+        riskTier: 1,
+        specialist: "researcher",
+      });
+      await runToEnd(w.client, w.agentId, p.id);
+      const detail = await w.client.task(created.id);
+      const work = detail.runs.find((r) => r.kind === "work");
+      // The researcher's helper read the page (its own read is marked), and so did the
+      // researcher; nothing of the page's text is in the drawer.
+      expect(work?.webSources).toEqual([
+        { url: pageUrl, title: "Quotes people like", refused: null, byHelper: true },
+        { url: pageUrl, title: "Quotes people like", refused: null },
+      ]);
+      expect(JSON.stringify(work?.webSources)).not.toContain("favourite quote");
+      // The helper's read came from the helper's own call, not the researcher's.
+      const helperFetches = w.specialistCalls
+        .filter((c) => (c.origin?.label ?? "").startsWith("researcher-helper "))
+        .flatMap((c) => pastToolCalls(c.messages))
+        .filter((c) => c.name === "web_fetch");
+      expect(helperFetches.map((c) => c.input.url)).toContain(pageUrl);
+      expect(detail.helpers).toEqual([expect.objectContaining({ asker: "researcher" })]);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((r) => server.close(() => r()));
+    }
   }, 120_000);
 
   it("Stop while the helper works: its line says it was stopped with the coder's run, the drawer says Stopped, each CHF once", async () => {
