@@ -62,6 +62,15 @@ Problems and their status, released or not, are tracked in
   on), and its copy is never committed or pushed. Updates → Check for updates lists a newer
   version under Skill updates with Update. Your GitHub token goes only to the GitHub you set up
   (U-099, ADR 0124).
+- **Helpers for specialists**: the coder and the researcher may hand one precise piece of
+  their work to a helper on a cheaper model, one at a time, in its own copy of the project; it
+  reads, researches, checks (in its own Docker container) and drafts, and its specialist decides
+  what to keep. A helper never changes your project and is paid from its task's budget, never past
+  a limit. The session log and the task drawer show each helper, what it cost and how much of its
+  draft was kept; the Start dialog and the plan card say which specialists may use helpers and the
+  share of their spend that went to them; Settings → Models switches a specialist's helpers off.
+  The other specialists use none until they are measured, and nor do task runs on the cloud runner
+  (U-101, ADR 0125).
 
 ### Changed
 
