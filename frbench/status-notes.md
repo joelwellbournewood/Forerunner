@@ -1881,3 +1881,14 @@ Plan backup pushed 9bf3344f (check-in 141).
 - CI 48009542949: FAILED unit tests 2 of 2 (windows-latest): helpers-copy.test.ts check2 case, 'fatal: bad config line 9' (planted git config with unescaped C:\ paths). Log /tmp/frbench/ci-win-unit2-baf73769.log. Every other job green (gitleaks green on push).
 - Launched wf_1fa70045-04b (task wyxxzn4xb), script .claude/worktrees/_wf-scripts/forerunner-winfix-gitconfig.js: fix (worktree, branch fix/win-gitconfig-paths from baf73769, sweep tests and product code that write git config with paths), independent review. Then: push fix/win-gitconfig-paths to claude/nifty-knuth-f9udt0-backup/winfix, dispatch ci.yml on it, read Windows unit jobs; when green, a signed merge into the work branch and push.
 - Backup script: excludes *.out and drops them from the next tree (gitleaks NEW-4). Leftovers NEW-1..5 added.
+
+## 08 Dec 08:10 UTC: check-in 207
+- winfix (wf_1fa70045-04b): fix agent running (no commit on fix/win-gitconfig-paths yet). Main checkout clean at baf73769 = origin.
+- Step-5 plan v2 (wf_7f967941-673): 4 maps done (45, 42, 45, 44 = 176 open), plan written: /tmp/frbench/step5-bundle-plan-v2.json, 14 bundles (lane A 12 serial, lane B 2), 3 merge trains, about 184 h effort / 155 h wall (lane A serial because fake-daemon.ts, api-types.ts, compose.ts, server.ts, runtime.md are in 9-12 of its bundles). Far above the first critic's 55-70 h. Its open questions include pipelining (fixer N+1 forks from N's head while N is reviewed: about 11 h saved) and HL-12 (11 h). Two critics running.
+- backup-198 pushed 30273af5; the backup tree now holds 0 *.out files.
+- Next: check-in 208 about 08:55 UTC.
+
+## 08 Dec 08:50 UTC: winfix passed review; Windows CI dispatched; step-5 critics
+- winfix (wf_1fa70045-04b) finished 08:48: verdict pass, head f1214b7c (saved /tmp/frbench/runW8-winfix-gitconfig.json). Review: 13 weakenings, each caught or held by a layered backstop; old planted text reproduces 'bad config line'; new forms parse with git config -f at CI-style paths; check 665 files / 7352 passed.
+- Pushed f1214b7c to claude/nifty-knuth-f9udt0-backup/winfix at 08:50; dispatched ci.yml: run 48023368569 (workflow_dispatch, 08:50:11). Merge into the work branch when the three Windows test jobs are green (ignore gitleaks on the hand-started run).
+- Step-5 plan v2: both critics needs-changes, same main problem: lane A puts never-cut items late (60-90 non-never-cut items before A08/A10/A11's never-cut false sentences; A03's money items wait on B02 which has none). A stop at the 92% line at a train boundary would cut never-cut items. Fix: reorder so all never-cut work comes first. Estimates: 165-190 h effort (critic 1), 160-210 h effort / 150-175 h wall (critic 2), well above the 90-110 active hours told to the owner; tell the owner the new figure before step 5 starts. Revise phase running since 08:19.

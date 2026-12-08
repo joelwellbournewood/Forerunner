@@ -1,0 +1,234 @@
+{
+ "fix": {
+  "branch": "fix/win-gitconfig-paths (= winfix-work-1, from baf7376939779c1e2177f532dfc860b6435aedc1; not pushed)",
+  "head_sha": "f1214b7c4ef48b587cec47705c581ae7b51c4c03",
+  "commits": [
+   {
+    "sha": "f1214b7c4ef48b587cec47705c581ae7b51c4c03",
+    "subject": "helpers-core: planted git config paths parse on Windows (HL-5)"
+   }
+  ],
+  "sweep": [
+   {
+    "file": "packages/runtime/test/helpers-copy.test.ts",
+    "line": "287-302 (now 299-317)",
+    "verdict": "THE BUG, FIXED. The planted config named native paths (hooksPath, fsmonitor, attributesFile, clean, smudge, external, textconv, command). On Windows `\\U` is an invalid escape in a config file, so git rejected the copy's whole config. Fix: gitConfigPath for path values (forward slashes, double-quoted) and gitConfigCommand for program values (one single-quoted shell word with forward slashes, then quoted). Doubled backslashes alone would not have worked: they parse, but git runs these programs with `sh -c`, which drops each backslash. Every planted source and every marker assertion is kept. Added: git reads each of the five planted configs back with `git config -f --list`, and the test checks the hook folder, the attributes file and the clean and textconv program paths in each."
+   },
+   {
+    "file": "packages/runtime/test/helpers-copy.test.ts",
+    "line": "274-284 (script() and the planted hooks)",
+    "verdict": "Could reach Windows. Inside double quotes sh keeps these backslashes, and MSYS accepts DOS paths, so the scripts probably worked, but the form was fragile. Fixed: `touch ${shellPath(marker)}` (single-quoted, forward slashes)."
+   },
+   {
+    "file": "packages/runtime/test/helpers-copy.test.ts",
+    "line": "337-339 (env plants)",
+    "verdict": "GIT_EXTERNAL_DIFF can reach Windows. Git runs it with `sh -c`, so a native path would lose its backslashes and become a command that does not exist: the plant could never leave its marker. Fixed: shellPath(...). GIT_CONFIG_VALUE_0 is read literally (no escape processing) and hooks run without a shell, so it was safe; it is now toPosix for consistency."
+   },
+   {
+    "file": "packages/runtime/test/helpers-copy.test.ts",
+    "line": "137-145 (sibling case: .git file, h/pre-commit, gitconfig)",
+    "verdict": "The gitdir file has no escape processing and git reads it as written, so it was safe; it is now written with toPosix, the form git itself writes. h/pre-commit ran `touch ${marker}` unquoted, which on Windows sh mangles: fixed with shellPath. The `gitconfig` text would not parse on Windows if git ever read it (today it is inert: git never reads a work-tree file named gitconfig): fixed with gitConfigPath and gitConfigValue(`touch ${shellPath(marker)}`). The .gitattributes plants (136, 316) and planted-attributes contain no paths: safe."
+   },
+   {
+    "file": "packages/capabilities/test/git-auth.integration.test.ts",
+    "line": "126-147",
+    "verdict": "Safe already. The credential.helper log path is converted to forward slashes and single-quoted inside a double-quoted value; every other value is a URL or header. Unchanged."
+   },
+   {
+    "file": "testenv/src/githost/cgi.ts",
+    "line": "55-61",
+    "verdict": "Safe. GIT_CONFIG_VALUE_n for core.hooksPath is read literally and already uses forward slashes. Unchanged."
+   },
+   {
+    "file": "testenv/src/githost/fake-git-host.ts",
+    "line": "292",
+    "verdict": "Safe. The GH007 pre-receive hook gets its path converted to forward slashes. Unchanged."
+   },
+   {
+    "file": "apps/ui/test/real-daemon-quit.test.ts",
+    "line": "336-347, 795-806",
+    "verdict": "Safe. Pre-receive hook scripts use forward-slash, single-quoted gate paths. Unchanged."
+   },
+   {
+    "file": "apps/ui/test/real-daemon-merge.test.ts:1003, apps/ui/test/real-daemon-takeout.test.ts:191, packages/capabilities/test/git.test.ts:676, packages/capabilities/test/pr-executor.test.ts:1650, packages/runtime/test/loop-docs.test.ts:742",
+    "line": "see file",
+    "verdict": "Safe. `[core] autocrlf = true` contains no path. Unchanged."
+   },
+   {
+    "file": "packages/runtime/test/docs-routes-files.test.ts",
+    "line": "31",
+    "verdict": "Safe. Writes \"[core]\\n\" with no path. Unchanged."
+   },
+   {
+    "file": "packages/runtime/test/repository-use.test.ts",
+    "line": "122-138",
+    "verdict": "Safe. The .git/config files hold only URLs. The worktree's `gitdir:` file holds a native path, but gitdir files are read verbatim (repository-use.ts parses it with Node's resolve, and Git for Windows accepts it). Unchanged."
+   },
+   {
+    "file": "packages/runtime/test/helpers-container.integration.test.ts",
+    "line": "156-178",
+    "verdict": "Not this class. The script runs inside a Linux container, its git config is written by the `git config` CLI (which escapes values itself), and the gitdir it prints names a host path that is unreachable from the container by design. Unchanged."
+   },
+   {
+    "file": "evals/src/injection-runner.ts",
+    "line": "5485-5492",
+    "verdict": "Safe. Writes an empty config file; -c values are literal identities. Unchanged."
+   },
+   {
+    "file": "packages/runtime/src/helpers/copy.ts",
+    "line": "118-139, 322, 354-357, 381-384",
+    "verdict": "Product, safe. Its overrides go on the command line with -c, which git reads literally and does not parse as a file. It writes an empty config, fixed COMMAND_CACHE_PATTERNS to info/exclude, and the constant HELPER_GIT_ATTRIBUTES; no path goes into a file. Unchanged."
+   },
+   {
+    "file": "packages/capabilities/src/githost/git.ts",
+    "line": "184-196, 230-251, 333, 414-417, 773",
+    "verdict": "Product, safe. gitConfigEnv (GIT_CONFIG_KEY/VALUE, read literally) and -c values are identities, empty helper or booleans. `git config --local core.autocrlf false` is written by git itself. No path goes into a file. Unchanged."
+   },
+   {
+    "file": "packages/capabilities/src/githost/local-only.ts",
+    "line": "140-193",
+    "verdict": "Product, safe. info/exclude gets relative patterns (`/Local only/`, cache patterns) and no absolute path. Unchanged."
+   },
+   {
+    "file": "packages/runtime/src/agent/sdk.ts:1580-1646, packages/runtime/src/skills/repo.ts:344, packages/runtime/src/skills/source-git.ts:363, testenv/src/ci-env.ts:38, services/cloud-runner/Dockerfile:11",
+    "line": "see file",
+    "verdict": "Safe. They filter GIT_CONFIG_* env, pass -c core.autocrlf=false, write an empty global config, or set safe.directory '*' in the Linux image. No native path goes into git-read text. Unchanged."
+   },
+   {
+    "file": "packages/runtime/test/data-import-github.test.ts:521, packages/runtime/test/sandbox-process.test.ts:141, packages/runtime/test/security-sdk.test.ts:231",
+    "line": "see file",
+    "verdict": "Safe. GIT_CONFIG_KEY/VALUE values are URLs, read literally. Unchanged."
+   },
+   {
+    "file": "packages/runtime/src/sources/repository-use.ts:220, packages/runtime/src/sandbox/worktree.ts:221, packages/capabilities/src/githost/local-only.ts:110",
+    "line": "see file",
+    "verdict": "Product readers of gitdir files, not writers. Node's resolve accepts git's forward-slash form on Windows. Unchanged."
+   },
+   {
+    "file": "apps/desktop (src-tauri)",
+    "line": "-",
+    "verdict": "No git config, gitdir or attributes text is written there (grep found nothing). No product helper was needed, because no product code writes a git config file with a path."
+   }
+  ],
+  "windows_proof": "This machine is Linux, so Windows safety is shown by construction and by git's own reading of the text.\n\n1. **Before the fix.** /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/winproof/before.mjs writes the old `planted` text exactly as the test built it, with the runner's paths (C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\frt-tpptpf\\fr-helper-copy-ZbyP4i\\...). `git config -f before.gitconfig --list` gives `fatal: bad config line 2`, exit 128. This is the CI error; on CI it was line 9 because the copy's config begins with the lines `git init` writes.\n\n2. **Doubled backslashes are not enough.** A config with `clean = \"C:\\\\Users\\\\RUNNER~1\\\\...\\\\clean.sh\"` parses, and `--get` returns `C:\\Users\\RUNNER~1\\...\\clean.sh`. But git runs programs with `sh -c`, and `sh -c 'printf \"<%s>\\n\" C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\x\\clean.sh'` prints `<C:UsersRUNNER~1AppDataLocalTempxclean.sh>`. The planted program would never run on Windows, so the case could not fail there.\n\n3. **After the fix.** /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/winproof/after.ts copies the fixed `planted` array line for line, using path.win32.join and the runner's paths, and writes after.gitconfig. Its text has `hooksPath = \"C:/Users/RUNNER~1/.../planted-hooks\"` and `clean = \"'C:/Users/RUNNER~1/.../clean.sh'\"`, and so on. `git config -f after.gitconfig --list` exits 0 and lists all nine values with forward slashes. `--type=path --get core.hooksPath` and `core.attributesFile` return `C:/Users/RUNNER~1/...` unchanged. For each of the six program values, `sh -c \"printf ... <value>\"` reads exactly one word, the forward-slash path. Git for Windows accepts drive-letter forward-slash paths for hooksPath and attributesFile, and its MSYS sh accepts them for the programs; it is the form git itself writes in gitdir files.\n\n4. **On Windows CI itself, next run.** testenv/test/git-config.test.ts feeds Windows paths on every OS: the runner's temp folder, and `D:\\Mes projets\\Zo\u00eb O'Neil; #1\\tmp ~x`. Its checks are:\n   - `git config -f` reads each value back with forward slashes;\n   - a `!` alias in the file shows git's own shell reads each program path as one word (ASCII path with spaces, `'`, `;`, `#`, `$HOME` and `~`);\n   - a counter-case shows the native form fails with \"bad config line 2\" and the doubled-backslash form reaches the shell mangled.\n   \n   This test fails when the helper skips the slash conversion: both main cases fail. The fixed HL-5 case also now runs `git config -f --list` on its five planted files on whichever OS runs it.\n\n5. **The fixed case still fails when a backstop is weakened** (Linux, copy.ts restored after each run, git status clean). In every case the failure was \"expected [<marker>] to deeply equal []\":\n   - without -c core.hooksPath: `hook-post-index-change`\n   - without -c core.fsmonitor=false: `fsmonitor`\n   - with HELPER_GIT_ATTRIBUTES set to \"\": `clean`\n   - without --no-ext-diff and -c diff.external=: `external`\n   - with isolatedGitEnv passing GIT_* through, no NOSYSTEM/GLOBAL override, and no --no-ext-diff: `external-env`\n   - with info/attributes \"* !filter\" only and no --no-textconv: `textconv`\n   \n   So the new quoted forms really run as hooks, monitor, filter, external diff (from config and from env) and text conversion.",
+  "validation": [
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm install --frozen-lockfile",
+    "result": "ok"
+   },
+   {
+    "command": "git config -f before.gitconfig --list (the old planted text with Windows paths, file in scratchpad/winproof)",
+    "result": "fatal: bad config line 2, exit 128 (reproduces CI)"
+   },
+   {
+    "command": "git config -f after.gitconfig --list; --type=path --get core.hooksPath / core.attributesFile; sh -c printf over each program value",
+    "result": "exit 0; all values read back as C:/Users/RUNNER~1/...; each program value is one shell word"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm exec vitest run --project unit packages/runtime/test/helpers-copy.test.ts testenv/test/git-config.test.ts",
+    "result": "2 files, 11 tests passed"
+   },
+   {
+    "command": "mutation: gitConfigPath/shellPath without toPosix, then the same vitest on testenv/test/git-config.test.ts",
+    "result": "2 of 3 failed as expected; restored"
+   },
+   {
+    "command": "6 backstop weakenings of packages/runtime/src/helpers/copy.ts, each with flock ... vitest run ... helpers-copy.test.ts -t 'nothing a config names runs'",
+    "result": "each failed with its marker (hook-post-index-change, fsmonitor, clean, external, external-env, textconv); copy.ts restored with git checkout, status clean"
+   },
+   {
+    "command": "FORCE_COLOR=1 flock /tmp/frbench/heavy.lock pnpm check (after the commit)",
+    "result": "exit 0: biome 2214 files ok; check-paths ok (1877); typecheck ok; unit 665 files passed, 7352 tests passed, 7 skipped; docs-check ok (4 files); link-check ok (218); secret-scan clean (2622)"
+   },
+   {
+    "command": "UI suite (apps/ui)",
+    "result": "not run: apps/ui not changed"
+   },
+   {
+    "command": "git branch -f fix/win-gitconfig-paths HEAD; git status --short",
+    "result": "fix/win-gitconfig-paths = winfix-work-1 = f1214b7c (ssh-signed like its parent); nothing uncommitted"
+   }
+  ],
+  "new_problems": [
+   "Not verified on Windows itself: the unit test's alias case relies on Git for Windows running a `!` alias through its bundled sh, as it does for filters and hooks. The next Windows CI run of testenv/test/git-config.test.ts and helpers-copy.test.ts is the first real Windows execution of the new forms.",
+   "The sibling case 'hands back only the helper's own changes as a patch, and nothing the helper planted runs' is weaker than its title. Nothing makes git read its `gitconfig` file or its `h/` hooks, so those plants are inert by design and only its .gitattributes and .git file plants could ever fire. The strong check is the 'nothing a config names runs' case. Left as is (out of scope); worth a separate look.",
+   "Not run on this machine: `git config -f <file> <key> <value>` (to show that git escapes a backslash value itself when it writes one). The sandbox refused it as a config write. The testing.md sentence 'git config <key> <value> ... git writes itself' rests on git's documented behaviour.",
+   "helpers-container.integration.test.ts:275 expects the shell message `cannot create ${join(w.workspace, \"HACKED.md\")}` with a host path. That only holds where the container shell sees a POSIX host path; the case skips without Docker. Not this bug class, unchanged."
+  ]
+ },
+ "review": {
+  "verdict": "pass",
+  "blocking": [],
+  "non_blocking": [
+   "The hostile script in packages/runtime/test/helpers-container.integration.test.ts (around lines 165-175) puts native host paths into a printf format string inside the container: `printf 'gitdir: ${parentGitDir}\\n' > /work/.git` and `printf '#!/bin/sh\\ntouch ${marker}\\n'`. On a Linux host this is fine. On a Windows host with a Linux engine, dash printf would turn \\r, \\t, \\n and \\a in a folder name into control characters (for example C:\\Users\\runneradmin gives a CR). These plants are already inert by design: the container cannot reach the host path, and helperPatch passes --git-dir/--work-tree explicitly. The case also cannot run on Windows CI: the runner pulls no Linux image, so it skips, and FORERUNNER_HELPER_CONTAINER_REQUIRED=1 is set only in the Linux job. On a Windows host it would also fail on the existing `cannot create ${join(w.workspace, \"HACKED.md\")}` line, as the fixer already said. This is not the config-file class that broke CI, but it is the same kind of native path in text a shell reads, and it could be written with shellPath/toPosix in a follow-up.",
+   "Layered backstops: dropping only `-c diff.external=`, only `--no-textconv`, or only the GIT_* filter in isolatedGitEnv leaves the HL-5 case green. Each time another layer still stops the planted program (`--no-ext-diff`, `!diff` in info/attributes, or -c/GLOBAL/NOSYSTEM respectively), so nothing ran and the guarantee held. This is defense in depth, not a gap the fix created. Each layer is caught once its partner is also removed (see weakenings).",
+   "Without `--no-ext-diff`, the case fails with a git error and no marker: `-c diff.external=` (empty) makes git try to run an empty command (\"cannot run : No such file or directory / external diff died, stopping at .gitattributes\"). The weakening is still caught. The diffcommand marker (diff.evil.command) is never shown by itself, because the same --no-ext-diff flag guards it and the empty diff.external stops git at .gitattributes first. The same was true before the fix.",
+   "The smudge, pre-commit, post-commit and pre-auto-gc plants can never fire inside helperPatch (no checkout, no commit, no gc). They are harmless extra plants, unchanged by the fix and the same as before.",
+   "Not verified on real Windows (this machine is Linux). The next Windows CI run of helpers-copy.test.ts and testenv/test/git-config.test.ts is the first real Windows execution of the new forms. My emulation below makes this risk small.",
+   "The fixer said the sandbox refused `git config -f <file> <key> <value>` for them. It ran fine here: git wrote `hooksPath = C:\\\\Users\\\\RUNNER~1\\\\...` (backslashes doubled) and read back `C:\\Users\\RUNNER~1\\...`. This confirms the testing.md sentence that values git writes itself need no helper.",
+   "testenv/test/git-config.test.ts creates temp folders with mkdtempSync and never removes them. These land in the per-run frt-<time> temp folder, which the run's global teardown removes, so they do not leak."
+  ],
+  "weakenings": [
+   {
+    "what": "copy.ts safeConfig without `-c core.hooksPath=${emptyHooks}`",
+    "result": "HL-5 case fails: AssertionError expected [ 'hook-post-index-change' ] to deeply equal [] (helpers-copy.test.ts:382)"
+   },
+   {
+    "what": "copy.ts safeConfig without `-c core.fsmonitor=false`",
+    "result": "fails: expected [ 'fsmonitor' ] to deeply equal []"
+   },
+   {
+    "what": "HELPER_GIT_ATTRIBUTES = \"\" (no filter/diff unset in info/attributes)",
+    "result": "fails: expected [ 'clean' ] to deeply equal []"
+   },
+   {
+    "what": "HELPER_GIT_ATTRIBUTES without `!filter` only",
+    "result": "fails: expected [ 'clean' ] to deeply equal []"
+   },
+   {
+    "what": "helperPatch diff without `--no-ext-diff` only",
+    "result": "fails (git error: 'cannot run : ... external diff died, stopping at .gitattributes', because -c diff.external= is empty); caught, nothing planted ran"
+   },
+   {
+    "what": "safeConfig without `-c diff.external=` only",
+    "result": "passes: --no-ext-diff still blocks diff.external (layered backstop, nothing ran)"
+   },
+   {
+    "what": "without both `--no-ext-diff` and `-c diff.external=`",
+    "result": "fails: expected [ 'external' ] to deeply equal []"
+   },
+   {
+    "what": "helperPatch diff without `--no-textconv` only",
+    "result": "passes: `!diff` in info/attributes still unsets the driver (layered, nothing ran)"
+   },
+   {
+    "what": "without `--no-textconv` and HELPER_GIT_ATTRIBUTES without `!diff`",
+    "result": "fails: expected [ 'textconv' ] to deeply equal []"
+   },
+   {
+    "what": "HELPER_GIT_ATTRIBUTES without `!diff` and diff without `--no-ext-diff`",
+    "result": "fails (git error at .gitattributes from the empty diff.external); caught"
+   },
+   {
+    "what": "isolatedGitEnv passes GIT_* through, plus diff without `--no-ext-diff`",
+    "result": "fails: expected [ 'external-env' ] to deeply equal []"
+   },
+   {
+    "what": "isolatedGitEnv passes GIT_* through only",
+    "result": "passes: --no-ext-diff blocks GIT_EXTERNAL_DIFF and -c core.hooksPath beats GIT_CONFIG_VALUE_0 (layered, nothing ran)"
+   },
+   {
+    "what": "testenv/src/git-config.ts: shellPath and gitConfigPath without toPosix",
+    "result": "testenv/test/git-config.test.ts: 2 of 3 fail (the parse/read-back case and the one-shell-word case); restored"
+   },
+   {
+    "what": "after all runs",
+    "result": "copy.ts and git-config.ts restored with git checkout; `git status --short` empty in the review worktree; worktree removed; /home/user/Forerunner untouched (still on claude/nifty-knuth-f9udt0, clean)"
+   }
+  ],
+  "windows_proof": "This machine is Linux. I proved Windows safety by construction, by git's own parser, and by running every planted value at the exact Windows-style string.\n\n1) Exact text. /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/review-winproof/gen.ts imports the real gitConfigPath, gitConfigCommand, gitConfigValue, shellPath and toPosix from the fix. It rebuilds the test's script() helper, the four hooks, the `planted` array, GIT_EXTERNAL_DIFF and GIT_CONFIG_VALUE_0, and the sibling case's gitconfig and .git file, line for line, with path.win32.join. Home is the CI path C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\frt-tpptpf\\fr-helper-copy-ZbyP4i. The copy's config is written as Git for Windows init writes it (7 [core] lines) with the planted text appended. The output is in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/review-winproof/ci/. Example lines: `hooksPath = \\\"C:/Users/RUNNER~1/AppData/Local/Temp/frt-tpptpf/fr-helper-copy-ZbyP4i/planted-hooks\\\"`, `clean = \\\"'C:/Users/RUNNER~1/.../clean.sh'\\\"`.\n\n2) git config -f FILE --list exits 0 for planted.gitconfig, copy-config and sibling.gitconfig. Every value reads back with forward slashes: core.hookspath and core.attributesfile as C:/Users/RUNNER~1/... The six programs (fsmonitor, clean, smudge, external, textconv, command) each read back as one single-quoted word, '<C:/...>.sh'. --type=path --get returns the hooksPath and attributesFile unchanged. The same holds for an awkward home: `D:\\\\Mes projets\\\\Zo\u00eb O'Neil; #1 $HOME\\\\tmp ~x` (space, non-ASCII letter, ', ;, #, $, ~). Inside the config quotes, ; and # stay literal. `'` becomes '\\\\'' and git hands it to the shell unchanged.\n\n3) Counter-proof. The pre-fix text (`hooksPath = C:\\\\Users\\\\RUNNER~1\\\\...` unquoted) gives `fatal: bad config line 2`, exit 128. This is the CI error; on CI it was line 9 because 7 init lines and the planted [core] come first.\n\n4) Resolution. /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/review-winproof/emu.sh uses the fact that on Linux `C:/...` and `D:/...` are relative paths. It places every generated script, hook and attributes file at exactly those strings under a repo's work-tree root, appends the generated planted text to that repo's config, then runs plain git: add, diff, diff --no-ext-diff, GIT_EXTERNAL_DIFF diff, commit, checkout. For both the CI home and the awkward home, the markers directory then holds clean, diffcommand, external, external-env, fsmonitor, hook-post-commit, hook-post-index-change, hook-pre-commit, smudge and textconv. So every config value and every `touch` path, as git and its `sh -c` read them, names the intended file. On Windows the same strings are drive-absolute. Git for Windows accepts `C:/...` for core.hooksPath and core.attributesFile. For the program values, git's run-command sees the `'` metacharacter and goes through its bundled MSYS sh, which accepts `C:/...` paths (git itself writes this form in gitdir files). GIT_CONFIG_VALUE_0 and the `gitdir:` file are read literally and now use forward slashes.\n\n5) testenv/test/git-config.test.ts feeds these Windows paths on every OS and fails when toPosix is removed (I mutated it myself: 2 of 3 fail). The fixed HL-5 case also re-reads all five planted configs with `git config -f --list` on whatever OS runs it, so a config that does not parse can never again leave the case unable to fail.",
+  "notes": "Reviewed f1214b7c (single commit on baf73769) in a detached worktree at /tmp/frbench/winfix-review, now removed. pnpm install --frozen-lockfile ran under the heavy lock, exit 0.\n\n1) The diff, read whole. Changed files: packages/runtime/test/helpers-copy.test.ts, new testenv/src/git-config.ts, new testenv/test/git-config.test.ts and docs/maintainers/testing.md. copy.ts is unchanged. Comparing every `expect(` line before and after: the 40 original assertions are identical, and 4 read-back assertions were added (core.hookspath, core.attributesfile, filter.evil.clean, diff.evil.textconv in each of the five planted configs). Both `expect(readdirSync(markers)).toEqual([])` and every patch assertion are kept. Every planted source is kept: the person's ~/.gitconfig and XDG config, GIT_CONFIG_GLOBAL, GIT_CONFIG_SYSTEM, the copy's own config, GIT_CONFIG_COUNT/KEY/VALUE hooksPath, GIT_EXTERNAL_DIFF, the copy's .gitattributes and core.attributesFile. The same keys and values are planted on both OSes; only the quoting changed, and on Linux the new quoted forms still fire (shown by the weakenings).\n\n2) Windows proof: see windows_proof.\n\n3) Weakenings: every backstop the task named is caught for the right marker. Three single-layer drops pass only because a second layer still blocks the program, so nothing ran.\n\n4) Sweep. I re-ran it with git grep at f1214b7c, over config keys taking paths or programs, section headers, gitdir:/commondir/alternates, url/insteadOf, .gitconfig/.gitattributes/.gitmodules/info/exclude/info/attributes writes (including multiline writeFileSync into .git, hooks or info), shell hooks written by tests, GIT_EXTERNAL_DIFF/ASKPASS/SSH env, and Rust, scripts, workflows and Dockerfiles. I found no missed place where a native path goes into git-config-syntax text, in tests or product code. Product code puts paths only in -c / GIT_CONFIG_VALUE (read literally) and writes only constants or relative patterns to info/attributes and info/exclude. The only native-path writers left are gitdir files read literally (repository-use.test.ts:132), which are fine on Windows, and the container case's printf plants (non_blocking item 1).\n\n5) `flock /tmp/frbench/heavy.lock pnpm check` exits 0: biome 2214 files ok, check-paths ok (1877), typecheck ok, unit 665 files with 7352 passed and 7 skipped, docs-check ok (4 files), link-check ok (218), secret-scan clean (2622).\n\nScratch evidence is in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/review-winproof/: gen.ts, emu.sh, the ci/ and awk/ generated configs, before.gitconfig, and weak-*.log for each weakening."
+ },
+ "verdict": "pass",
+ "head": "f1214b7c4ef48b587cec47705c581ae7b51c4c03"
+}
