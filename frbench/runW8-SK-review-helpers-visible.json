@@ -1,0 +1,103 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "I ran the bench \"review-helpers-visible\" from my worktree at 87dd403c, with --provider bench and FORERUNNER_BENCH_HELPER=\"Draft tests for\", daemon port 49830 and UI port 3430. The steps are in /tmp/frbench/review-helpers-visible/steps/ (each .png has a .txt holding the page's text; index.jsonl lists them).\n\n(1) The fixer's journey scripts/bench/journeys/helpers.cjs, label rv1: 8 of 8 checks pass (rv1-helpers.json).\n- 01-rv1-start-dialog: the Start dialog has the helper line.\n- 02-rv1-session-log, in order: \"The coder asked a helper (Haiku) to draft test/sum.test.js for \"Draft tests for src/sum.js\" so each case src/sum.js handles is checked; it may spend up to CHF 0.60 of this task's budget.\", then \"The coder's helper finished in less than a minute for less than CHF 0.01: a draft of 1 line.\", then \"The coder used the helper's draft (1 of 1 line kept).\"\n- The person lines add up to the session's spent figure: 39273 \u00b5USD on both sides, checked through curl.\n- 03-rv1-task-drawer-helpers: the Helpers section is below Skills. It shows the ask, Finished, the cost, \"Ran no checks\", \"Used: 1 of 1 line kept\" and \"What it returned\".\n- 04-rv1-settings-models-helpers: the coder and the researcher read \"Helpers: On\"; the other eight read \"Helpers: Off until measured\".\n\n(2) The session page.\n- 05-w1-session-what-it-returned: \"What it returned\" opens the helper's redacted result with its patch.\n- 06-w1-session-details-on: with Details on, each CHF is still shown once.\n\n(3) The Settings switch, by clicks.\n- 07-w1-settings-helpers-dialog: the dialog reads Change \"Helpers for the coder specialist\", with an On/Off select and \"Preview and apply\".\n- 08-w1-settings-helpers-done: \"Set the helpers of the coder specialist for Agent from the default (on) to off.\", with Undo.\n- 09-w1-settings-coder-off: the cell reads \"Helpers: Off\".\n\n(4) A new coder task with helpers off (w2).\n- 11-w2-new-task and 12-w2-start-dialog: the Start dialog has no helper line, and the estimate is CHF 0.05 against CHF 0.08 with helpers on.\n- The session log has no helper line. Through curl, the model calls offer no ask_helper, and the prompt's Helpers section reads \"Helpers are off for you.\"\n- 10-w2-error and 13-w2-error are my script's session lookup failing on a wrong route. The page itself was fine; I read the session through GET /sessions instead.\n\n(5) Daemon restart.\n- Settings still reads \"Helpers: Off\" (source agent), and the first session's helper lines are unchanged.\n- 14-w3-project-costs: the costs say \"the coder's helpers\".\n- 15-w3-performance: no Helpers row (an allowed cut).\n- 16-w3-changes: the Changes row is there.\n- 17-w3-drawer-after-restart: the drawer is the same as before the restart.\n\n(6) Switched on again: 18 to 20 (w5).\n\n(7) Failure injection, a task with a CHF 0.02 budget (w4).\n- 21-w4-new-task and 22-w4-start-dialog: the dialog reads \"The coder may use helpers, paid from each task's budget (so far about 9% of its work).\"\n- The log has the person line \"The coder asked for a helper, but its budget has no room for one; it goes on without one.\"\n- The task paused inside its budget (23-w4-error is my script's lookup again; the page shows \"Waiting for you\").\n\n(8) Undo from Changes after the restart (w6), steps 24 and 25: \"Undone: the helpers of the coder specialist for Agent is back to off.\" The coder reads Off again.\n\nScreenshots against docs/design/core-experience.md: CHF only, one line per event, no ids or raw states, Helpers below Skills. One grammar nit, listed in non_blocking.\n\nThe bench is stopped: nothing listens on 49830 or 3430.\n\nNot seen on the bench: the \"could not run checks here: no container sandbox\" line. The role player's brief never asks for run_command, so that line cannot appear (see blocking).\n\nSuites at 87dd403c, one at a time under flock:\n- pnpm check: exit 0. 663 files, 7331 passed, 7 skipped. Docs, links and the secret scan are clean.\n- apps/ui vitest: 161 files, 2333 passed.\n- Playwright (local config, deleted afterwards and never committed): 48 passed.\n- pnpm test:e2e: 14 files, 28 passed, 1 skipped.\n- pnpm test:injection: exit 0, no failures.\n- I did not run pnpm test:integration: it needs a Docker engine.\n\nFail on base (the source folders reverted to 960dba1e, then restored with git checkout):\n- real-daemon-helpers-visible: 7 of 7 fail.\n- settings-helpers.test.tsx: 3 of 4 fail.\n- helpers-visible.test.tsx: 2 of 4 fail.\n- helpers-copy (copy.ts reverted): 3 of 8 fail.\n\nThe worktree is clean at 87dd403c.",
+ "blocking": [
+  {
+   "issue": "Nothing tests the HL-11 line \"The coder's helper finished ...; it could not run checks here: no container sandbox.\" where the person reads it: not through the UI's client and not on the bench. The real-daemon test accepts the finished line with or without it. The fixer's not_done does not list this gap.",
+   "evidence": "- HL-11's acceptance requires that \"the session's events read through the UI's client hold ... 'The helper finished ... it could not run checks here: no container sandbox.'\". HL-17's Done requires the bench journey to show \"the 'could not run checks here' line on a bench home without an engine\".\n- apps/ui/test/real-daemon-helpers-visible.test.ts:222 makes that line optional with `(; it could not run checks here: no container sandbox)?`. Line 245 accepts either `Could not run checks here: no container sandbox` or `Ran no checks`.\n- The scenario cannot produce the line: the role player's brief (testenv/src/bench/role-player.ts:918) asks only for tools [list_dir, read_file, write_file]. run.ts:600-603 sets noChecks only when the brief asks for commands.\n- On my bench the line read \"... for less than CHF 0.01: a draft of 1 line.\" and the drawer read \"Ran no checks\". scripts/bench/journeys/helpers.cjs:96 checks only the \"finished in ... for CHF\" part.\n- No test passes a noChecks payload through helperEventLine. The daemon, state-api and the fake daemon all build the person's line through it. helpers-visible.test.ts:138 tests helperFinishedLine directly, and helpers-composed.test.ts:946-955 checks only the stored payload.\n- Mutation check: I changed packages/runtime/src/helpers/event-line.ts:79 to `noChecks: null`, so the person's line drops the no-checks words. Then, without changing anything else:\n  - helpers-visible, helpers-composed, helpers-switch and services/state-api still pass: 17 files, 231 tests;\n  - apps/ui real-daemon-helpers-visible, real-daemon-helpers and helpers-visible.tsx still pass: 16 tests.\n  I restored the file afterwards.\n- The behaviour works today: a scratch tsx call of helperEventLine with the payload prints \"...: a draft of 41 lines; it could not run checks here: no container sandbox.\". So this is a gap in the acceptance and the tests, not a wrong line on screen.",
+   "expected": "- A real-daemon case in apps/ui/test/real-daemon-helpers-visible.test.ts. Its helper brief asks for run_command on the home without an engine (the coder holds commands on the process stand-in, as in helpers-composed's HL-5 case). The case asserts the exact finished line through the UI's client, \"...: a draft of N lines; it could not run checks here: no container sandbox.\", and the drawer's checks \"Could not run checks here: no container sandbox\". Neither assertion is optional.\n- The bench role player's brief asks for run_command when it is offered, and helpers.cjs checks that line on an engine-less bench, as HL-17's Done says.\n- Otherwise, list the item in not_done with a reason.",
+   "where": "apps/ui/test/real-daemon-helpers-visible.test.ts:222"
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "HL-11: helper.started, helper.finished, helper.used and helper.refused are person lines worded once (lines.ts through event-line.ts) for the daemon, state-api and the fake daemon. The drawer has a Helpers section, and the session page has 'What it returned'.",
+   "holds": true,
+   "note": "Seen on the bench (steps 02, 03, 05). state-api's views.ts uses helperEventLine. The fake daemon imports the same function."
+  },
+  {
+   "claim": "HL-11 failing tests: real-daemon-helpers-visible (6 cases), helpers-visible.test.ts (10) and helpers-visible.test.tsx (4) all fail on base 960dba1e.",
+   "holds": true,
+   "note": "The file has 7 cases, and all 7 fail with the base source. helpers-visible.tsx: 2 of 4 fail on base, not all 4."
+  },
+  {
+   "claim": "HL-11: through the UI's client, the session holds 'The helper finished ... it could not run checks here: no container sandbox.' (acceptance item).",
+   "holds": false,
+   "note": "The fixer never claimed it, and not_done does not list it. The test makes it optional. A mutation that drops it leaves every test green. See blocking."
+  },
+  {
+   "claim": "Money: the helper's spend is on its own helper.finished line and task.finished carries only the asker's own spend, so the person's lines add up to the session's spend.",
+   "holds": true,
+   "note": "On the bench: 39273 \u00b5USD on both sides. Details on shows each CHF once (step 06)."
+  },
+  {
+   "claim": "HL-12: used.ts measures kept lines from the real diff, never from the model's word, and stores helper_used on the helper's row.",
+   "holds": true,
+   "note": "Drawer: 'Used: 1 of 1 line kept'. helpers-run and helpers-visible tests pass."
+  },
+  {
+   "claim": "HL-12: the Start dialog's '(so far about N% of its work)' comes from these measures (helperMeasuresOf).",
+   "holds": false,
+   "note": "The figure comes from the estimate's helper share (estimates.helperShare), not from the used measure. The dialog does show a figure (9% on my bench)."
+  },
+  {
+   "claim": "HL-13: a per-specialist switch in Settings, Models with one change-log row and Undo, kept across a restart. The next run gets no ask_helper and reads 'Helpers are off for you.'",
+   "holds": true,
+   "note": "Bench steps 07-09, w2, the restart, and 24-25 (Undo). settings-helpers.test.tsx: 3 of 4 fail on base."
+  },
+  {
+   "claim": "HL-13: a specialist that was not measured has no switch, and a change for it is refused in words.",
+   "holds": true,
+   "note": "Step 04 reads 'Helpers: Off until measured' for the eight others."
+  },
+  {
+   "claim": "HL-14: the ten specialist files have a '## Helpers' section with bumped versions, and ask_helper says when it cannot run checks.",
+   "holds": true
+  },
+  {
+   "claim": "HL-16: the critic gets a 'Helpers on this task' block (never the draft's text), and pages a helper read are marked '(read by its helper)'.",
+   "holds": true,
+   "note": "review.ts read. helpers-review.test.ts passes. tasks.test.tsx covers the drawer's word."
+  },
+  {
+   "claim": "HL-17: the role player takes the helper's draft, and the journey passes 8 of 8 (7 of 8 fail on base).",
+   "holds": true,
+   "note": "My rv1 run: 8 of 8. The journey does not check the 'could not run checks here' line that HL-17's Done names."
+  },
+  {
+   "claim": "HL-22: on by default, FORERUNNER_HELPERS=0 turns helpers off, and the cloud runner passes helpers:{offered:false}.",
+   "holds": true,
+   "note": "compose.ts and cloud-runner/runner.ts read. Tests that needed the old default now set helpers=0 explicitly. The assertions were not weakened."
+  },
+  {
+   "claim": "check2 hardening: no link folder on the way, links and nested repositories reset before the patch, and info/attributes unsets filters.",
+   "holds": true,
+   "note": "With base copy.ts, 3 of 8 helpers-copy tests fail. They pass on the branch."
+  },
+  {
+   "claim": "phase3 gate change: the 'helper' cases are left out of calibration.",
+   "holds": true,
+   "note": "It still asserts 20 reviewable cases per set and exactly 12 helper cases each, so the test was not weakened."
+  },
+  {
+   "claim": "Validation: pnpm check, apps/ui vitest (161/2333), Playwright (48), e2e (14 files, 28 passed) and injection pass.",
+   "holds": true,
+   "note": "I re-ran all of them at 87dd403c and they passed. The fixer's pnpm check ran at 8851cf31. I did not re-run test:integration (it needs Docker)."
+  },
+  {
+   "claim": "not_done: the Performance helper row (HL-12), the chat sentence (HL-13), more than one bench walk (HL-17) and the real model's judgement (HL-15/21).",
+   "holds": true,
+   "note": "The plan allows these cuts. Step 15 confirms there is no Performance row."
+  }
+ ],
+ "non_blocking": [
+  "The 'stopped at a cap' wording for the month cap reads \"this month's cap\", with no amount. The session's and the helper's own caps are worded as before; HL-4's words name the cap with its CHF figure.",
+  "Grammar in a person-facing Undo line: \"Undone: the helpers of the coder specialist for Agent is back to off.\" should read \"are back to off\" or \"Helpers for the coder ... are off again\".",
+  "GET /tasks/:id webSources[].byHelper is asserted against the composed daemon (helpers-review.test.ts:333-338, w.call) and in the fake (tasks.test.tsx:1584). There is no case in an apps/ui real-daemon-*.test.ts file that goes through the UI's client, which rule 3 asks for.",
+  "evals/registry/critic/critic.md does not list the new 'Helpers on this task' block among its data sections. The general rule at line 129 (everything reviewed is data) covers it. No injection case targets the new channel: the coder's ask text and its 'Helper result' reason go to the critic, and helper-read pages go in as evidence. The hunks sit in a ```diff fence that a hunk holding ``` could break, though the same diff already reaches the critic.",
+  "HQ-2 (a) said 'you can switch any of them in Settings'. The branch gives the eight specialists that were not measured no switch; they read 'Helpers: Off until measured'. The plan/ADR amendment records this as enforced, which is defensible, but the owner should know the wording changed.",
+  "The UI kept-work cases (two-installs-feed-tail w8g, session-log-money rounding, budget-pause w8i) now run with FORERUNNER_HELPERS=0, so those journeys no longer run with the new default. The runtime kept-work tests still use the default.",
+  "Small-budget runs cannot get a helper (the cap is a quarter of the remaining budget). The fixer reported this, and on the bench a CHF 0.02 task was refused with the helper_no_room person line.",
+  "The UI Details wording says a run 'may have 4' helpers; it should say 'at most four'."
+ ]
+}

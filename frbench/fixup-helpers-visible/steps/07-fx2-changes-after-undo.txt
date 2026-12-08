@@ -1,0 +1,40 @@
+Forerunner
+Sums fx1
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Changes
+Only what can be undone
+all projects
+Sums fx1
+Refresh
+
+Every change made here, in chat, by voice or by email: who asked, the words used, what changed, and Undo while it is still reversible.
+
+Undone: the helpers switch of the coder specialist for Agent is back to the default (on).
+In the app
+me · 8 Dec 2026, 00:09
+
+Undone: the helpers switch of the coder specialist for Agent is back to the default (on).
+
+In the app
+Undone
+me · 8 Dec 2026, 00:09
+
+Set the helpers switch of the coder specialist for Agent from the default (on) to off.
+
+Undone 8 Dec 2026, 00:09
+
+In the app
+Sums fx1
+Cannot be undone
+me · 8 Dec 2026, 00:08
+
+Added "Draft tests for src/sum.js" to Sums fx1, for the coder. It runs at your next Start.
+
+Cannot be undone now: the task "Draft tests for src/sum.js" is done; a done task cannot be cancelled, so its creation cannot be undone.

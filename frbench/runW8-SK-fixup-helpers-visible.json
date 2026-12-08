@@ -1,0 +1,137 @@
+{
+ "area": "helpers-visible",
+ "branch": "fix/helpers-visible",
+ "head_sha": "8b6b783d349c21a28301ab967376e473b81f6e50",
+ "commits": [
+  {
+   "sha": "15072554",
+   "subject": "helpers-visible: the no-checks line is asserted where the person reads it (HL-11, HL-17)"
+  },
+  {
+   "sha": "1ca8358c",
+   "subject": "helpers-visible: the helpers switch's Undo and the helper limit read as sentences (HL-13, HL-11)"
+  },
+  {
+   "sha": "8ee98b10",
+   "subject": "helpers-visible: runtime.md names the switch's change and the limit's words (HL-13, HL-11)"
+  },
+  {
+   "sha": "8b6b783d349c21a28301ab967376e473b81f6e50",
+   "subject": "helpers-visible: the user guide says when a helper's line says it could not run checks (HL-11, HL-18)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "The reviewer's blocking finding. No test checked the HL-11 line \"The coder's helper finished ...; it could not run checks here: no container sandbox.\" where the person reads it, neither through the UI's client nor on the bench.\n- apps/ui/test/real-daemon-helpers-visible.test.ts accepted the finished line with or without the no-checks words, and the drawer's checks as either sentence.\n- scripts/bench/journeys/helpers.cjs never looked for the line.\n- If noChecks was dropped in helpers/event-line.ts, every test still passed.\nRoot cause: the bench role player's helperBriefFor (testenv/src/bench/role-player.ts) asked its helper only for list_dir, read_file and write_file. So helpers/run.ts never set noChecks (it does only when the brief asks for commands), and the scenario could never show the line.",
+   "u_ids": [
+    "HL-11",
+    "HL-17",
+    "HL-5"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-helpers-visible.test.ts \"the log says when the coder asked a helper, how it ended and what the coder kept; ...\". It fails at 87dd403c with the role player unchanged: \"the coder asked its helper for commands: expected [ 'list_dir', 'read_file', \u2026(1) ] to include 'run_command'\" (/tmp/frbench/fixup-helpers-visible/before-strict.txt). Mutation check after the fix: with event-line.ts's noChecks set to null, the same case fails on the finished line (/tmp/frbench/fixup-helpers-visible/mutation-event-line.txt). Before the fix, that mutation left every test green.",
+   "how": "- The role player: a specialist that holds run_command now asks its helper for it too, to run the drafted test, as a careful model would. Without a container engine, the helper only drafts and its end says why.\n- The real-daemon case asserts each step through the UI's client, with nothing optional:\n  - the coder was offered run_command on the process stand-in;\n  - the coder's ask_helper brief asks for run_command;\n  - no helper call was offered run_command;\n  - the exact finished line, ending \"; it could not run checks here: no container sandbox.\";\n  - the drawer's checks read exactly \"Could not run checks here: no container sandbox\".\n- The case holds on every CI machine because the harness composes every home with NO_ENGINE.\n- helpers.cjs reads GET /sandbox. When it is not ready, it checks the log line, the drawer's checks field and the drawer's text. When it is ready, it checks that none of them has the words.\n- scripts/bench/README.md, docs/maintainers/testing.md and the user guide's helpers section say the same.",
+   "check_in_the_app": "Bench (done here, label fx1, --provider bench --env \"FORERUNNER_BENCH_HELPER=Draft tests for\", this machine has no Docker): node scripts/bench/journeys/helpers.cjs fixup-helpers-visible fx1 passes 9 of 9 checks.\n- The session log reads \"The coder's helper finished in less than a minute for less than CHF 0.01: a draft of 1 line; it could not run checks here: no container sandbox.\" (/tmp/frbench/fixup-helpers-visible/steps/02-fx1-session-log.png).\n- The drawer's Helpers section reads \"Could not run checks here: no container sandbox\" (03-fx1-task-drawer-helpers.png).\n- The person's lines add up: 39341 \u00b5USD on both sides.\n\nLive check for the session lead, on a computer without Docker running:\n1. Create the project \"Sums\" with src/sum.js.\n2. Add the coder task \"Draft tests for src/sum.js so each case it handles is checked\" and click Start.\n3. If the coder asks a helper for commands (the model decides), the helper's line ends \"; it could not run checks here: no container sandbox.\" and the drawer's Helpers entry reads \"Could not run checks here: no container sandbox\".\n4. If the coder's brief asks for no commands, the line has no such words and the drawer reads \"Ran no checks\". Record which one happened; it is the model's choice, not a failure."
+  },
+  {
+   "problem": "Two non-blocking findings from the review, about person-facing words (design section 5):\n- The Undo of the Settings helpers switch read \"Undone: the helpers of the coder specialist for Agent is back to off.\" The subject is plural and the verb singular.\n- A refused fifth ask read \"... but a run may have 4; it goes on without one.\"\nRoot cause:\n- model.settings.set's helpers target named the change \"the helpers of the <name> specialist\" (packages/commands/src/commands/model-settings.ts). The executor's generic Undo adds \"is back to\" after that name.\n- helperRefusedLine's helper_limit case put the bare constant into the sentence (packages/runtime/src/helpers/lines.ts).",
+   "u_ids": [
+    "HL-13",
+    "HL-11"
+   ],
+   "failing_test_before": "packages/commands/test/model-settings.test.ts: \"switches one specialist's helpers off and on ...\" (with a new assertion on the Undo sentence) and \"helpers-core's older all-off form ...\". packages/runtime/test/helpers-visible.test.ts: \"a refused ask says why in plain words ...\" (new helper_limit assertion). Output in /tmp/frbench/fixup-helpers-visible/before-words.txt.",
+   "how": "- The change is now named \"the helpers switch of the <name> specialist for <agent>\". The fake daemon says the same, and settings-helpers.test.tsx was updated to match.\n- The limit now reads \"a run may have at most four helpers\": countWords writes a small number as a word.\n- docs/maintainers/runtime.md quotes both sentences.",
+   "check_in_the_app": "Done on the bench (fx2):\n1. Settings -> Advanced -> Models: the coder's \"Helpers: On\". Click it, choose Off, click Preview and apply. The dialog reads \"Set the helpers switch of the coder specialist for Agent from the default (on) to off.\" and the cell reads \"Helpers: Off\".\n2. Changes -> Undo. The page reads \"Undone: the helpers switch of the coder specialist for Agent is back to the default (on).\"\nScreenshots: /tmp/frbench/fixup-helpers-visible/steps/05-fx2-settings-helpers-done.png and 07-fx2-changes-after-undo.png."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "HL-11 acceptance (the reviewer listed it as non-blocking): a helper stopped by the month cap reads \"... stopped at this month's cap ...\" with no CHF amount. The acceptance asks for \"this month's cap of CHF ...\".",
+   "why": "Not changed in this fixup. The budget_exceeded error that reaches helpers/run.ts (stopOf) carries only the level, not the cap's amount. Fixing it means giving HelperRuns the agent's monthly cap and adding it to the helper.finished payload. That touches run.ts, the runner's step, event-line.ts and lines.ts, which is outside the blocking finding. The session's and the helper's own caps already name their CHF."
+  },
+  {
+   "problem": "GET /tasks/:id webSources[].byHelper has no case through the UI's client in an apps/ui real-daemon-*.test.ts file (validation rule 3; reviewer non-blocking).",
+   "why": "Not done. The bench role player has no researcher whose helper reads a page with web_fetch, so it would need a new role-player scenario. The behaviour is covered against the composed daemon (helpers-review.test.ts) and in the fake daemon (tasks.test.tsx)."
+  },
+  {
+   "problem": "No injection case targets the critic's new 'Helpers on this task' block (the coder's ask text, its 'Helper result' reason, pages a helper read). evals/registry/critic/critic.md does not list that block among its data sections (reviewer non-blocking).",
+   "why": "Not done in this fixup. The general data rule in critic.md (line 129) covers the block, and the same diff already reaches the critic. A dedicated injection case is worth adding in sk-carried-rest."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check (at 1ca8358c; the later commits change docs only)",
+   "result": "exit 0:\n- lint and lint:paths ok (1875)\n- typecheck ok\n- unit: 663 files, 7331 passed, 7 skipped\n- docs-check ok (125)\n- link-check ok (218)\n- secret-scan clean (2614)"
+  },
+  {
+   "command": "pnpm docs:check && pnpm docs:links (at 8b6b783d)",
+   "result": "ok (125 files), ok (218 files)"
+  },
+  {
+   "command": "cd apps/ui && npx vitest run --config vitest.config.ts",
+   "result": "161 files, 2333 passed"
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+   "result": "48 passed. The local config was deleted afterwards and never committed."
+  },
+  {
+   "command": "pnpm test:e2e",
+   "result": "14 files passed, 28 tests passed, 1 skipped"
+  },
+  {
+   "command": "pnpm test:integration (no Docker engine on this machine)",
+   "result": "exit 0: 5 files passed, 8 skipped; 30 tests passed, 97 skipped. The helper container cases skip without an engine. No integration test uses the role player, lines.ts or model-settings, so the fixer's private-dockerd run at 87dd403c still applies to the container path, which this fixup does not touch."
+  },
+  {
+   "command": "pnpm test:injection",
+   "result": "PASS: 142 cases (97 hostile, 45 controls), 0 failed"
+  },
+  {
+   "command": "Mutation check: event-line.ts noChecks set to null, then real-daemon-helpers-visible.test.ts",
+   "result": "1 failed (the finished line), 6 passed. The file was restored with git checkout."
+  },
+  {
+   "command": "bench fixup-helpers-visible (ports 49840/3440, --provider bench, FORERUNNER_BENCH_HELPER=\"Draft tests for\"): node scripts/bench/journeys/helpers.cjs fixup-helpers-visible fx1, plus a Settings switch and Undo walk (fx2)",
+   "result": "9 of 9 journey checks pass, including the new one: GET /sandbox reads not_running, the log line ends with the no-checks words, and the drawer reads 'Could not run checks here: no container sandbox'. The switch and Undo sentences read as expected. The bench was stopped with --clean: no process left, both ports closed, steps kept in /tmp/frbench/fixup-helpers-visible/steps."
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"; git status",
+   "result": "empty; worktree clean; fix/helpers-visible = HEAD = 8b6b783d"
+  },
+  {
+   "command": "cargo fmt/clippy/test",
+   "result": "not run: the desktop shell was not touched"
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/review-helpers-visible/steps (the reviewer's rv1 walk: the finished line without the no-checks words, the drawer 'Ran no checks')"
+  ],
+  "after": [
+   "/tmp/frbench/fixup-helpers-visible/steps/02-fx1-session-log.png",
+   "/tmp/frbench/fixup-helpers-visible/steps/03-fx1-task-drawer-helpers.png",
+   "/tmp/frbench/fixup-helpers-visible/steps/05-fx2-settings-helpers-done.png",
+   "/tmp/frbench/fixup-helpers-visible/steps/07-fx2-changes-after-undo.png"
+  ]
+ },
+ "new_problems": [
+  "Reviewer non-blocking items not changed here; the lead should decide:\n- HQ-2 (a) said \"you can switch any of them in Settings\", but the eight unmeasured specialists have no switch (\"Helpers: Off until measured\"). The owner should know the wording changed.\n- The UI kept-work cases (two-installs-feed-tail w8g, session-log-money rounding, budget-pause) run with FORERUNNER_HELPERS=0, so they no longer exercise the new default.\n- Small-budget runs never get a helper (helper_no_room), as the fixer already reported.",
+  "The bench role player now asks its helper for run_command whenever the coder holds it. On a bench whose sandbox is ready, the helper gets a container lease. The journey then expects no no-checks words, but nothing here walked that case, because this machine has no Docker."
+ ],
+ "notes_for_other_areas": [
+  "testenv/src/bench/role-player.ts helperBriefFor(brief, targets, commands): with FORERUNNER_BENCH_HELPER, a specialist that holds run_command asks its helper for it too. Every real-daemon composition is NO_ENGINE, so its helper's finished line always ends \"; it could not run checks here: no container sandbox.\" and its drawer entry reads \"Could not run checks here: no container sandbox\". A later test that expects \"Ran no checks\" from this scenario needs a coder without run_command.",
+  "scripts/bench/journeys/helpers.cjs now has 9 checks. The new one reads GET /sandbox: when the sandbox is not ready, the no-checks words must appear in the log and the drawer; when it is ready, they must not.",
+  "Words changed:\n- model.settings.set's helpers change is now \"the helpers switch of the <name> specialist for <agent>\". Its sentence reads \"Set the helpers switch of the coder specialist for Alice from the default (on) to off. Undo.\" Its Undo reads \"Undone: the helpers switch of the coder specialist for Alice is back to off.\"\n- helperRefusedLine('helper_limit') reads \"The coder asked for another helper, but a run may have at most four helpers; it goes on without one.\"\nA later area that rewords these updates packages/commands/test/model-settings.test.ts, apps/ui/test/settings-helpers.test.tsx and packages/runtime/test/helpers-visible.test.ts.",
+  "Suggested addition to the U-entry's Check in the app (helpers-visible), for the lead: \"on a computer without Docker, a helper asked for commands ends '...: a draft of N lines; it could not run checks here: no container sandbox.' and the drawer's Helpers entry reads 'Could not run checks here: no container sandbox'\"."
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "apps/ui/test/real-daemon-helpers-visible.test.ts \"the log says when the coder asked a helper ...\"",
+   "why": "Made stricter, not weaker. The optional no-checks clause and the either-or drawer checks are now exact. Preconditions were added: the coder holds run_command and asks its helper for it, and no helper call is offered run_command."
+  },
+  {
+   "test": "packages/commands/test/model-settings.test.ts (the helpers sentence cases) and apps/ui/test/settings-helpers.test.tsx (the done sentence)",
+   "why": "The change is now named \"the helpers switch of ...\", so its Undo is a grammatical sentence. A new assertion checks the Undo sentence."
+  }
+ ]
+}
