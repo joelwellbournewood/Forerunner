@@ -2696,7 +2696,15 @@ export class LoopTaskExecutor implements TaskExecutor {
       Partial<Pick<TaskRow, "project_id" | "title" | "outcome" | "acceptance_criteria">>,
     agentId: string,
     reviewRoomUsdMicro = 0,
-    at: { sessionWorkUsdMicro?: number; ownerHumanId?: string } = {},
+    at: {
+      sessionWorkUsdMicro?: number;
+      ownerHumanId?: string;
+      /**
+       * The billing view the caller's request reads the credentials through (GET /inbox's chooser
+       * batch: the vault asked once per credential, R-inboxperf); else the executor's own.
+       */
+      billing?: Pick<TaskBillingPort, "pick">;
+    } = {},
   ): Promise<{ capUsdMicro: number; floorUsdMicro: number } | null> {
     const port = this.deps.helpers;
     if (!port?.offered) return null;
@@ -2730,12 +2738,13 @@ export class LoopTaskExecutor implements TaskExecutor {
       }
     }
     // The driver the run's billing pick gives it; unknown (no pick now): the least room answers.
-    let driver: "loop" | "sdk" | null = this.deps.billing ? null : "loop";
-    if (this.deps.billing && at.ownerHumanId) {
+    const billing = at.billing ?? this.deps.billing;
+    let driver: "loop" | "sdk" | null = billing ? null : "loop";
+    if (billing && at.ownerHumanId) {
       try {
         const needs = await this.taskNeeds(task as TaskRow, at.ownerHumanId, spec);
         // A read, not a pick: the Start dialog's open logs no "billing source picked" for it.
-        const pick = await this.deps.billing.pick({
+        const pick = await billing.pick({
           ...(await this.billingRequestOf(
             { runner: "pc", agentId, ownerHumanId: at.ownerHumanId },
             tier,

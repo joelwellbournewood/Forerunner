@@ -58,6 +58,10 @@ export function startByOf(req: Pick<StartRequest, "by" | "trigger">): StartBy | 
  * names, at `rate` CHF per USD: its CHF figure as typed and the USD that figure allows at the rate
  * (`budgetAt`, the one helper every budget is read through). A start that names only USD (an API
  * caller, a filing session's cap) keeps that USD, its CHF at the rate. Null when it names none.
+ * A USD named beside the CHF stands when it is that CHF's at `rate` already (fixup2 of
+ * helpers-visible, money): a Continue's rest (`start-gate.ts`: the USD left, its CHF at the rate)
+ * runs on that USD, never on the CHF read back, which can come out one micro-USD more than is
+ * left; a USD of another rate (a kept or queued start) gives way to the CHF, as before.
  */
 export function startBudgetAt(
   req: Pick<StartRequest, "budgetUsdMicro" | "budgetChfMicro">,
@@ -66,7 +70,7 @@ export function startBudgetAt(
   const usd = req.budgetUsdMicro ?? 0;
   const chf = req.budgetChfMicro ?? 0;
   if (!(usd > 0) && !(chf > 0)) return null;
-  return budgetAt({ budget_usd_micro: chf > 0 ? 0 : usd, budget_chf_micro: chf }, rate);
+  return budgetAt({ budget_usd_micro: usd > 0 ? usd : 0, budget_chf_micro: chf }, rate);
 }
 
 export interface StartRequest {

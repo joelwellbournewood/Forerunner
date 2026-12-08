@@ -5320,10 +5320,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const parsed = StartSessionBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
     // w8j-start-truth (W8j-chf-queuedstart), as the daemon's `startBudgetAt`: the CHF typed is
-    // the budget; its USD is built at the day's rate (a CHF figure wins over a USD one).
-    if ((parsed.data.budgetChfMicro ?? 0) > 0)
-      parsed.data.budgetUsdMicro = budgetOfChf(parsed.data.budgetChfMicro as number).usdMicro;
-    else if ((parsed.data.budgetUsdMicro ?? 0) > 0)
+    // the budget; its USD is built at the day's rate (a CHF figure wins over a USD one, unless
+    // that USD is the CHF's at the rate already: fixup2 of helpers-visible).
+    if ((parsed.data.budgetChfMicro ?? 0) > 0) {
+      const usd = parsed.data.budgetUsdMicro ?? 0;
+      if (!(usd > 0 && chfAt(usd) === parsed.data.budgetChfMicro))
+        parsed.data.budgetUsdMicro = budgetOfChf(parsed.data.budgetChfMicro as number).usdMicro;
+    } else if ((parsed.data.budgetUsdMicro ?? 0) > 0)
       parsed.data.budgetChfMicro = chfAt(parsed.data.budgetUsdMicro as number);
     // w8f-own-devices (W8e-left-28), as the daemon: another person's or an unknown agent id is
     // 403 in the same words, before every other answer of this route.

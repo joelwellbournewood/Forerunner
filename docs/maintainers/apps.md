@@ -4412,7 +4412,8 @@ names only push and sync.
   rate of the moment the session starts. The dialog no longer converts, so its `reference` prop
   (a Money pair that carried a rate) and the rate it kept from the first start check are gone, and
   the six callers no longer pass one. The fake daemon takes `budgetChfMicro` on both routes the
-  same way and keeps the CHF on the session it starts. Tests changed for this design:
+  same way and keeps the CHF on the session it starts; a USD sent beside it stands when it is that
+  CHF's at the rate, as the daemon's `startBudgetAt` (fixup2 of helpers-visible). Tests changed for this design:
   project.test.tsx "starts a session from the dialog ..." (body `budgetChfMicro: 4_000_000`),
   d1109-oversize.test.tsx "the only ready task is larger ..." (`budgetChfMicro: 2_000_000`) and
   start-tail-w8h.test.tsx (a typed CHF 5 at 1.25 is sent as CHF 5.00, and the fake's session

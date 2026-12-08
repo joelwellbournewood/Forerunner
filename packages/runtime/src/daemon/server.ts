@@ -3441,16 +3441,18 @@ export function createDaemonApp(
       // helpers-core (HL-8): the plan's specialists that may use helpers, as the Start dialog
       // says them once its tasks are written.
       if (planTasks && view) {
+        // R-inboxperf: the helper room's billing read goes through this request's chooser batch.
+        batch ??= rt.chooser.batch();
+        const memo = batch.billing;
         const planHelpers = await planHelperLines(row, {
           has: (name) => rt.specialists(name) !== undefined,
           // fixup2 of helpers-visible (item G): in the project's session work budget, as the
           // Start dialog's default.
           helpersLine: async (specialist, tasks) =>
-            rt.helpers.lineFor(
-              specialist,
-              tasks,
-              planProject ? { sessionWorkUsdMicro: await workBudgetOf(planProject.id) } : {},
-            ),
+            rt.helpers.lineFor(specialist, tasks, {
+              ...(planProject ? { sessionWorkUsdMicro: await workBudgetOf(planProject.id) } : {}),
+              ...(memo ? { billing: memo } : {}),
+            }),
           ...(planProject ? { project: planProject } : {}),
         });
         if (planHelpers.length > 0) view.planHelpers = planHelpers;

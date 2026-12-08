@@ -1358,8 +1358,10 @@ export interface RuntimeApp {
       /**
        * The session's work budget the tasks would run in (the start check's, or the project's
        * for a plan card): a run's cap is never above it, so neither is its helper's room.
+       * `billing`: the request's billing view (GET /inbox's chooser batch, R-inboxperf), so the
+       * helper room's pick asks the vault no more than the card's other lines.
        */
-      at?: { sessionWorkUsdMicro?: number },
+      at?: { sessionWorkUsdMicro?: number; billing?: Pick<TaskBillingPort, "pick"> },
     ): Promise<string | null>;
     /** helpers-visible (HL-13): whether this install offers helpers at all (Settings' rows). */
     offered(): boolean;
@@ -8196,6 +8198,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
                 ...(at?.sessionWorkUsdMicro !== undefined
                   ? { sessionWorkUsdMicro: at.sessionWorkUsdMicro }
                   : {}),
+                ...(at?.billing ? { billing: at.billing } : {}),
                 ownerHumanId: human.id,
               })
               .catch(() => null);

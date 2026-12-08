@@ -13421,7 +13421,13 @@ press, the daemon kept that USD on a kept start (`KeptStart.budgetUsdMicro`) and
 `StartRequest`, and the session row stored USD only, so CHF 8.00 typed at 0.80 and started after a
 restart at 1.25 ran on USD 10.00 (CHF 12.50) and every screen said CHF 12.50.
 - `startBudgetAt(req, rate)` (session/triggers.ts) is the one helper: `budgetChfMicro` wins, else
-  `budgetUsdMicro`; it returns the CHF and the USD at that rate through `budgetAt`. POST /sessions
+  `budgetUsdMicro`; it returns the CHF and the USD at that rate through `budgetAt`. A USD named
+  beside the CHF stands when it is that CHF's at the rate already (fixup2 of helpers-visible,
+  2026-12-08, money): a Continue's rest (the prelude's USD left, its CHF at the rate) runs on that
+  USD; before, the CHF alone was read back, and at 0.80 a USD no CHF micro reaches came back one
+  micro-USD more than was left (start-gate.test.ts "a start's USD that is its CHF's at the rate
+  stands", real-daemon-sessions.test.ts L4-money-207). A USD of another rate (a kept or queued
+  start) still gives way to the CHF; the fake daemon's POST /sessions does the same. POST /sessions
   calls it as the body arrives (so the gate, the month check and the refusals read the USD of
   now); `runSession`, `personStart` and `missKeptStart` (compose.ts) call it again when the start
   starts; the cloud runner's start calls it too. `StartRequest.budgetChfMicro` rides the queue
@@ -15100,7 +15106,10 @@ for what the brief adds), against the least a helper's first call can cost
 driver with the least room when no pick can be read now. That pick is a read for a figure
 (`TaskBillingRequest.readOnly`): the same decision, logged at debug as "billing source read for a
 figure", never "billing source picked", so an open of the Start dialog still logs one pick
-(W8f-left-38, start-gate.test.ts). A failed read counts as no room. The caps, the refusals and the start check's other figures are unchanged
+(W8f-left-38, start-gate.test.ts). On a plan card `lineFor`'s `at.billing` is GET /inbox's chooser
+batch view (`batch.billing`, `withVaultMemo`), so that read asks the vault no more than the card's
+other lines (R-inboxperf, real-daemon-core.test.ts "GET /inbox asks the vault at most once per
+source"). A failed read counts as no room. The caps, the refusals and the start check's other figures are unchanged
 (`helpers-room.test.ts`, which finds each boundary through the start check's route and by
 running sessions: the task's budget on the API key and on the subscription, the session's
 budget, and the Start estimate with and without a helper's sample;
