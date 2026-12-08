@@ -1869,3 +1869,15 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Removed worktrees wf_4c8ebb0f-e81-1 and -3 (clean).
 - Merge launched: wf_4451fdc2-899 (task winbmbp7u), script .claude/worktrees/_wf-scripts/merge-sk-helpers-visible.js, base 960dba1e, fix/helpers-visible 2211d970. Do not touch the main checkout until it reports.
 - Step-5 plan v2 launched (read-only, git objects only): wf_7f967941-673 (task wh1mbrr2c), script .claude/worktrees/_wf-scripts/forerunner-step5-plan-v2.js. Outputs /tmp/frbench/step5-items-v2.json, step5-map-v2-{0..3}.json, step5-bundle-plan-v2.json (v3 if revised).
+
+## 08 Dec 07:24 UTC: check-in 206
+- helpers-visible MERGED and pushed: merge 350e3949 + status commit baf73769 (U-101 logged, changelog) on origin at 07:17-07:18. CI run 48009542949 and Desktop run 48009542912 started 07:18:49 (push event). Done so far: sandbox and runner image, full-review task in Docker, dependency audit, gitleaks: success. Others in progress. The merge agent is still reading CI (its last step); its report comes when it returns.
+- Step-5 plan v2 (wf_7f967941-673): inventory 181 items, 39 never cut (see counts); maps 0 and 1 done (45, 42), maps 2 and 3 running.
+- backup-197 pushed 0c6ea3b6. No owner reply.
+- Next: check-in 207 about 08:10 UTC.
+
+## 08 Dec 08:03 UTC: helpers-visible merge report; Windows CI red; winfix launched
+- Merge report saved /tmp/frbench/runW8-SK-merge-helpers-visible.json: pushed baf73769 (merge 350e3949 + U-101 status commit), all local suites green, helper container case ran locally and in CI Linux (no 429), 30/30 commits signed, smoke 25/25, helpers walk 14/14 on docker, money invariants held, Desktop app run 48009542912 success.
+- CI 48009542949: FAILED unit tests 2 of 2 (windows-latest): helpers-copy.test.ts check2 case, 'fatal: bad config line 9' (planted git config with unescaped C:\ paths). Log /tmp/frbench/ci-win-unit2-baf73769.log. Every other job green (gitleaks green on push).
+- Launched wf_1fa70045-04b (task wyxxzn4xb), script .claude/worktrees/_wf-scripts/forerunner-winfix-gitconfig.js: fix (worktree, branch fix/win-gitconfig-paths from baf73769, sweep tests and product code that write git config with paths), independent review. Then: push fix/win-gitconfig-paths to claude/nifty-knuth-f9udt0-backup/winfix, dispatch ci.yml on it, read Windows unit jobs; when green, a signed merge into the work branch and push.
+- Backup script: excludes *.out and drops them from the next tree (gitleaks NEW-4). Leftovers NEW-1..5 added.

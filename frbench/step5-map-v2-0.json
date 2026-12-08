@@ -1,0 +1,1402 @@
+[
+ {
+  "id": "W8j-skrv3-badname",
+  "rule": "plan-skill-names-dropped-not-refused",
+  "files": [
+   "packages/runtime/src/session/project-plan.ts:146-153 (PlanTask.skills z.array(z.string().trim().min(1).max(80)).max(50) refuses the whole plan)",
+   "packages/runtime/src/skills/plan.ts:50-60 (plannedSkills: the drop rule for names not on; the bad-name drop joins it) and :68 taskSkillsNow",
+   "packages/runtime/src/session/intake.ts:1028 readIntakeReply, :1075 retryPrompt, :2385-2435 (the paid retry on a validation error; one callModel for API key and subscription), :2947-2964 (stores plannedSkills)",
+   "packages/runtime/src/daemon/server.ts:1986 (POST /projects/:id/plan parses ProjectPlanBody: decide drop vs refuse for a person's body, same schema)",
+   "packages/runtime/src/daemon/plan-tasks.ts:124 (stored card re-shaped through shapeProjectPlan)",
+   "packages/runtime/src/session/project-plan.ts:237 safe parse, :300 dedupe, :603-604 applyProjectPlan skillsOn",
+   "apps/ui/test/fake-daemon.ts:307,1326 (fake imports taskSkillsNow; its plan route keeps task.skills as the daemon does)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'max(80)' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ apps/ services/",
+   "git -C /home/user/Forerunner grep -n -I -e 'ProjectPlanBody' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ apps/ services/",
+   "git -C /home/user/Forerunner grep -n -I -e 'readIntakeReply(\\|parseIntakeReply(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ services/ apps/",
+   "git -C /home/user/Forerunner grep -n -I -e 'plannedSkills(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ apps/ services/",
+   "git -C /home/user/Forerunner grep -n -I -e 'retryPrompt' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'skills' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/session/project-plan.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/plan-skills.test.ts (:70 asserts skills [\"\"] fails the parse: change to dropped)",
+   "packages/runtime/test/intake.test.ts (new: plan reply with one empty and one 81-character name kept, one callModel, no retryPrompt, nothing new said)",
+   "apps/ui/test/real-daemon-skills.test.ts (stand-in plan with the two bad names through the UI client: plan card shows the plan, planning call count 1)"
+  ],
+  "sweeps": [
+   "every parser of PlanTask/ProjectPlanBody: intake reply (both drivers via callModel), POST /projects/:id/plan, stored plan card re-shape (plan-tasks.ts:124), split (packages/commands/src/commands/task.ts:2825 keeps task.skills)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/runtime.md",
+   "docs/user-guide.md"
+  ],
+  "size": "M",
+  "walk": "live_check (fix note): on a real plan with skills, record the number of planning calls and any empty or over-long skill names in the model's reply; the stand-in case is the proof",
+  "never_cut": true,
+  "notes": "Never cut. Both drivers share intake's callModel/readIntakeReply, so one fix covers API key and subscription. Decide whether a person's POST /projects/:id/plan body with an empty name is refused (person typed it) or dropped; the item asks only for the model path, but the schema is shared. No new person-facing sentence. Hotspot detail: packages/runtime/src/daemon/api-types.ts (:4415 POST /projects/:id/plan route text names ProjectPlanBody); docs/maintainers/runtime.md (:7821 applyProjectPlan skillsOn); docs/user-guide.md (:2169-2174 dropped-skill sentences; no new sentence wanted)."
+ },
+ {
+  "id": "W8j-sknc-askcardchf",
+  "rule": "start-readers-read-chf-set",
+  "files": [
+   "packages/runtime/src/daemon/compose.ts:2362-2400 (credential ask card ask(): raw startCheck(...) at :2376 with no CHF, estimateUsdMicro then CHF at today's rate)",
+   "packages/runtime/src/daemon/compose.ts:5000-5040 startCheckNow; readers :5355, :5849, :6433-6434 (commands port startCheck), :6712-6717 startWarning, :8100-8101",
+   "packages/runtime/src/session/start-check.ts:275 startCheck (workBudgetChfMicro, sessionBudgetChfMicro)",
+   "packages/runtime/src/daemon/server.ts:2218-2267 GET start-check, :2549 POST /sessions, :3301 GET /kill raw rt.startCheck(projectId), :3393 and :3477 Inbox plan card reads workBudgetUsdMicro",
+   "packages/runtime/src/daemon/plan-tasks.ts:41, :185-191, :214 (plan card turns workBudgetUsdMicro into CHF at chf(); its oversize note and foot line)",
+   "packages/runtime/src/daemon/start-gate.ts:105, :451 (scheduled/job/chat start: deps.startCheck with req.budgetChfMicro)",
+   "packages/runtime/src/daemon/oversize-view.ts:31-34 (workBudgetChfMicro else USD at the rate)",
+   "apps/ui/src/shell/ShellBars.tsx:96 (Home and project header: client.startCheck(id) with no CHF)",
+   "apps/ui/src/pages/project/StartSessionDialog.tsx:390 (dialog passes budgetChfMicro)",
+   "apps/ui/src/api/client.ts:696, :1246",
+   "packages/runtime/src/daemon/views.ts:1333 crashContinueOf (phone's Continue, sessionLeftMoney) and services/state-api/src/views.ts:154",
+   "apps/ui/test/fake-daemon.ts:4953 (fake GET /projects/:id/start-check)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'startCheckNow\\b\\|startCheckNow(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ services/ apps/",
+   "git -C /home/user/Forerunner grep -n -I -e 'startCheck(\\|\\.startCheck\\b\\|startCheck:' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/ apps/ui/src apps/mobile/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'workBudgetUsdMicro\\|workBudgetChfMicro\\|sessionBudgetChfMicro' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/ apps/ui/src apps/mobile/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'workBudget' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/plan-tasks.ts services/ apps/mobile/src apps/ui/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'crashContinueOf\\|budgetChfMicro\\|chfMicro' 2211d9704b4048b9deae662d09f7b12056a454a7 -- services/state-api/src/views.ts",
+   "git -C /home/user/Forerunner grep -n -I -e '/start-check' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/fake-daemon.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-start-check.test.ts (new: at 1.25 and 0.70 with a restart between, the ask card's figure, the Start dialog's figure and the plan card's foot line equal to the centime; fails when a reader converts the check's USD at the rate)",
+   "apps/ui/test/real-daemon-core.test.ts (existing ask card CE-7/CE-13 cases at :5274 must keep passing)"
+  ],
+  "sweeps": [
+   "every startCheck( caller outside startCheckNow (compose.ts:2376, server.ts:3301 /kill, server.ts:3393 plan card, ShellBars.tsx:96)",
+   "every usdToChfMicro( on a start-check figure (plan-tasks.ts:188,214; oversize-view.ts:34; runner.ts:5594)",
+   "phone Continue and approvals-web (crashContinueOf, services/state-api/src/views.ts)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "L",
+  "walk": "money walk on the bench at rates 0.70/0.80/1.25 with a restart: ask card, Start dialog and plan card read one CHF figure",
+  "never_cut": true,
+  "notes": "Rule start-readers-read-chf-set (startCheckNow with CHF). Never cut (money). Same rule as W8j-rvpw-floorpaths; bundle with modelcallcap, leftcent/budgetround (shared CHF helpers) and the plan-card parts of planbudget. The fix note lists the readers; the /kill bar (server.ts:3301) and ShellBars.tsx:96 are extra raw startCheck readers found by grep. Hotspot detail: packages/runtime/src/daemon/api-types.ts (:4412 startCheck route); docs/maintainers/runtime.md (:13828 'readers that call startCheck directly rather than startCheckNow: the credential ask card', :14549-14559 floorpaths)."
+ },
+ {
+  "id": "W8j-sknc-guidehome",
+  "rule": "outage-words-per-screen",
+  "files": [
+   "docs/user-guide.md:333-339 (says 'its button reads Open the session' for every screen)",
+   "apps/ui/src/pages/HomePage.tsx:4, :194 (Home card: ProjectStatus with useRunKnown; no status line and no button during an outage)",
+   "apps/ui/src/components/ProjectState.tsx:5, :147-149 (statusLineNow drops the line when the run is not known)",
+   "apps/ui/src/lib/run-known.ts:66-82 (statusLineNow, openSessionLabel 'Open the session')",
+   "apps/ui/src/pages/ProjectPage.tsx:9 (project page uses openSessionLabel)",
+   "apps/ui/src/pages/project/SummaryTab.tsx:21, :436, :463",
+   "apps/ui/src/mobile/screens/HomeScreen.tsx (phone Home: check what it says during an outage if the guide covers it)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'Open the session' 2211d9704b4048b9deae662d09f7b12056a454a7 -- docs/ apps/ui/src packages/runtime/src apps/mobile/src apps/approvals-web/src scripts/",
+   "git -C /home/user/Forerunner grep -n -I -e 'runButtonLabel\\|run-known' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'ProjectState\\|statusLine\\|useRunKnown\\|connected' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src/pages/HomePage.tsx",
+   "git -C /home/user/Forerunner grep -n -I -e 'statusLineNow\\|<ProjectState' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'not connected\\|Not known now' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/*.test.tsx"
+  ],
+  "test_files": [
+   "apps/ui/test/shell.test.tsx (:663 'Home's card says nothing of a run...': extend with the guide's claim per screen, or a docs-check rule)",
+   "scripts/docs-check.mjs (only if a docs rule is the chosen check)"
+  ],
+  "sweeps": [
+   "every screen the guide paragraph names: header, run bar, project line and button, Home card, task row, Next, Last result"
+  ],
+  "hotspots": [
+   "docs/user-guide.md",
+   "docs/maintainers/apps.md"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": true,
+  "notes": "Rule outage-words-per-screen (run not known while the service does not answer). Never cut (false sentence). Cheapest fix is the guide's words per screen; giving Home the line and button is a UI change with fake-daemon impact (none found by grep). Hotspot detail: docs/maintainers/apps.md (:644 'Running now: Open the session')."
+ },
+ {
+  "id": "W8j-lce-budgetround",
+  "rule": "money-figure-floor-to-cent",
+  "files": [
+   "apps/ui/src/lib/money.ts:15-47 (roundHalfUp in formatAmount, formatChf, chfWords, aboutChf), :77-90 chfToMicro (any decimals, rounds half-up)",
+   "packages/billing/src/money.ts:78 chfMicro, :110-140 formatAmount/formatChf, :150 usdToChfMicro (half-up)",
+   "packages/runtime/src/money-words.ts:9 chfText (daemon words; readers agent.ts, task-fix-tool.ts, compose.ts, credential-start.ts, request-words.ts, views.ts, models/watch.ts, registry/approval.ts, intake.ts)",
+   "packages/runtime/src/session/budget-card.ts:109-116 local chfText, :127-141 budgetStopTitle, :166, :494, :521",
+   "packages/commands/src/change-card.ts:81-91 formatChfShort/formatChfExact; packages/commands/src/commands/shared.ts:252 chfExact",
+   "apps/ui/src/mobile/change-card.ts:81-84 (phone's own CHF rounding), :115, :234",
+   "packages/capabilities/src/email/money.ts:32 formatChfMicro (notification text)",
+   "apps/ui/src/pages/SettingsFields.tsx:234, :243 (job run caps shown with toFixed(2)), :306-338 (job budget_chf field)",
+   "typed fields: apps/ui/src/pages/project/TaskDrawer.tsx:764, apps/ui/src/pages/project/NewTaskDialog.tsx:208, apps/ui/src/pages/project/StartSessionDialog.tsx:304, :386, :493, apps/ui/src/pages/SettingsPage.tsx:212, :222, :293, :308, :312, apps/ui/src/pages/SettingsFields.tsx:444",
+   "daemon bodies: packages/runtime/src/daemon/api-types.ts:1674, :2119, :2282, :2348 budgetChfMicro (any integer)",
+   "chat: packages/commands/src/commands/budget.ts:174-232 amountChf, :37 PROJECT_BUDGET_CHF_KEY; packages/commands/src/commands/session.ts:45-77 budgetChf; packages/commands/src/commands/task.ts:134, :1024, :2139 budget_chf_micro param",
+   "docs/decisions/0008-money.md (one amendment with W8j-mgsk-leftcent)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'chfToMicro(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src apps/mobile/src apps/approvals-web/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'budgetChfMicro' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/api-types.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'amountChf\\|budgetChf\\b\\|budgetChf:' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/commands/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'budgetChf' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/commands/src/commands/task.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'chfText' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'export function \\(formatAmount\\|chfWords\\|formatChf\\|chfToMicro\\)' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src/lib/money.ts packages/*/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'toFixed(2)\\|Math.round(.*10_000\\|/ 1_000_000' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/approvals-web/src apps/ui/src/mobile apps/ui/src/lib/money.ts packages/runtime/src/money-words.ts packages/billing/src/money.ts packages/commands/src/change-card.ts packages/capabilities/src/email/money.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/money.test.ts (chfToMicro refuses 0.015; floor helper)",
+   "packages/billing/test/money.test.ts",
+   "apps/ui/test/inbox.test.tsx or a task drawer UI case (types 0.015 in the drawer, reads the refusal and reason)",
+   "apps/ui/test/real-daemon-budgets.test.ts (stored CHF 0.015 and 0.008 budgets: Inbox card, drawer, Tasks row read CHF 0.01 and 'less than CHF 0.01'; daemon refuses a budgetChfMicro not a multiple of 10,000)",
+   "packages/commands/test/task-budget-chf.test.ts (chat budget params refuse more than two decimals)",
+   "apps/ui/test/mobile-inbox.test.tsx (phone reads the same floored figure)"
+  ],
+  "sweeps": [
+   "formatChf, chfWords, formatAmount, chfText, formatChfShort/Exact, chfExact, formatChfMicro on a figure of what is left, a budget or a limit (desktop, phone, approvals-web, notifications)",
+   "every chfToMicro field and every daemon/chat body that takes a CHF budget"
+  ],
+  "hotspots": [
+   "packages/runtime/src/daemon/api-types.ts",
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/runtime.md",
+   "docs/maintainers/apps.md",
+   "docs/user-guide.md"
+  ],
+  "size": "L",
+  "walk": "live_check budgetround (fix note): type 0.015 in the drawer; resume.cjs --guide-chf 0.015 at rate 0.80 with notes at CHF 0.008; cards, drawer and row read CHF 0.01 and 'less than CHF 0.01'",
+  "never_cut": true,
+  "notes": "Rule money-figure-floor-to-cent (one floor helper, typed budgets two decimals; ADR 0008 amendment). Never cut (money; real-model finding 23: counts fixed only after step F re-measures). Same rule and one helper with W8j-mgsk-leftcent; bundle first in the money lane (critic problem 7). Hotspot detail: apps/ui/test/fake-daemon.ts (the fake's budget bodies must refuse non-centime CHF like the daemon)."
+ },
+ {
+  "id": "W8j-skfind-importtoken",
+  "rule": "git-token-to-its-home-only",
+  "files": [
+   "packages/runtime/src/data/import.ts:108 DEFAULT_GIT_REMOTE_BASE, :566 and :610 auth origin new URL(target.url).origin, :746 home = new URL(gitRemoteBase ?? DEFAULT_GIT_REMOTE_BASE).origin",
+   "packages/runtime/src/skills/source-git.ts:56-66 githubTokenHome (the rule), :268 gitAuthFor(token, url)",
+   "packages/capabilities/src/githost/git.ts:60-75 gitAuthFor (scopes to the clone URL's origin, not to the token's home)",
+   "packages/capabilities/src/githost/pr-executor.ts:1781, :1803 (task clone/fetch/push; cloud runner runs it: services/cloud-runner/src/runner.ts:555 token)",
+   "packages/runtime/src/loop/docs.ts:740, :847, :1575, :1643 (docs branch)",
+   "packages/runtime/src/loop/merge.ts:428, :609, :1767, :1837",
+   "packages/runtime/src/loop/repo-create.ts:355",
+   "packages/runtime/src/session/intake.ts:3253",
+   "packages/runtime/src/daemon/compose.ts:3496, :3597 (WIP-notes and skills-copy fetches), :3649-3652 tokenHome wiring",
+   "packages/capabilities/src/githost/github.ts:277, :1184 (API client's own origin rule: unchanged, test only)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'githubTokenHome\\|gitAuthFor(\\|DEFAULT_GIT_REMOTE_BASE' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/*/src services/*/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'origin: new URL\\|new URL(.*gitRemoteBase\\|gitRemoteBase ??' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/*/src services/*/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'http.extraheader\\|extraHeader\\|AUTHORIZATION: basic\\|x-access-token' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/*/src services/*/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'PrExecutor\\|token' 2211d9704b4048b9deae662d09f7b12056a454a7 -- services/cloud-runner/src/runner.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'apiOrigin\\|uploads\\.\\|sameOrigin\\|tokenAllowed' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/capabilities/src/githost/github.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/data-import-github.test.ts (import from a host the token is not for carries no token; from its own host it does)",
+   "packages/runtime/test/security-tokens.test.ts or a new git-token-home case per gitAuthFor caller (docs, merge, repo-create, intake, pr-executor)",
+   "packages/capabilities/test/github.test.ts (API base https://api.<host>: API calls still carry the token)",
+   "packages/runtime/test/skills-sources.test.ts (existing SK-17 cases keep passing)"
+  ],
+  "sweeps": [
+   "gitRemoteBase, DEFAULT_GIT_REMOTE_BASE, gitAuthFor(, 'origin: new URL' across packages/*/src and services/*/src (14 gitAuthFor callers listed)"
+  ],
+  "hotspots": [
+   "docs/maintainers/capabilities.md",
+   "docs/maintainers/runtime.md",
+   "docs/maintainers/extensions.md",
+   "docs/maintainers/cloud-runner.md"
+  ],
+  "size": "L",
+  "walk": "two-person GitHub walk before and after (validation.md rule 11) since it changes every git request; stand-in install with a GHE-style gitRemoteBase",
+  "never_cut": true,
+  "notes": "Rule git-token-to-its-home-only (githubTokenHome on every git request carrying the token). Never cut (security). Shares packages/capabilities/src/githost and docs/maintainers/capabilities.md with W8j-lce-graphql403: same lane or one GitHub-host bundle (critic problem 3). Moving the rule into gitAuthFor (token home as a parameter) fixes all callers at once. Hotspot detail: docs/maintainers/capabilities.md (:132 gitAuthFor rule); docs/maintainers/runtime.md (:4646, :9711 gitAuthFor); docs/maintainers/extensions.md (:327 source-git.ts)."
+ },
+ {
+  "id": "W8j-stf-statusretry",
+  "rule": "status-issue-body-retried-after-github-fails",
+  "files": [
+   "packages/runtime/src/loop/status-board.ts:1967-1996 maybeBody (a failed rebuildBody only logs 'status issue body not rebuilt'), :1998 rebuildBody, :2039 bodyWanted=false",
+   "packages/runtime/src/loop/status-board.ts:159 bodyWanted, :514-525 resumeAll (start), :1711 retry timer for pending comments (retryMs 60 s), :347 retryMs",
+   "packages/runtime/src/daemon/compose.ts:7942-7947 (resumeAll at the daemon's start)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'status issue body not rebuilt\\|rebuildBody\\|maybeBody' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'bodyWanted\\|resumeAll' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'retry' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/loop/status-board.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'body not rebuilt\\|bodyWanted\\|rebuild' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/test/status-board.test.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/status-board.test.ts (failing first: GitHub cut during the trailing rebuild, session stopped, GitHub restored; the summary says nothing is in progress without a new session event, and also after a restart)",
+   "apps/ui/test/real-daemon-github-waits.test.ts (optional boundary case: stand-in GitHub cut and restored)"
+  ],
+  "sweeps": [
+   "every rebuildBody/maybeBody caller (:1588, :1668) and close()/resumeAll paths keep bodyWanted on failure"
+  ],
+  "hotspots": [
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "M",
+  "walk": "GitHub walk: cut the stand-in, stop the session, restore it, read the issue summary (the merge walk that found it)",
+  "never_cut": true,
+  "notes": "Never cut (false sentence on GitHub, other people read it). Keep the failed rebuild as bodyWanted and retry on the pending retry timer (:1711) and at start (resumeAll already reads bodyWanted). Hotspot detail: docs/maintainers/runtime.md (:10971 status board section)."
+ },
+ {
+  "id": "W8j-lce-graphql403",
+  "rule": "github-secondary-limit-is-a-limit-not-a-permission",
+  "files": [
+   "packages/capabilities/src/githost/github.ts:127 SECONDARY_LIMIT_RE, :366-377 REST mapping (matches the message), :1234-1290 graphql() 403 -> tool_not_allowed with no message match",
+   "packages/capabilities/src/githost/github.ts:1039-1122 (pin issue reader treats tool_not_allowed as forbidden), :1331-1495 (Projects v2 GraphQL calls)",
+   "packages/runtime/src/daemon/pull-requests.ts:519, :1200 (readers that word tool_not_allowed/not_found)",
+   "packages/runtime/src/daemon/take-over-retry.ts:70 (tool_not_allowed -> 'refused')"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'SECONDARY_LIMIT_RE\\|tool_not_allowed' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/capabilities/src/githost/github.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'graphql<\\|this.graphql(\\|\\.graphql(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/capabilities/src",
+   "git -C /home/user/Forerunner grep -n -I -e '\"tool_not_allowed\"' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'SECONDARY\\|secondary rate' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/capabilities/test/github.test.ts"
+  ],
+  "test_files": [
+   "packages/capabilities/test/github.test.ts (red first: a GraphQL 403 with 'You have exceeded a secondary rate limit' and no Retry-After maps to provider_rate_limit, as REST at :137-170)"
+  ],
+  "sweeps": [
+   "every GraphQL caller in github.ts (pin, Projects v2) and every runtime reader that words tool_not_allowed from a GitHub call"
+  ],
+  "hotspots": [
+   "docs/maintainers/capabilities.md"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": true,
+  "notes": "Rule github-secondary-limit-is-a-limit-not-a-permission (REST and GraphQL). Never cut (a false permission sentence is possible). Same files as W8j-skfind-importtoken (github.ts, capabilities.md): same lane or one GitHub-host bundle; the walk goes to whichever lands second (critic problem 3)."
+ },
+ {
+  "id": "W8j-lce-storedresult",
+  "rule": "stored-waiting-sentences-at-read",
+  "files": [
+   "packages/runtime/src/daemon/session-list.ts:53 (no stored text is rewritten), :127-158 prsWaiting/prsGone/prsWaitingNow, :277-340 sessionGist, :636 resultTextNow, :781",
+   "packages/runtime/src/daemon/views.ts:158, :723, :944 (Last result and session views read resultTextNow)",
+   "packages/runtime/src/session/github-wait.ts:143-215, :531, :602-630 (opens-at-next-Start sentences, opensWaitingSentence)",
+   "packages/runtime/src/session/result.ts:224 prsWaitingToOpen, :678, :856-864 (stored result's GitHub waits)",
+   "packages/runtime/src/session/runner.ts:5352-5353, :5600 (what the stored result records at the end)",
+   "packages/runtime/src/daemon/run-indicator.ts:129-132, :192 (reads the stored text by substring)",
+   "packages/runtime/src/daemon/project-status.ts:352-358, :768-769, :909-937",
+   "services/state-api/src/views.ts:246, :458-481 (phone sessions read s.summary as stored)",
+   "apps/ui/test/fake-daemon.ts:298, :4043 (lastResultBesideNext on the stored summary)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'at your next Start once GitHub answers\\|limit to lift\\|limit lifts' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/state-api/src apps/ui/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'resultTextNow\\|function sessionGist\\|sessionGist(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/state-api/src apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'prsWaitingNow\\|prsLimited\\|prsGone\\|prsWaiting' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/state-api/src apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'opensWaitingSentence\\|open at your next Start\\|opens at your next Start' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/state-api/src apps/ui/src apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'summary\\|lastResult' 2211d9704b4048b9deae662d09f7b12056a454a7 -- services/state-api/src/routes/sessions.ts services/state-api/src/views.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-github-waits.test.ts (new: two sessions; the first's stored result and gist say the reason current at read after the second Start changes the task: limit held, then pull request opened)",
+   "packages/runtime/test/github-limit-readers.test.ts or session-list unit cases for resultTextNow/sessionGist read-time rewrite"
+  ],
+  "sweeps": [
+   "every reader of a stored session summary or gist: views.ts Last result and session page, session-list.ts Sessions list, run-indicator.ts, state-api phone views, fake-daemon.ts"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "L",
+  "walk": "GitHub-limit walk on the bench with two sessions (limit held, then pull request opens): read the first session's result and gist",
+  "never_cut": true,
+  "notes": "Rule stored-waiting-sentences-at-read (kept work / GitHub waits, read-time truth). Never cut (false sentence). Belongs with the kept-work-gone bundle (critic problem 2: keptgone, warningwrites, sweepreaders, unnamedgone, storedresult, fakegone, theretests) and next to W8j-lce-gistmixed (same sessionGist). Hotspot detail: packages/runtime/src/daemon/api-types.ts (:965-978 gist)."
+ },
+ {
+  "id": "W8j-mgsk-mergehang",
+  "rule": "quit-waits-for-pressed-work",
+  "files": [
+   "packages/runtime/src/daemon/pull-requests.ts:919-931 merge(): the listing read (this.read(project)) runs before any counting; :1241-1255 background() wraps only the merge in whileMerging; :959 merge_again, :1065",
+   "packages/runtime/src/daemon/compose.ts:3798-3802 whileMerging -> finishing.around(kind); :7137-7141 Inbox Merge mergeApproved inside finishing.around('merge')",
+   "packages/runtime/src/daemon/closing.ts:111 createFinishing (what Quit waits for)",
+   "packages/runtime/src/daemon/server.ts:756 /health closing, :959-962 mergePullRequest, :3225-3266 POST /shutdown waits on rt.finishing",
+   "packages/runtime/src/daemon/pull-requests.ts:133 whileMerging type",
+   "apps/ui/test/fake-daemon.ts:12197 (fake POST /projects/:id/pull-requests/:number/merge)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'finishing.around(\\|finishing.holding\\|\\.around(\"merge\"' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'whileMerging' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e '  async merge(\\|this.background(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/pull-requests.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'mergePullRequest\\|/merge' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'class Finishing\\|function createFinishing' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-quit.test.ts (new: listing read held by a proxy, Merge pressed, Quit, restart; Quit waits from the press, or the next start finishes it or says 'Your Merge of #N did not happen: Forerunner closed first' with Merge again; beside :1073 and :1172)"
+  ],
+  "sweeps": [
+   "every press that reads GitHub before its counted work: pull-requests.ts merge/merge_again, Inbox syncPrAnswers merge (compose.ts:7137), take-out (server.ts:1969 already counted from the press)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "M",
+  "walk": "Quit walk on the bench: press Merge with the listing read held, Quit, restart, read the pull request row",
+  "never_cut": false,
+  "notes": "Rule quit-waits-for-pressed-work (a person's press is counted from the press). Major (fix note order 5). Simplest whole-rule fix: wrap merge()'s whole body (from the press) in whileMerging, so /health shows finishing during the listing read; no new sentence needed then. Hotspot detail: apps/ui/test/fake-daemon.ts (only if a new 'did not happen' state reaches the view); packages/runtime/src/daemon/api-types.ts (only if the answer or /health closing shape changes); docs/maintainers/runtime.md (:14348 createFinishing)."
+ },
+ {
+  "id": "W8j-skag-phoneplan",
+  "rule": "card-same-on-every-device",
+  "files": [
+   "packages/runtime/src/daemon/plan-tasks.ts:396-430 storedPlanTaskViews (no skills, no skillsNote), :7 taskSkillsNow/notOnForTaskLine, :49-54 skillsOn, :178-180, :210",
+   "services/state-api/src/views.ts:12, :197-216 (phone plan card planTasks from storedPlanTaskViews)",
+   "apps/ui/src/mobile/screens/InboxScreen.tsx:19, :113-121 (phone plan card; intakeCardTotal)",
+   "apps/ui/src/lib/intake-card.ts:166 intakeCardTotal",
+   "apps/ui/src/pages/InboxPage.tsx:378-386 (desktop 'Skills:' line and skillsNote: the words to copy)",
+   "apps/approvals-web/src/screens/Inbox.tsx (renders cards with no plan-task rows; needs the plan card's lines) and apps/approvals-web/src/api/types.ts",
+   "packages/runtime/src/daemon/api-types.ts:1295-1307 (PlanTaskView skills, skillsNote)",
+   "apps/ui/test/fake-state-service.ts:9, :637-638 (fake state service uses storedPlanTaskViews)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'storedPlanTaskViews' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ services/ apps/",
+   "git -C /home/user/Forerunner grep -n -I -e 'skills\\|Skills' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/plan-tasks.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'skills' 2211d9704b4048b9deae662d09f7b12056a454a7 -- services/state-api/src apps/approvals-web/src apps/ui/src/mobile",
+   "git -C /home/user/Forerunner grep -n -I -e 'skillsNote\\|Skills:' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src packages/runtime/src/daemon",
+   "git -C /home/user/Forerunner grep -n -I -e 'planTasks\\|PlanTask' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/approvals-web/src services/state-api/src/views.ts apps/ui/src/mobile/screens/InboxScreen.tsx"
+  ],
+  "test_files": [
+   "services/state-api/test/routes.test.ts (a views case: an open plan card carries skills and skillsNote per task)",
+   "apps/approvals-web/test/inbox.test.tsx (the plan card shows 'Skills: ...' and the drop sentence)",
+   "apps/ui/test/mobile-inbox.test.tsx (:845; the phone's plan card shows the same line, checked at 375 px)"
+  ],
+  "sweeps": [
+   "every plan card reader: desktop InboxPage, phone InboxScreen, approvals-web Inbox, fake-state-service, state-api views"
+  ],
+  "hotspots": [
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/apps.md",
+   "docs/decisions/0124-agents-use-skills.md",
+   "docs/user-guide.md"
+  ],
+  "size": "M",
+  "walk": "375 px check of the phone plan card and approvals-web plan card with skills",
+  "never_cut": false,
+  "notes": "Rule card-same-on-every-device (skills line and drop sentence on phone and approvals-web). Major. Shares the plan-card rule with W8j-mgsk-webplancost and W8j-sknc-approvalsplan (critic problem 11: merge E1/E2). The stored card must keep the skills the daemon would show (store them on the card at filing, since the state service has no registry). Hotspot detail: docs/decisions/0124-agents-use-skills.md (item 39 says the phone does not show it yet); docs/user-guide.md (:2169)."
+ },
+ {
+  "id": "W8j-st-unreachcount",
+  "rule": "one-count-one-list",
+  "files": [
+   "packages/runtime/src/daemon/pull-requests.ts:477-544 readView (unreachable/limit/refused paths return waiting: [] with 'GitHub did not answer, so the pull requests are not listed. Try again later.')",
+   "packages/runtime/src/daemon/project-status.ts:785-815 (header count from the store: taskPrs, docsPrs, waitFor)",
+   "apps/ui/src/pages/project/SummaryTab.tsx:1038-1068 (errorKind, prs-error), :1185 'No pull request waits for you.'",
+   "apps/ui/test/fake-daemon.ts:1106, :1206, :12147 (fake GET /projects/:id/pull-requests)",
+   "packages/runtime/src/daemon/api-types.ts (ProjectPullRequestsView waiting rows: a 'last seen' mark if store-built rows are added)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'so the pull requests are not listed\\|pull requests are not listed' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ apps/ services/",
+   "git -C /home/user/Forerunner grep -n -I -e 'readView\\|waiting: \\[\\]' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/pull-requests.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'pull requests wait for you\\b' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/project-status.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'pull-requests\"\\|/pull-requests' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'errorKind\\|view.error\\|prs.error' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src/pages/project/SummaryTab.tsx"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-github-waits.test.ts (new: GitHub cut, header count and Overview agree: rows from the store marked last seen, or the header says they are listed once GitHub answers)",
+   "apps/ui/test/project-overview.test.tsx (:434, :614 unreachable cases)"
+  ],
+  "sweeps": [
+   "every waiting: [] path in readView (unreachable, limit, refused token) and the header's count sentence (short and full forms)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/user-guide.md"
+  ],
+  "size": "M",
+  "walk": "GitHub cut on the bench: header and Overview (st-after/03-after-kept-one.png shape)",
+  "never_cut": false,
+  "notes": "Rule one-count-one-list (header pull-request count checkable on the Overview while GitHub is out). Words item. Choose the one-sentence header form ('listed once GitHub answers') for S, or store-built rows (merge records, display label) for M as the w8j-plain-words note says."
+ },
+ {
+  "id": "W8i-f3-stopallrace",
+  "rule": "ui-test-press-time-state",
+  "files": [
+   "apps/ui/test/small-fixes.test.tsx:~65-67 (sets harness.daemon.state.killActive = true, then clicks confirm-start-session)",
+   "apps/ui/test/fake-daemon.ts:5319-5338 (POST /sessions: the knob goes here, e.g. a state hook run when the press arrives, before the killActive check); :1236, :2010, :3012 killActive readers",
+   "apps/ui/test/fake-daemon.ts:1152, :12285 (W8i-win-flake3 press-time pattern to copy)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'killActive' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'app.post(\"/sessions\"' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'atPress\\|onPress\\|pressTime\\|beforeStart\\|whenPosted\\|onStartPosted' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'flake3\\|win-flake' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test"
+  ],
+  "test_files": [
+   "apps/ui/test/small-fixes.test.tsx (keep every assertion; Stop all lands when the POST arrives)"
+  ],
+  "sweeps": [
+   "other UI cases that set killActive (or another start-check-visible state) before a click: grep killActive = true in apps/ui/test/*.test.tsx"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule ui-test-press-time-state (state the press meets is set at the press, not before the click). Test-only (flake). Group with the other fake-daemon test-knob items (fakearchived, fakeoldstore) so one bundle owns fake-daemon edits in its window (critic problem 10)."
+ },
+ {
+  "id": "W8i-fd-fakearchived",
+  "rule": "fake-daemon-matches-daemon",
+  "files": [
+   "apps/ui/test/fake-daemon.ts:9030-9055 resolveFake (matchProjects over every state.projects), :9299 (second matchProjects over every project), callers :9377, :9425, :9544, :10234",
+   "packages/commands/src/commands/shared.ts:161-185 resolveProject (daemon lists status active and paused only), :69 matchProjects",
+   "packages/commands/src/commands/project-join.ts:104, packages/commands/src/intent.ts:632, :655 (other matchProjects callers: check their status filter too)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'resolveFake\\|function matchProjects\\|matchProjects(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test packages/*/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'matchProjects' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src packages/",
+   "git -C /home/user/Forerunner grep -n -I -e 'archived' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/commands/src/commands/shared.ts packages/commands/src/intent.ts"
+  ],
+  "test_files": [
+   "apps/ui/test (a fake case: an archived project by name is not found), and its real twin in apps/ui/test/real-daemon-command-leftovers.test.ts or real-daemon-core.test.ts (same words from the real daemon)"
+  ],
+  "sweeps": [
+   "every matchProjects call in the fake (:9043, :9299) and in the daemon's commands (shared.ts:170, project-join.ts:104, intent.ts:632/655)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule fake-daemon-matches-daemon (project resolution by status). Fake drift. Bundle with the other fake-daemon test items."
+ },
+ {
+  "id": "W8i-rt-uitsc",
+  "rule": "ui-suite-typechecks",
+  "files": [
+   "apps/ui/package.json:11-12 (typecheck and test scripts; test runs vitest only)",
+   "docs/maintainers/validation.md:121 (UI suite command 'cd apps/ui && pnpm vitest run --config vitest.config.ts')",
+   ".github/workflows/ci.yml:131 and .github/workflows/desktop.yml:123 (pnpm --filter @forerunner/ui test)",
+   "AGENTS.md and CLAUDE.md quick reference (name the UI suite)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'apps/ui.*vitest\\|UI suite\\|test:ui\\|pnpm --filter @forerunner/ui\\|-C apps/ui' 2211d9704b4048b9deae662d09f7b12056a454a7 -- docs/maintainers/validation.md AGENTS.md package.json .github/workflows/*.yml"
+  ],
+  "test_files": [],
+  "sweeps": [
+   "every place that names the UI suite's command: validation.md, AGENTS.md, CLAUDE.md, CI workflows"
+  ],
+  "hotspots": [
+   "docs/maintainers/validation.md"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule ui-suite-typechecks (the suite a fixer runs catches tsc errors in tests). Tooling. Adds tsc time to the Windows UI job (was at 53-55 of 60 min): prefer a separate tsc step in validation.md and CI over chaining it into the test script; measure."
+ },
+ {
+  "id": "W8j-fxpw-prepctx",
+  "rule": "card-same-on-every-device",
+  "files": [
+   "services/state-api/src/views.ts:185, :203-216 humanRequestViews (requestContexts(store, rows) with no prepared reader: 'an option that prepares work is worded as with no session running')",
+   "packages/runtime/src/daemon/views.ts:1395 requestView, :1452-1475 requestContexts(store, rows, prepared?), :1655-1670 requestViews (the daemon passes prepared)",
+   "packages/runtime/src/daemon/request-words.ts:14-16, :188, :444-485, :525-526, :568-600 (preparedClause, preparedExplain)",
+   "packages/runtime/src/session/prepared-work.ts (preparedClause/preparedExplain source)",
+   "services/state-api/src/routes/inbox.ts:237, :283, :297 (phone Inbox readers)",
+   "apps/ui/test/fake-state-service.ts:637 (fake state service words)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'prepared' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/request-words.ts packages/runtime/src/daemon/views.ts services/state-api/src/views.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'humanRequestViews' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ services/ apps/ui/test",
+   "git -C /home/user/Forerunner grep -n -I -e 'export async function humanRequestViews\\|requestView(\\|requestContexts(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- services/state-api/src/views.ts packages/runtime/src/daemon/views.ts"
+  ],
+  "test_files": [
+   "services/state-api/test/routes.test.ts (a card the desktop words with prepared context reads the same on the phone, or the documented general form)",
+   "apps/ui/test/real-daemon-sessions.test.ts (:35, :884 already compares humanRequestViews with the daemon: add a prepared case)"
+  ],
+  "sweeps": [
+   "every reader of requestContexts without a prepared reader: state-api humanRequestViews and routes/inbox.ts; approvals-web reads the same views"
+  ],
+  "hotspots": [
+   "docs/maintainers/runtime.md or docs/maintainers/apps.md"
+  ],
+  "size": "M",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule card-same-on-every-device (prepared context on the phone). Words. Same 'one card, one wording on every device' rule as phoneplan/webplancost/approvalsplan; the state service cannot read the daemon's live session, so the store must carry the prepared context (synced) or docs say why not. Hotspot detail: docs/maintainers/runtime.md or docs/maintainers/apps.md (if the 'phone cannot have it' branch is chosen)."
+ },
+ {
+  "id": "W8j-fxpw-nothingrefused",
+  "rule": "one-fact-one-wording",
+  "files": [
+   "packages/runtime/src/daemon/start-blocked.ts:103, :231, :305 ('Nothing can run: no task is ready.')",
+   "packages/runtime/src/daemon/start-words.ts:127 (same sentence)",
+   "packages/runtime/src/session/stop-words.ts:167-168 ('Ended: nothing was left to run'), :360-373 NOTHING_LEFT_END",
+   "packages/runtime/src/daemon/event-lines.ts:26, :428 (session log end line)",
+   "packages/runtime/src/session/result.ts:109, packages/runtime/src/session/runner.ts:5422",
+   "apps/ui/test/fake-daemon.ts:2067, :5011 (fake's copy of the sentence)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'Nothing can run: no task is ready\\|nothing was left to run\\|Nothing is left to run' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ apps/ui/src apps/ui/test/fake-daemon.ts services/ docs/user-guide.md",
+   "git -C /home/user/Forerunner grep -n -I -e 'NOTHING_LEFT_END' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ apps/ services/",
+   "git -C /home/user/Forerunner grep -n -I -e 'Nothing can run\\|nothing was left' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/*.test.ts* apps/ui/src"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-start-check.test.ts (a real-daemon case through the UI client: Start dialog and palette say the one wording; a queued Start that found nothing says the same fact)",
+   "packages/runtime/test/start-gate.test.ts (:282, :545), packages/runtime/test/daemon.test.ts (:204), packages/runtime/test/closeout-autonomy.test.ts (:448): update to the one wording"
+  ],
+  "sweeps": [
+   "every place either sentence is built or copied (daemon, fake, tests, user guide)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/user-guide.md"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule one-fact-one-wording (a Start with nothing left). Minor. Already in words; what is left is one wording for one fact."
+ },
+ {
+  "id": "W8j-fxpw-cdpconfirm",
+  "rule": "test-fixtures-match-current-words",
+  "files": [
+   "apps/mobile/e2e/cdp.test.ts:80-82 (req_cap fixture's m-option button still reads 'Confirm'; the item text names apps/ui but it is apps/mobile)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'Confirm' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/mobile/e2e/cdp.test.ts",
+   "git -C /home/user/Forerunner grep -n -I -e '\"Approve\"\\|Reject' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/mobile/e2e/cdp.test.ts"
+  ],
+  "test_files": [
+   "apps/mobile/e2e/cdp.test.ts (fixture says Approve and Reject as the cap card does since W8i-mb-capbuttons)"
+  ],
+  "sweeps": [
+   "other fixtures with 'Confirm' on a cap card: git grep Confirm in apps/mobile/e2e and apps/ui/test"
+  ],
+  "hotspots": [],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule test-fixtures-match-current-words (cap card buttons Approve/Reject). Test-only, trivial. Put in a tests-only merge train."
+ },
+ {
+  "id": "W8j-rvpw-questionsperiod",
+  "rule": "quoted-reason-ends-its-sentence",
+  "files": [
+   "packages/runtime/src/daemon/request-words.ts:636-650 questionsCard body: 'The specialist said: \"...\"' joined to waitingSentence with no period",
+   "packages/runtime/src/daemon/request-words.ts:505-516 (same join for 'The <who> said: \"...\"' + waitingSentence), :274-281 waitingSentence, :1358 (reason + waitingSentence)",
+   "packages/runtime/src/conversation/project-facts.ts:835 (' The specialist said: \"...\"' in chat facts: check what follows it)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'wait on it\\|waits on it' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src apps/ui/src apps/ui/test/fake-daemon.ts services/state-api/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'waitingSentence(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ apps/",
+   "git -C /home/user/Forerunner grep -n -I -e 'said: \"' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'The specialist said' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test packages/runtime/test"
+  ],
+  "test_files": [
+   "apps/ui/test/inbox.test.tsx (:1060, :1105 body words) or packages/runtime/test request-words unit: a questions card with 2 waiting tasks reads '...\". 2 tasks wait on it: ...'",
+   "apps/ui/test/real-daemon-tasks.test.ts (:4884, :6526 expect the body: keep passing)"
+  ],
+  "sweeps": [
+   "every body that joins a quoted reason with another sentence: request-words.ts :516, :647, :1358; project-facts.ts:835"
+  ],
+  "hotspots": [],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule quoted-reason-ends-its-sentence (a quote followed by another sentence). Words, small. One helper that closes the quoted sentence before the next fixes all joins."
+ },
+ {
+  "id": "W8j-chf-fakeoldstore",
+  "rule": "fake-daemon-matches-daemon",
+  "files": [
+   "apps/ui/test/fake-daemon.ts:11410-11450 (plan allowance: keeps the CHF typed, no USD-only seed), :7447 GET /settings, :9088-9129 (job prefs: calibration/handover), :541-545",
+   "packages/state/src/budget-chf.ts (BUDGET_FILL_CHF_PER_USD, budgetUsdOfChf, budgetChfOfUsd) and packages/state/src/migrations/0012-budget-chf.ts",
+   "packages/runtime/src/jobs/calibration.ts:95-130 jobRunChf/jobBudgetUsdMicro (budget_usd alone read at 0.80), packages/runtime/src/jobs/handover.ts:70, :136",
+   "packages/runtime/src/setup/plan-allowance.ts:3, :128, :184-195 (allowance USD-only at the fill rate)",
+   "packages/runtime/src/wiring/billing-pick.ts:1380-1419 (kept budgetUsdMicro read at 0.80)",
+   "apps/ui/src/pages/SettingsFields.tsx:234, :243, :306-338 (job caps shown from budget_chf)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'BUDGET_FILL_CHF_PER_USD' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ apps/",
+   "git -C /home/user/Forerunner grep -n -I -e 'allowance\\|jobCap\\|job_cap\\|capUsdMicro' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'budget_chf\\b\\|budget_usd\\b' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/fake-daemon.ts apps/ui/src/pages/SettingsPage.tsx",
+   "git -C /home/user/Forerunner grep -n -I -e 'jobRunChf\\|budget_chf' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src packages/runtime/src/daemon/server.ts packages/commands/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'app.\\(get\\|put\\|post\\)(\"/settings' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/fake-daemon.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/settings-money.test.tsx or settings-plan-allowance.test.tsx (one UI case at 1.25 with the fake seeded with an earlier version's USD-only job caps and allowance: reads the same CHF as the real daemon)",
+   "apps/ui/test/real-daemon-budgets.test.ts (:1593, :2053 old-store real cases are the twins)"
+  ],
+  "sweeps": [
+   "every USD-only stored value the daemon reads at the fill rate: job budget_usd, plan allowance planUsdMicro, billing-pick kept budgetUsdMicro"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts"
+  ],
+  "size": "M",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule fake-daemon-matches-daemon (USD-only values at BUDGET_FILL_CHF_PER_USD). Test-only (fake drift). Fake-daemon owner bundle (critic problem 10)."
+ },
+ {
+  "id": "W8j-rvquit-winhook",
+  "rule": "windows-ci-runs-quit-cases",
+  "files": [
+   "apps/ui/test/real-daemon-quit.test.ts:339-352 and :806 (pre-receive hook: '#!/bin/sh' with 'while ... do sleep 0.1; done')",
+   ".github/workflows/desktop.yml:104-124 (ui-unit job, matrix ubuntu-22.04 and windows-latest, runs pnpm --filter @forerunner/ui test)",
+   "apps/ui/test/real-daemon-harness.ts (shared setup: a node hook helper would live here)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'sleep 0.1\\|while.*sleep\\|pre-push\\|hooks/pre-push\\|core.hooksPath' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/real-daemon-quit.test.ts apps/ui/test/real-daemon-harness.ts packages/runtime/test/*.test.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'skipIf\\|win32\\|process.platform' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/test/real-daemon-quit.test.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'windows-latest' 2211d9704b4048b9deae662d09f7b12056a454a7 -- .github/workflows/ci.yml .github/workflows/desktop.yml"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-quit.test.ts (hold the push with a node hook or prove the sh hook runs under Git for Windows; read the windows-latest job log that the cases ran and passed)"
+  ],
+  "sweeps": [
+   "every test that writes a shell git hook (grep '#!/bin/sh' in apps/ui/test and packages/runtime/test)"
+  ],
+  "hotspots": [
+   "apps/ui/test/real-daemon-harness.ts"
+  ],
+  "size": "S",
+  "walk": "Windows CI: the Desktop app workflow's UI unit tests (windows-latest) log shows the quit cases ran (not skipped) and passed",
+  "never_cut": false,
+  "notes": "Rule windows-ci-runs-quit-cases (push hold works on both platforms). Windows item (fix note: say which case runs on windows-latest). Proof is the merge's CI run on Windows."
+ },
+ {
+  "id": "W8j-sknc-docssiblings",
+  "rule": "docs-count-recounted-after-every-docs-pr-write",
+  "files": [
+   "packages/runtime/src/daemon/compose.ts:3849 recountDocs, :4100 docsSettled, :3542 and :6767 (refreshGuide paths recount)",
+   "packages/runtime/src/session/runner.ts:1238, :5685 writeSessionStatus, :5722 refreshGuide, :5732-5734 docsSettled (session's docs step)",
+   "packages/runtime/src/daemon/compose.ts:6811 docs.scaffoldProject (no recount), :6842 closeOwnStatusPullRequest",
+   "packages/runtime/src/daemon/create-project.ts:219 deps.docs.scaffoldProject (no recount)",
+   "packages/runtime/src/session/intake.ts:3149 scaffoldProject and :3312 host.createPullRequest (intake's docs pull request; no recount)",
+   "packages/runtime/src/loop/status-board.ts:1332 (status pull request closed; check whether it counts in Done)",
+   "packages/runtime/src/loop/docs.ts:731 previewPullRequest, :785 dropPreview, :821 refreshCopy, :865 scaffoldProject, :1190 createPullRequest, :1268 writeSessionStatus, :1390 refreshGuide",
+   "packages/runtime/src/loop/ports.ts:547, :560 (docs port)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'recountDocs\\|docsSettled' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e '  async [a-zA-Z]*(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/loop/docs.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'scaffoldProject(\\|writeSessionStatus(\\|refreshGuide(\\|createPullRequest(\\|updatePullRequest(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-repository.test.ts or real-daemon-github-waits.test.ts (a case per place that does not recount: create-project scaffold, intake approval's docs pull request, compose scaffold; the Done count reads right without a new listing)"
+  ],
+  "sweeps": [
+   "every docs.* method that opens or updates the docs pull request, and every host.createPullRequest/updatePullRequest on the docs branch"
+  ],
+  "hotspots": [
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "M",
+  "walk": "GitHub walk: create a repository project, approve intake, read the Done count at once",
+  "never_cut": false,
+  "notes": "Rule docs-count-recounted-after-every-docs-pr-write (recountDocs/docsSettled). Minor. Check-then-fix: three callers found by grep do not recount (create-project.ts:219, intake.ts:3149/3312, compose.ts:6811)."
+ },
+ {
+  "id": "W8j-sknc-warningwrites",
+  "rule": "kept-work-gone-sweep",
+  "files": [
+   "packages/runtime/src/daemon/compose.ts:5003-5016 startCheckNow runs forgetGoneKeptWork (a write) on every read: GET start-check, the warning, chat",
+   "packages/runtime/src/daemon/compose.ts:6705-6719 startWarning -> startCheckNow",
+   "packages/runtime/src/daemon/compose.ts:4987-4995 forgetGoneKeptWork, :1039, :7325 keptWorkSweep, :8102",
+   "packages/runtime/src/session/review-pending.ts:163-171 forgetGoneKeptWork (store.task.updateWhere reason PR_KEPT_GONE_REASON)",
+   "packages/runtime/src/daemon/server.ts:1617, :1654 (routes that sweep)",
+   "packages/runtime/src/daemon/run-indicator.ts:107, :123-150 keptWorkGoneNow (read-time, no write)",
+   "packages/runtime/src/conversation/agent.ts:296, packages/runtime/src/conversation/read-tools.ts:55 (chat reads sweep first)",
+   "packages/commands/src/commands/session.ts:179-184, :221, :344 (startWarningOf)",
+   "apps/ui/test/fake-daemon.ts (no keptWorkGoneNow/forgetGoneKeptWork step: W8j-lce-fakegone)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'forgetGoneKeptWork\\|keptWorkGoneNow' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'startWarning' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src apps/ui/src packages/commands/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'keptWorkSweep' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src"
+  ],
+  "test_files": [
+   "packages/runtime/test (a case that reads a warning and a start check twice and finds the store unchanged)",
+   "apps/ui/test/real-daemon-github-waits.test.ts (kept-work-gone readers through the UI client, red first on each route)"
+  ],
+  "sweeps": [
+   "every forgetGoneKeptWork caller (compose.ts:5015, :7325, :8102; server.ts:1617, :1654; agent.ts/read-tools.ts chat facts) and every reader that should read keptWorkGoneNow instead"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "M",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule kept-work-gone-sweep (who may write PR_KEPT_GONE_REASON; reads stay read-only). Minor, but its rule must be decided once with the never-cut W8j-lce-sweepreaders, W8j-lce-unnamedgone, W8j-lce-storedresult and W8j-lce-keptgone/fakegone/theretests (critic problem 2): readers recompute (keptWorkGoneNow) or one writer runs at a decided point; never a read that writes. Hotspot detail: docs/maintainers/runtime.md (:14186 forgetGoneKeptWork / startCheckNow)."
+ },
+ {
+  "id": "W8j-skfx-benchrefused",
+  "rule": "bench-walks-refused-skill-read",
+  "files": [
+   "testenv/src/bench/role-player.ts:308, :336 (FORERUNNER_BENCH_PLAN_SKILLS), :864-890 skillTheTaskNames/skillsUsed, :1087-1088 (reads only a listed skill at its second call), :178, :319 (chatHold: chat only, no specialist-call hold)",
+   "scripts/bench/journeys/skills.cjs (journey: add reading SK-2's two refused lines from the session log)",
+   "docs/maintainers/testing.md:3003 (bench knobs list) and scripts/bench/README.md:25"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'use_skill\\|FORERUNNER_BENCH_' 2211d9704b4048b9deae662d09f7b12056a454a7 -- testenv/src/bench/role-player.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'skill' 2211d9704b4048b9deae662d09f7b12056a454a7 -- testenv/src/bench/role-player.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'FORERUNNER_BENCH_CHAT_HOLD_MS\\|FORERUNNER_BENCH_SKILL' 2211d9704b4048b9deae662d09f7b12056a454a7 -- testenv/ scripts/bench/ docs/",
+   "git -C /home/user/Forerunner grep -n -I -e 'refused\\|SK-2' 2211d9704b4048b9deae662d09f7b12056a454a7 -- scripts/bench/journeys/skills.cjs"
+  ],
+  "test_files": [
+   "testenv/test/bench-role-player.test.ts (the new knob reads the named unlisted skill / holds the specialist call)"
+  ],
+  "sweeps": [],
+  "hotspots": [
+   "docs/maintainers/testing.md"
+  ],
+  "size": "M",
+  "walk": "bench skills journey reads SK-2's two refused lines from the session log",
+  "never_cut": false,
+  "notes": "Rule bench-walks-refused-skill-read (stand-in can read an unlisted skill and hold a specialist call). Bench tooling; bench-only merge train."
+ },
+ {
+  "id": "W8j-skfind-winheldfile",
+  "rule": "windows-held-file-retry-proven",
+  "files": [
+   "packages/runtime/src/skills/fetch.ts:444-490 pruneStore (rmSync caught, version kept, retried at a later start), :303-306",
+   "packages/runtime/src/daemon/compose.ts:3679 (pruneStore at start)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'pruneStore\\|rmSync' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/skills/fetch.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'pruneStore\\|EBUSY\\|EPERM\\|win32' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/test/skills-*.test.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'pruneStore' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src"
+  ],
+  "test_files": [
+   "packages/runtime/test/skills-sources.test.ts (beside describe SK-22/SK-23 at :704; new Windows-only case, runs in CI's 'unit tests N of 2 (windows-latest)': hold a stored file open, remove the skill, version kept and nothing false said; release, next start removes it)"
+  ],
+  "sweeps": [],
+  "hotspots": [],
+  "size": "S",
+  "walk": "Windows CI: the windows-latest unit shard log shows the case ran (not skipped)",
+  "never_cut": false,
+  "notes": "Rule windows-held-file-retry-proven (skill store prune on EBUSY/EPERM). Windows item; test-only. Proof is the merge's Windows CI run."
+ },
+ {
+  "id": "W8j-skfrv-localpath",
+  "rule": "skill-source-named-not-pathed",
+  "files": [
+   "packages/runtime/src/skills/find-words.ts:38-50 sourceLabel (local: the whole path)",
+   "packages/runtime/src/skills/record.ts:88-96 skillGroupWords (run line 'from <source> at <sha>', source sliced to 80)",
+   "packages/runtime/src/skills/fetch.ts:154, :166, :213, :272, :342, :410 (sourceLabel readers: rows, records, refusals)",
+   "packages/runtime/src/skills/routes.ts:277, packages/runtime/src/skills/source-git.ts:487, packages/runtime/src/skills/resolve.ts:440 (other sentences naming the source)",
+   "apps/ui/src/pages/ExtensionsPage.tsx:358 (row's 'From ..., version ...' line; hover/full path in the source list)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'local source\\|kind === \"local\"' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/skills/*.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'sourceWords\\|sourceLabel(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src apps/ui/src apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'From \\|fromLine\\|source}' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src/pages/ExtensionsPage.tsx"
+  ],
+  "test_files": [
+   "packages/runtime/test/skills-source-words.test.ts (sourceLabel and the run line for a local source show the folder's name)",
+   "apps/ui/test/extensions.test.tsx (row line; full path on hover or in the source list)"
+  ],
+  "sweeps": [
+   "every sentence built from sourceLabel or record.source (rows, run line, refusals, update lines)"
+  ],
+  "hotspots": [
+   "docs/user-guide.md"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule skill-source-named-not-pathed (a local source by folder name; full path on hover). Words. Privacy-adjacent (a home path in the log), not marked never cut by triage. Hotspot detail: docs/user-guide.md (skills section, if it quotes a local source)."
+ },
+ {
+  "id": "W8j-cro-timersheld",
+  "rule": "test-can-fail",
+  "files": [
+   "services/cloud-runner/test/runner.integration.test.ts:51 WallTimeProvider, :71 SimulatedClock, :162-220 overnight case (clock held at 01:00:01; :218-220 assertions cannot fail)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'SimulatedClock\\|WallTimeProvider\\|01:00:01\\|07:30\\|01:30' 2211d9704b4048b9deae662d09f7b12056a454a7 -- services/cloud-runner/test/runner.integration.test.ts"
+  ],
+  "test_files": [
+   "services/cloud-runner/test/runner.integration.test.ts (advance 1 simulated second per waitFor poll; 5/5 with the 300 ms WallTimeProvider; a session held past 07:30 makes it fail; no timeout raised, no retry)"
+  ],
+  "sweeps": [
+   "other SimulatedClock cases in services/cloud-runner/test that hold the clock while the runner works"
+  ],
+  "hotspots": [],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule test-can-fail (overnight runner case moves its clock so the runner's timers fire). Test strength. Runs in pnpm test:integration (services)."
+ },
+ {
+  "id": "W8j-ci-depmergefile",
+  "rule": "windows-ci-time",
+  "files": [
+   "packages/runtime/test/dependent-branches-merge.test.ts (12 top-level describe groups at :377, :1123, :1498, :1779, :1892, :2030, :2061, :2095, :2414, :2540, :2987, :3572; shared setup above :377)",
+   ".github/workflows/ci.yml:197-226 (Windows unit shards: vitest --shard by path hash; comment names this file)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e '^describe(\\|^  describe(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/test/dependent-branches-merge.test.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'shard\\|dependent-branches' 2211d9704b4048b9deae662d09f7b12056a454a7 -- .github/workflows/ci.yml vitest.config.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/dependent-branches-merge-*.test.ts (new files per describe group; every case kept; shared setup moved to a helper)"
+  ],
+  "sweeps": [],
+  "hotspots": [
+   "docs/maintainers/testing.md"
+  ],
+  "size": "S",
+  "walk": "Windows CI: read the two unit shard times after the split",
+  "never_cut": false,
+  "notes": "Rule windows-ci-time (split long unit files by describe group, nothing raised). Windows/CI item. Proof is the shard times on the merge's Windows CI run. Hotspot detail: docs/maintainers/testing.md (file list / CI time notes)."
+ },
+ {
+  "id": "W8j-wf-stagefolder",
+  "rule": "skill-folder-normalized-once-at-route",
+  "files": [
+   "packages/runtime/src/skills/routes.ts:292-302 POST /skills/fetch passes input.folder unnormalized",
+   "packages/runtime/src/skills/fetch.ts:255-283 stage(folder) -> reader.leftOutAt(source, commit, folder), :371 fetch, :433 update (c.sourceFolder)",
+   "packages/runtime/src/skills/source-git.ts:161 leftOutAt (matches the folder as given)",
+   "packages/runtime/src/skills/sources.ts:49 cleanFolder (existing normalizer used for sources only, :74, :92)",
+   "packages/runtime/src/skills/routes.ts FetchSkillBody schema (folder string)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'leftOutAt\\|stage(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/skills/*.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'folder' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/skills/routes.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'cleanFolder(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'tricky\\|leftOutAt\\|W8j-win-skfindred' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/test/*.test.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/skills-sources.test.ts (:452-467 'tricky' fixture: a fetch with folder 'tricky/' and './tricky' names the Windows-left-out files in the row's sentence)"
+  ],
+  "sweeps": [
+   "every route that takes a skill folder (fetch, add source, update's stored sourceFolder)"
+  ],
+  "hotspots": [
+   "packages/runtime/src/daemon/api-types.ts",
+   "apps/ui/test/fake-daemon.ts"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule skill-folder-normalized-once-at-route (trailing slash, './'). Minor. Reuse cleanFolder at the route. Hotspot detail: packages/runtime/src/daemon/api-types.ts (:4363 FetchSkillBody); apps/ui/test/fake-daemon.ts (:8238 fake POST /skills/fetch: normalize as the daemon does)."
+ },
+ {
+  "id": "W8j-skag-editspecialist",
+  "rule": "task-moved-to-another-specialist",
+  "files": [
+   "packages/commands/src/commands/task.ts:2185-2195 edit patch sets specialist, leaves task.skills as planned; :2251 change words; :2795, :2825-2829 split keeps skills",
+   "packages/runtime/src/daemon/server.ts:1821 (drawer: taskSkillsNow(t.skills, onFor(project, runsAs))), :1844-1861 PATCH task route (UpdateTaskBody, specialist)",
+   "packages/runtime/src/skills/plan.ts:50-75 plannedSkills/taskSkillsNow",
+   "packages/runtime/src/skills/resolve.ts:400-530 (run narrows and says the drop)",
+   "packages/runtime/src/daemon/plan-tasks.ts:235",
+   "packages/state/src/types.ts:304-307 task.skills, packages/state/src/schema.ts:255",
+   "apps/ui/test/fake-daemon.ts:4457 (fake drawer taskSkillsNow), :4486 (fake PATCH UpdateTaskBody: clear or narrow skills as the daemon will)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'specialist' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/commands/src/commands/task.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'UpdateTaskBody' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/server.ts apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'taskSkillsNow(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'skills' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/state/src/types.ts packages/state/src/schema.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/plan-skills.test.ts (current behaviour; change to cleared/narrowed at the edit)",
+   "apps/ui/test/real-daemon-skills.test.ts (edit route through the UI client: the drawer's Skills line after the specialist changes)"
+  ],
+  "sweeps": [
+   "every path that changes a task's specialist: PATCH /tasks/:id, task.update in chat (task.ts), split parts (task.ts:2795-2829), the agent's task-fix tool"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/runtime.md",
+   "docs/decisions/0124-agents-use-skills.md"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule task-moved-to-another-specialist (planned skills, split and edit). Minor. Bundle with W8j-skchk-nowline and the split-specialist items (splitoutcome, splitother, guidesplit) per critic problem 11."
+ },
+ {
+  "id": "W8j-skrv3-schemastrip",
+  "rule": "test-can-fail",
+  "files": [
+   "packages/state/test/schema.test.ts:236-262 strip(): drops every line matching \"skills\" (and \"budget_chf_micro\", \"claimed_device\" ...) in any table",
+   "packages/state/src/migrations/0014-task-skills.ts (the one column it should allow: task.skills)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'skills' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/state/test/schema.test.ts"
+  ],
+  "test_files": [
+   "packages/state/test/schema.test.ts (strip task.skills only, by table, as addedInV5 does per table)"
+  ],
+  "sweeps": [
+   "the same over-wide strip for budget_chf_micro (project and task) and the other column names in the regex: narrow each to its table"
+  ],
+  "hotspots": [],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule test-can-fail (schema test strips only the columns each migration added). Test strength."
+ },
+ {
+  "id": "W8j-skchk-nowline",
+  "rule": "task-moved-to-another-specialist",
+  "files": [
+   "packages/runtime/src/skills/plan.ts:87-97 notOnForTaskLine / notOnNowLine ('... now, so this run goes without it.')",
+   "packages/runtime/src/skills/resolve.ts:404-409 dropLine, :471-472 ladder line ('which this task now goes to'), :515-530 (dropLine = notOnNowLine unless ladder)",
+   "packages/commands/src/commands/task.ts:2825-2829 (split part keeps the plan's skills while its specialist changes)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'notOnNowLine\\|is not switched on for' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ services/ apps/ui/src apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'dropLine' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src"
+  ],
+  "test_files": [
+   "packages/runtime/test/plan-skills.test.ts (:115 notOnNowLine; assert both sentences)",
+   "packages/runtime/test/plan-skills-composed.test.ts (:403; a split part moved to the coder reads 'release-notes is not switched on for the coder, so this run goes without it.')"
+  ],
+  "sweeps": [
+   "every drop line the run writes: resolve.ts dropLine, ladder line, plan card notOnForTaskLine"
+  ],
+  "hotspots": [
+   "docs/user-guide.md",
+   "docs/decisions/0124-agents-use-skills.md"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule task-moved-to-another-specialist (drop line words: 'now' only for a switch-off after planning). Words. Needs to know whether the skill was on for that specialist at planning (store it, or compare with the plan card's skillsOn). Hotspot detail: docs/user-guide.md (:2174 quotes the 'now' line); docs/decisions/0124-agents-use-skills.md (:372-374)."
+ },
+ {
+  "id": "W8j-lce-stopkept-words",
+  "rule": "kept-finished-work-said-after-stop",
+  "files": [
+   "packages/runtime/src/session/runner.ts:5179 (stop line: 'during \"X\". It is ready again.'; item named :4834-4842), :4317, :6551 reviewPendingOf, :6724",
+   "packages/runtime/src/session/result.ts:815 ('... is ready to continue.'), :384, :728, :1039",
+   "packages/runtime/src/session/review-pending.ts:12-22 REVIEW_PENDING_KEY, :66 reviewPendingOf, :94, :264, :293 (the fact to read)",
+   "packages/runtime/src/daemon/views.ts:578-589 (Last result strips '... ready to continue.')",
+   "apps/ui/src/pages/SessionPage.tsx:598, :617 and apps/ui/src/shell/RunIndicator.tsx:38-46, :420 (Stop now question: 'what it wrote so far stays in the folder')",
+   "apps/ui/src/lib/task-actions.ts:40, :197 ('It is ready again') and packages/runtime/src/daemon/task-words.ts:204, packages/runtime/src/daemon/task-display.ts:28, :159 (Tasks row)",
+   "packages/runtime/src/daemon/project-status.ts (Overview Next) and packages/runtime/src/daemon/run-indicator.ts:28",
+   "docs/user-guide.md:1117-1123 (the promise), :2369-2371"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'what it wrote so far stays in the folder\\|ready to continue\\|It is ready again' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src apps/ui/src apps/ui/test/fake-daemon.ts services/state-api/src docs/user-guide.md",
+   "git -C /home/user/Forerunner grep -n -I -e 'reviewPending\\|review_pending' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src apps/ui/src apps/ui/test/fake-daemon.ts services/state-api/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'It is ready again\\.' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'review-pending\\|reviewPending\\|REVIEW_PENDING' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon packages/runtime/src/session/result.ts packages/runtime/src/session/stop-words.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'stopNowExplain\\|STOP_NOW\\|Stops the current task' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src apps/ui/test/fake-daemon.ts packages/runtime/src"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-stop-window.test.ts or a new apps/ui/test/real-daemon-stop-kept.test.ts (test first: Stop now after the stand-in coder finishes, on a repository project: stop line, result, Tasks row and Next say 'Its finished work is kept (pull request #N); your next Start only reviews it.'; the Stop now question names the branch)",
+   "apps/ui/test/real-daemon-quit.test.ts (the same after a Quit: W8j-rvcr-readyopenpr)"
+  ],
+  "sweeps": [
+   "every place that says what a stopped task left: runner stop line, result.ts, Last result (views.ts), Tasks row (task-words/task-display/task-actions), Overview Next (project-status), Stop now question (SessionPage, RunIndicator), phone task rows (state-api views)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/user-guide.md",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "L",
+  "walk": "live_check stopkept-words (fix note): bench-live with --githost, Stop now between the coder's finish and the review; stop line, result, Tasks row and Next name the pull request; the question names the branch",
+  "never_cut": false,
+  "notes": "Rule kept-finished-work-said-after-stop (one reviewPending sentence after Stop now and Quit). Words, real-model finding 22: counts fixed only after step F re-measures. One sentence with W8j-rvcr-readyopenpr (fix note rule 1); critic problem 6 puts W8j-sgfu-plannedblind with it. Hotspot detail: apps/ui/test/fake-daemon.ts (fake Stop now / task row words); packages/runtime/src/daemon/api-types.ts (if the run view carries the branch for the question); docs/maintainers/runtime.md (:3507 reviewPending)."
+ },
+ {
+  "id": "W8j-stf-startgate",
+  "rule": "start-answers-before-github-reads",
+  "files": [
+   "packages/runtime/src/daemon/server.ts:2499-2620 POST /sessions: prelude, rt.startCheck (:2549) before scheduler.requestStart (~:2580)",
+   "packages/runtime/src/daemon/compose.ts:5003-5016 startCheckNow -> skillsReadForPrice (:4014-4018) -> skillCatalog.forPrice",
+   "packages/runtime/src/skills/resolve.ts:232-238 forPrice (repo.read when no last read)",
+   "packages/runtime/src/daemon/compose.ts:3583-3594 skills copy port -> repoOfProject (:3343-3348 gitHost.getRepo), :4220 (run-time read after the row, the pattern to follow)",
+   "packages/runtime/src/daemon/start-gate.ts:105, :451 (gate's startCheck)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'getRepo' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/start-gate.ts packages/runtime/src/daemon/server.ts packages/runtime/src/daemon/compose.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'skillreadwait\\|skillsReadForPrice' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'repoOfProject(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/compose.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'forPrice\\|getRepo\\|defaultBranch' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/skills/*.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'app.post(\"/sessions\"' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/server.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-stop-window.test.ts (:244 case (b) 'Start on a GitHub project whose repository read is held': extend so POST /sessions answers at once with the read held)"
+  ],
+  "sweeps": [
+   "every await before requestStart in POST /sessions, chat session.start (start-gate) and scheduled starts that can wait on GitHub"
+  ],
+  "hotspots": [
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "M",
+  "walk": "Start on a GitHub project with the repository read held by a proxy: the answer is at once",
+  "never_cut": false,
+  "notes": "Rule start-answers-before-github-reads (no GitHub read between the press and the Start's row). Minor. The chain found by grep (startCheckNow -> skillsReadForPrice -> forPrice -> repo.read -> copy port -> getRepo) is the W8j-sg-skillreadwait path: merge the two items into one fix."
+ },
+ {
+  "id": "W8j-lce-captask-answer",
+  "rule": "hold-at-outer-limit-offers-settings",
+  "files": [
+   "packages/runtime/src/daemon/task-words.ts:375-382 cardKindOf ('budget' for every budget_stop), :886-905 blocker {kind: card, cardKind: budget} with no limit",
+   "packages/runtime/src/daemon/held-words.ts:40-70 outerLimitHold (source project/month/plan; the header's 'Open Settings')",
+   "packages/runtime/src/daemon/project-status.ts:29, :404 (header uses outerLimitHold: W8b-left-21)",
+   "apps/ui/src/lib/task-actions.ts:21, :87-97 (answer first), :174 (paused budget)",
+   "apps/ui/src/pages/project/TasksTab.tsx:383 (row reads blocker)",
+   "packages/runtime/src/daemon/api-types.ts:481 (blocker cardKind enum: add the hold's limit)",
+   "apps/ui/test/fake-daemon.ts:4754, :4885 (fake reads cardKind budget)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'cardKind\\|\"budget\"' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/task-words.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'cardKind' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src/lib/task-actions.ts apps/ui/test/fake-daemon.ts packages/runtime/src/daemon/api-types.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'export function outerLimitHold' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/held-words.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'budget_hold\\|outerLimitHold\\|blocker.*budget\\|kind: \"budget\"' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/task-words.ts packages/runtime/src/daemon/project-status.ts apps/ui/src/lib/task-actions.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'blocker' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src/mobile apps/ui/src/pages/project/TasksTab.tsx services/state-api/src"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-budgets.test.ts (test first: monthly cap below the first step; the Tasks row's buttons read 'Open Settings', no 'Answer'; Answer kept for the task's own budget card)"
+  ],
+  "sweeps": [
+   "every reader of blocker.cardKind === 'budget' (task-actions.ts, TasksTab, drawer, fake-daemon.ts, phone task rows)"
+  ],
+  "hotspots": [
+   "packages/runtime/src/daemon/api-types.ts",
+   "apps/ui/test/fake-daemon.ts",
+   "docs/user-guide.md"
+  ],
+  "size": "M",
+  "walk": "bench: monthly cap below the first step; read the Tasks row, the header and the card",
+  "never_cut": false,
+  "notes": "Rule hold-at-outer-limit-offers-settings (month, project, subscription holds; row = header = card). Words (a button that does nothing useful). Same hold words as the header (outerLimitHold); money-adjacent but not never cut."
+ },
+ {
+  "id": "W8j-lce-handoffday",
+  "rule": "dates-from-the-moment-it-happened",
+  "files": [
+   "packages/runtime/src/conversation/project-facts.ts:337-405 reachedStatusAt (falls back to the listing session's ended_at for tasks its handoff names), :409-421 taskDaysOf, :449, :540, :554",
+   "packages/runtime/src/conversation/recall.ts:45, :693 (recall reads taskDaysOf)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'reachedStatusAt\\|taskDaysOf' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'ended_at\\|handoff\\|session\\|changes\\|status' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/conversation/project-facts.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/chat-recall.test.ts or a project-facts unit case (a task done before midnight in a session that ends after midnight or after a pause reads its own day, or 'day not recorded')"
+  ],
+  "sweeps": [
+   "every day fallback in facts and recall: reachedStatusAt session ended_at, decision-views answered_at ?? updated_at (W8j-lce-planansweredday), recall.ts:930 answered_at ?? created_at"
+  ],
+  "hotspots": [
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule dates-from-the-moment-it-happened (a day said only from a record of that moment). Minor. Same 'no day from a later record' rule as W8j-lce-planansweredday: one small bundle. Hotspot detail: docs/maintainers/runtime.md (conversation facts)."
+ },
+ {
+  "id": "W8j-lce-planansweredday",
+  "rule": "dates-from-the-moment-it-happened",
+  "files": [
+   "packages/runtime/src/daemon/decision-views.ts:89 (plan decision createdAt: r.answered_at ?? r.updated_at), :94-125 decisionRecords ('' for no day), :201 decisionRecordDayOf",
+   "apps/ui/src/pages/project/DecisionsSection.tsx:52, :82 (sorts by createdAt and shows formatDayMonth(d.createdAt): needs 'day not recorded' for '')",
+   "packages/runtime/src/conversation/recall.ts:930 (answered_at ?? created_at), :993-1001 ('The day it was decided is not recorded'), :1968",
+   "packages/runtime/src/session/task-proposal.ts:318 (answered_at ?? updated_at: check what it dates)",
+   "apps/ui/test/fake-daemon.ts:1457, :2287 (fake decision createdAt)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'answered_at ?? \\|answeredAt ??' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/state-api/src apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'day not recorded\\|not recorded' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'createdAt' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src/pages/project/DecisionsSection.tsx apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'decisionViews\\|DecisionView\\b' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src apps/ui/src apps/ui/test/fake-daemon.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/decision-record-day.test.ts (a plan row with no answered_at reads 'day not recorded')",
+   "apps/ui/test (Decisions list shows 'day not recorded' for an empty createdAt)"
+  ],
+  "sweeps": [
+   "every answered_at ?? <other time> fallback (decision-views.ts:89, recall.ts:930, task-proposal.ts:318)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule dates-from-the-moment-it-happened (a day said only from a record of that moment). Minor. Bundle with W8j-lce-handoffday and W8j-lce-emdash (same Decisions list). Hotspot detail: packages/runtime/src/daemon/api-types.ts (DecisionView createdAt may be '')."
+ },
+ {
+  "id": "W8j-lce-limitzone",
+  "rule": "github-limit-words-at-read",
+  "files": [
+   "packages/runtime/src/github-limit-words.ts:35-130 (githubLimitOf, limitTimeWords, limitClause, limitLiftsWords, githubLimitWords, githubLimitSentence)",
+   "packages/runtime/src/session/runner.ts:7032-7045 (accepted task's reason: clause and lifts worded at write in the owner's zone), :4104-4115 (stored summary githubLimitWords)",
+   "packages/runtime/src/loop/merge.ts:291 (merge sentence with limitClause), packages/runtime/src/loop/take-out.ts:204, :249, :315",
+   "packages/runtime/src/loop/status-board.ts:647 (place.limit stored as instant, worded at read: the pattern), :816",
+   "packages/runtime/src/daemon/compose.ts:3451, :3522, :3747, :3808, :3863 and packages/runtime/src/daemon/server.ts:1590 (zone passed at write)",
+   "packages/runtime/src/daemon/pull-requests.ts:532, :881, packages/runtime/src/daemon/take-over-retry.ts:88, packages/runtime/src/daemon/pull-request-close-words.ts:58, packages/runtime/src/loop/repo-create-words.ts:37, packages/runtime/src/skills/find-words.ts:163, packages/runtime/src/sources/repository-use.ts:1011, packages/runtime/src/conversation/read-tools.ts:87 (answers worded at once: fine)",
+   "packages/runtime/src/session/github-wait.ts (stored reasons and readers), packages/capabilities/src/githost/pr-executor.ts (imports the words)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'export function' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/github-limit-words.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'github-limit-words' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ services/ apps/",
+   "git -C /home/user/Forerunner grep -n -I -e 'limitTimeWords(\\|limitClause(\\|limitLiftsWords(\\|githubLimitWords(\\|githubLimitSentence(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ services/ apps/ui/src apps/ui/test/fake-daemon.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/github-limit-readers.test.ts (a stored limit read after a zone change says the new zone)",
+   "apps/ui/test/real-daemon-github-limit.test.ts (change the zone in Settings after the limit; the task reason and result read the new zone)"
+  ],
+  "sweeps": [
+   "every stored sentence that holds a limit time (task reason, session result/summary, merge record, take-out) vs answered-at-once sentences"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "M",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule github-limit-words-at-read (store the instant; word it in the zone at read). Minor. Shares github-limit-words.ts readers with W8j-lce-changeswording (critic problem 10: H2 after the fake-daemon owner bundle) and the stored-sentence read-time rule of W8j-lce-storedresult. Hotspot detail: apps/ui/test/fake-daemon.ts (fake limit words, critic problem 10)."
+ },
+ {
+  "id": "W8j-lce-emdash",
+  "rule": "decision-record-title-clean",
+  "files": [
+   "packages/runtime/src/daemon/decision-views.ts:150-153 (heading: /^\\d+\\s*[-:.]?\\s*/ strips '0001 ' but not '\u2014 ' or '\u2013')",
+   "packages/runtime/src/conversation/recall.ts:27, :1222, :2035-2036 (recall reads the record title)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'export function decisionRecords\\|function recordTitle\\|title.*replace(/\\^' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/decision-views.ts packages/runtime/src/conversation/recall.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'decisionRecords(\\|decisionRecordDayOf' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ apps/ui/test/fake-daemon.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/decisions.test.ts or decision-record-day.test.ts ('# 0001 \u2014 Stack' and '# 0001 \u2013 Stack' read 'Stack' in the Decisions list and recall)"
+  ],
+  "sweeps": [
+   "every title parse of a decision record (decision-views.ts:150 file name, :153 heading; recall titles)"
+  ],
+  "hotspots": [],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule decision-record-title-clean (number and dash stripped). Words, trivial."
+ },
+ {
+  "id": "W8j-lce-gistmixed",
+  "rule": "stored-waiting-sentences-at-read",
+  "files": [
+   "packages/runtime/src/daemon/session-list.ts:318-331 sessionGist ('limited' only when every waiting task has a limit; a mixed list reads 'wait for GitHub'), :127-158 prsWaiting/prsGone/prsWaitingNow, :781",
+   "packages/runtime/src/daemon/api-types.ts:965-978 (gist)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'prsWaitingNow\\|prsLimited\\|prsGone\\|prsWaiting' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/state-api/src apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'resultTextNow\\|function sessionGist\\|sessionGist(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/state-api/src apps/ui/test/fake-daemon.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'at your next Start once GitHub answers\\|limit to lift\\|limit lifts' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/state-api/src apps/ui/src"
+  ],
+  "test_files": [
+   "packages/runtime/test (sessionGist unit case: one limited and one unanswered task read 'A: its pull request waits for GitHub's limit to lift; B: its pull request waits for GitHub.' within the gist's length)",
+   "apps/ui/test/real-daemon-github-waits.test.ts (gist read through GET /projects/:id/sessions)"
+  ],
+  "sweeps": [
+   "every gist branch built from prsWaiting (single, plural, limited, mixed) and its fitted() length cut"
+  ],
+  "hotspots": [
+   "packages/runtime/src/daemon/api-types.ts"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule stored-waiting-sentences-at-read (Sessions gist says each wait). Minor. Checked as asked: a2b0a51c moved gone tasks to prsGone; the mixed limited/unanswered case still reads 'wait for GitHub'. Same function as W8j-lce-storedresult (never cut): put them in one bundle."
+ },
+ {
+  "id": "SK-hv-1",
+  "rule": "month-cap-one-figure-at-every-check",
+  "files": [
+   "packages/runtime/src/daemon/compose.ts:1811-1870 DynamicCaps (cache keyed humanId:projectId, 60 s at :1868-1869), :1847 forget(), :2560 construction",
+   "packages/runtime/src/daemon/compose.ts:5376-5400 wakeLimitWaits (roomFor calls caps.forget only for projects with paused tasks), :6603-6610 CommandPorts.limitChanged (budget.set's port: add forget for the scope written, or clear all)",
+   "packages/commands/src/commands/budget.ts:329 limitChanged call, :345-450 budget.set (month :403-415, project :431-448, session :500-505), :509-515 undoRisk, :558-590 undo (no limitChanged/forget)",
+   "packages/commands/src/executor.ts:1044, :1630 (undo runner: a place to call a port after any budget undo)",
+   "packages/billing/src/caps.ts (CapChecker month level :163-180 per the fix note)",
+   "packages/runtime/src/daemon/start-gate.ts:27 (DynamicCaps is the last guard behind the start gate)",
+   "packages/runtime/src/models/eval-runner.ts:201 (eval runs check the same caps)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'DynamicCaps\\|class DynamicCaps' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'caps.forget\\|\\.forget(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'limitChanged' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/",
+   "git -C /home/user/Forerunner grep -n -I -e 'budget.set\\|budget\\.undo\\|undoBudget' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/compose.ts packages/commands/src/commands/budget.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'async undo(\\|undo(p\\|  undo(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/commands/src/commands/budget.ts packages/commands/src/*.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'monthly_cap_usd_micro\\|monthly_cap_chf_micro' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src packages/commands/src"
+  ],
+  "test_files": [
+   "packages/runtime/test/dynamic-caps.test.ts (budget.set lowering the month or project cap, and its Undo, clear the cache: a check within the minute meets the new cap)",
+   "apps/ui/test/real-daemon-budgets.test.ts (lower the cap in Settings and start a run within the minute: refused or paused at the new cap; Undo of a raise likewise; beside :2093)"
+  ],
+  "sweeps": [
+   "every writer of a cap the checker reads: budget.set (month, project, session), its Undo, Settings routes, project create/join (project-join.ts:842), plan allowance; every DynamicCaps reader (model calls: chat, specialist, critic, intake, helper, eval)"
+  ],
+  "hotspots": [
+   "docs/maintainers/runtime.md",
+   "docs/decisions/0008-money.md"
+  ],
+  "size": "M",
+  "walk": "money walk: lower the month cap and press Start within the minute at rate 0.80",
+  "never_cut": true,
+  "notes": "Rule month-cap-one-figure-at-every-check (cap changes bind at once; with W8j-sknc-modelcallcap). Never cut (money). Same class as W8j-sknc-modelcallcap (DynamicCaps and CapChecker month level): bundle them. Hotspot detail: docs/decisions/0008-money.md (only if the cap rule text changes)."
+ },
+ {
+  "id": "SK-hv-9",
+  "rule": "bench-clean-never-removes-live-engine",
+  "files": [
+   "scripts/bench/stop.mjs:65-94 (--clean removes every entry of the bench folder but steps/ and bench.json, and a --home under the bench root)",
+   "scripts/bench/README.md:47 (helpers journey: engine via DOCKER_HOST)",
+   "scripts/bench/journeys/helpers.cjs:25 (runs with the engine's DOCKER_HOST)",
+   "docs/maintainers/testing.md:4412-4449 (private dockerd and DOCKER_HOST notes: say where an engine's data-root may live)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'data-root\\|dockerd\\|DOCKER_HOST' 2211d9704b4048b9deae662d09f7b12056a454a7 -- scripts/bench docs/maintainers/testing.md scripts/bench/README.md"
+  ],
+  "test_files": [
+   "scripts/bench (a node --test case for stop.mjs, if the folder has none: --clean refuses while an entry holds a live engine's pid/socket, or skips it)"
+  ],
+  "sweeps": [
+   "any other bench script that removes the bench folder (scripts/bench/*.mjs with rmSync)"
+  ],
+  "hotspots": [
+   "docs/maintainers/testing.md"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule bench-clean-never-removes-live-engine (stop.mjs --clean). Tooling, bench-only merge train."
+ },
+ {
+  "id": "SK-hv-13",
+  "rule": "first-run-estimate-allows-for-helpers",
+  "files": [
+   "packages/runtime/src/estimates/model.ts:227-310 STARTING_ESTIMATES_USD_MICRO and REVIEW_STARTING_ESTIMATES_USD_MICRO (no helper allowance), :485 HELPER_SHARE_SAMPLES, :1083-1100 helperShare (null until samples)",
+   "packages/runtime/src/helpers/limits.ts:11 HELPER_SHARE (0.25), packages/runtime/src/helpers/words.ts:13",
+   "packages/runtime/src/daemon/compose.ts:8212 helpersPlanLine(specialist, estimates.helperShare(...))",
+   "packages/runtime/src/session/start-check.ts:275 (Start estimate) and packages/runtime/src/daemon/plan-tasks.ts:185-214 (plan card figures)",
+   "packages/runtime/src/session/executor.ts:1568, :2631 helpersOn (default on)",
+   "docs/decisions/0125-specialists-helpers.md and docs/user-guide.md (money sentence if the estimate may under-estimate first tasks)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'helperShare\\|helpersOn\\|HELPER_SHARE' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src",
+   "git -C /home/user/Forerunner grep -n -I -e 'STARTING_ESTIMATES_USD_MICRO' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src"
+  ],
+  "test_files": [
+   "packages/runtime/test/estimates-helpers.test.ts (cold start with helpers on vs off: the decided allowance, or the same figure with the sentence)",
+   "apps/ui/test/real-daemon-helpers-visible.test.ts (plan-card estimate case with no learned samples: figure and sentence as decided)"
+  ],
+  "sweeps": [
+   "every reader of a starting estimate: Start dialog, plan card, ask card, oversize view, session plan cut (runner.ts:2512-2551)"
+  ],
+  "hotspots": [
+   "docs/user-guide.md",
+   "docs/maintainers/runtime.md",
+   "apps/ui/test/fake-daemon.ts"
+  ],
+  "size": "M",
+  "walk": null,
+  "never_cut": true,
+  "notes": "Rule first-run-estimate-allows-for-helpers (cold-start money sentence). Never cut (money sentence). A decision first (owner-visible): allow for HELPER_SHARE at cold start, or keep figures and add a sentence that the first tasks may cost more; either branch needs the plan-card case. Hotspot detail: docs/maintainers/runtime.md (estimates table); apps/ui/test/fake-daemon.ts (fake estimate figures, if they change)."
+ },
+ {
+  "id": "SK-hv-17",
+  "rule": "spent-figure-from-booked-ledger",
+  "files": [
+   "packages/runtime/src/daemon/views.ts:184-186 money() (USD total at today's rate, Math.round once), :194-201 bookedMoney (sum of per-entry chf_micro), :815 task actual: money(t.actual_cost_usd_micro, chfPerUsd), :816-819 spent",
+   "services/state-api/src/views.ts:54, :89 (phone: actual = money(t.actual_cost_usd_micro, rate))",
+   "packages/runtime/src/daemon/server.ts:1669, :2757 (session spent from bookedMoney(costLedger.sum({sessionId})))",
+   "packages/runtime/src/estimates/model.ts:1339 (costLedger.sum({ taskId }) exists)",
+   "apps/ui/src/pages/project/TaskDrawer.tsx:97, :162-165 and apps/ui/src/pages/project/TasksTab.tsx:96, :584-585 (show spent ?? actual)",
+   "apps/ui/test/fake-daemon.ts:1731, :4371, :6072, :6502, :6847 (fake actual)",
+   "packages/runtime/src/daemon/api-types.ts:595 (TaskView actual)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'export function bookedMoney\\|bookedMoney(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src services/",
+   "git -C /home/user/Forerunner grep -n -I -e 'actual:\\|actual =' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src/daemon/views.ts packages/runtime/src/daemon/server.ts",
+   "git -C /home/user/Forerunner grep -n -I -e '\\.actual\\b\\|actual:' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src services/state-api/src apps/ui/test/fake-daemon.ts packages/runtime/src/daemon/api-types.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'costLedger.sum({ taskId\\|sum({ taskId' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-session-log-money.test.ts or real-daemon-budgets.test.ts (long history at 0.70, 0.80, 1.25 with a restart: the task's figure equals the session's to the micro, on desktop and phone)",
+   "packages/runtime/test (views unit: task actual from bookedMoney of its ledger)"
+  ],
+  "sweeps": [
+   "every spent figure built with money(usd, rate) instead of bookedMoney: views.ts task actual, state-api views.ts:89 and :516, eval/approval spends"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/decisions/0008-money.md"
+  ],
+  "size": "M",
+  "walk": null,
+  "never_cut": true,
+  "notes": "Rule spent-figure-from-booked-ledger (one CHF per fact: task = sum of its booked entries = session's). Never cut (money, owner rule 2026-11-16). Found by grep: task.actual converts the USD total at today's rate once (views.ts:815), the session's spent sums per-entry CHF (bookedMoney); the per-entry rounding is the 1-micro gap. Fix the task side to the booked sum. Hotspot detail: docs/decisions/0008-money.md (point 2: spent is booked)."
+ },
+ {
+  "id": "SK-hv-21",
+  "rule": "helper-cap-says-its-source",
+  "files": [
+   "packages/runtime/src/helpers/lines.ts:62-77 helperStartedLine ('... of this task's budget.' always)",
+   "packages/runtime/src/helpers/event-line.ts:53-64 (line from payload capUsdMicro: needs the cap's source)",
+   "packages/runtime/src/helpers/run.ts:615-640 (capUsdMicro = min(share x parentRoom (runCapUsdMicro: task budget or the run's per-specialist limit), wrap-up line, session work left)), :136, :890 helper_started payload",
+   "packages/runtime/src/session/executor.ts:532 (runCapUsdMicro source)",
+   "apps/ui/test/fake-daemon.ts:12700-12798 (fake helper.started line and payload)",
+   "docs/user-guide.md:2317 (quotes the line)"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'of this task's budget\\|this task's budget' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src apps/ui/src apps/ui/test/fake-daemon.ts services/state-api/src docs/user-guide.md",
+   "git -C /home/user/Forerunner grep -n -I -e 'helperStartedLine(' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/ apps/ services/",
+   "git -C /home/user/Forerunner grep -n -I -e 'it may spend up to' 2211d9704b4048b9deae662d09f7b12056a454a7 -- apps/ui/src apps/ui/test/*.ts* packages/runtime/test/*.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'helper.started\\|helper_started' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/src apps/ui/src apps/ui/test/fake-daemon.ts services/state-api/src"
+  ],
+  "test_files": [
+   "packages/runtime/test/helpers-visible.test.ts (:55-74, :240: a task with no budget of its own says the run's limit for the specialist; one with a budget says the task's budget)",
+   "apps/ui/test/real-daemon-helpers-visible.test.ts (:222 regex) and apps/ui/test/real-daemon-helpers.test.ts (:513, :615): read the line for a task without a budget",
+   "apps/ui/test/helpers-visible.test.tsx (:16)"
+  ],
+  "sweeps": [
+   "every reader of the helper started line: session log (event-line.ts), task drawer Helpers section, Session page, phone (mobile-helpers), fake-daemon, user guide"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/user-guide.md",
+   "docs/maintainers/runtime.md",
+   "docs/decisions/0125-specialists-helpers.md"
+  ],
+  "size": "S",
+  "walk": null,
+  "never_cut": true,
+  "notes": "Rule helper-cap-says-its-source (true cap sentence). Never cut (must-fix false sentence). Carry the cap's binding source in the helper_started payload (task budget, run's limit for the specialist, wrap-up line, session's budget) and word each. Hotspot detail: docs/maintainers/runtime.md (helpers lines)."
+ },
+ {
+  "id": "SK-hv-25",
+  "rule": "test-can-fail",
+  "files": [
+   "packages/runtime/test/helpers-room.test.ts:98-110 smallest(lo, hi), :177-195 item G case (let lo = 1 micro-USD), :377 budget.set session amountChf"
+  ],
+  "greps": [
+   "git -C /home/user/Forerunner grep -n -I -e 'boundary\\|binary search\\|bisect' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/test/helpers-*.test.ts packages/runtime/test/estimates-helpers.test.ts packages/runtime/test/plan-*.test.ts",
+   "git -C /home/user/Forerunner grep -n -I -e 'let lo\\|lo = \\|budget.set' 2211d9704b4048b9deae662d09f7b12056a454a7 -- packages/runtime/test/helpers-room.test.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/helpers-room.test.ts (start the search above CHF 0.01 at the case's rate: the smallest budget budget.set takes)"
+  ],
+  "sweeps": [
+   "other boundary searches in packages/runtime/test that start at 1 micro and set the figure through budget.set"
+  ],
+  "hotspots": [],
+  "size": "S",
+  "walk": null,
+  "never_cut": false,
+  "notes": "Rule test-can-fail (boundary search starts at the smallest settable budget). Test strength; the real-daemon G case still catches the weakening."
+ }
+]

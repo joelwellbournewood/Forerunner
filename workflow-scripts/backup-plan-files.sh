@@ -17,7 +17,7 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/frbench" "$STAGE/workflow-scripts"
 ( cd /tmp/frbench && find . \( -type d \( -name node_modules -o -path './pm5-new' -o -path './pm5-old' -o -path './wt-*' -o -path './merge-sk-oldcode' \) -prune \) -o -type f \
-    ! -path './workflow-scripts/*' ! -name '*.log' ! -name '*.png' ! -name '*.jpg' \
+    ! -path './workflow-scripts/*' ! -name '*.log' ! -name '*.out' ! -name '*.png' ! -name '*.jpg' \
     ! -path '*/screenshots/*' ! -path './bench/*' ! -path './bench-*/*' ! -path '*/node_modules/*' ! -name 'heavy.lock' ! -name 'bench.json' ! -name 'githost.json' ! -name 'results.sarif' \
     ! -path './*/home/*' ! -path './*/browser-profile/*' ! -name 'vault*.key' ! -name 'vault*.json' ! -name '.vault*' \
     -size -20M -print0 | xargs -0 -r cp -p --parents -t "$STAGE/frbench" )
@@ -41,6 +41,8 @@ rm -f "$GIT_INDEX_FILE"
 git read-tree "$PARENT"
 # Drop commit links (mode 160000) earlier backups stored for checkouts; they hold no files.
 git ls-files -s -- frbench | awk -F'\t' '{split($1,a," "); if (a[1]=="160000") print $2}' | git update-index --force-remove --stdin
+# Drop command output files (*.out): earlier backups stored some that hold local bench daemon tokens (gitleaks, 8 Dec).
+git ls-files -- frbench | grep -E '\.out$' | git update-index --force-remove --stdin || true
 
 git --work-tree="$STAGE" add -f --ignore-removal frbench
 git --work-tree="$STAGE" add -f --ignore-removal workflow-scripts

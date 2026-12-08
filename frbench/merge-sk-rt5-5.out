@@ -1,9 +1,0 @@
-
- RUN  v4.1.12 /home/user/Forerunner
-
-
- Test Files  3 passed (3)
-      Tests  127 passed (127)
-   Start at  22:41:32
-   Duration  7.51s (transform 13.69s, setup 128ms, import 20.22s, tests 1.05s, environment 0ms)
-

@@ -35,3 +35,10 @@ From check3 (8 Dec 06:37 UTC, /tmp/frbench/runW8-SK-check3-helpers-visible.json;
 23. Test strength (money): no case with a helper has a task budget where the review's room decides (E2 at USD 0.04 spends 34516 of 40000; BA-3/BA-4 are caught by task-budget-all and task-budget-room only). Add a helper case at a budget where the review's room binds.
 24. Words: when a helper that ran a check is stopped at its cap, the log line does not mention the check (the drawer does: "Ran 1 command in its own copy without error").
 25. The G unit case's boundary search can land on 1 micro-USD, which budget.set refuses (CHF 0.00); the real-daemon G case still catches the weakening. Make the unit search start above the smallest settable budget.
+
+From the helpers-visible merge (8 Dec 07:4x UTC, /tmp/frbench/runW8-SK-merge-helpers-visible.json):
+NEW-1 (never cut, CI red on Windows): helpers-copy.test.ts planted git config with unescaped Windows paths -> being fixed now (wf_1fa70045-04b, branch fix/win-gitconfig-paths), not step 5.
+NEW-2 (test gap): services/state-api/src/views.ts eventText helper branch (phone session log via helperEventLine) has no state-api test; add one through the route.
+NEW-3 (lead): U-101 was written at the merge (no helper U-entry existed). Review it; the requirement notes the helpers-visible fix report proposed (C.2 Evidence section, C.6 depth one level) are not applied in docs/requirements.md.
+NEW-4 (CI/backups): gitleaks on hand-started runs flags bench daemon tokens in frbench/*.out files in the plan-files backups. Backup script now excludes *.out and drops them from the next tree (8 Dec); history keeps them (no force-push).
+NEW-5 (CI): the helper container pre-pull uses the floating tag buildpack-deps:bookworm-scm (retries + mirror), not a pinned digest; with REQUIRED=1 a pull failure fails the job. Consider pinning a digest.

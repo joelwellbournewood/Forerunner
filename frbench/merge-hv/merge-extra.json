@@ -1,0 +1,116 @@
+{
+ "checks": [
+  {
+   "name": "E: Settings switches the coder's helpers off",
+   "ok": true,
+   "detail": {
+    "cellBefore": "Helpers: On",
+    "cellAfter": "Helpers: Off"
+   }
+  },
+  {
+   "name": "E: the Start dialog has no coder helper sentence once switched off",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "E: the next run has no helper: no helper row, no helper line, no Helpers section",
+   "ok": true,
+   "detail": {
+    "kinds": [
+     "review",
+     "work"
+    ],
+    "helperLines": []
+   }
+  },
+  {
+   "name": "E: session spent = task figure = the person's lines (helpers off)",
+   "ok": true,
+   "detail": {
+    "spent": 25193,
+    "personSum": 25193
+   }
+  },
+  {
+   "name": "F: Undo puts the coder's helpers back on",
+   "ok": true,
+   "detail": "Helpers: On"
+  },
+  {
+   "name": "G: the Performance page shows no helper line",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "facts": {
+  "E.switchSentence": "Set the helpers switch of the coder specialist for Agent from the default (on) to off.",
+  "E.startCheckAfterOff": [],
+  "E.task4": {
+   "status": "done",
+   "runs": [
+    {
+     "kind": "review",
+     "specialist": "critic",
+     "usd": 12240,
+     "chf": 9792,
+     "outcome": "Finished"
+    },
+    {
+     "kind": "work",
+     "specialist": "coder",
+     "usd": 12953,
+     "chf": 10362,
+     "outcome": "Finished"
+    }
+   ],
+   "helpers": null,
+   "helperLines": [],
+   "sessionStatus": "completed"
+  },
+  "F.changeRow": "In the app\nCan be undone\nme · 8 Dec 2026, 07:12\n\nSet the helpers switch of the coder specialist for Agent from the default (on) to off.\n\nUndo",
+  "F.undoneLine": "Undone: the helpers switch of the coder specialist for Agent is back to the default (on).",
+  "G.performance": {
+   "specialists": [],
+   "modes": [
+    {
+     "mode": "voice_chat",
+     "n": 0
+    },
+    {
+     "mode": "text_chat",
+     "n": 0
+    },
+    {
+     "mode": "chat_thorough",
+     "n": 0
+    },
+    {
+     "mode": "routing",
+     "n": 0
+    },
+    {
+     "mode": "planning",
+     "n": 0
+    },
+    {
+     "mode": "coder",
+     "n": 3
+    },
+    {
+     "mode": "researcher",
+     "n": 0
+    },
+    {
+     "mode": "critic_t1",
+     "n": 3
+    },
+    {
+     "mode": "critic_t23",
+     "n": 0
+    }
+   ],
+   "helperWords": []
+  }
+ }
+}

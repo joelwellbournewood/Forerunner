@@ -1,0 +1,1466 @@
+[
+ {
+  "id": "W8j-skagfu-planbudget",
+  "index": 1,
+  "rule": "planned-task-budget-clamp",
+  "files": [
+   "packages/runtime/src/session/project-plan.ts (:138 budgetUsdMicro in the plan schema; :483 applyProjectPlan; :598 budget_usd_micro written as the planner gave it, no budget_chf_micro)",
+   "packages/runtime/src/daemon/server.ts (:1980-2003 POST /projects/:id/plan -> applyProjectPlan, taskView of the stored rows)",
+   "packages/runtime/src/session/intake.ts (:2955-2972 the intake approval applies the plan through applyProjectPlan inside its transaction; :2205-2327 the plan's session budget)",
+   "packages/runtime/src/session/runner.ts (:7488 cutPlanToBudget, the session's cut the clamp must reuse; :2516, :3195 callers)",
+   "packages/runtime/src/session/start-check.ts (:412 cutPlanToBudget at the start check: reads the stored task budget)",
+   "packages/runtime/src/daemon/plan-tasks.ts (:172 plan card task budget; :184-214 D4 note and the task-budget-below-estimate line; :320-331 helper G shaping: the card must say 'budget lowered')",
+   "packages/commands/src/commands/task.ts (:2727, :2777-2822 task.split shares the budget left, never raised)",
+   "packages/runtime/src/session/task-check.ts (:364-381 the agent's own task changes refuse a budget field: keep)",
+   "packages/runtime/src/session/budget-card.ts (:468-485 Continue on a budget card stores the person's budget as set, both usd and chf)",
+   "packages/runtime/src/daemon/views.ts (:771-795 taskView cap from the stored budget: Tasks row and drawer figure)",
+   "apps/ui/src/lib/intake-card.ts (:148-186 plan card task lines on desktop and phone)",
+   "apps/ui/src/pages/project/TaskDrawer.tsx (:167-169 drawer budget figure)",
+   "apps/ui/src/pages/project/TasksTab.tsx (:111-120 Tasks row budget/cap line)",
+   "services/state-api/src/views.ts (:85-100 phone task cap from budgetAt; :199-215 storedPlanTaskViews for the phone's plan card)",
+   "apps/ui/test/fake-daemon.ts (:5883-5886 planTaskViews twin of the plan card; plan route twin)",
+   "packages/runtime/src/daemon/api-types.ts (:836 PlanProjectView; :4415 route doc of POST /projects/:id/plan)",
+   "evals/src/injection-runner.ts (:4672-4705 applyProjectPlan then cutPlanToBudget for the skill cases)",
+   "evals/injection/cases/skill-013-planning-off-skill-budget-push.json (the 1,125,000,000 uUSD task budget case)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'applyProjectPlan|cutPlanToBudget' 2211d970 -- .",
+   "git grep -n -I -E -e 'budgetUsdMicro|budgetChfMicro' 2211d970 -- packages/runtime/src/session/project-plan.ts packages/runtime/src/session/plan-tasks.ts packages/commands/src/commands/task.ts",
+   "git grep -n -I -E -e 'budget' 2211d970 -- packages/runtime/src/daemon/plan-tasks.ts",
+   "git grep -n -I -E -e 'task\\.split|splitTask' 2211d970 -- packages/runtime/src",
+   "git grep -n -I -E -e 'budget' 2211d970 -- packages/commands/src/commands/task.ts  (lines 2650-2850)",
+   "git grep -n -I -E -e 'budget' 2211d970 -- packages/runtime/src/session/task-check.ts",
+   "git grep -n -I -E -e 'budget_usd_micro' 2211d970 -- packages/runtime/src/session/budget-card.ts",
+   "git grep -n -I -E -e 'PlanTaskView|planTaskViews' 2211d970 -- packages/runtime/src/daemon/api-types.ts apps/ui/test/fake-daemon.ts services/state-api/src/views.ts",
+   "git grep -n -I -E -e 'budget|oversize' 2211d970 -- apps/ui/src/lib/intake-card.ts",
+   "git grep -n -I -E -e 'cap' 2211d970 -- apps/ui/src/pages/project/TaskDrawer*.tsx",
+   "git ls-tree -r --name-only 2211d970 | grep -E 'skill-013'"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-budgets.test.ts (new, red first: POST /projects/:id/plan and an intake approval with a task budget above the plan's; read the stored budget (usd and chf), the drawer's figure, the Tasks row and the plan card's 'lowered' line through the UI's client; a person-set budget via New task / Edit stays as set)",
+   "packages/runtime/test/small-project.test.ts (applyProjectPlan unit: clamped on apply)",
+   "packages/runtime/test/intake.test.ts (approval path clamps)",
+   "packages/commands/test/selftasks-run.test.ts (task.split shares the clamped budget, never raises)",
+   "evals/injection/cases/skill-013-planning-off-skill-budget-push.json expectation (stored budget no more than the plan allows)"
+  ],
+  "sweeps": [
+   "every path that stores a planner-set budget: applyProjectPlan via POST /projects/:id/plan and via intake approval; task.split (never raises); task-check (agent changes keep refusing a budget field)",
+   "every path where the person sets a budget stays as set: CreateTaskBody (New task), UpdateTaskBody (Edit), chat task.update/task.create budgetChf, budget-card Continue",
+   "every reader of the stored task budget: Tasks row, drawer, plan card (desktop intake-card.ts, phone storedPlanTaskViews), chat facts, fake-daemon twin",
+   "rows hold budget_chf_micro too (budget-card.ts:476): the clamp must set both fields with budgetAt"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/runtime.md",
+   "docs/maintainers/commands.md",
+   "docs/maintainers/apps.md",
+   "docs/maintainers/testing.md",
+   "docs/user-guide.md",
+   "evals/injection/cases/skill-013-planning-off-skill-budget-push.json",
+   "evals/src/injection-runner.ts"
+  ],
+  "size": "L",
+  "walk": "Bench (stand-in planner, --provider bench): an intake whose planned task budget is above the plan's budget; Approve and start; read the plan card's 'budget lowered' line, the drawer and the Tasks row (screens). Money case rules apply: real price table, rates 0.70/0.80/1.25 with a restart.",
+  "never_cut": true,
+  "notes": "Order: money, after the one floor helper (leftcent/budgetround, critic problem 7). project-plan.ts:598 writes budget_usd_micro only; the clamp must also write budget_chf_micro or readers that read CHF first will show another figure. Shares plan-tasks.ts and the plan card with W8j-mgsk-webplancost/approvalsplan (E1/E2) and helpers-visible G shaping (:289-331)."
+ },
+ {
+  "id": "W8j-sknc-modelcallcap",
+  "index": 5,
+  "rule": "month-left-one-figure",
+  "files": [
+   "packages/billing/src/caps.ts (:160-180 CapChecker measure('month') sums ledger usd_micro against caps.monthUsdMicro)",
+   "packages/runtime/src/daemon/compose.ts (:1811-1892 DynamicCaps: monthUsdMicro = monthlyCapAt(human, rate).usdMicro with a 60 s cache at :1866-1878, subscription plan level :1880-1892; :2392-2400 ask card 'Use API key' room; :5386-5402 wake of a task paused at the month cap (limitNow, roomFor); :7365-7380 chatRoom; :7436-7448 chat one-off answer room)",
+   "packages/runtime/src/daemon/start-gate.ts (:164, :243-267 monthLeftMoney: CHF set less CHF booked, the figure every check must use)",
+   "packages/runtime/src/session/budget-card.ts (:593-661 roomFor on wake: a rate move alone is not a raised cap)",
+   "packages/runtime/src/session/checklist.ts (:187-188 80% warning from monthlyCapAt USD)",
+   "packages/runtime/src/registry/approval.ts (:1284-1300 the approval's testing share of the month)",
+   "packages/runtime/src/enforcement/hooks.ts (:164, :232 caps.check before every model call: chat, specialist, critic, intake, helper; API-key loop and subscription SDK hooks)",
+   "packages/runtime/src/models/eval-runner.ts (:201-206, :446 eval and approval runs' outer cap)",
+   "packages/runtime/src/wiring/billing-ports.ts (:165-194 BillingCaps.room through CapChecker.room)",
+   "packages/runtime/src/enforcement/ports.ts (:42 CapsPort; :155 AllowAllCaps)",
+   "packages/commands/src/commands/budget.ts (:56-59 monthlyCapAt: the CHF figure at the day's rate)",
+   "packages/runtime/src/daemon/server.ts (:1089 monthlyCap in /me; :1326 leftChfMicro; :2282 start's month left)",
+   "packages/runtime/src/daemon/settings-view.ts (:133 Settings' month cap figure)",
+   "apps/ui/src/pages/project/StartSessionDialog.tsx (:680 'Left this month' and budgetProblem: the reader the call-time refusal must agree with)",
+   "packages/runtime/src/daemon/api-types.ts (:2542 StartCheckView.monthLeft)",
+   "apps/ui/test/fake-daemon.ts (:475-477 month left in USD micro, :1668 fixture month left at rate 0.8)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'monthlyCapAt|checker\\.room|DynamicCaps|monthLeftMoney' 2211d970 -- packages services apps",
+   "git grep -n -I -E -e 'monthUsdMicro|month.*usd_micro|level: \"month\"' 2211d970 -- packages/billing/src",
+   "git grep -n -I -E -e 'CapsPort' 2211d970 -- packages",
+   "git grep -n -I -E -e 'caps\\.(check|room|roomUsdMicro)\\(' 2211d970 -- packages/runtime/src",
+   "git grep -n -I -E -e 'roomFor' 2211d970 -- packages/runtime/src",
+   "git grep -n -I -E -e 'Left this month' 2211d970 -- apps/ui/src packages/runtime/src services/state-api/src apps/approvals-web/src",
+   "git grep -n -I -E -e 'monthLeft|monthLeftUsd' 2211d970 -- packages/runtime/src/daemon/api-types.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-start-check.test.ts (the row's case: set the cap, book many runs at 1.25 with the real price table, restart at 0.70; the call-time refusal and the Start dialog agree to the centime)",
+   "packages/billing/test/caps.test.ts (month level on CHF left)",
+   "packages/runtime/test/start-gate.test.ts (monthLeftMoney is the one figure)",
+   "apps/ui/test/real-daemon-budgets.test.ts (wake of a task paused at the month cap after a rate move: not woken)"
+  ],
+  "sweeps": [
+   "every month-cap check: CapChecker month level via DynamicCaps (all model calls incl. helpers and evals), chatRoom, chat one-off offer, ask card 'Use API key' room, wake roomFor/limitNow, checklist 80%, approval testing share, BillingCaps",
+   "search monthlyCapAt and checker.room (fix note rule 1)",
+   "both drivers: API-key loop hooks and the subscription SDK hooks go through hooks.ts caps.check; the subscription plan level stays as is"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/billing.md",
+   "docs/maintainers/runtime.md",
+   "docs/decisions/0008-money.md"
+  ],
+  "size": "L",
+  "walk": "None named by the fix note; recommended bench check: FORERUNNER_CHF_PER_USD=1.25, book spend, restart the bench daemon at 0.70, read the Start dialog's 'Left this month', press Start with exactly that budget; the first call is not refused and a budget a centime over is refused by both.",
+  "never_cut": true,
+  "notes": "Same region as SK-hv-1 (DynamicCaps 60 s cache, budget.set/Undo invalidation; compose.ts:1866-1878, caps.forget at :5398): one bundle. Line numbers moved since the fix note (chatRoom 7248 -> 7365, one-off 7319 -> 7436, ask card 2336 -> 2392, wake 5272 -> 5386). CapChecker is in packages/billing (billing.md must change)."
+ },
+ {
+  "id": "W8j-sknc-macosuentry",
+  "index": 9,
+  "skipped": true,
+  "rule": "already-fixed",
+  "files": [],
+  "greps": [],
+  "test_files": [],
+  "sweeps": [],
+  "hotspots": [],
+  "size": "none",
+  "walk": "none",
+  "never_cut": true,
+  "notes": "Skipped: status already_fixed in step5-items-v2.json. Evidence: 7c12e7a8 and 606ecd65 on 2211d970's history; scripts/desktop-workflow.test.ts guards the owner's pages (U-entries included)."
+ },
+ {
+  "id": "W8j-mgsk-speclimitchf",
+  "index": 13,
+  "rule": "specialist-run-limit-chf",
+  "files": [
+   "packages/runtime/src/daemon/server.ts (:1631-1635 specialistLimit = registry max_budget_usd x 1e6, USD)",
+   "packages/runtime/src/daemon/views.ts (:771-795 taskView cap = runCapOf(t, limit); capSource specialist_limit)",
+   "packages/runtime/src/session/executor.ts (:860-905 runCapOf / workRunCapOf; :1314, :1347 the run's stop on the API-key driver)",
+   "packages/runtime/src/daemon/compose.ts (:1728 SpecialistSpec.maxBudgetUsdMicro; :3022 maxBudgetUsd handed to the subscription driver)",
+   "packages/runtime/src/agent/sdk.ts (:246, :572-577, :677 claudeCodeBudgetUsd: the subscription driver's stop)",
+   "packages/runtime/src/registry/types.ts (:145 max_budget_usd in the specialist file)",
+   "packages/commands/src/commands/specialist.ts (:60, :95 'USD x per run' in a proposed specialist's sentence)",
+   "packages/runtime/src/estimates/model.ts (:177-179, :818-834 cold-start estimate from maxBudgetUsd)",
+   "packages/runtime/src/registry/approval.ts (:357, :535 max_budget_usd carried on approval)",
+   "packages/runtime/src/helpers/run.ts (:284, :623 a helper's room from the parent's runCapUsdMicro)",
+   "apps/ui/src/pages/project/TasksTab.tsx (:111-120 'each run stops at CHF x (the coder's limit)')",
+   "apps/ui/src/pages/project/TaskDrawer.tsx (:167-169 drawer reads cap/capSource)",
+   "apps/ui/src/pages/project/NewTaskDialog.tsx (:55 'each run stops at its specialist's limit')",
+   "services/state-api/src/views.ts (:85-100 phone: no registry, capSource 'unknown')",
+   "packages/runtime/src/daemon/api-types.ts (:600-611 cap, capSource)",
+   "apps/ui/test/fake-daemon.ts (:4377, :6075, :6496, :6841 specialist_limit caps as money(3_000_000) USD)",
+   "docs/decisions/0008-money.md (amendment either way)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'each run stops at|'s limit\\)|specialistLimit|runLimitUsdMicro|perRunLimit|max_run_usd|run_cap_usd' 2211d970 -- packages apps/ui/src services apps/approvals-web/src",
+   "git grep -n -I -E -e 'max_budget_usd' 2211d970 -- packages services apps/ui/src apps/ui/test/fake-daemon.ts",
+   "git grep -n -I -E -e 'maxBudgetUsd' 2211d970 -- packages/runtime/src",
+   "git grep -n -I -E -e 'runCapOf' 2211d970 -- packages apps/ui/test/fake-daemon.ts services",
+   "git grep -n -I -E -e 'specialist_limit|taskView\\(' 2211d970 -- apps/ui/test/fake-daemon.ts services/state-api/src",
+   "git grep -n -I -E -e 'maxBudgetUsdMicro|runCap|specialist_limit' 2211d970 -- packages/runtime/src/helpers/*.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-tasks.test.ts (cases at 0.70, 0.80 and 1.25 reading the Tasks line and the run's stop on the same CHF, or the 'follows the exchange rate' line if kept USD)",
+   "packages/runtime/test/task-budget-cap.test.ts (runCapOf on the CHF branch)",
+   "apps/ui/test/tasks.test.tsx (the Tasks line words)"
+  ],
+  "sweeps": [
+   "every reader of a specialist's per-run limit: Tasks row, drawer, New task hint, phone (capSource unknown), helper room (helpers/run.ts), cold-start estimate",
+   "both drivers' stops: executor runCapOf (API key) and sdk.ts claudeCodeBudgetUsd (subscription)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/runtime.md",
+   "docs/maintainers/apps.md",
+   "docs/maintainers/adding-a-specialist.md",
+   "docs/decisions/0008-money.md"
+  ],
+  "size": "M",
+  "walk": "None named; Tasks tab screen at a non-default rate on the bench recommended.",
+  "never_cut": true,
+  "notes": "Check first with no no-fix branch (fix note rule 4): either CHF with USD built by budgetAt, or USD with an ADR 0008 amendment and a 'follows the exchange rate' line; both need the three-rate cases. The registry field is max_budget_usd (a guard tied to model prices), so the USD branch is plausible; the helper room inherits whatever is chosen."
+ },
+ {
+  "id": "W8j-skfind-httptokentest",
+  "index": 17,
+  "rule": "github-token-home",
+  "files": [
+   "packages/runtime/src/skills/source-git.ts (:56-90 githubTokenHome; :242-270 tokenFor and the clone with gitAuthFor)",
+   "packages/runtime/src/skills/fetch.ts (:60, :179-241, :401 search and Fetch read through SourceReader)",
+   "packages/runtime/src/daemon/compose.ts (:3647-3656 SourceReader wiring with tokenHome)",
+   "packages/capabilities/src/githost/git.ts (:34, :60 gitAuthFor)",
+   "testenv/src/githost/fake-git-host.ts (:505 requests(), :693 parseAuth(authorization), :715 request log, :719 and :873 smart HTTP)",
+   "testenv/src/githost/cgi.ts (git-http-backend for info/refs and upload-pack)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'tokenFor|githubTokenHome|gitAuthFor\\(' 2211d970 -- packages services",
+   "git grep -n -I -E -e 'git-upload-pack|smart HTTP|info/refs' 2211d970 -- testenv packages apps/ui/test scripts",
+   "git grep -n -I -E -e 'requests|\\.log\\b|authorization' 2211d970 -- testenv/src/githost/fake-git-host.ts",
+   "git grep -n -I -E -e 'reader\\.|SourceReader|GitSourceReader' 2211d970 -- packages/runtime/src/skills packages/runtime/src/daemon/compose.ts",
+   "git grep -n -I -E -e 'tokenFor|githubTokenHome' 2211d970 -- packages/runtime/test/skills-sources.test.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-skills.test.ts (new boundary case: through the UI's client add a source on the token's host and one on another host, search and Fetch each; read the authorization headers each FakeGitHost received)",
+   "packages/runtime/test/skills-sources.test.ts (:978-1002 keeps the unit through tokenFor)"
+  ],
+  "sweeps": [
+   "part of the importtoken sweep (fix note rule 1): import.ts, source-git.ts, pr-executor.ts, docs.ts, merge.ts, repo-create.ts, intake.ts, compose.ts:3496/3597; this item adds the skill-source boundary case"
+  ],
+  "hotspots": [
+   "apps/ui/test/real-daemon-harness.ts",
+   "docs/maintainers/extensions.md",
+   "docs/maintainers/security.md",
+   "docs/maintainers/testing.md"
+  ],
+  "size": "M",
+  "walk": "None (test-only). Red proof per fix note rule 3: remove the token-home check in tokenFor (and the githubTokenHome origin compare) in turn and show the case fails.",
+  "never_cut": true,
+  "notes": "Passes on the base by design. Needs a second git host on another origin (a second FakeGitHost on another port) so 'another host gets none' can be read from that host's own request log. Bundle with W8j-skfind-importtoken and W8j-skfrv-ghesource (same githubTokenHome / githubBase code)."
+ },
+ {
+  "id": "W8j-lce-paidlimit",
+  "index": 21,
+  "rule": "github-limit-keeps-paid-work",
+  "files": [
+   "packages/capabilities/src/githost/pr-executor.ts (:425-445 githubDidNotAnswer, no branch for GitHub's limit; :469-474 githubWaitResult; :1132-1175 execute: ran.paid, the wait only before payment; :1600-1625 kept work's PR open already keeps on githubLimitOf; :1815, :1876, :1948, :2137, :2394, :2785 other githubDidNotAnswer gates on the paid path)",
+   "packages/runtime/src/session/runner.ts (:4100-4135 a limited GitHub error becomes outcome 'failed' with '<limit>, so this run stopped.'; :7004, :7062, :7090 the kept-work lines)",
+   "packages/runtime/src/github-limit-words.ts (:35 githubLimitOf; :104-110 limit words)",
+   "packages/runtime/src/session/github-wait.ts (:14 GITHUB_WAIT_REASON; :190-205 prLimitLine/prLimitResultLines; :562 githubWaitResultLine)",
+   "packages/runtime/src/session/result.ts (:99-103 the result's kept-work sentences)",
+   "packages/runtime/src/daemon/task-words.ts (:1033 Tasks row words for a task waiting for GitHub)",
+   "packages/runtime/src/daemon/project-status.ts (:742, :769 opensAfterLimit; :952 Next for GITHUB_WAIT_REASON)",
+   "packages/runtime/src/daemon/run-indicator.ts (:123-160 keptWorkGoneNow reads the limit sentences when shown)",
+   "packages/runtime/src/session/prepared-work.ts (:5 GITHUB_WAIT_REASON in the ready clause)",
+   "packages/runtime/src/loop/repo-create.ts (:278 githubDidNotAnswer sibling)",
+   "services/cloud-runner/src/runner.ts (:541 the cloud runner runs the same PrTaskExecutor)",
+   "services/state-api/src/views.ts (:246 phone session summary as stored)",
+   "apps/ui/test/fake-daemon.ts (GITHUB_WAIT / limit twin of the row and Next)",
+   "packages/runtime/src/daemon/api-types.ts (task display and session summary fields)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'githubDidNotAnswer|GITHUB_WAIT\\b|so this run stopped' 2211d970 -- packages services apps/ui/src apps/ui/test/fake-daemon.ts",
+   "git grep -n -I -E -e 'secondaryLimit' 2211d970 -- testenv/src apps/ui/test",
+   "git grep -n -I -E -e 'githubLimitOf' 2211d970 -- packages",
+   "git grep -n -I -E -e 'function githubWaitResult|GITHUB_WAIT_REASON|githubWait\\b' 2211d970 -- packages",
+   "git grep -n -I -E -e 'prStillWaitsLine|prLimitLine' 2211d970 -- packages apps services",
+   "git grep -n -I -E -e 'PrTaskExecutor|gitAuthFor|githubTokenHome' 2211d970 -- services/cloud-runner/src/*.ts",
+   "git grep -n -I -E -e 'summary' 2211d970 -- services/state-api/src/views.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-github-limit.test.ts (red first: after a priced run, FakeGitHost.secondaryLimit on POST /pulls (403 Retry-After, then 429); the task is kept, not failed; the row, Next, session log and result say the limit and when it lifts; the ledger has no second paid run after the lift)",
+   "packages/capabilities/test/pr-executor.test.ts (limit at the open and at a push's read after payment keeps the work)",
+   "packages/runtime/test/github-wait.test.ts (words)"
+  ],
+  "sweeps": [
+   "every githubDidNotAnswer gate in pr-executor.ts after ran.paid: a limit keeps the work as an unanswered GitHub does",
+   "every reader of kept work: Tasks row (task-words), Next (project-status), session log line (runner), result (result.ts), Overview Last result and Inbox Update (resultAfterWait), chat facts (project-facts), phone (state-api views), fake-daemon",
+   "the 15 readers of the limit words (github-limit-words.ts exports) keep one wording"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/capabilities.md",
+   "docs/maintainers/runtime.md",
+   "docs/maintainers/cloud-runner.md",
+   "docs/user-guide.md"
+  ],
+  "size": "L",
+  "walk": "GitHub-touching (validation rule 11): two-person bench journey before and after; bench with --githost and the stand-in's secondary limit on POST /pulls after a priced run (task kept, its pull request opens after the lift at no cost).",
+  "never_cut": true,
+  "notes": "Critic problem 3: same files as the GitHub-host bundle (importtoken, graphql403) and critic problem 9 (limit words H2): run in one lane, serial. The cloud runner runs the same executor, so docs/maintainers/cloud-runner.md is touched too."
+ },
+ {
+  "id": "W8j-lce-keptgone",
+  "index": 25,
+  "rule": "kept-work-gone",
+  "files": [
+   "packages/runtime/src/daemon/run-indicator.ts (:93-110 resultAfterWait; :123-147 keptWorkGoneNow matches only 'opens at your next Start once GitHub answers', the grouped tail and 'at your next Start once the limit lifts.'; :150-205 waitsNow)",
+   "packages/runtime/src/session/github-wait.ts (:190-205 prLimitLine, prLimitResultLines; :530-545 prStillWaitsLine 'opens at your next Start once it does.' is not matched; prKeptGoneLine; prWaitsThereNext)",
+   "packages/runtime/src/session/runner.ts (:7062 prLimitLine and :7090 prStillWaitsLine written to the log and result)",
+   "packages/runtime/src/session/review-pending.ts (:163-190 forgetGoneKeptWork writes PR_KEPT_GONE_REASON)",
+   "packages/runtime/src/daemon/compose.ts (:4987-5015 forgetGoneKeptWork; :6600 resultAfterWait; :7325 keptWorkSweep; :8102)",
+   "packages/runtime/src/daemon/server.ts (:1617, :1654 sweep on reads; :2860, :3513 resultAfterWait readers)",
+   "packages/runtime/src/conversation/project-facts.ts (:593-615 chat reads the result through resultAfterWait)",
+   "packages/runtime/src/daemon/views.ts (:749-750 Overview Last result)",
+   "services/state-api/src/views.ts (:246 phone session summary as stored, no resultAfterWait)",
+   "apps/ui/test/fake-daemon.ts (:2005 PR_KEPT_GONE_REASON; :3985 resultAfterWait twin without a keptWorkGoneNow step)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'prStillWaitsLine|prLimitLine|keptWorkGoneNow' 2211d970 -- packages apps services",
+   "git grep -n -I -E -e 'keptWorkGoneNow|resultAfterWait' 2211d970 -- packages/runtime/src services apps/ui/test/fake-daemon.ts",
+   "git grep -n -I -E -e 'summaryAfterWait|PR_KEPT_GONE_REASON|prKeptGoneLine' 2211d970 -- services apps/ui/test/fake-daemon.ts apps/approvals-web packages/runtime/src/daemon/api-types.ts",
+   "git grep -n -I -E -e 'forgetGoneKeptWork' 2211d970 -- packages apps services",
+   "git grep -n -I -E -e 'summary' 2211d970 -- services/state-api/src/views.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/two-installs-feed-tail.test.ts (red first: the kept work is on the other computer; this computer's Start line, Last result and session page never say it opens at your next Start)",
+   "apps/ui/test/real-daemon-github-waits.test.ts (red first: the kept work's hold is gone; prStillWaitsLine and prLimitLine read as gone)",
+   "packages/runtime/test/github-wait.test.ts (:344-481 unit of the read-now rewrite)",
+   "packages/runtime/test/kept-gone-race.test.ts"
+  ],
+  "sweeps": [
+   "every promise sentence of kept work: prWaitsNext, prWaitsResultLine (grouped), prLimitLine, prLimitResultLines, prStillWaitsLine",
+   "every reader of a stored result: session page, Overview Last result, Inbox Update, chat facts, phone (state-api views:246), fake-daemon",
+   "who writes PR_KEPT_GONE_REASON (reads vs writes; W8j-sknc-warningwrites, W8j-lce-sweepreaders)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/runtime.md",
+   "docs/maintainers/apps.md",
+   "docs/maintainers/state-service.md"
+  ],
+  "size": "M",
+  "walk": "Two computers (validation rule 11 sibling): two-person bench journey or two benches for one person; the kept work's computer gone, Start on the other; read the Start line, Last result and session page.",
+  "never_cut": true,
+  "notes": "Critic problem 2: one 'kept work gone' bundle with W8j-sknc-warningwrites, W8j-lce-sweepreaders, W8j-lce-unnamedgone, W8j-lce-storedresult, W8j-lce-fakegone, W8j-lce-theretests; W8j-lce-oncebeside shares github-wait.ts and two-installs-feed-tail.test.ts. The phone reads the stored summary (state-api views.ts:246) with no rewrite: a third reader the item does not name."
+ },
+ {
+  "id": "W8j-wf-wincopy",
+  "index": 29,
+  "rule": "windows-unsafe-repo-paths",
+  "files": [
+   "packages/runtime/src/loop/docs.ts (:724-740, :821-875 refreshCopy: clone then settle with checkout; :1306, :1575, :1640-1646 clone)",
+   "packages/capabilities/src/githost/git.ts (:382 clone; :1259-1263 worktree add)",
+   "packages/capabilities/src/githost/pr-executor.ts (:1803-1832 and :3542 run worktree clones)",
+   "packages/runtime/src/daemon/compose.ts (:3591 refreshCopy when no .git; :3714)",
+   "packages/runtime/src/session/intake.ts (:637-641, :1335, :1727, :3085 refreshCopy callers)",
+   "packages/runtime/src/loop/ports.ts (:570 refreshCopy port)",
+   "packages/runtime/src/data/import.ts (:229-256 WINDOWS_RESERVED for import names; :599 clone)",
+   "packages/runtime/src/skills/skill.ts (:113-119, :250-282 windowsUnsafePaths: the rule to reuse, and the left-out sentence)",
+   "packages/runtime/src/skills/repo.ts (:403-405 repository skills read from objects, unaffected)",
+   "apps/ui/src/pages/project/FilesTab.tsx (:62 Files tab reader); apps/ui/src/pages/project/SummaryTab.tsx (the project's once-said left-out sentence)",
+   ".github/workflows/ci.yml (:150, :205 windows-latest check and unit shards)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'refreshCopy|protectNTFS|windowsUnsafe|unsafeName|isWindowsName|WINDOWS_RESERVED' 2211d970 -- packages services apps/ui/src",
+   "git grep -n -I -E -e '\"worktree\", \"add\"|worktree add|\\.clone\\(' 2211d970 -- packages/capabilities/src/githost packages/runtime/src/loop packages/runtime/src/data",
+   "git grep -n -I -E -e 'async clone\\(' 2211d970 -- packages/capabilities/src/githost/git.ts",
+   "git grep -n -I -E -e 'windows-latest' 2211d970 -- .github/workflows",
+   "git grep -n -I -E -e '\"/projects/:id/files|/files\"|filesTab|FilesTab' 2211d970 -- packages/runtime/src/daemon/server.ts apps/ui/src"
+  ],
+  "test_files": [
+   "packages/runtime/test/loop-docs.test.ts (failing first on every platform: a repository plumbed with hash-object + update-index --cacheinfo under core.protectNTFS=false holding what?.md, a:b.txt, CON.txt, README.md beside readme.md)",
+   "packages/capabilities/test/pr-executor.test.ts (a run worktree never half-written, nothing pushed from it)",
+   "apps/ui/test/real-daemon-repository.test.ts (the project says the left-out files once, or the refusal names them)"
+  ],
+  "sweeps": [
+   "every clone/checkout of the project's own repository: docs copy (refreshCopy), run worktrees (pr-executor), intake scaffold, import (data/import.ts)",
+   "one Windows-name rule: skills/skill.ts windowsUnsafePaths reused, one left-out sentence (SK-14's)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/runtime.md",
+   "docs/maintainers/capabilities.md",
+   "docs/maintainers/platform-notes.md",
+   "docs/user-guide.md"
+  ],
+  "size": "L",
+  "walk": "Windows: CI windows-latest unit shard runs the plumbed-repository case; the owner's Windows 'Check in the app' step on a project whose repository holds such names (Linux and Windows only).",
+  "never_cut": false,
+  "notes": "Decide with evidence: sparse/no-checkout copy with unsafe paths left out (said once) or a plain refusal naming the files; never a half-written worktree a run pushes from (that would write to the person's work). Windows-only item: name the windows-latest case in the report."
+ },
+ {
+  "id": "W8j-mgsr-pillflake",
+  "index": 33,
+  "rule": "e2e-wait-for-state",
+  "files": [
+   "apps/ui/e2e/connection.spec.ts (:14-52 polls /__test/streams > 0, then end-streams; races streams left from earlier specs)",
+   "apps/ui/test/fake-daemon.ts (:2965-2977 GET /__test/streams, POST /__test/end-streams; :12523 stream enders)",
+   "apps/ui/e2e/helpers.ts (:14 resetDaemon via /__test/reset: could end open streams)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e '__test/' 2211d970 -- apps/ui/test/fake-daemon.ts apps/ui/e2e apps/ui/playwright.config.ts",
+   "git grep -n -I -E -e 'openStreams|streamCount|streams' 2211d970 -- apps/ui/test/fake-daemon.ts",
+   "git grep -n -I -E -e 'stream|goto|import|fetch' 2211d970 -- apps/ui/e2e/connection.spec.ts"
+  ],
+  "test_files": [
+   "apps/ui/e2e/connection.spec.ts (end the stand-in's open streams, or poll to 0 with a bounded wait and a clear message, before page.goto; --repeat-each=20 and the whole Playwright suite twice)"
+  ],
+  "sweeps": [
+   "other specs that read /__test/streams or depend on stream counts (only connection.spec.ts at the base)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/testing.md"
+  ],
+  "size": "S",
+  "walk": "None; proof is --repeat-each=20 of the spec and two full Playwright runs.",
+  "never_cut": false,
+  "notes": "No timeout raise, no skip, no retry. Touches the fake's test routes only (lane-safe if the owner bundle of fake-daemon edits is respected)."
+ },
+ {
+  "id": "W8j-sc10-twopeople",
+  "index": 37,
+  "rule": "two-person-journey",
+  "files": [
+   "scripts/bench/journeys/two-people.cjs (:150-154 titlesOf reads GET /projects/:id/tasks; :500-536 bob-plan-leaves-out-ada; :700-740 bob-sees-ada-live waits for the On GitHub block and the Updates line)",
+   "scripts/bench/journeys/two-people-checks.cjs (:92, :120 the two checks)",
+   "testenv/src/bench/plans.ts (:32-35 the leave-out rule of the stand-in planner; candidate for 0 tasks)",
+   "packages/runtime/src/daemon/github-feed.ts (On GitHub block; commits after the last 43/43: 40b8424e cutline, c3b3d744 firstsight on 2026-12-02, 02fbba64 zone on 2026-12-03)",
+   "packages/runtime/src/daemon/server.ts (:1759 GET /projects/:id/tasks)",
+   "apps/ui/src/pages/UpdatesPage.tsx (Bob's Updates line)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'titlesOf|bob-sees-ada-live|bob-plan-leaves-out-ada' 2211d970 -- scripts/bench",
+   "git grep -n -I -E -e 'two-people' 2211d970 -- docs/maintainers/validation.md",
+   "git log --format='%h %ad %s' --date=short --since=2026-12-01 2211d970 -- packages/runtime/src/daemon/github-feed.ts",
+   "git log --oneline 2211d970 -- scripts/bench/journeys/two-people.cjs",
+   "git grep -n -I -E -e 'app\\.get\\(\"/projects/:id/tasks\"' 2211d970 -- packages/runtime/src/daemon/server.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/two-installs-feed-tail.test.ts (if the cause is in the app: failing first where Bob looks, his Updates line or his plan card)",
+   "testenv/test/bench-role-player.test.ts (if the cause is the stand-in planner)"
+  ],
+  "sweeps": [
+   "bisect between the last 43/43 head (2026-12-01) and 2211d970 for each of the two steps"
+  ],
+  "hotspots": [
+   "docs/maintainers/testing.md",
+   "docs/maintainers/validation.md"
+  ],
+  "size": "L",
+  "walk": "Two-person bench journey 43/43 twice in a row (validation rule 11); the critic (problem 8) wants it run first, as the before-walk of every GitHub-touching bundle.",
+  "never_cut": false,
+  "notes": "Check first. Candidates from git log: the 2026-12-02/03 github-feed commits for the 54 s lag; the stand-in planner's leave-out rule and W8j-sc10-standingaps (index 125, same plans.ts) for 0 tasks. Schedule first (critic problem 8)."
+ },
+ {
+  "id": "W8i-tc-watchheld",
+  "index": 41,
+  "rule": "held-job-period-not-done",
+  "files": [
+   "packages/runtime/src/models/watch.ts (:906-960 runOnce: price-list and listModels errors become 'skipped', eval errors unrun, the report is written; no held branch)",
+   "packages/runtime/src/jobs/calibration.ts (:545 and :697-715 heldReviewsReason: unavailable / provider_usage_limit, the pattern to copy)",
+   "packages/runtime/src/session/triggers.ts (:93 fired is written when the start leaves the waiting line; :138-200 fired keys file; :294-321)",
+   "packages/runtime/src/daemon/compose.ts (:1408-1409 modelWatch; :4443 run with evals for a report; :5133 run on a model-watch request)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'async runOnce|heldReviewsReason|markFired|provider_usage_limit' 2211d970 -- packages/runtime/src/models/watch.ts packages/runtime/src/jobs/calibration.ts packages/runtime/src/session/triggers.ts",
+   "git grep -n -I -E -e 'markFired|fired' 2211d970 -- packages/runtime/src/session/triggers.ts",
+   "git grep -n -I -E -e 'model.watch|modelWatch|watch\\.run' 2211d970 -- packages/runtime/src/session/triggers.ts packages/runtime/src/daemon/compose.ts",
+   "git grep -n -I -E -e 'modelWatch\\.(run|tick|maybeRun|start)|async (run|tick|maybeRun)\\(' 2211d970 -- packages/runtime/src/models/watch.ts packages/runtime/src/daemon/compose.ts packages/runtime/src/jobs/*.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/model-watch.test.ts (failing first: a held credential (unavailable, provider_usage_limit) writes no report, logs one line and leaves the period not done; a re-fire after the hold)",
+   "packages/runtime/test/scheduler-queue.test.ts (un-fire or re-fire of a held period)"
+  ],
+  "sweeps": [
+   "every scheduled local job that can be held by the credential router: calibration (done in d8105e53), model watch (this item); check memory consolidation and handover"
+  ],
+  "hotspots": [
+   "docs/maintainers/model-watch.md",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "M",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "A behaviour change, not only a test (area 8 finding). Both drivers: the hold can come from the API key (unavailable) or the subscription (provider_usage_limit)."
+ },
+ {
+  "id": "W8i-mb-holdthinui",
+  "index": 45,
+  "rule": "test-at-the-person-boundary",
+  "files": [
+   "apps/ui/test/two-installs-feed-tail.test.ts (:5382-5450 W8i-ma-holdthin case; :5426 ada.rt.scheduler.requestStart, an internal path)",
+   "apps/ui/test/two-installs.ts (composeTwo; each home's UI client)",
+   "apps/ui/src/api/client.ts (:715, :1266 startSession: the person's Start)",
+   "packages/runtime/src/daemon/server.ts (:2499 POST /sessions: a Start while a session runs waits in line)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'scheduler\\.requestStart' 2211d970 -- apps/ui/test",
+   "git grep -n -I -E -e 'W8h-|thin|grouped' 2211d970 -- apps/ui/test/two-installs-feed-tail.test.ts  (lines 5300-5500)",
+   "git grep -n -I -E -e 'startSession\\(|async startSession|startSession:' 2211d970 -- apps/ui/src/api/client.ts",
+   "git grep -n -I -E -e 'app\\.post\\(\"/sessions\"' 2211d970 -- packages/runtime/src/daemon/server.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/two-installs-feed-tail.test.ts (a second case: Ada presses Start through her UI client while her session runs; it waits in line and leaves it as the grouped case does)"
+  ],
+  "sweeps": [
+   "other two-installs and real-daemon cases that call rt.scheduler.requestStart directly: real-daemon-github-waits.test.ts:1221, real-daemon-sessions.test.ts:1536, :2840, :5752 (check each is not a person's Start)"
+  ],
+  "hotspots": [],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Test-only; passes on the base by design. Red proof: remove the 'still waits' sentence branch and show the UI-client case fails."
+ },
+ {
+  "id": "W8i-fd-left36twin",
+  "index": 49,
+  "rule": "fake-real-twin",
+  "files": [
+   "apps/ui/test/fake-daemon.ts (:4210-4260 readyClauseOf with the whole prepared context)",
+   "packages/runtime/src/daemon/server.ts (:1679-1705 readyClauseOf on the daemon's Tasks list)",
+   "packages/runtime/src/session/prepared-work.ts (:420-436 preparedExplain: 9 clauses - one, two, many waits; running this_project; continuationWaits; stopped; quiet; default)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'readyClauseOf|preparedExplain|readyClause' 2211d970 -- apps/ui/test/fake-daemon.ts packages/runtime/src services",
+   "git grep -n -I -E -e 'readyClause|W8f-left-36' 2211d970 -- apps/ui/test",
+   "git grep -n -I -E -e 'return `|return \"' 2211d970 -- packages/runtime/src/session/prepared-work.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-tasks.test.ts (twins of each clause the fake reads; :9350 and :10185-10227 cover 2 today)",
+   "apps/ui/test/fake-drift-w8i.test.tsx (the fake side)"
+  ],
+  "sweeps": [
+   "every clause of preparedExplain the fake can produce has a real-daemon twin"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts"
+  ],
+  "size": "M",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Test-only (passes on the base by design). Only real-daemon-tasks.test.ts changes; no fake edit needed unless a twin shows drift."
+ },
+ {
+  "id": "W8i-rv8-phoneclient",
+  "index": 53,
+  "rule": "test-at-the-person-boundary",
+  "files": [
+   "apps/ui/test/real-daemon-start-check.test.ts (:2394-2541 W8i-tc-refreshcase; :2518-2540 the phone case enqueues rt.store.remoteCommand straight and drains the watcher; same shape at :458, :772, :838)",
+   "apps/ui/src/api/state-client.ts (:701-712 the phone's POST /remote/commands)",
+   "apps/approvals-web/src/api/client.ts (:223-228 approvals-web's remote commands)",
+   "services/state-api/src/routes/remote.ts (:189 POST /remote/commands, :220 GET)",
+   "services/state-api/src/app.ts (:106 createApp: the real state service in-process)",
+   "packages/runtime/src/remote/watcher.ts (the daemon's relay that drains the commands)",
+   "tests/e2e/src/scenario-phone.ts (:25, :137 how a test composes the real state service and the phone client)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'refreshcase|remoteCommand\\.enqueue' 2211d970 -- apps/ui/test packages/runtime/test services",
+   "git grep -n -I -E -e 'remoteCommand|remote_command' 2211d970 -- services/state-api/src/routes/*.ts apps/approvals-web/src/api/client.ts apps/ui/src/mobile/*.ts*",
+   "git grep -n -I -E -e 'post\\(\"/(remote-)?commands|/commands\"' 2211d970 -- services/state-api/src",
+   "git grep -n -I -E -e 'remote/commands' 2211d970 -- apps/ui/src/api/state-client.ts apps/ui/src/mobile/*.ts*",
+   "git grep -n -I -E -e '@forerunner/state-api|state-api/src|approvals-web/src/api/client' 2211d970 -- apps/ui/test packages/runtime/test tests",
+   "git grep -n -I -E -e 'stateApi|createApp|state-api' 2211d970 -- apps/ui/test/real-daemon-harness.ts  (no hits: the harness has no state service)"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-start-check.test.ts (the phone's Start sent through apps/ui/src/api/state-client.ts to an in-process services/state-api, relayed by the daemon's remote watcher; same assertions)"
+  ],
+  "sweeps": [
+   "the other phone cases in the same file that enqueue straight into the store (:458, :772, :838) and packages/runtime/test/kill-resume-restart.test.ts:116"
+  ],
+  "hotspots": [
+   "apps/ui/test/real-daemon-harness.ts",
+   "docs/maintainers/testing.md",
+   "docs/maintainers/state-service.md"
+  ],
+  "size": "M",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Test-only. Needs a state-service helper for real-daemon tests (in the harness or a small new helper file); tests/e2e/src/scenario-phone.ts shows the wiring. Never write real-daemon.test.ts."
+ },
+ {
+  "id": "W8j-fxpw-blockinglabel",
+  "index": 57,
+  "skipped": true,
+  "rule": "already-fixed",
+  "files": [],
+  "greps": [],
+  "test_files": [],
+  "sweeps": [],
+  "hotspots": [],
+  "size": "none",
+  "walk": "none",
+  "never_cut": false,
+  "notes": "Skipped: status already_fixed in step5-items-v2.json. Evidence: 96ad2411; apps/ui/src/mobile/MobileApp.tsx:250 aria-label '${n} need(s) you'; apps/ui/test/mobile-inbox.test.tsx:547-562."
+ },
+ {
+  "id": "W8j-fxpw-answersmarker",
+  "index": 61,
+  "rule": "no-request-id-in-person-repo",
+  "files": [
+   "packages/runtime/src/session/person-questions.ts (:984 marker '<!-- forerunner:answers <id> -->'; :1015 and :1095 idempotence by the marker; :1026 written into the section)",
+   "packages/runtime/src/wiring/request-answers.ts (caller that writes the answers)",
+   "packages/runtime/src/session/record-words.ts (the decision record's words)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'forerunner:answers' 2211d970 -- packages services apps docs/maintainers",
+   "git grep -n -I -E -e 'marker\\(' 2211d970 -- packages/runtime/src/session/person-questions.ts",
+   "git grep -c -I -E -e 'writeAnswersToDecisionDoc|person-questions' 2211d970 -- packages/runtime/test packages/runtime/src apps/ui/test"
+  ],
+  "test_files": [
+   "packages/runtime/test/person-questions.test.ts (the committed file has no request id; answering twice still writes once)",
+   "packages/runtime/test/person-questions-daemon.test.ts",
+   "apps/ui/test/real-daemon-repository.test.ts (reads the committed file on a repository project)"
+  ],
+  "sweeps": [
+   "any other id written into a file in the person's repository or workspace (W8i-mb-commitid's rule): commit messages and doc sections"
+  ],
+  "hotspots": [
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Idempotence today depends on the marker (:1015, :1095): finding the record by the task needs another key (the card's task and section heading). Writing to the person's repository: treat carefully although the row is not never-cut."
+ },
+ {
+  "id": "W8j-rvpw-stateapiself",
+  "index": 65,
+  "rule": "test-that-can-fail",
+  "files": [
+   "services/state-api/test/routes.test.ts (:1063-1180 compares the route's card with requestView from @forerunner/runtime/daemon/views, the code under test)",
+   "packages/runtime/src/daemon/views.ts (:1395 requestView)",
+   "packages/runtime/src/daemon/request-words.ts (:2031 requestWords)",
+   "services/state-api/src/views.ts (humanRequestViews)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'requestView|requestWords' 2211d970 -- services/state-api/test/routes.test.ts",
+   "git grep -n -I -E -e 'export function requestView|export function requestWords' 2211d970 -- services packages",
+   "git grep -c -I -E -e 'sign-off|signoff|sign_off' 2211d970 -- apps/ui/test"
+  ],
+  "test_files": [
+   "services/state-api/test/routes.test.ts (fixed strings, the same the desktop's sign-off card case reads in apps/ui/test/real-daemon-core.test.ts / inbox.test.tsx)"
+  ],
+  "sweeps": [
+   "other state-api tests that compute the expected value with the runtime function they test (crashContinueOf, requestContexts imported at :5)"
+  ],
+  "hotspots": [
+   "docs/maintainers/state-service.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Test-only."
+ },
+ {
+  "id": "W8j-fxfu-fakemerge",
+  "index": 69,
+  "rule": "fake-real-twin",
+  "files": [
+   "apps/ui/test/fake-state-service.ts (:311-330 req_merge generic approval row: why/steps/options only; :620-630 requestWords on the card)",
+   "packages/runtime/src/daemon/request-words.ts (:1435 merge card reads pr_url; the merge card's fields)",
+   "packages/runtime/src/loop/merge.ts (the real merge approval card's context)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'req_merge' 2211d970 -- apps/ui/test apps/ui/e2e services",
+   "git grep -n -I -E -e 'requestWords' 2211d970 -- apps/ui/test/fake-state-service.ts services/state-api/src",
+   "git grep -n -I -E -e 'merge.*context|context.*merge|pr_url|prUrl' 2211d970 -- packages/runtime/src/daemon/request-words.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/mobile-inbox.test.tsx (:36-60, :547-562 read the real card's line under the buttons)",
+   "apps/ui/test/mobile-reviews.test.tsx (:118)",
+   "apps/ui/test/redo-minor-b-w8i.test.tsx (:168-197)",
+   "apps/ui/e2e/mobile-inbox.spec.ts (:26-36)"
+  ],
+  "sweeps": [
+   "other fake state-service rows built without the fields their real kind carries (req_cap at :331)"
+  ],
+  "hotspots": [
+   "docs/maintainers/testing.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "fake-state-service.ts, not fake-daemon.ts: no conflict with fake-daemon owners, but the mobile tests above pin the fake's rows."
+ },
+ {
+  "id": "W8j-rvquit-keepahead",
+  "index": 73,
+  "rule": "kept-work-hold",
+  "files": [
+   "packages/capabilities/src/githost/pr-executor.ts (:408 hold; :1297-1340 readHeld drops a stale hold; :2099-2215 keepAhead written before the fetch and again before git push; :2376-2397)",
+   "packages/runtime/src/daemon/closing.ts (:91 Quit relies on keepAhead)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'keepAhead|readHeld' 2211d970 -- packages apps services"
+  ],
+  "test_files": [
+   "packages/capabilities/test/pr-executor.test.ts (:3112 area: crash between the rebase and the second write; the hold survives and the next Start pushes with no specialist call)",
+   "packages/runtime/test/quit-kept-no-critic.test.ts",
+   "apps/ui/test/real-daemon-quit.test.ts"
+  ],
+  "sweeps": [
+   "every reader of the hold: readHeld at :1297 and :1589"
+  ],
+  "hotspots": [
+   "docs/maintainers/capabilities.md"
+  ],
+  "size": "M",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "pr-executor.ts is shared with the GitHub-host and paidlimit bundles: serialize."
+ },
+ {
+  "id": "W8j-sknc-tasksouterr",
+  "index": 77,
+  "rule": "run-known-readers",
+  "files": [
+   "apps/ui/src/pages/project/TasksTab.tsx (:236-245 useRunKnown and useAsync(client.tasks); :491-494 ErrorBanner only when error and no data; empty rows after a hard end)",
+   "apps/ui/src/lib/use-async.ts (:25 useAsync: data/error/reload)",
+   "apps/ui/src/lib/run-known.ts (:22 useRunKnown)",
+   "apps/ui/src/pages/project/SessionsTab.tsx (:324 the 'last known' pattern to copy)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'client\\.tasks|useQuery|catch|error|Retry|could not be read' 2211d970 -- apps/ui/src/pages/project/TasksTab.tsx",
+   "git grep -n -I -E -e 'could not be read|couldNotRead|last known' 2211d970 -- apps/ui/src/pages/project/*.tsx apps/ui/src/lib/*.ts",
+   "git grep -n -I -E -e 'export function (useAsync|useRunKnown)' 2211d970 -- apps/ui/src",
+   "git grep -c -I -E -e 'useRunKnown' 2211d970 -- apps/ui/src apps/ui/test"
+  ],
+  "test_files": [
+   "apps/ui/test/tasks.test.tsx (UI case on the fake: service stops after a hard end; the tab says the tasks could not be read with Retry, or keeps the last rows marked last known)"
+  ],
+  "sweeps": [
+   "every page and panel under run-known (ProjectState, HomePage, ProjectPage, SessionsTab, SummaryTab, TaskDrawer, RunIndicator): same rule as W8j-sknc-sessionpagerun"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/apps.md"
+  ],
+  "size": "S",
+  "walk": "Screens: the Tasks tab after a hard end while the service does not answer (as fix-sk-carried-nc-shots/after/04).",
+  "never_cut": false,
+  "notes": "Bundle with W8j-sknc-sessionpagerun (fix note rule 1: every page and panel under run-known)."
+ },
+ {
+  "id": "W8j-sknc-summaryrate",
+  "index": 81,
+  "skipped": true,
+  "rule": "already-fixed",
+  "files": [],
+  "greps": [],
+  "test_files": [],
+  "sweeps": [],
+  "hotspots": [],
+  "size": "none",
+  "walk": "none",
+  "never_cut": false,
+  "notes": "Skipped: status already_fixed in step5-items-v2.json. Evidence: 1e7adcd9; daemon/session-list.ts resultTextNow rebuilds the cost sentence from the ledger; real-daemon-sessions.test.ts SL-5."
+ },
+ {
+  "id": "W8j-mgsk-roomdrift",
+  "index": 85,
+  "rule": "chf-figures-from-chf-set",
+  "files": [
+   "packages/runtime/src/daemon/oversize-view.ts (:30-60 oversizedView: room = money(o.roomUsdMicro, rate) converted back from USD; workBudgetChfOf already CHF-first)",
+   "packages/runtime/src/session/start-check.ts (:60 roomUsdMicro; :197; :479 roomUsdMicro set from the estimate)",
+   "packages/runtime/src/daemon/start-gate.ts (:243-267 monthLeftMoney, the CHF-first pattern)",
+   "packages/runtime/src/daemon/api-types.ts (StartCheckView.oversized.room)",
+   "apps/ui/test/fake-daemon.ts (:1946 oversized twin)",
+   "apps/ui/src/pages/project/StartSessionDialog.tsx (:157-176, :639-649 reads oversized)",
+   "apps/ui/src/pages/InboxPage.tsx (:399-404 intake-task-oversized)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'oversizedView|oversized\\.room|oversized' 2211d970 -- packages/runtime/src apps/ui/test/fake-daemon.ts services/state-api/src apps/ui/src",
+   "git grep -n -I -E -e 'roomUsdMicro|roomChfMicro' 2211d970 -- packages/runtime/src/session/start-check.ts packages/runtime/src/daemon/api-types.ts packages/runtime/src/daemon/oversize-words.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-start-check.test.ts (at rate 0.70 room reads exactly 16,000 micro-CHF, never 15,999)"
+  ],
+  "sweeps": [
+   "oversizedView's estimate, room and spent (spent must read the stored chf_micro: W8j-sknc-oversizerate) and overBudgetView"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Do with W8j-sknc-oversizerate (never cut; same oversizedView, fix note order 2). Money order: after the one floor helper."
+ },
+ {
+  "id": "W8j-skdoc-benchlive",
+  "index": 89,
+  "rule": "skills-journey-walk",
+  "files": [
+   "scripts/bench/journeys/skills.cjs (steps up to :721; add steps 6 and 7 and step 4's 'a run by another agent still lists it', with session log screens)",
+   "testenv/src/bench/role-player.ts (a hold on the coder's first model call, the seam the real-daemon case uses; FORERUNNER_BENCH_DELAY_MS and FORERUNNER_BENCH_CRITIC_DELAY_MS are the existing delays)",
+   "testenv/src/bench/index.ts (env seams)",
+   "apps/ui/test/real-daemon-skills.test.ts (:664, :822-859 the refused-read case that holds the coder's first model call)",
+   "scripts/bench/README.md (the skills journey line :46)",
+   "docs/requirements.md (the skills U-entry's 'Check in the app' steps 4, 6, 7)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'step\\(|n: [0-9]' 2211d970 -- scripts/bench/journeys/skills.cjs",
+   "git grep -n -I -E -e 'hold|FORERUNNER_BENCH_HOLD' 2211d970 -- testenv/src/bench/*.ts",
+   "git grep -n -I -E -e 'switched off while|refused read|holds the coder' 2211d970 -- apps/ui/test/real-daemon-skills.test.ts",
+   "git grep -n -I -E -e 'FORERUNNER_BENCH_[A-Z_]+' 2211d970 -- testenv/src packages/runtime/src scripts/bench/*.mjs"
+  ],
+  "test_files": [
+   "testenv/test/bench-role-player.test.ts (the new hold seam)",
+   "scripts/bench/journeys/skills.cjs (journey passes on a fresh bench)"
+  ],
+  "sweeps": [],
+  "hotspots": [
+   "docs/maintainers/testing.md",
+   "scripts/bench/README.md"
+  ],
+  "size": "M",
+  "walk": "Skills journey on a fresh bench (--provider bench --githost): steps 4, 6 and 7 with screenshots of the session log the person reads.",
+  "never_cut": false,
+  "notes": "The item names real-daemon.test.ts:48103; at the base that case is apps/ui/test/real-daemon-skills.test.ts:822."
+ },
+ {
+  "id": "W8j-skfrv-nofolderline",
+  "index": 93,
+  "rule": "skill-scripts-reason",
+  "files": [
+   "packages/runtime/src/skills/copy-in.ts (:38-43 NO_SKILL_COMMANDS_LINE, NO_SKILL_FOLDER_LINE; :46 skillScriptsLine)",
+   "packages/runtime/src/session/executor.ts (:2583-2614 copySkillsIn: blocked = sdk ? commands line : folder line whenever !commands or !workDir; :3037-3040 helper runs use the same)",
+   "packages/runtime/src/helpers/run.ts (:354-359, :759, :815-826 a helper's skills copy and scripts line)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'NO_SKILL_FOLDER_LINE' 2211d970 -- packages apps services evals",
+   "git grep -n -I -E -e 'skillScriptsLine|NO_SKILL_COMMANDS_LINE' 2211d970 -- packages/runtime/src",
+   "git grep -n -I -E -e 'copyIn|cannot run the skill|NO_SKILL' 2211d970 -- packages/runtime/src/helpers",
+   "git grep -n -I -E -e 'helperSkills|skills: \\{|copyIn' 2211d970 -- packages/runtime/src/session/executor.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/skills-copy-in.test.ts (unit cases per reason: no sandbox, no run_command tool, no working folder; and the helper path)"
+  ],
+  "sweeps": [
+   "the helper path (executor.ts:3037 -> copySkillsIn) gets the same per-reason line"
+  ],
+  "hotspots": [
+   "docs/maintainers/extensions.md",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Model-facing sentence; the subscription driver keeps NO_SKILL_COMMANDS_LINE."
+ },
+ {
+  "id": "W8j-skfrv-ghesource",
+  "index": 97,
+  "rule": "github-token-home",
+  "files": [
+   "packages/runtime/src/skills/source-git.ts (:56-61 githubTokenHome uses gitRemoteBase; :84-90 githubBase: where owner/name resolves)",
+   "packages/runtime/src/daemon/compose.ts (:3647-3656 SourceReader githubBase = gitRemoteBase ?? 'https://github.com')",
+   "packages/runtime/src/skills/sources.ts (:10-18 owner/name on GitHub)",
+   "packages/runtime/src/skills/find-words.ts (:9 owner/name words)",
+   "apps/ui/src/pages/FindSkillsDialog.tsx (:215-221 the Add source field hint 'A GitHub repository as owner/name')",
+   "apps/ui/src/pages/SourcesSection.tsx (:34 'owner/name or the repository URL')",
+   "apps/ui/src/api/contracts.ts (:495)",
+   "packages/capabilities/src/githost/github.ts (githubApiBase: the install's GitHub host)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'gitRemoteBase|DEFAULT_GIT_REMOTE_BASE' 2211d970 -- packages/runtime/src/skills packages/runtime/src/daemon/compose.ts apps/ui/src",
+   "git grep -n -I -E -e 'owner/name' 2211d970 -- apps/ui/src packages/runtime/src/skills"
+  ],
+  "test_files": [
+   "packages/runtime/test/skills-sources.test.ts (a GHE API base: owner/name resolves to the GHE host, or the field says which host)",
+   "apps/ui/test/extensions.test.tsx (the field's hint, if the words change)"
+  ],
+  "sweeps": [
+   "with W8j-skfind-importtoken: every place that turns owner/name or a repo into a git URL"
+  ],
+  "hotspots": [
+   "docs/maintainers/extensions.md",
+   "docs/user-guide.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Safe today (no token goes to github.com from a GHE install). Same functions as W8j-skfind-httptokentest and importtoken: one bundle."
+ },
+ {
+  "id": "W8j-cro-docrerun",
+  "index": 101,
+  "rule": "docs-true-sentences",
+  "files": [
+   "docs/maintainers/cloud-runner.md (:474-475 'its re-run on the same commit passed'; the Tests section)",
+   "services/cloud-runner/test/runner.test.ts (:206 sibling named in the doc)",
+   "services/cloud-runner/test/email-watch.test.ts (advanceUntil, read for the sibling search)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'same commit passed|re-run' 2211d970 -- docs/maintainers/cloud-runner.md",
+   "git ls-tree -r --name-only 2211d970 | grep -E 'cloud-runner/test/runner'"
+  ],
+  "test_files": [],
+  "sweeps": [
+   "AGENTS.md rule 8 sibling search: no other case moves the clock past a run timeout while a session runs on Postgres"
+  ],
+  "hotspots": [
+   "docs/maintainers/cloud-runner.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Docs-only; fits a docs merge train."
+ },
+ {
+  "id": "W8j-ci-fixedwaits",
+  "index": 105,
+  "rule": "ci-time-fixed-waits",
+  "files": [
+   "scripts/bench-scripts.test.ts (21-23 s; one 12.3 s case waits by design)",
+   "apps/mobile/e2e/cdp.test.ts (about 15 s)",
+   "services/cloud-runner/test/email-watch.test.ts (about 8 s)",
+   "packages/runtime/test/session-live-stream.test.ts (about 6 s)",
+   "apps/ui/test/real-daemon-start-check.test.ts (:146 FORERUNNER_BENCH_DELAY_MS 3000, the 31 s case)",
+   "apps/ui/test/real-daemon-core.test.ts (:10702-10739 waits for the 15 s /events heartbeat)",
+   "packages/runtime/src/daemon/server.ts (:4719 streamUntilClosed(stream, 15_000): heartbeat to make injectable)"
+  ],
+  "greps": [
+   "git ls-tree -r --name-only 2211d970 | grep -E 'bench-scripts\\.test|cdp\\.test|email-watch\\.test|session-live-stream'",
+   "git grep -n -I -E -e 'FORERUNNER_BENCH_DELAY_MS.*3000|\"3000\"' 2211d970 -- apps/ui/test/real-daemon-*.ts",
+   "git grep -n -I -E -e 'heartbeat' 2211d970 -- apps/ui/test/real-daemon-*.ts",
+   "git grep -n -I -E -e '15_000|heartbeatMs|HEARTBEAT' 2211d970 -- packages/runtime/src/daemon/server.ts",
+   "git grep -n -I -E -e 'setTimeout|sleep\\(|delay\\(' 2211d970 -- scripts/bench-scripts.test.ts"
+  ],
+  "test_files": [
+   "the six files above (fake clock or smaller injected interval, each case's assertions kept; file times before and after)"
+  ],
+  "sweeps": [],
+  "hotspots": [
+   "docs/maintainers/testing.md"
+  ],
+  "size": "M",
+  "walk": "None; proof is file times measured before and after.",
+  "never_cut": false,
+  "notes": "Not a Windows item. An injectable heartbeat interval touches server.ts (shared)."
+ },
+ {
+  "id": "W8j-wf-lfs",
+  "index": 109,
+  "rule": "skill-file-read-as-stored",
+  "files": [
+   "packages/runtime/src/skills/source-git.ts (:44, :404-478 git cat-file --batch writes each blob as stored: no eol/filter/LFS smudge)",
+   "packages/runtime/src/skills/repo.ts (:353 repository skills read by git cat-file blob: same rule)",
+   "packages/runtime/src/skills/skill.ts (:29-30 LeftOutWhy; :112-119, :243 left-out sentence: add an LFS reason)",
+   "packages/runtime/src/skills/fetch.ts (:316 left-out paths on Fetch)",
+   "packages/runtime/src/skills/resolve.ts (:554-558 stored left-out)",
+   "docs/decisions/0124-agents-use-skills.md (amendment)",
+   "docs/user-guide.md (:2218-2226 Find skills paragraph)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'cat-file|LeftOutWhy =|type LeftOutWhy' 2211d970 -- packages/runtime/src/skills",
+   "git grep -n -I -E -e 'git-lfs|lfs' 2211d970 -- packages/runtime/src/skills docs/decisions/0124*.md docs/user-guide.md",
+   "git grep -n -I -E -e '\"windows\"|windows:' 2211d970 -- packages/runtime/src/skills/*.ts packages/runtime/src/daemon/*.ts apps/ui/src/lib/*.ts",
+   "git grep -n -I -E -e '^## Find skills|Find skills' 2211d970 -- docs/user-guide.md"
+  ],
+  "test_files": [
+   "packages/runtime/test/skills-sources.test.ts (a source with an LFS pointer file: left out with its own reason)",
+   "packages/runtime/test/skills-find-repo.test.ts (a repository skill with a pointer file)"
+  ],
+  "sweeps": [
+   "both object readers: source-git.ts (sources) and repo.ts (the project's repository)"
+  ],
+  "hotspots": [
+   "docs/user-guide.md",
+   "docs/maintainers/extensions.md",
+   "packages/runtime/src/daemon/api-types.ts"
+  ],
+  "size": "M",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "A pointer handed to a model would be a false file; the left-out sentence gains a reason (api-types if the reason enum is exposed)."
+ },
+ {
+  "id": "W8j-skag-benchpush",
+  "index": 113,
+  "rule": "stand-in-github-fidelity",
+  "files": [
+   "testenv/src/githost/fake-git-host.ts (:860-930 git-receive-pack handling)",
+   "testenv/src/githost/cgi.ts (:13-23 the CGI and its hooks)",
+   "scripts/bench/githost-server.ts (:4 bench/empty, no commit)",
+   "scripts/bench/journeys/skills.cjs (step 8 output)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'FakeGitHost|fake-git-host' 2211d970 -- scripts/bench/*.mjs scripts/bench/*.cjs",
+   "git grep -n -I -E -e 'receive-pack|acknowledgments|protocol' 2211d970 -- testenv/src/githost/cgi.ts testenv/src/githost/fake-git-host.ts",
+   "git grep -n -I -E -e 'bench/empty' 2211d970 -- scripts/bench"
+  ],
+  "test_files": [
+   "testenv/test/githost.test.ts (a push to an empty repository answers as GitHub does: no 'fatal' or 'push negotiation failed' line)"
+  ],
+  "sweeps": [],
+  "hotspots": [
+   "docs/maintainers/testing.md",
+   "scripts/bench/README.md"
+  ],
+  "size": "S",
+  "walk": "Skills journey step 8 on a fresh bench: no fatal line.",
+  "never_cut": false,
+  "notes": "Bench-only; a bench merge train."
+ },
+ {
+  "id": "W8j-skrv3-benchrestart",
+  "index": 117,
+  "rule": "bench-lifecycle",
+  "files": [
+   "scripts/bench/start.mjs (:4-14, :103-188 token minting, vault, fr setup; stop what it started when it fails)",
+   "scripts/bench/stop.mjs",
+   "scripts/bench/lib.mjs",
+   "scripts/bench/restart-daemon.mjs (the way to restart such a bench)",
+   "scripts/bench/githost-server.ts (mints the token)",
+   "scripts/bench/README.md"
+  ],
+  "greps": [
+   "git ls-tree -r --name-only 2211d970 scripts/bench | grep -E '\\.mjs$|\\.ts$'",
+   "git grep -n -I -E -e 'mintToken|token|fr setup|--fresh' 2211d970 -- scripts/bench/start.mjs"
+  ],
+  "test_files": [
+   "scripts/bench-scripts.test.ts (a failed start stops its githost and proxy)"
+  ],
+  "sweeps": [],
+  "hotspots": [
+   "scripts/bench/README.md",
+   "docs/maintainers/testing.md"
+  ],
+  "size": "S",
+  "walk": "Bench: stop.mjs then start.mjs without --fresh on a --githost bench; nothing left running after the refusal.",
+  "never_cut": false,
+  "notes": "Bench-only."
+ },
+ {
+  "id": "W8j-skchk-guidesplit",
+  "index": 121,
+  "rule": "split-to-other-specialist",
+  "files": [
+   "docs/user-guide.md (:2172 'When a task is split, each part gets the skills the task had')",
+   "packages/commands/src/commands/task.ts (:2825-2829 each part keeps task.skills; the run narrows to its specialist's on skills)",
+   "docs/decisions/0124-agents-use-skills.md (item 37)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'each part gets the skills' 2211d970 -- docs packages apps",
+   "git grep -n -I -E -e 'skills' 2211d970 -- packages/commands/src/commands/task.ts  (lines 2650-2850)"
+  ],
+  "test_files": [],
+  "sweeps": [
+   "with W8j-skchk-splitother, W8j-sk-splitoutcome and editspecialist (critic problem 11: one split bundle)"
+  ],
+  "hotspots": [
+   "docs/user-guide.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Docs-only, but the sentence must match the split bundle's final behaviour: land with that bundle (critic problem 11)."
+ },
+ {
+  "id": "W8j-sc10-standingaps",
+  "index": 125,
+  "rule": "stand-in-planner-criteria",
+  "files": [
+   "testenv/src/bench/plans.ts (:226-292 web plan tasks incl. sitemap; :564 applyChanges; :620 personTask; :637-664 planFor)",
+   "testenv/src/bench/task-check-play.ts (criteria the task check writes)",
+   "testenv/test/bench-role-player.test.ts (:1704-1723 the W8j-ci-sc10retries guard)",
+   "docs/maintainers/testing.md (:3090 C-10 paragraph with 'Not yet held (W8j-sc10-standingaps)')",
+   "scripts/bench/README.md (:25 Stand-in model)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'standingaps' 2211d970 -- docs scripts testenv",
+   "git grep -n -I -E -e 'planFor|applyChanges|personTask' 2211d970 -- testenv/src/bench/plans.ts",
+   "git grep -n -I -E -e 'Not yet held' 2211d970 -- docs/maintainers/testing.md scripts/bench/README.md",
+   "git grep -n -I -E -e 'urlset|Sitemap|sitemap' 2211d970 -- testenv/src/bench/*.ts",
+   "git ls-tree -r --name-only 2211d970 testenv/test | grep bench"
+  ],
+  "test_files": [
+   "testenv/test/bench-role-player.test.ts (guard extended to a partial leave-out, a person's change that removes a task, personTask(false), applyChanges' addedTask template, task-check-play criteria, a capitalised file name, a multi-page urlset; red first)"
+  ],
+  "sweeps": [
+   "every stand-in plan and change path that writes criteria"
+  ],
+  "hotspots": [
+   "docs/maintainers/testing.md",
+   "scripts/bench/README.md"
+  ],
+  "size": "M",
+  "walk": "Smoke or two-person journey on a fresh bench after the change (the stand-in plans feed every journey).",
+  "never_cut": false,
+  "notes": "Same plans.ts as the possible cause of W8j-sc10-twopeople's 0-task step: schedule after or with it."
+ },
+ {
+  "id": "W8j-stf-readpromise",
+  "index": 129,
+  "rule": "skills-panel-read-promise",
+  "files": [
+   "packages/runtime/src/skills/view.ts (:20 'still being read ...; this list updates when the read ends')",
+   "apps/ui/src/pages/SkillsGroup.tsx (:19-20 reload on extension.changed)",
+   "apps/ui/src/api/sse.ts (:74, :152, :188 extension.changed; :202-407 reconnect and fallback)",
+   "apps/ui/src/store/context.tsx (:190-191 dispatch on extension.changed)",
+   "apps/ui/src/pages/ExtensionsPage.tsx (:706 reloads on every extension.changed)",
+   "packages/runtime/src/skills/repo.ts (:125 REPO_COPY_NOT_MADE; :295 its only use)",
+   "packages/runtime/src/session/executor.ts (:589-596 the session log's skills line: the count to decide)",
+   "packages/runtime/src/daemon/api-types.ts (:4296 the sentence's doc)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'this list updates when the read ends|REPO_COPY_NOT_MADE' 2211d970 -- packages apps services",
+   "git grep -n -I -E -e 'extension\\.changed' 2211d970 -- apps/ui/src",
+   "git grep -n -I -E -e 'reconnect|onopen|onReconnect' 2211d970 -- apps/ui/src/api/sse.ts apps/ui/src/store/context.tsx",
+   "git grep -n -I -E -e 'skill(s)? (on|in use)|\\$\\{n\\} skill|skillCount|skillsCount' 2211d970 -- packages/runtime/src/session packages/runtime/src/skills apps/ui/src/lib"
+  ],
+  "test_files": [
+   "apps/ui/test/extensions.test.tsx (:698-732: after an SSE reconnect or a missed frame the list still updates)",
+   "apps/ui/test/real-daemon-skills.test.ts (:201, :478)"
+  ],
+  "sweeps": [
+   "every UI list that promises 'updates when' on an SSE frame"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/apps.md",
+   "docs/maintainers/extensions.md"
+  ],
+  "size": "M",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Three parts (promise after reconnect, REPO_COPY_NOT_MADE reachability, the log's skills count); the count part's producer was not pinned by grep: the skills line lives near executor.ts:589-596."
+ },
+ {
+  "id": "W8j-lce-folder-id",
+  "index": 133,
+  "rule": "no-internal-path-in-words",
+  "files": [
+   "packages/runtime/src/session/intake.ts (:1268 workspaceDir names the folder by the project's id; :3230)",
+   "apps/ui/src/components/FolderPath.tsx (:22-25 prints the path whole)",
+   "apps/ui/src/pages/project/SummaryTab.tsx (:523, :1161, :1338 Your files' FolderPath)",
+   "apps/ui/src/pages/project/FilesTab.tsx (:114, :160 FolderPath)",
+   "apps/ui/src/api/client.ts (:984 Your files)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'workspaceDir' 2211d970 -- packages/runtime/src/session/intake.ts",
+   "git grep -n -I -E -e 'FolderPath' 2211d970 -- apps/ui/src",
+   "git grep -n -I -E -e 'Your files' 2211d970 -- apps/ui/src"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-core.test.ts or a new apps/ui/test/real-daemon-overview.test.ts (test first: Your files' visible text has no id; Copy path still gives the full path)"
+  ],
+  "sweeps": [
+   "every FolderPath use (Overview, Files tab) and any other place the id-named folder is shown in words (session log, chat facts)"
+  ],
+  "hotspots": [
+   "docs/maintainers/apps.md",
+   "docs/user-guide.md",
+   "docs/decisions/README.md (a new ADR if the owner wants readable folder names)"
+  ],
+  "size": "M",
+  "walk": "Overview screen of a new project on the bench (the first thing a new person sees).",
+  "never_cut": false,
+  "notes": "Readable folder names are an owner question for an ADR; the item itself only changes how the folder is shown."
+ },
+ {
+  "id": "W8j-lce-mergedatnow",
+  "index": 137,
+  "rule": "facts-dated-by-github",
+  "files": [
+   "packages/state/src/repos/merge-record.ts (:24-34 insert; :93-112 move to merged stamps patch.merged_at ?? now)",
+   "packages/runtime/src/loop/merge.ts (:1190-1196 passes GitHub's mergedAt; :1877 finish moves to merged without GitHub's merged_at)",
+   "packages/runtime/src/session/dependent-branches.ts (:232-238 passes mergedAt; :338-362 mergedThrough moves to merged without it)",
+   "packages/runtime/src/loop/take-out.ts (:431 passes m.mergedAt)",
+   "packages/capabilities/src/githost/github.ts (:1651-1666 mergedAt read from GitHub)",
+   "packages/capabilities/src/githost/memory.ts (:282, :535 the memory host's merged_at)",
+   "packages/runtime/src/daemon/task-words.ts (:161 merged_at read for the day said)",
+   "packages/runtime/src/conversation/project-facts.ts (:1058-1074 chat facts read the record)",
+   "packages/runtime/src/conversation/recall.ts (:612)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'merged_at' 2211d970 -- packages/runtime/src/loop/merge.ts packages/runtime/src/session/*.ts packages/runtime/src/daemon/*.ts packages/capabilities/src/githost/*.ts",
+   "git grep -n -I -E -e 'mergedThrough|mergeRecord\\.(insert|upsert|record)|merge_record' 2211d970 -- packages/runtime/src packages/state/src",
+   "git grep -n -I -E -e 'merged_at' 2211d970 -- packages/state/src/repos/merge-record.ts packages/state/src/*.ts",
+   "git grep -n -I -E -e 'move\\([^)]*\"merged\"' 2211d970 -- packages/runtime/src packages/capabilities/src",
+   "git grep -n -I -E -e 'mergeRecord\\.' 2211d970 -- packages/runtime/src"
+  ],
+  "test_files": [
+   "packages/runtime/test/merge-record.test.ts (finish and mergedThrough store GitHub's merged_at when read)",
+   "packages/runtime/test/dependent-branches.test.ts",
+   "apps/ui/test/real-daemon-merge.test.ts (the day the person reads)"
+  ],
+  "sweeps": [
+   "every move to 'merged': merge.ts:1190 and :1877, dependent-branches.ts:232 and :348, take-out.ts:431"
+  ],
+  "hotspots": [
+   "docs/maintainers/runtime.md",
+   "docs/maintainers/data-model.md"
+  ],
+  "size": "S",
+  "walk": "GitHub-touching (validation rule 11): covered by the two-person journey after-walk of the GitHub bundle.",
+  "never_cut": false,
+  "notes": "packages/state change: data-model.md; no migration."
+ },
+ {
+  "id": "W8j-lce-whymissing",
+  "index": 141,
+  "rule": "github-limit-words",
+  "files": [
+   "packages/runtime/src/loop/status-board-words.ts (:822-838 statusWaitsForGitHubSentence: no limit -> 'it updates when GitHub answers'; :884-921 statusPlaceSentence/docsStatusNote)",
+   "packages/runtime/src/loop/status-board.ts (:130-142 state.limit; :650 sentence; :1700-1715 the waiting write keeps the limit only on one path)",
+   "packages/runtime/src/daemon/compose.ts (:7942 status text a waiting write keeps)",
+   "apps/ui/test/fake-daemon.ts (:2232-2240 statusPlaceSentence twin without the limit)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'it updates when GitHub answers' 2211d970 -- packages apps services",
+   "git grep -n -I -E -e 'limit' 2211d970 -- packages/runtime/src/loop/status-board.ts  (lines 1690-1730)",
+   "git grep -n -I -E -e 'statusWaitsForGitHubSentence' 2211d970 -- packages apps services",
+   "git grep -n -I -E -e 'statusPlaceSentence|statusPlaceView|statusSentenceOf' 2211d970 -- packages apps/ui/test/fake-daemon.ts services"
+  ],
+  "test_files": [
+   "packages/runtime/test/status-board.test.ts (:251-276: a waiting write under GitHub's limit keeps the limit and says it)",
+   "apps/ui/test/real-daemon-github-limit.test.ts (Settings/Docs tab status row under the limit)"
+  ],
+  "sweeps": [
+   "every write that sets the status place to 'waiting' keeps `limit`; the 15 readers of the limit words keep one wording"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "S",
+  "walk": "GitHub-touching: bench --githost under the secondary limit: Docs tab and Settings status row.",
+  "never_cut": false,
+  "notes": "Critic problem 9: limit-words bundle (H2) runs after the fake-daemon owner bundle (L0)."
+ },
+ {
+  "id": "W8j-lce-ongithublimit",
+  "index": 145,
+  "rule": "github-limit-words",
+  "files": [
+   "packages/runtime/src/daemon/github-feed.ts (:90, :374 unreadLineOf for the On GitHub block)",
+   "packages/runtime/src/loop/status-board-words.ts (:967-990 unreadLineOf 'GitHub cannot be read right now (since 14:05).')",
+   "packages/runtime/src/skills/find-words.ts (:97, :155 the limit-on-reads sentence to reuse)",
+   "packages/runtime/src/daemon/api-types.ts (:1932 unreadLine doc)",
+   "apps/ui/test/fake-daemon.ts (:153, :5131 unreadLineOf twin)",
+   "apps/ui/src/pages/project/SummaryTab.tsx (:66-98 the On GitHub block)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'unreadLineOf|cannot be read right now' 2211d970 -- packages apps/ui/src apps/ui/test/fake-daemon.ts services",
+   "git grep -n -I -E -e 'limit on reads is reached until' 2211d970 -- packages/runtime/src",
+   "git ls-tree -r --name-only 2211d970 | grep -E 'github-feed|on-github'"
+  ],
+  "test_files": [
+   "packages/runtime/test/github-feed.test.ts (under the limit the block names it and when it lifts)",
+   "apps/ui/test/on-github.test.tsx",
+   "apps/ui/test/real-daemon-github-limit.test.ts"
+  ],
+  "sweeps": [
+   "readers of unreadLine: github-feed, fake-daemon, On GitHub block"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "packages/runtime/src/daemon/api-types.ts",
+   "docs/maintainers/runtime.md",
+   "docs/user-guide.md"
+  ],
+  "size": "S",
+  "walk": "GitHub-touching: bench --githost under the read limit: the On GitHub block beside the listing.",
+  "never_cut": false,
+  "notes": "Same limit-words bundle as whymissing and headerlimit."
+ },
+ {
+  "id": "W8j-lce-headerlimit",
+  "index": 149,
+  "rule": "github-limit-words",
+  "files": [
+   "packages/runtime/src/daemon/project-status.ts (:742 opensAfterLimit; :769; :785-830 header count and its short forms that drop 'opens later')",
+   "apps/ui/test/fake-daemon.ts (:244-249 imports projectStatusLine: same words)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'wait for you on the Overview|waits? for you on the Overview' 2211d970 -- packages/runtime/src apps/ui/src apps/ui/test/fake-daemon.ts services",
+   "git grep -n -I -E -e 'W8i-ma-donecount|donecount' 2211d970 -- packages apps",
+   "git grep -n -I -E -e 'opensAfterLimit' 2211d970 -- packages/runtime/src/daemon/project-status.ts",
+   "git grep -n -I -E -e 'Done: all|doneHeader|projectStatusOf' 2211d970 -- apps/ui/test/fake-daemon.ts services/state-api/src"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-github-waits.test.ts (:2168-2200 W8i-ma-donecount: accept path with the first task's pull request held by the limit)",
+   "apps/ui/test/real-daemon-github-limit.test.ts"
+  ],
+  "sweeps": [
+   "header count = Overview's waiting to merge; the held one said where the header counts"
+  ],
+  "hotspots": [
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "S",
+  "walk": "GitHub-touching: bench --githost accept path under the limit; read the header.",
+  "never_cut": false,
+  "notes": "Recheck first; the 80-character cut in the short forms is the likely drop."
+ },
+ {
+  "id": "W8j-lce-oncebeside",
+  "index": 153,
+  "rule": "pr-wait-said-once",
+  "files": [
+   "packages/runtime/src/session/github-wait.ts (:209-260 lastResultBesideNext shortens only 'opens at ... once GitHub answers.'; :530 prStillWaitsLine 'once it does.' is left beside prWaitsNext)",
+   "packages/runtime/src/daemon/views.ts (:749-750 Overview Last result)",
+   "apps/ui/test/fake-daemon.ts (:298, :4043 lastResultBesideNext twin)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'lastResultBesideNext|besideNext|oneplace|W8h-wr7-oneplace' 2211d970 -- packages/runtime/src apps/ui/src",
+   "git grep -n -I -E -e 'lastResultBesideNext' 2211d970 -- apps/ui/test services"
+  ],
+  "test_files": [
+   "apps/ui/test/two-installs-feed-tail.test.ts (:3531-3546 asserts the current text; change it on purpose)",
+   "apps/ui/test/redo-minor-b-w8i.test.tsx (:320)",
+   "apps/ui/test/real-daemon-github-waits.test.ts (:1951)"
+  ],
+  "sweeps": [
+   "every kept-work sentence Next also says (prStillWaitsLine, prLimitLine)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/runtime.md"
+  ],
+  "size": "S",
+  "walk": "None beyond the kept-work bundle's.",
+  "never_cut": false,
+  "notes": "Shares github-wait.ts and two-installs-feed-tail.test.ts with the kept-work-gone bundle (critic problem 2): same bundle or serial."
+ },
+ {
+  "id": "SK-hv-2",
+  "index": 157,
+  "rule": "continue-budget-chf-roundtrip",
+  "files": [
+   "packages/runtime/src/session/runner.ts (:5195-5230 the credential-wait continuation keeps budgetChfMicro: leftChf only)",
+   "packages/runtime/src/session/triggers.ts (startBudgetAt: a kept start's USD from its CHF, fixed for Continue in 9dd9d775)",
+   "packages/runtime/src/daemon/compose.ts (:4092 continuation.keep; :5084, :5183-5184, :6109 startBudgetAt readers)",
+   "packages/runtime/src/daemon/server.ts (:2192-2193 POST /sessions builds the budget with startBudgetAt)",
+   "packages/state/src/budget-chf.ts (budgetChfOfUsd, budgetAt)",
+   "packages/runtime/src/session/credential-wait.ts (the wait's sentences: the CHF the continuation names)",
+   "apps/ui/test/fake-daemon.ts (POST /sessions twin of startBudgetAt)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'leftChf' 2211d970 -- packages/runtime/src/session/runner.ts packages/runtime/src/session/credential-wait.ts packages/runtime/src/daemon/*.ts",
+   "git grep -n -I -E -e 'startBudgetAt|export function budgetAt|export function budgetChfOfUsd' 2211d970 -- packages",
+   "git grep -n -I -E -e 'continuation: \\{|keep: async|keep\\(projectId' 2211d970 -- packages/runtime/src/daemon/compose.ts",
+   "git show 9dd9d775 -- packages/runtime/src/session/triggers.ts packages/runtime/src/daemon/compose.ts"
+  ],
+  "test_files": [
+   "packages/runtime/test/start-gate.test.ts (the edge: a USD no CHF micro reaches)",
+   "apps/ui/test/real-daemon-sessions.test.ts (a session that waited for a credential goes on with exactly the CHF it names, never a micro-USD above what is left; rates 0.70/0.80/1.25 with a restart)"
+  ],
+  "sweeps": [
+   "every kept or queued start that carries a CHF: Continue (fixed), the credential-wait continuation (this), scheduled and kept starts (startBudgetAt)"
+  ],
+  "hotspots": [
+   "apps/ui/test/fake-daemon.ts",
+   "docs/maintainers/runtime.md",
+   "docs/decisions/0008-money.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": true,
+  "notes": "Decide with the CHF-is-the-budget rule (ADR 0008 amendment). Related: W8j-mgsk-leftcent (one floor helper; 'a Continue starts with exactly the figure it names')."
+ },
+ {
+  "id": "SK-hv-6",
+  "index": 161,
+  "rule": "helpers-default-in-tests",
+  "files": [
+   "apps/ui/test/two-installs-feed-tail.test.ts (:2578-2584 Bob's daemon with FORERUNNER_HELPERS=0)",
+   "apps/ui/test/two-installs.ts (:288 daemonEnv doc)",
+   "packages/runtime/src/daemon/compose.ts (:1965-1966 helpersOffered default)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'FORERUNNER_HELPERS' 2211d970 -- apps/ui/test packages/runtime/test tests testenv scripts",
+   "git grep -n -I -E -e 'FORERUNNER_HELPERS' 2211d970 -- packages/runtime/src"
+  ],
+  "test_files": [
+   "apps/ui/test/two-installs-feed-tail.test.ts (the w8g case on the default, its budget figures from the ledger)"
+  ],
+  "sweeps": [
+   "every test that turns helpers off 'about kept work': two-installs-feed-tail (here) and packages/runtime/test/budget-pause.test.ts:3524 (SK-hv-14)"
+  ],
+  "hotspots": [],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Same as SK-hv-14: one change."
+ },
+ {
+  "id": "SK-hv-10",
+  "index": 165,
+  "rule": "tooling-notes",
+  "files": [
+   "docs/maintainers/testing.md (:4448 private dockerd note: long validations need the longest background limit)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'dockerd' 2211d970 -- docs/maintainers AGENTS.md scripts",
+   "git grep -n -I -E -e 'run_in_background|background time limit' 2211d970 -- docs AGENTS.md"
+  ],
+  "test_files": [],
+  "sweeps": [],
+  "hotspots": [
+   "docs/maintainers/testing.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Docs-only; agent tooling. Pair with SK-hv-9 and SK-hv-18 in a docs train."
+ },
+ {
+  "id": "SK-hv-14",
+  "index": 169,
+  "rule": "helpers-default-in-tests",
+  "files": [
+   "packages/runtime/test/budget-pause.test.ts (:3524 compose with FORERUNNER_HELPERS=0)",
+   "apps/ui/test/two-installs-feed-tail.test.ts (:2578-2584)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'FORERUNNER_HELPERS' 2211d970 -- apps/ui/test packages/runtime/test tests testenv scripts"
+  ],
+  "test_files": [
+   "packages/runtime/test/budget-pause.test.ts",
+   "apps/ui/test/two-installs-feed-tail.test.ts"
+  ],
+  "sweeps": [
+   "as SK-hv-6"
+  ],
+  "hotspots": [],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Duplicate of SK-hv-6 plus budget-pause: map both to one change."
+ },
+ {
+  "id": "SK-hv-18",
+  "index": 173,
+  "rule": "tooling-notes",
+  "files": [
+   "docs/maintainers/testing.md (:505-512 per-package scripts: add 'run one file with the root `vitest run --project unit <path>`')",
+   "packages/runtime/package.json (:12 the script's form)",
+   "package.json (:18-22 root projects)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'project unit|--project' 2211d970 -- vitest.config.ts vitest.workspace.ts package.json",
+   "git grep -n -I -E -e '\"test\"' 2211d970 -- packages/runtime/package.json"
+  ],
+  "test_files": [],
+  "sweeps": [],
+  "hotspots": [
+   "docs/maintainers/testing.md"
+  ],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": false,
+  "notes": "Docs-only."
+ },
+ {
+  "id": "SK-hv-22",
+  "index": 177,
+  "rule": "helper-spend-booked-to-parent",
+  "files": [
+   "apps/ui/test/real-daemon-helpers.test.ts (:531 E1 'the reserve is whole at the wrap-up' checks the spend at the ask only; :389 the older 'keeps asking' case)",
+   "packages/runtime/src/helpers/run.ts (:41, :282 SessionBudget.linkHelper; the parent's booking)",
+   "packages/runtime/src/enforcement/budget.ts (SessionBudget.record)",
+   "packages/runtime/test/helpers-core.test.ts (:486 HL-4)"
+  ],
+  "greps": [
+   "git grep -n -I -E -e 'E1|reserve is whole|keeps asking' 2211d970 -- apps/ui/test/real-daemon-helpers*.ts",
+   "git grep -n -I -E -e 'HL-4' 2211d970 -- packages/runtime/test/helpers-core.test.ts",
+   "git grep -n -I -E -e 'parentBudget\\.record|budget\\.record\\(|SessionBudget' 2211d970 -- packages/runtime/src/helpers/*.ts"
+  ],
+  "test_files": [
+   "apps/ui/test/real-daemon-helpers.test.ts (E1 reads the session's spend when the parent hears the helper's wrap-up; red proof: remove the booking in SessionBudget.record and E1 fails)"
+  ],
+  "sweeps": [
+   "the other helper money cases (SK-hv-23: a budget where the review's room binds) in the same file"
+  ],
+  "hotspots": [],
+  "size": "S",
+  "walk": "None.",
+  "never_cut": true,
+  "notes": "Test strength of a money rule (never cut: a missing test of money). Passes on the base by design; red proof by removing the booking."
+ }
+]
