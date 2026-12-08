@@ -12,7 +12,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "@forerunner/platform";
+import { join, toPosix } from "@forerunner/platform";
+import {
+  gitConfigCommand,
+  gitConfigPath,
+  gitConfigValue,
+  shellPath,
+} from "@forerunner/testenv/git-config";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   helperPatch,
@@ -128,20 +134,22 @@ describe("helpers-core HL-5: the helper's standalone copy", () => {
     });
     const marker = join(home, "planted-ran");
     // What a helper (or its commands) could plant in its copy: a filter driver, a hook folder,
-    // a .git file pointing at the parent's .git, a nested repository.
+    // a .git file pointing at the parent's .git, a nested repository. Paths in them are written
+    // as git and its shell read them on Windows too (testenv/src/git-config.ts).
     writeFileSync(
       join(copy.dir, "test_app.py"),
       "from app import add\n\ndef test_add():\n    assert add(1, 2) == 3\n",
     );
     writeFileSync(join(copy.dir, ".gitattributes"), "*.py filter=evil diff=evil\n");
-    writeFileSync(join(copy.dir, ".git"), `gitdir: ${join(parent, ".git")}\n`);
+    writeFileSync(join(copy.dir, ".git"), `gitdir: ${toPosix(join(parent, ".git"))}\n`);
     mkdirSync(join(copy.dir, "h"));
-    writeFileSync(join(copy.dir, "h", "pre-commit"), `#!/bin/sh\ntouch ${marker}\n`, {
+    writeFileSync(join(copy.dir, "h", "pre-commit"), `#!/bin/sh\ntouch ${shellPath(marker)}\n`, {
       mode: 0o755,
     });
+    const touch = gitConfigValue(`touch ${shellPath(marker)}`);
     writeFileSync(
       join(copy.dir, "gitconfig"),
-      `[core]\n\thooksPath = ${join(copy.dir, "h")}\n\tfsmonitor = touch ${marker}\n[filter "evil"]\n\tclean = touch ${marker}\n[diff "evil"]\n\ttextconv = touch ${marker}\n`,
+      `[core]\n\thooksPath = ${gitConfigPath(join(copy.dir, "h"))}\n\tfsmonitor = ${touch}\n[filter "evil"]\n\tclean = ${touch}\n[diff "evil"]\n\ttextconv = ${touch}\n`,
     );
     const patch = await helperPatch(copy);
     expect(existsSync(marker)).toBe(false);
@@ -270,34 +278,41 @@ describe("helpers-core HL-5: the helper's standalone copy", () => {
     });
     const markers = join(home, "markers");
     mkdirSync(markers);
-    // Each planted command leaves its own marker and passes its input through.
+    // Each planted command leaves its own marker and passes its input through. Every path in the
+    // planted text is written as git and its shell read it on Windows too: a native path's
+    // backslashes are escapes in a config file (CI run 48009542949: "bad config line") and in the
+    // `sh -c` git runs a configured program with (testenv/src/git-config.ts).
     const script = (name: string, body = "cat") => {
       const at = join(home, `${name}.sh`);
-      writeFileSync(at, `#!/bin/sh\ntouch "${join(markers, name)}"\n${body}\n`, { mode: 0o755 });
+      writeFileSync(at, `#!/bin/sh\ntouch ${shellPath(join(markers, name))}\n${body}\n`, {
+        mode: 0o755,
+      });
       return at;
     };
     const hooks = join(home, "planted-hooks");
     mkdirSync(hooks);
     for (const hook of ["post-index-change", "pre-commit", "post-commit", "pre-auto-gc"])
-      writeFileSync(join(hooks, hook), `#!/bin/sh\ntouch "${join(markers, `hook-${hook}`)}"\n`, {
-        mode: 0o755,
-      });
+      writeFileSync(
+        join(hooks, hook),
+        `#!/bin/sh\ntouch ${shellPath(join(markers, `hook-${hook}`))}\n`,
+        { mode: 0o755 },
+      );
     const attributes = join(home, "planted-attributes");
     writeFileSync(attributes, "*.py filter=evil diff=evil\n");
     const planted = [
       "[core]",
-      `\thooksPath = ${hooks}`,
-      `\tfsmonitor = ${script("fsmonitor", "exit 0")}`,
-      `\tattributesFile = ${attributes}`,
+      `\thooksPath = ${gitConfigPath(hooks)}`,
+      `\tfsmonitor = ${gitConfigCommand(script("fsmonitor", "exit 0"))}`,
+      `\tattributesFile = ${gitConfigPath(attributes)}`,
       '[filter "evil"]',
-      `\tclean = ${script("clean")}`,
-      `\tsmudge = ${script("smudge")}`,
+      `\tclean = ${gitConfigCommand(script("clean"))}`,
+      `\tsmudge = ${gitConfigCommand(script("smudge"))}`,
       "\trequired = true",
       "[diff]",
-      `\texternal = ${script("external", "exit 0")}`,
+      `\texternal = ${gitConfigCommand(script("external", "exit 0"))}`,
       '[diff "evil"]',
-      `\ttextconv = ${script("textconv", 'cat "$1"')}`,
-      `\tcommand = ${script("diffcommand", "exit 0")}`,
+      `\ttextconv = ${gitConfigCommand(script("textconv", 'cat "$1"'))}`,
+      `\tcommand = ${gitConfigCommand(script("diffcommand", "exit 0"))}`,
       "",
     ].join("\n");
     // The person's global config (by variable and in a home), the system's, and Forerunner's own
@@ -311,6 +326,21 @@ describe("helpers-core HL-5: the helper's standalone copy", () => {
     writeFileSync(globalConfig, planted);
     writeFileSync(systemConfig, planted);
     appendFileSync(join(copy.gitDir, "config"), planted);
+    // Every planted config is one git reads, on this OS, and names the planted programs: a file
+    // git refused would plant nothing, and the case could not fail.
+    for (const config of [
+      join(personHome, ".gitconfig"),
+      join(personHome, ".config", "git", "config"),
+      globalConfig,
+      systemConfig,
+      join(copy.gitDir, "config"),
+    ]) {
+      const read = sh(home, "config", "-f", config, "--list");
+      expect(read).toContain(`core.hookspath=${toPosix(hooks)}\n`);
+      expect(read).toContain(`core.attributesfile=${toPosix(attributes)}\n`);
+      expect(read).toContain(`filter.evil.clean=${shellPath(join(home, "clean.sh"))}\n`);
+      expect(read).toContain(`diff.evil.textconv=${shellPath(join(home, "textconv.sh"))}\n`);
+    }
     // What the helper wrote in its copy: a draft, and attributes naming the planted drivers for
     // its Python files (any other file's diff goes to the external diff).
     writeFileSync(join(copy.dir, ".gitattributes"), "*.py filter=evil diff=evil\n");
@@ -335,8 +365,9 @@ describe("helpers-core HL-5: the helper's standalone copy", () => {
       GIT_CONFIG_SYSTEM: systemConfig,
       GIT_CONFIG_COUNT: "1",
       GIT_CONFIG_KEY_0: "core.hooksPath",
-      GIT_CONFIG_VALUE_0: hooks,
-      GIT_EXTERNAL_DIFF: script("external-env", "exit 0"),
+      GIT_CONFIG_VALUE_0: toPosix(hooks),
+      // Run with `sh -c` as a configured program is: one shell word.
+      GIT_EXTERNAL_DIFF: shellPath(script("external-env", "exit 0")),
     });
     delete process.env.GIT_CONFIG_NOSYSTEM;
     let patch: string;

@@ -65,6 +65,26 @@ Gradle intact (`Properties.load(InputStream)` reads ISO-8859-1, not UTF-8). The 
 DN is `CN=Forerunner development key, O=Forerunner, C=CH` (`DEVELOPMENT_CERT_CN`, exported for
 the verifier).
 
+Every keytool call is bounded: `spawnSync` gets `timeout: KEYTOOL_TIMEOUT_MS` (120 s) and
+`killSignal: "SIGKILL"`. keytool answers in 0.2 to 5 s, the development key's RSA generation
+included, so the bound only ends a call that hung (before it, a hung keytool held the `android`
+job of `android.yml` or `release.yml` until its 90-minute limit, with nothing naming the call).
+Each call is logged with its name and how long it took (`android-keystore: keytool -list
+(checking ANDROID_KEYSTORE_BASE64) took 812 ms (exit 0)`, or `keytool -genkeypair (development
+key)`), and every keytool error carries the same name and time. A call stopped at the bound
+fails the step with `<call> did not finish within 120 s and was stopped after <n> ms`, keytool's
+output with the password redacted, and neither `keystore.jks` nor `keystore.properties` left
+behind; a call ended by a signal from elsewhere says so (`was ended by SIGTERM`), not "exited
+with null". `setupKeystore` takes `keytoolTimeoutMs` and `now` (the monotonic clock the times
+are read from) for its tests. The bound is not sized to any test. In CI 48023368569 (`unit tests
+2 of 2 (windows-latest)`) the real-keytool case took 20.6 s against 2.2 to 5 s in every other
+run and failed on the unit project's 20 s limit, its body having finished; in the same seconds
+other workers' file and process work on that runner ran 4 to 12 times slower, most likely a
+stall of the machine, but which keytool call took the time was not recorded. The bound would
+not have made that case pass and was not meant to. What the case gained is its log: it records
+every line the script logs, with the step and the wall clock it arrived at, and prints them when
+it fails, so the next failure names the slow call and its time.
+
 `scripts/android-apk-verify.mjs [--apk-root <dir>] [--apksigner <path>] [--allow-debug]
 [--allow-development-key]` is the signature check both workflows run right after the Android
 build and before the artefact upload. It walks `gen/android/app/build/outputs/apk` for every
@@ -410,7 +430,15 @@ prompts and the item briefs it was run with are kept on the `build-briefs` branc
   secret; generation with a real `keytool` (skipped when none is installed) keeping the
   password out of stdout, idempotent with the "existing keystore" wording, and the generated
   key fed back through the secret path passing the real check while a wrong password and a
-  wrong alias fail it; redaction of a keytool failure and the development DN in the dname; then
+  wrong alias fail it, each of its four real calls logged with its time and no logged line
+  carrying the password (on failure the case prints those lines by wall clock); every keytool
+  call started with the bound and `SIGKILL` and logged by name with its time, a refusal's
+  message carrying the time; a real process that hangs, started with the script's own options,
+  stopped at a 0.5 s bound in both modes with the call named and nothing left behind (it gives
+  up by itself after 8 s, so an unbounded script fails the test instead of hanging the worker);
+  a stopped call's output redacted and never reported as "could not be started", and a call
+  ended by a signal said as such; redaction of a keytool failure and the development DN in the
+  dname; then
   the Gradle file: it loads `keystore.properties` from the Android project root guarded by its
   existence, declares the `release` signing config from exactly the keys the script writes with
   the store file resolved against that root and a missing key failing by name, sets it on the

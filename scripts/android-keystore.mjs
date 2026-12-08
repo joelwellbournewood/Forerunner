@@ -19,6 +19,10 @@
 // file is written the way java.util.Properties.store does (ISO-8859-1 with \uXXXX escapes), because
 // Gradle loads it with Properties.load(InputStream), which does not read UTF-8.
 //
+// Every keytool call is bounded (KEYTOOL_TIMEOUT_MS, then SIGKILL) and logged by name with how long
+// it took; a call that runs past the bound fails the step naming that call, with nothing left behind.
+// keytool normally answers in 0.2 to 5 s.
+//
 // Usage: node scripts/android-keystore.mjs [--android-dir <dir>] [--require-secret]
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -31,7 +35,16 @@ export const KEYSTORE_FILE = "keystore.jks";
 export const PROPERTIES_FILE = "keystore.properties";
 /** The CN of the generated development key; scripts/android-apk-verify.mjs refuses it on a release. */
 export const DEVELOPMENT_CERT_CN = "CN=Forerunner development key";
+/**
+ * The longest one keytool call may run before it is stopped. keytool answers in 0.2 to 5 s (the
+ * development key's RSA generation included); the bound only ends a call that hung, so a stalled
+ * android.yml or release.yml step fails naming the call instead of running to the job's 90-minute
+ * limit. It is not sized to any test.
+ */
+export const KEYTOOL_TIMEOUT_MS = 120_000;
 const PASSWORD_ENV = "FORERUNNER_KEYSTORE_PASSWORD_TMP";
+const GENERATE_CALL = "keytool -genkeypair (development key)";
+const CHECK_CALL = "keytool -list (checking ANDROID_KEYSTORE_BASE64)";
 
 /** gen/android inside the mobile app, relative to the repository root. */
 export function defaultAndroidDir(repoRoot) {
@@ -104,30 +117,81 @@ function redact(text, secret) {
   return secret ? text.split(secret).join("[REDACTED]") : text;
 }
 
-/** keytool with an argv array and the password in the child's environment, never on its command line. */
-function runKeytool(spawn, keytool, args, env, password) {
-  return spawn(keytool, args, {
-    env: { ...env, [PASSWORD_ENV]: password },
+function seconds(ms) {
+  return `${ms / 1000} s`;
+}
+
+/**
+ * One keytool call: an argv array, no shell, the password in the child's environment (never on its
+ * command line), stopped with SIGKILL once `run.timeoutMs` has passed. Logs one line naming the call
+ * and how long it took. A call that did not end on its own (stopped at the bound, or killed by a
+ * signal) throws here, naming the call, its time and its output with the password redacted, after
+ * `cleanup()`; the caller handles a start failure and a non-zero exit. Returns the spawn result
+ * with `ms`, the call's duration.
+ */
+function runKeytool(run, name, args, password, cleanup) {
+  const started = run.now();
+  const result = run.spawn(run.keytool, args, {
+    env: { ...run.env, [PASSWORD_ENV]: password },
     encoding: "utf8",
     windowsHide: true,
     shell: false,
+    timeout: run.timeoutMs,
+    killSignal: "SIGKILL",
   });
+  const ms = Math.max(0, Math.round(run.now() - started));
+  const timedOut = result.error?.code === "ETIMEDOUT";
+  const outcome = timedOut
+    ? `stopped: no answer within ${seconds(run.timeoutMs)}`
+    : result.error
+      ? "could not be started"
+      : result.status === null
+        ? `ended by ${result.signal ?? "a signal"}`
+        : `exit ${result.status}`;
+  run.log(`android-keystore: ${name} took ${ms} ms (${outcome})`);
+  if (timedOut || (!result.error && result.status === null)) {
+    cleanup();
+    const output = redact(`${result.stdout ?? ""}\n${result.stderr ?? ""}`, password).trim();
+    const detail = output ? `; its output: ${output.slice(-800)}` : "";
+    if (timedOut) {
+      throw new Error(
+        `${name} did not finish within ${seconds(run.timeoutMs)} and was stopped after ${ms} ms (${run.keytool}; keytool normally answers in a few seconds, so it hung or the machine stalled). Run the step again; if it stops here again, check the JDK${detail}`,
+      );
+    }
+    throw new Error(
+      `${name} was ended by ${result.signal ?? "a signal"} after ${ms} ms (${run.keytool})${detail}`,
+    );
+  }
+  return { ...result, ms };
 }
 
 /**
  * Prepare the keystore. Returns { mode, keystorePath, propertiesPath, alias }.
  * mode: "secret" (decoded from the environment), "generated" (new dev key), "existing" (kept).
  * options.requireSecret refuses the two development modes (a release build).
+ * options.keytoolTimeoutMs bounds each keytool call (default KEYTOOL_TIMEOUT_MS); options.now is the
+ * monotonic clock the call durations are read from (default performance.now).
  */
 export function setupKeystore(options = {}) {
   const env = options.env ?? process.env;
   const androidDir =
     options.androidDir ?? defaultAndroidDir(options.repoRoot ?? repoRootFromScript());
   const log = options.log ?? ((line) => console.log(line));
-  const spawn = options.spawn ?? spawnSync;
   const keystorePath = path.join(androidDir, KEYSTORE_FILE);
   const propertiesPath = path.join(androidDir, PROPERTIES_FILE);
   const alias = env.ANDROID_KEYSTORE_ALIAS || DEFAULT_ALIAS;
+  const run = {
+    spawn: options.spawn ?? spawnSync,
+    keytool: resolveKeytool(env),
+    env,
+    log,
+    now: options.now ?? (() => performance.now()),
+    timeoutMs: options.keytoolTimeoutMs ?? KEYTOOL_TIMEOUT_MS,
+  };
+  const removeBoth = () => {
+    rmSync(keystorePath, { force: true });
+    rmSync(propertiesPath, { force: true });
+  };
 
   if (!env.ANDROID_KEYSTORE_BASE64 && options.requireSecret) {
     throw new Error(
@@ -151,23 +215,22 @@ export function setupKeystore(options = {}) {
     // Gradle would find a wrong password, alias or file only at the end of the build, after the
     // Rust compile; keytool answers in a second and prints the alias and a fingerprint, no secret.
     const check = runKeytool(
-      spawn,
-      resolveKeytool(env),
+      run,
+      CHECK_CALL,
       ["-list", "-keystore", keystorePath, "-alias", alias, "-storepass:env", PASSWORD_ENV],
-      env,
       password,
+      removeBoth,
     );
     if (check.error || check.status !== 0) {
-      rmSync(keystorePath, { force: true });
-      rmSync(propertiesPath, { force: true });
+      removeBoth();
       if (check.error) {
         throw new Error(
-          `keytool could not be started (${check.error.message}); it is needed to check the keystore from ANDROID_KEYSTORE_BASE64. Install a JDK (Temurin 17) or set JAVA_HOME.`,
+          `keytool could not be started for ${CHECK_CALL} (${check.error.message}; after ${check.ms} ms); it is needed to check the keystore from ANDROID_KEYSTORE_BASE64. Install a JDK (Temurin 17) or set JAVA_HOME.`,
         );
       }
       const detail = redact(`${check.stdout ?? ""}\n${check.stderr ?? ""}`, password).trim();
       throw new Error(
-        `the keystore from ANDROID_KEYSTORE_BASE64 does not open with ANDROID_KEYSTORE_PASSWORD and alias ${alias} (keytool -list exited with ${check.status}): ${detail.slice(-800)}`,
+        `the keystore from ANDROID_KEYSTORE_BASE64 does not open with ANDROID_KEYSTORE_PASSWORD and alias ${alias} (keytool -list exited with ${check.status} after ${check.ms} ms): ${detail.slice(-800)}`,
       );
     }
     writePrivate(propertiesPath, propertiesText({ storeFile: keystorePath, password, alias }));
@@ -195,7 +258,6 @@ export function setupKeystore(options = {}) {
   }
 
   const password = randomBytes(24).toString("base64url");
-  const keytool = resolveKeytool(env);
   const args = [
     "-genkeypair",
     "-keystore",
@@ -217,15 +279,18 @@ export function setupKeystore(options = {}) {
     "-dname",
     `${DEVELOPMENT_CERT_CN}, O=Forerunner, C=CH`,
   ];
-  const result = runKeytool(spawn, keytool, args, env, password);
+  // a call stopped at the bound may have left a partial keystore: removeBoth leaves nothing behind
+  const result = runKeytool(run, GENERATE_CALL, args, password, removeBoth);
   if (result.error) {
     throw new Error(
-      `keytool could not be started (${result.error.message}). Install a JDK (Temurin 17) or set JAVA_HOME.`,
+      `keytool could not be started for ${GENERATE_CALL} (${result.error.message}; after ${result.ms} ms). Install a JDK (Temurin 17) or set JAVA_HOME.`,
     );
   }
   if (result.status !== 0) {
     const detail = redact(`${result.stdout ?? ""}\n${result.stderr ?? ""}`, password).trim();
-    throw new Error(`keytool exited with ${result.status}: ${detail.slice(-800)}`);
+    throw new Error(
+      `keytool exited with ${result.status} (${GENERATE_CALL}, after ${result.ms} ms): ${detail.slice(-800)}`,
+    );
   }
   writePrivate(propertiesPath, propertiesText({ storeFile: keystorePath, password, alias }));
   try {
