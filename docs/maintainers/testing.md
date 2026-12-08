@@ -4355,12 +4355,18 @@ stand-in through `benchOptions`.
 coder whose title says "draft tests for" asks its helper for the test beside the file the title
 names, writes the helper's draft into its own folder (the asker's write, so HL-12's measure
 counts it) and reports "Helper result: used: ..."; the stand-in daemon's scripted session has
-the researcher's helper when helpers are offered. The bench's helper journey
+the researcher's helper when helpers are offered. A coder that holds `run_command` asks its
+helper for it too (to run the draft): on a home without a container engine (every real-daemon
+composition, `NO_ENGINE`, and a bench without Docker) the helper only drafts, and its finished
+line ends "; it could not run checks here: no container sandbox." with the drawer's "Could not
+run checks here: no container sandbox"; `real-daemon-helpers-visible.test.ts` asserts both
+exactly through the UI's client (fixup of helpers-visible). The bench's helper journey
 (`scripts/bench/journeys/helpers.cjs`, on a bench started with `--env
 "FORERUNNER_BENCH_HELPER=Draft tests for"`) walks it: the Start dialog's line, the log's helper
-lines and their money, the drawer's Helpers section, the project's files holding only the
-coder's writes, and Settings' Helpers column. On the base of helpers-visible every helper check
-failed (helpers were off by default); after it, each passes.
+lines and their money, the no-checks words where `GET /sandbox` is not ready (none where it is),
+the drawer's Helpers section, the project's files holding only the coder's writes, and
+Settings' Helpers column. On the base of helpers-visible every helper check failed (helpers were
+off by default); after it, each passes.
 
 **The tool_call check (HL-15).** `evals/src/checks.ts` grades `{ kind: "tool_call", tool,
 expect: "called" | "not_called", input?: { <field>: <regex> } }` from the calls a driver records

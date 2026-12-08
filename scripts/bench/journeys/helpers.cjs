@@ -11,7 +11,11 @@
 //    paid from each task's budget."
 // 2. Starts the session and waits for its end: the session log says the coder asked a helper,
 //    how the helper ended and for what, and that the coder used its draft (N of M lines kept);
-//    the person's lines add up to the session's spent figure.
+//    the person's lines add up to the session's spent figure. The coder asks its helper for
+//    commands (to run the drafted test): on a bench whose sandbox is not ready (no container
+//    engine, GET /sandbox) the helper's line ends "; it could not run checks here: no container
+//    sandbox." and the drawer says "Could not run checks here: no container sandbox"; on a bench
+//    with the sandbox ready, neither (the helper ran in a container).
 // 3. The task's drawer has a Helpers section with the helper's ask and its used line.
 // 4. The project's folder holds the coder's own writes only: the test file, no file the helper
 //    wrote itself.
@@ -95,6 +99,12 @@ const SUM_JS = "export function sum(a, b) {\n  return a + b;\n}\n";
       "the log says how the helper ended and what it spent",
       /The coder's helper finished in .+ for (CHF \d+\.\d\d|less than CHF 0\.01)/.test(log),
     );
+    // Whether this bench's helper could hold commands: only in a container (HL-5).
+    const sandbox = await R.api(NAME, "GET", "/sandbox");
+    result.sandboxState = sandbox?.state ?? null;
+    const noEngine = sandbox?.state !== "ready";
+    const noChecksLine =
+      /The coder's helper finished in .+ for (CHF \d+\.\d\d|less than CHF 0\.01): a draft of \d+ lines?; it could not run checks here: no container sandbox\./;
     check(
       "the log says the coder used the helper's draft, measured in lines",
       /The coder used the helper's draft \(\d+ of \d+ lines? kept\)\./.test(log),
@@ -133,6 +143,18 @@ const SUM_JS = "export function sum(a, b) {\n  return a + b;\n}\n";
         /The coder asked a helper/.test(drawer) &&
         /Used: \d+ of \d+ lines? kept/.test(drawer),
       JSON.stringify(detail.helpers ?? null).slice(0, 400),
+    );
+    const drawerChecks = (detail.helpers ?? [])[0]?.checks ?? null;
+    check(
+      noEngine
+        ? "with no container engine, the log and the drawer say the helper could not run checks here"
+        : "with the sandbox ready, neither the log nor the drawer says the helper could not run checks",
+      noEngine
+        ? noChecksLine.test(log) &&
+            drawerChecks === "Could not run checks here: no container sandbox" &&
+            drawer.includes("Could not run checks here: no container sandbox")
+        : !/could not run checks here/i.test(`${log}\n${drawer}`),
+      JSON.stringify({ sandbox: result.sandboxState, drawerChecks }),
     );
 
     // 4. The project's folder: the coder's own writes only.

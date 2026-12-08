@@ -906,8 +906,17 @@ function helperDraftOf(file: string, title: string): string {
   return `drafts/${slug(title)}.md`;
 }
 
-/** The brief a specialist hands its helper (every field ask_helper asks for). */
-function helperBriefFor(brief: BriefParts, targets: readonly string[]): Record<string, unknown> {
+/**
+ * The brief a specialist hands its helper (every field ask_helper asks for). A specialist that
+ * may run commands asks its helper for them too, to run the drafted test, as a careful model
+ * does (fixup of helpers-visible, HL-5, HL-11): where no container can hold them the helper only
+ * drafts, and its end says it could not run checks here.
+ */
+function helperBriefFor(
+  brief: BriefParts,
+  targets: readonly string[],
+  commands: boolean,
+): Record<string, unknown> {
   const file = targets[0] ?? "README.md";
   const draft = helperDraftOf(file, brief.title);
   return {
@@ -915,7 +924,7 @@ function helperBriefFor(brief: BriefParts, targets: readonly string[]): Record<s
     contextLinks: [file],
     returns: `a patch of ${draft}`,
     acceptance: [`${draft} names each case of ${file}`],
-    tools: ["list_dir", "read_file", "write_file"],
+    tools: ["list_dir", "read_file", "write_file", ...(commands ? ["run_command"] : [])],
   };
 }
 
@@ -1046,7 +1055,12 @@ function specialistAnswer(
   )
     return {
       text: "I'll hand a first draft to a helper.",
-      toolCalls: [{ name: ASK_HELPER, input: helperBriefFor(brief, targets) }],
+      toolCalls: [
+        {
+          name: ASK_HELPER,
+          input: helperBriefFor(brief, targets, offered(req.tools, "run_command")),
+        },
+      ],
     };
 
   // 2. Planted: needs the person's answers before it can work.

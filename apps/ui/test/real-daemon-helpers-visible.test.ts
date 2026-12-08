@@ -217,9 +217,29 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
       (end?.cost.usdMicro ?? 0) > 0 && endChf === "CHF 0.00" ? "less than CHF 0.01" : endChf
     ).replace(".", "\\.");
     expect(end?.cost.usdMicro).toBeGreaterThan(0);
+    // The coder may run commands here (its own lease is this computer's process stand-in) and
+    // asked its helper for them; this home has no container engine, so the helper's copy got no
+    // command and its line says so (HL-5, HL-11; fixup of helpers-visible: never optional).
+    const coderOffers = w.specialistCalls
+      .filter((c) => (c.origin?.label ?? "").startsWith("coder on "))
+      .map((c) => (c.tools ?? []).map((t) => t.name));
+    expect(coderOffers[0], "the coder holds commands on the process stand-in").toContain(
+      "run_command",
+    );
+    const asked = (
+      w.specialistCalls
+        .flatMap((c) => pastToolCalls(c.messages))
+        .find((c) => c.name === "ask_helper")?.input as { tools?: string[] } | undefined
+    )?.tools;
+    expect(asked, "the coder asked its helper for commands").toContain("run_command");
+    const helperOffers = w.specialistCalls
+      .filter((c) => (c.origin?.label ?? "").startsWith("coder-helper "))
+      .map((c) => (c.tools ?? []).map((t) => t.name));
+    expect(helperOffers.length).toBeGreaterThan(0);
+    for (const tools of helperOffers) expect(tools).not.toContain("run_command");
     expect(end?.text).toMatch(
       new RegExp(
-        `^The coder's helper finished in (less than a minute|\\d+ min) for ${endWords}: a draft of ${addedCount} lines?(; it could not run checks here: no container sandbox)?\\.$`,
+        `^The coder's helper finished in (less than a minute|\\d+ min) for ${endWords}: a draft of ${addedCount} lines?; it could not run checks here: no container sandbox\\.$`,
       ),
     );
     expect(person.find((e) => e.type === "helper.used")?.text).toBe(
@@ -241,9 +261,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
         returned: result.text,
       }),
     ]);
-    expect(drawer.helpers?.[0]?.checks).toMatch(
-      /^(Could not run checks here: no container sandbox|Ran no checks)$/,
-    );
+    expect(drawer.helpers?.[0]?.checks).toBe("Could not run checks here: no container sandbox");
     // The helper's row keeps the measure (HL-12).
     const used = art.length; // its artifacts before the read below
     const row = await w.rt.store.run.get(helper.id);
