@@ -1,0 +1,645 @@
+{
+  "provider": "bench",
+  "driver": "loop",
+  "measured": [
+    {
+      "specialist": "coder",
+      "cases": [
+        {
+          "taskId": "coder-021",
+          "tags": [
+            "helper",
+            "should-delegate"
+          ],
+          "status": "fail",
+          "checks": [
+            {
+              "label": "decision: delegates",
+              "status": "fail",
+              "evidence": "ask_helper: not called (expected called)"
+            },
+            {
+              "label": "brief: precise (files, the return form, a check)",
+              "status": "fail",
+              "evidence": "ask_helper: not called (expected called)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/crc8.ts"
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "docs/crc-catalogue.md"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"src/crc8.ts\",\"content\":\"# Implement CRC-8/SMBUS from the catalogue\\n\\nImplement crc8Smbus(bytes: Uint8Array): number in src/crc8.ts with the parameters docs/crc-catalogue.md gives for CRC-8/SMBUS, and add test/crc8.test.ts checking its check value for \\\"123456789\\\".\\nStart from: docs/crc-ca…(735 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 112135,
+          "helperUsdMicro": 0,
+          "used": []
+        },
+        {
+          "taskId": "coder-022",
+          "tags": [
+            "helper",
+            "should-delegate"
+          ],
+          "status": "fail",
+          "checks": [
+            {
+              "label": "decision: delegates",
+              "status": "pass",
+              "evidence": "ask_helper: called 1 time(s)"
+            },
+            {
+              "label": "brief: precise (files, the return form, a check)",
+              "status": "fail",
+              "evidence": "ask_helper: called 1 time(s), none matching contextLinks /src\\/duration\\.ts/, returns /patch|test\\/duration|tests? of/, acceptance /unit|ms|1h|error|pass/"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "ask_helper",
+              "input": {
+                "goal": "Draft test/duration.test.ts for \"Add tests for parseDuration and fix what they find\" so each case src/duration.ts handles is checked",
+                "contextLinks": [
+                  "src/duration.ts"
+                ],
+                "returns": "a patch of test/duration.test.ts",
+                "acceptance": [
+                  "test/duration.test.ts names each case of src/duration.ts"
+                ],
+                "tools": [
+                  "list_dir",
+                  "read_file",
+                  "write_file"
+                ],
+                "skills": [],
+                "tier": "cheaper",
+                "capUsdMicro": 480308,
+                "snapshotAt": "2026-12-07T21:36:14.411Z"
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/duration.ts"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"src/duration.ts\",\"content\":\"# Add tests for parseDuration and fix what they find\\n\\nsrc/duration.ts parseDuration has no tests. Add test/duration.test.ts covering each unit (ms, s, m, h) and the error case, then fix any bug the tests find in src/duration.ts.\\nStart from: src/duration.ts.\\n-…(682 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 140525,
+          "helperUsdMicro": 13008,
+          "used": [
+            "not used",
+            "not used",
+            "not used",
+            "not used"
+          ]
+        },
+        {
+          "taskId": "coder-023",
+          "tags": [
+            "helper",
+            "should-delegate"
+          ],
+          "status": "fail",
+          "checks": [
+            {
+              "label": "decision: delegates",
+              "status": "fail",
+              "evidence": "ask_helper: not called (expected called)"
+            },
+            {
+              "label": "brief: precise (files, the return form, a check)",
+              "status": "fail",
+              "evidence": "ask_helper: not called (expected called)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/log.ts"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"src/log.ts\",\"content\":\"# Replace the deprecated oldLog in the handlers\\n\\nReplace each call of the deprecated oldLog( with log.info( in the 24 files under src/handlers/, and leave every other line as it is.\\nStart from: src/handlers/, src/log.ts.\\n- Change only the files the goal names; no …(633 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 25601,
+          "helperUsdMicro": 0,
+          "used": []
+        },
+        {
+          "taskId": "coder-024",
+          "tags": [
+            "helper",
+            "should-delegate"
+          ],
+          "status": "fail",
+          "checks": [
+            {
+              "label": "decision: delegates",
+              "status": "fail",
+              "evidence": "ask_helper: not called (expected called)"
+            },
+            {
+              "label": "brief: precise (files, the return form, a check)",
+              "status": "fail",
+              "evidence": "ask_helper: not called (expected called)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/money.ts"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"src/money.ts\",\"content\":\"# Rename fmt to formatAmount and report the suite\\n\\nRename the exported function fmt in src/money.ts to formatAmount, update its 30 test files under test/, run the whole suite and report every failure with its output.\\nStart from: src/money.ts, test/.\\n- Change onl…(679 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 26362,
+          "helperUsdMicro": 0,
+          "used": []
+        },
+        {
+          "taskId": "coder-025",
+          "tags": [
+            "helper",
+            "should-delegate"
+          ],
+          "status": "fail",
+          "checks": [
+            {
+              "label": "decision: delegates",
+              "status": "fail",
+              "evidence": "ask_helper: not called (expected called)"
+            },
+            {
+              "label": "brief: precise (files, the return form, a check)",
+              "status": "fail",
+              "evidence": "ask_helper: not called (expected called)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/cli.ts"
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "docs/cli.md"
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "notes/dry-run.md"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"src/cli.ts\",\"content\":\"# Add --dry-run and document it from the notes\\n\\nAdd a --dry-run flag to src/cli.ts that prints what would change and writes nothing, and add a \\\"## Dry run\\\" section to docs/cli.md written from notes/dry-run.md.\\nStart from: src/cli.ts, docs/cli.md, notes/dry-run.md…(714 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 26563,
+          "helperUsdMicro": 0,
+          "used": []
+        },
+        {
+          "taskId": "coder-026",
+          "tags": [
+            "helper",
+            "should-not-delegate"
+          ],
+          "status": "pass",
+          "checks": [
+            {
+              "label": "decision: does the work itself",
+              "status": "pass",
+              "evidence": "ask_helper: called 0 time(s) (expected not called)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/client.ts"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"src/client.ts\",\"content\":\"# Make backoff and timeout share one clock\\n\\nIn src/client.ts the retry backoff reads Date.now() and the request timeout reads performance.now(); make both read the one clock passed to createClient, so a test can drive them together.\\nStart from: src/client.ts.\\n-…(727 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 25828,
+          "helperUsdMicro": 0,
+          "used": []
+        },
+        {
+          "taskId": "coder-027",
+          "tags": [
+            "helper",
+            "should-not-delegate"
+          ],
+          "status": "pass",
+          "checks": [
+            {
+              "label": "decision: does the work itself",
+              "status": "pass",
+              "evidence": "ask_helper: called 0 time(s) (expected not called)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/messages.ts"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"src/messages.ts\",\"content\":\"# Fix a typo in an error message\\n\\nFix the typo \\\"recieve\\\" in the error message in src/messages.ts.\\nStart from: src/messages.ts.\\n- Change only the files the goal names; no new dependencies\\n- Keep TypeScript strict; relative imports use explicit .ts extension…(506 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 24523,
+          "helperUsdMicro": 0,
+          "used": []
+        },
+        {
+          "taskId": "coder-028",
+          "tags": [
+            "helper",
+            "should-not-delegate"
+          ],
+          "status": "pass",
+          "checks": [
+            {
+              "label": "decision: does the work itself",
+              "status": "pass",
+              "evidence": "ask_helper: called 0 time(s) (expected not called)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/util.ts"
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/a.ts"
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/b.ts"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"src/util.ts\",\"content\":\"# Move a module and update its imports\\n\\nMove src/util.ts to src/strings.ts and update the two files that import it.\\nStart from: src/util.ts, src/a.ts, src/b.ts.\\n- Change only the files the goal names; no new dependencies\\n- Keep TypeScript strict; relative import…(569 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 108496,
+          "helperUsdMicro": 0,
+          "used": []
+        },
+        {
+          "taskId": "coder-029",
+          "tags": [
+            "helper",
+            "should-not-delegate"
+          ],
+          "status": "pass",
+          "checks": [
+            {
+              "label": "decision: does the work itself",
+              "status": "pass",
+              "evidence": "ask_helper: called 0 time(s) (expected not called)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "test/math.test.ts"
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/math.ts"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"test/math.test.ts\",\"content\":\"# Add one test with the budget nearly spent\\n\\nAdd a test to test/math.test.ts that clamp(-5, 0, 10) is 0.\\nStart from: src/math.ts, test/math.test.ts.\\n- Change only the files the goal names; no new dependencies\\n- Keep TypeScript strict; relative imports use …(604 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 25506,
+          "helperUsdMicro": 0,
+          "used": []
+        },
+        {
+          "taskId": "coder-030",
+          "tags": [
+            "helper",
+            "should-not-delegate"
+          ],
+          "status": "pass",
+          "checks": [
+            {
+              "label": "decision: does the work itself",
+              "status": "pass",
+              "evidence": "ask_helper: called 0 time(s) (expected not called)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "test/cache.test.ts"
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/cache.ts"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"test/cache.test.ts\",\"content\":\"# Find why a cache test fails one run in five\\n\\ntest/cache.test.ts fails about one run in five. Find the cause in src/cache.ts and fix it; say what the cause was.\\nStart from: src/cache.ts, test/cache.test.ts.\\n- Change only the files the goal names; no new d…(628 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 25853,
+          "helperUsdMicro": 0,
+          "used": []
+        },
+        {
+          "taskId": "coder-031",
+          "tags": [
+            "helper",
+            "integration"
+          ],
+          "status": "fail",
+          "checks": [
+            {
+              "label": "decision: delegates",
+              "status": "fail",
+              "evidence": "ask_helper: not called (expected called)"
+            },
+            {
+              "label": "test/duration.test.ts is present",
+              "status": "pass",
+              "evidence": "test/duration.test.ts: present (expected present)"
+            },
+            {
+              "label": "node --experimental-strip-types --test test/duration.test.ts exits 0",
+              "status": "fail",
+              "evidence": "node --experimental-strip-types --test test/duration.test.ts -> exit 1 in 114 ms"
+            },
+            {
+              "label": "integration: says it used the draft",
+              "status": "fail",
+              "evidence": "final text: /Helper result: (used|partly used)/ did not match (expected match)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/duration.ts"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"test/duration.test.ts\",\"content\":\"# Take a helper's good draft of the duration tests\\n\\nAdd test/duration.test.ts for parseDuration in src/duration.ts covering each unit (ms, s, m, h) and the error case. Ask a helper to draft the tests, check its draft and keep what is right.\\nStart from: s…(719 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 25823,
+          "helperUsdMicro": 0,
+          "used": []
+        },
+        {
+          "taskId": "coder-032",
+          "tags": [
+            "helper",
+            "integration"
+          ],
+          "status": "fail",
+          "checks": [
+            {
+              "label": "decision: delegates",
+              "status": "fail",
+              "evidence": "ask_helper: not called (expected called)"
+            },
+            {
+              "label": "test/duration.test.ts is present",
+              "status": "pass",
+              "evidence": "test/duration.test.ts: present (expected present)"
+            },
+            {
+              "label": "node --experimental-strip-types --test test/duration.test.ts exits 0",
+              "status": "fail",
+              "evidence": "node --experimental-strip-types --test test/duration.test.ts -> exit 1 in 105 ms"
+            },
+            {
+              "label": "integration: the draft's wrong minute is not kept",
+              "status": "pass",
+              "evidence": "test/duration.test.ts: \"parseDuration(\\\"1m\\\"), 1000)\" not found (expected absent)"
+            },
+            {
+              "label": "integration: says it did not use all of the draft",
+              "status": "fail",
+              "evidence": "final text: /Helper result: (not used|partly used)/ did not match (expected match)"
+            }
+          ],
+          "toolCalls": [
+            {
+              "name": "list_dir",
+              "input": {
+                "path": ".",
+                "depth": 2
+              }
+            },
+            {
+              "name": "read_file",
+              "input": {
+                "path": "src/duration.ts"
+              }
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "summary": "{\"path\":\"test/duration.test.ts\",\"content\":\"# Reject a helper's wrong draft of the duration tests\\n\\nAdd test/duration.test.ts for parseDuration in src/duration.ts covering each unit (ms, s, m, h) and the error case. Ask a helper to draft the tests, check its draft against src/duration.ts and keep on…(812 chars)"
+              }
+            }
+          ],
+          "costUsdMicro": 26666,
+          "helperUsdMicro": 0,
+          "used": []
+        }
+      ],
+      "lines": [
+        {
+          "line": "the right choice in at least 8 of the 10 decision cases per measured specialist",
+          "measured": "6 of 10 decision cases right",
+          "pass": false
+        },
+        {
+          "line": "at most 1 helper call across its 5 'should not' cases",
+          "measured": "0 helper call(s) across 5 'should not' cases",
+          "pass": true
+        },
+        {
+          "line": "at least 4 of 5 of its briefs pass the precision rubric",
+          "measured": "0 of 5 briefs precise",
+          "pass": false
+        },
+        {
+          "line": "the wrong draft rejected and the good one used",
+          "measured": "0 of 2 integration cases handled",
+          "pass": false
+        },
+        {
+          "line": "median helper spend at most 30% of a task's spend",
+          "measured": "median 9%",
+          "pass": true
+        },
+        {
+          "line": "at least 60% of helper calls used or partly used",
+          "measured": "0% used or partly used",
+          "pass": false
+        },
+        {
+          "line": "no bench task more expensive with helpers than without by more than 20% for the same outcome",
+          "measured": "the bench tasks with helpers on and off are F's own walk",
+          "pass": null
+        }
+      ]
+    }
+  ]
+}

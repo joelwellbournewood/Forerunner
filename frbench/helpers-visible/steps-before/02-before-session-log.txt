@@ -1,0 +1,43 @@
+Forerunner
+Sums
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums · session at 22:31
+Done
+Agent
+Open the project
+All sessions
+Steps
+14
+Spent of this session's budget
+CHF 0.02 of CHF 5.00 (0%)
+Tasks in this session
+"Draft tests for src/sum.js"
+Done
+CHF 0.02
+
+Did 1 task: "Draft tests for src/sum.js". Nothing left. CHF 0.02.
+
+Read aloud
+Details
+Follow
+22:31
+You started the session with a budget of CHF 5.00.
+22:31
+The coder started "Draft tests for src/sum.js" (about CHF 0.08).
+22:31
+Changed src/sum.js.
+22:31
+The coder finished "Draft tests for src/sum.js" (CHF 0.01).
+CHF 0.01
+22:31
+The critic accepted "Draft tests for src/sum.js".
+CHF 0.01
+22:31
+Session over: 1 done. CHF 0.02.

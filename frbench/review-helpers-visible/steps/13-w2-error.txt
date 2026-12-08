@@ -1,0 +1,71 @@
+Forerunner
+Sums rv1
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums rv1
+Done: all 2 tasks.
+Open your files
+Create a repository
+Start session
+
+A sum module with tests
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Added "Draft tests for src/sum.js once more" to Sums rv1, for the coder. It runs at your next Start.
+Undo
+In Changes
+Task	Status	Who does it	Cost	Critic	Actions
+Draft tests for src/sum.js
+Light review · Medium priority
+	Done	coder	CHF 0.03	Reviewed	
+Redo
+
+Draft tests for src/sum.js once more
+Light review · Medium priority
+	Running
+Agent, just now
+	coder	less than CHF 0.01
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Stop
+Cancel
+Start a session
+×
+
+Did 1 task: "Draft tests for src/sum.js once more". Open the session
+
+Close

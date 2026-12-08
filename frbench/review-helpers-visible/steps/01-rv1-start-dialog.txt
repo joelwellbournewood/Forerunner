@@ -1,0 +1,72 @@
+Forerunner
+Sums rv1
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums rv1
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+A sum module with tests
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Draft tests for src/sum.js
+Light review · Medium priority
+	Ready	coder	
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel
+Start a session
+×
+
+This session runs "Draft tests for src/sum.js" (about CHF 0.08).
+
+The coder may use helpers, paid from each task's budget.
+
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Work you make ready while it runs joins it if its budget has room.
+
+Cancel
+Start

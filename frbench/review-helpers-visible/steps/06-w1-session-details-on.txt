@@ -1,0 +1,105 @@
+Forerunner
+Sums rv1
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums rv1 · session at 23:26
+Done
+Agent
+Open the project
+All sessions
+Steps
+22
+Spent of this session's budget
+CHF 0.03 of CHF 5.00 (1%)
+Tasks in this session
+"Draft tests for src/sum.js"
+Done
+CHF 0.03
+
+Did 1 task: "Draft tests for src/sum.js". Nothing left. CHF 0.03.
+
+Read aloud
+Show:
+Updates (29)
+Details
+Show the raw events
+Follow
+23:26
+You started the session with a budget of CHF 5.00.
+23:26
+Reading the project's skills.
+23:26
+Read the project's skills: none is on.
+23:26
+Memory: 0 lessons, 0 of 1500 tokens.
+23:26
+State brief ready: 0 unread, 1 ready task.
+23:26
+No other agent works on this project right now.
+23:26
+Plan: 1 ready task in priority order.
+23:26
+It promised 1 task, about CHF 0.08.
+23:26
+The coder started "Draft tests for src/sum.js" (about CHF 0.08).
+23:26
+This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.
+23:26
+looked at the folder
+23:26
+The coder asked a helper (Haiku) to draft test/sum.test.js for "Draft tests for src/sum.js" so each case src/sum.js handles is checked; it may spend up to CHF 0.60 of this task's budget.
+23:26
+The coder's helper finished in less than a minute for less than CHF 0.01: a draft of 1 line.
+less than CHF 0.01
+What it returned
+Drafted test/sum.test.js in my copy.
+Files I saw: .forerunner/project.json, .gitignore, AGENTS.md, CLAUDE.md, README.md.
+--- patch (a draft from the helper's copy; apply what you keep) ---
+diff --git a/test/sum.test.js b/test/sum.test.js
+new file mode 100644
+index 0000000..baf5eea
+--- /dev/null
++++ b/test/sum.test.js
+@@ -0,0 +1 @@
++// Drafted by the helper: Draft test/sum.test.js for "Draft tests for src/sum.js" so each case src/sum.js handles is checked
+
+23:26
+read src/sum.js
+23:26
+wrote src/sum.js
+23:26
+wrote test/sum.test.js
+23:26
+ran node --check src/sum.js: ok
+23:26
+The coder used the helper's draft (1 of 1 line kept).
+23:26
+Changed src/sum.js and test/sum.test.js.
+23:26
+The coder finished "Draft tests for src/sum.js" (CHF 0.02).
+CHF 0.02
+23:26
+The critic started a light review (attempt 1).
+23:26
+Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.
+CHF 0.01
+23:26
+The critic accepted "Draft tests for src/sum.js".
+23:26
+Created the project status in docs/status.md.
+23:26
+Memory: recorded 1 lesson (0 merged, 0 rejected).
+23:26
+Session review measured: 1 of 1 planned task done; the planned tasks cost CHF 0.03 against an estimate of CHF 0.08.
+23:26
+Session review: accepted (grade 100, 0 findings).
+23:26
+Session over: 1 done. CHF 0.03.
+23:26
+Notified you: "Sums rv1: did 1 task: "Draft tests for src/sum.js"".

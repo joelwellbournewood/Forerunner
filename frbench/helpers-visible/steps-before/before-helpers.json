@@ -1,0 +1,74 @@
+{
+  "label": "before",
+  "checks": [
+    {
+      "name": "the Start dialog says the coder may use helpers",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "name": "the log says the coder asked a helper",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "the log says how the helper ended and what it spent",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "the log says the coder used the helper's draft, measured in lines",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "the person's lines add up to the session's spent figure",
+      "ok": true,
+      "detail": "{\"personSum\":24973,\"spent\":24973}"
+    },
+    {
+      "name": "the drawer lists the helper with its ask and its used line",
+      "ok": false,
+      "detail": "null"
+    },
+    {
+      "name": "the project's folder holds the coder's test and no file of the helper's own",
+      "ok": false,
+      "detail": ".forerunner/project.json, .gitignore, AGENTS.md, CLAUDE.md, README.md, docs/architecture.md, docs/data.md, docs/decisions/README.md, docs/overview.md, docs/runbook.md, docs/status.md, docs/testing.md, src/sum.js"
+    },
+    {
+      "name": "Settings reads Helpers: On for the coder and Off until measured for the tester",
+      "ok": false,
+      "detail": "{\"coder\":null,\"tester\":null}"
+    }
+  ],
+  "notes": [],
+  "projectId": "01a252a2-0ec3-7056-b182-9bfa12e655a9",
+  "startHelpers": [],
+  "sessionId": "01a252a2-1ec5-7617-b57c-d8cf61317387",
+  "sessionStatus": "completed",
+  "money": {
+    "personSum": 24973,
+    "spent": 24973
+  },
+  "drawerHelpers": null,
+  "files": [
+    ".forerunner/project.json",
+    ".gitignore",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    "docs/architecture.md",
+    "docs/data.md",
+    "docs/decisions/README.md",
+    "docs/overview.md",
+    "docs/runbook.md",
+    "docs/status.md",
+    "docs/testing.md",
+    "src/sum.js"
+  ],
+  "settings": {
+    "coder": null,
+    "tester": null
+  }
+}

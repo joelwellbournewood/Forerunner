@@ -1,0 +1,72 @@
+Forerunner
+Sums rv1
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Performance
+all projects
+Sums rv1
+last 1 day
+last 7 days
+last 30 days
+last 90 days
+
+Every run and chat turn records time to first token and total time; each mode has a response-time target. Figures are the median and the 90th percentile by nearest rank; the bar is the 90th percentile against the target. Effort is the one in force: the lowest that passes the task's checks, shifted by the project's speed-versus-quality setting where it applies.
+
+last 7 days, from 30 Nov 2026, 23:30 to 7 Dec 2026, 23:30
+Mode	Target	Effort	Samples	First token p50 / p90	Total p50 / p90	Within target	p90 vs target	Last
+Voice chat	first audio under 1.2 s	low	0	— / —	— / —	—	
+no sample
+	—
+Text chat	first token under 1.0 s	low	0	— / —	— / —	—	
+no sample
+	—
+Chat, thorough answers	under 30.0 s	medium	0	— / —	— / —	—	
+no sample
+	—
+Routing, triage, summaries	under 3.0 s	low	0	— / —	— / —	—	
+no sample
+	—
+Session planning	under 1 min 0 s	high	0	— / —	— / —	—	
+no sample
+	—
+Coding specialist	set by task budget and timeout	medium; high from risk tier 2	2	252 ms / 254 ms	1.3 s / 2.4 s	—	
+by task
+	7 Dec 2026, 23:28
+Research specialist	set by task budget and timeout	high	0	— / —	— / —	—	
+by task
+	—
+Critic, light review	under 30.0 s	medium	2	1 ms / 2 ms	12 ms / 17 ms	100%	
+met
+	7 Dec 2026, 23:28
+Critic, full review	set by task budget and timeout	high; max from risk tier 3	0	— / —	— / —	—	
+by task
+	—
+4 recent measurements
+Estimate accuracy
+
+Estimate before every run, actual after; the error is tracked per specialist and task kind.
+
+Samples
+2
+Mean abs. error
+60.1%
+Bias
+-64.2%
+Within 25%
+0%
+Specialist	Kind	Samples	Cost ratio	Time ratio	Mean abs. error	Confidence
+coder	tier1	2	0.53×	0.22×	60.1%	56%
+Audit log
+
+Every tool call with who, what, when, cost and result, as the daemon recorded it: inputs and results are summarised and redacted when written, so the file holds no raw parameters. The export covers you and your agents.
+
+Export format
+JSON lines
+CSV
+Export audit log

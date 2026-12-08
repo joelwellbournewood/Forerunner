@@ -1,0 +1,12 @@
+Helpers eval: the bench's stand-in model (the wiring, not a model's judgement)
+
+coder:
+  FAIL  the right choice in at least 8 of the 10 decision cases per measured specialist: 6 of 10 decision cases right
+  pass  at most 1 helper call across its 5 'should not' cases: 0 helper call(s) across 5 'should not' cases
+  FAIL  at least 4 of 5 of its briefs pass the precision rubric: 0 of 5 briefs precise
+  FAIL  the wrong draft rejected and the good one used: 0 of 2 integration cases handled
+  pass  median helper spend at most 30% of a task's spend: median 9%
+  FAIL  at least 60% of helper calls used or partly used: 0% used or partly used
+  not measured  no bench task more expensive with helpers than without by more than 20% for the same outcome: the bench tasks with helpers on and off are F's own walk
+
+Rule: a measured specialist below a line ships off.

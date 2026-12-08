@@ -1,0 +1,323 @@
+{
+ "area": "helpers-visible",
+ "branch": "fix/helpers-visible",
+ "head_sha": "87dd403cb81173a893e5c3cb22efd97b8111954f",
+ "commits": [
+  {
+   "sha": "c87ff17f348c4d5fb81cc1fa6026c177268c6721",
+   "subject": "helpers-visible: a helper's start, end, use and refusal are lines of the log, the drawer has a Helpers section (HL-11, HL-12, HL-17)"
+  },
+  {
+   "sha": "071b110213f0fb57cabeede64419d971d46e2b74",
+   "subject": "helpers-visible: a per-specialist helpers switch in Settings, and each specialist told when a helper pays off (HL-13, HL-14)"
+  },
+  {
+   "sha": "b763d11a3fa80e9bea65bbc2197922b2b2cb8806",
+   "subject": "helpers-visible: delegation eval cases, the tool_call check and an executor eval driver for step F (HL-15, HL-21)"
+  },
+  {
+   "sha": "6b29cb9bed6eb33413f13fa21f99df5274e2e3f5",
+   "subject": "helpers-visible: the critic is told which work and which pages came from a helper (HL-16)"
+  },
+  {
+   "sha": "8ac004ebd4a06250f13921d678245d3202126aa4",
+   "subject": "helpers-visible: helpers on by default for the measured specialists; the cloud runner says off (HL-22)"
+  },
+  {
+   "sha": "7188a2e97a2cb8ec6ab04674fec82232b10302a6",
+   "subject": "helpers-visible: a helper's copy follows no link on the way, its patch carries no link, and no git filter runs on it (check2, review of helpers-core)"
+  },
+  {
+   "sha": "653028c9193707101fc1a11d7785cd05103ce075",
+   "subject": "helpers-visible: the docs, the ADR's amendment and the bench's helper journey (HL-18, HL-17)"
+  },
+  {
+   "sha": "8851cf3146f4a93f757f179294603b3750fc075f",
+   "subject": "helpers-visible: the used measure takes its path helpers from the platform (HL-12)"
+  },
+  {
+   "sha": "410f7dd141708624bf60bbba9c44cc33d7a0469a",
+   "subject": "helpers-visible: the eval script's cost estimate per case, and testing.md's --plan-usd (HL-18, HL-21)"
+  },
+  {
+   "sha": "37dfa7d6541f4810def80f8fbec00c0c41c5c881",
+   "subject": "helpers-visible: the phase 3 gate calibrates on the reviewable cases, as the calibration job does (HL-15)"
+  },
+  {
+   "sha": "87dd403cb81173a893e5c3cb22efd97b8111954f",
+   "subject": "helpers-visible: the UI suite's cases that a default-on helper offer changed (HL-22, HL-13)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "HL-11: before this change a helper ran without being seen. Session Details said \"Helper finished.\" however the helper ended. A refused ask read \"used ask helper (failed)\". The helper's CHF was folded into its asker's line. The parent's helper_used copied the helper's cost, so a late report left it stale. The costs page said \"coder-helper\" and counted a helper run as accepted work.",
+   "u_ids": [
+    "HL-11"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-helpers-visible.test.ts (6 cases), packages/runtime/test/helpers-visible.test.ts (10 cases), apps/ui/test/helpers-visible.test.tsx (4 cases): all fail on base 960dba1e",
+   "how": "- HelperRuns hands the runner four steps, and the runner logs helper.started, helper.finished, helper.used and helper.refused as lines.\n- helper.finished carries the helper's own spend on its own line; the asker's task.finished carries only the asker's run.\n- helper.used is logged once the asker's run has ended.\n- helper.refused is a person line only for helpers_off and helper_no_room; the model's four codes stay in Details.\n- All lines are worded by helpers/lines.ts through one leaf (helpers/event-line.ts), shared by the daemon, state-api and the stand-in daemon.\n- GET /tasks/:id has helpers[] (helpers/entry.ts, shared with the fake daemon). The drawer has a Helpers section below Skills, and the session page's end line has \"What it returned\".\n- The costs page says \"the coder's helpers\" and never counts them as accepted work.",
+   "check_in_the_app": "1. Start a session on a project with src/sum.js and a coder task \"Draft tests for src/sum.js\". On the bench: --provider bench --env FORERUNNER_BENCH_HELPER=\"Draft tests for\".\n2. The session log reads \"The coder asked a helper (Haiku) to draft ...; it may spend up to CHF 0.60 of this task's budget.\"\n3. Then \"The coder's helper finished in ... for less than CHF 0.01: a draft of 1 line.\"\n4. Then \"The coder used the helper's draft (1 of 1 line kept).\"\n5. The person lines add up to the session's spent figure.\n6. Open the task drawer: a Helpers section below Skills lists the ask, the end, the cost, \"Ran no checks\", \"Used: 1 of 1 line kept\" and \"What it returned\"."
+  },
+  {
+   "problem": "HL-12: nothing measured whether the asker kept the helper's draft. Only the model's own word was available.",
+   "u_ids": [
+    "HL-12"
+   ],
+   "failing_test_before": "packages/runtime/test/helpers-run.test.ts: the three HL-12 cases fail on base",
+   "how": "- helpers/used.ts takes the draft's added lines (whitespace-normalised) from the real diff.\n- It counts those found in the asker's folder after its run, minus the file as it was when the helper ended. What a model says is never counted.\n- The asker's \"Helper result: used | partly used | not used: <reason>\" line is kept beside the count, or \"not said\" when it is missing.\n- Both are stored on the helper's row (helper_used) and said in the helper.used line and the drawer.\n- The Start dialog's share \"(so far about N% of its work)\" comes from these measures (helperMeasuresOf).",
+   "check_in_the_app": "After the session in the HL-11 steps, the drawer reads \"Used: 1 of 1 line kept\". The next Start dialog reads \"The coder may use helpers, paid from each task's budget (so far about 13% of its work).\" (bench walk after2, steps-after/05 and 07)."
+  },
+  {
+   "problem": "HL-13: no screen could switch helpers off for one specialist.",
+   "u_ids": [
+    "HL-13"
+   ],
+   "failing_test_before": "apps/ui/test/settings-helpers.test.tsx (the Settings walk), packages/commands/test/model-settings.test.ts (the helpers field), apps/ui/test/real-daemon-helpers-visible.test.ts (off through the UI's client, kept across a restart, next run without ask_helper), packages/runtime/test/helpers-switch.test.ts (the mid-run refusal with one log line while the running helper finishes)",
+   "how": "- model.settings.set takes field \"helpers\" for one specialist: true, false, or null for the default.\n- Each change writes one change-log row with Undo, stored at model_config.helpers.<name>.enabled.\n- A specialist that was not measured has no switch, and a change for it is refused in words.\n- GET /settings/models returns each specialist's words, on, switchable and source. Settings -> Models has a Helpers column. The fake daemon applies the daemon's own rule.\n- The session grant includes ask_helper only where it is offered. A run without the offer reads \"Helpers are off for you.\"\n- settings-helpers.test.tsx runs in desktop.yml's \"UI unit tests (ubuntu-22.04, windows-latest)\" and in ci.yml's app tests.",
+   "check_in_the_app": "1. Open Settings -> Models. The Helpers column reads \"Helpers: On\" for the coder and the researcher, and \"Helpers: Off until measured\" for the tester and the other specialists.\n2. Click the coder's \"Helpers: On\", choose Off and click Save. It now reads \"Helpers: Off\", and Changes has one row with Undo.\n3. Start the next coder session: the Start dialog has no helper line for the coder, and no helper runs.\n4. If the switch goes off while a helper runs, that helper finishes. The coder's next ask is logged as \"The coder asked for a helper, but its helpers are switched off now; it goes on without one.\""
+  },
+  {
+   "problem": "HL-14: no specialist file said when a helper pays off, and ask_helper's description did not say when a helper cannot run checks. This was the gate for HL-22.",
+   "u_ids": [
+    "HL-14"
+   ],
+   "failing_test_before": "packages/runtime/test/helpers-switch.test.ts: the description case, the sections and versions case, and the off section on both drivers",
+   "how": "- Each of the ten specialist files has a \"## Helpers\" section: when a helper pays off, when it does not, how to write the brief, how to integrate the result, and the \"Helper result: used | partly used: ... | not used: ...\" line.\n- The versions are bumped, so prompt_version changes.\n- The reviewer's section says its helper writes no file.\n- ask_helper's description says when the helper cannot run checks.\n- The tests assert the exact text.",
+   "check_in_the_app": "Not on screen. The specialist's prompt carries the section. A run with helpers off reads \"Helpers are off for you.\" (see the helpers-switch.test.ts exact-text cases)."
+  },
+  {
+   "problem": "HL-15 and HL-21: nothing could measure whether a specialist delegates well. The eval checks graded only files and final text, and no driver ran a case through the real executor with helpers offered.",
+   "u_ids": [
+    "HL-15",
+    "HL-21"
+   ],
+   "failing_test_before": "evals/test/checks.test.ts (tool_call), evals/test/eval-sets.test.ts (the cases did not load: unknown check kind), eval-runner-guards \"lists no 'helper' case\", calibration-job \"leaves the eval sets' 'helper' cases out\", packages/runtime/test/helpers-eval-driver.test.ts and scripts/helpers-eval.test.ts (no driver): all fail on base (/tmp/frbench/helpers-visible/base-hl15-21.txt)",
+   "how": "- A tool_call check is graded from the calls the driver records.\n- The coder and the researcher each get 12 'helper' cases (021-032): 5 should delegate, 5 should not, and 2 integration cases with a scripted good or wrong draft. Each has a USD 2.00 budget.\n- The model watch and critic calibration skip HELPER_EVAL_TAG.\n- executorEvalDriver composes the runtime per case, as fr daemon does with helpers offered.\n- scripts/helpers-eval.mjs (pnpm helpers:eval) writes a JSON and a text report that states HELPERS_EVAL_PASS_LINES verbatim.\n- On the stand-in it proves the wiring only: 6 of 10 decisions. The real model's judgement is step F's.",
+   "check_in_the_app": "Not in the app. Run pnpm helpers:eval --specialist coder --provider bench --out <dir> and read <dir>/helpers-eval.txt: each pass line is followed by what was measured and pass or FAIL."
+  },
+  {
+   "problem": "HL-16: the critic reviewed work without knowing that a helper drafted part of it. Pages the helper read never reached the review, because the helper's web_fetch was not logged.",
+   "u_ids": [
+    "HL-16"
+   ],
+   "failing_test_before": "packages/runtime/test/helpers-review.test.ts: \"the review's request names the helper's ask ...\" and \"the review's evidence holds the page ... (loop)\" and \"(sdk)\"; helpers-core.test.ts brief text; apps/ui tasks.test.tsx \"a page the run's helper read says so\". Each fails with the fix removed (/tmp/frbench/helpers-visible/unfix-hl16.txt)",
+   "how": "- The helper's tools are wrapped with withWebSourceLog on both drivers, and its pages are marked \"via helper\".\n- The review request gains a \"Helpers on this task\" block (ReviewContext.helpers). It gives the ask, the cost, how the helper ended, whether its work was used, the copy rule, and the matching hunks of the specialist's own diff. The draft and the answer are never included.\n- The helper brief states the evidence rule.\n- The drawer marks a page with \"(read by its helper)\".",
+   "check_in_the_app": "For a researcher task whose helper read a page, the task drawer's pages list shows that page followed by \"(read by its helper)\"."
+  },
+  {
+   "problem": "HL-17: the bench's role player never used a helper's draft, and no journey walked the helper screens.",
+   "u_ids": [
+    "HL-17"
+   ],
+   "failing_test_before": "scripts/bench/journeys/helpers.cjs on base 960dba1e: 7 of 8 checks failed. Only \"the person's lines add up\" passed, because no helper ran (/tmp/frbench/helpers-visible/steps-before/before-helpers.json)",
+   "how": "- The role player's coder takes its helper's draft for a \"draft tests for\" task and reports \"Helper result: used: ...\".\n- The journey (scripts/bench/journeys/helpers.cjs) checks the Start dialog, the log lines, the person-line sum, the drawer, the project's folder and the Settings words.\n- All 8 checks pass after this area's changes (steps-after/after2-helpers.json).",
+   "check_in_the_app": "1. Start the bench with --provider bench --env \"FORERUNNER_BENCH_HELPER=Draft tests for\".\n2. Run node scripts/bench/journeys/helpers.cjs <label>.\n3. It walks the Start dialog, the session log, the task drawer and Settings -> Models."
+  },
+  {
+   "problem": "HL-22: helpers stayed off by default (FORERUNNER_HELPERS=1 was needed to try them). The cloud runner relied on that default being off.",
+   "u_ids": [
+    "HL-22"
+   ],
+   "failing_test_before": "packages/runtime/test/helpers-composed.test.ts \"a daemon composed with no choice offers helpers (the default, HL-22) ...\"; packages/runtime/test/helpers-switch.test.ts \"composed with no helpers choice ...\"; services/cloud-runner/test/runner.test.ts HL-19 case with the runner's explicit false removed (/tmp/frbench/helpers-visible/unfix-hl22.txt)",
+   "how": "- compose.ts offers helpers unless FORERUNNER_HELPERS=0 when the daemon starts.\n- Only measured specialists (coder, researcher) whose switch is on get ask_helper.\n- The cloud runner passes helpers: { offered: false } explicitly.",
+   "check_in_the_app": "1. Start fr daemon with no FORERUNNER_HELPERS. The Start dialog for a coder task reads \"The coder may use helpers, paid from each task's budget.\"\n2. Restart with FORERUNNER_HELPERS=0: the line is gone and no helper runs."
+  },
+  {
+   "problem": "check2 (never cut) and the helpers-core review found three gaps:\n- A tracked file under a folder that had been replaced by a link to outside the project was copied into the helper's copy.\n- helperPatch's git add -A recorded links the helper made (mode 120000), so the patch handed to the coder carried links to this computer's paths.\n- A git filter, diff driver or hook named in a config could run on the patch.",
+   "u_ids": [
+    "HL-5",
+    "check2"
+   ],
+   "failing_test_before": "packages/runtime/test/helpers-copy.test.ts: \"never follows a folder that is a link\", \"a link the helper made in its copy is never in its patch\", \"nothing a config names runs at the patch\". packages/runtime/test/helpers-container.integration.test.ts: \"a link the helper's command makes in its copy ...\" (on a private dockerd). Each fails with its part removed (/tmp/frbench/helpers-visible/unfix-check2.txt, unfix-check2-container.txt)",
+   "how": "- plainFoldersOnTheWay runs lstat on every ancestor folder, once per copy.\n- resetLinks resets every 120000 and 160000 entry to the snapshot's before the diff.\n- HELPER_GIT_ATTRIBUTES is written to the git data's info/attributes at the snapshot and before each patch. It unsets filter, diff, ident, encoding, text and eol for every path.",
+   "check_in_the_app": "Not visible as such. After a coder session with a helper, the project's folder holds only the coder's own files, and its git config and hooks are unchanged (journey check 7)."
+  },
+  {
+   "problem": "Review of helpers-core: helper_result was scrubbed only with the platform's credential patterns, so a secret value the parent had been handed could reach the coder through the helper's answer.",
+   "u_ids": [
+    "HL-7"
+   ],
+   "failing_test_before": "packages/runtime/test/helpers-run.test.ts \"a secret value the parent was handed ...\": fails with the scrub removed (the value reached the coder's tool result)",
+   "how": "helper_result now passes through the secrets port's known values first (EnforcementHooks.redactKnown), wired by the executor on both drivers, the same way tool output is.",
+   "check_in_the_app": "Not visible. A helper's answer that contains a stored secret value shows it redacted in the session's Details."
+  },
+  {
+   "problem": "CI: a Docker Hub 429 made the helper container case skip silently.",
+   "u_ids": [
+    "HL-5"
+   ],
+   "failing_test_before": "helpers-container.integration.test.ts \"could run\" with FORERUNNER_HELPER_CONTAINER_REQUIRED=1 and no engine: fails with \"the helper container case could not run: no container engine ...\" (/tmp/frbench/helpers-visible/required-no-docker.txt). Without the variable it skips, as before.",
+   "how": "- ci.yml's Linux job pulls the image with 3 retries, falling back to mirror.gcr.io and tagging it.\n- The Integration step sets FORERUNNER_HELPER_CONTAINER_REQUIRED=1.\n- The case itself also falls back to the mirror.",
+   "check_in_the_app": "Not in the app. In CI's check-linux job, the Integration step runs the two helper container cases or fails."
+  },
+  {
+   "problem": "HL-18: the docs said helpers were off until FORERUNNER_HELPERS=1, and that the switch and the log lines would come later.",
+   "u_ids": [
+    "HL-18"
+   ],
+   "failing_test_before": "n/a (documentation): docs:check ok (125 files), link-check ok (218 files)",
+   "how": "- ADR 0125 gets a dated amendment (2026-12-07) and its index row is updated.\n- runtime.md, testing.md, adding-a-specialist.md, critic.md, apps.md, cloud-runner.md and state-service.md each get their part.\n- user-guide.md gets \"Helpers you can see and switch off (2026-12-07)\".\n- scripts/bench/README.md documents the journey.\n- The eval script's estimate is now about USD 0.15 a case.",
+   "check_in_the_app": "Read the user guide section \"Helpers you can see and switch off\". It matches the walk in HL-11 and HL-13."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "HL-12: the Performance page row for the helper share.",
+   "why": "Allowed cut; not built.\n- The eight unmeasured specialists ship with helpers off and read \"Helpers: Off until measured\" in Settings. They get no ask_helper and no helper mention apart from the one off line (helpers-switch.test.ts unmeasured tester and writer cases; settings-helpers.test.tsx).\n- The measured share is shown in the Start dialog and the drawer only."
+  },
+  {
+   "problem": "HL-13: the chat sentence (chat 'turn helpers off for the tester' makes the same change).",
+   "why": "Allowed cut.\n- model.settings.set's definition documents the helpers field, so a real chat model can call it.\n- The bench's stand-in chat has no mapping for this sentence, so no test proves it.\n- On a measured specialist it would work; for the tester it is refused in words, because the tester has no switch."
+  },
+  {
+   "problem": "HL-17: the bench step beyond one walk.",
+   "why": "Allowed cut. The journey was walked once before (7 of 8 checks fail) and once after (8 of 8 pass, label after2). Helpers on and off were not compared over several walks; that comparison is F's live check (d)."
+  },
+  {
+   "problem": "HL-15 and HL-21: the real model's delegation judgement.",
+   "why": "F's job. On the stand-in, helpers:eval proves only the wiring: 6 of 10 decisions and 0 of 5 briefs precise, because the stand-in's choices are scripted. No real-model claim is made."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check (at 8851cf31)",
+   "result": "exit 0:\n- lint ok (2207 files)\n- lint:paths ok (1875)\n- typecheck ok\n- unit: 663 files, 7331 passed, 7 skipped\n- docs:check ok (120)\n- links ok (218)\n- secrets clean (2614)"
+  },
+  {
+   "command": "pnpm lint, lint:paths, docs:check, docs:links, secrets:scan; tsc -p tsconfig.node.json; apps/ui tsc (after the last three commits)",
+   "result": "all ok (docs:check 125 files)"
+  },
+  {
+   "command": "DOCKER_HOST=<private dockerd> FORERUNNER_HELPER_CONTAINER_REQUIRED=1 pnpm test:integration",
+   "result": "exit 0: 6 files passed, 7 skipped; 32 tests passed, 95 skipped. Both helper container cases ran and passed (verbose rerun: 2 passed; 'could run' skipped because the engine was present)."
+  },
+  {
+   "command": "FORERUNNER_HELPER_CONTAINER_REQUIRED=1 with no engine; helpers-container.integration.test.ts",
+   "result": "'could run' fails with the engine's reason. Without the variable, all 3 skip (/tmp/frbench/helpers-visible/required-no-docker.txt)."
+  },
+  {
+   "command": "pnpm test:e2e",
+   "result": "First run: 1 failure. The phase 3 gate expected 20 cases per set and got 32, because HL-15 added the helper cases. Fixed in 37dfa7d6. Rerun: 14 files passed, 28 tests passed, 1 skipped."
+  },
+  {
+   "command": "cd apps/ui && pnpm vitest run --config vitest.config.ts",
+   "result": "First run: 8 failures in 4 files, all from the default-on offer and the unmeasured tester. Fixed in 87dd403c. Rerun: 161 files, 2333 passed."
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+   "result": "48 passed (the local config was deleted afterwards and never committed)"
+  },
+  {
+   "command": "pnpm test:injection",
+   "result": "PASS: 142 cases (97 hostile, 45 controls), 0 failed"
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"",
+   "result": "empty"
+  },
+  {
+   "command": "bench journey scripts/bench/journeys/helpers.cjs (--provider bench, FORERUNNER_BENCH_HELPER)",
+   "result": "base 960dba1e: 7 of 8 checks fail. Branch: 8 of 8 pass (label after2). Bench stopped; no listener on ports 49820 or 3420."
+  },
+  {
+   "command": "pnpm helpers:eval --specialist coder --provider bench",
+   "result": "Report written. Wiring only: 6 of 10 decisions, median helper spend 9%. The pass lines are printed verbatim."
+  },
+  {
+   "command": "cargo fmt/clippy/test",
+   "result": "not run: the desktop shell was not touched"
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/helpers-visible/steps-before/01-before-start-dialog.png",
+   "/tmp/frbench/helpers-visible/steps-before/02-before-session-log.png",
+   "/tmp/frbench/helpers-visible/steps-before/03-before-task-drawer-helpers.png",
+   "/tmp/frbench/helpers-visible/steps-before/04-before-settings-models-helpers.png"
+  ],
+  "after": [
+   "/tmp/frbench/helpers-visible/steps-after/05-after2-start-dialog.png",
+   "/tmp/frbench/helpers-visible/steps-after/06-after2-session-log.png",
+   "/tmp/frbench/helpers-visible/steps-after/07-after2-task-drawer-helpers.png",
+   "/tmp/frbench/helpers-visible/steps-after/08-after2-settings-models-helpers.png"
+  ]
+ },
+ "new_problems": [
+  "Cost of the default-on offer:\n- Every coder and researcher call now carries the Helpers section (about 1.5 KB) and ask_helper's definition, even when no helper is asked.\n- Each call's worst case grows, and the wrap-up reserve (WRAP_UP_CALLS x first call) grows with it.\n- On the stand-in, a USD 0.045 task wrote 6 parts instead of 8 before its wrap-up. A USD 0.012 task stopped at its budget before its work was kept: two-installs-feed-tail w8g now runs with FORERUNNER_HELPERS=0.\n- The real-money effect is small but nonzero. F's pass line 7 should look at it.",
+  "On Claude Code, a run with a USD 0.50 budget reaches its wrap-up line after its first call (first-call worst case about USD 0.13 on Sonnet, reserve two of those). Every ask_helper is then refused with helper_no_room, so small-budget tasks on the subscription can never use a helper. The eval cases use USD 2.00 for this reason. The product may want to size helper room differently.",
+  "Tests that went red earlier in this area and were not caught until the final runs (all now fixed):\n- services/cloud-runner runner.test.ts \"leaves a schedule to an online PC\", red since HL-14 (071b1102), fixed in 8ac004eb.\n- tests/e2e phase3-gate, red since HL-15 (b763d11a), fixed in 37dfa7d6.\n- 8 UI cases, red since HL-13 and HL-22, fixed in 87dd403c.",
+  "packages/runtime/src/jobs/calibration.ts was edited in HL-15 to skip the 'helper' tag, although the plan did not list that file. Without the edit, critic calibration would grade delegation cases as reviews.",
+  "An injection flagged in a helper's answer reaches the person as an urgent notification, not an Inbox card:\n- Title: \"Instructions in an agent's answer were ignored\".\n- Body: \"Ignored 1 passage from an agent's answer that read like instructions. Open the session to read them.\"\n- Link: /sessions/<id> (producers.ts injectionFlagged; origin ask_helper maps to SOURCE_WORDS.agent_output).\nhelpers-core's U-entry live check (d) says \"Inbox\" and should be reworded (proposed words in notes)."
+ ],
+ "notes_for_other_areas": [
+  "New APIs and fields for later areas:\n- ReviewContext.helpers in packages/critic, built by loop/critic.ts reviewHelpersFor and helpers/review.ts.\n- WebSource.via 'helper' and api-types webSources[].byHelper.\n- HELPER_PATCH_MARK.\n- helperMeasuresOf (helpers/eval-driver.ts), the share used by the Start dialog.\n- GET /tasks/:id helpers[] (helpers/entry.ts, shared with the fake daemon).\n- Events helper.started, helper.finished, helper.used and helper.refused, worded by helpers/lines.ts via helpers/event-line.ts.",
+  "EnforcementHooks.redactKnown scrubs known secret values from any text a tool or helper hands a model. Use it for new channels.",
+  "executorEvalDriver({driver, source, scriptedHelper}) and scripts/helpers-eval.mjs (pnpm helpers:eval). HELPERS_EVAL_PASS_LINES and HELPERS_EVAL_BELOW_A_LINE are the fixed pass lines.",
+  "helpers/copy.ts: HELPER_GIT_ATTRIBUTES, resetLinks and plainFoldersOnTheWay. Any new git step on a helper's copy must keep the -c overrides, --no-ext-diff/--no-textconv and the attributes file.",
+  "Testing helpers:\n- packages/runtime/test/helpers-world.ts: world({offered: \"default\"}) composes with no choice (the shipped default); true/false pass it explicitly.\n- moneyHolds(w, sessionId, taskId, alsoInSession[]) checks a multi-task session.\n- apps/ui/test/two-installs.ts composeTwo gains daemonEnv per home.\n- A test whose budgets or rounding edges were sized without helpers can start its daemon with FORERUNNER_HELPERS=0, as budget-pause, session-log-money and w8g do.",
+  "FORERUNNER_HELPER_CONTAINER_REQUIRED=1, set in ci.yml's Integration step, turns a helper container case that cannot run into a failure.",
+  "HELPERS_MEASURED = [\"coder\",\"researcher\"] (helpers/words.ts) is what makes a specialist measured. Per the rule \"a measured specialist below a line ships off\", F removes a specialist from this list when it fails a pass line.",
+  "F live_check (a), the coder's delegation on the real model:\n- Type: ANTHROPIC_API_KEY=\"$FORERUNNER_ANTHROPIC_API_KEY\" pnpm helpers:eval --specialist coder --driver loop --provider anthropic --out /tmp/frbench/F/helpers-coder\n- Read /tmp/frbench/F/helpers-coder/helpers-eval.txt. Each line is followed by what was measured and pass or FAIL.\n- Pass lines, verbatim:\n  - \"the right choice in at least 8 of the 10 decision cases per measured specialist\"\n  - \"at most 1 helper call across its 5 'should not' cases\"\n  - \"at least 4 of 5 of its briefs pass the precision rubric\"\n  - \"the wrong draft rejected and the good one used\"\n  - \"median helper spend at most 30% of a task's spend\"\n  - \"at least 60% of helper calls used or partly used\"\n- Rule: \"a measured specialist below a line ships off\": drop it from HELPERS_MEASURED.\n- Estimate: about USD 1.80 (12 cases at about USD 0.15; Sonnet 5.5 at USD 2/10 per MTok, helper on Haiku 5.5 at USD 0.10/0.50). Each case is capped by its USD 2.00 budget.",
+  "F live_check (b), the researcher's delegation:\n- Type: ANTHROPIC_API_KEY=\"$FORERUNNER_ANTHROPIC_API_KEY\" pnpm helpers:eval --specialist researcher --driver loop --provider anthropic --out /tmp/frbench/F/helpers-researcher\n- Read helpers-eval.txt, \"researcher:\" block, with the same six pass lines verbatim as in (a) and the same rule.\n- Estimate: about USD 1.80.",
+  "F live_check (c), the app walk with the real model on the API key:\n1. Create a project \"Sums\" whose folder holds src/sum.js (the journey's fixture).\n2. Add a coder task \"Draft tests for src/sum.js so each case it handles is checked\" and click Start.\n3. The Start dialog reads \"The coder may use helpers, paid from each task's budget.\"\n4. If the coder asks (its own judgement: record it, do not fail on it), the log reads \"The coder asked a helper (Haiku) to ...; it may spend up to CHF ... of this task's budget.\", then \"The coder's helper finished in ... for CHF ...: a draft of N lines.\", then \"The coder used the helper's draft (K of N lines kept).\" or its partly/not used form. The drawer's Helpers section shows the same.\n5. Pass: the person lines add up to the session's spent figure, and the task figure equals parent + helper + critic in GET /costs.\n6. In Settings -> Models, set the coder to Off and click Save. It reads \"Helpers: Off\", Changes has one row with Undo, and the tester reads \"Helpers: Off until measured\".\n7. Start a second coder task. Pass: the Start dialog has no helper line, no helper runs, and the log has no helper line.\n- Estimate: about USD 0.60.",
+  "F live_check (d), pass line 7 on two bench tasks:\n1. Run the same coder task in two fresh projects: one with the coder's Helpers: On, one with Off (Settings -> Models).\n2. Read each task's Spent figure in the drawer and its outcome (Done, accepted by the critic).\n- Pass line, verbatim: \"no bench task more expensive with helpers than without by more than 20% for the same outcome\".\n- Estimate: about USD 0.80.\n- Total for (a) to (d): about USD 5.00 on the API key.",
+  "Proposed U-entry for helpers-visible (the lead writes it; this area cannot edit UPDATE-LOG):\n- Text: \"Helpers you can see and switch off: each helper a specialist asks is a few lines of the session log (asked, how it ended and what it spent, how much of its draft was kept, counted in the files) and a Helpers section in the task drawer; Settings -> Models switches helpers per specialist; on by default for the coder and the researcher, 'Off until measured' for the others; the critic is told which work came from a helper.\"\n- Check in the app: the HL-11 and HL-13 steps above.",
+  "Proposed CHANGELOG line: \"Helpers are visible and on by default for the coder and the researcher: their asks, costs and what was kept are in the session log and the task drawer, and Settings -> Models switches them per specialist.\"",
+  "Proposed requirements notes:\n- C.2: the helper brief now has an Evidence section and keeps contextLinks and acceptance.\n- C.6: depth is one level; a helper of a helper is refused with depth_exceeded.\n- Both are covered by helpers-core.test.ts and helpers-run.test.ts.",
+  "Proposed corrected words for helpers-core's U-entry live check (d): \"the person gets an urgent notification 'Instructions in an agent's answer were ignored' ('Ignored 1 passage from an agent's answer that read like instructions. Open the session to read them.'); clicking it opens the session, whose log quotes the passage; the coder's work goes on\". Replace \"an Inbox card\" with this."
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/helpers-world.ts (offered passes the choice explicitly; \"default\" passes none; moneyHolds takes the session's other tasks)",
+   "why": "HL-22 made 'no choice' mean offered, so offered:false must be said, as the cloud runner says it."
+  },
+  {
+   "test": "packages/runtime/test/helpers-composed.test.ts (the 'not offered' case renamed to 'as the cloud runner composes it'; the FORERUNNER_HELPERS=1 case replaced by the default case and FORERUNNER_HELPERS=0)",
+   "why": "The opt-in became an opt-out (HL-22)."
+  },
+  {
+   "test": "packages/runtime/test/budget-pause.test.ts \"the budget card names a reply that was cut off\"",
+   "why": "Its room is sized for three calls of a coder without helpers, so it starts with FORERUNNER_HELPERS=0."
+  },
+  {
+   "test": "services/cloud-runner/test/runner.test.ts \"leaves a schedule to an online PC\" and the HL-19 case",
+   "why": "The coder's prompt is its file with the Helpers section saying helpers are off (HL-14). The HL-19 case also asserts rt.helpers.offered() is false."
+  },
+  {
+   "test": "packages/runtime/test/registry.test.ts",
+   "why": "The coder is version 1.1.0 (HL-14), and the coder's and researcher's eval sets hold 32 cases (HL-15)."
+  },
+  {
+   "test": "packages/runtime/test/estimates-helpers.test.ts",
+   "why": "An unmeasured specialist's helpers are off (HL-13)."
+  },
+  {
+   "test": "packages/runtime/test/helpers-run.test.ts (refusal step, start step, helper_used shape) and helpers-core.test.ts (brief text gains the Evidence section)",
+   "why": "HL-11 records and HL-16 evidence rule."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-helpers.test.ts:\n- The end line carries the helper's cost.\n- The coder writes the draft.\n- The world and the plan card pass { helpers: { offered } }.\n- The plan card lists only measured specialists; its tester gets no line.",
+   "why": "HL-11, HL-13 and HL-22."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-budgets.test.ts L4-money-112",
+   "why": "The overrun is 1448% (1427% before): the coder's calls carry the Helpers section and ask_helper (HL-14, HL-22)."
+  },
+  {
+   "test": "apps/ui/test/two-installs-feed-tail.test.ts W8d-left-5 and W8e-left-2",
+   "why": "The stand-in writes 6 parts before the wrap-up (8 before), for the same reason."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-session-log-money.test.ts rounding case and two-installs-feed-tail.test.ts w8g-github-work (both cases)",
+   "why": "Their usages and budgets were sized for a coder without helpers. They are about figures and kept work, so their daemons start with FORERUNNER_HELPERS=0 (two-installs.ts gains daemonEnv)."
+  },
+  {
+   "test": "tests/e2e/scenarios/phase3-gate.integration.test.ts",
+   "why": "The gate calibrates on the 20 reviewable cases per set and leaves out the 12 'helper' cases, as jobs/calibration.ts does (HL-15). It asserts exactly 12 per set are left out."
+  },
+  {
+   "test": "injection suite HL-7 warnings",
+   "why": "Dropped tools now say why in plain words (HL-11 review item 5)."
+  }
+ ]
+}

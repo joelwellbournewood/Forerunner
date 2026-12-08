@@ -1,0 +1,103 @@
+{
+  "label": "after2",
+  "checks": [
+    {
+      "name": "the Start dialog says the coder may use helpers",
+      "ok": true,
+      "detail": "[\"The coder may use helpers, paid from each task's budget (so far about 13% of its work).\"]"
+    },
+    {
+      "name": "the log says the coder asked a helper",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the log says how the helper ended and what it spent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the log says the coder used the helper's draft, measured in lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the person's lines add up to the session's spent figure",
+      "ok": true,
+      "detail": "{\"personSum\":39286,\"spent\":39286}"
+    },
+    {
+      "name": "the drawer lists the helper with its ask and its used line",
+      "ok": true,
+      "detail": "[{\"runId\":\"01a252a3-c910-7137-a1bb-8d5b52524fe6-h1\",\"asker\":\"coder\",\"ask\":\"Draft test/sum.test.js for \\\"Draft tests for src/sum.js\\\" so each case src/sum.js handles is checked\",\"model\":\"Haiku\",\"cost\":{\"usdMicro\":3475,\"chfMicro\":2780},\"durationMs\":762,\"ended\":\"Finished\",\"checks\":\"Ran no checks\",\"used\":\"Used: 1 of 1 line kept\",\"returned\":\"Drafted test/sum.test.js in my copy.\\nFiles I saw: .forerunne"
+    },
+    {
+      "name": "the project's folder holds the coder's test and no file of the helper's own",
+      "ok": true,
+      "detail": ".forerunner/project.json, .gitignore, AGENTS.md, CLAUDE.md, README.md, docs/architecture.md, docs/data.md, docs/decisions/README.md, docs/overview.md, docs/runbook.md, docs/status.md, docs/testing.md, src/sum.js, test/sum.test.js"
+    },
+    {
+      "name": "Settings reads Helpers: On for the coder and Off until measured for the tester",
+      "ok": true,
+      "detail": "{\"coder\":{\"words\":\"Helpers: On\",\"on\":true,\"switchable\":true,\"source\":\"default\"},\"tester\":{\"words\":\"Helpers: Off until measured\",\"on\":false,\"switchable\":false,\"source\":\"default\"}}"
+    }
+  ],
+  "notes": [],
+  "projectId": "01a252a3-b924-754c-af8c-d5e3bd37d8ff",
+  "startHelpers": [
+    "The coder may use helpers, paid from each task's budget (so far about 13% of its work)."
+  ],
+  "sessionId": "01a252a3-c83c-7020-96bf-dfa768cbf402",
+  "sessionStatus": "completed",
+  "money": {
+    "personSum": 39286,
+    "spent": 39286
+  },
+  "drawerHelpers": [
+    {
+      "runId": "01a252a3-c910-7137-a1bb-8d5b52524fe6-h1",
+      "asker": "coder",
+      "ask": "Draft test/sum.test.js for \"Draft tests for src/sum.js\" so each case src/sum.js handles is checked",
+      "model": "Haiku",
+      "cost": {
+        "usdMicro": 3475,
+        "chfMicro": 2780
+      },
+      "durationMs": 762,
+      "ended": "Finished",
+      "checks": "Ran no checks",
+      "used": "Used: 1 of 1 line kept",
+      "returned": "Drafted test/sum.test.js in my copy.\nFiles I saw: .forerunner/project.json, .gitignore, AGENTS.md, CLAUDE.md, README.md.\n--- patch (a draft from the helper's copy; apply what you keep) ---\ndiff --git a/test/sum.test.js b/test/sum.test.js\nnew file mode 100644\nindex 0000000..baf5eea\n--- /dev/null\n+++ b/test/sum.test.js\n@@ -0,0 +1 @@\n+// Drafted by the helper: Draft test/sum.test.js for \"Draft tests for src/sum.js\" so each case src/sum.js handles is checked\n"
+    }
+  ],
+  "files": [
+    ".forerunner/project.json",
+    ".gitignore",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    "docs/architecture.md",
+    "docs/data.md",
+    "docs/decisions/README.md",
+    "docs/overview.md",
+    "docs/runbook.md",
+    "docs/status.md",
+    "docs/testing.md",
+    "src/sum.js",
+    "test/sum.test.js"
+  ],
+  "settings": {
+    "coder": {
+      "words": "Helpers: On",
+      "on": true,
+      "switchable": true,
+      "source": "default"
+    },
+    "tester": {
+      "words": "Helpers: Off until measured",
+      "on": false,
+      "switchable": false,
+      "source": "default"
+    }
+  }
+}

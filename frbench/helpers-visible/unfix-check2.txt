@@ -1,0 +1,26 @@
+== A. copyOne's check of the folders on the way removed
+     × never follows a folder that is a link: a tracked file under a folder the parent replaced with a link to elsewhere stays out (review of helpers-core) 162ms
+      Tests  1 failed | 6 passed (7)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ '.gitignore', 'app.py', …(2) ] to deeply equal [ '.gitignore', 'app.py', 'new.py' ]
++   "sub/a.txt",
+
+== B. the git data's info/attributes backstop removed
+     × nothing a config names runs at the patch: the person's global and the system's config, git's config variables and the copy's own git data plant hooks, a monitor, a filter the copy's .gitattributes names, an external diff and a text conversion; none runs (check2, never cut) 153ms
+      Tests  1 failed | 6 passed (7)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ 'clean' ] to deeply equal []
++   "clean",
+
+== C. the whole backstop removed (the caller's git variables and config, no -c overrides, no --no-ext-diff/--no-textconv, no attributes)
+     × nothing a config names runs at the patch: the person's global and the system's config, git's config variables and the copy's own git data plant hooks, a monitor, a filter the copy's .gitattributes names, an external diff and a text conversion; none runs (check2, never cut) 179ms
+      Tests  1 failed | 6 passed (7)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ 'clean', 'diffcommand', …(4) ] to deeply equal []
++   "clean",
++   "diffcommand",
++   "external-env",
++   "fsmonitor",
++   "hook-post-index-change",
++   "smudge",
+

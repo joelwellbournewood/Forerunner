@@ -1,0 +1,16 @@
+== compose.ts default reverted to the base (FORERUNNER_HELPERS=1 opt-in)
+     × a daemon composed with no choice offers helpers (the default, HL-22): the coder asks one and it is booked; FORERUNNER_HELPERS=0 when the daemon starts leaves them off and nothing starts 528ms
+     × composed with no helpers choice (the daemon's default since HL-22): the coder is offered ask_helper and its whole section; the tester and the writer (documentation and marketing) read that helpers are off until measured and are offered no ask_helper 596ms
+      Tests  2 failed | 5 passed | 20 skipped (27)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |unit| packages/runtime/test/helpers-composed.test.ts > helpers-core: every way a helper ends keeps the money whole (HL-4, never cut) > a daemon composed with no choice offers helpers (the default, HL-22): the coder asks one and it is booked; FORERUNNER_HELPERS=0 when the daemon starts leaves them off and nothing starts
+AssertionError: expected [ 'ask_person', 'list_dir', …(3) ] to include 'ask_helper'
+ FAIL  |unit| packages/runtime/test/helpers-switch.test.ts > the per-specialist helpers switch, read at each run and each call (HL-13, HL-22) > composed with no helpers choice (the daemon's default since HL-22): the coder is offered ask_helper and its whole section; the tester and the writer (documentation and marketing) read that helpers are off until measured and are offered no ask_helper
+AssertionError: expected [ 'ask_person', 'list_dir', …(3) ] to include 'ask_helper'
+
+== cloud runner's explicit helpers: { offered: false } removed
+     × helpers-core (HL-19), helpers-visible (HL-22): helpers are off here until they are checked here, said once at start, though the daemon's composition offers them by default; no run is offered ask_helper 213ms
+      Tests  1 failed | 10 skipped (11)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |unit| services/cloud-runner/test/runner.test.ts > cloud runner > helpers-core (HL-19), helpers-visible (HL-22): helpers are off here until they are checked here, said once at start, though the daemon's composition offers them by default; no run is offered ask_helper
+AssertionError: expected true to be false // Object.is equality

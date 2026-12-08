@@ -1,0 +1,8 @@
+65:     × the review's request names the helper's ask, its cost from the price table, its end and its use, the copy rule and the matching hunk, and none of its draft or answer 534ms
+66:     × the review's evidence holds the page, said to be read by its helper, and the drawer says so (loop) 336ms
+67:     × the review's evidence holds the page, said to be read by its helper, and the drawer says so (sdk) 552ms
+69:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+72:AssertionError: expected '"# Helper brief\n## Goal\nDraft the t…' to contain '- Give each fact you return its sourc…'
+88:AssertionError: expected '# Review request\nSubject: task 01a24…' to match /### web page http:\/\/127\.0\.0\.1:3…/\
+132:AssertionError: expected '# Review request\nSubject: task 01a24…' to match /### web page http:\/\/127\.0\.0\.1:3…/\
+177:      Tests  3 failed | 1 passed (4)

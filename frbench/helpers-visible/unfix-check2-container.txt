@@ -1,0 +1,9 @@
+== helperPatch's resetLinks removed
+     × a link the helper's command makes in its copy, to the parent's folder or a file there, does not carry its writes out of the copy, and its patch holds no link (check2, never cut) 6054ms
+      Tests  1 failed | 1 passed (2)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ 'escape', 'readme-link', …(2) ] to deeply equal [ 'test/sum.test.ts' ]
+     × a link the helper made in its copy is never in its patch: one to a folder outside, one up out of the copy, one beside a draft, one in place of a file (check2, never cut) 102ms
+      Tests  1 failed | 7 passed (8)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'diff --git a/escape b/escape\nnew fil…' not to contain '120000'

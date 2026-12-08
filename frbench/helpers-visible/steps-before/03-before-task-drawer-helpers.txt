@@ -1,0 +1,83 @@
+Forerunner
+Sums
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums
+Done: all 1 task.
+Open your files
+Create a repository
+Start session
+
+A sum module with tests
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Draft tests for src/sum.js
+Light review · Medium priority
+	Done	coder	CHF 0.02	Reviewed	
+Redo
+Draft tests for src/sum.js
+×
+Done
+Light review · Medium priority · coder · spent CHF 0.02
+What done looks like
+
+src/sum.js has tests for each case
+
+What you can do
+Redo
+Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.
+Runs
+Review by the critic · 7 Dec 2026, 22:31 · Finished · CHF 0.01 · Open the session
+coder · 7 Dec 2026, 22:31 · Finished · CHF 0.01 · Open the session
+Summary coder wrote src/sum.js for "Draft tests for src/sum.js".
+Files changed
+src/sum.js: 1271 characters
+Criteria
+The work itself shows this outcome (a file, a page or an output, not only the report): src/sum.js has tests for each case: met (see the files and commands listed)
+Commands run
+…
+The whole report
+
+Changed: src/sum.js
+
+Review
+
+Reviewed The critic read the work against each point above.
+
+Accepted: the changed file matches the brief.
+The whole review

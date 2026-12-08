@@ -1,0 +1,64 @@
+Forerunner
+Sums rv1
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Changes
+Only what can be undone
+all projects
+Sums rv1
+Refresh
+
+Every change made here, in chat, by voice or by email: who asked, the words used, what changed, and Undo while it is still reversible.
+
+Undone: the helpers of the coder specialist for Agent is back to off.
+In the app
+me · 7 Dec 2026, 23:32
+
+Undone: the helpers of the coder specialist for Agent is back to off.
+
+In the app
+Sums rv1
+Can be undone
+me · 7 Dec 2026, 23:31
+
+Added "Draft tests for src/sum.js small" to Sums rv1, for the coder. It runs at your next Start.
+
+Undo
+In the app
+Undone
+me · 7 Dec 2026, 23:30
+
+Set the helpers of the coder specialist for Agent from off to on.
+
+Undone 7 Dec 2026, 23:32
+
+In the app
+Sums rv1
+Cannot be undone
+me · 7 Dec 2026, 23:28
+
+Added "Draft tests for src/sum.js once more" to Sums rv1, for the coder. It runs at your next Start.
+
+Cannot be undone now: the task "Draft tests for src/sum.js once more" is done; a done task cannot be cancelled, so its creation cannot be undone.
+
+In the app
+Can be undone
+me · 7 Dec 2026, 23:27
+
+Set the helpers of the coder specialist for Agent from the default (on) to off.
+
+Undo
+In the app
+Sums rv1
+Cannot be undone
+me · 7 Dec 2026, 23:26
+
+Added "Draft tests for src/sum.js" to Sums rv1, for the coder. It runs at your next Start.
+
+Cannot be undone now: the task "Draft tests for src/sum.js" is done; a done task cannot be cancelled, so its creation cannot be undone.

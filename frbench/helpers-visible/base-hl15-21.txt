@@ -1,0 +1,40 @@
+     × tool_call (HL-15): called and not called from the recorded calls, input patterns in one call, an error without a record 8ms
+     × leaves the eval sets' 'helper' cases out: they grade a decision to delegate, not a result to review (helpers-visible HL-15) 19ms
+     × the centime edge: a share of exactly one first call starts a helper, one micro-dollar less refuses it before its copy 164ms
+     × the parent's own spend and its helpers' come off its room first 33ms
+     × the session's work budget below one call refuses, whatever the run's share 34ms
+     × the project's budget or the month's cap below one call refuses 31ms
+     × a parent told to wrap up gets no helper 33ms
+     × helpers switched off for the specialist refuse, and a run with no folder has nothing to copy 30ms
+     × an incomplete brief is refused naming what is missing 38ms
+     × a helper cannot ask for a helper, and a parent at the depth limit cannot either 44ms
+     × stopped by the person: what the helper's driver reports after it returned joins its Run row, its task and the log once, after its end (R-lateusage) 90ms
+     × a late report that comes before the helper's row is written waits for it, so the end's write never drops it 98ms
+     × the helper's row keeps its brief and its result redacted and capped at 20,000 characters, and its parent's record names it with what it spent (HL-9) 546ms
+     × a secret value the parent was handed, which no credential pattern knows, is scrubbed from the helper's answer, its draft and its row (review of helpers-core) 69ms
+     × 41 added, 34 kept: the helper's row keeps 0.83 and the coder's word, said once as a line 95ms
+     × the coder's word never moves the measure: 'used' with none of its lines kept is a share of 0 97ms
+     × an answer with no draft has no share; a report that says nothing reads 'not said'; a refused ask has nothing to measure 85ms
+     × lists no 'helper' case and offers no ask_helper; its specialist reads that helpers are off 26ms
+     × checks the plan level of a subscription before every task: a plan share past its 80% line starts no task 13ms
+     × an API source passes its kind to the caps and runs while they allow 7ms
+     × a task that hits its own run budget fails that task only; the set goes on while the outer caps allow 6ms
+     × refuses the process stand-in in eval wording that says what to do, before any model call 12ms
+     × validates file names, ids, specialist directories and duplicate ids 8ms
+ FAIL  |unit| scripts/helpers-eval.test.ts [ scripts/helpers-eval.test.ts ]
+ FAIL  |unit| evals/test/eval-sets.test.ts [ evals/test/eval-sets.test.ts ]
+ FAIL  |unit| packages/runtime/test/helpers-eval-driver.test.ts [ packages/runtime/test/helpers-eval-driver.test.ts ]
+⎯⎯⎯⎯⎯⎯ Failed Tests 23 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |unit| evals/test/checks.test.ts > checks > tool_call (HL-15): called and not called from the recorded calls, input patterns in one call, an error without a record
+ FAIL  |unit| evals/test/runner.test.ts > loading task files > validates file names, ids, specialist directories and duplicate ids
+ FAIL  |unit| packages/runtime/test/calibration-job.test.ts > monthly critic calibration job (H.7) > leaves the eval sets' 'helper' cases out: they grade a decision to delegate, not a result to review (helpers-visible HL-15)
+ FAIL  |unit| packages/runtime/test/eval-runner-guards.test.ts > the model watch's eval runs and the 'helper' cases (helpers-visible HL-15) > lists no 'helper' case and offers no ask_helper; its specialist reads that helpers are off
+ FAIL  |unit| packages/runtime/test/eval-runner-guards.test.ts > eval runner guards > checks the plan level of a subscription before every task: a plan share past its 80% line starts no task
+ FAIL  |unit| packages/runtime/test/eval-runner-guards.test.ts > eval runner guards > an API source passes its kind to the caps and runs while they allow
+ FAIL  |unit| packages/runtime/test/eval-runner-guards.test.ts > eval runner guards > a task that hits its own run budget fails that task only; the set goes on while the outer caps allow
+ FAIL  |unit| packages/runtime/test/eval-runner-guards.test.ts > eval runner guards > refuses the process stand-in in eval wording that says what to do, before any model call
+ FAIL  |unit| packages/runtime/test/helpers-run.test.ts > helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, HL-4) > the centime edge: a share of exactly one first call starts a helper, one micro-dollar less refuses it before its copy
+ FAIL  |unit| packages/runtime/test/helpers-run.test.ts > helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, HL-4) > the parent's own spend and its helpers' come off its room first
+ FAIL  |unit| packages/runtime/test/helpers-run.test.ts > helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, HL-4) > the session's work budget below one call refuses, whatever the run's share
+ FAIL  |unit| packages/runtime/test/helpers-run.test.ts > helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, HL-4) > the project's budget or the month's cap below one call refuses
+ FAIL  |unit| packages/runtime/test/helpers-run.test.ts > helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, HL-4) > a parent told to wrap up gets no helper

@@ -1,0 +1,50 @@
+Forerunner
+Sums rv1
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums rv1
+Done: all 2 tasks.
+Open your files
+Create a repository
+Start session
+
+A sum module with tests
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+Total spend
+CHF 0.05
+On 7 Dec
+By credential
+The stand-in model: CHF 0.05
+By model
+Name	Runs	Accepted	Per accepted	Cost
+fake-sonnet	2	2 / 2 (100%)	CHF 0.02	CHF 0.05
+fake-haiku	1	—	—	less than CHF 0.01
+By specialist
+Name	Runs	Accepted	Per accepted	Cost
+the coder	2	2 / 2 (100%)	CHF 0.01	CHF 0.03
+the critic	2	—	—	CHF 0.02
+the coder's helpers	1	—	—	less than CHF 0.01
+By task
+Name	Runs	Accepted	Per accepted	Cost
+Draft tests for src/sum.js	1	1 / 1 (100%)	CHF 0.03	CHF 0.03
+Draft tests for src/sum.js once more	1	1 / 1 (100%)	CHF 0.02	CHF 0.02
+Savings (not spend)
+Prompt cache
+48,229 tokens
