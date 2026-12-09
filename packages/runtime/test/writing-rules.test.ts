@@ -821,6 +821,13 @@ describe("polish-words, wave 13: money, budget lines, the log's lines", () => {
     expect(moneyWords("CHF 0.00", 3_000)).toBe("less than CHF 0.01");
     expect(moneyWords("CHF 0.00", 0)).toBe("CHF 0.00");
     expect(moneyWords("CHF 0.40", 400_000)).toBe("CHF 0.40");
+    // A01 (W8j-lce-budgetround): the half-centimes read down to the centime they hold, and an
+    // amount under a centime reads "less than CHF 0.01", whatever its half (before: CHF 0.01).
+    const { formatChf } = await import("@forerunner/billing");
+    expect(moneyWords(formatChf(5_000), 5_000)).toBe("less than CHF 0.01");
+    expect(moneyWords(formatChf(8_000), 8_000)).toBe("less than CHF 0.01");
+    expect(moneyWords(formatChf(15_000), 15_000)).toBe("CHF 0.01");
+    expect(moneyWords(formatChf(4_986_712), 4_986_712)).toBe("CHF 4.98");
     const chf = (usd: number) => `CHF ${(Math.round(usd * 0.8) / 1_000_000).toFixed(2)}`;
     const tiny = budgetLineWords(
       {
@@ -994,7 +1001,11 @@ describe("w15-run, wave 15: the result says what the person cancelled (W15-59)",
 
   it("only a cancelled task: 'You cancelled \"X\"; nothing else ran.' and its cost, not only the cost", () => {
     const lines = sessionResultLines(facts({ cancelled: [{ id: "t", title: "Contact page" }] }));
-    expect(lines).toEqual(['You cancelled "Contact page"; nothing else ran.', "CHF 0.01."]);
+    // A01 (ADR 0008, 2026-12-09): CHF 0.008 spent reads "Less than CHF 0.01", never a centime more.
+    expect(lines).toEqual([
+      'You cancelled "Contact page"; nothing else ran.',
+      "Less than CHF 0.01.",
+    ]);
     // The person's own click is no news for the Update (design §5 rule 11), nor is the money.
     expect(lines.every((l) => !isNewsLine(l))).toBe(true);
   });
@@ -1037,7 +1048,8 @@ describe("l4-starts-sessions, run L4: the result says what the person paused (L4
 
   it("only a task the person paused: 'You paused \"X\"; nothing else ran.' and its cost, and no Update", () => {
     const lines = sessionResultLines(facts({ pausedByYou: [{ id: "t", title: "About page" }] }));
-    expect(lines).toEqual(['You paused "About page"; nothing else ran.', "CHF 0.01."]);
+    // A01 (ADR 0008, 2026-12-09): CHF 0.008 spent reads "Less than CHF 0.01", never a centime more.
+    expect(lines).toEqual(['You paused "About page"; nothing else ran.', "Less than CHF 0.01."]);
     // The person's own click is no news for the Update (design §5 rule 11), nor is the money.
     expect(lines.every((l) => !isNewsLine(l))).toBe(true);
     expect(sessionUpdateLine("About club", lines, [])).toBeNull();
@@ -1055,7 +1067,7 @@ describe("l4-starts-sessions, run L4: the result says what the person paused (L4
     );
     expect(lines).toEqual([
       'You cancelled "Contact page" and paused "About page" and "Board page"; nothing else ran.',
-      "CHF 0.01.",
+      "Less than CHF 0.01.",
     ]);
     expect(lines.every((l) => !isNewsLine(l))).toBe(true);
   });
