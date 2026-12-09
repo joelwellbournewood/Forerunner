@@ -36,7 +36,7 @@ import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ZodType, z } from "zod";
 import { cardFate } from "../conversation/card-fate.ts";
-import { thinkItThroughExplain } from "../conversation/depth.ts";
+import { thinkItThroughExplain, yesUsdMicro } from "../conversation/depth.ts";
 import { readTranscript, TRANSCRIPT_SHOW_LIMIT } from "../conversation/transcript.ts";
 import { createDataRoutes } from "../data/routes.ts";
 import { createDeviceRoutes } from "../devices/routes.ts";
@@ -3900,7 +3900,8 @@ export function createDaemonApp(
         const explain = r?.closer
           ? thinkItThroughExplain({
               seconds: r.closer.seconds,
-              atMostUsdMicro: r.closer.atMostUsdMicro,
+              // A01: the CHF the closer kept, as Think it through will budget it.
+              atMostUsdMicro: yesUsdMicro(r.closer, chf()),
               chfPerUsd: chf(),
             })
           : null;

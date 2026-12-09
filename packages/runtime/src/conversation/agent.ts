@@ -88,6 +88,7 @@ import {
   ANSWER_THOROUGHLY_TOOL,
   ASK_RESULT,
   askLine,
+  atMostChfOf,
   atMostOf,
   type CapLevel,
   CHAT_THOROUGH_RULES,
@@ -124,6 +125,7 @@ import {
   type Why,
   WRAP_UP_STEP,
   yesCovers,
+  yesUsdMicro,
 } from "./depth.ts";
 import {
   cardLine,
@@ -1037,6 +1039,8 @@ export interface StoredOffer {
   question: string;
   estimateUsdMicro: number;
   atMostUsdMicro: number;
+  /** A01: the CHF its line says as its "at most" (`atMostChfOf`), what a yes covers. */
+  atMostChfMicro: number;
   model: string;
   /** The rung's price when offered (`PRICE_PROBE`); absent on an offer stored before it. */
   priceUsdMicro?: number;
@@ -1053,6 +1057,8 @@ interface AcceptedOffer {
   rung: Rung;
   question: string;
   atMostUsdMicro: number;
+  /** A01: the CHF the line said; absent on an offer stored before it. */
+  atMostChfMicro?: number;
   /** The model the yes was for; another one now asks again. */
   model?: string;
   /** The offered turn: the pass is measured and run on the history before it. */
@@ -1080,6 +1086,9 @@ function acceptedOffer(
         rung: "longer",
         question: newest.human.text,
         atMostUsdMicro: r.closer.atMostUsdMicro,
+        ...(r.closer.atMostChfMicro !== undefined
+          ? { atMostChfMicro: r.closer.atMostChfMicro }
+          : {}),
         transcriptId: newest.transcriptId,
         ...(r.closer.model ? { model: r.closer.model } : {}),
         ...(r.closer.priceUsdMicro !== undefined ? { priceUsdMicro: r.closer.priceUsdMicro } : {}),
@@ -1129,6 +1138,7 @@ function goAheadOf(
     rung: o.rung,
     question: o.question,
     atMostUsdMicro: o.atMostUsdMicro,
+    ...(o.atMostChfMicro !== undefined ? { atMostChfMicro: o.atMostChfMicro } : {}),
     model: o.model,
     transcriptId,
     ...(o.priceUsdMicro !== undefined ? { priceUsdMicro: o.priceUsdMicro } : {}),
@@ -2034,6 +2044,7 @@ export class ConversationAgent {
       question: q,
       estimateUsdMicro: f.estimateUsdMicro,
       atMostUsdMicro: f.atMostUsdMicro,
+      atMostChfMicro: atMostChfOf(f.atMostUsdMicro, chf),
       model: f.model,
       priceUsdMicro: f.priceUsdMicro,
     });
@@ -2232,9 +2243,16 @@ export class ConversationAgent {
     /** Decide a pass the person asked for (their words, Think it through, an accepted offer). */
     const personsPass = async (
       route: ChatRoute,
-      yes: { atMostUsdMicro: number; model?: string; priceUsdMicro?: number } | null,
+      yes: {
+        atMostUsdMicro: number;
+        atMostChfMicro?: number;
+        model?: string;
+        priceUsdMicro?: number;
+      } | null,
     ): Promise<ReturnType<typeof thoroughPass> | null> => {
       const f = await figuresOf(route);
+      // A01 (W8j-lce-quotematch): the CHF the line said, at today's rate (`yesUsdMicro`).
+      const yesUsd = yes ? yesUsdMicro(yes, chf) : 0;
       // A yes covers its own "at most" on its own model at its own price. live-early
       // (W8j-lce-goaheadfloor, a regression of L4-chat-201): it asks again only when the model or
       // the rung's price changed since the offer, and then only when the yes no longer covers the
@@ -2243,7 +2261,7 @@ export class ConversationAgent {
       // turn, which at a centime's edge was a centime above the line. An offer stored before the
       // price was kept is judged on the floor as before (measured without the offered turn).
       const samePrice = yes?.priceUsdMicro !== undefined && yes.priceUsdMicro === f.priceUsdMicro;
-      const covers = !!yes && (samePrice || yesCovers(yes.atMostUsdMicro, f.floorUsdMicro, chf));
+      const covers = !!yes && (samePrice || yesCovers(yesUsd, f.floorUsdMicro, chf));
       if (yes && ((yes.model && yes.model !== f.model) || !covers)) {
         offer = offerOf(f, question);
         return null;
@@ -2251,7 +2269,7 @@ export class ConversationAgent {
       // ADR 0114 (the pass budgets): a yes covers its line's "at most"; a pass that goes ahead
       // without one has the person's amount (fixup-d1109-chat-depth: before, also capped at twice
       // the median, so a pass reached its wrap-up sooner than the amount the person set allows).
-      const budgetUsdMicro = yes ? yes.atMostUsdMicro : amountUsdMicro;
+      const budgetUsdMicro = yes ? yesUsd : amountUsdMicro;
       const level = capFor(f, budgetUsdMicro);
       if (level) {
         capLevel = level;
@@ -2275,6 +2293,9 @@ export class ConversationAgent {
     if (accepted) {
       thorough = await personsPass(routeOf(accepted.rung), {
         atMostUsdMicro: accepted.atMostUsdMicro,
+        ...(accepted.atMostChfMicro !== undefined
+          ? { atMostChfMicro: accepted.atMostChfMicro }
+          : {}),
         ...(accepted.model ? { model: accepted.model } : {}),
         ...(accepted.priceUsdMicro !== undefined ? { priceUsdMicro: accepted.priceUsdMicro } : {}),
       });
@@ -2432,6 +2453,7 @@ export class ConversationAgent {
           question,
           estimateUsdMicro: longerFigures.estimateUsdMicro,
           atMostUsdMicro: longerFigures.atMostUsdMicro,
+          atMostChfMicro: atMostChfOf(longerFigures.atMostUsdMicro, chf),
           model: longerRoute.model,
         };
     }
@@ -2888,6 +2910,7 @@ export class ConversationAgent {
         ? {
             estimateUsdMicro: longerFigures.estimateUsdMicro,
             atMostUsdMicro: longerFigures.atMostUsdMicro,
+            atMostChfMicro: atMostChfOf(longerFigures.atMostUsdMicro, chf),
             seconds: longerFigures.seconds,
             model: longerRoute.model,
             priceUsdMicro: longerFigures.priceUsdMicro,

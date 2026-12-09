@@ -449,8 +449,15 @@ its cap of CHF 0.29 ... for CHF 0.30" (W8j-lce-quotematch, W8j-lce-stopquote).
    true. A run's "this run spent CHF a, CHF b in all" whose part reaches what is left of b after
    its helpers says it in one figure, "it spent CHF b" (the earlier runs then spent less than a
    centime): never the run's figure and the task's in all as one figure twice.
+3. **A chat yes covers the CHF its line said.** An ask line's "at most" (rounded up to the
+   centime, as it is a promise of the most) is kept as `atMostChfMicro`; a Go ahead, a typed yes
+   or Think it through budgets that CHF at today's rate, so its step says the line's figure and
+   the pass spends no more CHF than the person accepted. Before, the yes kept the offer day's
+   USD: offered at 0.80 with "at most CHF 0.04", a Go ahead at 1.25 said "at most CHF 0.07".
 
-Tests: `packages/runtime/test/quote-anchor.test.ts` (0.70, 0.80 and 1.25, a helper cap of CHF
+Tests: `packages/runtime/test/chat-depth.test.ts` ("A01: a Go ahead after the rate moved ...",
+0.80 to 1.25, 0.80 to 0.70 and 1.25 to 0.70 across a restart), `packages/runtime/test/chat-depth-words.test.ts`,
+`packages/runtime/test/quote-anchor.test.ts` (0.70, 0.80 and 1.25, a helper cap of CHF
 0.296), `apps/ui/test/session-log-figures.test.ts` ("A01: a paused run's part is said where its
 sentence wrote it ...", 400 random sessions of paused runs and helpers at real prices),
 `apps/ui/test/session.test.tsx` ("A01: the page says a line's part only where ...") and

@@ -4977,6 +4977,17 @@ now; `budget.test.ts` `SessionBudget.wrapUpNow`.
   longer) measured a floor a few hundred micro-USD above it: after one cheap stronger answer
   anywhere on the install (the estimate is the median across the one conversation session), every
   later Go ahead showed the same ask again and made no call (live check 4, LC-C14).
+  A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008, amendment of 2026-12-09 on a line's
+  own figure): the offer and the closer also keep `atMostChfMicro`, the CHF the line said
+  (`atMostChfOf`: the "at most" in centimes rounded up, as `askLine` and
+  `thinkItThroughExplain` say it); a yes is judged and budgeted in that CHF at today's rate
+  (`yesUsdMicro`, `usdMicroOfCentimes`), so the hand-over step says the line's figure and the pass
+  spends no more CHF than the person accepted, whatever the rate did between the ask and the Go
+  ahead (the transcript's Think it through line says the same). Before, the yes kept the USD of
+  the offer's day: offered at 0.80 with "at most CHF 0.04", a Go ahead at 1.25 said "at most CHF
+  0.07" and could spend it. A row stored before keeps its USD (`chat-depth.test.ts` 'A01: a Go
+  ahead after the rate moved ...', `chat-depth-words.test.ts` 'A01: a Go ahead budgets the CHF
+  ...').
   live-early (W8j-lce-goaheadfloor, 2026-12-07, a regression of the above): an accepted offer
   (Go ahead, a typed yes, Think it through's press) is measured, and runs, on the conversation as
   it was when offered: `historyOf` leaves out the offered turn (`AcceptedOffer.transcriptId`), so

@@ -284,6 +284,30 @@ export function atMostOf(
 }
 
 /**
+ * A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008, amendment of 2026-12-09 on a line's
+ * own figure): the CHF an ask line says as its "at most" (`askLine`'s `chfUp`, the centimes it
+ * holds rounded up), kept with the offer so a Go ahead on another day's rate budgets that CHF.
+ */
+export function atMostChfOf(atMostUsdMicro: number, chfPerUsd: number): number {
+  return centimesUp(atMostUsdMicro, chfPerUsd) * 10_000;
+}
+
+/**
+ * What a yes covers, in USD at today's rate: the CHF its line said (`atMostChfMicro`), so the
+ * pass's budget and its "at most" step say that figure and it spends no more CHF than the person
+ * accepted. Before, the yes kept the USD of the offer's day, which at a higher rate spent more CHF
+ * than the line said, and the step said another "at most". An offer stored before keeps its USD.
+ */
+export function yesUsdMicro(
+  yes: { atMostUsdMicro: number; atMostChfMicro?: number },
+  chfPerUsd: number,
+): number {
+  return yes.atMostChfMicro !== undefined
+    ? usdMicroOfCentimes(Math.floor(yes.atMostChfMicro / 10_000), chfPerUsd)
+    : yes.atMostUsdMicro;
+}
+
+/**
  * Whether a yes for `atMostUsdMicro` still covers a pass whose floor is `floorUsdMicro`, judged
  * as the person was shown it (L4-chat-201): in whole centimes, so a floor a few tokens larger on
  * the Go ahead's own turn is the same figure, and only a real change of price asks again.
