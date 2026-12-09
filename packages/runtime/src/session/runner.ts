@@ -331,7 +331,11 @@ export type SessionTriggerKind =
  */
 export const QUEUE_CONSUMED_AUDIT_TOOL = "queue.consumed";
 
-/** S-6: the session's promise at its start (`{ taskIds, estimateUsdMicro, afterLarge? }`). */
+/**
+ * S-6: the session's promise at its start (`{ taskIds, estimateUsdMicro, estimatesUsdMicro?,
+ * afterLarge? }`; A01: `estimatesUsdMicro`, one figure per promised task, so the start line adds
+ * them as the plan card reads them, `rowsTotal`).
+ */
 export const PROMISED_EVENT = "session.promised";
 /** S-7: work prepared outside the session joined it (`{ taskId, title, estimateUsdMicro, by }`). */
 export const JOINED_EVENT = "session.joined";

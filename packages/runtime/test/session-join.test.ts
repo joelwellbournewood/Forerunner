@@ -165,12 +165,19 @@ describe("d1109-starts-engine, run C: a running session keeps its promise and ta
     expect(check.runnable.map((t) => t.title)).toEqual(["Task A", "Task B"]);
     const r = await start();
     const [promised] = await events(r, PROMISED_EVENT);
-    expect(promised).toEqual({ taskIds: [a.id, b.id], estimateUsdMicro: usd(2) });
+    // A01 (ADR 0008 point 5, W8f-left-24): the promise keeps each task's figure too, so the start
+    // line and the review add them as the plan card reads them.
+    expect(promised).toEqual({
+      taskIds: [a.id, b.id],
+      estimateUsdMicro: usd(2),
+      estimatesUsdMicro: [usd(1), usd(1)],
+    });
     expect(
       ((await store.session.mustGet(r.sessionId)).plan as { promise?: unknown }).promise,
     ).toEqual({
       taskIds: [a.id, b.id],
       estimateUsdMicro: usd(2),
+      estimatesUsdMicro: [usd(1), usd(1)],
     });
   });
 
