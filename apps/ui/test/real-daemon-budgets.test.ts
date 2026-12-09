@@ -50,6 +50,7 @@ import {
 import { intakeCardOf, intakeCardTotal } from "../src/pages/InboxPage.tsx";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
+import { CHF_REFUSALS_EXPECTED, probeChfRefusals } from "./chf-refusals.ts";
 import {
   composeWithRolePlayer,
   eventually,
@@ -3834,6 +3835,54 @@ describe("w8j-plain-words, wave 8: the monthly cap's card says Approve and Rejec
   }, 120_000);
 });
 
+/**
+ * A01 fixup1 (W8j-lce-budgetround; a sibling of the typed budgets the review of A01 did not name):
+ * the subscription allowance is a CHF amount the person types. Before, POST /settings/plan-allowance
+ * took 160.005 and kept CHF 160.01 (round2, half-up), a figure the person did not type; now it is
+ * refused in the one sentence with `details.reason` "chf_decimals" and the allowance is unchanged,
+ * also after a restart. The fake answers the same (settings-plan-allowance.test.tsx).
+ */
+describe("A01 fixup1: the allowance takes at most two decimals (W8j-lce-budgetround)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("POST /settings/plan-allowance with 160.005 is refused in the sentence and keeps nothing; 160.01 is kept as typed across a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-allow-"));
+    homes.push(home);
+    const over = {
+      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "0.8" },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    const first = await composeWithRolePlayer({}, over);
+    try {
+      const refused = await first.client.setPlanAllowance(160.005).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(refused).toBeInstanceOf(ApiError);
+      expect(refused).toMatchObject({
+        status: 400,
+        code: "validation",
+        message: "A CHF amount has at most two decimals, like 0.01 or 0.02.",
+        details: { reason: "chf_decimals" },
+      });
+      expect((await first.client.planAllowance()).chfMonthly).toBe(40);
+      expect(await first.client.setPlanAllowance(160.01)).toMatchObject({ chfMonthly: 160.01 });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const again = await composeWithRolePlayer({}, over);
+    try {
+      expect((await again.client.planAllowance()).chfMonthly).toBe(160.01);
+    } finally {
+      await settleSessions(again.rt);
+      await again.rt.close();
+    }
+  }, 60_000);
+});
+
 // sk-carried-nc, SK (W8j-rvcr-allowdefault, never cut: a money figure). The default plan
 // allowance was USD 50 said at the day's rate, so Settings read "CHF 62.50 a month (the default)"
 // at 1.25 and CHF 35.00 at 0.70: the default the person is offered changed with the rate. It is
@@ -4410,6 +4459,17 @@ describe("A01: a typed CHF budget has at most two decimals, and a stored one off
       expect((await rt.store.human.mustGet(rt.human.id)).notify_prefs.chat_ask_above).toBe(
         undefined,
       );
+      // A01 fixup1: every way the UI's client sends 0.015, chat's own commands included (the
+      // review removed the session.start and task refines with no case failing), answered as the
+      // fake answers them (money-typed-a01.test.tsx runs the same probe against the fake).
+      expect(
+        await probeChfRefusals(client, {
+          projectId: project.id,
+          taskId: t.id,
+          taskVersion: t.version,
+          agentId: rt.agent.id,
+        }),
+      ).toEqual(CHF_REFUSALS_EXPECTED);
       expect((await client.tasks(project.id)).map((x) => x.title)).toEqual(["Write the guide"]);
       expect((await rt.store.task.mustGet(t.id)).budget_chf_micro ?? 0).toBe(0);
       expect(await client.sessions({ projectId: project.id })).toHaveLength(0);

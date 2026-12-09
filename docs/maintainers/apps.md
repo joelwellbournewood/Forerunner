@@ -2646,8 +2646,13 @@ apps/ui/src/mobile/
   store.tsx          MobileController: bootstrap, pairing, refresh, change feed, outbox flush, answers,
                      receipts, notes, planCard/sendPlan/undo, chat; MobileProvider, useMobileState
   intent.ts          phrases -> module-Q commands (EN/DE, CHF/USD, tonight/tomorrow/until HH:MM), one
-                     question with options when unclear, refuses content envelopes
-  change-card.ts     ONE card per plan (risk, scope, duration, cost), inversePlan, renderCard
+                     question with options when unclear, refuses content envelopes; a CHF with more
+                     than two decimals is a `refusal` (CHF_TWO_DECIMALS) and no plan, a decimal
+                     comma stays one amount (A01 fix-up 1, ADR 0008)
+  change-card.ts     ONE card per plan (risk, scope, duration, cost), inversePlan, renderCard;
+                     `planAmountProblem` refuses a plan whose CHF has more than two decimals (the
+                     card builder and the controller's sendPlan check it), an undo restores a
+                     stored figure in whole centimes (A01 fix-up 1)
   change-log.ts      per-install log (200 entries), remote status mapping, canUndo
   outbox.ts          offline queue, batches to /sync/outbox, duplicates never applied twice
   uploads.ts         offline upload queue: files picked while unreachable, resent under their clientId
@@ -4238,6 +4243,15 @@ These cases run the UI's own client against the real daemon (no UI source change
   fake daemon keeps each as the CHF set and says its USD at `rateNow()`, as the daemon. Before, the CHF typed was
   turned into USD at the day's rate and stored as that USD, so it read another CHF figure once the rate moved. Tests:
   real-daemon-budgets.test.ts "w8j-chf-budgets, wave 8" cases; settings.test.tsx expects `budget_chf` in the values sent.
+- A01 fix-up 1 (W8j-lce-budgetround, ADR 0008): every field a CHF is typed in refuses more than two decimals in
+  `CHF_TWO_DECIMALS`, said where the person typed it: New task and Edit (the form's alert), a Settings money row
+  (`setting-value-problem`), a monthly job's "Budget for the run (CHF)" (now a text CHF field, `kind: "money"`, whose
+  `runChfProblem` says the sentence, or why else it is refused, under it as `setting-field-budget_chf-problem`; before,
+  Apply only greyed out), the subscription allowance (`plan-allowance-problem`, Save off). A stored figure off a centime
+  opens and reads cut (`runChfInitial`, the chat-asks-first initial value, the rows' summaries). The fake daemon answers
+  a refused body 409 `conflict` with `details.reason` `chf_decimals` and refuses a command's CHF in the sentence, as the
+  daemon does; `test/chf-refusals.ts` is one probe both read (`money-typed-a01.test.tsx` against the fake,
+  `real-daemon-budgets.test.ts` against the daemon).
 - apps/ui/test/fake-daemon.ts `fakeSessionCapUsd(rate)` (w8i-redo-words, W8i-chf-sessiondefault): a start with no
   budget runs with CHF 5.00 at the fake's rate (`FAKE_SESSION_CAP_CHF_MICRO`, billing's `DEFAULT_SESSION_CAP_CHF` and
   `defaultSessionCapUsdMicro` imported by path, so it cannot drift; `GET /me`'s `sessionCapDefault` answers it unless

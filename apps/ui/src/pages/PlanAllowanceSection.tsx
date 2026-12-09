@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { describeError, isRouteMissing, type PlanAllowanceView } from "../api/client.ts";
 import { RouteMissing } from "../components/RouteMissing.tsx";
 import { Button, ErrorBanner, Field, INPUT_CLASS } from "../components/ui.tsx";
-import { formatAmount } from "../lib/money.ts";
+import { chfInputProblem, chfToMicro, formatAmount } from "../lib/money.ts";
 import { useClient } from "../store/context.tsx";
 
 const chf = (n: number) => `CHF ${formatAmount(Math.round(n * 1_000_000))}`;
@@ -39,7 +39,11 @@ export function PlanAllowanceSection() {
     return () => ctrl.abort();
   }, [client]);
 
-  const amount = Number(draft.replace(/['\s]/g, "").replace(",", "."));
+  // A01 fixup1 (W8j-lce-budgetround): read as every CHF field reads it (`chfToMicro`); more than
+  // two decimals is said under the field (before, 160.005 was sent and kept as CHF 160.01).
+  const problem = chfInputProblem(draft.replace(/\s/g, ""));
+  const micro = problem ? null : chfToMicro(draft.replace(/\s/g, ""));
+  const amount = micro === null ? Number.NaN : micro / 1_000_000;
   const valid = draft.trim() !== "" && Number.isFinite(amount) && amount > 0;
 
   const save = async (e: FormEvent) => {
@@ -113,6 +117,14 @@ export function PlanAllowanceSection() {
               data-testid="plan-allowance-input"
             />
           </Field>
+          {problem ? (
+            <p
+              className="text-sm text-red-700 dark:text-red-300"
+              data-testid="plan-allowance-problem"
+            >
+              {problem}
+            </p>
+          ) : null}
           {missing === "setPlanAllowance" ? (
             <RouteMissing route="setPlanAllowance" what="saving the subscription allowance" />
           ) : error ? (

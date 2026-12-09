@@ -88,6 +88,19 @@ describe("Settings → Claude subscription allowance (U-052)", () => {
     expect(refused.status).toBe(400);
     expect(String(refused.body.message)).toContain("positive amount of CHF per month");
     expect(await first.rowAllowance()).toBe(200_000_000);
+    // A01 fixup1 (W8j-lce-budgetround): more than two decimals is refused in the one sentence and
+    // keeps nothing (before, 160.005 was kept as CHF 160.01).
+    const decimals = await first.req("POST", { chfMonthly: 160.005 });
+    expect(decimals.status).toBe(400);
+    expect(decimals.body).toMatchObject({
+      code: "validation",
+      message: "A CHF amount has at most two decimals, like 0.01 or 0.02.",
+      details: { reason: "chf_decimals" },
+    });
+    expect(await first.rowAllowance()).toBe(200_000_000);
+    expect(
+      (JSON.parse(readFileSync(configPath(first.dirs), "utf8")) as SetupConfig).subscription,
+    ).toEqual({ planUsdMonthly: 200, planChfMonthly: 160 });
 
     await first.rt.close();
     const second = await start();
@@ -466,6 +479,47 @@ describe("w8j-carried-rest, wave 8: an allowance typed at setup is the CHF typed
         env: { FORERUNNER_HOME: mkdtempSync(join(tmpdir(), "fr-allowance-setup-both-")) },
       }),
     ).rejects.toThrow(/either --plan-chf-monthly or --plan-usd-monthly/);
+    expect(await fresh.list()).toEqual([]);
+  }, 120_000);
+
+  // A01 fixup1 (W8j-lce-budgetround; ADR 0008 amendment of 2026-12-09, point 3): the allowance is a
+  // CHF the person types, so it has at most two decimals at the setup question and in the flag, as
+  // in Settings. Before, "160.005" was kept as CHF 160.01 and "99.999" as CHF 100.00, above what
+  // was typed.
+  it("160.005 at the setup question or in --plan-chf-monthly is refused in the one sentence and nothing is kept", async () => {
+    const vault = new MemoryVault({});
+    const home = mkdtempSync(join(tmpdir(), "fr-allowance-setup-dec-"));
+    const report = await runSetup(vault, {
+      nonInteractive: false,
+      installRecord: false,
+      subscriptionToken: OAUTH,
+      env: { FORERUNNER_HOME: home },
+      prompt: async (question) => (question.trim().startsWith("Plan allowance") ? "160.005" : ""),
+    });
+    expect(report.results.planAllowance).toMatchObject({
+      ok: false,
+      summary:
+        "The plan allowance had more than two decimals; the default applies, CHF 40.00 a month.",
+      problems: [
+        "A CHF amount has at most two decimals, like 0.01 or 0.02. Set it later in Settings, Claude subscription allowance.",
+      ],
+    });
+    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+    const file = JSON.parse(readFileSync(configPath(dirs), "utf8")) as SetupConfig;
+    expect(file.subscription?.planChfMonthly).toBeUndefined();
+
+    const fresh = new MemoryVault({});
+    await expect(
+      runSetup(fresh, {
+        nonInteractive: true,
+        installRecord: false,
+        subscriptionToken: OAUTH,
+        planChfMonthly: "160.005",
+        env: { FORERUNNER_HOME: mkdtempSync(join(tmpdir(), "fr-allowance-setup-decflag-")) },
+      }),
+    ).rejects.toThrow(
+      "--plan-chf-monthly: A CHF amount has at most two decimals, like 0.01 or 0.02.",
+    );
     expect(await fresh.list()).toEqual([]);
   }, 120_000);
 });

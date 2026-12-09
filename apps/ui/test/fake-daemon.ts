@@ -298,6 +298,10 @@ import {
   lastResultBesideNext,
   PR_KEPT_GONE_REASON,
 } from "@forerunner/runtime/session/github-wait";
+import {
+  isWholeCents,
+  numberHasMoreThanTwoDecimals,
+} from "@forerunner/runtime/session/money-words";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import {
   NO_MODEL_CHAT_LINK,
@@ -2333,6 +2337,51 @@ function bodyWords(error: { message: string; issues: Array<{ message: string }> 
     : error.message;
 }
 
+/**
+ * A01 fixup1: a body the schema refused, answered as the daemon answers it. A CHF with more than
+ * two decimals is the daemon's `validation` with `details.reason` "chf_decimals", which its error
+ * mapping sends as 409 "conflict" with the cause in the details (before, the fake said 400
+ * "validation" with no details); any other body problem as the fake said it before.
+ */
+function bodyRefused(c: Context, error: { message: string; issues: Array<{ message: string }> }) {
+  if (bodyWords(error) === CHF_TWO_DECIMALS)
+    return c.json(
+      {
+        code: "conflict",
+        message: CHF_TWO_DECIMALS,
+        details: { reason: "chf_decimals", cause: "validation" },
+      },
+      409,
+    );
+  return errorBody(c, 400, "validation", bodyWords(error));
+}
+
+/**
+ * A01 fixup1, as the commands' schemas (`budget.set` amountChf, `session.start` budgetChf, a
+ * task's `budget_chf_micro`, a monthly job's `budget_chf`, `chat_ask_above`): a CHF with more than
+ * two decimals is refused in the one sentence before anything else is read. Before, the fake
+ * refused it only for chat_ask_above, so a screen could pass against the fake with a 0.015 the
+ * daemon refuses.
+ */
+function commandChfProblem(name: string, params: Record<string, unknown>): string | null {
+  const off = (v: unknown) => typeof v === "number" && numberHasMoreThanTwoDecimals(v);
+  if (name === "budget.set" && off(params.amountChf)) return CHF_TWO_DECIMALS;
+  if (name === "session.start" && off(params.budgetChf)) return CHF_TWO_DECIMALS;
+  if (
+    (name === "task.create" || name === "task.update") &&
+    typeof params.budget_chf_micro === "number" &&
+    !isWholeCents(params.budget_chf_micro)
+  )
+    return CHF_TWO_DECIMALS;
+  if (name === "settings.set") {
+    const v = params.value as { budget_chf?: unknown } | null | undefined;
+    if ((params.key === "calibration" || params.key === "handover") && off(v?.budget_chf))
+      return CHF_TWO_DECIMALS;
+    if (params.key === "chat_ask_above" && off(params.value)) return CHF_TWO_DECIMALS;
+  }
+  return null;
+}
+
 export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const token = options.token ?? randomBytes(16).toString("hex");
   const eventDelayMs = options.eventDelayMs ?? 150;
@@ -3516,7 +3565,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   };
   app.post("/projects", async (c) => {
     const parsed = CreateProjectBody.safeParse(await c.req.json());
-    if (!parsed.success) return errorBody(c, 400, "validation", bodyWords(parsed.error));
+    if (!parsed.success) return bodyRefused(c, parsed.error);
     // As the daemon (d1109-onerepo-link, `RepositoryUse.check`): the link first, before
     // anything is written: a URL on another host, a project here that uses it, the repository's
     // own project that is not on this computer (the offer, Take it over, Work together).
@@ -4366,7 +4415,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const closed = joinedRefusalOf(id);
     if (closed) return errorBody(c, 409, "conflict", closed);
     const parsed = CreateTaskBody.safeParse(await c.req.json());
-    if (!parsed.success) return errorBody(c, 400, "validation", bodyWords(parsed.error));
+    if (!parsed.success) return bodyRefused(c, parsed.error);
     // Like the daemon (U-040): an unknown or cancelled dependency is refused, nothing written.
     const deps = checkFakeDependencies(state.tasks, id, null, parsed.data.dependsOn);
     if (!deps.ok) return errorBody(c, 409, "conflict", deps.message);
@@ -4508,7 +4557,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const task = state.tasks.find((t) => t.id === c.req.param("id"));
     if (!task) return errorBody(c, 404, "not_found", "no such task");
     const parsed = UpdateTaskBody.safeParse(await c.req.json());
-    if (!parsed.success) return errorBody(c, 400, "validation", bodyWords(parsed.error));
+    if (!parsed.success) return bodyRefused(c, parsed.error);
     if (parsed.data.version !== task.version) return stale(c, task);
     if (!["draft", "ready", "needs_human", "failed"].includes(task.status))
       return errorBody(
@@ -5342,7 +5391,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
 
   app.post("/sessions", async (c) => {
     const parsed = StartSessionBody.safeParse(await c.req.json());
-    if (!parsed.success) return errorBody(c, 400, "validation", bodyWords(parsed.error));
+    if (!parsed.success) return bodyRefused(c, parsed.error);
     // w8j-start-truth (W8j-chf-queuedstart), as the daemon's `startBudgetAt`: the CHF typed is
     // the budget; its USD is built at the day's rate (a CHF figure wins over a USD one, unless
     // that USD is the CHF's at the rate already: fixup2 of helpers-visible).
@@ -9159,6 +9208,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     "shared_with",
   ]);
   const plan = (name: string, params: Record<string, unknown>): PlanOutcome => {
+    const chfProblem = commandChfProblem(name, params);
+    if (chfProblem) return refuse(chfProblem);
     const projectRef = typeof params.project === "string" ? params.project : undefined;
     if (name === "email.mode.set") {
       // As the daemon's command (spec S.15, Q high risk; ADR 0066 amended): the agent must be
@@ -11467,6 +11518,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/settings/plan-allowance", (c) => c.json(allowanceView()));
   app.post("/settings/plan-allowance", async (c) => {
     const { chfMonthly } = (await c.req.json().catch(() => ({}))) as { chfMonthly?: unknown };
+    // A01 fixup1, as the daemon's PlanAllowanceBody: more than two decimals in the one sentence.
+    if (typeof chfMonthly === "number" && numberHasMoreThanTwoDecimals(chfMonthly)) {
+      return c.json(
+        { code: "validation", message: CHF_TWO_DECIMALS, details: { reason: "chf_decimals" } },
+        400,
+      );
+    }
     if (typeof chfMonthly !== "number" || !(chfMonthly > 0) || chfMonthly > 100_000) {
       return errorBody(
         c,

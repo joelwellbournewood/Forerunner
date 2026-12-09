@@ -186,3 +186,46 @@ describe("parseIntent: the scenario-9 sentence", () => {
     expect(matchProjects(PROJECTS, "")).toEqual([]);
   });
 });
+
+/**
+ * A01 fixup1 (W8j-lce-budgetround, never cut): a CHF amount said on the phone has at most two
+ * decimals. Before, every amount pattern took 0.015 as amountChf 0.015 (the card said CHF 0.01).
+ */
+describe("A01 fixup1: a CHF amount with more than two decimals is refused in the one sentence", () => {
+  const TWO = "A CHF amount has at most two decimals, like 0.01 or 0.02.";
+  for (const said of [
+    "set the project budget to 0.015",
+    "set the session budget to 0.015 CHF until tomorrow",
+    "give it 0.015 francs",
+    "gib ihm 2,345 Franken heute Nacht",
+    "raise the monthly cap to 150.005",
+    "start a session with 2.345 chf",
+    "switch to the game, give it 0.015 francs and start a session on my PC",
+  ]) {
+    it(`"${said}": no command, the refusal`, () => {
+      const r = parseIntent(said, ctx);
+      expect(r.commands).toEqual([]);
+      expect(r.question).toBeUndefined();
+      expect(r.refusal).toBe(TWO);
+    });
+  }
+
+  it("whole centimes are taken as said, a decimal comma included, and a USD amount is converted, not refused", () => {
+    expect(parseIntent("give it 1,50 francs", ctx).commands[0]?.params).toEqual({
+      scope: "session",
+      amountChf: 1.5,
+      project: "proj_pharma",
+    });
+    expect(parseIntent("set the project budget to 0.01", ctx).commands[0]?.params).toEqual({
+      scope: "project",
+      amountChf: 0.01,
+      project: "proj_pharma",
+    });
+    expect(parseIntent("start a session with 2.34 chf", ctx).commands[0]?.params).toMatchObject({
+      budgetChf: 2.34,
+    });
+    const usd = parseIntent("set the project budget to 0.015 USD", ctx);
+    expect(usd.refusal).toBeUndefined();
+    expect(usd.commands[0]?.params).toMatchObject({ amountUsdMicro: 15_000 });
+  });
+});

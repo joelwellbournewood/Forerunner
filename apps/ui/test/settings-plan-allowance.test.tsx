@@ -93,3 +93,55 @@ describe("Settings -> Claude subscription allowance (U-052)", () => {
     expect(within(section).getByTestId("plan-allowance-save")).toBeDisabled();
   });
 });
+
+/**
+ * A01 fixup1 (W8j-lce-budgetround, a sibling the review of A01 did not name; ADR 0008 amendment of
+ * 2026-12-09, point 3): the allowance is a CHF amount the person types, so it has at most two
+ * decimals too. Before, 160.005 was sent and the daemon kept CHF 160.01 (half-up), a figure the
+ * person did not type. Now the field says the one sentence and nothing is sent; the daemon and
+ * the fake refuse it in the same words (real-daemon-budgets.test.ts, "A01 fixup1: the allowance").
+ */
+describe("A01 fixup1: the subscription allowance takes at most two decimals", () => {
+  it("160.005 says the sentence under the field and sends nothing; 160.01 is sent as typed", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({
+      setup: { credentials: { github: true, anthropicApiKey: false, subscription: true } },
+    });
+    renderApp("/settings", harness);
+    const section = await screen.findByTestId("plan-allowance-section");
+    const input = await within(section).findByTestId("plan-allowance-input");
+    await user.clear(input);
+    await user.type(input, "160.005");
+    expect(within(section).getByTestId("plan-allowance-problem").textContent).toBe(
+      "A CHF amount has at most two decimals, like 0.01 or 0.02.",
+    );
+    expect(within(section).getByTestId("plan-allowance-save")).toBeDisabled();
+    await user.type(input, "{Enter}");
+    expect(postedCalls(harness, "/settings/plan-allowance")).toHaveLength(0);
+    await user.clear(input);
+    await user.type(input, "160,01");
+    expect(within(section).queryByTestId("plan-allowance-problem")).toBeNull();
+    await user.click(within(section).getByTestId("plan-allowance-save"));
+    expect(await within(section).findByTestId("plan-allowance-saved")).toHaveTextContent(
+      "of CHF 160.01 a month",
+    );
+    expect(postedCalls(harness, "/settings/plan-allowance").map((c) => c.body)).toEqual([
+      { chfMonthly: 160.01 },
+    ]);
+  });
+
+  it("the fake daemon refuses 160.005 as the daemon does and keeps the allowance it had", async () => {
+    const harness = createHarness();
+    const refused = await harness.client.setPlanAllowance(160.005).then(
+      () => null,
+      (e: unknown) => e as { status: number; code: string; message: string; details?: unknown },
+    );
+    expect(refused).toMatchObject({
+      status: 400,
+      code: "validation",
+      message: "A CHF amount has at most two decimals, like 0.01 or 0.02.",
+      details: { reason: "chf_decimals" },
+    });
+    expect((await harness.client.planAllowance()).chfMonthly).toBe(40);
+  });
+});

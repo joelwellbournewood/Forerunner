@@ -836,7 +836,10 @@ already stored a `sk-ant-oat…` token; format-checked only, no request, ADR 004
 subscription source exists, the plan allowance (w8j-carried-rest, W8j-chf-setupallowance: the
 question asks "Enter an amount of CHF" with the default, CHF 40.00 a month at every rate,
 `planAllowanceQuestion()`, and takes "160", "160,50" or "CHF 160",
-`parsePlanChfMonthly`; `--plan-chf-monthly` the same; both kept as the CHF typed,
+`parsePlanChfMonthly`; `--plan-chf-monthly` the same; more than two decimals ("160.005") is
+refused in `CHF_TWO_DECIMALS`, the question keeping the default and saying why, the flag a
+`validation` error (A01 fix-up 1; before, it was rounded to CHF 160.01; test
+`plan-allowance-route.test.ts` "160.005 at the setup question ..."); both kept as the CHF typed,
 `subscription.planChfMonthly`, with `planUsdMonthly` its USD at FORERUNNER_CHF_PER_USD or 0.80,
 `chfPerUsdOfEnv`, as a Settings save keeps them; `--plan-usd-monthly` and
 `FORERUNNER_PLAN_USD_MONTHLY` are an operator's explicit USD, written as `planUsdMonthly` alone;
@@ -930,7 +933,8 @@ principal, `<agent>_imap_password` for another agent). Test: `secret-store-route
 CHF at `rt.chfPerUsd()`, its `origin` (`default`, `config`, or `env`/`option` from compose),
 `overridden` when `FORERUNNER_PLAN_USD_MONTHLY` or the composition decides, `stopShare` from the
 row's `planShareCap`); `POST /settings/plan-allowance { chfMonthly }` (positive, at most
-100,000; converted to USD at the day's rate, rounded to cents; written to `config.json`'s
+100,000, at most two decimals: more is 400 `validation` with `details.reason` `chf_decimals` and
+nothing kept, A01 fix-up 1; converted to USD at the day's rate, rounded to cents; written to `config.json`'s
 `subscription.planUsdMonthly`, created through `runSetup` when missing, and to the subscription
 row's `limits.planUsdMicro`; `rt.billing.planAllowance` follows; a `settings.plan_allowance`
 audit row; 400 for a bad amount, 409 while the environment decides). Test:

@@ -2347,12 +2347,26 @@ app, notifications, the agent's commits and its email signature use it at once, 
 
 Every amount of money the app shows is cut to whole centimes, never rounded up: CHF 4.986712
 left reads CHF 4.98, so a figure of what is left or of a limit is never more than there is, and an
-amount above zero under a centime reads "less than CHF 0.01". Continue after Forerunner closed,
-or after a wait for Claude, starts with exactly the amount its line names, on your computer and
-on your phone. A session that goes on by itself after a wait for Claude goes on with the amount
-its page names: its budget less everything it spent, the critic's reviews included, whatever the
-exchange rate on the day it goes on; with less than a centime left it does not go on. An amount you type in CHF has at most two decimals; with more (0.015), the field,
-chat and the app say "A CHF amount has at most two decimals, like 0.01 or 0.02." and keep nothing.
+amount above zero under a centime reads "less than CHF 0.01". The same holds in Settings (a
+monthly job's budget or the amount above which chat asks first, set before this rule as CHF 4.375,
+reads CHF 4.37), on a change card, on your phone's card, in the email that tells you a task by
+email is done ("Cost:" is the francs it booked) and in a project's summary read aloud ("Spent
+5.60 francs.", the francs its work booked). Where a total is said in parts, such as a session
+review's work and reviews, the parts add up to the total said beside them. Continue after
+Forerunner closed, or after a wait for Claude, starts with exactly the amount its line names, on
+your computer and on your phone. A session that goes on by itself after a wait for Claude goes on
+with the amount its page names: its budget less everything it spent, the critic's reviews
+included, whatever the exchange rate on the day it goes on; with less than a centime left it does
+not go on.
+
+An amount you type in CHF has at most two decimals. With more (0.015), you read "A CHF amount has
+at most two decimals, like 0.01 or 0.02." and nothing is kept or sent, wherever you type it: a
+task's or a project's budget, the Start dialog, a Settings amount, a monthly job's "Budget for the
+run (CHF)" (the sentence shows under the field), your Claude subscription allowance, the
+allowance question in `fr setup` (the default, CHF 40.00 a month, applies until you set it in
+Settings) and `fr setup --plan-chf-monthly`, chat on your computer, and on your phone the amount
+field on Remote, a sentence you type or say there ("set the project budget to 0.015") and phone
+chat. In these fields and on your phone a comma works as the decimal point: 1,50 is CHF 1.50.
 What a session or a task spent reads the same on your phone as on your computer, in the francs
 it cost on the day it ran, whatever the day's exchange rate is now. On a session's page, each
 task's figure under **Tasks in this session** is the one its own lines in the log add up to, and

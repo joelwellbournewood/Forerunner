@@ -178,3 +178,22 @@ describe("inversePlan", () => {
     expect(inversePlan(stop, buildPlanCard(stop, ctx), ctx)).toBeNull();
   });
 });
+
+// A01 fixup1 (W8j-lce-budgetround): the card builder refuses a plan whose CHF has more than two
+// decimals, whatever built it (a sentence, the Remote controls, an undo): it would say the figure
+// cut while the plan carries the uncut one.
+describe("A01 fixup1: no card for a CHF with more than two decimals", () => {
+  it("budget.set 0.015 and session.start 4.986 are refused in the one sentence; 0.01 makes a card", () => {
+    const TWO = "A CHF amount has at most two decimals, like 0.01 or 0.02.";
+    expect(() =>
+      buildPlanCard([{ name: "budget.set", params: { scope: "session", amountChf: 0.015 } }], ctx),
+    ).toThrow(TWO);
+    expect(() =>
+      buildPlanCard([{ name: "session.start", params: { runner: "pc", budgetChf: 4.986 } }], ctx),
+    ).toThrow(TWO);
+    expect(
+      buildPlanCard([{ name: "budget.set", params: { scope: "session", amountChf: 0.01 } }], ctx)
+        .newValue,
+    ).toBe("CHF 0.01");
+  });
+});

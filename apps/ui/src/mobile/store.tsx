@@ -59,6 +59,7 @@ import {
   chfPerUsdFrom,
   inversePlan,
   type MobileChangeCard,
+  planAmountProblem,
 } from "./change-card.ts";
 import { type ChangeEntry, ChangeLog } from "./change-log.ts";
 import { LocalOutbox } from "./outbox.ts";
@@ -1280,6 +1281,10 @@ export class MobileController {
 
   /** Send a confirmed plan as ONE remote command for the PC (ADR 0032) and log it. */
   async sendPlan(input: SendPlanInput): Promise<SendPlanResult> {
+    // A01 fixup1 (W8j-lce-budgetround): a CHF with more than two decimals is never sent, whatever
+    // built the plan; the PC would refuse it after the person confirmed a card that said it cut.
+    const problem = planAmountProblem(input.plan);
+    if (problem) throw new StateApiError("validation", problem, 400);
     const ctx = this.cardContext();
     const card = input.card ?? buildPlanCard(input.plan, ctx);
     const clientId = newClientId();

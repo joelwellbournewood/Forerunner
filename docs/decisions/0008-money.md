@@ -533,3 +533,41 @@ Tests: `services/state-api/test/routes.test.ts` ("a session's log lines read at 
 at", at 0.70 and 1.25), `packages/commands/test/commands.test.ts` ("A01: CHF 0.015 and 0.008 are
 refused ...") and `apps/ui/test/real-daemon-budgets.test.ts` ("CHF 0.015 is refused on a task,
 ...").
+
+## Amendment of 2026-12-09: every place a CHF is typed, and every figure read, follows the rule (A01, fix-up 1)
+
+The review of A01 found the rule of point 3 (amendment of 2026-12-09, "a figure of money is cut to
+whole centimes") missing where a CHF is typed outside the desktop's fields, and guards of points 1,
+3 and 4 that no test would miss:
+
+- The phone's Remote amount field and its typed or spoken sentences took CHF 0.015: the card said
+  CHF 0.01 while `amountChf` 0.015 was sent. The phone now refuses it in the one sentence at three
+  places: the parser (`mobile/intent.ts`, a refusal and no plan), the card builder
+  (`planAmountProblem` in `mobile/change-card.ts`, whatever built the plan) and the controller's
+  one send (`sendPlan`). Phone chat says it in place and relays nothing. An undo restores a stored
+  project budget or month cap in whole centimes. A decimal comma ("1,50") stays one amount.
+- A monthly job's "Budget for the run (CHF)" refused 0.015 by greying out Apply with no word of
+  why. The field is now a CHF field (`runChfProblem`) that says the one sentence, or why else it is
+  refused, under it.
+- The Claude subscription allowance (Settings, its route `POST /settings/plan-allowance`, the
+  setup question and `fr setup --plan-chf-monthly`) kept 160.005 as CHF 160.01 and 99.999 as
+  CHF 100.00. It is refused in the one sentence: the route answers 400 `validation` with
+  `details.reason` `chf_decimals`, the setup question keeps the default and says why, the flag
+  fails.
+- The test daemon (`apps/ui/test/fake-daemon.ts`) refused none of the commands and answered the
+  bodies 400 where the daemon answers 409 `conflict` `chf_decimals`; it now answers as the daemon
+  does, and one probe (`apps/ui/test/chf-refusals.ts`) reads both.
+
+Tests: `apps/ui/test/mobile-remote.test.tsx` and `apps/ui/test/mobile-intent.test.ts` ("A01
+fixup1"), `apps/ui/test/money-typed-a01.test.tsx` (every desktop field, the stored half-centime on
+Settings and the change card, the fake's answers), `apps/ui/test/settings-plan-allowance.test.tsx`,
+`apps/ui/test/real-daemon-budgets.test.ts` ("A01 fixup1: the allowance takes at most two decimals",
+across a restart), `packages/runtime/test/plan-allowance-route.test.ts`,
+`packages/runtime/test/subscription-path.test.ts`, and for the figures read:
+`packages/capabilities/test/email-commands.test.ts` (an email's Cost, CHF 3.717677 reads CHF 3.71),
+`packages/commands/test/commands.test.ts` (the summary read aloud says the CHF booked at 1.25 on a
+day at 0.70, CHF 5.60), `services/cloud-runner/test/runner.test.ts` (the email port runs on the
+cap's CHF and hands the completion the CHF booked), `packages/runtime/test/run-indicator.test.ts`,
+`apps/ui/test/mobile-change-card.test.ts`, `packages/critic/test/session-review.test.ts` and
+`packages/runtime/test/promise-total-a01.test.ts` (the parts of CHF 0.18 add up to it). Each
+fails when its guard is taken out.

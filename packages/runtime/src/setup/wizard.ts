@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { CHF_TWO_DECIMALS } from "@forerunner/billing/cents";
 import { type AppDirs, appDirs, ForerunnerError, join, log, osFacts } from "@forerunner/platform";
 import type { Vault } from "@forerunner/vault";
 import {
@@ -19,6 +20,7 @@ import {
   type PlanAllowance,
   parsePlanChfMonthly,
   planAllowanceOfChf,
+  planChfHasMoreThanTwoDecimals,
   resolvePlanAllowance,
 } from "./plan-allowance.ts";
 import {
@@ -437,13 +439,18 @@ export async function runSetup(vault: Vault, input: SetupInput): Promise<SetupRe
     const answer = (await input.prompt(planAllowanceQuestion(), false)).trim();
     if (answer) {
       planFromPrompt = parsePlanChfMonthly(answer);
+      // A01 fixup1 (W8j-lce-budgetround): more than two decimals is said as such, not as "not an
+      // amount", and nothing is kept (before, "160.005" was kept as CHF 160.01).
+      const decimals = planChfHasMoreThanTwoDecimals(answer);
       results.planAllowance =
         planFromPrompt === null
           ? {
               ok: false,
-              summary: `The plan allowance was not an amount of CHF; the default applies, ${chfAMonth(DEFAULT_PLAN_CHF_MONTHLY * 1_000_000)}.`,
+              summary: `${decimals ? "The plan allowance had more than two decimals" : "The plan allowance was not an amount of CHF"}; the default applies, ${chfAMonth(DEFAULT_PLAN_CHF_MONTHLY * 1_000_000)}.`,
               problems: [
-                "Enter a positive number of CHF such as 160, or set it later in Settings, Claude subscription allowance.",
+                decimals
+                  ? `${CHF_TWO_DECIMALS} Set it later in Settings, Claude subscription allowance.`
+                  : "Enter a positive number of CHF such as 160, or set it later in Settings, Claude subscription allowance.",
               ],
               details: { kind: "plan_allowance" },
             }

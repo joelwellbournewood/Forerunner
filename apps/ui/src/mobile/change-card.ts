@@ -1,5 +1,6 @@
+import { numberHasMoreThanTwoDecimals } from "@forerunner/runtime/session/money-words";
 import type { PlanCommand } from "../api/state-client.ts";
-import { formatChf } from "../lib/money.ts";
+import { CHF_TWO_DECIMALS, floorToCents, formatChf } from "../lib/money.ts";
 import { describeUntil } from "./time.ts";
 
 /**
@@ -86,6 +87,28 @@ export function chfShort(micro: number): string {
 
 export function chfToMicro(chf: number): number {
   return Math.round(chf * MICRO);
+}
+
+/**
+ * A01 fixup1 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09, point 3): why a plan cannot
+ * be shown or sent, when a CHF it names has more than two decimals (`amountChf`, `budgetChf`):
+ * such a figure names no centime, the card would say it cut and the PC refuses it. Null when
+ * every CHF is whole centimes. The Remote screen and chat refuse it as typed; this is the one
+ * check at the card and at the controller's send, whatever built the plan.
+ */
+export function planAmountProblem(plan: readonly PlanCommand[]): string | null {
+  for (const command of plan) {
+    for (const key of ["amountChf", "budgetChf"] as const) {
+      const v = command.params[key];
+      if (typeof v === "number" && numberHasMoreThanTwoDecimals(v)) return CHF_TWO_DECIMALS;
+    }
+  }
+  return null;
+}
+
+/** A CHF the phone builds from a stored figure (an undo's previous value), in whole centimes. */
+function wholeChf(micro: number): number {
+  return floorToCents(Math.round(micro)) / MICRO;
 }
 
 export function maxRisk(risks: readonly Risk[]): Risk {
@@ -334,6 +357,8 @@ export function cardFor(
 
 /** ONE card for a plan (spec Q.9): parts in order, the highest risk and widest scope win. */
 export function buildPlanCard(plan: readonly PlanCommand[], ctx: CardContext): MobileChangeCard {
+  const problem = planAmountProblem(plan);
+  if (problem) throw new Error(problem);
   if (plan.length === 0) throw new Error("a plan needs at least one command");
   let active = ctx.activeProjectId;
   const parts: MobileChangeCard[] = [];
@@ -405,9 +430,11 @@ export function inversePlan(
         const previous = part ? projectOf(ctx, part.projectId) : null;
         const params: Record<string, unknown> = { scope: p.scope ?? "session", restore: true };
         if (p.project !== undefined) params.project = p.project;
-        if (p.scope === "project" && previous) params.amountChf = previous.budgetChfMicro / MICRO;
+        // A01 fixup1: the figure the card said, in whole centimes; a budget stored at CHF 0.015
+        // before the two-decimal rule goes back to CHF 0.01, which the PC takes.
+        if (p.scope === "project" && previous) params.amountChf = wholeChf(previous.budgetChfMicro);
         if (p.scope === "month" && ctx.monthlyCeilingChfMicro !== null) {
-          params.amountChf = ctx.monthlyCeilingChfMicro / MICRO;
+          params.amountChf = wholeChf(ctx.monthlyCeilingChfMicro);
         }
         out.push({ name: "budget.set", params });
         break;

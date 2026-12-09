@@ -1,7 +1,13 @@
 import { webAccessWords } from "@forerunner/runtime/wiring/web-access";
 import type { SettingView } from "../api/client.ts";
 import { Field, INPUT_CLASS } from "../components/ui.tsx";
-import { chfToMicro, floorToCents, formatAmount, hasMoreThanTwoDecimals } from "../lib/money.ts";
+import {
+  chfInputProblem,
+  chfToMicro,
+  floorToCents,
+  formatAmount,
+  formatChf,
+} from "../lib/money.ts";
 import { AUTONOMY_LEVELS } from "../lib/plain-words.ts";
 import { reviewLevelName, reviewLevelValue } from "../lib/task-actions.ts";
 import { webAccessDisplay, webAccessInitial, webAccessParams } from "./WebAccessInput.tsx";
@@ -28,12 +34,15 @@ const REVIEW_LEVEL_OPTIONS = [1, 2, 3].map((t) => ({
 export interface FieldSpec {
   name: string;
   label: string;
-  kind: "checkbox" | "time" | "number" | "select" | "text" | "lines";
+  /** "money": a CHF amount as typed (a point or a comma), with its problem said under it. */
+  kind: "checkbox" | "time" | "number" | "select" | "text" | "lines" | "money";
   options?: readonly { value: string; label: string }[];
   min?: number;
   max?: number;
   step?: number;
   hint?: string;
+  /** Why the typed value cannot be sent, in one sentence under the field; null when it can. */
+  problem?: (value: string) => string | null;
 }
 
 export type FieldValues = Record<string, string>;
@@ -300,6 +309,27 @@ const fields = (
   display: (raw) => display(readFields(raw)),
 });
 
+/** The most a monthly job's run may be given (the daemon's `MonthlyJobFields.budget_chf`). */
+const RUN_CHF_MAX_MICRO = 1_000_000_000;
+
+/**
+ * A01 fixup1 (W8j-lce-budgetround, never cut; ADR 0008 amendment of 2026-12-09, point 3): why a
+ * monthly job's run cap as typed cannot be sent, in one sentence under the field, as every other
+ * money field in Settings says it. Before, 0.015 (and anything else the run cap refused) only
+ * greyed out Apply, with no word of why; the number input's own validity was never shown.
+ */
+export function runChfProblem(value: string): string | null {
+  if (!value.trim()) return null;
+  const decimals = chfInputProblem(value);
+  if (decimals) return decimals;
+  const micro = chfToMicro(value);
+  if (micro === null) return "Type an amount in CHF, like 8.00 or 8,00.";
+  if (micro <= 0) return "The run's budget must be more than CHF 0.00.";
+  if (micro > RUN_CHF_MAX_MICRO)
+    return `The run's budget is at most ${formatChf(RUN_CHF_MAX_MICRO)}.`;
+  return null;
+}
+
 const MONTH_FIELDS: readonly FieldSpec[] = [
   { name: "day", label: "Day of the month", kind: "number", min: 1, max: 31, step: 1 },
   { name: "time", label: "Time (your local time)", kind: "time" },
@@ -307,11 +337,9 @@ const MONTH_FIELDS: readonly FieldSpec[] = [
     // CHF, never USD (later #38); sent as the stored `budget_usd` at the day's rate.
     name: "budget_chf",
     label: "Budget for the run (CHF)",
-    kind: "number",
-    min: 0.01,
-    max: 1000,
-    step: 0.01,
+    kind: "money",
     hint: "The run stops at this amount; it counts against your caps.",
+    problem: runChfProblem,
   },
 ];
 
@@ -341,19 +369,23 @@ function chfOfNumber(chf: number, grouped = true): string {
   return grouped ? formatAmount(micro) : (micro / 1_000_000).toFixed(2);
 }
 
-/** w8j-chf-budgets: the run cap typed, in CHF with two decimals (checked by `runUsdOf`). */
+/**
+ * w8j-chf-budgets: the run cap typed, in CHF (checked by `runUsdOf`). A01 fixup1: read as every
+ * CHF field reads it (`chfToMicro`: a decimal comma, never more than two decimals).
+ */
 function runChfOf(v: FieldValues): number {
-  return Math.round(Number(v.budget_chf) * 100) / 100;
+  return (chfToMicro(v.budget_chf ?? "") ?? 0) / 1_000_000;
 }
 
-/** The run cap typed in CHF as the USD it is stored in; null when it is not 0 < x <= 1000. */
+/** The run cap typed in CHF as the USD it is stored in; null when `runChfProblem` names one. */
 function runUsdOf(v: FieldValues): number | null {
   // A01 (W8j-lce-budgetround): a CHF amount has at most two decimals (before, 0.015 was taken
-  // and kept as CHF 0.02, above what was typed).
-  if (hasMoreThanTwoDecimals(v.budget_chf ?? "")) return null;
-  const chf = Number(v.budget_chf);
+  // and kept as CHF 0.02, above what was typed); the field says why (`runChfProblem`).
+  const typed = v.budget_chf ?? "";
+  if (!typed.trim() || runChfProblem(typed) !== null) return null;
+  const chf = runChfOf(v);
   const rate = Number(v.usd_per_chf ?? "1.25");
-  if (!Number.isFinite(chf) || chf <= 0 || chf > 1000 || !(rate > 0)) return null;
+  if (!(chf > 0) || !(rate > 0)) return null;
   return Math.round(chf * rate * 100) / 100;
 }
 
@@ -650,41 +682,58 @@ export function FieldsInput({
             </div>
           );
         }
+        const problem = f.problem ? f.problem(values[f.name] ?? "") : null;
         return (
-          <Field key={f.name} label={f.label} {...(f.hint ? { hint: f.hint } : {})}>
-            {f.kind === "select" ? (
-              <select
-                className={INPUT_CLASS}
-                value={values[f.name] ?? ""}
-                onChange={(e) => set(f.name, e.target.value)}
-                data-testid={id}
-              >
-                {(f.options ?? []).map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            ) : f.kind === "lines" ? (
-              <textarea
-                className={`${INPUT_CLASS} min-h-16`}
-                value={values[f.name] ?? ""}
-                onChange={(e) => set(f.name, e.target.value)}
-                data-testid={id}
-              />
-            ) : (
-              <input
-                className={INPUT_CLASS}
-                type={f.kind}
-                min={f.min}
-                max={f.max}
-                step={f.step}
-                value={values[f.name] ?? ""}
-                onChange={(e) => set(f.name, e.target.value)}
-                data-testid={id}
-              />
-            )}
-          </Field>
+          <div key={f.name}>
+            <Field label={f.label} {...(f.hint ? { hint: f.hint } : {})}>
+              {f.kind === "select" ? (
+                <select
+                  className={INPUT_CLASS}
+                  value={values[f.name] ?? ""}
+                  onChange={(e) => set(f.name, e.target.value)}
+                  data-testid={id}
+                >
+                  {(f.options ?? []).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              ) : f.kind === "lines" ? (
+                <textarea
+                  className={`${INPUT_CLASS} min-h-16`}
+                  value={values[f.name] ?? ""}
+                  onChange={(e) => set(f.name, e.target.value)}
+                  data-testid={id}
+                />
+              ) : f.kind === "money" ? (
+                <input
+                  className={INPUT_CLASS}
+                  type="text"
+                  inputMode="decimal"
+                  value={values[f.name] ?? ""}
+                  onChange={(e) => set(f.name, e.target.value)}
+                  data-testid={id}
+                />
+              ) : (
+                <input
+                  className={INPUT_CLASS}
+                  type={f.kind}
+                  min={f.min}
+                  max={f.max}
+                  step={f.step}
+                  value={values[f.name] ?? ""}
+                  onChange={(e) => set(f.name, e.target.value)}
+                  data-testid={id}
+                />
+              )}
+            </Field>
+            {problem ? (
+              <p className="text-sm text-red-700 dark:text-red-300" data-testid={`${id}-problem`}>
+                {problem}
+              </p>
+            ) : null}
+          </div>
         );
       })}
     </div>

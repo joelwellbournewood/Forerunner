@@ -1,4 +1,9 @@
 import { formatChf } from "@forerunner/billing";
+import {
+  CHF_TWO_DECIMALS,
+  hasMoreThanTwoDecimals,
+  numberHasMoreThanTwoDecimals,
+} from "@forerunner/billing/cents";
 import { ForerunnerError } from "@forerunner/platform";
 import { BUDGET_FILL_CHF_PER_USD, budgetUsdOfChf } from "@forerunner/state/budget-chf";
 
@@ -86,11 +91,26 @@ export function parsePlanUsdMonthly(value: unknown): number | null {
 }
 
 /**
+ * A01 fixup1 (W8j-lce-budgetround; ADR 0008 amendment of 2026-12-09, point 3): a typed allowance
+ * with more than two decimals ("160.005", "160,005", 160.005), which names no centime. The setup
+ * question and `--plan-chf-monthly` refuse it in `CHF_TWO_DECIMALS`, as Settings does.
+ */
+export function planChfHasMoreThanTwoDecimals(value: unknown): boolean {
+  if (typeof value === "number") return numberHasMoreThanTwoDecimals(value);
+  return typeof value === "string" && hasMoreThanTwoDecimals(value);
+}
+
+/**
  * w8j-carried-rest (W8j-chf-setupallowance): a positive amount of CHF a month as the person types
  * it at the setup question or in `fr setup --plan-chf-monthly`: "160", "160.50", "160,50" or
- * "CHF 160", rounded to the centime as Settings keeps it; null for anything else. Never throws.
+ * "CHF 160"; null for anything else. Never throws.
+ *
+ * A01 fixup1 (W8j-lce-budgetround): more than two decimals is null (`planChfHasMoreThanTwoDecimals`
+ * says why). Before, it was rounded to the centime: "160.005" was kept as CHF 160.01 and
+ * "99.999" as CHF 100.00, more than the person typed.
  */
 export function parsePlanChfMonthly(value: unknown): number | null {
+  if (planChfHasMoreThanTwoDecimals(value)) return null;
   const text =
     typeof value === "string"
       ? value
@@ -108,6 +128,11 @@ export function parsePlanChfMonthly(value: unknown): number | null {
 export function assertPlanChfMonthly(value: unknown, what: string): number {
   const n = parsePlanChfMonthly(value);
   if (n === null) {
+    if (planChfHasMoreThanTwoDecimals(value)) {
+      throw new ForerunnerError("validation", `${what}: ${CHF_TWO_DECIMALS}`, {
+        details: { reason: "chf_decimals" },
+      });
+    }
     throw new ForerunnerError(
       "validation",
       `${what} must be a positive amount of CHF per month, e.g. 160`,
