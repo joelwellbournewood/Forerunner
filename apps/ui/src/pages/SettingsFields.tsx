@@ -1,7 +1,7 @@
 import { webAccessWords } from "@forerunner/runtime/wiring/web-access";
 import type { SettingView } from "../api/client.ts";
 import { Field, INPUT_CLASS } from "../components/ui.tsx";
-import { chfToMicro } from "../lib/money.ts";
+import { chfToMicro, floorToCents, formatAmount, hasMoreThanTwoDecimals } from "../lib/money.ts";
 import { AUTONOMY_LEVELS } from "../lib/plain-words.ts";
 import { reviewLevelName, reviewLevelValue } from "../lib/task-actions.ts";
 import { webAccessDisplay, webAccessInitial, webAccessParams } from "./WebAccessInput.tsx";
@@ -210,7 +210,7 @@ export function describeSetting(s: Pick<SettingView, "key" | "value">): string |
     case "chat_ask_above":
       return typeof v === "number" && v <= 0
         ? "before every longer answer"
-        : `before a stronger model or an answer over CHF ${(typeof v === "number" ? v : 0.1).toFixed(2)}`;
+        : `before a stronger model or an answer over CHF ${chfOfNumber(typeof v === "number" ? v : 0.1)}`;
     case "language":
       return option(LANGUAGES);
     case "default_autonomy":
@@ -231,7 +231,8 @@ export function describeSetting(s: Pick<SettingView, "key" | "value">): string |
     case "calibration": {
       const c = obj(v);
       if (c.enabled === false) return "off";
-      const cap = typeof c.budget_chf === "number" ? `, up to CHF ${c.budget_chf.toFixed(2)}` : "";
+      const cap =
+        typeof c.budget_chf === "number" ? `, up to CHF ${chfOfNumber(c.budget_chf)}` : "";
       return `on, day ${str(c.day, "1")} at ${str(c.time, "06:00")}${cap}, grades the ${reviewLevelName(Number(str(c.tier, "1"))).toLowerCase()}`;
     }
     // w8j-plain-words (W8j-chf-handoverwords): the run's cap, as the calibration's row says it;
@@ -240,7 +241,8 @@ export function describeSetting(s: Pick<SettingView, "key" | "value">): string |
       const h = obj(v);
       if (h.enabled !== true) return "off";
       const seed = obj(h.seed);
-      const cap = typeof h.budget_chf === "number" ? `, up to CHF ${h.budget_chf.toFixed(2)}` : "";
+      const cap =
+        typeof h.budget_chf === "number" ? `, up to CHF ${chfOfNumber(h.budget_chf)}` : "";
       return `on, day ${str(h.day, "1")} at ${str(h.time, "07:00")}${cap}${
         typeof seed.title === "string" ? `, change: ${seed.title}` : ""
       }`;
@@ -323,9 +325,20 @@ function runChfInitial(c: Record<string, unknown>, defaultChf: number): FieldVal
   const chf = Number(str(c.budget_chf, String(defaultChf)));
   const usd = Number(str(c.budget_usd, String(Math.round((chf / 0.8) * 100) / 100)));
   return {
-    budget_chf: chf.toFixed(2),
+    // A01 (W8j-lce-budgetround): a stored figure off a centime is shown cut to whole centimes.
+    budget_chf: Number.isFinite(chf) ? chfOfNumber(chf, false) : "",
     usd_per_chf: String(chf > 0 && usd > 0 ? usd / chf : 1.25),
   };
+}
+
+/**
+ * A01 (W8j-mgsk-leftcent, W8j-lce-budgetround): a CHF figure the daemon keeps as a number of
+ * francs, in words with two decimals cut to whole centimes toward zero (never above the figure:
+ * before, `toFixed(2)` rounded it). `grouped` false for a field's value ("1000.00").
+ */
+function chfOfNumber(chf: number, grouped = true): string {
+  const micro = floorToCents(Math.round(chf * 1_000_000));
+  return grouped ? formatAmount(micro) : (micro / 1_000_000).toFixed(2);
 }
 
 /** w8j-chf-budgets: the run cap typed, in CHF with two decimals (checked by `runUsdOf`). */
@@ -335,6 +348,9 @@ function runChfOf(v: FieldValues): number {
 
 /** The run cap typed in CHF as the USD it is stored in; null when it is not 0 < x <= 1000. */
 function runUsdOf(v: FieldValues): number | null {
+  // A01 (W8j-lce-budgetround): a CHF amount has at most two decimals (before, 0.015 was taken
+  // and kept as CHF 0.02, above what was typed).
+  if (hasMoreThanTwoDecimals(v.budget_chf ?? "")) return null;
   const chf = Number(v.budget_chf);
   const rate = Number(v.usd_per_chf ?? "1.25");
   if (!Number.isFinite(chf) || chf <= 0 || chf > 1000 || !(rate > 0)) return null;
@@ -438,7 +454,7 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
         },
         initial: (c) => {
           const m = obj(c);
-          return typeof m.chfMicro === "number" ? (m.chfMicro / 1_000_000).toFixed(2) : "";
+          return typeof m.chfMicro === "number" ? chfOfNumber(m.chfMicro / 1_000_000, false) : "";
         },
         params: (v) => {
           const micro = chfToMicro(v);

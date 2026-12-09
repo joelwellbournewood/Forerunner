@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import {
+  CHF_TWO_DECIMALS,
   chfMicro,
   credentialPolicyOf,
   DEFAULT_SESSION_CAP_CHF,
@@ -682,11 +683,18 @@ export function createDaemonApp(
   ): Promise<T> => {
     const body = await c.req.json().catch(() => ({}));
     const r = schema.safeParse(body);
-    if (!r.success)
+    if (!r.success) {
+      // A01 (W8j-lce-budgetround): a CHF budget with more than two decimals is refused in the
+      // one sentence the fields say, never with the field's path.
+      if (r.error.issues.some((i) => i.message === CHF_TWO_DECIMALS))
+        throw new ForerunnerError("validation", CHF_TWO_DECIMALS, {
+          details: { reason: "chf_decimals" },
+        });
       throw new ForerunnerError(
         "validation",
         r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
       );
+    }
     return r.data;
   };
 

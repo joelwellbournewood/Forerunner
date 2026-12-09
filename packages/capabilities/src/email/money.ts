@@ -28,9 +28,13 @@ export function usdToChfMicro(usdMicro: number, rateChfPerUsd: number): number {
   return roundHalfUp(usdMicro * assertRate(rateChfPerUsd));
 }
 
-/** "CHF 5.00" from micro-units, two decimals, half-up. */
+/**
+ * "CHF 5.00" from micro-units, two decimals, in the whole centimes it holds, toward zero (A01;
+ * ADR 0008, amendment of 2026-12-09): before, half-up, so CHF 4.986 read CHF 4.99.
+ */
 export function formatChfMicro(chfMicro: number): string {
-  const cents = roundHalfUp(chfMicro / 10_000);
+  const m = Math.round(chfMicro);
+  const cents = (m - (m % 10_000)) / 10_000;
   const negative = cents < 0;
   const abs = Math.abs(cents);
   return `${negative ? "-" : ""}CHF ${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;

@@ -545,8 +545,11 @@ the From line from it.
 
 ### Money
 
-`lib/money.ts` formats `chfMicro` as "CHF 12.34" (half-up, ties away from zero, Swiss `'`
-grouping) and never prints USD, a tooltip included (w8i-redo-words, W8i-wnc-usdtip, design
+`lib/money.ts` formats `chfMicro` as "CHF 12.34" (cut to whole centimes toward zero, A01 and
+ADR 0008's amendment of 2026-12-09: a figure never reads more than it holds; Swiss `'`
+grouping; `chfToMicro` refuses more than two decimals and `chfInputProblem` says why, used by the
+Start dialog, the task drawer, New task and Settings' money fields; test:
+money-floor-a01.test.tsx) and never prints USD, a tooltip included (w8i-redo-words, W8i-wnc-usdtip, design
 section 5 rule 7: `moneyTooltip` and the USD `title` of `Money`, `AboutMoney` and `SpendBar` are
 gone; `SpendBar`'s tooltip is its own line in CHF, "Spent of this session's budget: CHF 0.40 of
 CHF 5.00 (8%)"; test: redo-words-w8i.test.tsx). `SpendBar` shows spent vs cap with the

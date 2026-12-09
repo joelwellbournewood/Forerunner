@@ -73,7 +73,9 @@ export interface HelperStartedWords {
  */
 export function helperStartedLine(w: HelperStartedWords): string {
   const name = modelName(w.model);
-  return `The ${w.asker} asked a helper${name ? ` (${name})` : ""} ${goalClause(w.goal)}; it may spend up to ${w.cap} of this task's budget.`;
+  // A01 (helper cap figure): a cap under a centime is "less than CHF 0.01", said without "up to".
+  const upTo = w.cap.startsWith("less than") ? w.cap : `up to ${w.cap}`;
+  return `The ${w.asker} asked a helper${name ? ` (${name})` : ""} ${goalClause(w.goal)}; it may spend ${upTo} of this task's budget.`;
 }
 
 export interface HelperFinishedWords {

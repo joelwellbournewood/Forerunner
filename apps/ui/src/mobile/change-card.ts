@@ -1,4 +1,5 @@
 import type { PlanCommand } from "../api/state-client.ts";
+import { formatChf } from "../lib/money.ts";
 import { describeUntil } from "./time.ts";
 
 /**
@@ -78,7 +79,9 @@ const SCOPE_ORDER: Record<CardScope, number> = { session: 0, project: 1, global:
  * read "the current budget to CHF 15" where the PC's change card says "CHF 15.00".
  */
 export function chfShort(micro: number): string {
-  return `CHF ${(Math.round(micro / 10_000) / 100).toFixed(2)}`;
+  // A01 (W8j-lce-budgetround): the one rule, whole centimes toward zero (before, half-up: a
+  // budget of CHF 0.015 read CHF 0.02).
+  return formatChf(Math.round(micro));
 }
 
 export function chfToMicro(chf: number): number {

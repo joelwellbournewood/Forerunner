@@ -50,6 +50,17 @@ const HELPER_REFUSALS: ReadonlySet<string> = new Set([
   "helper_no_room",
 ]);
 
+/**
+ * A01 (helper cap figure): a helper's cap in CHF words, as its spend and limit are said
+ * (`moneyWords`): CHF 0.296 reads CHF 0.29 (`formatChf` cuts to whole centimes), and a cap
+ * under a centime reads "less than CHF 0.01". Before, the cap went through `formatChf` alone
+ * (half-up): a cap of CHF 0.296 read CHF 0.30, above the cap.
+ */
+export function capWords(capUsdMicro: number, chfOf: ChfOf): string {
+  const cap = Math.max(0, capUsdMicro);
+  return moneyWords(chfOf(cap), cap);
+}
+
 /** The line of a helper event (`helper.started`, `.finished`, `.used`, `.refused`); else null. */
 export function helperEventLine(type: string, p: Payload, chfOf: ChfOf): string | null {
   const n = (k: string) => num(p, k);
@@ -60,7 +71,9 @@ export function helperEventLine(type: string, p: Payload, chfOf: ChfOf): string 
         asker,
         model: str(p, "model"),
         goal: str(p, "goal"),
-        cap: chfOf(n("capUsdMicro")),
+        // A01 (helper cap figure, SK-hv-16's money half): cut to whole centimes, and under a
+        // centime "less than CHF 0.01", never a figure above the cap.
+        cap: capWords(n("capUsdMicro"), chfOf),
       });
     case HELPER_FINISHED_EVENT: {
       const ended = str(p, "ended");
@@ -73,7 +86,9 @@ export function helperEventLine(type: string, p: Payload, chfOf: ChfOf): string 
         asker,
         ended: (HELPER_ENDINGS.has(ended) ? ended : "failed") as HelperEnded,
         stoppedBy: (str(p, "stoppedBy") || null) as HelperStop | null,
-        cap: chfOf(n("capUsdMicro")),
+        // A01 (helper cap figure, SK-hv-16's money half): cut to whole centimes, and under a
+        // centime "less than CHF 0.01", never a figure above the cap.
+        cap: capWords(n("capUsdMicro"), chfOf),
         limit: limit > 0 ? moneyWords(chfOf(limit), limit) : null,
         durationMs: typeof p.durationMs === "number" ? p.durationMs : null,
         spent: cost > 0 ? moneyWords(chfOf(cost), cost) : null,

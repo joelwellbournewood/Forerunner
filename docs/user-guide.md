@@ -963,8 +963,8 @@ retry, the notifications sent) and the level filters; escalations are highlighte
 shows on one line in either view, so the figures add up to what the session spent: under
 Details a review's cost is on its own "Critic review of the work … CHF 0.08." line, and the
 critic's line after it shows no figure. They add up as you read them, to the centime: each line
-shows what it adds to the session's spend, rounded, so a line can read a centime more or less
-than it would alone, and one that adds less than a centime reads "less than CHF 0.01". Under it,
+shows what it adds to the session's spend, cut to whole centimes as the total is, so a line can
+read a centime more or less than it would alone (the session review's parts add up the same way), and one that adds less than a centime reads "less than CHF 0.01". Under it,
 **Show the raw events** adds each line's event type and the raw data the app records, for a bug
 report. A step that was refused says what and why: "was not allowed to write
 /tmp/players-readme.json (outside the project's folder)". The page's title says when the session began ("Quote page · session at
@@ -2337,6 +2337,13 @@ app, notifications, the agent's commits and its email signature use it at once, 
 30 seconds; its projects, sessions and memory stay with it.
 
 ### Every Start says the same (2026-11-30)
+
+Every amount of money the app shows is cut to whole centimes, never rounded up: CHF 4.986712
+left reads CHF 4.98, so a figure of what is left or of a limit is never more than there is, and an
+amount above zero under a centime reads "less than CHF 0.01". Continue after Forerunner closed,
+or after a wait for Claude, starts with exactly the amount its line names, on your computer and
+on your phone. An amount you type in CHF has at most two decimals; with more (0.015), the field,
+chat and the app say "A CHF amount has at most two decimals, like 0.01 or 0.02." and keep nothing.
 
 A start you ask for is checked the same way wherever you press it: the Start dialog, chat, your
 phone, Approve and start on a plan card and Continue on a budget card. A start above what is

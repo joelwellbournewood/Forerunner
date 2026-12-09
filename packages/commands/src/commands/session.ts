@@ -1,4 +1,5 @@
 import { chfMicro, chfToUsdMicro, usdToChfMicro } from "@forerunner/billing";
+import { CHF_TWO_DECIMALS, numberHasMoreThanTwoDecimals } from "@forerunner/billing/cents";
 import { ForerunnerError } from "@forerunner/platform";
 import type { DeviceRow, SessionRow } from "@forerunner/state";
 import { z } from "zod";
@@ -42,7 +43,12 @@ function needAgent(ctx: CommandContext): string {
 const startParams = z.object({
   project: z.string().optional(),
   runner: z.enum(["pc", "cloud"]).optional(),
-  budgetChf: z.number().positive().optional(),
+  // A01 (W8j-lce-budgetround): at most two decimals, refused in one sentence.
+  budgetChf: z
+    .number()
+    .positive()
+    .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: CHF_TWO_DECIMALS })
+    .optional(),
   reason: z.string().optional(),
 });
 export type SessionStartParams = z.infer<typeof startParams>;

@@ -33,7 +33,7 @@
  * that budget is above what is left of the cap (`monthPause`): in `GET /projects/:id/start-check`
  * asked without a budget, in `POST /sessions`' answer and on the phone's row.
  */
-import { chfToUsdMicro, formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
+import { formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
 import { monthlyCapAt, removedProjectRefusal } from "@forerunner/commands";
 import { type Clock, ForerunnerError } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
@@ -41,6 +41,7 @@ import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
 import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
+import { bookedChfOf, leftMoney, sessionCapChf } from "./left-money.ts";
 import { monthRefusalSentence } from "./month-words.ts";
 import { busyHere, heldFacts, startBlocked as startBlockedReason } from "./start-blocked.ts";
 import { monthKeptAtSentence, monthKeptSentence, monthPauseSentence } from "./start-words.ts";
@@ -249,12 +250,9 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       humanId: deps.humanId,
       ...monthWindow(deps.clock.now()),
     });
-    const spentChf =
-      spent.entries > 0 && (spent.chf_micro > 0 || spent.usd_micro === 0)
-        ? spent.chf_micro
-        : Math.round(spent.usd_micro * rate);
-    const chfMicro = Math.max(0, cap.chfMicro - spentChf);
-    return { usdMicro: chfToUsdMicro(chfMicro, rate), chfMicro };
+    // A01 (W8j-mgsk-leftcent): cut to whole centimes toward zero, the figure "Left this month"
+    // shows and the words name; before, 4,986,712 micro-CHF was left and allowed.
+    return leftMoney(cap.chfMicro, bookedChfOf(spent, spent.usd_micro, rate), rate);
   };
   const monthLeftUsdMicro = async () => (await monthLeftMoney())?.usdMicro ?? null;
   /**
@@ -378,25 +376,37 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     // its budget (its cap less its booked spend), never more; refused when nothing is left.
     if (req.continues) {
       const earlier = await deps.store.session.mustGet(req.continues);
+      const rate = chf();
+      const booked = async (s: { id: string; spent_usd_micro: number }) =>
+        bookedChfOf(
+          await deps.store.costLedger.sum({ sessionId: s.id }).catch(() => null),
+          s.spent_usd_micro,
+          rate,
+        );
       // l4-starts-sessions: a session that already went on with this one took its rest (its
       // cap was that rest), so a second Continue of the same session never takes all of it again.
-      const taken = earlier.project_id
-        ? (await deps.store.session.forProject(earlier.project_id))
-            .filter((s) => s.id !== earlier.id && continuesOf(s) === earlier.id)
-            .reduce((n, s) => n + (s.ended_at ? s.spent_usd_micro : s.budget_cap_usd_micro), 0)
-        : 0;
-      const left = earlier.budget_cap_usd_micro - earlier.spent_usd_micro - taken;
-      if (left <= 0)
+      let taken = 0;
+      for (const s of earlier.project_id
+        ? (await deps.store.session.forProject(earlier.project_id)).filter(
+            (s) => s.id !== earlier.id && continuesOf(s) === earlier.id,
+          )
+        : [])
+        taken += s.ended_at ? await booked(s) : sessionCapChf(s, rate);
+      // A01 (W8j-mgsk-leftcent): the CHF set less the CHF booked, cut to whole centimes, as the
+      // Update and the session page's Continue name it; its USD at the day's rate. Before, the
+      // USD left turned back into CHF at the day's rate: CHF 5.61 at 0.70 where the Update said
+      // CHF 4.99 for a spend booked at 0.80.
+      const left = leftMoney(sessionCapChf(earlier, rate), (await booked(earlier)) + taken, rate);
+      if (left.chfMicro <= 0)
         throw new ForerunnerError(
           "validation",
           "That session used its whole budget: start a new one to go on.",
           { details: { cause: "nothing_left", sessionId: earlier.id } },
         );
       req.projectId ??= earlier.project_id ?? undefined;
-      req.budgetUsdMicro = left;
-      // w8j-start-truth (W8j-chf-queuedstart): the rest as CHF at the rate of now (the earlier
-      // session's cap is its CHF figure at this rate), kept as such if the start is kept.
-      req.budgetChfMicro = budgetChfOfUsd(left, chf());
+      req.budgetUsdMicro = left.usdMicro;
+      // w8j-start-truth (W8j-chf-queuedstart): the rest as CHF, kept as such if the start is kept.
+      req.budgetChfMicro = left.chfMicro;
     }
     // W15B-02: a removed project (its creation undone) starts nothing, before any yes is written.
     if (req.projectId) {

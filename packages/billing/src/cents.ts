@@ -69,3 +69,22 @@ export function numberHasMoreThanTwoDecimals(value: number): boolean {
   // Float noise (0.29 * 1e6 = 289999.99999999994) is within a micro of a whole centime.
   return Math.abs(value * 1_000_000 - micro) < 1e-3 ? !isWholeCents(micro) : true;
 }
+
+/**
+ * A01 (W8j-lce-reviewround): the figures of one total said apart, as the session log says each
+ * line's share: each is the running total cut to whole centimes less the one before, so the
+ * figures add up to the total cut to whole centimes (the header's figure), and none is more than
+ * its part plus what the parts before it carried. Before, each part was rounded on its own: two
+ * parts of CHF 0.005 read CHF 0.01 each beside a total of CHF 0.01.
+ */
+export function centShares(parts: readonly number[]): number[] {
+  let run = 0;
+  let before = 0;
+  return parts.map((part) => {
+    run += Math.max(0, Math.round(part));
+    const cut = floorToCents(run);
+    const share = cut - before;
+    before = cut;
+    return share;
+  });
+}

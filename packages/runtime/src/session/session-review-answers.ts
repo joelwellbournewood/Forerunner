@@ -1,4 +1,4 @@
-import { DEFAULT_CHF_PER_USD } from "@forerunner/billing";
+import { DEFAULT_CHF_PER_USD, formatChf } from "@forerunner/billing";
 import {
   isSessionReviewRequest,
   loadSessionReviewData,
@@ -109,7 +109,9 @@ async function findingsOf(store: StateStore, row: HumanRequestRow): Promise<Find
  * only in USD is said at the day's rate (w8i-redo-minor-b, W8i-ma-reviewusd: before, 'the summary
  * said 2 done and a cost of USD 0.00').
  */
-const chf = (micro: number): string => `CHF ${(micro / 1_000_000).toFixed(2)}`;
+// A01 (W8j-lce-reviewround): whole centimes toward zero, as every money line (ADR 0008);
+// before, `toFixed(2)` said 449,999 micro-CHF as CHF 0.45.
+const chf = (micro: number): string => formatChf(Math.max(0, Math.round(micro)));
 
 async function apply(deps: SessionReviewAnswerDeps, row: HumanRequestRow): Promise<string> {
   const { store, clock } = deps;

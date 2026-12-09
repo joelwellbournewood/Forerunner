@@ -213,7 +213,9 @@ describe("a task's run is capped at its budget, not at the estimate (U-042)", ()
     expect(result.outcome).toBe("paused");
     // In CHF (design §5 rule 7, live walk 2 B2), with what the runner needs to file the card.
     expect(result.summary).toBe(
-      "The run stopped at its budget of CHF 0.40: it spent CHF 0.40, and its next step would have gone over.",
+      // A01 (ADR 0008): USD 0.499 at 0.80 is CHF 0.3992, in whole centimes toward zero (before,
+      // half-up: "it spent CHF 0.40", all of its budget).
+      "The run stopped at its budget of CHF 0.40: it spent CHF 0.39, and its next step would have gone over.",
     );
     expect(result.budgetStop).toEqual({
       capUsdMicro: 500_000,
@@ -262,7 +264,8 @@ describe("a task's run is capped at its budget, not at the estimate (U-042)", ()
     expect(result.outcome).toBe("paused");
     expect(result.budgetStop?.source).toBe("session");
     expect(result.summary).toBe(
-      "The run stopped at this session's budget of CHF 0.36: it spent CHF 0.36, and its next step would have gone over.",
+      // A01 (ADR 0008): CHF 0.3596 spent reads CHF 0.35 (before, half-up: CHF 0.36).
+      "The run stopped at this session's budget of CHF 0.36: it spent CHF 0.35, and its next step would have gone over.",
     );
   });
 

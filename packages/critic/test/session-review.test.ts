@@ -811,7 +811,9 @@ describe("l3-money-engine, run L3", () => {
         workUsdMicro: 230_000,
       });
       expect(checks.findings.map((f) => f.description)).toEqual([
-        "Session work cost CHF 0.18 exceeded its estimate CHF 0.08 by 130%, with one task tried twice (the reviews, CHF 0.05 more, are not in the estimate)",
+        // A01 (ADR 0008): the reviews' USD 0.06 is CHF 0.048, in whole centimes toward zero
+        // (before, half-up: CHF 0.05).
+        "Session work cost CHF 0.18 exceeded its estimate CHF 0.08 by 130%, with one task tried twice (the reviews, CHF 0.04 more, are not in the estimate)",
       ]);
     } finally {
       await w.close();
@@ -1246,7 +1248,8 @@ describe("l4-chat-carried, run L4: a split or dropped task counts as replaced (S
       expect(out).toMatchObject({ verdict: "accept", grade: 100 });
       expect(reviseCause(out.findings)).toBeNull();
       expect(out.summary).toBe(
-        "Session review: 0 done tasks (1 planned task replaced), cost CHF 0.02 against an estimate of CHF 0.08; 0 findings.",
+        // A01 (ADR 0008): USD 0.02 is CHF 0.016, in whole centimes toward zero (before: CHF 0.02).
+        "Session review: 0 done tasks (1 planned task replaced), cost CHF 0.01 against an estimate of CHF 0.08; 0 findings.",
       );
     } finally {
       await w.close();

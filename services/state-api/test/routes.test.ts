@@ -1287,6 +1287,89 @@ describe("sk-carried-nc: the phone's Updates say what the desktop's say now (W8j
 });
 
 /**
+ * A01 (W8j-mgsk-leftcent, never cut: money; ADR 0008's amendment of 2026-12-09). After a crash
+ * with 4,986,712 micro-CHF left, the desktop's Update said "the CHF 4.99 left" (half-up) while the
+ * phone's card said CHF 4.98 (floored on the phone): one figure is built by the daemon's
+ * `leftMoney`, cut to whole centimes, and the phone's Continue carries it as it is.
+ */
+describe("A01: the phone's Continue carries the CHF left cut to whole centimes (W8j-mgsk-leftcent)", () => {
+  for (const rate of [0.7, 0.8, 1.25]) {
+    it(`at ${rate}: 4,986,712 micro-CHF left after a long history booked at 0.80 is 4,980,000 on the phone and the desktop`, async () => {
+      const h = await harness({ chfPerUsd: rate });
+      try {
+        const phone = await h.pairDevice(h.seed.ada.id);
+        // 40 calls at real prices booked at 0.80 (a half-centime every third), CHF 5.013288 in all.
+        let booked = 0;
+        let spentUsd = 0;
+        for (let i = 0; i < 40; i++) {
+          const usd = i < 39 ? 100_000 + i * 2_011 + (i % 3 === 0 ? 6_250 : 0) : 0;
+          const chf = i < 39 ? Math.round(usd * 0.8) : 5_013_288 - booked;
+          const usdOf = i < 39 ? usd : Math.round(chf / 0.8);
+          booked += chf;
+          spentUsd += usdOf;
+          await h.store.costLedger.record({
+            human_id: h.seed.ada.id,
+            project_id: h.seed.project.id,
+            session_id: h.seed.session.id,
+            kind: "api",
+            usd_micro: usdOf,
+            chf_micro: chf,
+            rate_chf_per_usd: 0.8,
+            model: "fake-haiku",
+          } as never);
+        }
+        expect(booked).toBe(5_013_288);
+        // Today's call, elsewhere, booked at the day's rate: the service reads its rate from it.
+        h.clock.advance(60_000);
+        await h.store.costLedger.record({
+          human_id: h.seed.ada.id,
+          kind: "api",
+          usd_micro: 10_000,
+          chf_micro: Math.round(10_000 * rate),
+          rate_chf_per_usd: rate,
+          model: "fake-haiku",
+        } as never);
+        await h.store.session.patch(h.seed.session.id, {
+          status: "stopped",
+          ended_at: h.clock.nowIso(),
+          budget_cap_usd_micro: 12_500_000,
+          budget_cap_chf_micro: 10_000_000,
+          spent_usd_micro: spentUsd,
+          handoff: { stop_reason: INTERRUPTED_STOP_REASON, released: [h.seed.task1.id] },
+        } as never);
+        h.clock.advance(60_000);
+        const crash = await h.store.message.send({
+          from_agent_id: h.seed.alice.id,
+          to_human_id: h.seed.ada.id,
+          project_id: h.seed.project.id,
+          type: "info",
+          body: `${INTERRUPTED_UPDATE_LEAD} "Write the parser" is ready again.`,
+          requires_ack: false,
+          author_agent: h.seed.alice.id,
+        } as never);
+        const desktop = await crashContinueOf(h.store, crash, {
+          chfPerUsd: rate,
+          projectWorks: async () => false,
+        });
+        expect(desktop?.explain).toBe(
+          "Opens Start with the rest of your last session and the CHF 4.98 left of its budget.",
+        );
+        const onPhone = (
+          await json<{ messages: MessageView[] }>(await phone.get("/inbox"))
+        ).messages.find((m) => m.id === crash.id);
+        expect(onPhone?.action?.budgetLeft).toEqual({
+          chfMicro: 4_980_000,
+          usdMicro: Math.round(4_980_000 / rate),
+        });
+        expect(onPhone?.action?.budgetLeft).toEqual(desktop?.budgetLeft);
+      } finally {
+        await h.close();
+      }
+    });
+  }
+});
+
+/**
  * sk-carried-nc (W8j-pm5-phoneplan, never cut): the phone's plan card showed a count of tasks and
  * the button, with no task, no figure and no decision, because the service's view of a plan card
  * had empty details and no `planTasks` (the desktop draws the plan from the change card, with the

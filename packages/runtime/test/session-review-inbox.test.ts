@@ -301,4 +301,23 @@ describe("w8i-redo-minor-b, wave 8: the session review says money in CHF and plu
       "Session completed. Done: 2. Spent $1.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent CHF 0.45; the summary said 2 done and a cost of CHF 0.90.",
     );
   });
+  // A01 (W8j-lce-reviewround, never cut: money): the review's figures read the whole centimes
+  // they hold, as every money line does (ADR 0008's amendment of 2026-12-09). Before, "Correct the
+  // summary" wrote `toFixed(2)`: 449,999 micro-CHF read CHF 0.45, more than was spent.
+  it("a spend of 449,999 micro-CHF reads CHF 0.44 on the card and in the corrected summary, never CHF 0.45", async () => {
+    const d = await daemon({ chfPerUsd: 0.9 });
+    const { sessionId, requestId } = await untrueSession(d, {
+      summary: "Session completed. Done: 2. Spent $1.00.",
+      // USD 0.499999 at 0.90: 449,999 micro-CHF.
+      spentUsdMicro: 499_999,
+    });
+    const card = (await shown(d, requestId)) as HumanRequestView;
+    expect(card.details).toContain(
+      "Summary claims a cost of CHF 0.90 but the ledger shows CHF 0.44: Report the cost from the ledger",
+    );
+    await click(d, card, "Correct the summary");
+    const summary = await summaryOf(d, sessionId);
+    expect(summary).toContain("and it spent CHF 0.44;");
+    expect(summary).not.toContain("CHF 0.45");
+  });
 });

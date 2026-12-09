@@ -4,7 +4,7 @@ import {
   type TaskPriority,
 } from "@forerunner/runtime/priority";
 import type { HumanRequestView } from "../api/client.ts";
-import { aboutChf, chfWords, usdMicroToChfMicro } from "./money.ts";
+import { aboutChf, chfWords, floorToCents, usdMicroToChfMicro } from "./money.ts";
 import { decisionLine, planTotalWords } from "./plan-card.ts";
 
 /*
@@ -200,7 +200,9 @@ export function intakeCardTotal(
   };
   const agentTasks = tasks.filter((t) => !isPerson(t));
   const estimated = agentTasks.filter((t) => chfOf(t) !== undefined);
-  const shownChf = (chf: number) => Math.round(chf / 10_000) * 10_000;
+  // A01 (ADR 0008): each row says its figure in whole centimes toward zero, so the total adds
+  // the same cut figures (before: half-up, as the rows said them then).
+  const shownChf = (chf: number) => floorToCents(Math.round(chf));
   const exactChf = estimated.reduce((s, t) => s + (chfOf(t) ?? 0), 0);
   const shownTotal = estimated.reduce((s, t) => s + shownChf(chfOf(t) ?? 0), 0);
   const shownChfMicro = shownTotal > 0 ? shownTotal : exactChf;

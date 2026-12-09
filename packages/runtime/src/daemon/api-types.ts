@@ -1,3 +1,4 @@
+import { CHF_TWO_DECIMALS, isWholeCents } from "@forerunner/billing/cents";
 import { z } from "zod";
 import { DEVICES_ROUTES } from "../devices/types.ts";
 import { DEFAULT_TASK_PRIORITY, TASK_PRIORITIES, TaskPrioritySchema } from "../priority.ts";
@@ -1660,6 +1661,17 @@ export const KILL_ACTIVE_START_MESSAGE =
  */
 export const NOT_YOUR_AGENT_START = "That agent is not one of yours, so no session starts for it.";
 
+/**
+ * A01 (W8j-lce-budgetround, never cut: money; ADR 0008's amendment of 2026-12-09): a CHF budget a
+ * person types has at most two decimals. A body's `budgetChfMicro` off a whole centime is refused
+ * in one sentence (`CHF_TWO_DECIMALS`); before, CHF 0.015 was kept and read "CHF 0.02".
+ */
+export const BudgetChfMicro = z
+  .number()
+  .int()
+  .nonnegative()
+  .refine(isWholeCents, { message: CHF_TWO_DECIMALS });
+
 export const StartSessionBody = z.object({
   agentId: z.string(),
   projectId: z.string().optional(),
@@ -1671,7 +1683,7 @@ export const StartSessionBody = z.object({
    * session runs on the USD it allows at the rate of the moment it starts, also when the start
    * waits in line or is kept for a credential's reset. Wins over `budgetUsdMicro` when both come.
    */
-  budgetChfMicro: z.number().int().positive().optional(),
+  budgetChfMicro: BudgetChfMicro.refine((n) => n > 0).optional(),
   trigger: z.enum(["manual", "remote"]).default("manual"),
   reason: z.string().optional(),
   /**
@@ -2116,7 +2128,7 @@ export const CreateProjectBody = z.object({
    * w8j-chf-budgets: the project budget as the CHF the person set (stored as that figure; the USD
    * it allows follows the day's rate). Wins over `budgetUsdMicro`.
    */
-  budgetChfMicro: z.number().int().nonnegative().optional(),
+  budgetChfMicro: BudgetChfMicro.optional(),
   /**
    * PM intake (spec A.2, ADR 0055): true runs the intake in the background once the project
    * exists, so the proposal (plan, doc set, first-session plan) lands in the inbox; the card
@@ -2279,7 +2291,7 @@ export const CreateTaskBody = z.object({
    * w8j-chf-budgets (W8j-chf-task): the task's own budget as the CHF typed in New task, stored as
    * that figure; the USD it allows follows the day's rate. Wins over `budgetUsdMicro`.
    */
-  budgetChfMicro: z.number().int().nonnegative().optional(),
+  budgetChfMicro: BudgetChfMicro.optional(),
   status: z.enum(["draft", "ready"]).default("ready"),
   /**
    * Who does it (design §3.5 "Who does it"): a specialist's name, `person` ("Me: ask me in the
@@ -2345,7 +2357,7 @@ export const UpdateTaskBody = z.object({
    * w8j-chf-budgets (W8j-chf-task): the budget as the CHF typed in Edit, stored as that figure;
    * the USD it allows follows the day's rate. Wins over `budgetUsdMicro`.
    */
-  budgetChfMicro: z.number().int().nonnegative().optional(),
+  budgetChfMicro: BudgetChfMicro.optional(),
   /** A specialist's name, `person`, or null to let the agent choose. */
   specialist: z.string().trim().min(1).max(80).nullable().optional(),
   note: TaskNote,

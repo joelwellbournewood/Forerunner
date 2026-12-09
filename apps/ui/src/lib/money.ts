@@ -13,7 +13,7 @@ import {
   unitsDown,
 } from "@forerunner/runtime/session/money-words";
 
-export { CHF_TWO_DECIMALS, floorToCents };
+export { CHF_TWO_DECIMALS, floorToCents, hasMoreThanTwoDecimals };
 
 export interface MoneyLike {
   usdMicro: number;

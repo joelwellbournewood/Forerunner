@@ -1,4 +1,4 @@
-import { DEFAULT_CHF_PER_USD, formatChf, usdToChfMicro } from "@forerunner/billing";
+import { DEFAULT_CHF_PER_USD, floorToCents, formatChf, usdToChfMicro } from "@forerunner/billing";
 import { reviseCause } from "@forerunner/critic";
 import {
   type Clock,
@@ -5209,10 +5209,12 @@ export class SessionRunner {
       const rateNow = this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
       const capChf = row?.budget_cap_chf_micro ?? 0;
       const spentUsd = row?.spent_usd_micro ?? budget.snapshot().sessionSpentUsdMicro;
-      const leftChf =
+      // A01 (W8j-mgsk-leftcent): cut to whole centimes, as the wait block names it.
+      const leftChf = floorToCents(
         capChf > 0
           ? Math.max(0, capChf - budgetChfOfUsd(spentUsd, rateNow))
-          : budgetChfOfUsd(left, rateNow);
+          : Math.max(0, budgetChfOfUsd(left, rateNow)),
+      );
       if (persons && !stopping && left > 0)
         goesOn = await this.deps.continuation
           .keep(project.id, { continues: session.id, budgetChfMicro: leftChf, at: clock.nowIso() })

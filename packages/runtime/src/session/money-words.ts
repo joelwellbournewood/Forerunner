@@ -5,6 +5,7 @@
  */
 export {
   CHF_TWO_DECIMALS,
+  centShares,
   floorToCents,
   hasMoreThanTwoDecimals,
   isWholeCents,

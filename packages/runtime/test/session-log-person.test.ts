@@ -96,7 +96,9 @@ describe("person-level session log (design §3.7)", () => {
         },
         0.8,
       ),
-    ).toBe('The coder tried "Build the random quote page" again (CHF 0.02).');
+      // A01 (ADR 0008): USD 0.02 at 0.80 is CHF 0.016, in whole centimes toward zero (before,
+      // half-up: CHF 0.02).
+    ).toBe('The coder tried "Build the random quote page" again (CHF 0.01).');
     // Without the critic after it, the run's line is the only one that says how it ended.
     expect(eventAudience("task.finished", { outcome: "done", couldNot: "x", again: true })).toBe(
       "person",

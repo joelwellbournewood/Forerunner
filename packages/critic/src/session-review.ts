@@ -1,4 +1,4 @@
-import { DEFAULT_CHF_PER_USD } from "@forerunner/billing";
+import { centShares, DEFAULT_CHF_PER_USD, formatChf } from "@forerunner/billing";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type {
   FindingStatus,
@@ -372,7 +372,10 @@ export function planCountsAll(plan: JsonValue): boolean {
   );
 }
 
-const chfText = (micro: number): string => `CHF ${(micro / 1_000_000).toFixed(2)}`;
+/** A01 (W8j-lce-reviewround): whole centimes toward zero, as every money line (ADR 0008). */
+// A figure the data does not hold (a plan with no estimate) reads CHF 0.00, never "CHF NaN".
+const chfText = (micro: number): string =>
+  formatChf(Number.isFinite(micro) ? Math.max(0, Math.round(micro)) : 0);
 /** "1 finding", "2 findings" (P7-34: never "finding(s)"). */
 const countWords = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -950,13 +953,30 @@ export async function reviewSession(opts: ReviewSessionOptions): Promise<ReviewO
   // (BA-8): a plan whose estimates hold the reviews sets the planned tasks' whole cost against
   // it, and names the session's own checks apart.
   const otherUsd = checks.metrics.otherUsdMicro ?? 0;
+  // A01 (W8j-lce-reviewround): the two parts are shares of the cost said before them, cut to
+  // whole centimes as the log's shares are, so they add up to it: the first part at the rate the
+  // cost was booked at, the second what is left of the cost. Before, each part was rounded on
+  // its own at the day's rate beside the booked cost, and they could differ by a centime.
+  const actualUsd = checks.metrics.actualUsdMicro;
+  const bookedRate = actualUsd > 0 && spentChf > 0 ? spentChf / actualUsd : rate;
+  const split = (firstUsd: number): [string, string] => {
+    const first = Math.min(spentChf, Math.round(firstUsd * bookedRate));
+    const [a, b] = centShares([first, spentChf - first]);
+    return [chfText(a ?? 0), chfText(b ?? 0)];
+  };
   const costText =
     checks.metrics.counts === "all"
       ? otherUsd > 0
-        ? `cost ${chfText(spentChf)} (the planned tasks ${chfText(Math.round((checks.metrics.tasksUsdMicro ?? 0) * rate))} against an estimate of ${estimateText}, the session's own checks ${chfText(Math.round(otherUsd * rate))})`
+        ? (() => {
+            const [tasks, other] = split(checks.metrics.tasksUsdMicro ?? 0);
+            return `cost ${chfText(spentChf)} (the planned tasks ${tasks} against an estimate of ${estimateText}, the session's own checks ${other})`;
+          })()
         : `cost ${chfText(spentChf)} against an estimate of ${estimateText}`
       : reviewsUsd > 0
-        ? `cost ${chfText(spentChf)} (work ${chfText(Math.round((checks.metrics.workUsdMicro ?? 0) * rate))} against an estimate of ${estimateText}, reviews ${chfText(Math.round(reviewsUsd * rate))})`
+        ? (() => {
+            const [work, reviews] = split(checks.metrics.workUsdMicro ?? 0);
+            return `cost ${chfText(spentChf)} (work ${work} against an estimate of ${estimateText}, reviews ${reviews})`;
+          })()
         : `cost ${chfText(spentChf)} against an estimate of ${estimateText}`;
   // l4-chat-carried (SC-13): replaced tasks are said apart, out of the planned count.
   const replacedN = checks.metrics.replacedTasks ?? 0;

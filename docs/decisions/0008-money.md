@@ -368,3 +368,45 @@ was intended; it was not.
 No amendment above says a spent figure moves with the rate. The test is "sk-carried-nc, SK: what
 was spent reads the CHF booked with it at every later rate" in `apps/ui/test/real-daemon.test.ts`
 (booked at 1.25, read at 1.25 and after a restart at 0.70).
+
+## Amendment of 2026-12-09: a figure of money is cut to whole centimes, never rounded up (A01)
+
+A figure the person reads was rounded half-up wherever it was formatted, so it could say more
+than there was: after a crash with 4,986,712 micro-CHF left the desktop's Update said "the CHF
+4.99 left of its budget" while the phone's card said CHF 4.98 (it floored on its own), a task
+given CHF 0.015 "paused at its budget of CHF 0.02", a helper's cap of CHF 0.296 read CHF 0.30,
+and the session review's parts were each rounded on their own beside the total
+(W8j-mgsk-leftcent, W8j-lce-budgetround, W8j-lce-reviewround, the helper cap figure).
+
+1. **One rule for every figure shown: whole centimes toward zero.** `formatAmount` (billing and
+   the UI) cuts with `unitsDown`; `floorToCents` (`packages/billing/src/cents.ts`, dependency
+   free, so the UI reaches it through `@forerunner/runtime/session/money-words`) is the one
+   helper. An amount above zero that would read "CHF 0.00" reads "less than CHF 0.01"
+   (`moneyWords`, the UI's `chfWords`), the helper's cap included. Conversions between USD and
+   CHF stay half-up (they are not figures shown), and so does what a Continue on a budget card
+   adds (ADR 0112: a whole amount rounded up so the run has what it needs).
+2. **What is left is the CHF set less the CHF booked, cut to whole centimes, and a Continue starts
+   with exactly that.** `leftMoney` (`daemon/left-money.ts`) builds it for the interrupted
+   session's Update (`crashContinueOf`, on the desktop and the phone), the session page's
+   Continue (`waitBlockOf`), the start check's "Left this month" (`monthLeftMoney`) and the start
+   a Continue sends (`prelude`: the earlier session's cap less its booked CHF and what a session
+   that went on with it took). Its USD is that CHF at the day's rate. Before, the Continue started
+   with the USD left turned back into CHF at the day's rate, another figure once the rate moved.
+   A kept continuation of a session that waited for a credential keeps the same cut CHF.
+3. **A CHF amount a person types has at most two decimals.** The fields (Start, the task drawer,
+   New task, Settings' money fields and the monthly jobs' caps), the daemon's bodies
+   (`BudgetChfMicro`: task, project and start bodies) and the commands (`budget.set`
+   `amountChf`, `session.start` `budgetChf`, a task's `budgetChfMicro`, a monthly job's
+   `budget_chf`) refuse more in one sentence: "A CHF amount has at most two decimals, like 0.01
+   or 0.02." A limit stored off a centime before this rule reads cut to whole centimes.
+4. **The parts of one total are shares of it.** A line that says a total in parts (the session
+   review's planned tasks and own checks, or work and reviews) cuts them as the session log cuts
+   each line's share (`centShares`: the running total cut to whole centimes less the one before),
+   so they add up to the total the header says.
+
+Tests: `apps/ui/test/real-daemon-budgets.test.ts` ("A01: what is left is cut to whole centimes
+..." at 0.70, 0.80 and 1.25 across restarts; "A01: a typed CHF budget has at most two decimals
+..."), `services/state-api/test/routes.test.ts` ("A01: the phone's Continue carries the CHF left
+..."), `apps/ui/test/money-floor-a01.test.tsx`, `packages/runtime/test/helpers-visible.test.ts`
+("A01: a helper's cap is never said above the cap"), `packages/runtime/test/session-review-inbox.test.ts`
+(449,999 micro-CHF reads CHF 0.44) and `packages/billing/test/money.test.ts`.

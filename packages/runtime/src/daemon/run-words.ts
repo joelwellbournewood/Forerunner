@@ -1,3 +1,4 @@
+import { unitsDown } from "../session/money-words.ts";
 import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "../session/preparing-events.ts";
 import type { RunningView } from "./api-types.ts";
 import { startedByReason } from "./started-by-words.ts";
@@ -205,7 +206,8 @@ export function stopChoices(state: RunState): StopChoice[] {
  * subscription (design §5 rule 6: plain words, no "verdict"; CHF only).
  */
 export function calibrationExplain(opts: { budgetChfMicro: number; onPlan: boolean }): string {
-  const chf = `CHF ${(Math.max(0, opts.budgetChfMicro) / 1_000_000).toFixed(2)}`;
+  // A01 (ADR 0008): whole centimes toward zero; before, `toFixed(2)` could say a centime more.
+  const chf = `CHF ${(unitsDown(Math.max(0, Math.round(opts.budgetChfMicro)), 2) / 100).toFixed(2)}`;
   const head =
     "Once a month the critic reviews examples whose right answers are known, so you see whether it still catches mistakes";
   return opts.onPlan

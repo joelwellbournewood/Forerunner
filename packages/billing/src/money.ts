@@ -18,6 +18,7 @@ import { MICRO_PER_CENT, unitsDown } from "./cents.ts";
 
 export {
   CHF_TWO_DECIMALS,
+  centShares,
   floorToCents,
   hasMoreThanTwoDecimals,
   isWholeCents,

@@ -1,4 +1,5 @@
 import type { ModelTier } from "../provider/types.ts";
+import { unitsDown } from "../session/money-words.ts";
 import { NO_MODEL_CHAT_LINK } from "../setup/no-model.ts";
 
 /**
@@ -240,11 +241,14 @@ export function chfUp(usdMicro: number, chfPerUsd: number): string {
   return `CHF ${(centimesUp(usdMicro, chfPerUsd) / 100).toFixed(2)}`;
 }
 
-/** A spent amount in a footer: "CHF 0.06", or "under CHF 0.01" below a centime (w15-words). */
+/**
+ * A spent amount in a footer: "CHF 0.06", or "under CHF 0.01" below a centime (w15-words), in
+ * the whole centimes it holds (A01; ADR 0008): before, CHF 0.065 read CHF 0.07.
+ */
 export function chfSpent(usdMicro: number, chfPerUsd: number): string {
-  const chfMicro = Math.max(0, usdMicro) * chfPerUsd;
+  const chfMicro = Math.round(Math.max(0, usdMicro) * chfPerUsd);
   if (chfMicro < 10_000) return "under CHF 0.01";
-  return `CHF ${(Math.round(chfMicro / 10_000) / 100).toFixed(2)}`;
+  return `CHF ${(unitsDown(chfMicro, 2) / 100).toFixed(2)}`;
 }
 
 /** USD micro of a CHF amount at the day's rate. */

@@ -32,7 +32,7 @@ import {
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
 import { closingReply, submitReply } from "./loop-helpers.ts";
-import { setMonthlyCapChf } from "./month-cap.ts";
+import { setMonthlyCapChf, storeMonthlyCapChf } from "./month-cap.ts";
 
 /**
  * Budget-stop (ADR 0112, the owner's decision of 2026-11-02), through the composed runtime and
@@ -344,10 +344,13 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     const said = lines(r.events);
     expect(
       said.some((l) =>
-        /^This run may spend CHF 0\.20 \(CHF 0\.04 of the task's budget is kept for its review\): before a step that could take it past CHF [\d.]+ it is told to wrap up, keeping a reserve of CHF [\d.]+ to finish\.$/.test(
+        // A01 (ADR 0008): the review's room, CHF 0.0375, in whole centimes toward zero (before,
+        // half-up: CHF 0.04); the run's CHF 0.2025 reads CHF 0.20.
+        /^This run may spend CHF 0\.20 \(CHF 0\.03 of the task's budget is kept for its review\): before a step that could take it past CHF [\d.]+ it is told to wrap up, keeping a reserve of CHF [\d.]+ to finish\.$/.test(
           l,
         ),
       ),
+      said.join(" | "),
     ).toBe(true);
     // Said by the line (review of budget-stop: "about a fifth ... is left (it spent CHF 0.02 of
     // CHF 0.04)" was not what was left, since the call that would pass the line brings it).
@@ -362,7 +365,7 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     expect(said.join(" | ")).not.toMatch(/a fifth of this task's budget is left/);
     expect(
       said.some((l) =>
-        /^"Guide pages" paused before its budget of CHF 0\.24 ran out: it spent CHF [\d.]+ and listed 2 things left to do; CHF 0\.04 is kept for its review\.$/.test(
+        /^"Guide pages" paused before its budget of CHF 0\.24 ran out: it spent CHF [\d.]+ and listed 2 things left to do; CHF 0\.03 is kept for its review\.$/.test(
           l,
         ),
       ),
@@ -527,7 +530,9 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
       said.filter((l) => l.startsWith('"Members list"')),
       said.join(" | "),
     ).toEqual([
-      '"Members list" paused before this month\'s cap of CHF 0.10 ran out: it spent CHF 0.05 and listed 2 things left to do; CHF 0.04 is kept for its review.',
+      // A01 (ADR 0008): figures in whole centimes toward zero (before, half-up: "it spent CHF
+      // 0.05 ...; CHF 0.04 is kept").
+      '"Members list" paused before this month\'s cap of CHF 0.10 ran out: it spent CHF 0.04 and listed 2 things left to do; CHF 0.03 is kept for its review.',
     ]);
     const card = ((await (await req("/inbox")).json()) as { requests: Json[] }).requests.find(
       (q) => q.taskId === r.taskId && q.status === "open",
@@ -810,8 +815,10 @@ describe("a task paused at the project's budget goes on only once that budget ch
     // This month's cap just above what the month spent: the run's first call would go over it.
     const spent = (await rt.caps.check({ humanId: rt.human.id }, 0, { phase: "work" }))
       .spentUsdMicro as number;
-    // W8i-chf-anchor: as the person sets it, in CHF at 0.80.
-    await setMonthlyCapChf(rt, ((spent + 5_000) * 0.8) / 1_000_000);
+    // W8i-chf-anchor: the cap is its CHF, at 0.80. A01 (W8j-lce-budgetround): CHF 0.004 above
+    // the month's spend is no whole centime, so the route refuses it; it is a cap stored before
+    // that rule, written as budget.set writes it.
+    await storeMonthlyCapChf(rt, Math.round((spent + 5_000) * 0.8));
     try {
       const r = await runOne(req, rt, "Members table", { budgetUsdMicro: 2_000_000 });
       // fixup-w8-l4-leftovers (L4i-left-28): CHF 0.004 of the cap is left; it paused before the
@@ -897,7 +904,7 @@ describe("a review refused at the project's budget pauses the task (leftovers of
     );
 
   it("no verdict and no failed try: paused at the project's budget with one card; raising the budget reviews it once", async () => {
-    // A project's budget of USD 0.01 (CHF 0.01): the coder's one call fits, the critic's first
+    // A project's budget of USD 0.01 (CHF 0.008): the coder's one call fits, the critic's first
     // call's worst case does not.
     const r = await runOne(req, rt, "Review page", {
       budgetUsdMicro: 2_000_000,
@@ -937,8 +944,9 @@ describe("a review refused at the project's budget pauses the task (leftovers of
     expect(((cards[0]?.links ?? []) as Json[]).map((l) => l.label)).toEqual(["Open Settings"]);
     // The session log says the review paused, never that the critic sent it back.
     const said = lines(r.events);
-    expect(said).toContain(
-      '"Review page" is done; its review waits for room in the project\'s budget of CHF 0.01.',
+    expect(said, said.join(" | ")).toContain(
+      // A01 (ADR 0008): CHF 0.008 holds no whole centime (before, half-up: "of CHF 0.01").
+      '"Review page" is done; its review waits for room in the project\'s budget of less than CHF 0.01.',
     );
     expect(said.join(" | ")).not.toMatch(
       /sent "Review page" back|failed \d times|did not complete/,
@@ -1905,7 +1913,9 @@ describe("l3-handoff-checks, run L3", () => {
       // d1116-budget-all (BA-4): and what it kept for its review (before: 'It spent CHF 0.12 of
       // its budget of CHF 0.15, more than its estimate of CHF 0.06.').
       expect(card?.body).toBe(
-        `It spent ${spent} of its budget of ${cap}, more than its estimate of CHF 0.06, keeping ${kept} for its review.`,
+        // A01 (ADR 0008): the estimate in whole centimes toward zero, as the Start dialog and the
+        // log's "about CHF 0.05" say it (before, half-up: CHF 0.06).
+        `It spent ${spent} of its budget of ${cap}, more than its estimate of CHF 0.05, keeping ${kept} for its review.`,
       );
       // Before: 'Done: I opened six MDN pages and listed the five that mention hint. The sixth,
       // the showPopover page, doesn't mention it. Two pages define hint:…; left: Open the
@@ -1967,7 +1977,8 @@ describe("l3-handoff-checks, run L3", () => {
         // d1109-oversize-pause (OP-7): the card's body, with its spend past its estimate (before:
         // 'It spent CHF 0.12 of its budget of CHF 0.15. Answer it in the Inbox.').
         // d1116-budget-all (BA-4): with what it kept for its review, whole.
-        /^It spent CHF \d+\.\d\d of its budget of CHF \d+\.\d\d, more than its estimate of CHF 0\.06, keeping CHF \d+\.\d\d for its review\. Answer it in the Inbox\.$/,
+        // A01 (ADR 0008): the estimate in whole centimes toward zero (before: CHF 0.06).
+        /^It spent CHF \d+\.\d\d of its budget of CHF \d+\.\d\d, more than its estimate of CHF 0\.05, keeping CHF \d+\.\d\d for its review\. Answer it in the Inbox\.$/,
       );
     });
 
@@ -2050,8 +2061,9 @@ describe("l3-money-engine, run L3", () => {
     });
     expect((await rt.store.task.mustGet(r.taskId)).status).toBe("needs_human");
     const said = lines(r.events);
-    expect(said).toContain(
-      '"Review page of the motto" is done; its review waits for room in the project\'s budget of CHF 0.01.',
+    expect(said, said.join(" | ")).toContain(
+      // A01 (ADR 0008): USD 0.01 is CHF 0.008, under a centime (before, half-up: "of CHF 0.01").
+      '"Review page of the motto" is done; its review waits for room in the project\'s budget of less than CHF 0.01.',
     );
     expect(said.join(" | ")).not.toMatch(/The critic started/);
     expect(r.events.map((e) => e.type)).not.toContain("critic.review_started");
@@ -2710,7 +2722,8 @@ describe("l4c-workstate, run L4: a line that says work remains is work, never 'n
         said.filter((l) => l.startsWith(`"${title}" paused before its budget`)),
         said.join(" | "),
       ).toEqual([
-        '"Write the Swiss pairing rules" paused before its budget of CHF 0.15 ran out: it spent CHF 0.10 and listed one thing left to do; CHF 0.04 is kept for its review.',
+        // A01 (ADR 0008): whole centimes toward zero (before, half-up: CHF 0.10 and CHF 0.04).
+        '"Write the Swiss pairing rules" paused before its budget of CHF 0.15 ran out: it spent CHF 0.09 and listed one thing left to do; CHF 0.03 is kept for its review.',
       ]);
       const cards = ((await (await req("/inbox")).json()) as { requests: Json[] }).requests.filter(
         (q) => q.taskId === r.taskId,
@@ -3073,7 +3086,8 @@ describe("fixup-l4c-workstate, run L4: a reason after a 'nothing' counts only wh
         said.filter((l) => l.startsWith(`"${demoted}" paused before its budget`)),
         said.join(" | "),
       ).toEqual([
-        '"Write the round robin page" paused before its budget of CHF 0.15 ran out: it spent CHF 0.10 and listed 2 things left to do; CHF 0.04 is kept for its review.',
+        // A01 (ADR 0008): whole centimes toward zero (before, half-up: CHF 0.10 and CHF 0.04).
+        '"Write the round robin page" paused before its budget of CHF 0.15 ran out: it spent CHF 0.09 and listed 2 things left to do; CHF 0.03 is kept for its review.',
       ]);
       expect(await cardsOf(r.taskId)).toEqual([
         [
@@ -3099,7 +3113,8 @@ describe("fixup-l4c-workstate, run L4: a reason after a 'nothing' counts only wh
         said.filter((l) => l.startsWith(`"${noneOf}" paused before its budget`)),
         said.join(" | "),
       ).toEqual([
-        '"Write the standings page" paused before its budget of CHF 0.15 ran out: it spent CHF 0.10 and listed one thing left to do; CHF 0.04 is kept for its review.',
+        // A01 (ADR 0008): whole centimes toward zero (before, half-up: CHF 0.10 and CHF 0.04).
+        '"Write the standings page" paused before its budget of CHF 0.15 ran out: it spent CHF 0.09 and listed one thing left to do; CHF 0.03 is kept for its review.',
       ]);
       expect(await cardsOf(r.taskId)).toEqual([
         [
@@ -3169,8 +3184,11 @@ describe("l4-money-pause, run L4: a run under the project's budget or the month'
     const start = said.find((l) => l.startsWith("This run may spend")) ?? "";
     // The whole line as GET /sessions/:id/events gives it (review of L4-money-103: a prefix
     // match let a line cut at 200 characters pass).
+    // A01 (ADR 0008): what is left of the project's CHF 0.06 once the session planned is under
+    // CHF 0.06, said in the whole centimes it holds (before, half-up: "may spend CHF 0.06 ... past
+    // CHF 0.05"); a figure of what may be spent is never more than it is.
     expect(start).toBe(
-      "This run may spend CHF 0.06, the rest of the project's budget: it is told to wrap up before a step that could pass CHF 0.05, keeping CHF 0.01 to finish.",
+      "This run may spend CHF 0.05, the rest of the project's budget: it is told to wrap up before a step that could pass CHF 0.04, keeping CHF 0.01 to finish.",
     );
     // It heard the wrap-up, inside the project's budget.
     expect(w.calls.filter(coderOn("Club history")).some(heardWrapUp)).toBe(true);
@@ -3193,8 +3211,9 @@ describe("l4-money-pause, run L4: a run under the project's budget or the month'
     const r = await runOne(w.req, w.rt, "Club history");
     const said = lines(r.events);
     const start = said.find((l) => l.startsWith("This run may spend")) ?? "";
+    // A01 (ADR 0008): the same, in whole centimes toward zero (before: CHF 0.06 and CHF 0.05).
     expect(start).toBe(
-      "This run may spend CHF 0.06, the rest of this month's cap: it is told to wrap up before a step that could pass CHF 0.05, keeping CHF 0.01 to finish.",
+      "This run may spend CHF 0.05, the rest of this month's cap: it is told to wrap up before a step that could pass CHF 0.04, keeping CHF 0.01 to finish.",
     );
     expect(r.runs.map((x) => x.outcome)).toEqual(["paused"]);
     expect(await spentOf(w.rt, r.taskId)).toBeLessThanOrEqual(75_000);
@@ -3553,7 +3572,9 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut o
         [
           {
             label: "Where it stopped",
-            items: ["Two of its replies were cut off at their length limit (CHF 0.01)."],
+            // A01 (ADR 0008): the two cut replies cost under a centime together (before, half-up:
+            // "(CHF 0.01)").
+            items: ["Two of its replies were cut off at their length limit (less than CHF 0.01)."],
           },
         ],
       ],
@@ -3635,8 +3656,9 @@ describe("w8j-chf-budgets, wave 8: the wrap-up line follows the budget's CHF", (
  * w8j-chf-budgets, wave 8 (W8i-mb-cutround): the paused card's figure for the replies cut off at
  * their length limit is the exact sum of what those calls cost, rounded once. Two cut calls of
  * CHF 0.006 each (a run asks again at most twice, `CUT_OFF_RETRIES`; a third cut ends the run
- * instead of pausing it): the session log says each one's own figure, CHF 0.01 each, rounded; the
- * card says the two together, CHF 0.012, as CHF 0.01 (adding the rounded parts would say 0.02).
+ * instead of pausing it): the session log says each one's own figure, "less than CHF 0.01" each
+ * (A01: whole centimes toward zero; before, CHF 0.01 each, rounded half-up); the card says the two
+ * together, CHF 0.012, as CHF 0.01.
  * It passed when written: the handoff's `replyCut.costUsdMicro` adds the calls' exact micro-USD and
  * the card's words round that sum once. The case keeps it so.
  */
@@ -3657,7 +3679,7 @@ describe("w8j-chf-budgets, wave 8: the card's cut-replies figure is the exact su
       (m) => Array.isArray(m.content) && m.content.some((b) => b.type === "tool_result"),
     );
 
-  it("two replies cut off at USD 0.0075 (CHF 0.006) each: each log line says CHF 0.01, the card CHF 0.01 for both", async () => {
+  it("two replies cut off at USD 0.0075 (CHF 0.006) each: each log line says less than CHF 0.01, the card CHF 0.01 for both", async () => {
     const clock = new SimulatedClock("2026-12-03T10:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-w8j-cutround-"));
     homes.push(home);
@@ -3696,7 +3718,9 @@ describe("w8j-chf-budgets, wave 8: the card's cut-replies figure is the exact su
     });
     const said = lines(r.events).filter((l) => l.includes("reply was cut off"));
     expect(said).toHaveLength(2);
-    for (const l of said) expect(l).toContain("(CHF 0.01)");
+    // A01 (ADR 0008): CHF 0.006 holds no whole centime (before, half-up: "(CHF 0.01)" each, CHF
+    // 0.02 for two lines beside the card's CHF 0.01 for both).
+    for (const l of said) expect(l).toContain("(less than CHF 0.01)");
     const cards = ((await (await w.req("/inbox")).json()) as { requests: Json[] }).requests.filter(
       (q) => q.taskId === r.taskId && q.status === "open",
     );

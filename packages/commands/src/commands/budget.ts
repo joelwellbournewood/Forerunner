@@ -6,6 +6,7 @@ import {
   defaultSessionCapUsdMicro,
   usdToChfMicro,
 } from "@forerunner/billing";
+import { CHF_TWO_DECIMALS, numberHasMoreThanTwoDecimals } from "@forerunner/billing/cents";
 import { ForerunnerError } from "@forerunner/platform";
 import type { HumanRow, JsonObject, ProjectRow } from "@forerunner/state";
 // The subpath: the UI bundles this module (its fake daemon), and the package root loads node:sqlite.
@@ -171,7 +172,12 @@ export const ZERO_REFUSED: Record<"session" | "month", string> = {
 const params = z
   .object({
     scope: z.enum(["session", "project", "month"]).default("session"),
-    amountChf: z.number().nonnegative().optional(),
+    // A01 (W8j-lce-budgetround): at most two decimals, refused in one sentence.
+    amountChf: z
+      .number()
+      .nonnegative()
+      .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: CHF_TWO_DECIMALS })
+      .optional(),
     amountUsdMicro: z.number().int().nonnegative().optional(),
     /** Project name or id (session and project scope); the active project when absent. */
     project: z.string().optional(),

@@ -1,5 +1,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { CHF_TWO_DECIMALS } from "@forerunner/billing";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import type { HumanRequestRow, SessionRow } from "@forerunner/state";
 import { FakeProvider } from "@forerunner/testenv";
@@ -401,16 +402,29 @@ describe("w8j-carried-rest, wave 8: the approved plan runs on the CHF the filing
   it("at 1.25 the follow-up session's cap is the filing session's CHF exactly, and its USD that CHF at the rate", async () => {
     const projectId = await assistedProject(rt, "Francs");
     const task = await readyTask(rt, projectId, "Write the readme");
-    // A start named in CHF (an API caller's micro-CHF; the Start dialog sends whole cents).
+    // A01 (W8j-lce-budgetround): a start names whole centimes; an API caller's micro-CHF is
+    // refused in the field's words and starts nothing.
     const chf = 7_500_002;
-    const started = await req("/sessions", {
+    const refused = await req("/sessions", {
       method: "POST",
       body: JSON.stringify({ agentId: rt.agent.id, projectId, budgetChfMicro: chf }),
     });
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain(CHF_TWO_DECIMALS);
+    expect(await sessionsOf(rt, projectId)).toEqual([]);
+    const started = await req("/sessions", {
+      method: "POST",
+      body: JSON.stringify({ agentId: rt.agent.id, projectId, budgetChfMicro: 7_500_000 }),
+    });
     expect(started.status).toBe(202);
     const { session: filed, request } = await planFiled(rt, projectId);
-    expect(filed.budget_cap_chf_micro).toBe(chf);
-    expect(filed.budget_cap_usd_micro).toBe(6_000_002);
+    expect(filed.budget_cap_chf_micro).toBe(7_500_000);
+    // The filing session's CHF off a centime, as one started before the whole-centime rule (an
+    // API caller's micro-CHF) is stored: the plan runs on that CHF exactly.
+    await rt.store.session.patch(filed.id, {
+      budget_cap_chf_micro: chf,
+      budget_cap_usd_micro: 6_000_002,
+    });
     const answered = await req(`/requests/${request.id}/answer`, {
       method: "POST",
       body: JSON.stringify({ version: request.version, answer: "approve" }),

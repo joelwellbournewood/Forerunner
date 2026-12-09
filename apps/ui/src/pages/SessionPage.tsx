@@ -146,7 +146,9 @@ export function shownFigures(
         ? rate.chfMicro
         : Math.round((usd * rate.chfMicro) / rate.usdMicro)
       : chf;
-    const now = Math.max(centimes, Math.round(total / 10_000));
+    // A01 (W8j-lce-sharetasks; ADR 0008): the running total in the whole centimes it holds, as
+    // the header says the spend; before, half-up, so the shares could add up to a centime more.
+    const now = Math.max(centimes, Math.floor(Math.round(total) / 10_000));
     const words = now > centimes ? formatChf((now - centimes) * 10_000) : "less than CHF 0.01";
     centimes = now;
     const quote = e.costQuote;
