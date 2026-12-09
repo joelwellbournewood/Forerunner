@@ -674,7 +674,9 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
         text: 'The coder finished "Write the scope" (CHF 0.01).',
         payload: { taskId: "t1", title: "Write the scope", costUsdMicro: 18_750 },
         cost: step,
+        // Where the daemon says it starts (A01: the page says a part only there).
         costQuote: "CHF 0.01",
+        costQuoteAt: 'The coder finished "Write the scope" ('.length,
         audience: "person",
         level: "info",
       },
@@ -687,6 +689,8 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
         payload: { reviewId: "rev_9", costUsdMicro: 18_750 },
         cost: step,
         costQuote: "CHF 0.01",
+        costQuoteAt: "Critic review of the work (a light review): approved, grade 90, 0 findings, "
+          .length,
         audience: "detail",
         level: "info",
       },
@@ -711,6 +715,7 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
         payload: { taskId: "t2", title: "Add the index", costUsdMicro: 18_750 },
         cost: step,
         costQuote: "CHF 0.01",
+        costQuoteAt: 'The coder finished "Add the index" ('.length,
         audience: "person",
         level: "info",
       },
@@ -822,6 +827,8 @@ describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say
         payload: { reviewId: "rev_a", costUsdMicro: review.usdMicro },
         cost: review,
         costQuote: "CHF 0.01",
+        costQuoteAt: "Critic review of the work (a light review): accepted, grade 86, 0 findings, "
+          .length,
         audience: "detail",
         level: "info",
       },
@@ -1003,5 +1010,122 @@ describe("w8h-own-devices-rest, wave 8: the page of a session on your other comp
     expect(await within(header).findByTestId("stop-now")).toBeInTheDocument();
     expect(within(header).getByTestId("stop-after-task")).toBeInTheDocument();
     expect(within(header).queryByTestId("session-elsewhere")).toBeNull();
+  });
+});
+
+/**
+ * A01 (W8j-lce-quotematch, W8j-lce-stopquote; ADR 0008 amendment of 2026-12-09): the session page
+ * says each line's part of the spend where the line's own sentence says its figure, and nowhere
+ * else. At 0.80, a pause line of an older wording whose only figure is its task's title ('"Fix:
+ * it spent CHF 9.99" paused at a budget.'), a failed run whose words end with a figure ('...
+ * (CHF 0.03).'), and a run that says "this run spent CHF 0.12, CHF 0.13 in all" whose part is
+ * CHF 0.13. Before: the title read "Fix: it spent less than CHF 0.01", the model's words "(CHF
+ * 0.04)", and the run "this run spent CHF 0.13, CHF 0.13 in all". The daemon's view of each line
+ * is its own `costQuoteOf`, as `eventView` serves it (packages/runtime/test/quote-anchor.test.ts).
+ */
+describe("A01: the page says a line's part only where its own sentence says its figure (W8j-lce-quotematch, W8j-lce-stopquote)", () => {
+  it("a title and the model's words stay as written, and a run's figure never reads as its task's in all", async () => {
+    const harness = createHarness();
+    const base = harness.daemon.state.events.find((e) => e.sessionId === "sess_1");
+    const session = harness.daemon.state.sessions.find((x) => x.id === "sess_1");
+    if (!base || !session) throw new Error("no fixture");
+    // At 0.80: CHF 0.0095, CHF 0.0380 and CHF 0.1255; CHF 0.1730 in all.
+    session.spent = { usdMicro: 216_250, chfMicro: 173_000 };
+    const fix = { usdMicro: 11_875, chfMicro: 9_500 };
+    const price = { usdMicro: 47_500, chfMicro: 38_000 };
+    const guide = { usdMicro: 156_875, chfMicro: 125_500 };
+    const line = (
+      id: string,
+      seq: number,
+      payload: Record<string, unknown>,
+      cost: { usdMicro: number; chfMicro: number },
+      text: string,
+    ) => ({
+      ...base,
+      id,
+      seq,
+      type: "task.finished",
+      text,
+      payload,
+      cost,
+      ...(costQuoteOf(
+        "task.finished",
+        payload,
+        cost.usdMicro,
+        `CHF 0.${String(Math.floor(cost.chfMicro / 10_000)).padStart(2, "0")}`,
+        text,
+      ) ?? {}),
+      audience: "person" as const,
+      level: "info" as const,
+    });
+    harness.daemon.state.events = harness.daemon.state.events.filter(
+      (e) => e.sessionId !== "sess_1",
+    );
+    harness.daemon.state.events.push(
+      line(
+        "ev_fix",
+        1,
+        {
+          taskId: "task_f",
+          title: "Fix: it spent CHF 9.99",
+          outcome: "paused",
+          summary: "The run paused at a budget.",
+          costUsdMicro: fix.usdMicro,
+        },
+        fix,
+        '"Fix: it spent CHF 9.99" paused at a budget.',
+      ),
+      line(
+        "ev_price",
+        2,
+        {
+          taskId: "task_p",
+          title: "Price list",
+          specialist: "coder",
+          outcome: "failed",
+          summary: 'The coder finished "Price list" (CHF 0.03).',
+          costUsdMicro: price.usdMicro,
+        },
+        price,
+        '"Price list" failed: The coder finished "Price list" (CHF 0.03).',
+      ),
+      line(
+        "ev_guide",
+        3,
+        {
+          taskId: "task_g",
+          title: "Write the guide",
+          specialist: "coder",
+          outcome: "paused",
+          summary:
+            "The run paused before its budget of CHF 0.30 ran out: this run spent CHF 0.12, CHF 0.13 in all, and listed 2 things left to do.",
+          costUsdMicro: guide.usdMicro,
+        },
+        guide,
+        '"Write the guide" paused before its budget of CHF 0.30 ran out: this run spent CHF 0.12, CHF 0.13 in all, and listed 2 things left to do.',
+      ),
+    );
+    renderApp("/sessions/sess_1", harness);
+    const log = await screen.findByTestId("event-log");
+    await waitFor(() => expect(log).toHaveTextContent("Write the guide"));
+    expect(screen.getByTestId("session-spend")).toHaveTextContent("CHF 0.17");
+    const row = (words: string) => {
+      const found = screen
+        .getAllByTestId("event-row")
+        .find((r) => (r.textContent ?? "").includes(words));
+      if (!found) throw new Error(`no line with ${words}`);
+      return found.textContent ?? "";
+    };
+    // The title the person wrote, whole.
+    expect(row("paused at a budget")).toContain('"Fix: it spent CHF 9.99" paused at a budget.');
+    // The model's words as it wrote them, beside the run's part of the spend (CHF 0.04).
+    expect(row("Price list")).toContain('failed: The coder finished "Price list" (CHF 0.03).');
+    expect(row("Price list")).toContain("CHF 0.04");
+    // The run's part reaches the task's in all: one figure, never "CHF 0.13, CHF 0.13 in all".
+    const guideText = row("Write the guide");
+    expect(guideText).toContain(
+      '"Write the guide" paused before its budget of CHF 0.30 ran out: it spent CHF 0.13 and listed 2 things left to do.',
+    );
+    expect(guideText).not.toContain("in all");
   });
 });

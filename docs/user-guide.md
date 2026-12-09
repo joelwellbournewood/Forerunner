@@ -964,7 +964,12 @@ shows on one line in either view, so the figures add up to what the session spen
 Details a review's cost is on its own "Critic review of the work … CHF 0.08." line, and the
 critic's line after it shows no figure. They add up as you read them, to the centime: each line
 shows what it adds to the session's spend, cut to whole centimes as the total is, so a line can
-read a centime more or less than it would alone (the session review's parts add up the same way), and one that adds less than a centime reads "less than CHF 0.01". Under it,
+read a centime more or less than it would alone (the session review's parts add up the same way), and one that adds less than a centime reads "less than CHF 0.01". A line that says
+what its run spent in its own sentence says the figure beside it there, and only there: a task's
+title or the model's own words keep their figures as written. It never says more than the limit
+it names less what it keeps for its review, or a helper's cap (the centime goes to another line);
+and a run that says "this run spent CHF 0.12, CHF 0.13 in all" says "it spent CHF 0.13" when its
+part reaches the task's spend in all. Under it,
 **Show the raw events** adds each line's event type and the raw data the app records, for a bug
 report. A step that was refused says what and why: "was not allowed to write
 /tmp/players-readme.json (outside the project's folder)". The page's title says when the session began ("Quote page · session at

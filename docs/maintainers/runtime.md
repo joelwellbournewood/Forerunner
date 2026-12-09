@@ -7983,13 +7983,32 @@ the line's part in their place. A run paused or stopped at a limit says its spen
 sentence ('"X" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2
 things left to do.', "... stopped at its budget of CHF 0.04: it spent CHF 0.03, and its next step
 would have gone over.", "..., after spending CHF 0.04."), beside its budget, the room kept for its
-review and the task's spend in all; its `costQuote` is the last "it spent", "this run spent" or
-"after spending" figure, found by those words, since the sentence was written at the run's day's
-rate, and `costQuoteAt` says where it starts in `text` (the room kept for its review can read the
-same figure); every quote carries `costQuoteAt` (fixup3 live-early, R3: the paused line said "it
-spent CHF 0.03" beside its CHF 0.02 after a priced task; `test/pause-line-quote.test.ts` reads
-each form `pauseSentence` writes, `apps/ui/test/real-daemon-session-log-money.test.ts` 'a run
-paused at its budget after a priced task ...' a real run). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
+review and the task's spend in all; its `costQuote` is the first "it spent", "this run spent" or
+"after spending" figure of the run's own sentence, found by those words, since the sentence was
+written at the run's day's rate, and `costQuoteAt` says where it starts in `text` (the room kept
+for its review can read the same figure); every quote carries `costQuoteAt` (fixup3 live-early,
+R3: the paused line said "it spent CHF 0.03" beside its CHF 0.02 after a priced task;
+`test/pause-line-quote.test.ts` reads each form `pauseSentence` writes,
+`apps/ui/test/real-daemon-session-log-money.test.ts` 'a run paused at its budget after a priced
+task ...' a real run). A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008's amendment of
+2026-12-09 on a line's own figure): a quote is the figure the runner's own sentence wrote, found where it wrote
+it, never in a title or the model's words. The run's sentence is the summary's after its "The
+run " (`runSentenceAt`: the line must end with it; a line written without a summary starts it
+after the title's closing quote, since `quoted` turns a title's double quotes into single ones);
+a pause line of an older wording ('"Fix: it spent CHF 9.99" paused at a budget.') has no quote.
+A `task.finished` line has one only in the "finished" or "tried again" form, matched whole (a
+failed run's line ends with the model's words, which can read "(CHF 0.02)."), and a helper's end
+only after how long it ran ("... after 3 min for CHF 0.29"). Before, the paused line's quote was
+the last match anywhere in its text, the finished line's any text ending in its figure, and the
+page fell back to the last place the words appeared. `costQuoteMost` (whole centimes) is the most
+the line's part may read there for its sentence to stay true: the limit the sentence names less
+the room it keeps for its review, or a helper's cap, where the run's own figure is within it
+(`runQuoteMost`; none for "after spending", a run that reached its limit). Tests:
+`test/quote-anchor.test.ts` at 0.70, 0.80 and 1.25, `apps/ui/test/session-log-figures.test.ts`
+'A01: a paused run's part is said where its sentence wrote it ...', `apps/ui/test/session.test.tsx`
+'A01: the page says a line's part only where ...' and `apps/ui/test/real-daemon-quote-anchor.test.ts`
+(a task titled "Fix: it spent CHF 9.99" paused at its budget at 0.70 and read again after a restart
+at 1.25). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
 read 'The designer could not do "Style the page": "The work needs …". Trying again.' (design §5,
 "Log line"), "… It needs your decision (Inbox)." (W15B-14: the verdict's `card`, `cardKindOf` of
 the card it filed, read by the runner's `verdictCardKind`: a questions card "… The specialist asks

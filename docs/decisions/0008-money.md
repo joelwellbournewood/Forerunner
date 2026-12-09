@@ -423,3 +423,36 @@ Tests: `apps/ui/test/real-daemon-budgets.test.ts` ("A01: what is left is cut to 
 twelve-task plan at real prices) and `apps/ui/test/real-daemon-start-check.test.ts` ("learned
 estimate: Approve and start's start line ...", the card's figure and the start line through the
 real daemon).
+
+## Amendment of 2026-12-09 on a line's own figure (A01)
+
+The session page says each line's part of the session's spend where the line's sentence says its
+own figure (`costQuote`). That place was found loosely: a paused run's quote was the last "it
+spent CHF x" anywhere in its line, so a task titled "Fix: it spent CHF 9.99" whose pause line had
+no figure of its own read "Fix: it spent less than CHF 0.01"; a failed run whose words ended
+"(CHF 0.03)." had the model's figure replaced; and the page fell back to the last place the words
+appeared. And the part, a centime more than the run's own figure at times, could read past what
+the sentence bounds it by: "this run spent CHF 0.13, CHF 0.13 in all", or a helper "stopped at
+its cap of CHF 0.29 ... for CHF 0.30" (W8j-lce-quotematch, W8j-lce-stopquote).
+
+1. **A line's quote is the figure its own sentence wrote, found where it wrote it.** The run's
+   sentence is its summary after "The run " at the line's end (`runSentenceAt`), its first spend
+   figure the quote; a `task.finished` line has one only in its "finished" or "tried again" form
+   matched whole, a helper's end only after how long it ran. A line with none says no part in its
+   text: the page substitutes only at `costQuoteAt`.
+2. **A part never reads past what its sentence bounds.** The daemon names `costQuoteMost`, the
+   limit the sentence names less the room kept for its review, or a helper's cap, where the run's
+   own figure is within it; the page reads a part above it at that most and gives the centime to
+   the nearest line, earlier first, whose part was cut down, so the parts still add up to the
+   header. A part below its own figure by more than a centime happens only where the sentence was
+   written at another day's rate than the ledger booked (a run over midnight): its sentence stays
+   true. A run's "this run spent CHF a, CHF b in all" whose part reaches what is left of b after
+   its helpers says it in one figure, "it spent CHF b" (the earlier runs then spent less than a
+   centime): never the run's figure and the task's in all as one figure twice.
+
+Tests: `packages/runtime/test/quote-anchor.test.ts` (0.70, 0.80 and 1.25, a helper cap of CHF
+0.296), `apps/ui/test/session-log-figures.test.ts` ("A01: a paused run's part is said where its
+sentence wrote it ...", 400 random sessions of paused runs and helpers at real prices),
+`apps/ui/test/session.test.tsx` ("A01: the page says a line's part only where ...") and
+`apps/ui/test/real-daemon-quote-anchor.test.ts` (a run paused at 0.70, read again after a restart
+at 1.25).

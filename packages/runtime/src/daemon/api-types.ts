@@ -1100,6 +1100,12 @@ export const EventView = z.object({
    * budget and the room kept for its review too, which can read the same figure).
    */
   costQuoteAt: z.number().int().nonnegative().optional(),
+  /**
+   * A01 (W8j-lce-stopquote): the most, in whole centimes, the page may say in `costQuote`'s place
+   * for the line's sentence to stay true (the limit it names less the room kept for its review, a
+   * helper's cap, below the task's spend in all). Absent: no bound.
+   */
+  costQuoteMost: z.number().int().nonnegative().optional(),
   at: z.string(),
   /** Escalations and warnings are highlighted. */
   level: z.enum(["info", "warning", "escalation", "error"]),

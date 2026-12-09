@@ -423,7 +423,17 @@ flight, a log read in part): so the tasks with the lines of no task add up to th
 header too (fixup3 live-early, R3: the paused guide read "it spent CHF 0.03" beside CHF 0.02 and
 CHF 0.03 in Tasks in this session, the tasks CHF 0.08 against the session's CHF 0.07;
 `session.test.tsx` 'fixup3 live-early', `real-daemon-session-log-money.test.ts` 'a run paused at
-its budget after a priced task ...');
+its budget after a priced task ...'). A01 (W8j-lce-quotematch, W8j-lce-stopquote; ADR 0008's
+amendment of 2026-12-09 on a line's own figure): the page says a line's part only at the daemon's `costQuoteAt`
+(before, a line without it had the last place its words appeared replaced, which could be in a
+task's title or the model's words); a part above the daemon's `costQuoteMost` (the limit the
+sentence names less the room it keeps, a helper's cap) reads that most and the centime goes to
+the nearest line, earlier first, whose part was cut down (`keepWithinMost`), so the parts still
+add up to the header; and a run's "this run spent CHF a, CHF b in all" whose part reaches what is
+left of b after its helpers says it in one figure, "it spent CHF b" (`sayPart`: before, "this run
+spent CHF 0.13, CHF 0.13 in all"). `session-log-figures.test.ts` over 400 random sessions of
+paused runs at 0.70, 0.80 and 1.25, `session.test.tsx` 'A01: the page says a line's part only
+where ...', `real-daemon-quote-anchor.test.ts`;
 **Details** (`details-toggle`, the page's one Details checkbox) adds the
 `detail` events with their seq and type (`event-type`), the level filters and the raw payloads
 (`event-raw`). Its badge shows

@@ -996,7 +996,12 @@ export function eventViews(
         : {}),
     };
     const text = describeEvent(e.type, filled, chfPerUsd);
-    const { costQuote: _own, costQuoteAt: _at, ...view } = eventView(e, chfPerUsd, reviewed);
+    const {
+      costQuote: _own,
+      costQuoteAt: _at,
+      costQuoteMost: _most,
+      ...view
+    } = eventView(e, chfPerUsd, reviewed);
     const quote = costQuoteOf(
       e.type,
       filled,
