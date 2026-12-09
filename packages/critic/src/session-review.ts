@@ -559,10 +559,15 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
   // Plan quality.
   const estimate = data.planEstimateUsdMicro;
   const cap = session.budget_cap_usd_micro;
+  // A01 fix-up 2: the session's budget is the CHF the person set (migration 0013), never its USD
+  // read back at the ledger's rate, which tiny rows each rounded on their own put a hair under
+  // the day's: a budget of CHF 5.00 read "budget CHF 4.99" at 1.25.
+  const capChf =
+    session.budget_cap_chf_micro > 0 ? chfText(session.budget_cap_chf_micro) : money(cap);
   if (cap > 0 && estimate > cap) {
     add(
       "medium",
-      `Plan estimate ${money(estimate)} exceeded the session budget ${money(cap)}`,
+      `Plan estimate ${money(estimate)} exceeded the session budget ${capChf}`,
       "Plan within the budget: cut or defer items until the estimate fits",
       `plan estimate ${estimate} > cap ${cap}`,
     );
@@ -652,7 +657,7 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
     );
   }
   evidence.push(
-    `plan: ${countWords(planItems.length, "item")}, estimate ${money(estimate)}, budget ${money(cap)}${cap > 0 && estimate > cap ? " (over)" : ""}`,
+    `plan: ${countWords(planItems.length, "item")}, estimate ${money(estimate)}, budget ${capChf}${cap > 0 && estimate > cap ? " (over)" : ""}`,
   );
 
   // Cost efficiency. Done is counted over every task the session planned or ran.

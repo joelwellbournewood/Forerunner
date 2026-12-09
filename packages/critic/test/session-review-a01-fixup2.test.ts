@@ -199,6 +199,45 @@ describe("A01 fix-up 2 (B1): a review's figure above zero under a centime reads 
       await w.close();
     }
   });
+
+  // The bench walk at 1.25 (real-daemon-quote-anchor): the review's evidence said "budget CHF
+  // 4.99" for the session's CHF 5.00. Each ledger row's CHF is its USD at the rate rounded on its
+  // own, so tiny rows put the ledger's rate a hair under the day's, and the budget's USD read back
+  // at it lost a centime. The budget is the CHF the person set.
+  it.each(RATES)("at %s: the session's budget reads the CHF the person set", async (rate) => {
+    const w = await world();
+    try {
+      const task = await w.newTask({ status: "ready", title: "Price list" });
+      // Two Haiku calls of USD 0.000301 (1,810 tokens in, 240 out): each row's CHF rounded on its own.
+      for (let i = 0; i < 2; i++)
+        expect(
+          await book(w, rate, task.id, "coder", HAIKU, { tokens_in: 1_810, tokens_out: 240 }),
+        ).toBe(301);
+      await plannedSession(w, [task], "Nothing to add.", 9_000);
+      await w.store.session.patch(w.ids.session, {
+        budget_cap_usd_micro: Math.round(5_000_000 / rate),
+        budget_cap_chf_micro: 5_000_000,
+        reason: "the person's budget",
+        author_agent: w.ids.owner,
+      });
+      const data = await loadSessionReviewData(w.store, w.ids.session);
+      const ledgerRate = (data.ledgerChfMicro ?? 0) / (data.ledgerUsdMicro ?? 1);
+      // At 1.25 the USD read back at the ledger's rate is under CHF 5.00.
+      if (rate === 1.25)
+        expect(Math.round(Math.round(5_000_000 / rate) * ledgerRate)).toBeLessThan(5_000_000);
+      const out = await reviewSession({
+        store: w.store,
+        sessionId: w.ids.session,
+        criticAgentId: w.ids.critic,
+        chfPerUsd: rate,
+      });
+      const plan = out.evidence.find((e) => e.startsWith("plan: "));
+      expect(plan).toMatch(/, budget CHF 5\.00$/);
+      expect(out.evidence.join("\n")).not.toContain("CHF 4.99");
+    } finally {
+      await w.close();
+    }
+  });
 });
 
 describe("A01 fix-up 2 (B2): a task's title is never the summary's claim (cost-quote-anchor)", () => {
