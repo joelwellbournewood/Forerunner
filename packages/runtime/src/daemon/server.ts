@@ -51,6 +51,7 @@ import type { CommandResultView, CommandTurn } from "../loop/ports.ts";
 import { evidenceFileOf } from "../loop/try-it.ts";
 import { parseAgentModelConfig } from "../models/run-settings.ts";
 import { createModelWatchRoutes } from "../models/watch-routes.ts";
+import { chfMicroWords, chfWordsAt } from "../money-words.ts";
 import type { NotificationEventPayload } from "../notifications/emitter.ts";
 import { createNotificationRoutes } from "../notifications/routes.ts";
 import { providerCapabilities } from "../provider/types.ts";
@@ -1334,7 +1335,8 @@ export function createDaemonApp(
       chfPerUsd: rate,
       timezone: (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone,
       nowMs: rt.clock.now(),
-      formatChf: (usd) => formatChf(usdToChfMicro(usd, rate)),
+      // A01 fix-up 2: above zero under a centime "less than CHF 0.01", never "CHF 0.00".
+      formatChf: (usd) => chfWordsAt(usd, rate),
     });
   }
   const projectCardOf = (
@@ -2832,11 +2834,11 @@ export function createDaemonApp(
           first.to,
           from,
           first.at,
-          formatChf(onIt.chfMicro),
-          formatChf(spentChfMicro),
+          chfMicroWords(onIt.chfMicro),
+          chfMicroWords(spentChfMicro),
           opts,
         )
-      : sessionSwitchLine(first.to, from, first.at, formatChf(onIt.chfMicro), opts);
+      : sessionSwitchLine(first.to, from, first.at, chfMicroWords(onIt.chfMicro), opts);
   };
   /** The live view's session: the row, the agent's name and the task in flight. */
   const liveSessionView = async (s: SessionRow) => {

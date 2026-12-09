@@ -119,6 +119,7 @@ import {
   statusReadLine,
   waitsForMergeLine,
 } from "../loop/status-read.ts";
+import { chfWordsAt } from "../money-words.ts";
 import { isSandboxNotReady } from "../sandbox/readiness.ts";
 import { isSkillName } from "../skills/name.ts";
 import {
@@ -2773,11 +2774,10 @@ export class SessionRunner {
           ].join(" "),
           steps: approvalItems.map(
             (i) =>
-              `${i.title} (${i.specialist}, about ${formatChf(
-                usdToChfMicro(
-                  Math.max(0, Math.round(i.estimateUsdMicro)),
-                  this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
-                ),
+              `${i.title} (${i.specialist}, ${chfWordsAt(
+                i.estimateUsdMicro,
+                this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
+                "about",
               )})`,
           ),
           options: [...PLAN_APPROVAL_OPTIONS],
@@ -4725,9 +4725,7 @@ export class SessionRunner {
                 ...(couldNot !== null && !result.reviewOnly && ownUsdMicro(result) > 0
                   ? { couldNot, runCostUsdMicro: ownUsdMicro(result) }
                   : {}),
-                text: reviewPausedWords(task.title, stop, (n) =>
-                  formatChf(usdToChfMicro(Math.max(0, Math.round(n)), rate)),
-                ),
+                text: reviewPausedWords(task.title, stop, (n) => chfWordsAt(n, rate)),
               });
               if (stopEndsSession(source)) {
                 stopReason = budgetStopReasonOf(source);
@@ -5474,7 +5472,7 @@ export class SessionRunner {
                 limit: limitWords(
                   source,
                   typeof card.cap_usd_micro === "number" ? card.cap_usd_micro : 0,
-                  (n) => formatChf(usdToChfMicro(Math.max(0, Math.round(n)), rate)),
+                  (n) => chfWordsAt(n, rate),
                   typeof card.specialist === "string" ? card.specialist : "specialist",
                 ),
                 // A limit no Continue lifts: it goes on by itself once raised or reset.

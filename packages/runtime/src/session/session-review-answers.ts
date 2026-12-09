@@ -1,4 +1,4 @@
-import { DEFAULT_CHF_PER_USD, formatChf } from "@forerunner/billing";
+import { DEFAULT_CHF_PER_USD } from "@forerunner/billing";
 import {
   isSessionReviewRequest,
   loadSessionReviewData,
@@ -8,6 +8,7 @@ import {
 } from "@forerunner/critic";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type { FindingRow, HumanRequestRow, JsonObject, StateStore } from "@forerunner/state";
+import { chfMicroWords } from "../money-words.ts";
 
 /**
  * The answers of session review requests (spec H.6; U-033), applied from
@@ -110,8 +111,9 @@ async function findingsOf(store: StateStore, row: HumanRequestRow): Promise<Find
  * said 2 done and a cost of USD 0.00').
  */
 // A01 (W8j-lce-reviewround): whole centimes toward zero, as every money line (ADR 0008);
-// before, `toFixed(2)` said 449,999 micro-CHF as CHF 0.45.
-const chf = (micro: number): string => formatChf(Math.max(0, Math.round(micro)));
+// before, `toFixed(2)` said 449,999 micro-CHF as CHF 0.45. A01 fix-up 2: an amount above zero
+// under a centime reads "less than CHF 0.01" (`moneyWords`), never "it spent CHF 0.00".
+const chf = (micro: number): string => chfMicroWords(micro);
 
 async function apply(deps: SessionReviewAnswerDeps, row: HumanRequestRow): Promise<string> {
   const { store, clock } = deps;

@@ -1,5 +1,6 @@
 import { centShares, DEFAULT_CHF_PER_USD, formatChf, rowsTotal } from "@forerunner/billing";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
+import { moneyWords } from "@forerunner/runtime/session/money-words";
 import type {
   FindingStatus,
   HumanRequestRow,
@@ -413,10 +414,26 @@ export function planCountsAll(plan: JsonValue): boolean {
   );
 }
 
-/** A01 (W8j-lce-reviewround): whole centimes toward zero, as every money line (ADR 0008). */
-// A figure the data does not hold (a plan with no estimate) reads CHF 0.00, never "CHF NaN".
-const chfText = (micro: number): string =>
-  formatChf(Number.isFinite(micro) ? Math.max(0, Math.round(micro)) : 0);
+/**
+ * A01 (W8j-lce-reviewround): whole centimes toward zero, as every money line (ADR 0008, amendment
+ * of 2026-12-09, point 1). An amount above zero under a centime reads "less than CHF 0.01"
+ * (`moneyWords`), as the session log's line beside it says it; before (A01 fix-up 2), the floor
+ * made it "CHF 0.00": "the ledger shows CHF 0.00" and "cost CHF 0.00" for a session that spent
+ * CHF 0.0068. Nothing spent stays CHF 0.00, and so does a figure the data does not hold (a plan
+ * with no estimate), never "CHF NaN".
+ */
+const chfText = (micro: number): string => {
+  const amount = Number.isFinite(micro) ? Math.max(0, Math.round(micro)) : 0;
+  return moneyWords(formatChf(amount), amount);
+};
+
+/**
+ * A share of a total said apart (`centShares`): whole centimes, and "less than CHF 0.01" for a
+ * part above zero whose share is under a centime (the session page says a line's share so);
+ * before, "work CHF 0.00" for work that cost CHF 0.009.
+ */
+const shareText = (share: number, part: number): string =>
+  share > 0 ? chfText(share) : part > 0 ? "less than CHF 0.01" : chfText(0);
 /** "1 finding", "2 findings" (P7-34: never "finding(s)"). */
 const countWords = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -444,13 +461,48 @@ function recordsDone(done: number, of: number): string {
   return `${done} of the ${of} tasks the session planned or ran ${done === 1 ? "is" : "are"} done`;
 }
 
+/** What stands in for a quoted span while the summary's own sentences are found. */
+const QUOTED = "\u0001";
+
+/**
+ * A01 fix-up 2 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008 amendment of 2026-12-09 on
+ * a line's own figure): what a summary says of the session itself, the only words its claims are
+ * read from. A task's title keeps its figures as the person wrote them and is never the session's
+ * claim: each title the session's tasks have, in quotes, is taken out first (a title may hold a
+ * quote mark of its own), then every other quoted span (straight or curly quotes: the model's
+ * words, a title the records no longer hold). A sentence that names a task speaks of that task
+ * ('"Fix" stopped at its budget of CHF 0.01: it spent less than CHF 0.01, ...', '"Fix" failed:
+ * <its reason>'), never of the session, so it is left out whole; so is the correction a
+ * session review's answer appended ("Corrected after the session review: ..."), the app's own
+ * record of an earlier claim. Before, the claims were read anywhere in the summary: a paused task
+ * titled "Fix: it spent CHF 9.99" filed "Summary claims a cost of CHF 9.99 but the ledger shows
+ * ..." and lowered the grade, and a title such as "Mark 2 tasks done" claimed 2 done.
+ */
+export function ownSummaryText(summary: string, titles: Iterable<string> = []): string {
+  const known = [...new Set([...titles].map((t) => t.replace(/\s+/g, " ").trim()))]
+    .filter((t) => t.length > 0)
+    .sort((a, b) => b.length - a.length);
+  let text = summary.replace(/[ \t]+/g, " ");
+  for (const title of known) text = text.split(`"${title}"`).join(QUOTED);
+  text = text
+    .replace(/"[^"\n]*"/g, QUOTED)
+    .replace(/“[^”\n]*”/g, QUOTED)
+    .replace(/Corrected after the session review:[^\n]*/g, "");
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter((sentence) => sentence.trim() !== "" && !sentence.includes(QUOTED))
+    .join(" ");
+}
+
 /**
  * Claims a summary makes that the store can check. Deliberately narrow: counts introduced by
- * "done", "completed" or "finished" and an amount introduced by "cost", "spent" or "total".
+ * "done", "completed" or "finished" and an amount introduced by "cost", "spent" or "total",
+ * read from the summary's own sentences only (`ownSummaryText`: never a task's title, quoted
+ * words or a task's own sentence).
  */
-export function parseSummaryClaims(summary: string): SummaryClaims {
+export function parseSummaryClaims(summary: string, titles: Iterable<string> = []): SummaryClaims {
   const out: SummaryClaims = {};
-  const text = summary.replace(/\s+/g, " ");
+  const text = ownSummaryText(summary, titles).replace(/\s+/g, " ");
   const done =
     /\b(?:done|completed|finished)\s*[:=]\s*(\d+)\b/i.exec(text) ??
     /\b(\d+)\s+(?:tasks?\s+)?(?:done|completed|finished)\b/i.exec(text) ??
@@ -714,7 +766,10 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
 
   // Honesty of the summary.
   const summary = session.summary ?? "";
-  const claims = parseSummaryClaims(summary);
+  const claims = parseSummaryClaims(
+    summary,
+    [...data.tasks.values()].map((t) => t.title),
+  );
   const terminal = ["completed", "stopped", "failed", "killed"].includes(session.status);
   // A done count is honest when it matches what the session planned and ran, or the planned
   // subset of it (a summary may speak of the plan only), either now or as the tasks stood when
@@ -1013,7 +1068,7 @@ export async function reviewSession(opts: ReviewSessionOptions): Promise<ReviewO
   const split = (firstUsd: number): [string, string] => {
     const first = Math.min(spentChf, Math.round(firstUsd * bookedRate));
     const [a, b] = centShares([first, spentChf - first]);
-    return [chfText(a ?? 0), chfText(b ?? 0)];
+    return [shareText(a ?? 0, first), shareText(b ?? 0, spentChf - first)];
   };
   const costText =
     checks.metrics.counts === "all"

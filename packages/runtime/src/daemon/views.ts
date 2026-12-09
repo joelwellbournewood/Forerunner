@@ -1211,7 +1211,7 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
       return `Error: ${s("code")} ${s("message")}`;
     case "session.ended":
       // The summary's six categories (U-072); `needsHuman` is absent on events before it.
-      return `Session ended: ${s("status")} (${s("stopReason").replace(/_/g, " ")}), spent ${chf("spentUsdMicro")}: ${countsList(
+      return `Session ended: ${s("status")} (${s("stopReason").replace(/_/g, " ")}), spent ${moneyWords(chf("spentUsdMicro"), n("spentUsdMicro"))}: ${countsList(
         {
           done: n("completed"),
           failed: n("failed"),
@@ -1654,9 +1654,13 @@ async function credentialRefusedFor(
         category: known,
         rule: "ask",
         other: "api_key",
-        estimateChf: chfText(
+        // A01 fix-up 2: under a centime "less than CHF 0.01", as the card's own words say it.
+        estimateChf: moneyWords(
+          chfText(
+            askCard.estimate_usd_micro,
+            typeof askCard.chf_per_usd === "number" ? askCard.chf_per_usd : undefined,
+          ),
           askCard.estimate_usd_micro,
-          typeof askCard.chf_per_usd === "number" ? askCard.chf_per_usd : undefined,
         ),
       };
     return { category: known, rule: "wait", other: null };

@@ -12,6 +12,7 @@ import { type RequestWordsContext, requestWords } from "../daemon/request-words.
 import { plainPlurals, withoutIds } from "../daemon/task-words.ts";
 import type { KillReport, KillScope } from "../enforcement/killswitch.ts";
 import type { InjectionReport } from "../injection/scan.ts";
+import { chfMicroWords } from "../money-words.ts";
 import { moneyWords } from "../session/money-words.ts";
 import { isNewsLine, stopWords } from "../session/result.ts";
 import {
@@ -769,7 +770,7 @@ export function criticCalibration(humanId: string, f: CalibrationFacts): Notific
   const lines = [
     `Defects caught ${c ? `${c.defectsCaught}/${c.seededReviewed}` : pct(catchRate)} (${pct(catchRate)}${f.thresholds ? `, gate ${pct(f.thresholds.catchRate)}` : ""}); clean work accepted ${c ? `${c.cleanAccepted}/${c.cleanReviewed}` : pct(passRate)} (${pct(passRate)}${f.thresholds ? `, gate ${pct(f.thresholds.passRate)}` : ""}).`,
     f.drift ? calibrationDriftLine(f.drift) : "",
-    `Review level ${f.tier ?? "?"} on ${f.model ?? "?"}, ${f.reviews ?? "?"} reviews, ${formatChf(chfMicroOf(f.costUsdMicro ?? 0, f.chfPerUsd))}.${f.file ? ` Report: ${f.file}` : ""}`,
+    `Review level ${f.tier ?? "?"} on ${f.model ?? "?"}, ${f.reviews ?? "?"} reviews, ${chfMicroWords(chfMicroOf(f.costUsdMicro ?? 0, f.chfPerUsd))}.${f.file ? ` Report: ${f.file}` : ""}`,
   ].filter((l) => l !== "");
   return {
     kind: "critic_calibration",

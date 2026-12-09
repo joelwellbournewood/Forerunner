@@ -364,9 +364,10 @@ export function costQuoteOf(
       ...(most === undefined ? {} : { costQuoteMost: most }),
     };
   }
+  // A01 fix-up 2: the review's line says a cost under a centime as "less than CHF 0.01" too.
   if (type === "critic.review")
-    return text.endsWith(`, ${figure}.`)
-      ? { costQuote: figure, costQuoteAt: text.length - figure.length - 1 }
+    return text.endsWith(`, ${words}.`)
+      ? { costQuote: words, costQuoteAt: text.length - words.length - 1 }
       : undefined;
   return undefined;
 }

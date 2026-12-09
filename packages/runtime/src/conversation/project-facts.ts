@@ -1,4 +1,3 @@
-import { formatChf, usdToChfMicro } from "@forerunner/billing";
 import { isAbsolute } from "@forerunner/platform";
 import type {
   ChangeLogRow,
@@ -30,6 +29,7 @@ import {
   mergeModeOf,
   throughNumberOf,
 } from "../loop/merge-mode.ts";
+import { chfMicroWords, chfWordsAt } from "../money-words.ts";
 import type { IntakeState } from "../session/intake.ts";
 import { elsewhereOf, goneComputerWhat } from "../session/recovery.ts";
 import { type LastSessionOutcome, stopWords } from "../session/result.ts";
@@ -665,7 +665,8 @@ export function lastSessionBlock(project: ProjectRow, chfPerUsd = 1, timeZone = 
     const ended = out.stopReason ? stopWords(out.stopReason, out.stopCapChfMicro) : "";
     if (ended) lines.push(`How it ended: ${ended}`);
     if (typeof out.spentChfMicro === "number" && out.spentChfMicro > 0)
-      lines.push(`Spent: ${formatChf(out.spentChfMicro)}`);
+      // A01 fix-up 2: above zero under a centime "less than CHF 0.01", never "CHF 0.00".
+      lines.push(`Spent: ${chfMicroWords(out.spentChfMicro)}`);
   }
   if (o.nextSteps.length) lines.push(`Next: ${o.nextSteps.map(quote).join(", ")}`);
   void chfPerUsd;
@@ -732,7 +733,7 @@ export async function workingNowBlock(
       last?.type === "task.started" && typeof p.title === "string"
         ? `: ${quote(p.title)}${typeof p.specialist === "string" ? ` (the ${p.specialist})` : ""}`
         : ": between tasks";
-    const spent = formatChf(usdToChfMicro(s.spent_usd_micro, chfPerUsd));
+    const spent = chfWordsAt(s.spent_usd_micro, chfPerUsd);
     const seen = here
       ? await elsewhereOf(store, s, { deviceId: here.deviceId, nowMs: now }).catch(() => null)
       : null;
