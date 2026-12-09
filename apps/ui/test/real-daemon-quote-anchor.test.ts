@@ -228,7 +228,7 @@ describe("A01: a line's CHF quote is the figure its own sentence wrote, read thr
             (r) => r.taskId === null && r.sessionId === id,
           ),
         "the session review",
-        async () => (await client.reviews(project.id)).reviews.length,
+        async () => String((await client.reviews(project.id)).reviews.length),
         30_000,
       );
       const review = await reviewOf(client, project.id, id, rate);

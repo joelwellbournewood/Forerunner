@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { MemoryGitHost } from "@forerunner/capabilities";
 import {
   EmailSettingsStore,
-  formatChfMicro,
   type StartCloudSessionPort,
   TestMailbox,
 } from "@forerunner/capabilities/email/index";
@@ -557,7 +556,14 @@ ${HELPERS_OFF_LINE}
       );
       const booked = await w.store.costLedger.sum({ sessionId: session.id });
       expect(booked.entries).toBeGreaterThan(0);
-      expect(completion.parsed.text).toContain(`Cost: ${formatChfMicro(booked.chf_micro)}`);
+      // A01 fix-up 2 (ADR 0008, amendment of 2026-12-09, point 1): the stand-in's short session
+      // books more than nothing and less than a centime, so "Cost:" reads "less than CHF 0.01",
+      // as the summary above it says, never "CHF 0.00".
+      expect(booked.chf_micro).toBeGreaterThan(0);
+      expect(booked.chf_micro).toBeLessThan(10_000);
+      expect(completion.parsed.text).toContain("Less than CHF 0.01.");
+      expect(completion.parsed.text).toContain("Cost: less than CHF 0.01");
+      expect(completion.parsed.text).not.toContain("CHF 0.00");
     },
   );
 

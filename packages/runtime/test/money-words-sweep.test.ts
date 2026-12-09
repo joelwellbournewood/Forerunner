@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { join, relative, toPosix } from "@forerunner/platform/paths";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -110,7 +110,7 @@ const KEPT: Record<string, { calls: number; why: string }> = {
     why: "an allowance the person typed",
   },
   "packages/critic/src/session-review.ts": {
-    calls: 11,
+    calls: 12,
     why: "the review's chfText, which wraps moneyWords (session-review-a01-fixup2.test.ts)",
   },
   "packages/capabilities/src/email/commands.ts": {
@@ -165,7 +165,7 @@ function bareCalls(): Record<string, { calls: number; lines: string[] }> {
   const found: Record<string, { calls: number; lines: string[] }> = {};
   for (const root of SOURCES) {
     for (const file of sourceFiles(join(ROOT, root))) {
-      const key = relative(ROOT, file).split("\\").join("/");
+      const key = toPosix(relative(ROOT, file));
       const lines = readFileSync(file, "utf8").split(/\r?\n/);
       lines.forEach((line, i) => {
         const t = line.trim();

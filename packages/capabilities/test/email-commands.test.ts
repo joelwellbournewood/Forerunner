@@ -1333,20 +1333,21 @@ describe("A01 fixup1: an email's Cost reads the CHF booked in whole centimes tow
  * amendment of 2026-12-09, point 1): a cost above zero under a centime reads "less than CHF 0.01"
  * in the mail, as every screen says it; nothing spent stays "CHF 0.00". The floor made a short
  * task's completion mail "Cost: CHF 0.00" (before the floor, half-up, CHF 0.01 at most of these
- * amounts). Three calls on claude-haiku-5-5 at its list price (USD 1 in, USD 5 out per million
- * tokens), booked at the day's rate and mailed at it, as the cost of the session and from its USD.
+ * amounts). Two short calls on claude-sonnet-5-5 at its list price (USD 2 in, USD 10 out per
+ * million tokens), booked at the day's rate and mailed at it, as the cost of the session and from
+ * its USD.
  */
 describe("A01 fix-up 2: an email's Cost under a centime reads 'less than CHF 0.01'", () => {
   const calls = [
     { tokensIn: 1_200, tokensOut: 150 },
-    { tokensIn: 1_350, tokensOut: 120 },
-    { tokensIn: 900, tokensOut: 210 },
+    { tokensIn: 900, tokensOut: 120 },
   ];
-  const HAIKU_IN = 1;
-  const HAIKU_OUT = 5;
+  const SONNET_IN = 2;
+  const SONNET_OUT = 10;
 
   async function shortSession(rate: number) {
-    world = await emailWorld({ rate });
+    const w = await emailWorld({ rate });
+    world = w;
     world.provider.pushReplies(
       interpretation({ kind: "task", project: "Sample", summary: "Fix the typo" }, "typo"),
     );
@@ -1354,7 +1355,7 @@ describe("A01 fix-up 2: an email's Cost under a centime reads 'less than CHF 0.0
     const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
     if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
     for (const [i, call] of calls.entries()) {
-      const usdMicro = call.tokensIn * HAIKU_IN + call.tokensOut * HAIKU_OUT;
+      const usdMicro = call.tokensIn * SONNET_IN + call.tokensOut * SONNET_OUT;
       await world.store.costLedger.record({
         human_id: world.human.id,
         agent_id: world.agentId,
@@ -1368,7 +1369,7 @@ describe("A01 fix-up 2: an email's Cost under a centime reads 'less than CHF 0.0
         chf_micro: Math.round(usdMicro * rate),
         rate_chf_per_usd: rate,
         plan_usage_share: null,
-        model: "claude-haiku-5-5",
+        model: "claude-sonnet-5-5",
         tokens_in: call.tokensIn,
         tokens_out: call.tokensOut,
         cache_read_tokens: 0,
@@ -1377,22 +1378,22 @@ describe("A01 fix-up 2: an email's Cost under a centime reads 'less than CHF 0.0
       });
     }
     const booked = await world.store.costLedger.sum({ sessionId: world.sessionId });
-    expect(booked.usd_micro).toBe(5_850);
+    expect(booked.usd_micro).toBe(6_900);
     expect(booked.chf_micro).toBeGreaterThan(0);
     expect(booked.chf_micro).toBeLessThan(10_000);
-    return { outcome, booked };
+    return { w, outcome, booked };
   }
 
   it.each([0.7, 0.8, 1.25])("the CHF booked at %s reads less than CHF 0.01", async (rate) => {
-    const { outcome, booked } = await shortSession(rate);
-    await world.handler.onSessionCompleted({
-      agentId: world.agentId,
+    const { w, outcome, booked } = await shortSession(rate);
+    await w.handler.onSessionCompleted({
+      agentId: w.agentId,
       sessionId: outcome.sessionId,
       summary: "Typo fixed.",
       costUsdMicro: booked.usd_micro,
       costChfMicro: booked.chf_micro,
     });
-    const text = lastOwnerMail(world)?.parsed.text ?? "";
+    const text = lastOwnerMail(w)?.parsed.text ?? "";
     expect(text).toContain("Cost: less than CHF 0.01");
     expect(text).not.toContain("CHF 0.00");
   });
@@ -1400,14 +1401,14 @@ describe("A01 fix-up 2: an email's Cost under a centime reads 'less than CHF 0.0
   it.each([0.7, 0.8, 1.25])(
     "a cost known only in USD, at %s, reads less than CHF 0.01",
     async (rate) => {
-      const { outcome, booked } = await shortSession(rate);
-      await world.handler.onSessionCompleted({
-        agentId: world.agentId,
+      const { w, outcome, booked } = await shortSession(rate);
+      await w.handler.onSessionCompleted({
+        agentId: w.agentId,
         sessionId: outcome.sessionId,
         summary: "Typo fixed.",
         costUsdMicro: booked.usd_micro,
       });
-      const text = lastOwnerMail(world)?.parsed.text ?? "";
+      const text = lastOwnerMail(w)?.parsed.text ?? "";
       expect(text).toContain("Cost: less than CHF 0.01");
       expect(text).not.toContain("CHF 0.00");
     },
@@ -1420,7 +1421,7 @@ describe("A01 fix-up 2: an email's Cost under a centime reads 'less than CHF 0.0
     expect(chfMicroWords(10_000)).toBe("CHF 0.01");
     expect(chfMicroWords(15_000)).toBe("CHF 0.01");
     expect(chfMicroWords(3_717_677)).toBe("CHF 3.71");
-    expect(usdMicroAsChfWords(5_850, 0.7)).toBe("less than CHF 0.01");
+    expect(usdMicroAsChfWords(6_900, 0.7)).toBe("less than CHF 0.01");
     expect(usdMicroAsChfWords(0, 1.25)).toBe("CHF 0.00");
     expect(usdMicroAsChfWords(90_220, 0.8)).toBe("CHF 0.07");
   });
