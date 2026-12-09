@@ -49,10 +49,11 @@ import {
 } from "./inbound.ts";
 import { KeyedLock } from "./locks.ts";
 import {
+  chfMicroWords,
   chfToUsdMicro,
   formatChfMicro,
-  formatUsdMicroAsChf,
   localDayKey,
+  usdMicroAsChfWords,
   usdToChfMicro,
 } from "./money.ts";
 import type { EmailPolicy, MailboxProvider } from "./policy.ts";
@@ -911,7 +912,7 @@ export class EmailCommandHandler {
         identity.humanId,
         message,
         EmailCommandHandler.reSubject(message.subject),
-        `Estimated cost ${formatUsdMicroAsChf(estimateUsdMicro, rate)} exceeds the per-email cap ${formatChfMicro(cap.chfMicro)}; the session was not started. Raise the cap in Settings or split the task.`,
+        `Estimated cost ${usdMicroAsChfWords(estimateUsdMicro, rate)} exceeds the per-email cap ${formatChfMicro(cap.chfMicro)}; the session was not started. Raise the cap in Settings or split the task.`,
         "reply",
         { projectId: project.id },
       );
@@ -988,7 +989,7 @@ export class EmailCommandHandler {
       `Understood: ${interpretation.summary}`,
       `Project: ${project.name}`,
       `Task: ${interpretation.title} (${task.id})`,
-      `Estimated cost: ${formatUsdMicroAsChf(estimateUsdMicro, rate)} (cap ${formatChfMicro(cap.chfMicro)})`,
+      `Estimated cost: ${usdMicroAsChfWords(estimateUsdMicro, rate)} (cap ${formatChfMicro(cap.chfMicro)})`,
       `Starts: ${started.startsAt}`,
       `Autonomy for this task: level ${autonomyLevel}; anything above it will be asked by email.`,
       ...(started.logUrl ? [`Session log: ${started.logUrl}`] : []),
@@ -1240,9 +1241,9 @@ export class EmailCommandHandler {
       ...(input.files?.length ? [`Files:\n${input.files.map((f) => `- ${f}`).join("\n")}`] : []),
       ...(input.logUrl ? [`Session log: ${input.logUrl}`] : []),
       ...(input.costChfMicro !== undefined
-        ? [`Cost: ${formatChfMicro(input.costChfMicro)}`]
+        ? [`Cost: ${chfMicroWords(input.costChfMicro)}`]
         : input.costUsdMicro !== undefined
-          ? [`Cost: ${formatUsdMicroAsChf(input.costUsdMicro, rate)}`]
+          ? [`Cost: ${usdMicroAsChfWords(input.costUsdMicro, rate)}`]
           : []),
     ];
     const outcome = await this.deps.policy.send(

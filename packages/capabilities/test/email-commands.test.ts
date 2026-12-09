@@ -5,6 +5,7 @@ import { forwardedCopy, quotedReply, spoofedFrom } from "@forerunner/testenv";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type CommandOutcome,
+  chfMicroWords,
   EMAIL_COMMAND_TOOL,
   EMAIL_INBOUND_FLAGGED_TOOL,
   emailCommandAudit,
@@ -12,6 +13,7 @@ import {
   formatUsdMicroAsChf,
   parseYesNo,
   pickProject,
+  usdMicroAsChfWords,
 } from "../src/email/index.ts";
 import {
   AGENT,
@@ -1176,6 +1178,35 @@ describe("A01: an email command's cap and cost are the CHF set and the CHF booke
     },
   );
 
+  // A01 fix-up 2 (the review's note on the guard): at 0.70 and 1.25 a cap's USD read back at the
+  // rate gives the same CHF, so a task budgeted from the USD would pass the case above. At 1.30
+  // CHF 0.60 is USD 0.461538, which reads back as 599,999 micro-CHF ("CHF 0.59"): the task, the
+  // start and the reply keep the CHF the person set.
+  it("at 1.30 a CHF 0.60 cap is named, budgeted and started as CHF 0.60, never CHF 0.59", async () => {
+    const rate = 1.3;
+    world = await emailWorld({ rate, perEmailCapChfMicro: 600_000 });
+    world.provider.pushReplies(
+      interpretation(
+        { kind: "task", project: "Sample", summary: "Add a quick start section to the README" },
+        "README",
+      ),
+    );
+    const stored = await ownerSends(world, { subject: "README", text: "Add a quick start." });
+    const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
+    if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
+    const usd = Math.round(600_000 / rate);
+    expect(usd).toBe(461_538);
+    // The USD read back at the rate is a centime less, cut.
+    expect(formatUsdMicroAsChf(usd, rate)).toBe("CHF 0.59");
+    expect(outcome.capUsdMicro).toBe(usd);
+    const task = await world.store.task.mustGet(outcome.taskId);
+    expect(task).toMatchObject({ budget_usd_micro: usd, budget_chf_micro: 600_000 });
+    expect(world.cloud.started[0]).toMatchObject({ capUsdMicro: usd, capChfMicro: 600_000 });
+    const text = lastOwnerMail(world)?.parsed.text ?? "";
+    expect(text).toMatch(/\(cap CHF 0\.60\)/);
+    expect(text).not.toContain("CHF 0.59");
+  });
+
   it.each([0.7, 1.25])(
     "at %s the completion's Cost is the CHF a long session booked at 0.80",
     async (rate) => {
@@ -1294,5 +1325,103 @@ describe("A01 fixup1: an email's Cost reads the CHF booked in whole centimes tow
     expect(formatChfMicro(4_986_712)).toBe("CHF 4.98");
     expect(formatChfMicro(-4_986_712)).toBe("-CHF 4.98");
     expect(formatChfMicro(4_990_000)).toBe("CHF 4.99");
+  });
+});
+
+/**
+ * A01 fix-up 2 (W8j-lce-reviewround's sibling, never cut: money, a false sentence; ADR 0008
+ * amendment of 2026-12-09, point 1): a cost above zero under a centime reads "less than CHF 0.01"
+ * in the mail, as every screen says it; nothing spent stays "CHF 0.00". The floor made a short
+ * task's completion mail "Cost: CHF 0.00" (before the floor, half-up, CHF 0.01 at most of these
+ * amounts). Three calls on claude-haiku-5-5 at its list price (USD 1 in, USD 5 out per million
+ * tokens), booked at the day's rate and mailed at it, as the cost of the session and from its USD.
+ */
+describe("A01 fix-up 2: an email's Cost under a centime reads 'less than CHF 0.01'", () => {
+  const calls = [
+    { tokensIn: 1_200, tokensOut: 150 },
+    { tokensIn: 1_350, tokensOut: 120 },
+    { tokensIn: 900, tokensOut: 210 },
+  ];
+  const HAIKU_IN = 1;
+  const HAIKU_OUT = 5;
+
+  async function shortSession(rate: number) {
+    world = await emailWorld({ rate });
+    world.provider.pushReplies(
+      interpretation({ kind: "task", project: "Sample", summary: "Fix the typo" }, "typo"),
+    );
+    const stored = await ownerSends(world, { subject: "Typo", text: "Fix the typo." });
+    const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
+    if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
+    for (const [i, call] of calls.entries()) {
+      const usdMicro = call.tokensIn * HAIKU_IN + call.tokensOut * HAIKU_OUT;
+      await world.store.costLedger.record({
+        human_id: world.human.id,
+        agent_id: world.agentId,
+        project_id: world.projects[0]?.id ?? null,
+        session_id: world.sessionId,
+        task_id: outcome.taskId,
+        run_id: `run-${i}`,
+        billing_source_id: null,
+        kind: "api",
+        usd_micro: usdMicro,
+        chf_micro: Math.round(usdMicro * rate),
+        rate_chf_per_usd: rate,
+        plan_usage_share: null,
+        model: "claude-haiku-5-5",
+        tokens_in: call.tokensIn,
+        tokens_out: call.tokensOut,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        occurred_at: world.clock.nowIso(),
+      });
+    }
+    const booked = await world.store.costLedger.sum({ sessionId: world.sessionId });
+    expect(booked.usd_micro).toBe(5_850);
+    expect(booked.chf_micro).toBeGreaterThan(0);
+    expect(booked.chf_micro).toBeLessThan(10_000);
+    return { outcome, booked };
+  }
+
+  it.each([0.7, 0.8, 1.25])("the CHF booked at %s reads less than CHF 0.01", async (rate) => {
+    const { outcome, booked } = await shortSession(rate);
+    await world.handler.onSessionCompleted({
+      agentId: world.agentId,
+      sessionId: outcome.sessionId,
+      summary: "Typo fixed.",
+      costUsdMicro: booked.usd_micro,
+      costChfMicro: booked.chf_micro,
+    });
+    const text = lastOwnerMail(world)?.parsed.text ?? "";
+    expect(text).toContain("Cost: less than CHF 0.01");
+    expect(text).not.toContain("CHF 0.00");
+  });
+
+  it.each([0.7, 0.8, 1.25])(
+    "a cost known only in USD, at %s, reads less than CHF 0.01",
+    async (rate) => {
+      const { outcome, booked } = await shortSession(rate);
+      await world.handler.onSessionCompleted({
+        agentId: world.agentId,
+        sessionId: outcome.sessionId,
+        summary: "Typo fixed.",
+        costUsdMicro: booked.usd_micro,
+      });
+      const text = lastOwnerMail(world)?.parsed.text ?? "";
+      expect(text).toContain("Cost: less than CHF 0.01");
+      expect(text).not.toContain("CHF 0.00");
+    },
+  );
+
+  it("the words: nothing spent is CHF 0.00, a centime and more keep their figure, cut", () => {
+    expect(chfMicroWords(0)).toBe("CHF 0.00");
+    expect(chfMicroWords(1)).toBe("less than CHF 0.01");
+    expect(chfMicroWords(9_999)).toBe("less than CHF 0.01");
+    expect(chfMicroWords(10_000)).toBe("CHF 0.01");
+    expect(chfMicroWords(15_000)).toBe("CHF 0.01");
+    expect(chfMicroWords(3_717_677)).toBe("CHF 3.71");
+    expect(usdMicroAsChfWords(5_850, 0.7)).toBe("less than CHF 0.01");
+    expect(usdMicroAsChfWords(0, 1.25)).toBe("CHF 0.00");
+    expect(usdMicroAsChfWords(90_220, 0.8)).toBe("CHF 0.07");
   });
 });
