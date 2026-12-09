@@ -153,13 +153,14 @@ unparsable -> `unclear` reply) -> act:
   active project) else a reply asking which (`task_needs_project`; the owner's threaded answer
   is a new command); daily email-task cap (`task_capped`, T.12); estimate
   (`estimateUsdMicro(taskEstimate(text), estimateModel)`) against the per-email cap
-  (`effectivePerEmailCapUsdMicro`: CHF 5 at the day's rate, or an explicit USD cap) ->
-  `task_over_cap` reply, no session; else a `task` row (`ready`, budget = cap, estimate,
+  (`effectivePerEmailCap`: the CHF set, CHF 5 by default, and the USD it allows at the day's
+  rate; or an explicit USD cap and its CHF at the rate) -> `task_over_cap` reply, no session;
+  else a `task` row (`ready`, budget = the cap's CHF and USD, estimate,
   owner agent, `risk_tier` from the runtime's `defaultRiskTier(project)`: 0 in small-project
   mode, else 1, spec B.6 and ADR 0051, so an emailed task is reviewed like one created in the
-  app) and `StartCloudSessionPort.start({ capUsdMicro, autonomyLevel, trigger: "email" })`
-  (T.7). The acknowledgement reply carries what was understood, the project, the estimate and
-  cap in CHF, when it starts, the autonomy level and the session log link; `ackLatencyMs`
+  app) and `StartCloudSessionPort.start({ capUsdMicro, capChfMicro, autonomyLevel, trigger:
+  "email" })` (T.7). The acknowledgement reply carries what was understood, the project, the
+  estimate and cap in CHF, when it starts, the autonomy level and the session log link; `ackLatencyMs`
   (clock now minus `receivedAt`) is recorded in the audit row, and the tests assert it is under
   60 s with the simulated clock (T.10).
 - `note`: `queue_item` of kind `note` for the next session, acknowledged (T.8).
@@ -167,9 +168,22 @@ unparsable -> `unclear` reply) -> act:
   `safeSegment` names (`../../../etc/passwd` becomes `etc-passwd`), never opened here; the ack
   and the task say "open only in the sandbox" (T.9, S.25).
 
-`onSessionCompleted({ sessionId, summary, prUrls, files, logUrl, costUsdMicro })` is the
-completion hook the runner calls: a short summary with links, threaded under the original email
-(T.10). `commandAudit(agentId)` returns the email, its interpretation and the result together,
+`onSessionCompleted({ sessionId, summary, prUrls, files, logUrl, costUsdMicro, costChfMicro })`
+is the completion hook the runner calls: a short summary with links, threaded under the original
+email (T.10).
+
+Money in these replies (A01, SK-hv-17, 2026-12-09; ADR 0008's amendment of that day): the cap
+the over-cap reply and the acknowledgement name is the CHF set (`formatChfMicro`, whole centimes
+toward zero), never its USD read back at the rate; the task's budget is that CHF beside its USD,
+and the session is started on it (`capChfMicro`, the runner's `budgetChfMicro`: its USD at the
+rate when the session starts, so a start queued across a rate change runs on the CHF the person
+set). The completion's "Cost:" is `costChfMicro`, the CHF the session's cost ledger booked (the
+runner's session result), and only without it the USD at today's rate. Before, the start carried
+only the USD of the day the email came and "Cost:" converted the USD again (CHF 2.92 at 0.70
+and CHF 5.22 at 1.25 for a session booked as CHF 3.34 at 0.80). Tests: email-commands.test.ts
+'A01: an email command's cap and cost are the CHF set and the CHF booked (SK-hv-17)';
+cloud-runner runner.test.ts 'at %s an emailed task runs on the CHF 5.00 cap and its
+completion's Cost is the CHF booked'. `commandAudit(agentId)` returns the email, its interpretation and the result together,
 newest first (T.14; `GET .../commands`).
 
 ### Handled once (idempotency)

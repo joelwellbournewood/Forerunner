@@ -492,3 +492,26 @@ page, the kept continuation and the session that goes on after a restart at anot
 ..."), `packages/runtime/test/left-money.test.ts` and `packages/runtime/test/start-gate.test.ts`
 ("A01: a continuation kept as CHF alone ...", every whole centime up to CHF 100.00 at 0.70, 0.80
 and 1.25).
+
+## Amendment of 2026-12-09: a task check's cost and an email command's cap and cost (A01)
+
+The amendment of 2026-12-04 made every sum of what was spent the CHF booked. Three figures still
+converted a USD at the reader's rate (SK-hv-17, rule spent-figure-from-booked-ledger): the
+session's "Checked the task list after ..." line, chat's "Checking the tasks cost ..." and an
+email session's completion "Cost:". An email command's cap was also read back from its USD.
+
+1. **A task check's cost is the CHF its run booked.** `checkCostChf` (`session/task-check.ts`):
+   the ledger's CHF for the check's run, its USD at the rate only when the ledger has no row.
+   The session's line and chat's footer both read it.
+2. **An email session's "Cost:" is the CHF its ledger booked.** The cloud runner hands the
+   session result's `spentChfMicro` to the completion mail; the USD at today's rate is said only
+   by an older caller that gives no CHF.
+3. **The per-email cap is the CHF set.** The over-cap reply and the acknowledgement name that
+   CHF; the task's budget is it beside its USD; the session is started on it, its USD at the rate
+   when it starts (`startBudgetAt`), so a start queued across a rate change is given the cap the
+   person set. An explicit USD cap stays a USD cap, its CHF at the day's rate.
+
+Tests: `packages/runtime/test/task-check.test.ts` and `chat-fix-tasks.test.ts` (booked at 0.80,
+read at 0.70 and 1.25), `packages/capabilities/test/email-commands.test.ts` ("A01: an email
+command's cap and cost are the CHF set and the CHF booked", a 40-call session at Sonnet's list
+price) and `services/cloud-runner/test/runner.test.ts` (an emailed task at 0.70 and 1.25).

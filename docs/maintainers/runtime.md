@@ -8992,6 +8992,15 @@ are in `sentences.ts` (`fix*`). The check is booked to the project (the conversa
 spend), refused before the call when its cap does not fit `chatRoom`, held by the credential
 policy (SC-14), and one check of a project runs at a time (`withTaskCheckLock`).
 
+What a task check cost (A01, SK-hv-17, 2026-12-09; ADR 0008's amendment of that day): the
+session's "Checked the task list after ..." line (`checkAtBoundary`) and chat's "Checking the
+tasks cost ..." footer (`fixTasksInChat`) say `checkCostChf(store, run, rate)`: the CHF the cost
+ledger booked for the check's run (`costLedger.sum({ runId })`, `bookedChfOf`), its USD at the
+rate only when the ledger has no row. Before, the run's USD at today's rate (CHF 0.02 at 0.70
+and CHF 0.05 at 1.25 for a check booked as CHF 0.03 at 0.80). Tests: task-check.test.ts 'A01: the
+task check's line says the CHF its call booked (SK-hv-17)'; chat-fix-tasks.test.ts 'A01: chat's
+"Checking the tasks cost" says the CHF the check booked (SK-hv-17)'.
+
 The results loop composes several pending task changes of one model turn into one card
 (`CommandLoop.recompose`): the separate cards are marked `chat_only` and cancelled, so the Inbox
 holds one. GET /sessions/:id/events gives each `change` line `changeId`, `undoable`,

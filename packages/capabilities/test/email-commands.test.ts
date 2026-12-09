@@ -8,6 +8,8 @@ import {
   EMAIL_COMMAND_TOOL,
   EMAIL_INBOUND_FLAGGED_TOOL,
   emailCommandAudit,
+  formatChfMicro,
+  formatUsdMicroAsChf,
   parseYesNo,
   pickProject,
 } from "../src/email/index.ts";
@@ -427,6 +429,8 @@ describe("EmailCommandHandler: what it does with the owner's mail", () => {
       title: "Add quick start",
       status: "ready",
       budget_usd_micro: 6_250_000,
+      // A01 (SK-hv-17): the cap's CHF is the task's budget.
+      budget_chf_micro: 5_000_000,
       est_cost_usd_micro: 90_220,
       owner_agent_id: world.agentId,
       author_human: world.human.id,
@@ -438,6 +442,8 @@ describe("EmailCommandHandler: what it does with the owner's mail", () => {
         projectId: world.projects[0]?.id,
         taskId: outcome.taskId,
         capUsdMicro: 6_250_000,
+        // A01 (SK-hv-17): the session is started on the cap's CHF, its USD at the rate then.
+        capChfMicro: 5_000_000,
         autonomyLevel: 2,
         trigger: "email",
         source: {
@@ -1130,4 +1136,98 @@ describe("approvals by reply (T.11): the same checks apply to the answer", () =>
     expect(parseYesNo("I think yes")).toBeNull();
     expect(parseYesNo("")).toBeNull();
   });
+});
+
+/**
+ * A01 (SK-hv-17, never cut: money; ADR 0008): what an email command's replies say about money.
+ * The per-email cap is the CHF the person set: the replies name it, the task's budget is it, and
+ * the cloud session is started on it (its USD at the rate when it starts). The completion's
+ * "Cost:" is the CHF the session's cost ledger booked, never its USD at today's rate. Before,
+ * the start carried only the USD of the day the email came, and "Cost:" converted the USD again.
+ */
+describe("A01: an email command's cap and cost are the CHF set and the CHF booked (SK-hv-17)", () => {
+  // claude-sonnet-5-5 at its list price (USD 2 in, USD 10 out per million tokens), a long session.
+  const SONNET_IN = 2;
+  const SONNET_OUT = 10;
+  const history = Array.from({ length: 40 }, (_, i) => ({
+    tokensIn: 18_000 + i * 731,
+    tokensOut: 2_100 + i * 97,
+  }));
+
+  it.each([0.7, 1.25])(
+    "at %s a CHF 2.35 cap is named, budgeted and started as CHF 2.35",
+    async (rate) => {
+      world = await emailWorld({ rate, perEmailCapChfMicro: 2_350_000 });
+      world.provider.pushReplies(
+        interpretation(
+          { kind: "task", project: "Sample", summary: "Add a quick start section to the README" },
+          "README",
+        ),
+      );
+      const stored = await ownerSends(world, { subject: "README", text: "Add a quick start." });
+      const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
+      if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
+      const usd = Math.round(2_350_000 / rate);
+      expect(outcome.capUsdMicro).toBe(usd);
+      const task = await world.store.task.mustGet(outcome.taskId);
+      expect(task).toMatchObject({ budget_usd_micro: usd, budget_chf_micro: 2_350_000 });
+      expect(world.cloud.started[0]).toMatchObject({ capUsdMicro: usd, capChfMicro: 2_350_000 });
+      expect(lastOwnerMail(world)?.parsed.text ?? "").toMatch(/\(cap CHF 2\.35\)/);
+    },
+  );
+
+  it.each([0.7, 1.25])(
+    "at %s the completion's Cost is the CHF a long session booked at 0.80",
+    async (rate) => {
+      world = await emailWorld({ rate });
+      world.provider.pushReplies(
+        interpretation(
+          { kind: "task", project: "Sample", summary: "Fix the login bug" },
+          "login bug",
+        ),
+      );
+      const stored = await ownerSends(world, { subject: "Login", text: "Fix the login bug." });
+      const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
+      if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
+      const bookedAt = 0.8;
+      for (const [i, call] of history.entries()) {
+        const usdMicro = call.tokensIn * SONNET_IN + call.tokensOut * SONNET_OUT;
+        await world.store.costLedger.record({
+          human_id: world.human.id,
+          agent_id: world.agentId,
+          project_id: world.projects[0]?.id ?? null,
+          session_id: world.sessionId,
+          task_id: outcome.taskId,
+          run_id: `run-${i}`,
+          billing_source_id: null,
+          kind: "api",
+          usd_micro: usdMicro,
+          chf_micro: Math.round(usdMicro * bookedAt),
+          rate_chf_per_usd: bookedAt,
+          plan_usage_share: null,
+          model: "claude-sonnet-5-5",
+          tokens_in: call.tokensIn,
+          tokens_out: call.tokensOut,
+          cache_read_tokens: 0,
+          cache_write_tokens: 0,
+          occurred_at: world.clock.nowIso(),
+        });
+      }
+      const booked = await world.store.costLedger.sum({ sessionId: world.sessionId });
+      expect(booked.entries).toBe(history.length);
+      // The guard: today's rate gives another centime than the ledger booked.
+      expect(formatUsdMicroAsChf(booked.usd_micro, rate)).not.toBe(
+        formatChfMicro(booked.chf_micro),
+      );
+      await world.handler.onSessionCompleted({
+        agentId: world.agentId,
+        sessionId: outcome.sessionId,
+        summary: "Login bug fixed.",
+        costUsdMicro: booked.usd_micro,
+        costChfMicro: booked.chf_micro,
+      });
+      const text = lastOwnerMail(world)?.parsed.text ?? "";
+      expect(text).toContain(`Cost: ${formatChfMicro(booked.chf_micro)}`);
+    },
+  );
 });

@@ -1,6 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { MemoryGitHost } from "@forerunner/capabilities";
-import { EmailSettingsStore, TestMailbox } from "@forerunner/capabilities/email/index";
+import {
+  EmailSettingsStore,
+  formatChfMicro,
+  TestMailbox,
+} from "@forerunner/capabilities/email/index";
 import { join, SimulatedClock } from "@forerunner/platform";
 import { planIdOf, planKeyOf } from "@forerunner/runtime";
 import { HELPERS_OFF_LINE, withHelpersSection } from "@forerunner/runtime/helpers/prompt";
@@ -511,6 +515,50 @@ ${HELPERS_OFF_LINE}
       sessionId: session.id,
     });
   });
+
+  // A01 (SK-hv-17, never cut: money; ADR 0008): an emailed task runs on the per-email cap's CHF
+  // (CHF 5.00 by default), its USD at the day's rate, and its completion mail's "Cost:" is the
+  // CHF the session's cost ledger booked, from the runner's own session result.
+  it.each(["0.7", "1.25"])(
+    "at %s an emailed task runs on the CHF 5.00 cap and its completion's Cost is the CHF booked",
+    async (rate) => {
+      w = await world({ env: { FORERUNNER_CHF_PER_USD: rate } });
+      w.provider.pushReplies(
+        textReply(
+          JSON.stringify({
+            kind: "task",
+            project: "Sample",
+            title: "Fix CI",
+            summary: "Fix the failing CI build",
+            answer: null,
+          }),
+          { when: { lastUserIncludes: "Please fix CI" } },
+        ),
+      );
+      await w.server.sendFrom(OWNER_EMAIL, {
+        to: AGENT_ADDRESS,
+        subject: `${MARKER} Fix CI`,
+        text: "Please fix CI before the morning.",
+      });
+      const ownerBox = w.server.mailbox(OWNER_EMAIL);
+      await advanceUntil(w.clock, () => (ownerBox?.messages.length ?? 0) > 0, 60_000);
+      expect(ownerBox?.messages[0]?.parsed.text).toContain("(cap CHF 5.00)");
+      const session = await waitFor(async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id, trigger: "email" });
+        return rows?.find((s) => s.status === "completed");
+      });
+      expect(session).toMatchObject({
+        budget_cap_chf_micro: 5_000_000,
+        budget_cap_usd_micro: Math.round(5_000_000 / Number(rate)),
+      });
+      const completion = await waitFor(() =>
+        ownerBox?.messages.find((m) => (m.parsed.text ?? "").startsWith("Done:")),
+      );
+      const booked = await w.store.costLedger.sum({ sessionId: session.id });
+      expect(booked.entries).toBeGreaterThan(0);
+      expect(completion.parsed.text).toContain(`Cost: ${formatChfMicro(booked.chf_micro)}`);
+    },
+  );
 });
 
 /**

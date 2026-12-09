@@ -2045,6 +2045,8 @@ or GPU (NVIDIA, fastest), each with its disk size shown. A cloud voice provider 
 Install it in Settings → Voice, or type below."; type instead meanwhile.
 Email is set on the Email page (Settings → Capabilities → Email) and nowhere else; it is your
 agent's mailbox, so the page has a card for your agent only.
+A task you send by email runs on your per-email cap in CHF, the figure its reply names, whatever
+the rate when it starts, and the mail sent when it is done says what it cost as Costs does.
 Cartesia, ElevenLabs) is added in Extensions; paste its API key on its row there. The agent's
 mailbox password goes into the password box on Settings → Capabilities → Email. Both are kept
 in this computer's credential store and never shown again.

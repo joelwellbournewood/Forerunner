@@ -48,7 +48,13 @@ import {
   stripQuotedText,
 } from "./inbound.ts";
 import { KeyedLock } from "./locks.ts";
-import { chfToUsdMicro, formatUsdMicroAsChf, localDayKey } from "./money.ts";
+import {
+  chfToUsdMicro,
+  formatChfMicro,
+  formatUsdMicroAsChf,
+  localDayKey,
+  usdToChfMicro,
+} from "./money.ts";
 import type { EmailPolicy, MailboxProvider } from "./policy.ts";
 import {
   EMAIL_COMMAND_TOOL,
@@ -418,7 +424,24 @@ export function effectivePerEmailCapUsdMicro(
   commands: EmailCommandSettings,
   rateChfPerUsd: number,
 ): number {
-  return commands.perEmailCapUsdMicro ?? chfToUsdMicro(commands.perEmailCapChfMicro, rateChfPerUsd);
+  return effectivePerEmailCap(commands, rateChfPerUsd).usdMicro;
+}
+
+/**
+ * The per-email cap at `rateChfPerUsd` (A01, SK-hv-17; ADR 0008): the CHF the person set and the
+ * USD it allows at the rate; an explicit USD cap and its CHF at the rate. What the replies name
+ * and what the task and its session are given is this CHF, never the USD read back at the rate.
+ */
+export function effectivePerEmailCap(
+  commands: EmailCommandSettings,
+  rateChfPerUsd: number,
+): { usdMicro: number; chfMicro: number } {
+  const usd = commands.perEmailCapUsdMicro;
+  if (usd !== null && usd !== undefined) {
+    return { usdMicro: usd, chfMicro: usdToChfMicro(usd, rateChfPerUsd) };
+  }
+  const chf = commands.perEmailCapChfMicro;
+  return { usdMicro: chfToUsdMicro(chf, rateChfPerUsd), chfMicro: chf };
 }
 
 export class EmailCommandHandler {
@@ -878,7 +901,8 @@ export class EmailCommandHandler {
     }
 
     const rate = await this.deps.rates.chfPerUsd(this.deps.clock.nowIso());
-    const capUsdMicro = effectivePerEmailCapUsdMicro(config.commands, rate);
+    const cap = effectivePerEmailCap(config.commands, rate);
+    const capUsdMicro = cap.usdMicro;
     const tokens = (this.deps.taskEstimate ?? defaultTaskEstimate)(verdict.commandText);
     const estimateUsdMicro = this.deps.estimateUsdMicro(tokens, this.deps.estimateModel);
     if (estimateUsdMicro > capUsdMicro) {
@@ -887,7 +911,7 @@ export class EmailCommandHandler {
         identity.humanId,
         message,
         EmailCommandHandler.reSubject(message.subject),
-        `Estimated cost ${formatUsdMicroAsChf(estimateUsdMicro, rate)} exceeds the per-email cap ${formatUsdMicroAsChf(capUsdMicro, rate)}; the session was not started. Raise the cap in Settings or split the task.`,
+        `Estimated cost ${formatUsdMicroAsChf(estimateUsdMicro, rate)} exceeds the per-email cap ${formatChfMicro(cap.chfMicro)}; the session was not started. Raise the cap in Settings or split the task.`,
         "reply",
         { projectId: project.id },
       );
@@ -912,7 +936,9 @@ export class EmailCommandHandler {
       risk_tier: defaultRiskTier(project),
       status: "ready",
       priority: 10,
+      // The cap's CHF is the task's budget, its USD the one it allows at the rate (A01, SK-hv-17).
       budget_usd_micro: capUsdMicro,
+      budget_chf_micro: cap.chfMicro,
       est_cost_usd_micro: estimateUsdMicro,
       owner_agent_id: agentId,
       reason: `email command ${message.messageId ?? message.id}`,
@@ -927,6 +953,7 @@ export class EmailCommandHandler {
         projectId: project.id,
         taskId: task.id,
         capUsdMicro,
+        capChfMicro: cap.chfMicro,
         autonomyLevel,
         trigger: "email",
         source: {
@@ -961,7 +988,7 @@ export class EmailCommandHandler {
       `Understood: ${interpretation.summary}`,
       `Project: ${project.name}`,
       `Task: ${interpretation.title} (${task.id})`,
-      `Estimated cost: ${formatUsdMicroAsChf(estimateUsdMicro, rate)} (cap ${formatUsdMicroAsChf(capUsdMicro, rate)})`,
+      `Estimated cost: ${formatUsdMicroAsChf(estimateUsdMicro, rate)} (cap ${formatChfMicro(cap.chfMicro)})`,
       `Starts: ${started.startsAt}`,
       `Autonomy for this task: level ${autonomyLevel}; anything above it will be asked by email.`,
       ...(started.logUrl ? [`Session log: ${started.logUrl}`] : []),
@@ -1187,6 +1214,11 @@ export class EmailCommandHandler {
     files?: string[];
     logUrl?: string;
     costUsdMicro?: number;
+    /**
+     * The session's spend as its cost ledger booked it in CHF (A01, SK-hv-17; ADR 0008): what
+     * "Cost:" says. Without it, the USD at today's rate (an older caller).
+     */
+    costChfMicro?: number;
   }): Promise<string | null> {
     const identity = await this.deps.identity.lookup(input.agentId);
     const since = new Date(this.deps.clock.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -1207,9 +1239,11 @@ export class EmailCommandHandler {
         : []),
       ...(input.files?.length ? [`Files:\n${input.files.map((f) => `- ${f}`).join("\n")}`] : []),
       ...(input.logUrl ? [`Session log: ${input.logUrl}`] : []),
-      ...(input.costUsdMicro !== undefined
-        ? [`Cost: ${formatUsdMicroAsChf(input.costUsdMicro, rate)}`]
-        : []),
+      ...(input.costChfMicro !== undefined
+        ? [`Cost: ${formatChfMicro(input.costChfMicro)}`]
+        : input.costUsdMicro !== undefined
+          ? [`Cost: ${formatUsdMicroAsChf(input.costUsdMicro, rate)}`]
+          : []),
     ];
     const outcome = await this.deps.policy.send(
       {

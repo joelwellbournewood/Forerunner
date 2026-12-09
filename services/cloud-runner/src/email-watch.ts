@@ -350,6 +350,8 @@ export class EmailWatch {
     files?: string[];
     logUrl?: string;
     costUsdMicro?: number;
+    /** The CHF the session's cost ledger booked (A01, SK-hv-17): what "Cost:" says. */
+    costChfMicro?: number;
   }): Promise<string | null> {
     // A short session can end before the command that started it finished its bookkeeping;
     // the summary threads under the original email only once that audit row exists.

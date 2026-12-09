@@ -1,3 +1,4 @@
+import { formatChf } from "@forerunner/billing";
 import { openStore, type StateStore, type TaskRow } from "@forerunner/state";
 import { FakeProvider, type ScriptedReply, textReply, toolReply } from "@forerunner/testenv";
 import { describe, expect, it } from "vitest";
@@ -10,7 +11,9 @@ import {
 } from "../src/conversation/agent.ts";
 import { FIX_TASKS_DESCRIPTION, fixTasksTool } from "../src/conversation/task-fix-tool.ts";
 import { changeRowViews } from "../src/daemon/change-rows.ts";
+import { EnforcementHooks } from "../src/enforcement/hooks.ts";
 import { CommandLoop } from "../src/loop/commands.ts";
+import { moneyWords } from "../src/session/money-words.ts";
 import {
   type TaskCheckDeps,
   taskCheckRules,
@@ -19,6 +22,8 @@ import {
 } from "../src/session/task-check.ts";
 import { keepNotes, readsLikeInstruction } from "../src/session/task-list-notes.ts";
 import { proposalLine } from "../src/session/task-proposal.ts";
+import { pricingFor } from "../src/wiring/billing-ports.ts";
+import { StateLedger } from "../src/wiring/state-ports.ts";
 import { flatPricing, harness } from "./helpers.ts";
 
 /**
@@ -96,6 +101,14 @@ async function setup(
     replies?: ScriptedReply[];
     agentDeps?: Partial<ConversationDeps>;
     check?: boolean;
+    /**
+     * A01 (SK-hv-17): the check's call is booked in the store's ledger at this rate (else in the
+     * harness's own ledger), chat holding `chfPerUsd` (default 0.80), priced at `model`'s real
+     * prices (else the flat test pricing).
+     */
+    bookedAt?: number;
+    chfPerUsd?: number;
+    model?: string;
   } = {},
 ): Promise<World> {
   const h = harness();
@@ -166,15 +179,24 @@ async function setup(
     clock: h.clock,
     latency: "none",
   });
-  const driver = new LoopAgentDriver({ hooks: h.hooks, kill: h.kill, clock: h.clock });
+  const bookedAt = opts.bookedAt;
+  const hooks =
+    bookedAt === undefined
+      ? h.hooks
+      : new EnforcementHooks({
+          ...h.deps,
+          ledger: new StateLedger(store, { chfPerUsd: () => bookedAt }),
+        });
+  const driver = new LoopAgentDriver({ hooks, kill: h.kill, clock: h.clock });
+  const checkModel = opts.model;
   const check: TaskCheckDeps = {
     store,
     clock: h.clock,
     tokens: h.tokens,
     driver,
     provider: () => provider,
-    model: () => "fake-sonnet",
-    pricing: () => flatPricing,
+    model: () => checkModel ?? "fake-sonnet",
+    pricing: () => (checkModel ? pricingFor(checkModel) : flatPricing),
     billingSourceId: "bs",
     rolePrompt: ROLE,
     specialists: () => SPECIALISTS,
@@ -197,7 +219,7 @@ async function setup(
       hooksDriver: driver,
       modelId: "fake-haiku",
       commands,
-      chfPerUsd: () => 0.8,
+      chfPerUsd: () => opts.chfPerUsd ?? 0.8,
       ...(opts.check === false ? {} : { taskCheck: check }),
       ...opts.agentDeps,
     });
@@ -1214,5 +1236,35 @@ describe("l4-chat-final, run L4: the person's own words in a chat note stay the 
     await own.chat("make Publish the page less important, it can go out next week");
     await own.chat("yes");
     expect((await publishOf(own)).reason).toBe("it can go out next week");
+  });
+});
+
+/**
+ * A01 (SK-hv-17, rule spent-figure-from-booked-ledger, never cut: money; ADR 0008's amendment of
+ * 2026-12-04 on the CHF booked). Chat's footer under a "fix the tasks" reply says the CHF the
+ * check's call booked: the ledger books it at its day's rate (0.80), chat holds the rate it read
+ * (0.70 or 1.25), real prices. Before, the footer priced the call's USD at chat's rate.
+ */
+describe("A01: chat's 'Checking the tasks cost' says the CHF the check booked (SK-hv-17)", () => {
+  it.each([0.7, 1.25])("booked at 0.80, chat at %s", async (rate) => {
+    const w = await setup({
+      replies: [textReply(NONE, { usage: { output_tokens: 3_900 } })],
+      bookedAt: 0.8,
+      chfPerUsd: rate,
+      model: "claude-sonnet-5-5",
+    });
+    const r = await w.chat("fix the tasks");
+    expect(w.checks()).toHaveLength(1);
+    const run = (await w.store.run.list({} as never, { limit: 20 })).find(
+      (x) => x.specialist === "task-check",
+    );
+    const booked = await w.store.costLedger.sum({ runId: run?.id ?? "" });
+    expect(booked.entries).toBe(1);
+    // The case is one where the two rates say different centimes.
+    const atRate = Math.round(booked.usd_micro * rate);
+    expect(Math.floor(atRate / 10_000)).not.toBe(Math.floor(booked.chf_micro / 10_000));
+    expect(r.footer).toBe(
+      `Checking the tasks cost ${moneyWords(formatChf(booked.chf_micro), booked.chf_micro)}.`,
+    );
   });
 });
