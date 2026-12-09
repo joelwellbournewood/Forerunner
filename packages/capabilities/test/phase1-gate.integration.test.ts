@@ -400,8 +400,10 @@ describe("phase 1 gate", () => {
     const after = await w.store.task.mustGet(over.id);
     expect(after.status).toBe("needs_human");
     // budget-resume (ADR 0112 amended): it paused, and the card's Continue names the amount (the
-    // same budget again: before, "stopped at" and "Raise the budget").
-    expect(after.reason).toBe('"Runaway" paused at its budget of CHF 0.05.');
+    // same budget again: before, "stopped at" and "Raise the budget"). A01 (W8j-lce-budgetround,
+    // ADR 0008's amendment of 2026-12-09): its budget of USD 0.06 is CHF 0.048 at 0.80, said in
+    // the whole centimes it holds (before, half-up: "CHF 0.05", more than the budget it paused at).
+    expect(after.reason).toBe('"Runaway" paused at its budget of CHF 0.04.');
     const cards = await w.store.humanRequest.list({ task_id: over.id, status: "open" } as never, {
       limit: 10,
     });
