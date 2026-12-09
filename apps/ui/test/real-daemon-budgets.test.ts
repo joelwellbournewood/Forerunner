@@ -4397,6 +4397,19 @@ describe("A01: a typed CHF budget has at most two decimals, and a stored one off
         }),
       );
       expect(job).toContain(SAID);
+      // A01 (part b): the amount above which chat asks first is a CHF figure too; before, CHF
+      // 0.015 was kept and Settings said CHF 0.01 while chat went on without asking up to 0.015.
+      const askAbove = JSON.stringify(
+        await client.executeCommands({
+          commands: [{ name: "settings.set", params: { key: "chat_ask_above", value: 0.015 } }],
+          source: "ui",
+          confirm: "tap",
+        }),
+      );
+      expect(askAbove).toContain(SAID);
+      expect((await rt.store.human.mustGet(rt.human.id)).notify_prefs.chat_ask_above).toBe(
+        undefined,
+      );
       expect((await client.tasks(project.id)).map((x) => x.title)).toEqual(["Write the guide"]);
       expect((await rt.store.task.mustGet(t.id)).budget_chf_micro ?? 0).toBe(0);
       expect(await client.sessions({ projectId: project.id })).toHaveLength(0);

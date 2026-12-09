@@ -1857,6 +1857,36 @@ describe("d1109-chat-depth, run C: chat_ask_above", () => {
     );
     await w.store.close();
   });
+
+  // A01 (W8j-lce-budgetround, never cut: money; ADR 0008's amendment of 2026-12-09): an amount
+  // with more than two decimals names no centime. Before, CHF 0.015 was kept and its sentence
+  // said "to CHF 0.01" while chat went on without asking up to CHF 0.015.
+  it("A01: CHF 0.015 and 0.008 are refused in one sentence and nothing is kept; CHF 0.01 is taken", async () => {
+    const w = await world();
+    for (const value of [0.015, 0.008]) {
+      const off = refused(
+        await w.executor.execute({
+          name: "settings.set",
+          params: { key: "chat_ask_above", value },
+          ctx: w.ctx(),
+        }),
+      );
+      expect(off.reason).toBe("A CHF amount has at most two decimals, like 0.01 or 0.02.");
+      expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(undefined);
+    }
+    const cent = done(
+      await w.executor.execute({
+        name: "settings.set",
+        params: { key: "chat_ask_above", value: 0.01 },
+        ctx: w.ctx(),
+      }),
+    );
+    expect(cent.sentence).toBe(
+      "Set the amount above which chat asks first from CHF 0.10 to CHF 0.01. Undo.",
+    );
+    expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(0.01);
+    await w.store.close();
+  });
 });
 
 // l4-chat-depth (L4-chat-211, live check 4): the Changes row read "from CHF 0.00, so chat asks

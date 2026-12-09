@@ -7909,7 +7909,10 @@ nothing is left); `sessionLeftOf(row, ledgerSum, rate)` (the interrupted session
 `session/runner.ts`), `StartGate.monthLeftMoney` ("Left this month") and the start a Continue
 sends (`prelude`: the earlier session's cap CHF less its booked CHF and what the sessions that
 went on with it took, booked or else their cap) all use it, so a Continue starts with exactly
-the CHF it names; `bookedChfOf` and `sessionCapChf` are its readers. A01's SK-hv-2 (rule
+the CHF it names; `bookedChfOf` and `sessionCapChf` are its readers; `sessionBookedRate(store,
+sessionId, rate)` is the rate a session's log lines read their USD at (its ledger's CHF over its
+USD, else its start line's, else `rate`), for the daemon's `/sessions/:id/events` and the state
+service's phone log alike (A01 part b). A01's SK-hv-2 (rule
 continue-budget-chf-roundtrip): the runner keeps a credential wait's continuation with
 `sessionLeftOf` of the session's row and its ledger's sum, the one figure the wait block names,
 and keeps none when that is under a centime (a continuation kept with CHF 0 would start with the

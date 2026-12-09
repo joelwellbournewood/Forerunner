@@ -1432,6 +1432,64 @@ describe("A01: the phone's spent figures are the CHF the ledger booked (SK-hv-17
         await h.close();
       }
     });
+
+    // A01 part (b): the phone's session log read each line's USD at the service's rate while the
+    // desktop's reads it at the rate its session booked at (ADR 0008's amendment of 2026-12-04,
+    // point 2), so a review's cost said another CHF on the phone than beside the meter.
+    it(`at ${rate}: a session's log lines read at the rate it booked at, 0.80, as the desktop's do`, async () => {
+      const h = await harness({ chfPerUsd: rate });
+      try {
+        const phone = await h.pairDevice(h.seed.ada.id);
+        let bookedUsd = 0;
+        let bookedChf = 0;
+        for (let i = 0; i < 40; i++) {
+          const usd = 78_000 + i * 1_013 + (i % 3 === 0 ? 6_250 : 0);
+          bookedUsd += usd;
+          bookedChf += Math.round(usd * 0.8);
+          await h.store.costLedger.record({
+            human_id: h.seed.ada.id,
+            project_id: h.seed.project.id,
+            session_id: h.seed.session.id,
+            task_id: h.seed.task1.id,
+            kind: "api",
+            usd_micro: usd,
+            chf_micro: Math.round(usd * 0.8),
+            rate_chf_per_usd: 0.8,
+            model: "fake-sonnet",
+          } as never);
+        }
+        // A review of USD 0.066 (Sonnet at USD 2 in and 10 out per million: 18k in, 3k out):
+        // CHF 0.05 at 0.80, CHF 0.04 at 0.70, CHF 0.08 at 1.25.
+        const reviewUsd = 66_000;
+        await h.store.event.append(
+          h.seed.session.id,
+          "critic.verdict",
+          { text: "Critic review of the work" },
+          reviewUsd,
+        );
+        h.clock.advance(60_000);
+        await h.store.costLedger.record({
+          human_id: h.seed.ada.id,
+          kind: "api",
+          usd_micro: 10_000,
+          chf_micro: Math.round(10_000 * rate),
+          rate_chf_per_usd: rate,
+          model: "fake-haiku",
+        } as never);
+        const booked = bookedChf / bookedUsd;
+        const events = await json<{ events: { type: string; cost: { chfMicro: number } }[] }>(
+          await phone.get(`/sessions/${h.seed.session.id}/events`),
+        );
+        const review = events.events.find((e) => e.type === "critic.verdict");
+        expect(review?.cost.chfMicro).toBe(Math.round(reviewUsd * booked));
+        // The centime the phone shows differs from the one at the service's rate (the figure before).
+        const centimes = (micro: number) => Math.floor(micro / 10_000);
+        expect(centimes(Math.round(reviewUsd * booked))).toBe(5);
+        expect(centimes(Math.round(reviewUsd * rate))).not.toBe(5);
+      } finally {
+        await h.close();
+      }
+    });
   }
 });
 

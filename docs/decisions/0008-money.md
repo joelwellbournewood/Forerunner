@@ -515,3 +515,21 @@ Tests: `packages/runtime/test/task-check.test.ts` and `chat-fix-tasks.test.ts` (
 read at 0.70 and 1.25), `packages/capabilities/test/email-commands.test.ts` ("A01: an email
 command's cap and cost are the CHF set and the CHF booked", a 40-call session at Sonnet's list
 price) and `services/cloud-runner/test/runner.test.ts` (an emailed task at 0.70 and 1.25).
+
+## Amendment of 2026-12-09: the phone's log lines and the amount above which chat asks (A01)
+
+Two figures part (a) of A01 left behind. The phone's session log (the state service's
+`/sessions/:id/events`) read each line's USD at the service's rate while the desktop's reads it at
+the rate its session booked at (point 2 of the amendment of 2026-12-04), so a review booked as
+CHF 0.05 at 0.80 read CHF 0.04 at 0.70 and CHF 0.08 at 1.25 on the phone. And the amount above
+which chat asks first took CHF 0.015 through `settings.set` and said it as CHF 0.01.
+
+1. **The phone's log reads at the booked rate.** One helper, `sessionBookedRate`
+   (`daemon/left-money.ts`), gives the rate for the desktop's log and the phone's.
+2. **The amount above which chat asks first has at most two decimals**, refused in the one
+   sentence every typed CHF is refused with.
+
+Tests: `services/state-api/test/routes.test.ts` ("a session's log lines read at the rate it booked
+at", at 0.70 and 1.25), `packages/commands/test/commands.test.ts` ("A01: CHF 0.015 and 0.008 are
+refused ...") and `apps/ui/test/real-daemon-budgets.test.ts` ("CHF 0.015 is refused on a task,
+...").

@@ -387,7 +387,12 @@ import type {
   ModelWatchReportSummary,
   QueueItemView,
 } from "../src/api/contracts.ts";
-import { CHF_TWO_DECIMALS, floorToCents, formatChf } from "../src/lib/money.ts";
+import {
+  CHF_TWO_DECIMALS,
+  floorToCents,
+  formatChf,
+  hasMoreThanTwoDecimals,
+} from "../src/lib/money.ts";
 import { FULL_REVIEW_SPECIALISTS, FULL_REVIEW_TIER } from "../src/lib/task-actions.ts";
 import { TASK_TRANSITIONS } from "../src/lib/task-transitions.ts";
 import {
@@ -10010,6 +10015,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           return refuse(
             "The amount is in CHF, 0 or more: 0 makes chat ask before every longer answer.",
           );
+        // A01 (W8j-lce-budgetround), as SETTING_SPECS.chat_ask_above: at most two decimals.
+        if (hasMoreThanTwoDecimals(String(value))) return refuse(CHF_TWO_DECIMALS);
         const had = state.settingValues.chat_ask_above;
         const before = typeof had === "number" ? had : 0.1;
         // l4-chat-depth (L4-chat-211): the amount alone; what 0 means after the amounts.

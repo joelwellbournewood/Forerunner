@@ -1,3 +1,4 @@
+import { sessionBookedRate } from "@forerunner/runtime/daemon/left-money";
 import { SESSION_STATUSES, type SessionRow, type SessionStatus } from "@forerunner/state";
 import { type Principal, requireScope } from "../auth/principal.ts";
 import { ApiError, forbidden, notFound } from "../errors.ts";
@@ -102,6 +103,9 @@ export function registerSessionRoutes(app: App, ctx: RouteContext): void {
       throw new ApiError(400, "validation", "afterSeq must be a non-negative integer");
     }
     const rate = await currentChfRate(ctx.store, ctx.chfPerUsd);
+    // A01 part (b): each line's USD at the rate its session booked at, as the desktop's log
+    // (ADR 0008's amendment of 2026-12-04, point 2); the session's own view stays at `rate`.
+    const lineRate = await sessionBookedRate(ctx.store, sessionId, rate);
     const wantsStream = (c.req.header("accept") ?? "").includes("text/event-stream");
     if (!wantsStream) {
       const rows = await ctx.store.event.list(
@@ -109,7 +113,7 @@ export function registerSessionRoutes(app: App, ctx: RouteContext): void {
         afterSeq,
         intParam(c.req.query("limit"), 500, 5000),
       );
-      return c.json({ events: rows.map((e) => eventView(e, rate)) });
+      return c.json({ events: rows.map((e) => eventView(e, lineRate)) });
     }
     const lastEventId = c.req.header("last-event-id");
     if (lastEventId && /^\d+$/.test(lastEventId))
@@ -119,7 +123,11 @@ export function registerSessionRoutes(app: App, ctx: RouteContext): void {
     const sendNew = async (send: (event: string, data: unknown, id?: string) => Promise<void>) => {
       const rows = await ctx.store.event.list(sessionId, afterSeq, 500);
       for (const e of rows) {
-        await send("session.event", eventView(e, rate), String(e.seq));
+        await send(
+          "session.event",
+          eventView(e, await sessionBookedRate(ctx.store, sessionId, rate)),
+          String(e.seq),
+        );
         afterSeq = e.seq;
       }
       const current = await ctx.store.session.get(sessionId);

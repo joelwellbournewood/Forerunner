@@ -66,3 +66,45 @@ export function sessionLeftOf(
     chfPerUsd,
   );
 }
+
+/**
+ * sk-carried-nc (W8j-mg4-loglines), A01 part (b): the rate a session's log lines read their USD
+ * at (ADR 0008's amendment of 2026-12-04, point 2), on the desktop and on the phone alike: its
+ * ledger's CHF over its USD; with nothing booked, the rate of the day it started as its start line
+ * stored it (its budget's CHF over the USD built for it); else `chfPerUsd`. Before, the state
+ * service read the phone's log at its own rate, so a review's cost said another CHF there.
+ */
+export async function sessionBookedRate(
+  store: {
+    costLedger: {
+      sum(filter: {
+        sessionId: string;
+      }): Promise<{ usd_micro: number; chf_micro: number; entries: number }>;
+    };
+    event: {
+      ofTypes(
+        sessionId: string,
+        types: string[],
+        opts?: { limit?: number },
+      ): Promise<readonly { payload: unknown }[]>;
+    };
+  },
+  sessionId: string,
+  chfPerUsd: number,
+): Promise<number> {
+  const sum = await store.costLedger
+    .sum({ sessionId })
+    .catch(() => ({ usd_micro: 0, chf_micro: 0, entries: 0 }));
+  if (sum.entries > 0) {
+    return sum.usd_micro > 0 && sum.chf_micro > 0 ? sum.chf_micro / sum.usd_micro : chfPerUsd;
+  }
+  const [started] = await store.event
+    .ofTypes(sessionId, ["session.started"], { limit: 1 })
+    .catch(() => []);
+  const p = (started?.payload ?? {}) as Record<string, unknown>;
+  const capUsd = p.budgetCapUsdMicro;
+  const capChf = p.budgetCapChfMicro;
+  return typeof capUsd === "number" && typeof capChf === "number" && capUsd > 0 && capChf > 0
+    ? capChf / capUsd
+    : chfPerUsd;
+}

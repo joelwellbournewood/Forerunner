@@ -747,6 +747,11 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
       })
       .refine((v) => v <= 100, {
         message: "The amount is at most CHF 100.00.",
+      })
+      // A01 (W8j-lce-budgetround; ADR 0008): at most two decimals, as every CHF the person
+      // types; before, CHF 0.015 was kept and said as CHF 0.01 while chat went on to 0.015.
+      .refine((v) => !numberHasMoreThanTwoDecimals(v), {
+        message: CHF_TWO_DECIMALS,
       }) as unknown as z.ZodType<JsonValue>,
     plainRefusals: true,
     narrowingActsAtOnce: true,

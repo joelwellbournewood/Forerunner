@@ -227,7 +227,7 @@ import { heldDisplay } from "./held-display.ts";
 import { heldDependency } from "./held-words.ts";
 import { joinPreview, sharesRepositoryWith, togetherPreview } from "./join-preview.ts";
 import { joinedIntoOf } from "./join-words.ts";
-import { sessionLeftOf } from "./left-money.ts";
+import { sessionBookedRate, sessionLeftOf } from "./left-money.ts";
 import { buildModelSettingsView } from "./model-settings-view.ts";
 import { overBudgetView, oversizedView } from "./oversize-view.ts";
 import { reviewMayWaitLine } from "./oversize-words.ts";
@@ -273,7 +273,6 @@ import { shortTitle } from "./task-words.ts";
 import {
   agentView,
   bookedMoney,
-  bookedRate,
   bookedRates,
   commandDefView,
   costView,
@@ -2968,26 +2967,11 @@ export function createDaemonApp(
    * and a review's cost read as the meter beside them after the rate moves. Before, every line
    * read today's rate.
    */
-  const bookedRateOf = async (sessionId: string) => {
-    const sum = await rt.store.costLedger.sum({ sessionId }).catch(() => ({
-      usd_micro: 0,
-      chf_micro: 0,
-      entries: 0,
-    }));
-    if (sum.entries > 0) return bookedRate(sum, chf());
-    // Nothing booked yet (a session that spent nothing): the rate of the day it started, as its
-    // start line stored it (its budget's CHF over the USD built for it that day), so its started
-    // lines' estimates keep their CHF; the row's USD is rebuilt at today's rate as it is read.
-    const [started] = await rt.store.event
-      .ofTypes(sessionId, ["session.started"], { limit: 1 })
-      .catch(() => []);
-    const p = (started?.payload ?? {}) as Record<string, unknown>;
-    const capUsd = p.budgetCapUsdMicro;
-    const capChf = p.budgetCapChfMicro;
-    return typeof capUsd === "number" && typeof capChf === "number" && capUsd > 0 && capChf > 0
-      ? capChf / capUsd
-      : chf();
-  };
+  // Nothing booked yet (a session that spent nothing): the rate of the day it started, as its
+  // start line stored it (its budget's CHF over the USD built for it that day), so its started
+  // lines' estimates keep their CHF; the row's USD is rebuilt at today's rate as it is read. One
+  // helper with the state service's phone log (A01 part b).
+  const bookedRateOf = (sessionId: string) => sessionBookedRate(rt.store, sessionId, chf());
   app.get("/sessions/:id/events", async (c) => {
     const id = c.req.param("id");
     // w8j-plain-words (W8j-mg3-startedline): a start line an earlier version wrote (USD only)
