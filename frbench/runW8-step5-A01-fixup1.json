@@ -1,0 +1,279 @@
+{
+ "bundle": "A01",
+ "part": "fixup1",
+ "branch": "fix/sk-carried-rest-a01 (moved with git branch -f to the head; worked on the worktree's own branch fix/sk-carried-rest-a01-fixup1)",
+ "head_sha": "c9506019e5a25070d683f799da52a2213b8dda07",
+ "backup_pushed": "c9506019e5a25070d683f799da52a2213b8dda07 pushed to refs/heads/claude/nifty-knuth-f9udt0-backup/a01 (fast-forward dc3f8c38..c9506019, first attempt, under /tmp/frbench/push.lock)",
+ "commits": [
+  {
+   "sha": "5e15802f",
+   "subject": "a01: every place a CHF is typed refuses more than two decimals in the one sentence: the phone, a monthly job's run budget, the allowance and setup (W8j-lce-budgetround)"
+  },
+  {
+   "sha": "c9506019",
+   "subject": "a01: a half-centime case for each whole-centime guard, and the parts of a review's total add up to it (W8j-lce-leftcent, W8j-lce-reviewround, SK-hv-17)"
+  }
+ ],
+ "fixed": [
+  {
+   "item": "Finding 1 (blocking): the phone's Remote amount field and its sentence parser took CHF 0.015, and the user guide said the phone refused it",
+   "rule": "W8j-lce-budgetround; ADR 0008 amendment of 2026-12-09, point 3: a typed CHF has at most two decimals and is refused with \"A CHF amount has at most two decimals, like 0.01 or 0.02.\" Never cut: money, and a false sentence the person reads.",
+   "sites": [
+    "apps/ui/src/mobile/screens/RemoteScreen.tsx:12,62,173-182,350 (the amount is read with chfToMicro; chfInputProblem is shown under the field; no card while it is set)",
+    "apps/ui/src/mobile/intent.ts:2,42,83,101-102,178-211 (a decimal comma like 1,50 no longer splits the clause),237,256-257,372,388,408,481 (chfRefusal in matchMonthlyCap, matchScopedBudget, matchGive, matchStart; finish returns { commands: [], refusal })",
+    "apps/ui/src/mobile/change-card.ts:99 planAmountProblem, 110 wholeChf, 360 (buildPlanCard throws the sentence), 435-437 (undo restores the stored budget or cap in whole centimes)",
+    "apps/ui/src/mobile/store.tsx:62,1286 (sendPlan refuses the plan even when a screen hands it a ready card)",
+    "apps/ui/src/mobile/screens/ChatScreen.tsx:226-227 (phone chat says the refusal in place and relays nothing)",
+    "docs/user-guide.md:2350-2369",
+    "docs/maintainers/apps.md:2649,4246",
+    "docs/decisions/0008-money.md:537"
+   ],
+   "failing_test_before": "apps/ui/test/mobile-remote.test.tsx:376 \"A01 fixup1: the phone refuses a CHF amount with more than two decimals\" (amount field, sentence, phone chat, the controller's one send, undo of a CHF 0.015 budget) failed on the base with \"Expected element to have text content: A CHF amount has at most two decimals...\". Taking out the sendPlan guard gives \"promise resolved ... instead of rejecting\"; taking out wholeChf gives \"expected [ budget.set ... ] to deeply equal\". apps/ui/test/mobile-intent.test.ts:194 failed with \"expected [ { name: 'budget.set' } ] to deeply equal []\". apps/ui/test/mobile-change-card.test.ts:209 failed with \"expected [Function] to throw an error\". All pass now, and each guard taken out on its own fails its case.",
+   "how": "The phone uses the desktop's money helpers (chfToMicro, chfInputProblem, hasMoreThanTwoDecimals, CHF_TWO_DECIMALS) instead of Number(). The parser returns a refusal, not a command. planAmountProblem guards the plan at the card builder and again at the controller's one send. The user guide is rewritten to match what the phone now does.",
+   "check_in_the_app": "On the phone, Remote: type 0.015 as a budget. The sentence shows under the field, no card appears and nothing is sent. Type 0.01: the card says CHF 0.01. In phone chat, say \"set the session budget to 0.015 francs\": the same sentence shows in place and nothing reaches the PC. \"1,50\" is taken as CHF 1.50."
+  },
+  {
+   "item": "Finding 2 (blocking): the monthly jobs' \"Budget for the run (CHF)\" refused 0.015 by greying out Apply, with no word of why",
+   "rule": "W8j-lce-budgetround; validation rule 9 (a refusal is tested as the person meets it)",
+   "sites": [
+    "apps/ui/src/pages/SettingsFields.tsx:4-10,37-45 (FieldSpec kind \"money\", problem),312-332 runChfProblem,340-342 (run budget fields use kind money and runChfProblem),372-388 (runChfOf and runUsdOf return null when a problem is named),685-736 (FieldsInput shows the problem under a money field, data-testid setting-field-problem)"
+   ],
+   "failing_test_before": "apps/ui/test/money-typed-a01.test.tsx:47 (both monthly jobs' run budget cases: critic calibration and handover) failed on the base because no element with the sentence existed. Taking out runChfProblem's decimals check gives \"expected 'Type an amount in CHF, like 8.00 or 8\u2026' to be 'A CHF amount has at most two decimals\u2026'\". Both pass now.",
+   "how": "The run budget is a CHF text field, not a number input. runChfProblem names the sentence, or else why the amount is refused, under the field, and Apply stays off. 8,50 is taken.",
+   "check_in_the_app": "Settings, Monthly critic calibration, Change: type 0.015 in \"Budget for the run (CHF)\". The sentence shows under the field and \"Preview and apply\" is off. Type 8,50: no sentence, and Apply is on. Do the same on the handover job."
+  },
+  {
+   "item": "Finding 3 (blocking): typed-decimal guards had no test (TaskDrawer, NewTaskDialog, SettingsPage:230, SettingsFields:353, commands session.ts:50 refine, task.ts:140 refine); the fake daemon was out of step",
+   "rule": "W8j-lce-budgetround; validation rule 3 (a changed route changes the fake in the same commit); validation rule 9",
+   "sites": [
+    "apps/ui/test/money-typed-a01.test.tsx:47 (task drawer, New task, four Settings money rows, both run budgets),176 (the fake answers as the daemon does)",
+    "apps/ui/test/chf-refusals.ts (new: one probe of task, session and command bodies, read against the fake and the real daemon)",
+    "apps/ui/test/real-daemon-budgets.test.ts:53,4466 (the probe in \"CHF 0.015 is refused on a task, ...\")",
+    "apps/ui/test/fake-daemon.ts:301,2340-2384 bodyRefused and commandChfProblem,3568,4418,4560,5394,9211,11521-11527 (refused bodies answer 409 conflict with details.reason chf_decimals and cause validation, as the daemon does; chat commands with 0.015 are refused)"
+   ],
+   "failing_test_before": "money-typed-a01.test.tsx:47 failed on the base for the drawer and New task (\"Expected element to have text content\") and for SettingsPage (\"expected 'Type an amount in CHF, like 12.30 or \u2026' to be 'A CHF amount has at most two decimals\u2026'\"). real-daemon-budgets probe: taking out the session.ts or task.ts refine gives \"expected [ ... ] to deeply equal [ ... ]\" against CHF_REFUSALS_EXPECTED. The fake probe at :176 failed on the base (the fake answered 400 and took the chat commands). StartSessionDialog is covered by the existing money-floor-a01.test.tsx (taking it out gives \"expected 'The budget must be an amount in CHF, \u2026' to be 'A CHF amount has at most two decimals\u2026'\"). All pass now.",
+   "how": "Tests only for the guards part (a) added; the fake daemon is brought in line with the daemon. One shared probe is asserted equal against both the fake and the real daemon.",
+   "check_in_the_app": "Open a task drawer and type budget 0.015: the sentence shows and Save sends nothing. Do the same in New task and in each Settings money row."
+  },
+  {
+   "item": "Finding 1 sibling (found by following the data): the subscription allowance (Settings, POST /settings/plan-allowance, the setup question, fr setup --plan-chf-monthly) rounded 160.005 to CHF 160.01 and 99.999 to CHF 100.00",
+   "rule": "W8j-lce-budgetround; persisted state is tested across a restart",
+   "sites": [
+    "apps/ui/src/pages/PlanAllowanceSection.tsx:5,44-45,120-127",
+    "packages/runtime/src/setup/types.ts:1,145,153",
+    "packages/runtime/src/setup/plan-allowance-routes.ts:2,145-149",
+    "packages/runtime/src/setup/plan-allowance.ts:2-6,98 planChfHasMoreThanTwoDecimals,113,131-135",
+    "packages/runtime/src/setup/wizard.ts:23,444-453",
+    "apps/ui/test/fake-daemon.ts:11521-11527",
+    "docs/maintainers/runtime.md:839,936"
+   ],
+   "failing_test_before": "packages/runtime/test/plan-allowance-route.test.ts:63 (the 160.005 POST) gave \"expected 200 to be 400\" on the base. :489 \"160.005 at the setup question or in --plan-chf-monthly is refused\" gave \"expected { ok: true } to match object { ok: false }\". subscription-path unit gave \"expected 100 to be null\". apps/ui/test/real-daemon-budgets.test.ts:3845 (across a restart) gave \"expected null to be an instance of ApiError\". apps/ui/test/settings-plan-allowance.test.tsx:104 failed with no sentence under the field. All pass now.",
+   "how": "The refusal is checked at every place the allowance is typed. The route answers 400 validation with reason chf_decimals and keeps nothing. The setup question keeps the CHF 40.00 default and says why. The flag fails with the sentence.",
+   "check_in_the_app": "Settings, Claude subscription allowance: type 160.005. The sentence shows and Save is off. Type 160,01 and save, then restart the app: the page says \"Now: CHF 160.01 a month.\""
+  },
+  {
+   "item": "Finding 4 (blocking): floor and booked guards had no test (email formatChfMicro, summary.ts:57/120, runner.ts:817/833, calibrationExplain, SettingsFields:340, SettingsPage:303, mobile chfShort, ChangeCardDialog:57)",
+   "rule": "W8j-lce-leftcent, SK-hv-17; ADR 0008 amendment of 2026-12-09, point 1 (figures are cut toward zero to whole centimes; spend is the CHF booked)",
+   "sites": [
+    "packages/capabilities/test/email-commands.test.ts:1241",
+    "packages/commands/test/commands.test.ts:1965",
+    "services/cloud-runner/test/runner.test.ts:570",
+    "packages/runtime/test/run-indicator.test.ts:97",
+    "apps/ui/test/money-typed-a01.test.tsx:199",
+    "apps/ui/test/mobile-change-card.test.ts:186"
+   ],
+   "failing_test_before": "Each case failed when its guard was reverted. formatChfMicro: \"expected 'Done: ... Cost: CHF 3\u2026' to contain 'Cost: CHF 3.71'\". The summary floor and the booked figure: \"expected 'PharmaWatch. ...' to contain 'Spent 5.60 francs.'\". Runner start: \"expected { \u2026(24) } to match object { budget_cap_chf_micro: 5000000 }\". Runner completion: \"expected { \u2026(5) } to match object { \u2026(3) }\". calibrationExplain: \"to contain 'CHF 4.37 a month'\". Settings rows: \"to contain 'up to CHF 4.37,'\" and \"'an answer over CHF 0.12'\". Dialog initial values: \"Expected the element to have value\". chfShort: \"to match object { oldValue: 'CHF 4.37' }\". ChangeCardDialog: \"expected 'Cost impact: CHF 4.99' to be 'Cost impact: CHF 4.98'\". All pass now.",
+   "how": "No source change; the guards were right. The cases use real prices, rates 0.70, 0.80 and 1.25, half-centimes and long histories (43 and 42 calls). The figures come from the ledger, not from a scripted reply.",
+   "check_in_the_app": "After a long session, the completion email's Cost is the session's booked CHF cut to the centime. The summary read aloud says the same francs. Settings rows show a stored CHF 4.375 as CHF 4.37."
+  },
+  {
+   "item": "Finding 5 (blocking): session-review rowsTotal and centShares, and views.ts centShares, had no test",
+   "rule": "W8j-lce-reviewround (a review's estimate is its rows' total; the parts add up to the cost shown)",
+   "sites": [
+    "packages/critic/test/session-review.test.ts:1424",
+    "packages/runtime/test/promise-total-a01.test.ts:147"
+   ],
+   "failing_test_before": "session-review.test.ts:1424: reverting rowsTotal or centShares gives \"expected 'Session review: 2 done tasks ...' to contain 'cost CHF 0.18 (work CHF 0.15 against an estimate of CHF 0.18, reviews CHF 0.03)'\". promise-total-a01.test.ts:147: reverting views.ts centShares gives \"expected 'Session review measured: ...' to be ...\". Both pass now.",
+   "how": "Tests only. Two tasks are estimated at CHF 0.0875 and 0.1075 at 0.80. Their parts add up to the CHF 0.18 cost on both the review line and the session log's measured line.",
+   "check_in_the_app": "After a session with two reviewed tasks, the review line's work and reviews add up to its cost, and the estimate matches the start line's total."
+  }
+ ],
+ "sites_beyond_plan": [
+  {
+   "file": "apps/ui/src/pages/PlanAllowanceSection.tsx, packages/runtime/src/setup/types.ts, packages/runtime/src/setup/plan-allowance-routes.ts, apps/ui/test/fake-daemon.ts (allowance)",
+   "rule": "W8j-lce-budgetround",
+   "what": "The subscription allowance rounded 160.005 to CHF 160.01 on the page, the route and the fake",
+   "done": "fixed; tested at the page, the fake, the route unit and the real daemon across a restart"
+  },
+  {
+   "file": "packages/runtime/src/setup/plan-allowance.ts, packages/runtime/src/setup/wizard.ts",
+   "rule": "W8j-lce-budgetround",
+   "what": "The setup question and fr setup --plan-chf-monthly took 160.005 and 99.999 (rounded to CHF 160.01 and 100.00)",
+   "done": "fixed; plan-allowance-route.test.ts:489 and subscription-path unit"
+  },
+  {
+   "file": "apps/ui/src/mobile/change-card.ts (inversePlan)",
+   "rule": "W8j-lce-leftcent",
+   "what": "An undo restored a stored CHF 0.015 budget as 0.015, which the new card guard would refuse. The card said CHF 0.01.",
+   "done": "fixed with wholeChf; mobile-remote undo case"
+  },
+  {
+   "file": "apps/ui/src/mobile/screens/ChatScreen.tsx",
+   "rule": "W8j-lce-budgetround",
+   "what": "Phone chat relayed a 0.015 sentence to the PC",
+   "done": "fixed; it says the refusal in place and relays nothing"
+  },
+  {
+   "file": "apps/ui/src/mobile/intent.ts (splitClauses)",
+   "rule": "W8j-lce-budgetround",
+   "what": "A decimal comma (1,50) split the sentence into two clauses",
+   "done": "fixed; mobile-intent case for whole centimes with a comma"
+  },
+  {
+   "file": "apps/ui/src/mobile/store.tsx (sendPlan)",
+   "rule": "W8j-lce-budgetround",
+   "what": "A screen that hands a ready card skips buildPlanCard, so the builder's guard alone did not cover the send",
+   "done": "fixed; the controller's one send refuses the plan as well"
+  },
+  {
+   "file": "apps/ui/test/fake-daemon.ts (bodyRefused, commandChfProblem), apps/ui/test/chf-refusals.ts",
+   "rule": "validation rule 3",
+   "what": "The fake answered 400 where the daemon answers 409 conflict chf_decimals, and took chat's 0.015 commands",
+   "done": "fixed; one probe is asserted equal against the fake and the real daemon"
+  },
+  {
+   "file": "apps/ui/src/components/StartSessionDialog.tsx",
+   "rule": "W8j-lce-budgetround",
+   "what": "A typed budget guard of the same kind",
+   "done": "unaffected: already guarded and tested by money-floor-a01.test.tsx (weakening confirmed it is caught)"
+  },
+  {
+   "file": "perEmailCapChfMicro (email config)",
+   "rule": "W8j-lce-budgetround",
+   "what": "A CHF cap set in config",
+   "done": "unaffected: it is an integer micro-CHF config value that is not typed in the UI"
+  },
+  {
+   "file": "apps/ui/src/pages/EmailSettingsPage.tsx",
+   "rule": "W8j-lce-budgetround",
+   "what": "Numeric inputs",
+   "done": "unaffected: they hold counts and ports only, no CHF"
+  },
+  {
+   "file": "CLI flags",
+   "rule": "W8j-lce-budgetround",
+   "what": "CHF typed on the command line",
+   "done": "--plan-chf-monthly is the only CHF flag; fixed as above"
+  }
+ ],
+ "not_done": [],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0: biome checked 2225 files with no fixes; check-paths ok (1888 files); typecheck ok; unit 668 files, 7429 passed and 7 skipped; docs-check ok (111 files); link-check ok (218 files); secret-scan clean (2630 files)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed and 8 skipped (Docker or credential gated); 30 passed, 97 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files; 28 passed, 1 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "PASS: 147 cases (100 hostile, 47 controls), 0 failed"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/live test",
+   "result": "exit 0: 11 files passed and 4 skipped; 63 passed, 17 skipped. Stand-ins only; no live keys or tokens were used."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 165 files, 2402 passed"
+  },
+  {
+   "command": "cd apps/approvals-web && flock /tmp/frbench/heavy.lock pnpm test",
+   "result": "exit 0: 11 files, 68 passed"
+  },
+  {
+   "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && (cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts)",
+   "result": "exit 0: 48 passed. playwright.local.config.ts is left untracked and not committed."
+  },
+  {
+   "command": "FORCE_COLOR=1 flock /tmp/frbench/heavy.lock pnpm test:unit",
+   "result": "exit 0: 668 files, 7429 passed, 7 skipped"
+  },
+  {
+   "command": "cd apps/ui && FORCE_COLOR=1 flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 165 files, 2402 passed"
+  },
+  {
+   "command": "weakening: weaken.py over 42 guard cases (fx1_weak.json, 38 cases; fx1_weak2.json, 4 cases)",
+   "result": "Every guard taken out on its own fails its case (42/42 after spec2 added the StartSessionDialog, store sendPlan, buildPlanCard and allowance real-daemon cases). Files were restored after each run."
+  },
+  {
+   "command": "git cat-file -p <sha> | grep -c gpgsig for 5e15802f and c9506019",
+   "result": "1 for each; both commits end with the Co-Authored-By and Claude-Session trailers"
+  },
+  {
+   "command": "cargo fmt/clippy/test in apps/desktop/src-tauri",
+   "result": "Not run: the desktop shell is untouched"
+  },
+  {
+   "command": "git status --short after the commits",
+   "result": "Only '?? apps/ui/playwright.local.config.ts', which is never committed"
+  }
+ ],
+ "walks": [
+  {
+   "walk": "Bench a01-fixup1 (daemon 49921, UI 3521, --provider bench): monthly critic calibration and handover run budgets, subscription allowance, and the allowance route across restart-daemon",
+   "result": "13/13 ok. Calibration and handover: 0.015 shows the sentence under the field with Apply off; 8,50 is taken. Allowance: 160.005 shows the sentence with Save off. The route returns 400 {\"code\":\"validation\",\"message\":\"A CHF amount has at most two decimals, like 0.01 or 0.02.\",\"details\":{\"reason\":\"chf_decimals\"}} and keeps 40. 160,01 is saved; after the restart it is CHF 160.01 and the page says \"Now: CHF 160.01 a month.\" The bench is stopped with --clean (\"no process left\").",
+   "evidence": "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/a01fx1-walk/a01fx1-after-result.json and /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/a01fx1-walk/steps/01..07 (png and txt)"
+  },
+  {
+   "walk": "Phone Remote, sentence and chat refusal",
+   "result": "Covered at the screen boundary by mobile-remote.test.tsx:376 (RemoteScreen and ChatScreen rendered with the real MobileController; nothing posted). It was not walked on the bench, which has no state service to drive the phone.",
+   "evidence": "apps/ui/test/mobile-remote.test.tsx:376, apps/ui/test/mobile-intent.test.ts:194, apps/ui/test/mobile-change-card.test.ts:209"
+  }
+ ],
+ "tests_changed": [
+  {
+   "test": "packages/runtime/test/subscription-path.test.ts:1065 parsePlanChfMonthly",
+   "why": "The rule changed this assertion. It said parsePlanChfMonthly(\"chf 99.999\") is 100, which kept CHF 100.00 above what was typed. It now asserts \"chf 99.99\" is 99.99, and \"chf 99.999\", \"160.005\", \"160,005\" and 160.005 are in the refused (null) list."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-budgets.test.ts \"CHF 0.015 is refused on a task, ...\" (line 4466)",
+   "why": "Strengthened, not weakened: it gains the shared chf-refusals probe, so the fake and the daemon are asserted to give the same answers."
+  },
+  {
+   "test": "apps/ui/test/mobile-remote.test.tsx sendPlan case",
+   "why": "Strengthened: a ready card built for 0.01 but sent with a 0.015 plan must still be refused, which covers the path that skips the builder."
+  },
+  {
+   "test": "apps/ui/test/money-typed-a01.test.tsx and apps/ui/test/mobile-change-card.test.ts",
+   "why": "Split across the two commits: the typed-decimal cases are in 5e15802f; the half-centime reading cases (describe blocks at money-typed-a01:199 and mobile-change-card:186) are in c9506019. Only the final tree was run through the full validation."
+  }
+ ],
+ "live_checks_for_step_F": [
+  "Phone, Remote: a budget of 0.015 shows \"A CHF amount has at most two decimals, like 0.01 or 0.02.\" under the field, with no card and nothing sent; 0.01 makes a card that says CHF 0.01.",
+  "Phone chat: \"set the session budget to 0.015 francs\" is refused in place and nothing reaches the PC; \"1,50\" is taken as CHF 1.50.",
+  "Desktop Settings, Monthly critic calibration and the handover job: a run budget of 0.015 shows the sentence with Apply off; 8,50 is taken.",
+  "Desktop Settings, Claude subscription allowance: 160.005 shows the sentence with Save off; 160,01 is kept as CHF 160.01 after an app restart.",
+  "fr setup: answering 160.005 at the allowance question keeps CHF 40.00 and says why; fr setup --plan-chf-monthly 160.005 fails with the sentence.",
+  "After a long session, the completion email's \"Cost: CHF x.xx\" and the summary read aloud both say the booked CHF cut to the centime."
+ ],
+ "notes_for_next": [
+  "Review findings judged wrong: none. All five blocking findings were confirmed and fixed. The non-blocking finding (the fake daemon out of step on typed decimals) is fixed too.",
+  "The cloud runner's email-port test (runner.test.ts:570) reaches the port through a private deps cast ((email as unknown as {deps:{cloud}}).deps.cloud.start). The pass-through of budgetChfMicro can only be seen across a rate change (built at 0.70, run at 1.25). If that port gets a public seam, retarget the test to it.",
+  "apps/ui/test/chf-refusals.ts is the one place that lists what a 0.015 body gets back from task, session and command routes. A later bundle that adds a CHF body should add it there, so the fake and the daemon stay in step.",
+  "The phone refusal is covered through RemoteScreen and ChatScreen with the real MobileController, not on the bench, which has no state service. A bundle that brings up the state service on the bench could walk it.",
+  "The intermediate commit 5e15802f was not validated on its own; the full suites ran on the final tree c9506019, which equals the working tree that was tested.",
+  "For later bundles (A02, A03 ...): the money helpers are planChfHasMoreThanTwoDecimals (runtime setup), planAmountProblem and wholeChf (phone), and runChfProblem (Settings). Reuse them rather than adding new parsers."
+ ],
+ "status_lines": [
+  "UPDATE-LOG: A01 fix-up 1 (5e15802f, c9506019): every place a CHF is typed now refuses more than two decimals with the one sentence. This covers the phone's Remote, sentence and chat, a monthly job's run budget, the subscription allowance (page, route, setup question and flag), and the fake daemon. A half-centime case now covers each whole-centime guard, and a review's parts add up to its cost. Validation is green.",
+  "CHANGELOG: Fixed: the phone took a CHF amount like 0.015 and the subscription allowance rounded 160.005 up; both now say \"A CHF amount has at most two decimals, like 0.01 or 0.02.\" A monthly job's run budget says why it refuses an amount instead of greying out Apply.",
+  "requirements: W8j-lce-budgetround is met on the phone, the monthly jobs, the allowance and setup. W8j-lce-leftcent, W8j-lce-reviewround and SK-hv-17 now have a failing-first case for each guard (A01 fix-up 1)."
+ ]
+}

@@ -1,0 +1,96 @@
+Forerunner
+Budget walk (b080 17:03:18)
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Budget walk (b080 17:03:18)
+Waiting for you: 2 paused tasks
+Answer
+Create a repository
+Start session
+
+Notes and a guide, each within its budget
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the guide
+Light review · Medium priority
+	Paused before its budget ran out	coder	CHF 0.04
+of CHF 0.08 budget
+	—	
+Answer
+Cancel
+
+Write the notes
+Light review · Medium priority
+	Paused at its budget	coder	less than CHF 0.01
+of CHF 0.01 budget
+	—	
+Answer
+Cancel
+Write the guide
+×
+Paused before its budget ran out
+Light review · Medium priority · coder · spent CHF 0.04 of CHF 0.08 budget
+
+Continue or cancel in the Inbox.
+
+What done looks like
+
+guide.md explains the club
+
+guide.md exists
+What you can do
+Answer
+Opens its card in the Inbox.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Cancel
+Drops it. Its work so far is set aside unless a later task built on it; Undo brings it back.
+In your Inbox
+"Write the guide" paused before its budget ran out. Open
+Runs
+coder · 9 Dec 2026, 17:03 · Paused · CHF 0.04 · Open the session
+The run paused before its budget of CHF 0.08 ran out: it spent CHF 0.04 and listed 2 things left to do; CHF 0.02 is kept for its review.
+Summary coder wrote guide.md for "Write the guide" and stopped when told that about a fifth of the budget was left.
+Where I stopped: guide.md has 11 parts.
+Left to do:
+write the rest of guide.md
+check guide.md against the criteria
+…
+The whole report
+
+Changed: guide.md

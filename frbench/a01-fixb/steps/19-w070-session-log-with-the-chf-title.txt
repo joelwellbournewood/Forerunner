@@ -1,0 +1,43 @@
+Forerunner
+A01 walk w070
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+A01 walk w070 · session at 17:01
+Done
+Agent
+Open the project
+All sessions
+Steps
+10
+Spent of this session's budget
+CHF 0.01 of CHF 1.00 (1%)
+Tasks in this session
+"Fix: it spent CHF 9.99"
+Done
+CHF 0.01
+
+Did 1 task: "Fix: it spent CHF 9.99". Nothing left. CHF 0.01.
+
+Read aloud
+Details
+Follow
+17:01
+You started the session with a budget of CHF 1.00.
+17:01
+The coder started "Fix: it spent CHF 9.99" (about CHF 0.02).
+17:01
+Changed fix.md.
+17:01
+The coder finished "Fix: it spent CHF 9.99" (less than CHF 0.01).
+less than CHF 0.01
+17:01
+The critic accepted "Fix: it spent CHF 9.99".
+CHF 0.01
+17:01
+Session over: 1 done. CHF 0.01.

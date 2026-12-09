@@ -1,0 +1,138 @@
+{
+  "label": "b080",
+  "checks": [
+    {
+      "name": "the long task heard the wrap-up once",
+      "ok": true,
+      "detail": "{\"requests\":1,\"blocks\":1}"
+    },
+    {
+      "name": "the long task is paused, not reviewed",
+      "ok": true,
+      "detail": "{\"critic\":0,\"display\":\"Paused before its budget ran out\"}"
+    },
+    {
+      "name": "the long task's report is kept",
+      "ok": true,
+      "detail": "[{\"kind\":\"work\",\"outcome\":\"Paused\",\"report\":\"The run paused before its budget of CHF 0.08 ran out: it spent CHF 0.04 and listed 2 things left to do; CHF 0.02 is kept for its review.\\nSummary coder wrote guide.md for \\\"Write the guide\\\" and stopped when told that about a fifth of the budget was left.\\nWhere I stopped: guide.md has 11 parts.\\nLeft to do:\\n- write the rest of guide.md\\n- check guide.md against the criteria\\n…\"}]"
+    },
+    {
+      "name": "the tiny task heard no wrap-up",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "the tiny task is paused, not reviewed",
+      "ok": true,
+      "detail": "{\"critic\":0,\"display\":\"Paused at its budget\"}"
+    },
+    {
+      "name": "the run's log line names the reserve",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | This run may spend CHF 0.05 (CHF 0.02 of the task's budget is kept for its review): before a step that could take it past CHF 0.04 it is told to wrap up, keeping a reserve of CHF 0.01 to finish. | Told the coder to wrap up: it spent CHF 0.03 of CHF 0.05, and its next step could take it past CHF 0.04. | \"Write the guide\" paused before its budget of CHF 0.08 ran out: it spent CHF 0.04 and listed 2 things left to do; CHF 0.02 is kept for its review. | Notified you: \"Budget walk (b080 17:03:18): \"Write the…\" paused before…\". | This run may spend CHF 0.01, too little to wrap up (two steps may cost CHF 0.01): it pauses at its budget and keeps its work. | \"Write the notes\" stopped at its budget of CHF 0.01: it spent less than CHF 0.01, and its next step would have gone over. | Notified you: \"Budget walk (b080 17:03:18): \"Write the…\" paused at its…\". | Session over: 2 paused. CHF 0.04."
+    },
+    {
+      "name": "the wrap-up's log line says what was spent and the reserve kept",
+      "ok": true,
+      "detail": "Told the coder to wrap up: it spent CHF 0.03 of CHF 0.05, and its next step could take it past CHF 0.04."
+    },
+    {
+      "name": "the tiny task's log line says it pauses and keeps its work",
+      "ok": true,
+      "detail": "This run may spend CHF 0.01, too little to wrap up (two steps may cost CHF 0.01): it pauses at its budget and keeps its work."
+    }
+  ],
+  "tasks": {
+    "Write the guide": {
+      "status": "needs_human",
+      "display": {
+        "key": "answer",
+        "label": "Paused before its budget ran out",
+        "tone": "warn",
+        "detail": "Continue or cancel in the Inbox.",
+        "agentName": null,
+        "since": null,
+        "blocker": {
+          "kind": "card",
+          "taskId": null,
+          "requestId": "01a25bc2-7c34-70cb-aa04-fa0a4ea1091a",
+          "title": null,
+          "cardKind": "budget"
+        },
+        "cancelWork": "Its work so far is set aside unless a later task built on it; Undo brings it back."
+      },
+      "reason": "\"Write the guide\" paused before its budget ran out.",
+      "specialistCalls": 13,
+      "criticCalls": 0,
+      "wrapUpRequests": 1,
+      "wrapUpBlocks": 1,
+      "runs": [
+        {
+          "kind": "work",
+          "outcome": "Paused",
+          "report": "The run paused before its budget of CHF 0.08 ran out: it spent CHF 0.04 and listed 2 things left to do; CHF 0.02 is kept for its review.\nSummary coder wrote guide.md for \"Write the guide\" and stopped when told that about a fifth of the budget was left.\nWhere I stopped: guide.md has 11 parts.\nLeft to do:\n- write the rest of guide.md\n- check guide.md against the criteria\n…"
+        }
+      ],
+      "lastReply": "**Summary** [stand-in model] coder wrote guide.md for \"Write the guide\" and stopped when told that about a fifth of the budget was left.\n\nWhere I stopped: guide.md has 11 parts.\n\nLeft to do:\n- write the rest of guide.md\n- check guide.md against the criteria\n\nLesson: coder tasks in this project are small; one file per task keeps reviews quick.",
+      "wrapUpRequest": [
+        {
+          "type": "tool_result",
+          "chars": 26
+        },
+        {
+          "type": "text",
+          "text": "Wrap up now: this run has used 67% of what it may spend, and its next step could take it past the share kept to finish. Finish the step you are on and start nothing new. Leave the files so the work can go on: what you changed builds and runs, and a change you cannot finish in a step or two is undone or kept out of use. End your report with Where I stopped: (what is done, anything half done with its file, and any caveat or what you did not cover) and Left to do: (only what the task's criteria still need, as a list with the next step first, or only the word nothing when they need nothing more; no optional extras)."
+        }
+      ]
+    },
+    "Write the notes": {
+      "status": "needs_human",
+      "display": {
+        "key": "answer",
+        "label": "Paused at its budget",
+        "tone": "warn",
+        "detail": "Continue or cancel in the Inbox.",
+        "agentName": null,
+        "since": null,
+        "blocker": {
+          "kind": "card",
+          "taskId": null,
+          "requestId": "01a25bc2-801d-7524-814d-fb9713817047",
+          "title": null,
+          "cardKind": "budget"
+        },
+        "cancelWork": "Its work so far is set aside unless a later task built on it; Undo brings it back."
+      },
+      "reason": "\"Write the notes\" paused at its budget of CHF 0.01.",
+      "specialistCalls": 2,
+      "criticCalls": 0,
+      "wrapUpRequests": 0,
+      "wrapUpBlocks": 0,
+      "runs": [
+        {
+          "kind": "work",
+          "outcome": "Stopped at a budget",
+          "report": "The run stopped at its budget of CHF 0.01: it spent less than CHF 0.01, and its next step would have gone over.\nWriting part 1 of notes.md."
+        }
+      ],
+      "lastReply": "Writing part 1 of notes.md.",
+      "wrapUpRequest": null
+    }
+  },
+  "session": {
+    "status": "completed",
+    "summary": "\"Write the guide\" and \"Write the notes\" paused at a budget: continue or cancel them in the Inbox.\nCHF 0.04."
+  },
+  "sessionPage": "Forerunner\nBudget walk (b080 17:03:18)\n▾\nHome\nInbox2\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nBudget walk (b080 17:03:18) · session at 17:03\nEnded: 2 paused\nAgent\nOpen the project\nAll sessions\nSteps\n30\nSpent of this session's budget\nCHF 0.04 of CHF 5.00 (1%)\nTasks in this session\n\"Write the guide\"\nPaused before its budget of CHF 0.08 ran out\nCHF 0.04\n\"Write the notes\"\nPaused at its budget of CHF 0.01\nless than CHF 0.01\n\n\"Write the guide\" and \"Write the notes\" paused at a budget: continue or cancel them in the Inbox. CHF 0.04.\n\nRead aloud\nDetails\nFollow\n17:03\nYou started the session with a budget of CHF 5.00.\n17:03\nThe coder started \"Write the guide\" (about CHF 0.01).\n17:03\nChanged guide.md.\n17:03\n\"Write the guide\" paused before its budget of CHF 0.08 ran out: it spent CHF 0.04 and listed 2 things left to do; CHF 0.02 is kept for its review.\nCHF 0.04\n17:03\nThe coder started \"Write the notes\" (about CHF 0.01).\n17:03\nChanged notes.md.\n17:03\n\"Write the notes\" stopped at its budget of CHF 0.01: it spent less than CHF 0.01, and its next step would have gone over.\nless than CHF 0.01\n17:03\nSession over: 2 paused. CHF 0.04.",
+  "budgetLines": [
+    "You started the session with a budget of CHF 5.00.",
+    "This run may spend CHF 0.05 (CHF 0.02 of the task's budget is kept for its review): before a step that could take it past CHF 0.04 it is told to wrap up, keeping a reserve of CHF 0.01 to finish.",
+    "Told the coder to wrap up: it spent CHF 0.03 of CHF 0.05, and its next step could take it past CHF 0.04.",
+    "\"Write the guide\" paused before its budget of CHF 0.08 ran out: it spent CHF 0.04 and listed 2 things left to do; CHF 0.02 is kept for its review.",
+    "Notified you: \"Budget walk (b080 17:03:18): \"Write the…\" paused before…\".",
+    "This run may spend CHF 0.01, too little to wrap up (two steps may cost CHF 0.01): it pauses at its budget and keeps its work.",
+    "\"Write the notes\" stopped at its budget of CHF 0.01: it spent less than CHF 0.01, and its next step would have gone over.",
+    "Notified you: \"Budget walk (b080 17:03:18): \"Write the…\" paused at its…\".",
+    "Session over: 2 paused. CHF 0.04."
+  ]
+}

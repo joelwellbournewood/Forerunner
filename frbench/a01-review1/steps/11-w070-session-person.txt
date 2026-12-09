@@ -1,0 +1,43 @@
+Forerunner
+Bakery site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Bakery site · session at 21:17
+Done
+Agent
+Open the project
+All sessions
+Steps
+10
+Spent of this session's budget
+CHF 0.01 of CHF 4.98 (0%)
+Tasks in this session
+"Welcome page in welcome.html"
+Done
+CHF 0.01
+
+Did 1 task: "Welcome page in welcome.html". Nothing left. CHF 0.01.
+
+Read aloud
+Details
+Follow
+21:17
+You started the session with a budget of CHF 4.98.
+21:17
+The coder started "Welcome page in welcome.html" (about CHF 0.04).
+21:17
+Changed welcome.html.
+21:17
+The coder finished "Welcome page in welcome.html" (less than CHF 0.01).
+less than CHF 0.01
+21:17
+The critic accepted "Welcome page in welcome.html".
+CHF 0.01
+21:17
+Session over: 1 done. CHF 0.01.

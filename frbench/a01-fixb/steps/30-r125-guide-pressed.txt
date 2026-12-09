@@ -1,0 +1,58 @@
+Forerunner
+Resume walk (r125 17:02:26)
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Resume walk (r125 17:02:26) · the coder works on "Write the guide in guide.md"
+just started
+Stop ▾
+Inbox
+Refresh
+Needs you
+Done: Gave "Write the guide in guide.md" CHF 0.13 more: a session started.
+
+Nothing needs you.
+
+Updates
+Mark all read (7)
+
+Resume walk (r125 17:02:26): did 1 task: "Write the intro in intro.md".
+
+Agent · just now
+Mark read
+
+A01 walk w125: did 1 task: "Fix: it spent CHF 9.99".
+
+Agent · just now
+Mark read
+
+A01 walk w070: did 1 task: "Fix: it spent CHF 9.99".
+
+Agent · 1 min ago
+Mark read
+
+A01 walk w080: did 1 task: "Fix: it spent CHF 9.99".
+
+Agent · 2 min ago
+Mark read
+
+Resume walk (r080 16:59:03): did 1 task: "Write the notes in notes.md".
+
+Agent · 3 min ago
+Mark read
+
+Resume walk (r080 16:59:03): did 1 task: "Write the guide in guide.md".
+
+Agent · 3 min ago
+Mark read
+
+Resume walk (r080 16:59:03): did 1 task: "Write the intro in intro.md".
+
+Agent · 4 min ago
+Mark read
+Answered (3)

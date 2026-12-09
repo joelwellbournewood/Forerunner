@@ -1,0 +1,67 @@
+Forerunner
+Bakery site
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Bakery site · session at 21:21
+Ended: 1 paused
+Agent
+Open the project
+All sessions
+Steps
+3
+Spent of this session's budget
+less than CHF 0.01 of CHF 1.00 (0%)
+Tasks in this session
+"Fix: it spent CHF 9.99 (w125b)"
+Paused at its budget of CHF 0.01
+less than CHF 0.01
+
+"Fix: it spent CHF 9.99 (w125b)" paused at its budget of CHF 0.01: continue or cancel it in the Inbox. Less than CHF 0.01.
+
+Read aloud
+Show:
+Updates (17)
+Details
+Show the raw events
+Follow
+21:21
+You started the session with a budget of CHF 1.00.
+21:21
+Reading the project's skills.
+21:21
+Read the project's skills: none is on.
+21:21
+Memory: 1 lesson, 80 of 1500 tokens.
+21:21
+State brief ready: 0 unread, 1 ready task.
+21:21
+No other agent works on this project right now.
+21:21
+Plan: 1 ready task in priority order.
+21:21
+It promised 1 task, about CHF 0.01.
+21:21
+The coder started "Fix: it spent CHF 9.99 (w125b)" (about CHF 0.01).
+21:21
+This run may spend CHF 0.01, too little to wrap up (two steps may cost CHF 0.01): it pauses at its budget and keeps its work.
+21:21
+looked at the folder
+21:21
+"Fix: it spent CHF 9.99 (w125b)" stopped at its budget of CHF 0.01: it spent less than CHF 0.01, and its next step would have gone over.
+less than CHF 0.01
+21:21
+Notified you: "Bakery site: "Fix: it…" paused at its budget of CHF 0.01".
+21:21
+Updated the project status in docs/status.md.
+21:21
+Session review measured: 0 of 1 planned task done; the planned tasks cost less than CHF 0.01 against an estimate of CHF 0.01.
+21:21
+Session review: summary claims a cost of CHF 9.99 but the ledger shows CHF 0.00 (grade 85, 1 finding).
+21:21
+Session over: 1 paused. Less than CHF 0.01.

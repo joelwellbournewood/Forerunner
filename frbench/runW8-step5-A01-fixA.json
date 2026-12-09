@@ -1,0 +1,460 @@
+{
+ "bundle": "A01",
+ "part": "a",
+ "branch": "fix/sk-carried-rest-a01-a (fix/sk-carried-rest-a01 moved to the same HEAD with git branch -f)",
+ "head_sha": "f9176221baa0f33b3266cf0a8f269b29581337ef",
+ "backup_pushed": "f9176221baa0f33b3266cf0a8f269b29581337ef pushed to refs/heads/claude/nifty-knuth-f9udt0-backup/a01 on the first attempt (a new branch, a fast-forward, no force), with flock /tmp/frbench/push.lock.",
+ "commits": [
+  {
+   "sha": "ea88300c70f37a876d98c2ad628e21454fb57dbc",
+   "subject": "a01: one floor-to-whole-cents rule for every money figure shown (W8j-mgsk-leftcent, W8j-lce-budgetround)"
+  },
+  {
+   "sha": "b5d63cb7a1997bed51302c194bf4f3fde4dfc0aa",
+   "subject": "a01: what is left and every figure shown cut to whole centimes; a typed CHF has two decimals (W8j-mgsk-leftcent, W8j-lce-budgetround, W8j-lce-reviewround)"
+  },
+  {
+   "sha": "b403edbbfed17a292343158a3a052305acb42081",
+   "subject": "a01: the phone's spend is the CHF booked; a task's share reads one figure in the log, the panel and the header (SK-hv-17, W8j-lce-sharetasks)"
+  },
+  {
+   "sha": "26d94c2fd8a78d14978e19cee8ff074b0d468479",
+   "subject": "a01: maintainer docs and user guide for the whole-centime rule and the booked spend (W8j-mgsk-leftcent, W8j-lce-budgetround, W8j-lce-reviewround, W8j-lce-sharetasks, SK-hv-17)"
+  },
+  {
+   "sha": "04aee8a57fd53195bbbd4843fe4c6ca3b86b5d2a",
+   "subject": "a01: a promise's figure is its tasks' figures as each reads, on the card, the start line and the review; UI cases at the whole-centime rule (W8j-lce-budgetround, W8j-mgsk-leftcent, W8j-lce-reviewround)"
+  },
+  {
+   "sha": "f9176221baa0f33b3266cf0a8f269b29581337ef",
+   "subject": "a01: S-6 reads the promise with its rows (W8j-lce-budgetround, W8j-mgsk-leftcent)"
+  }
+ ],
+ "fixed": [
+  {
+   "item": "W8j-mgsk-leftcent (with the helper cap figure, P1 / SK-hv-16's money half)",
+   "rule": "left-figure-floor-to-whole-cents / one rounding rule for money lines; continue-budget-chf-roundtrip (the CHF a Continue names is the CHF it starts with)",
+   "sites": [
+    "packages/billing/src/cents.ts:1 (new: floorToCents, unitsDown, isWholeCents, centShares, rowsTotal)",
+    "packages/billing/src/money.ts:9,17,123,136 (formatAmount cuts with unitsDown)",
+    "apps/ui/src/lib/money.ts:4,9,30,36,108 (formatChf / chfWords cut; less than CHF 0.01)",
+    "packages/runtime/src/session/money-words.ts:1 (re-exports; moneyWords)",
+    "packages/runtime/src/daemon/left-money.ts:1 (new: leftMoney = CHF set less CHF booked, cut; USD at the day's rate)",
+    "packages/runtime/src/daemon/views.ts:142,265,278,1392 (sessionLeftMoney, crashContinueOf, waitBlockOf)",
+    "packages/runtime/src/daemon/start-gate.ts:36,44,253,379,388,407 (monthLeftMoney; the Continue's prelude from booked CHF)",
+    "packages/runtime/src/session/runner.ts:5228 (kept continuation after a credential wait keeps the cut CHF)",
+    "packages/runtime/src/helpers/event-line.ts:53,74,89 (capWords cuts; under a centime reads less than CHF 0.01)",
+    "packages/runtime/src/helpers/entry.ts:3,55 (drawer's Helpers section through capWords)",
+    "packages/runtime/src/helpers/lines.ts:76 (no 'up to' before less than CHF 0.01)",
+    "services/state-api/src/views.ts:14 (the phone reads the same leftMoney through the runtime views)",
+    "apps/ui/test/fake-daemon.ts (the fake's crash Update, wait block and month left cut the same way)"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-budgets.test.ts 'A01: what is left is cut to whole centimes ...' failed on the base (the crash Update said 'the CHF 4.99 left' for 4,986,712 micro-CHF; its Continue started with CHF 5.61 at 0.70; the wait block's USD disagreed with its CHF at 1.25; month left at 0.70/0.80/1.25 read half-up), passes now across restarts; services/state-api/test/routes.test.ts 'A01: the phone's Continue carries the CHF left' failed (CHF from USD at today's rate), passes; packages/runtime/test/helpers-visible.test.ts 'A01: a helper's cap is never said above the cap' failed ('up to CHF 0.30' for CHF 0.296, 'up to CHF 0.00' under a centime), passes; packages/billing/test/money.test.ts 'A01: the edges ...' and apps/ui/test/money.test.ts failed (CHF 4.99 for 4,986,712), pass.",
+   "how": "One floor rule in billing cents.ts that formatAmount (billing and UI) uses; conversions stay half-up and the Continue raise stays rounded up (ADR 0112). What is left is one helper, leftMoney, used by every reader (crash Update, wait block, Left this month, the Continue's start), from the ledger's booked CHF (bookedChfOf), with its USD derived from that CHF. The helper cap goes through capWords on every path (session log, drawer, Session page, state-api eventText, fake daemon). ADR 0008 amendment of 2026-12-09, points 1 and 2.",
+   "check_in_the_app": "Crash a session with CHF 4.986712 left (bench stand-in): the Inbox Update reads 'the CHF 4.98 left', its Continue opens the Start dialog at 4.98 and accepts it, and the phone's Continue card reads CHF 4.98. Start with a helper whose cap is CHF 0.296: the session log, the task drawer's Helpers section and the phone's session view read 'up to CHF 0.29'; a cap under a centime reads 'less than CHF 0.01'."
+  },
+  {
+   "item": "W8j-lce-budgetround (with the sites the fault patterns found: ChangeCardDialog.tsx, summary.ts, session-review-answers.ts, depth.ts, settings.ts, run-words.ts, held-words.ts)",
+   "rule": "money-figure-floor-to-cent; a typed CHF has at most two decimals (CHF_TWO_DECIMALS, 409 details.reason chf_decimals)",
+   "sites": [
+    "apps/ui/src/lib/money.ts:91 (chfToMicro refuses more than two decimals; chfInputProblem says why)",
+    "apps/ui/src/pages/project/StartSessionDialog.tsx:16,311",
+    "apps/ui/src/pages/project/TaskDrawer.tsx:30,767",
+    "apps/ui/src/pages/project/NewTaskDialog.tsx:13,210",
+    "apps/ui/src/pages/SettingsFields.tsx:4,213,234,244,328,334,351,457",
+    "apps/ui/src/pages/SettingsPage.tsx:18,228,300",
+    "apps/ui/src/components/ChangeCardDialog.tsx:4,56 (cost impact cut)",
+    "apps/ui/src/mobile/change-card.ts:2,82",
+    "packages/runtime/src/daemon/api-types.ts:1664,1686,2131,2294,2360 (BudgetChfMicro: task, project and start bodies)",
+    "packages/runtime/src/daemon/server.ts:4,686,697 (parse() answers the one sentence, 409 chf_decimals)",
+    "packages/commands/src/commands/budget.ts:9,175 (budget.set amountChf)",
+    "packages/commands/src/commands/session.ts:2,46 (session.start budgetChf)",
+    "packages/commands/src/commands/task.ts:1,135 (budgetChfMicro)",
+    "packages/commands/src/commands/settings.ts:12,220,803,951 (monthly job budget_chf; chatAskAboveWords, runCapWords cut)",
+    "packages/commands/src/commands/summary.ts:1,55,116",
+    "packages/runtime/src/session/session-review-answers.ts:1,112",
+    "packages/runtime/src/conversation/depth.ts:2,244,249,251 (chfSpent cut; chfUp, an at-most figure, still rounds up)",
+    "packages/runtime/src/daemon/run-words.ts:1,209",
+    "packages/runtime/src/daemon/request-words.ts:10,863,871,873 (chfAt)",
+    "packages/runtime/src/daemon/held-words.ts (unchanged: reads budgetStopTitle, whose figure goes through formatChf/moneyWords, session/budget-card.ts:111)",
+    "apps/ui/test/fake-daemon.ts (same refusal and floor in the fake routes, same commit as the route change)"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-budgets.test.ts 'A01: a typed CHF budget has at most two decimals ...' failed on the base (0.015 was taken and read CHF 0.02), passes; apps/ui/test/money-floor-a01.test.tsx (the Start dialog's Left this month and the two-decimal refusal) failed, passes; apps/ui/test/money.test.ts (chfToMicro('0.015') gave 15000) failed, passes; packages/runtime/test/writing-rules.test.ts (CHF 0.005 read CHF 0.01) failed, passes.",
+   "how": "Every field, daemon body and command refuses a CHF with more than two decimals in one sentence ('A CHF amount has at most two decimals, like 0.01 or 0.02.') and keeps nothing; a limit stored off a centime before the rule reads cut. Every place found by the six fault patterns formats through the one floor helper. ADR 0008 amendment point 3.",
+   "check_in_the_app": "Type 0.015 as a task's budget in the task drawer (and in New task, the Start dialog and Settings' monthly cap): the field says 'A CHF amount has at most two decimals, like 0.01 or 0.02.' and nothing is saved. A budget stored as CHF 0.015 by the base build reads CHF 0.01 on the Inbox card, the drawer and the Tasks row, and no figure reads above it."
+  },
+  {
+   "item": "W8j-lce-reviewround",
+   "rule": "one rounding rule for money lines; one-figure-per-fact (the parts of a total add up to it; a total of estimates is its rows as each reads)",
+   "sites": [
+    "packages/critic/src/session-review.ts:416 (chfText uses formatChf; NaN reads CHF 0.00)",
+    "packages/critic/src/session-review.ts:994,1007,1021,1027 (parts as centShares; estimate from rowsTotal)",
+    "packages/critic/src/session-review.ts:1,50,106,249,254,259,351,356,817 (promiseOf rows; planEstimateRowsOf; estimateRowsUsdMicro in the metrics)",
+    "packages/runtime/src/daemon/views.ts:56,1268,1295 (measured line: shares and the estimate from the rows)",
+    "packages/runtime/src/daemon/event-lines.ts:9,737,750 (start line 'It promised N tasks, about CHF X.' from rowsTotal)",
+    "packages/runtime/src/session/runner.ts:334,1994,2564,2571,2591,2594,2676 (session.promised and plan.promise carry estimatesUsdMicro)",
+    "apps/ui/src/lib/intake-card.ts:7,203 (plan card total = rowsTotal)",
+    "packages/runtime/src/session/session-review-answers.ts:112"
+   ],
+   "failing_test_before": "packages/runtime/test/session-review-inbox.test.ts (449,999 micro-CHF read CHF 0.45) failed, passes (CHF 0.44); packages/critic/test/session-review.test.ts parts moved to the cut figures; packages/runtime/test/promise-total-a01.test.ts (new) 5 of 7 red with the base line code: 'It promised 2 tasks, about CHF 0.26.' for 0.25, twelve-task real-price plans at 0.70/0.80/1.25 read 1.16/1.33/2.07 for 1.12/1.27/2.03, measured line 'against an estimate of CHF 0.26'; 7/7 now. apps/ui/test/real-daemon-start-check.test.ts 'learned estimate: Approve and start's start line ...' (W8f-left-24) went red under the floor rule (card CHF 0.25, start line 0.26) and passes unchanged now.",
+   "how": "The review's parts are shares of one total (centShares), so they add up to the header; every figure through formatChf. The card, the start line and the review's estimate share rowsTotal (each row cut, added; the exact sum when under a centime). The promise keeps its rows; an event without rows reads its sum, cut, as before. ADR 0008 amendment points 4 and 5.",
+   "check_in_the_app": "Approve and start a two-task plan whose rows read about CHF 0.12 and CHF 0.13: the card says 'About CHF 0.25', the session's Details say 'It promised 2 tasks, about CHF 0.25.', and the review says 'against an estimate of CHF 0.25'. A review whose reviews cost CHF 0.048 says CHF 0.04, and its parts add up to the cost before them."
+  },
+  {
+   "item": "W8j-lce-sharetasks",
+   "rule": "one-figure-per-fact",
+   "sites": [
+    "apps/ui/src/pages/SessionPage.tsx:149 (shownFigures: the running total cut toward zero)",
+    "apps/ui/src/pages/SessionPage.tsx:215,483 (sessionTaskWords: Tasks in this session from the Details-off figures, one exported place)"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-session-log-money.test.ts 'a run paused at its budget after a priced task ...' failed with the half-up running total (a task's shares added up to a centime over the header) and passes with the cut one; it now also reads the panel against the paused line under Details (sessionTaskWords).",
+   "how": "The log's shares come from a running total cut to whole centimes, as the header says it, and the Tasks in this session panel is built once (sessionTaskWords) so it says the paused line's figure with Details on or off.",
+   "check_in_the_app": "Open a session paused at its budget after a priced task: each task's figure under Tasks in this session equals what its own log lines add up to, stays the same when Details is ticked, and the figures add up to the header."
+  },
+  {
+   "item": "SK-hv-17 (part a: the floor rule and the booked spend figure at every rounding site)",
+   "rule": "spent-figure-from-booked-ledger; money-figure-floor-to-cent",
+   "sites": [
+    "services/state-api/src/views.ts:14,75,89,243,262 (taskView and sessionView carry the ledger's booked sum, bookedMoney)",
+    "services/state-api/src/routes/projects.ts:104,118,137 (task list and task read costLedger.sum per task)",
+    "services/state-api/src/routes/sessions.ts:22 (session spend as booked)",
+    "packages/runtime/src/daemon/views.ts:659 (the CHF booked, as the header says it)",
+    "packages/commands/src/commands/summary.ts:55,116 (the spoken summary says the booked CHF at the booked rate, cut)",
+    "packages/capabilities/src/email/money.ts:31,36",
+    "packages/capabilities/src/githost/projects-mirror.ts:319"
+   ],
+   "failing_test_before": "services/state-api/test/routes.test.ts 'A01: the phone's spent figures are the CHF the ledger booked (SK-hv-17)' at 0.70 and 1.25 failed on the base (a task had no spent; the session's spent was its counter at the service's rate), passes now.",
+   "how": "The phone's task list, a task, a transition and a session carry the ledger's booked CHF (sum, byTaskOf); every rounding site of a spent figure cuts to whole centimes. The three layer-sweep sites (email/commands.ts, task-check.ts, task-fix-tool.ts) are part (b).",
+   "check_in_the_app": "Run a task at rate 0.80, then restart with FORERUNNER_CHF_PER_USD=1.25: the phone's task list, the task and the session page read the same CHF as the desktop, and the project's Read aloud says that CHF."
+  }
+ ],
+ "sites_beyond_plan": [
+  {
+   "file": "packages/runtime/src/daemon/request-words.ts",
+   "rule": "money-figure-floor-to-cent",
+   "what": "chfAt, the cards' spent figure, rounded half-up ('It spent CHF 0.10' beside the session line's CHF 0.09)",
+   "done": "fixed (b5d63cb7)"
+  },
+  {
+   "file": "packages/runtime/src/session/runner.ts",
+   "rule": "left-figure-floor-to-whole-cents",
+   "what": "a continuation kept after a credential wait carried the uncut CHF left",
+   "done": "fixed (b5d63cb7)"
+  },
+  {
+   "file": "packages/runtime/src/daemon/start-gate.ts",
+   "rule": "continue-budget-chf-roundtrip",
+   "what": "the Continue's prelude started with USD left turned back into CHF at today's rate",
+   "done": "fixed: leftMoney from the booked CHF (b5d63cb7)"
+  },
+  {
+   "file": "packages/runtime/src/daemon/views.ts",
+   "rule": "left-figure-floor-to-whole-cents",
+   "what": "waitBlockOf's USD left disagreed with its CHF at 1.25",
+   "done": "fixed (b5d63cb7)"
+  },
+  {
+   "file": "apps/ui/src/pages/SettingsFields.tsx, apps/ui/src/pages/SettingsPage.tsx",
+   "rule": "two decimals",
+   "what": "Settings' money fields took any number of decimals",
+   "done": "fixed (b5d63cb7)"
+  },
+  {
+   "file": "apps/ui/test/fake-daemon.ts",
+   "rule": "a changed route changes the fake in the same commit",
+   "what": "the two-decimal refusal and the floored left figures in the fake routes",
+   "done": "fixed (b5d63cb7, b403edbb)"
+  },
+  {
+   "file": "apps/ui/src/mobile/change-card.ts",
+   "rule": "money-figure-floor-to-cent",
+   "what": "the phone's change card cost impact rounded on its own",
+   "done": "fixed (b5d63cb7)"
+  },
+  {
+   "file": "packages/commands/src/commands/budget.ts, session.ts, task.ts",
+   "rule": "two decimals",
+   "what": "command schemas took more than two decimals",
+   "done": "fixed (b5d63cb7)"
+  },
+  {
+   "file": "apps/ui/src/lib/intake-card.ts, packages/runtime/src/session/runner.ts, packages/runtime/src/daemon/event-lines.ts, packages/critic/src/session-review.ts, packages/runtime/src/daemon/views.ts",
+   "rule": "one-figure-per-fact (W8f-left-24, W15-72)",
+   "what": "under the floor rule the plan card (sum of cut rows) and the start line and review estimate (cut sum) said two totals for one plan",
+   "done": "fixed with rowsTotal and the promise's estimatesUsdMicro (04aee8a5); ADR 0008 point 5"
+  },
+  {
+   "file": "packages/capabilities/src/githost/projects-mirror.ts",
+   "rule": "money-figure-floor-to-cent",
+   "what": "the Projects mirror's money rounded half-up",
+   "done": "fixed (b5d63cb7)"
+  },
+  {
+   "file": "packages/capabilities/src/email/money.ts",
+   "rule": "money-figure-floor-to-cent",
+   "what": "the email money words rounded half-up",
+   "done": "fixed (b5d63cb7); email/commands.ts is SK-hv-17 part (b)"
+  },
+  {
+   "file": "services/state-api/src/routes/projects.ts, sessions.ts",
+   "rule": "spent-figure-from-booked-ledger",
+   "what": "the phone's routes sent no booked spend",
+   "done": "fixed (b403edbb)"
+  },
+  {
+   "file": "packages/commands/src/commands/summary.ts",
+   "rule": "spent-figure-from-booked-ledger",
+   "what": "the spoken summary said the project's USD at today's rate",
+   "done": "fixed: booked CHF at the booked rate, cut (b403edbb)"
+  },
+  {
+   "file": "packages/runtime/src/daemon/held-words.ts",
+   "rule": "money-figure-floor-to-cent",
+   "what": "a fault-pattern site named by the plan",
+   "done": "unaffected: it reads the stored budgetStopTitle, whose figure goes through formatChf and moneyWords (session/budget-card.ts:111), so it is cut already"
+  },
+  {
+   "file": "apps/approvals-web/src",
+   "rule": "money-figure-floor-to-cent",
+   "what": "checked for its own money formatting",
+   "done": "unaffected: no toFixed, no division by 1e6, no formatter of its own; it shows the daemon's words"
+  }
+ ],
+ "not_done": [
+  {
+   "item": "W8j-lce-quotematch",
+   "what": "quoted figures match the runner's figures",
+   "why": "part (b), by the split line in the plan",
+   "never_cut": true
+  },
+  {
+   "item": "W8j-lce-stopquote",
+   "what": "stop sentence quotes, with the recheck P2 tests chat-depth-words.test.ts and held-words.test.ts",
+   "why": "part (b)",
+   "never_cut": true
+  },
+  {
+   "item": "SK-hv-2",
+   "what": "the continuation round trip",
+   "why": "part (b)",
+   "never_cut": true
+  },
+  {
+   "item": "SK-hv-17 (the three layer-sweep sites)",
+   "what": "packages/capabilities/src/email/commands.ts, task-check.ts and task-fix-tool.ts spent figures from the booking",
+   "why": "part (b)",
+   "never_cut": true
+  },
+  {
+   "item": "Bundle walk-throughs and the Playwright, integration, e2e and cargo runs",
+   "what": "the money walk on Linux, the budgetround stand-in reproduction (live finding 23) and the half-centime walk at 0.70/0.80/1.25 were not run on the a01-fixa bench in part (a); pnpm test:integration, pnpm test:e2e and Playwright were not run",
+   "why": "the part (a) pause point asks for pnpm check plus the UI suite only; the walks and the full validation belong to the end of the bundle, after part (b)",
+   "never_cut": false
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check (first run at the pause point)",
+   "result": "red: 1 failed of 7379 (session-join.test.ts S-6 expected the promise without its new estimatesUsdMicro); updated to the new truth in f9176221"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check (rerun at f9176221)",
+   "result": "green: biome no fixes, check-paths ok (1882 files), typecheck ok, unit 666 files passed, 7372 tests passed and 7 skipped, docs-check ok (83 files), link-check ok (218 files), secret-scan clean (2626 files)"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts (full UI suite)",
+   "result": "green: 162 files, 2362 tests passed"
+  },
+  {
+   "command": "red check: promise-total-a01.test.ts with event-lines.ts and views.ts restored from HEAD~ (redcheck.py)",
+   "result": "5 failed, 2 passed on the base line code; 7/7 pass with the fix"
+  },
+  {
+   "command": "flock ... vitest run --project unit promise-total-a01, oversized-task, task-budget-all, session-keeps-going, event-lines, budget-pause, critic session-review(+words), packages/billing",
+   "result": "19 files, 395 tests passed"
+  },
+  {
+   "command": "UI: the 15 edited files (session, real-daemon budgets/core/helpers-visible/helpers/sessions/start-check/github-limit, d1109-oversize, helpers-visible, inbox, project, start-tests-w8h, w15-words, words-fake-money)",
+   "result": "2 red (L4-github-110 promise 0.26 to 0.25; SL-5 spentWords half-up), updated; rerun of the 2 files: 139 passed. real-daemon-github-limit passed in both runs"
+  },
+  {
+   "command": "git cat-file -p <sha> | grep -c gpgsig for the 6 a01 commits",
+   "result": "1 for each, with both trailers"
+  },
+  {
+   "command": "flock /tmp/frbench/push.lock git push origin HEAD:refs/heads/claude/nifty-knuth-f9udt0-backup/a01",
+   "result": "new branch created at f9176221, first attempt"
+  }
+ ],
+ "walks": [
+  {
+   "walk": "Money walk on Linux, the budgetround stand-in reproduction and the half-centime walk at three rates (plan walk_throughs 1, 2, 3, 5)",
+   "result": "not run in part (a); left for the bundle's walks after part (b)",
+   "evidence": "no a01-fixa bench was started in this part; ports 49901 and 3501 are not listening"
+  }
+ ],
+ "live_checks_for_step_F": [
+  "budgetround (live finding 23): type 0.015 in the task drawer and read the refusal 'A CHF amount has at most two decimals, like 0.01 or 0.02.'; a budget stored as CHF 0.015 by the base build (baf73769) reads CHF 0.01 on the card, the drawer and the Tasks row, notes at CHF 0.008 read 'less than CHF 0.01'; whole-cent budgets do not count. Not called fixed until step F re-measures it.",
+  "leftcent: a crash with 4,986,712 micro-CHF left reads CHF 4.98 in the desktop Update, the Start dialog (accepts 4.98, refuses 4.99), the phone's Continue card and approvals-web",
+  "SK-hv-17: the phone's task and session spend equals the desktop's after a rate change and a restart",
+  "W8f-left-24 / reviewround: the plan card's total equals Approve and start's start line and the review's 'against an estimate of'",
+  "helper cap: a cap of CHF 0.296 reads CHF 0.29 in the log, the drawer's Helpers section, the Session page and the phone"
+ ],
+ "notes_for_next": [
+  "Part (b): W8j-lce-quotematch, W8j-lce-stopquote (with the recheck P2 tests chat-depth-words.test.ts and held-words.test.ts), SK-hv-2 (the continuation round trip), and SK-hv-17's three layer-sweep sites: packages/capabilities/src/email/commands.ts, task-check.ts, task-fix-tool.ts.",
+  "Helpers to reuse: packages/billing/src/cents.ts (floorToCents, unitsDown, centShares, rowsTotal, isWholeCents, CHF_TWO_DECIMALS), re-exported by money.ts, runtime session/money-words.ts and apps/ui lib/money.ts; moneyWords gives 'less than CHF 0.01'; daemon/left-money.ts leftMoney; bookedChfOf and bookedMoney for booked spend.",
+  "A case that needs a sub-centime limit stores it directly (packages/runtime/test/month-cap.ts storeMonthlyCapChf, or task.patch budget_chf_micro in the UI tests); the routes refuse more than two decimals with 409 details.reason chf_decimals.",
+  "session.promised and plan.promise now carry estimatesUsdMicro; an old event without it reads its sum, cut, as before. ADR 0008's amendment of 2026-12-09 has points 1 to 5; part (b) appends a dated note if it changes the rules.",
+  "budget.cjs's default 0.009 may be refused by the two-decimal rule: run it with whole-cent --tiny-chf and --long-chf; changing the default is A03's (SK-hv-4).",
+  "Not done here and outside part (a): the chat_ask_above value that settings.set takes is not refined to two decimals (only its words are cut); the state-api eventView cost line converts at the service rate (eventText chfOf(u, rate)), worth a look with SK-hv-17 part (b).",
+  "The testing.md table count belongs to B01.",
+  "real-daemon-github-limit showed a minute-boundary flake once in an earlier full UI run ('16:14' vs '16:15'); it passed in both runs of this part. Watch it; it is not money.",
+  "Before the bundle is pushed for review: pnpm test:integration, pnpm test:e2e, Playwright (copy /tmp/frbench/pw-local.config.template.ts, never commit it) and the walks were not run in part (a)."
+ ],
+ "status_lines": [
+  "UPDATE-LOG: 2026-12-09 A01 part (a) on fix/sk-carried-rest-a01 (f9176221, backup claude/nifty-knuth-f9udt0-backup/a01). Every money figure is cut to whole centimes; what is left is one helper (leftMoney) on the desktop and the phone; a typed CHF has two decimals; the review's parts are shares of its total; the Session page's task shares say one figure; the phone's spend is the CHF booked; the plan card, the start line and the review say one estimate. pnpm check and the UI suite are green. Part (b) is next: quotematch, stopquote, SK-hv-2 and SK-hv-17's three sweep sites.",
+  "CHANGELOG: Money never reads more than there is. Every CHF amount is cut to whole centimes (CHF 4.986712 left reads CHF 4.98), and an amount under a centime reads 'less than CHF 0.01'.",
+  "CHANGELOG: A CHF amount you type has at most two decimals. With more, the field says so and keeps nothing.",
+  "CHANGELOG: Your phone shows what a task or session cost in the francs it cost on the day it ran, as your computer does.",
+  "CHANGELOG: A plan card's total, the session's 'It promised N tasks' line and its review's estimate say the same figure.",
+  "requirements: W8j-mgsk-leftcent, W8j-lce-reviewround, W8j-lce-sharetasks are fixed in A01(a) and wait for step F. W8j-lce-budgetround is fixed in code, and live finding 23 is not called fixed until step F re-measures it. SK-hv-17 is done in part (a); its three layer-sweep sites are in A01(b)."
+ ],
+ "tests_changed": [
+  {
+   "test": "packages/runtime/test/promise-total-a01.test.ts (new)",
+   "why": "ADR 0008 point 5: rowsTotal, the start line and the measured line over twelve-task real-price plans at 0.70/0.80/1.25, planEstimateRowsOf"
+  },
+  {
+   "test": "packages/runtime/test/session-join.test.ts S-6",
+   "why": "the promise event and the stored plan.promise now also carry estimatesUsdMicro [USD 1, USD 1] beside the same sum"
+  },
+  {
+   "test": "packages/billing/test/money.test.ts",
+   "why": "A01 edges added; half-up expectations moved to the cut (4,986,712 reads CHF 4.98)"
+  },
+  {
+   "test": "apps/ui/test/money.test.ts",
+   "why": "CHF 4.98 for 4,986,712; chfToMicro refuses 0.015"
+  },
+  {
+   "test": "apps/ui/test/money-floor-a01.test.tsx (new)",
+   "why": "the Start dialog's Left this month and the two-decimal refusal"
+  },
+  {
+   "test": "packages/runtime/test/writing-rules.test.ts",
+   "why": "CHF 0.008 spent reads 'Less than CHF 0.01.' (was CHF 0.01); half-centime cases added"
+  },
+  {
+   "test": "packages/runtime/test/budget-pause.test.ts",
+   "why": "cut figures: review room CHF 0.03 (was 0.04), estimate CHF 0.05 (was 0.06), spent CHF 0.09 and CHF 0.03 kept, run may spend CHF 0.05, 'less than CHF 0.01' project budget; sub-centime month caps stored with storeMonthlyCapChf"
+  },
+  {
+   "test": "packages/runtime/test/task-budget-cap.test.ts",
+   "why": "'it spent CHF 0.39' (was 0.40) and 'CHF 0.35' (was 0.36)"
+  },
+  {
+   "test": "packages/runtime/test/session-log-person.test.ts",
+   "why": "two cut-off replies read 'less than CHF 0.01' each"
+  },
+  {
+   "test": "packages/runtime/test/notifications-channels.test.ts",
+   "why": "CHF 1.87 (was 1.88)"
+  },
+  {
+   "test": "packages/runtime/test/handover-job.test.ts",
+   "why": "'It cost less than CHF 0.01.' (was a CHF 0.01 pattern)"
+  },
+  {
+   "test": "packages/runtime/test/wiring.test.ts",
+   "why": "the month cap off a centime is stored with storeMonthlyCapChf (the route refuses it)"
+  },
+  {
+   "test": "packages/runtime/test/helpers-room.test.ts",
+   "why": "Settings sends whole centimes, cut on the side of the boundary the case is on"
+  },
+  {
+   "test": "packages/runtime/test/plan-approval-daemon.test.ts",
+   "why": "a micro-CHF start is refused with CHF_TWO_DECIMALS and starts nothing; an off-centime stored CHF is patched in to keep the carried case"
+  },
+  {
+   "test": "packages/runtime/test/month-cap.ts",
+   "why": "storeMonthlyCapChf helper added"
+  },
+  {
+   "test": "packages/critic/test/session-review.test.ts",
+   "why": "reviews CHF 0.04 (was 0.05); cost CHF 0.01 (was 0.02)"
+  },
+  {
+   "test": "packages/runtime/test/session-review-inbox.test.ts",
+   "why": "new case: 449,999 micro-CHF reads CHF 0.44"
+  },
+  {
+   "test": "packages/runtime/test/helpers-visible.test.ts",
+   "why": "new case: a helper's cap is never said above the cap"
+  },
+  {
+   "test": "services/state-api/test/routes.test.ts",
+   "why": "new cases: the phone's Continue carries the CHF left; the phone's spent figures are the CHF booked (SK-hv-17)"
+  },
+  {
+   "test": "apps/ui/test/real-daemon-budgets.test.ts",
+   "why": "new A01 cases; budget-resume 'of its budget of CHF 0.03'; L3-run-5 month left from the stored cap less the ledger, cut; L4-money-103 CHF 0.05/0.04/0.01 and 'after CHF 0.03 for its review'; replycut '(CHF 0.06)'; sk-carried-nc 'Session over: 1 done. CHF 0.03.' and monthLeft 149,960,000; L4-github-110 'It promised 2 tasks, about CHF 0.25.' (was 0.26)"
+  },
+  {
+   "test": "apps/ui/test/real-daemon-core.test.ts",
+   "why": "S-10 continuation is the cap less the booked CHF, cut (a ledger row now exhausts the first session); CS-3 monthly caps 0.02 and 0.82 (were 0.024 and 0.824, refused now)"
+  },
+  {
+   "test": "apps/ui/test/real-daemon-helpers-visible.test.ts",
+   "why": "an off-centime task budget (0.012) is stored directly; the routes get whole centimes"
+  },
+  {
+   "test": "apps/ui/test/real-daemon-helpers.test.ts",
+   "why": "a cap under a centime reads 'less than CHF 0.01', not 'up to CHF 0.00'"
+  },
+  {
+   "test": "apps/ui/test/real-daemon-sessions.test.ts",
+   "why": "'with about CHF 1.27 left'; SL-5 cents cut and spentWords cut (was toFixed, half-up)"
+  },
+  {
+   "test": "apps/ui/test/real-daemon-session-log-money.test.ts",
+   "why": "header cut; review usage 4,375 to 11,000 so its rounding edge holds under the cut; panel read against the paused line (sessionTaskWords)"
+  },
+  {
+   "test": "apps/ui/test/real-daemon-start-check.test.ts",
+   "why": "'(CHF 1.59)'; the W8f-left-24 case itself is unchanged and fixed by code"
+  },
+  {
+   "test": "apps/ui/test/session.test.tsx",
+   "why": "retrylogcost CHF 0.04 and Details 0.01/0.03; fixup2 and fixup3 fixture texts and figures at the cut"
+  },
+  {
+   "test": "apps/ui/test/d1109-oversize.test.tsx",
+   "why": "'about CHF 3.80' (was 3.81)"
+  },
+  {
+   "test": "apps/ui/test/helpers-visible.test.tsx",
+   "why": "'for CHF 0.05' and 'Finished \u00b7 CHF 0.05 \u00b7 2 min' (USD 0.07 at 0.80 = CHF 0.056)"
+  },
+  {
+   "test": "apps/ui/test/inbox.test.tsx",
+   "why": "'It spent CHF 0.33 of its budget of CHF 0.40' (CHF 0.336)"
+  },
+  {
+   "test": "apps/ui/test/project.test.tsx",
+   "why": "Costs cell CHF 0.09 (CHF 0.096)"
+  },
+  {
+   "test": "apps/ui/test/start-tests-w8h.test.tsx",
+   "why": "CHF 3.12"
+  },
+  {
+   "test": "apps/ui/test/w15-words.test.tsx",
+   "why": "chfWords(5,000) is 'less than CHF 0.01'; chfWords(10,000) 'CHF 0.01' added"
+  },
+  {
+   "test": "apps/ui/test/words-fake-money.test.tsx",
+   "why": "edit-budget value '1.87'"
+  }
+ ]
+}

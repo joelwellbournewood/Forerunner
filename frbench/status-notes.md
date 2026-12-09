@@ -1987,3 +1987,153 @@ Plan backup pushed 9bf3344f (check-in 141).
 - revise:v9 done (221.75 h central; 9 bundles at exactly 10.00 h); recheck:v9 running.
 - Lesson for step 5: every recheck still finds real never-cut sites by tracing data paths. Each bundle's fixer and reviewer must derive the rule's sites from the code at every layer (callers, alternate runners, CI uploads), not trust the plan's list. Goes into the NEXT-SESSION section and the fixer/reviewer prompts.
 - No owner reply. Next check-in about 14:45 UTC.
+
+## 08 Dec 14:20 UTC: plan of record v9; window wrapped up
+- Plan run wf_1c407bff-c90 done 14:04: recheck v9 = pass (one non-never-cut note: B01 listed as a narrowing candidate; moved to not_candidates by hand at 14:04). Plan of record: step5-bundle-plan-v9.json (copy step5-plan-of-record.json). 221.75 h central (209.75-251.35); T1 Tue 15 Dec, T2 Tue 22 Dec, T3 Wed 30 Dec, F Mon 4 Jan, P and hand-over Tue 5 Jan; low 30 Dec, high 17 Jan; narrowed central 29 Dec. Result saved to runW8-step5-plan-v8-result.json.
+- Wrap-up: NEXT-SESSION.md section "Status at 2026-12-08 14:10 UTC" committed as 969124ea (signed, trailers), pnpm check exit 0 (14:07-14:18, secret scan clean), pushed 14:18:35. CI 48079882105 watched (b3663b92g).
+- Backup 202 done (see log line above). Dashboard v351. Sunday trigger trig_01GnAhYWATv5jJdcTKsdAUdy text updated 14:19 (head 969124ea, plan v9, the fixer/reviewer site-tracing lesson).
+- Stopped early on purpose: no usage reading; no step-5 stage fits safely before the 92% line forecast. B01 bisect not started.
+- 14:20 UTC: check-in 215 (trig_01PvBgKnKDNBtcZGjossJwhr) deleted: the wrap-up is done and the CI watcher b3663b92g will wake the session; no further check-ins this window to save the allowance.
+- 14:45 UTC: CI 48079882105 on 969124ea completed success (every job, gitleaks included). Dashboard v352. Window closed; next work at the Sunday 13 Dec 05:10 UTC continuation.
+
+## 09 Dec 12:47 UTC: owner says "continue, we are at about 70%"; step 5 started (A01)
+- Owner message at about 12:43 UTC 9 Dec: weekly usage about 70%. 92% - 70% = 22 points: about 15.7 h at 1.4%/h (high), 19 h at 1.15%/h (measured 6 Dec 16:20 17% -> 9 Dec 70% over about 46 active hours). Forecast 92% at about 04:25 to 07:50 UTC Thu 10 Dec if work runs continuously.
+- Container restarted (uptime 3 min at 12:43); /tmp/frbench and the scratchpad survived; Docker down (not needed for A01).
+- Rule_92 for A01: central 9.75 fix + 1 review + 1.5 x 2 fix-up = 13.75 h x 1.4 = 19.3 points -> about 89%. Under 92%: start. B01 (lane B) NOT started this window: A01 plus B01's bisect (4.75 h) would forecast about 96%.
+- Train branch fix/sk-carried-rest-t1 created at 969124ea (local). A01 branch fix/sk-carried-rest-a01 (created by fix-a), backup ref claude/nifty-knuth-f9udt0-backup/a01.
+- Workflow script .claude/worktrees/_wf-scripts/forerunner-step5-bundle.js (generic per bundle; args bundle, ports, maxRounds 2, existing reports for resume). Run wf_5a3689dc-f77, task ww35hlk21: fix-a, fix-b, review, up to 2 fix-up+recheck rounds. Every prompt carries the site-tracing lesson.
+- Removed the two merged winfix worktrees (wf_1fa70045-04b-1, wf_63aeb97a-9ee-2). Disk 38 GB free.
+
+## 09 Dec 13:43 UTC: check-in 216
+- A01 (wf_5a3689dc-f77): fix-a still running (journal: started only). Branch fix/sk-carried-rest-a01 = b5d63cb7 (2 signed commits over 969124ea: ea88300c one floor-to-whole-cents rule in packages/billing/src/cents.ts + ui money.ts + runtime money-words.ts; b5d63cb7 one leftMoney (daemon/left-money.ts) for crash Update/Continue, wait block, month left, prelude; capWords; two-decimal refusal on fields, BudgetChfMicro bodies and commands; every formatting site cut; centShares in session review). 59 files, +1441/-194. Commit message lists "assertions moved to the new truth" in 7 tests: the reviewer must check each is a rule change and not a weakened guard.
+- Backup ref a01 not pushed yet (fix-a pushes at its pause point). heavy.lock present (fix-a running a suite).
+- Usage forecast: 70% + 1.4 x 1.0 h = about 71.4%. On track for about 89% at A01's end.
+- No owner reply since 12:43.
+- Next check-in about 14:35.
+
+## 09 Dec 14:35 UTC: check-in 217
+- A01 fix-a still running and active (transcript written 14:34:45; it is red-checking a new promise-total test against the old line code: the start line and the review must say the plan card's rows' total, at 0.7/0.8/1.25).
+- Branch fix/sk-carried-rest-a01 = 26d94c2f (4 signed commits: ea88300c 12:56 floor rule; b5d63cb7 13:43 leftMoney, two-decimal refusal, every site cut; b403edbb 13:49 phone spend = CHF booked, task share one figure in log, panel and header (SK-hv-17, W8j-lce-sharetasks); 26d94c2f 13:52 maintainer docs and user guide).
+- Backup ref a01 not pushed yet. No suite running at this moment.
+- Usage forecast: 70% + 1.4 x 1.9 h = about 72.7%.
+- No owner reply.
+- Next check-in about 15:25.
+
+## 09 Dec 15:27 UTC: check-in 218
+- A01 fix-a still running, on its last task (docs, pnpm check, UI suite, commit, backup push): pnpm check under heavy.lock since about 15:14, unit tests running.
+- Branch fix/sk-carried-rest-a01 = f9176221 (6 signed commits; new since 14:35: 04aee8a5 14:41 a promise's figure is its tasks' figures as each reads, on the plan card, the start line and the review; f9176221 15:00 S-6 reads the promise with its rows).
+- Backup ref a01 not pushed yet (comes after pnpm check).
+- Usage forecast: 70% + 1.4 x 2.7 h = about 73.8%.
+- No owner reply.
+- Next check-in about 16:15.
+
+## 09 Dec 16:16 UTC: check-in 219
+- A01 fix-a finished 15:33 (2 h 46 min). Report saved: /tmp/frbench/runW8-step5-A01-fixA.json. Backup ref a01 = f9176221 (pushed by fix-a, fast-forward, under push.lock).
+  - Fixed (part a): W8j-mgsk-leftcent (+ helper cap, SK-hv-16 money half), W8j-lce-budgetround, W8j-lce-reviewround, W8j-lce-sharetasks, SK-hv-17 part a. 15 sites beyond the plan (request-words chfAt, runner continuation, start-gate prelude, views waitBlockOf, Settings fields, fake daemon, phone change-card, command schemas, projects-mirror, email money, state-api routes booked spend, spoken summary; held-words and approvals-web checked unaffected).
+  - Left for part b (never cut): W8j-lce-quotematch, W8j-lce-stopquote, SK-hv-2, SK-hv-17's three layer-sweep sites (email/commands.ts, task-check.ts, task-fix-tool.ts); plus the walks, integration, e2e, Playwright.
+  - Validation at f9176221: pnpm check green (7372 passed, 7 skipped); full UI suite green (2362); red check on the promise test 5 fail on base, 7/7 with fix.
+  - ~35 test files had expectations moved from half-up to the cut: the reviewer must confirm each is a rule change, not a weakened guard.
+  - WATCH (for review/fix-up; rule on every path): fix-a's own notes say (1) chat_ask_above, a typed CHF settings.set takes, is not refused above two decimals (only its words are cut) — the two-decimal rule must hold there too; (2) state-api eventView's cost line converts at the service rate (eventText chfOf(u, rate)) — a phone figure that may differ from the booked CHF. If review0 does not raise them, put them in the fix-up.
+- fix-b running since 15:33: 2 commits so far (bbf21b61 16:09 a line's CHF quote is the figure its own sentence wrote (quotematch, stopquote); d6505a91 16:13 a chat Go ahead budgets the CHF its ask line said).
+- Usage forecast: 70% + 1.4 x 3.55 h = about 75.0%.
+- No owner reply.
+- Next check-in about 17:05.
+
+## 09 Dec 16:28 UTC: dashboard rewrite (owner: "it says things that are not updated")
+- The owner was right: only the lede/stamp had been edited at check-ins. Stale: step 4 still "Now", step 5 "next, from Sun 13 Dec" with v4 counts (156 items, 29 must-fix, 55-70 h), the 17% usage figure from 6 Dec, the pause "8 Dec evening", the Running now box (step 4 history), Since yesterday (6-7 Dec), Done so far (stopped at 6 Dec), weekly allowance section, step-2 "Fixed in" cells, the folder-name decision row, the footer.
+- Rewrote all of them (script scratchpad/dash-fix-1627.py; copy of v357 at /tmp/frbench/old-build-map-v357.html). Published v358 at 16:28.
+- Lesson: at each check-in, re-read the whole page for state that changed, not just the lede.
+- Independent check of every sentence (two lenses: state/time and figures/consistency) running as wf_39f57a22-812 (task w94kfew4v); apply its findings, then republish.
+- 16:36 UTC: the independent check (wf_39f57a22-812, 2 agents) found 17 more problems; all applied and published as v359. The main ones: the pause is when A01 ends (about 02:30 Thu, about 89%), not 04:30-08:00, since nothing else fits under rule_92; only the coder and the researcher have a helpers switch (the other eight read "Off until measured" with no switch); hours left about 275 (not 265); step 6 26-40 h and step 7 10-16 h (were 12-16 and 6); 13 sites fixed beyond the plan plus 2 checked unaffected (not 15 fixed); 182 open items stay in by default (not 189); five owner questions due Sun 13 Dec; step 8 about 5 Jan in the decisions table; best/worst dates per milestone; the footer.
+
+## 09 Dec 17:06 UTC: check-in 220
+- A01 fix-b still running (transcript 17:04); pnpm check under heavy.lock since about 17:04 (unit tests).
+- Branch fix/sk-carried-rest-a01 = 526265e7 (9 signed commits). New since 16:16: 5bb69d76 16:32 credential-wait continuation goes on with the CHF its page names (SK-hv-2); fc75083f 16:50 task check cost and email command cap and cost from the CHF set and booked (SK-hv-17 sweep sites); 526265e7 16:58 both WATCH items fixed with failing-first tests: state-api /sessions/:id/events reads at the session's booked rate (sessionBookedRate shared with the daemon), settings.set chat_ask_above refuses more than two decimals (fake daemon too); ADR 0008 amendment note.
+- Backup ref a01 still f9176221 (fix-b pushes at its pause point).
+- Usage forecast: 70% + 1.4 x 4.4 h = about 76%.
+- No owner reply.
+- Dashboard v360: Running now second-half line, the two gaps fixed, usage 76% at 17:06 in all five places. Whole page re-read for state at this check-in: nothing else changed state since v359.
+- Next check-in about 17:55.
+
+## 09 Dec 17:58 UTC: check-in 221
+- A01 fix-b still running (transcript 17:56): full UI suite under heavy.lock since about 17:56; its task list shows the walks done; integration run done (dc3f8c38 17:32 moved phase1-gate's expected pause figure from CHF 0.05 to CHF 0.04 for a CHF 0.048 budget, the whole-centime rule; reviewer to judge it with the other moved assertions). Still to run: e2e, injection, Playwright, approvals-web, CI-like run, then backup push and report.
+- Branch fix/sk-carried-rest-a01 = dc3f8c38 (10 signed commits). Backup ref a01 still f9176221.
+- Usage forecast: 70% + 1.4 x 5.25 h = about 77%.
+- No owner reply.
+- Dashboard v361: second-half line, usage 77% at 17:58 (five places). Re-read the whole page: nothing else changed state.
+- Next check-in about 18:48.
+
+## 09 Dec 18:49 UTC: check-in 222
+- A01 fix-b finished about 18:11 (2 h 38 min). Report saved: /tmp/frbench/runW8-step5-A01-fixB.json. Backup ref a01 = dc3f8c38 (fast-forward, push.lock). 10 signed commits over 969124ea.
+  - Fixed: quotematch, stopquote, SK-hv-2, SK-hv-17 layer-sweep sites, plus part (a)'s two gaps (phone log rate, chat_ask_above two decimals). 9 sites beyond the plan.
+  - Validation: pnpm check (7421 passed, 7 skipped), integration 30 passed (phase1-gate expected figure moved 0.05 -> 0.04), e2e 28 passed 1 skipped, injection 147 PASS, live stand-ins 63 passed, UI 2368, approvals-web 68, Playwright 48, CI-style FORCE_COLOR runs green (empty-HOME variant refused by the sandbox).
+  - Walks: workspace walks at 0.70/0.80/1.25 with restart pass (w080 8/10 were the script's own fault, fixed); budget journey 8/8; resume journey r080 8/11 (3 = journey's hard-coded expectations for its default budgets) and r125 10/11.
+  - Never-cut walks moved to step F (bench cannot do them): SK-hv-2 real credential wait, stopquote helper at its cap, SK-hv-17 real email. Covered by real-daemon tests. Recorded for F.
+  - Words for A02/A03 (not never cut per fixer): "This run may spend CHF 0.01, too little to wrap up (two steps may cost CHF 0.01)" and "planned tasks cost CHF 0.04, over their estimate of CHF 0.02 by 56%" read inconsistent after the floor. WATCH: if the reviewer calls either a false sentence, it is A01's.
+  - UNTRIAGED: resume journey "the notes' next brief ... lists the files it changed" fails at defaults (CHF 0.008 notes task now "stopped before it wrote anything"; brief "Files it changed: none"). Triage launched: wf_f5830610-b76 (task wo6p5q1q0) runs the journey on base 969124ea (bench base969 49960/3560) and, if it passes there, finds the A01 cause and whether enforcement now uses the cut figure.
+- review:A01 (agent a9a734c97952cb65e) started about 18:11; running unit tests under heavy.lock.
+- Usage forecast: 70% + 1.4 x 6.1 h = about 78.5%.
+- No owner reply.
+- Dashboard v362: A01 second half done, review running, the bench check being triaged, usage 78%, Since yesterday, footer.
+
+## 09 Dec 19:13 UTC: resume-journey triage done (wf_f5830610-b76)
+- NOT caused by A01. On base 969124ea the same check fails the same way (10/11): the CHF 0.008 notes task pauses before it writes anything, the brief says "Files it changed: none.". The journey's check expects behaviour the base does not have either (scripts/bench/journeys/resume.cjs:306-310); README documents --notes-chf 0.004 while resume.cjs:30 defaults to 0.008.
+- The only A01 difference: the base card said "paused at its budget of CHF 0.01" for a CHF 0.008 budget (more than the budget: the false figure A01 fixes); A01 says "less than CHF 0.01". Continue figure CHF 0.04 on both.
+- New item for step 5 (not never cut; bench tooling, B02's area): fix the resume journey's notes check and its README/default mismatch. To add to the plan's carry list at the next status commit.
+- Bench base969 stopped clean; evidence /tmp/frbench/base969/steps/, log /tmp/frbench/base969-resume-r125.log.
+
+## 09 Dec 19:43 UTC: check-in 223
+- review0:A01 finished about 19:39: verdict fix-needed, 5 blocking (all never cut). Saved: /tmp/frbench/runW8-step5-A01-review0.json.
+  1. Phone Remote amount field (RemoteScreen.tsx:162) and Remote sentence (mobile/intent.ts:81) take CHF 0.015 with no refusal; the change card reads CHF 0.01 while 0.015 is sent (the PC then refuses after the person confirmed).
+  2. Settings' monthly job caps refuse 0.015 silently (Apply disabled, no sentence) (SettingsPage.tsx:572, SettingsFields.tsx:353).
+  3. Five two-decimal guards have no test that catches their removal (TaskDrawer, NewTask, Settings money reason, monthly job runUsdOf, commands session.start budgetChf and task budgetChfMicro).
+  4. Several floor and booked-CHF guards revertible without a failing test (email money.ts:37, summary.ts:57/120, cloud-runner runner.ts:817/833, run-words.ts:210, Settings initial values, phone change-card chfShort, ...).
+  5. reviewround/sharetasks guards removable without a failing test (critic session-review rowsTotal :999, centShares :1015; views.ts:1271).
+  Red-first checked on the main cases; 25-guard combined weakening run; the 34 moved expectations judged as moves to the floor rule only (no test deleted or skipped). Walks on bench a01-review at 0.80 and 1.25 after a crash: header, Tasks, Continue figures right.
+- fixup1:A01 (agent a47e2abcd6a3a4300) started about 19:39.
+- LEAD FINDING L1 (never cut; money figure a person reads; A01 regression): the session log and panel show a run's SHARE of the session total (centShares), which can be a centime MORE than the run spent and differs from its own figure elsewhere. Bench: the Fix run "it spent CHF 0.23" in the log and panel vs "It spent CHF 0.22" on its Inbox card and Tasks row (store 229,750 micro-CHF); the About task CHF 0.02 in the panel vs store 0.016895 (0.01). Before A01 both read 0.23. The reviewer called it non-blocking "by the share design" (ADR 0008 amendment point 4 and "a line's own figure"). Lead decision: A01's rule is that a figure of money is never more than there was and the person reads one figure per fact; centShares breaks both. Fix: every part reads its own amount cut to whole centimes (the same figure as its card and Tasks row); the total reads its own amount cut; where parts and the total show together and the cut parts add up to less, one line says so (e.g. "Each figure is cut to whole centimes, so the parts can add up to a little less than the total."). Amend ADR 0008 point 4 and the "line's own figure" amendment; failing-first cases at 0.70/0.80/1.25 with off-centime parts; the session review's planned/own-check split follows the same rule. Plan: run it as a lead fix-up with its own independent recheck after A01's rounds, if the usage forecast stays under 92%; otherwise first thing after the Sunday reset, before A01 joins the train.
+- Usage forecast: 70% + 1.4 x 7.05 h = about 80%.
+- No owner reply.
+
+## 09 Dec 20:35 UTC: check-in 224
+- OWNER MESSAGE (about 20:20): tiny rounding differences (0.04 vs 0.05, a centime) are insignificant and should not cost work; only a really different value matters. The same number should show everywhere, and the correct exact figure should exist somewhere. Asked what the phone work is and what is running. Said "Don't do anything ... information only".
+- Answered (20:30): the phone is the existing phone app (R.4 remote control: start/pause/stop, live log); A01 touched it because it shows the same money figures; step H (phone) is last. The exact figure is stored (229,750 micro-CHF = CHF 0.22975). Proposed, not done: (a) L1 shrinks to a one-function fix (the log shows the card's figure) or is dropped; no explanatory sentence, no ADR rewrite; (b) fixup1's half-centime items are insignificant by the owner's rule; left running because the owner said not to act; (c) go through step 5's list and drop rounding-only items, reporting the hours saved and the items before dropping anything; (d) keep: amounts really off, limits that must stop spending.
+- L1 is ON HOLD pending the owner's choice. The old plan (lead fix-up with its own recheck, about 3.5 points) is withdrawn.
+- fixup1:A01 (agent a47e2abcd6a3a4300) is in its validation runs (pnpm check done, e2e and UI suite at 20:33). No commit yet; branch a01 still dc3f8c38; backup a01 = dc3f8c38.
+- Usage forecast: 70% + 1.4 x 7.87 h = about 81%.
+- Dashboard v366 (20:36): usage 81% in all five places; the owner's rounding rule added as the first decision (default: nothing changes), in For you now, Waiting on you, Running now (L1 rewritten: larger fix withdrawn, one-function fix or nothing), Since yesterday; fix-up bullet says the fixer reports all five fixed and the tests are running; footer no longer says the review is running.
+- Next check-in 225 at 21:27 UTC (trig_017XSGNdVSq8ygbAHxr1xLr7).
+
+## 09 Dec 21:27 UTC: owner approves the usability-first plan
+- OWNER asked (about 20:40-21:25): go through everything left, make a long plain table ranked by importance; a centime off makes no difference; focus on: everything on screen more or less correct within reason, and the thing works and can be used.
+- Ranking workflow wf_7bc23413-d2f (task wsw0sp2us) started 21:25 (a first launch wf_a2404210-7f8 was stopped at once: never_cut_ids was empty, so the verify stage would have missed must-fix items ranked down). 6 rankers over the 182 items in themed chunks (/tmp/frbench/triage/chunk-N.json), a skeptic per chunk (tier-1 claims; must-fix ranked 3-4), one agent for work outside step 5, one calibrator. Tiers: 1 stops you using it or hurts you; 2 misleads you; 3 rough edge; 4 does not matter.
+- Proposed plan (told the owner): (1) finish A01 (its check is running); (2) fix only tier 1; (3) bring the real project (step 7, cap USD 25) forward to right after; (4) fix what it finds plus tier 2; (5) hand over; tiers 3-4 to a later list or dropped.
+- OWNER: "Agreed, a good plan." This SUPERSEDES: the never-cut rule as applied in plan v9 (money items worth a few centimes or less are tier 4), the "stop at the must-fix line" question, and the 10-step order (the real project moves before the final check). The decision row on the rounding rule is answered: apply it.
+- fixup1:A01 finished about 21:08: 2 signed commits (5e15802f typed-CHF refusal on the phone, monthly job budget, allowance and setup; c9506019 half-centime cases and review parts). Report saved /tmp/frbench/runW8-step5-A01-fixup1.json. Backup a01 = c9506019 (fast-forward). recheck1:A01 running since about 21:08.
+- Dashboard v367 (21:29): the new plan in the lede (old plan kept below it, marked old), For you now, step 5 card (being re-planned), zones marked old plan, Running now (ranked-table bullet; L1 into the table), Waiting on you, decisions (rounding answered; must-fix-line question replaced), Since yesterday, usage 82% in all five places.
+
+## 09 Dec 22:15 UTC: ranked table delivered
+- Ranking workflow wf_7bc23413-d2f done (first resume failed at the verify stage: chunks lacked ids; script fixed with a fallback and resumed; rankers came from cache). Result /tmp/frbench/triage/result.json; final rows with the calibrator's 11 adjustments /tmp/frbench/triage/final-rows.json; generator scratchpad/gen-ranked.py.
+- Step-5 items: tier 1: 0; tier 2: 6 (pushtoken test, importtoken, httptokentest, paidlimit, critic-skillread, wincopy; 17.3 h); tier 3: 42 (58.1 h); tier 4: 134 (127.3 h). All 8 A01 items are tier 4. Skeptics checked 69 contested rows and agreed with all; calibrator moved 9 down, 1 up (X-13 sandbox token to 2), and named gaps: M-1 agents skip named skills (real model, 6 Dec), M-2 plan checks needing a sibling's unmerged file; the dashboard's claim that the "Answer" buttons were fixed in step 2 was only partly true (corrected in v368); the real project should use the installed app.
+- Page published: What is left, ranked https://claude.ai/artifact/AjZrzCng2rbsSpy9Vm7w9R (v2; v1 had a stamp of 22:30 written ahead of the clock, corrected to 22:15).
+- New plan with hours: this week ~3 h (A01 finishes, sandbox token check, real project plan written); from Sun 13 Dec: A01 joins the work branch ~4 h; real project (installed Linux app, real model, forerunner-sandbox, USD 25 cap) ~13 h; fix what it finds + 8 group-2 fixes ~40 h (24 known); final check ~33 h (USD 73); hand-over ~8 h. ~98 h from Sunday (70-131): hand-over about Tue 22 Dec (19-28 Dec), was 5 Jan.
+- Dashboard v368: lede with the link and dates; old ten steps labelled replaced; For you now; Running now; the Answer-button correction in two table rows; Since yesterday.
+- A01: fixup2 running (B2 done, B1 in progress): sub-centime wording and summary-claim parsing.
+
+## 09 Dec 22:20 UTC: check-in 226
+- recheck1:A01 finished (verdict fix-needed, 2 blocking: the critic's chfText reads a positive sub-centime spend as "CHF 0.00"; parseSummaryClaims takes a figure in a task title as the summary's own claim). Saved /tmp/frbench/runW8-step5-A01-recheck1.json. fixup2 committed a1b8214e at 22:08 (validation and backup pending); recheck2 follows (last round, maxRounds 2). Both items are tier 4 under the owner's rule.
+- Usage: 70% + 1.4 x 9.6 h = 83.5% plus the ranking workflow (~2 M subagent tokens): about 85%. A01 ends about 00:30 -> about 88%; wrap-up -> about 89%. The real project's plan-writing likely moves to Sunday (no room under 92%); the sandbox token check is tiny and can fit.
+- No owner reply since 21:27.
+- Dashboard v369: whole page re-read; figures (A01 finishing; 0 of 182 stop you; about 98 h to about 22 Dec), usage 85% in five places, A01 paragraph, pause card (00:30 + wrap-up, ~89%), Running now (fix-up 1, check 1, fix-up 2, last check), Waiting on you (dates 18 and 22 Dec), Known problems (two-person walk is a rough edge; the final check), decisions dates, the allowance paragraph. Old steps still carry old numbering; the full redraw is for the wrap-up.
+
+## 09 Dec 22:48 UTC: owner: dashboard is "ugly trash", rewrite it; "can we just stop?" the useless items
+- STOPPED A01's workflow (wf_5a3689dc-f77, task ww35hlk21) at 22:47 during fixup2: it was committing sub-centime wording (all tier 4). No test processes left running. Branch head b6cbf424 (fixup2 commits a1b8214e, 68509e38, 0f3b759b, 605eb475, b6cbf424 are NOT validated or independently checked; c9506019 and before passed every suite after fixup1). Backup a01 pushed c9506019..b6cbf424 (fast-forward, push.lock).
+- The 134 tier-4 items are set aside (not scheduled); the 42 tier-3 only when their screen is touched anyway. Only 8 fixes are scheduled before the hand-over.
+- A01 on Sunday: joins the work branch only with every test suite passing on the merged tree (that covers the unvalidated fixup2 commits); no further independent round for it (tier 4).
+- Next: rewrite the dashboard from scratch for the new plan; wrap-up (status commit, push, backup 203, Sunday trigger); with the room the stop frees, write the real project's plan before the pause if it fits under 92%.
+- 22:51: dashboard rewritten from scratch (v371): one page, the plan as a route (done, stopped, now, pause, steps 1-5, your turn), what I need from you, what we are not doing, money, how the app stands (16 features), done so far. Old page kept as /tmp/frbench/old-build-map-v370.html. Ranked page v3: A01 stopped; step "this week" reworded.
+- Next (scheduled wake): wrap-up: NEXT-SESSION.md status section (new plan, ranked list, A01 state), signed commit with pnpm check, push with retries, backup 203, Sunday trigger rewrite; then the sandbox token check; then, if under 92%, the real project's plan.
+- 22:57: wrap-up. NEXT-SESSION.md has a new section "Status at 2026-12-09 22:56 UTC" (the owner's usability-first plan; the ranked list 0/6/42/134; the eight fixes; A01 stopped and its join rule; the order from Sunday; defaults). pnpm check running under heavy.lock before the signed commit. Sunday trigger trig_01GnAhYWATv5jJdcTKsdAUdy rewritten (05:10 UTC 13 Dec): read the new section; A01 joins only if every suite passes (else c9506019, else drop); then the real project (token check, write the project and every line, dashboard, then run); then fixes, final check, hand-over. Sandbox token check: HTTP 200 on joelwellbournewood/forerunner-sandbox with push and admin (token never printed). The real project's design is left for Sunday: plan-step-P.md says it is a design workflow (three designs judged), too big for the room left under 92% tonight.
+- 22:59: owner asked (a) whether the work already done on low-impact items can be used: yes, A01 (the only started bundle, 8 group-4 items) joins Sunday if every suite passes (else c9506019, else drop); nothing else was started; (b) whether rough edges must be done before the hand-over: no; group 3 is fixed only when its screen is changed anyway, and any the real project meets count as "what it finds"; (c) what a rough edge is: works and does not mislead, but clumsy or unclear. Offered, not added: the seven rough edges a person meets on the main screens (W8j-lce-plan-answer, W8j-lce-folder-id, W8j-lce-stopkept-words, W8j-stf-startgate, W8j-sg-skillreadwait, W8j-mgsk-mergehang, W8j-lce-captask-answer; about 11 h, about a day later). Waiting for the owner's answer; default: plan as agreed.
+- 23:00: owner: "you can keep working now. We're at like 78%" (my estimate had been 86%; the owner noted the dashboard was wrong). Also approved the seven rough edges ("that's a good new plan. Let's do that", about 22:58). Dashboard v372: 78% as the owner's reading with time, no pause tonight, pause at 92% likely during step 2, dates: hand-over about Tue 22 Dec (19 to 29), 109 h from now (78 to 146). Ranked page v4: the seven rows marked "Fix before the hand-over (you added it, 9 Dec)". NEXT-SESSION.md section updated (78%, work continues, seven rough edges, 109 h). Sunday trigger updated (seven rough edges, hand-over about 23 Dec wording; fallback only if 92% is reached first).
+- 23:02: real project design workflow wf_448f0c0f-398 launched (task wv27u03wn): three designs (coverage, person, risk), judge, adversarial check; read-only. A01 merge suites script ready: /tmp/frbench/a01-merge/suites.sh (runs after the status commit is pushed).

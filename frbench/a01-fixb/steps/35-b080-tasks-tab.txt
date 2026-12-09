@@ -1,0 +1,63 @@
+Forerunner
+Budget walk (b080 17:03:18)
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Budget walk (b080 17:03:18)
+Waiting for you: 2 paused tasks
+Answer
+Create a repository
+Start session
+
+Notes and a guide, each within its budget
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the guide
+Light review · Medium priority
+	Paused before its budget ran out	coder	CHF 0.04
+of CHF 0.08 budget
+	—	
+Answer
+Cancel
+
+Write the notes
+Light review · Medium priority
+	Paused at its budget	coder	less than CHF 0.01
+of CHF 0.01 budget
+	—	
+Answer
+Cancel

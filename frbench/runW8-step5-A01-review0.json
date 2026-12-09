@@ -1,0 +1,342 @@
+{
+ "verdict": "fix-needed",
+ "blocking": [
+  {
+   "issue": "The phone's Remote amount field and the Remote sentence accept CHF 0.015 with no refusal. The change card reads 'CHF 0.01' while amountChf 0.015 is sent to the PC. The PC then refuses it after the person confirmed a card that showed a two-decimal figure.",
+   "where": "apps/ui/src/mobile/screens/RemoteScreen.tsx:162 (const chf = Number(amount.replace(\",\", \".\")) and then { scope: \"session\", amountChf: chf }); apps/ui/src/mobile/intent.ts:81 (amount(raw) = Number(raw.replace(\",\", \".\")) and then { amountChf: n }); apps/ui/src/mobile/change-card.ts chfToMicro, which has no guard",
+   "evidence": "A scratch component test (never committed) rendered the real RemoteScreen. It showed the card text 'From the current budget to CHF 0.01.' and the POST /remote/commands body plan [{name:\"budget.set\",params:{scope:\"session\",amountChf:0.015}}]. A second case read 'set the project budget to 0.015': the card said 'From CHF 50.00 to CHF 0.01', and the body carried amountChf 0.015. No phone test types 0.015. docs/user-guide.md:2354-2355 says 'with more (0.015), the field, chat and the app say \"A CHF amount has at most two decimals, like 0.01 or 0.02.\" and keep nothing', which is false for the phone.",
+   "expected": "The phone's amount field and the sentence path refuse 0.015 in place with CHF_TWO_DECIMALS, as chfInputProblem does on the desktop, and send nothing. Add a mobile-remote test that types 0.015 and expects the sentence and no POST.",
+   "never_cut": true
+  },
+  {
+   "issue": "Settings' monthly job caps (Monthly critic calibration and Monthly handover test, 'Budget for the run (CHF)') refuse 0.015 silently. Apply is disabled, and no sentence says why.",
+   "where": "apps/ui/src/pages/SettingsPage.tsx:572 (the inputType 'fields' branch renders FieldsInput, and the problem text shows only for inputType === 'money'); apps/ui/src/pages/SettingsFields.tsx:353 (runUsdOf returns null) and MONTH_FIELDS budget_chf (type=number, step 0.01)",
+   "evidence": "Bench a01-review, walk3b, typing 0.015 into setting-field-budget_chf. Calibration: problem null, applyDisabled true, input validity false ('The two nearest valid values are 0.01 and 0.02', browser-only, never shown because submit is disabled), and Enter changes nothing. Handover gave the same result. By contrast, 'Monthly spending cap' and 'Chat asks first' on the same page show 'A CHF amount has at most two decimals, like 0.01 or 0.02.' ADR 0008 amendment point 3 (docs/decisions/0008-money.md:397-402) names 'the monthly jobs' caps' among the fields that 'refuse more in one sentence'.",
+   "expected": "The monthly job cap field shows CHF_TWO_DECIMALS under the field when it has more than two decimals, like the money fields do. A UI test types 0.015 into setting-field-budget_chf and expects the sentence.",
+   "never_cut": true
+  },
+  {
+   "issue": "Five budgetround guards in the typed-decimal paths have no test that catches their removal: the task drawer, New task, the Settings money reason, the monthly job runUsdOf guard, and the chat commands' session.start budgetChf and task budgetChfMicro refines.",
+   "where": "apps/ui/src/pages/project/TaskDrawer.tsx:768; apps/ui/src/pages/project/NewTaskDialog.tsx:211; apps/ui/src/pages/SettingsPage.tsx:230 (if (decimals) return decimals;); apps/ui/src/pages/SettingsFields.tsx:353; packages/commands/src/commands/session.ts:50; packages/commands/src/commands/task.ts:140",
+   "evidence": "Each guard was weakened locally, one at a time and also all together (scratchpad combined.list), and the full root suite plus the UI suite were run. None of these weakenings made any test fail. Weakened without a catch: U04 drawer, U05 New task, U06 Settings reason, U07 runUsdOf (without it, 0.015 is sent as budget_chf 0.02), B09 session.start refine, B10 task refine. No UI test types 0.015 into edit-budget, task-budget or setting-value. The only UI coverage is chfInputProblem in money.test.ts and the daemon bodies in real-daemon-budgets. validation.md rule 9 requires refusals tested as the person meets them.",
+   "expected": "Boundary tests: type 0.015 in the drawer, New task, a Settings money field and a monthly job cap, and expect the sentence with nothing sent. Send session.start {budgetChf: 0.015} and a task command with budgetChfMicro 15000 through the real daemon, and expect the refusal.",
+   "never_cut": true
+  },
+  {
+   "issue": "Several A01 floor and booked-CHF guards (SK-hv-17 and leftcent) can be reverted to half-up or to the service rate without any test failing.",
+   "where": "packages/capabilities/src/email/money.ts:37 (formatChfMicro floor); packages/commands/src/commands/summary.ts:57 and 120 (spoken summary: booked CHF and unitsDown); services/cloud-runner/src/runner.ts:817 and 833 (budgetChfMicro and costChfMicro pass-through); packages/runtime/src/daemon/run-words.ts:210 (calibrationExplain floor); apps/ui/src/pages/SettingsFields.tsx:340 and apps/ui/src/pages/SettingsPage.tsx:303 (Settings initial values floored); apps/ui/src/mobile/change-card.ts:84 (phone chfShort); apps/ui/src/components/ChangeCardDialog.tsx:57 (Cost impact)",
+   "evidence": "Local weakenings E15, E30, E30b, E31, E31b, E33, U08, U09, U14 and U16 (scratchpad combined.list), with the full root and UI suites run: no test failed for any of them. email-commands.test compares formatChfMicro with itself, so it cannot catch the floor.",
+   "expected": "Each guard gets a case at a half-centime (for example 4,986,712 micro-CHF reads CHF 4.98, or a session booked at 1.25 and read at 0.70) that fails when it is reverted.",
+   "never_cut": true
+  },
+  {
+   "issue": "Guards for review totals and for splitting a total into shares (reviewround and sharetasks) can be removed without any test failing: the critic's session-review estimate total, the critic's work/review split, and the measured line's split in views.",
+   "where": "packages/critic/src/session-review.ts:999 (rowsTotal) and :1015 (centShares); packages/runtime/src/daemon/views.ts:1271 (centShares)",
+   "evidence": "Local weakenings E26 (rowsTotal \u2192 false), E26b (centShares \u2192 raw pair) and E23 (views centShares \u2192 raw), with the full root and UI suites: no test failed. The real-daemon sharetasks weakening (B04) did not catch the views split either.",
+   "expected": "Cases where the parts sum to an off-centime total: the critic's estimate and its split, and the views measured line. The shown parts must add up to the shown total, and each case must fail when the guard is removed.",
+   "never_cut": true
+  }
+ ],
+ "non_blocking": [
+  "The fake daemon is out of step for typed decimals. Its budget.set, session.start, task commands and calibration/handover settings do not refuse three decimals. It also answers 400 'validation' where the real daemon answers 409 'conflict' with details.reason chf_decimals (only the body refusal and chat_ask_above are mirrored, at apps/ui/test/fake-daemon.ts:2331 and :10019).",
+  "settings.ts:1046 withRunChfSet rounds half-up when converting; this is a conversion, not a figure shown.",
+  "'1,005' is refused as three decimals. Defensible, but a person typing a thousands separator gets the decimals sentence.",
+  "Wording varies between 'under CHF 0.01' and 'less than CHF 0.01'.",
+  "The state-api task `actual` is computed at the service rate but is not shown on the phone.",
+  "E14 (email cap through formatUsdMicroAsChf) is behaviour-equivalent. E16 projects-mirror formatMicro is a dead export with no callers. E20 (WORDS_OF_THEIR_OWN) is redundant.",
+  "Bench: the paused Fix run reads 'it spent CHF 0.23' on the session log and panel (its share of the session's CHF 0.26), but 'It spent CHF 0.22' on its Inbox card and Tasks row. The store holds 229,750 micro-CHF, so 0.22 is the floor. This follows the ADR's share design (the 'line's own figure' amendment acknowledges a centime above), but a person sees two figures for one run. Before A01 both read 0.23.",
+  "Bench: the Fix card's estimate is 'CHF 0.03' while the log says 'about CHF 0.05'. This is probably not related to A01.",
+  "The session panel shows the About task at CHF 0.02 (a share) while the store holds 0.016895 (floor 0.01). This is by the share design.",
+  "UI formatChf(5_000) reads 'CHF 0.00' where the daemon's words read 'less than CHF 0.01' (formatChf is used under moneyWords).",
+  "The phone and approvals-web were not walked on the bench: the bench runs no state service, and approvals-web renders no CHF figure (Money is only parsed in apps/approvals-web/src/api/types.ts). The phone was checked through a component scratch test and the state-api route tests.",
+  "Pre-existing test expectations were only moved from half-up to floor, each with an A01 comment. No test was deleted or skipped (4 removed it() lines are renames with updated expectations). session-join moved its off-centime case to a store patch."
+ ],
+ "sites_traced": [
+  {
+   "rule": "W8j-mgsk-leftcent: every left/Continue/month-left/helper-cap figure cut to whole centimes",
+   "sites": 11,
+   "missed": []
+  },
+  {
+   "rule": "W8j-lce-budgetround: a typed CHF has at most two decimals, refused in one sentence; stored off-cent limits read down",
+   "sites": 17,
+   "missed": [
+    "apps/ui/src/mobile/screens/RemoteScreen.tsx:162 (phone amount field takes 0.015)",
+    "apps/ui/src/mobile/intent.ts:81 (phone Remote sentence takes 0.015)",
+    "apps/ui/src/pages/SettingsPage.tsx:572 with SettingsFields.tsx:353 (monthly job caps refuse silently, no sentence)"
+   ]
+  },
+  {
+   "rule": "SK-hv-2: a credential-wait continuation keeps the cut CHF round trip",
+   "sites": 4,
+   "missed": []
+  },
+  {
+   "rule": "SK-hv-17: what was spent is the CHF booked, floored",
+   "sites": 13,
+   "missed": []
+  },
+  {
+   "rule": "W8j-lce-reviewround: review and estimate totals floored, as the parts add",
+   "sites": 5,
+   "missed": []
+  },
+  {
+   "rule": "W8j-lce-sharetasks: parts of one total are shares of it",
+   "sites": 3,
+   "missed": []
+  },
+  {
+   "rule": "W8j-lce-quotematch: the run quote is anchored to the figure the log says",
+   "sites": 3,
+   "missed": []
+  },
+  {
+   "rule": "W8j-lce-stopquote: the stop line never collapses the pair, within the most",
+   "sites": 4,
+   "missed": []
+  }
+ ],
+ "red_first_checked": [
+  {
+   "test": "packages/runtime/test/left-money.test.ts, start-gate.test.ts and continuation.test.ts (A01 leftMoney floor)",
+   "fails_without_fix": true,
+   "how": "E01: leftMoney's floorToCents reverted to half-up locally. 8 failures across the three files. Restored: green."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-budgets.test.ts: A01 leftcent, 'a session interrupted with 4,986,712 micro-CHF left ... Continue at 0.70 starts with CHF 4.98'",
+   "fails_without_fix": true,
+   "how": "B01, the real-daemon leftcent weakening: the case failed. Restored: passed."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-budgets.test.ts: 'CHF 0.015 is refused on a task, a project, a start, budget.set and a monthly job's cap; nothing is kept'",
+   "fails_without_fix": true,
+   "how": "B02 (BudgetChfMicro refine), B03 (server.ts chf_decimals reason), B08 (budget.ts refine) and B11 (settings budget_chf refine), each removed alone: the case failed every time. Restored: passed."
+  },
+  {
+   "test": "packages/runtime/test/quote-anchor.test.ts and apps/ui/test/real-daemon-quote-anchor.test.ts (quotematch)",
+   "fails_without_fix": true,
+   "how": "E19: costQuoteOf anchor removed. Both files failed (B05 on the real daemon). Restored: green."
+  },
+  {
+   "test": "packages/runtime/test/quote-anchor.test.ts costQuoteMost, and apps/ui/test/session-log-figures.test.ts keepWithinMost and sayPart (stopquote)",
+   "fails_without_fix": true,
+   "how": "E21, U11 and U12, weakened one at a time: each failed its file. Restored: green."
+  },
+  {
+   "test": "packages/runtime/test/continuation.test.ts and apps/ui/test/real-daemon-continuation-money.test.ts (SK-hv-2)",
+   "fails_without_fix": true,
+   "how": "E11 and B06: the runner's sessionLeftOf reverted to service-rate spent. Both failed. Restored: green."
+  },
+  {
+   "test": "packages/runtime/test/task-check.test.ts, services/state-api/test/routes.test.ts, packages/capabilities/test/email-commands.test.ts A01 (SK-hv-17)",
+   "fails_without_fix": true,
+   "how": "E12 (checkCostChf), E17 (state-api lineRate), E18 (state-api session spent) and E14b (email costChf), each reverted: each failed its file. Restored: green."
+  },
+  {
+   "test": "packages/runtime/test/promise-total-a01.test.ts and session-review-inbox.test.ts (reviewround)",
+   "fails_without_fix": true,
+   "how": "E24 (views rowsTotal), E25 (event-lines rowsTotal) and E35 (review answers floor), each reverted: each failed. Restored: green."
+  },
+  {
+   "test": "apps/ui/test/session-log-figures.test.ts (sharetasks)",
+   "fails_without_fix": true,
+   "how": "U10: the SessionPage running total's Math.floor reverted. The test failed. Restored: green."
+  },
+  {
+   "test": "apps/ui/test/money-floor-a01.test.tsx (Start budgetProblem)",
+   "fails_without_fix": true,
+   "how": "U03: the Start dialog's decimals reason removed. The test failed. Restored: green."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0: 668 files, 7421 passed, 7 skipped; lint, typecheck, docs check and secret scan green"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 164 files, 2368 passed"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 8 skipped (Docker or credential gated); 30 passed, 97 skipped. phase1-gate.integration ran and passed"
+  },
+  {
+   "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && (cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts)",
+   "result": "exit 0: 48 passed"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files; 28 passed, 1 skipped"
+  },
+  {
+   "command": "combined weakening run (25 guards weakened at once, root vitest and UI vitest, under the lock)",
+   "result": "root 3 failed and UI 11 failed, all from the start-gate, chfAt and intake weakenings kept in as controls. The other 21 weakenings went uncaught (see blocking)"
+  },
+  {
+   "command": "git diff 969124ea..dc3f8c38 on the test files: grep for skip, only, todo, POSIX paths and sleeps",
+   "result": "no skips or .only, no POSIX-only paths. 4 removed it() lines are renames with floor expectations"
+  },
+  {
+   "command": "git status / git rev-parse HEAD fix/sk-carried-rest-a01",
+   "result": "clean except the untracked apps/ui/playwright.local.config.ts. The branch is unchanged at dc3f8c38"
+  }
+ ],
+ "walks": [
+  {
+   "walk": "Bench a01-review at 0.80: session 1 (Bakery site), with three tasks and the Fix run paused at its budget",
+   "result": "Session header 'CHF 0.26 of CHF 10.00' = store 263,529 \u2713. Tasks tab 0.01 / 0.22 / 0.01 = store floors \u2713. Panel shares 0.01 / 0.23 / 0.02 add up to 0.26. The Fix log reads 'it spent CHF 0.23' (share) while the Inbox card and Tasks row read 0.22 (store 229,750): by design, noted non-blocking"
+  },
+  {
+   "walk": "Session 2 interrupted by a crash, restarted at 1.25",
+   "result": "Inbox: 'Continue ... CHF 9.88 left of its budget' with store left 9,885,051 \u2192 floor 9.88 \u2713 (half-up would read 9.89). Session page 'CHF 0.11 of CHF 10.00' \u2713. Start dialog 'Left this month: CHF 149.62' = 150 \u2212 0.378478 floored \u2713"
+  },
+  {
+   "walk": "Restart at 0.70, then Continue pressed in the Inbox",
+   "result": "Inbox still CHF 9.88 \u2713. Session 1 at 0.70: CHF 0.26 of 10.00, the same figures \u2713. The Start dialog filled '9.88' and 'Left this month: CHF 149.62' \u2713. The new session is stored with budget_cap_chf_micro 9,880,000 exactly \u2713 (USD 14,114,286 by half-up conversion). Its page reads 'CHF 0.34 of CHF 9.88' = store 347,644 (half-up would be 0.35) \u2713"
+  },
+  {
+   "walk": "Typed CHF 0.015 on the desktop (bench)",
+   "result": "Task drawer, New task, Start dialog (Start disabled), Settings 'Monthly spending cap' and 'Chat asks first' each say 'A CHF amount has at most two decimals, like 0.01 or 0.02.' \u2713. 'Monthly critic calibration' and 'Monthly handover test' run caps: Apply disabled with no sentence \u2717 (blocking)"
+  },
+  {
+   "walk": "Phone (component scratch test of the real RemoteScreen; the bench has no state service)",
+   "result": "For 0.015, the card says 'CHF 0.01' and the body sends amountChf 0.015 \u2717 (blocking)"
+  },
+  {
+   "walk": "approvals-web",
+   "result": "Renders no CHF figure (Money is only parsed in api/types.ts), so there is nothing to disagree with the store"
+  },
+  {
+   "walk": "Bench stopped",
+   "result": "node scripts/bench/stop.mjs --name a01-review --clean: no process left. /tmp/frbench/a01-review removed. a01-fixb untouched"
+  }
+ ],
+ "weakened_guard_caught": [
+  {
+   "guard": "E01 leftMoney floor",
+   "caught_by": "left-money.test, start-gate.test, continuation.test; real-daemon-budgets leftcent (B01)"
+  },
+  {
+   "guard": "E02 billing formatAmount floor",
+   "caught_by": "packages/billing/test/money.test.ts"
+  },
+  {
+   "guard": "E08 chat_ask_above refine",
+   "caught_by": "packages/commands/test/commands.test.ts A01"
+  },
+  {
+   "guard": "E11 runner sessionLeftOf",
+   "caught_by": "continuation.test; real-daemon-continuation-money (B06)"
+  },
+  {
+   "guard": "E12 checkCostChf",
+   "caught_by": "task-check.test"
+  },
+  {
+   "guard": "E14b email costChf",
+   "caught_by": "email-commands.test A01"
+  },
+  {
+   "guard": "E17 state-api lineRate",
+   "caught_by": "services/state-api/test/routes.test.ts"
+  },
+  {
+   "guard": "E18 state-api session spent",
+   "caught_by": "services/state-api/test/routes.test.ts"
+  },
+  {
+   "guard": "E19 quote anchor",
+   "caught_by": "quote-anchor.test; real-daemon-quote-anchor (B05)"
+  },
+  {
+   "guard": "E21 costQuoteMost",
+   "caught_by": "quote-anchor.test"
+  },
+  {
+   "guard": "E24 views rowsTotal",
+   "caught_by": "promise-total-a01.test"
+  },
+  {
+   "guard": "E25 event-lines rowsTotal",
+   "caught_by": "promise-total-a01.test"
+  },
+  {
+   "guard": "E27 capWords helper cap",
+   "caught_by": "helpers-visible.test"
+  },
+  {
+   "guard": "E28 yesUsdMicro",
+   "caught_by": "chat-depth.test"
+  },
+  {
+   "guard": "E29 start-gate month booked",
+   "caught_by": "real-daemon-budgets monthLeft and w8i-chf-anchor cases"
+  },
+  {
+   "guard": "E29b start-gate Continue booked",
+   "caught_by": "real-daemon-budgets leftcent interrupted case"
+  },
+  {
+   "guard": "E32 request-words chfAt",
+   "caught_by": "budget-pause.test; inbox.test; real-daemon-budgets"
+  },
+  {
+   "guard": "E34 crashContinue booked",
+   "caught_by": "services/state-api/test/routes.test.ts"
+  },
+  {
+   "guard": "E35 review-answers floor",
+   "caught_by": "session-review-inbox.test"
+  },
+  {
+   "guard": "E36 task-fix checkCost",
+   "caught_by": "chat-fix-tasks.test"
+  },
+  {
+   "guard": "B02 BudgetChfMicro refine",
+   "caught_by": "real-daemon-budgets budgetround"
+  },
+  {
+   "guard": "B03 server.ts chf_decimals reason",
+   "caught_by": "real-daemon-budgets budgetround"
+  },
+  {
+   "guard": "B08 budget.ts amountChf refine",
+   "caught_by": "real-daemon-budgets budgetround"
+  },
+  {
+   "guard": "B11 settings budget_chf refine",
+   "caught_by": "real-daemon-budgets budgetround"
+  },
+  {
+   "guard": "U01 UI formatAmount floor",
+   "caught_by": "apps/ui/test/money.test.ts"
+  },
+  {
+   "guard": "U02 chfToMicro guard",
+   "caught_by": "apps/ui/test/money.test.ts"
+  },
+  {
+   "guard": "U03 Start budgetProblem",
+   "caught_by": "money-floor-a01.test"
+  },
+  {
+   "guard": "U10 SessionPage running-total floor",
+   "caught_by": "session-log-figures.test"
+  },
+  {
+   "guard": "U11 keepWithinMost",
+   "caught_by": "session-log-figures.test"
+  },
+  {
+   "guard": "U12 sayPart",
+   "caught_by": "session-log-figures.test"
+  },
+  {
+   "guard": "U15 intake-card rowsTotal",
+   "caught_by": "real-daemon-start-check; w15-words.test"
+  }
+ ]
+}

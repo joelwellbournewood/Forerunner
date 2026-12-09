@@ -1,0 +1,90 @@
+Forerunner
+Budget walk (b080 17:03:18)
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Budget walk (b080 17:03:18)
+Waiting for you: 2 paused tasks
+Answer
+Create a repository
+Start session
+
+Notes and a guide, each within its budget
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the guide
+Light review · Medium priority
+	Paused before its budget ran out	coder	CHF 0.04
+of CHF 0.08 budget
+	—	
+Answer
+Cancel
+
+Write the notes
+Light review · Medium priority
+	Paused at its budget	coder	less than CHF 0.01
+of CHF 0.01 budget
+	—	
+Answer
+Cancel
+Write the notes
+×
+Paused at its budget
+Light review · Medium priority · coder · spent less than CHF 0.01 of CHF 0.01 budget
+
+Continue or cancel in the Inbox.
+
+What done looks like
+
+notes.md lists the meetings
+
+notes.md exists
+What you can do
+Answer
+Opens its card in the Inbox.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Cancel
+Drops it. Its work so far is set aside unless a later task built on it; Undo brings it back.
+In your Inbox
+"Write the notes" paused at its budget of CHF 0.01. Open
+Runs
+coder · 9 Dec 2026, 17:03 · Stopped at a budget · less than CHF 0.01 · Open the session
+The run stopped at its budget of CHF 0.01: it spent less than CHF 0.01, and its next step would have gone over.
+Writing part 1 of notes.md.
+
+Changed: notes.md

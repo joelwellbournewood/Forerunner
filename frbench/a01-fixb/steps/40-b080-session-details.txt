@@ -1,0 +1,113 @@
+Forerunner
+Budget walk (b080 17:03:18)
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Budget walk (b080 17:03:18) · session at 17:03
+Ended: 2 paused
+Agent
+Open the project
+All sessions
+Steps
+30
+Spent of this session's budget
+CHF 0.04 of CHF 5.00 (1%)
+Tasks in this session
+"Write the guide"
+Paused before its budget of CHF 0.08 ran out
+CHF 0.04
+"Write the notes"
+Paused at its budget of CHF 0.01
+less than CHF 0.01
+
+"Write the guide" and "Write the notes" paused at a budget: continue or cancel them in the Inbox. CHF 0.04.
+
+Read aloud
+Show:
+Updates (38)
+Details
+Show the raw events
+Follow
+17:03
+You started the session with a budget of CHF 5.00.
+17:03
+Reading the project's skills.
+17:03
+Read the project's skills: none is on.
+17:03
+Memory: 0 lessons, 0 of 1500 tokens.
+17:03
+State brief ready: 0 unread, 2 ready tasks.
+17:03
+No other agent works on this project right now.
+17:03
+Plan: 2 ready tasks in priority order.
+17:03
+It promised 2 tasks, about CHF 0.02.
+17:03
+The coder started "Write the guide" (about CHF 0.01).
+17:03
+This run may spend CHF 0.05 (CHF 0.02 of the task's budget is kept for its review): before a step that could take it past CHF 0.04 it is told to wrap up, keeping a reserve of CHF 0.01 to finish.
+17:03
+looked at the folder
+17:03
+wrote guide.md
+17:03
+wrote guide.md
+17:03
+wrote guide.md
+17:03
+wrote guide.md
+17:03
+wrote guide.md
+17:03
+wrote guide.md
+17:03
+wrote guide.md
+17:03
+wrote guide.md
+17:03
+wrote guide.md
+17:03
+wrote guide.md
+17:03
+wrote guide.md
+17:03
+Told the coder to wrap up: it spent CHF 0.03 of CHF 0.05, and its next step could take it past CHF 0.04.
+17:03
+Changed guide.md.
+17:03
+"Write the guide" paused before its budget of CHF 0.08 ran out: it spent CHF 0.04 and listed 2 things left to do; CHF 0.02 is kept for its review.
+CHF 0.04
+17:03
+Notified you: "Budget walk (b080 17:03:18): "Write the…" paused before…".
+17:03
+The coder started "Write the notes" (about CHF 0.01).
+17:03
+This run may spend CHF 0.01, too little to wrap up (two steps may cost CHF 0.01): it pauses at its budget and keeps its work.
+17:03
+looked at the folder
+17:03
+wrote notes.md
+17:03
+Changed notes.md.
+17:03
+"Write the notes" stopped at its budget of CHF 0.01: it spent less than CHF 0.01, and its next step would have gone over.
+less than CHF 0.01
+17:03
+Notified you: "Budget walk (b080 17:03:18): "Write the…" paused at its…".
+17:03
+Created the project status in docs/status.md.
+17:03
+Memory: recorded 1 lesson (0 merged, 0 rejected).
+17:03
+Session review measured: 0 of 2 planned tasks done; the planned tasks cost CHF 0.04 against an estimate of CHF 0.02.
+17:03
+Session review: planned tasks cost CHF 0.04, over their estimate of CHF 0.02 by 56% (grade 85, 1 finding).
+17:03
+Session over: 2 paused. CHF 0.04.

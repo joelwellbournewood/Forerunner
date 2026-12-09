@@ -1,0 +1,32 @@
+Forerunner
+Bakery site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Bakery site · the critic checks "Welcome page in welcome.html"
+just started
+Stop ▾
+Inbox
+Refresh
+Needs you
+
+Nothing needs you.
+
+Updates
+
+Your last session was interrupted when Forerunner closed. "Welcome page in welcome.html" is ready again.
+
+Agent · 1 min ago
+Continue
+Opens Start with the rest of your last session and the CHF 4.98 left of its budget.
+Start a session
+×
+
+Started: the session works until nothing more can run, the budget is used, or you stop it. Open the session
+
+Close

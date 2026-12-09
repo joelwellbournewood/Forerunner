@@ -1,0 +1,80 @@
+Forerunner
+Bakery site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Bakery site · session at 21:17
+Done
+Agent
+Open the project
+All sessions
+Steps
+10
+Spent of this session's budget
+CHF 0.01 of CHF 4.98 (0%)
+Tasks in this session
+"Welcome page in welcome.html"
+Done
+CHF 0.01
+
+Did 1 task: "Welcome page in welcome.html". Nothing left. CHF 0.01.
+
+Read aloud
+Show:
+Updates (23)
+Details
+Show the raw events
+Follow
+21:17
+You started the session with a budget of CHF 4.98.
+21:17
+Reading the project's skills.
+21:17
+Read the project's skills: none is on.
+21:17
+Memory: 0 lessons, 0 of 1500 tokens.
+21:17
+State brief ready: 0 unread, 1 ready task, warnings: monthly cap at 80% or more.
+21:17
+No other agent works on this project right now.
+21:17
+Plan: 1 ready task in priority order.
+21:17
+It promised 1 task, about CHF 0.04.
+21:17
+The coder started "Welcome page in welcome.html" (about CHF 0.04).
+21:17
+This run may spend CHF 2.10: before a step that could take it past CHF 1.68 it is told to wrap up, keeping a reserve of CHF 0.42 to finish.
+21:17
+looked at the folder
+21:17
+wrote welcome.html
+21:17
+Changed welcome.html.
+21:17
+The coder finished "Welcome page in welcome.html" (less than CHF 0.01).
+less than CHF 0.01
+21:17
+The critic started a light review (attempt 1).
+21:17
+Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.
+CHF 0.01
+21:17
+The critic accepted "Welcome page in welcome.html".
+21:17
+Created the project status in docs/status.md.
+21:17
+Memory: recorded 1 lesson (0 merged, 0 rejected).
+21:17
+Session review measured: 1 of 1 planned task done; the planned tasks cost CHF 0.01 against an estimate of CHF 0.04.
+21:17
+Session review: accepted (grade 100, 0 findings).
+21:17
+Session over: 1 done. CHF 0.01.
+21:17
+Notified you: "Bakery site: did 1 task: "Welcome page in welcome.html"".

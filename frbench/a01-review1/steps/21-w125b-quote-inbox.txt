@@ -1,0 +1,65 @@
+Forerunner
+Bakery site
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (3)
+Bakery site
+Task: Fix: it spent CHF 9.99 (w125b)
+just now
+
+"Fix: it spent CHF 9.99 (w125b)" paused at its budget of CHF 0.01
+
+It stopped before it wrote anything.
+
+Continue (CHF 0.07 more)
+Adds CHF 0.07 to its budget and starts a session that goes on from where it stopped.
+Cancel task
+Drops it.
+Bakery site
+Task: Fix: it spent CHF 9.99 (w125)
+1 min ago
+
+"Fix: it spent CHF 9.99 (w125)" paused before this month's cap ran out
+
+It stopped before it wrote anything. Ready again once you raise the monthly cap in Settings, or on 1 January; it runs at your next Start.
+
+Open Settings
+Raise it there; the task is ready again then.
+Cancel task
+Drops it.
+Bakery site
+Task: Fix: it spent CHF 9.99 (w070)
+3 min ago
+
+"Fix: it spent CHF 9.99 (w070)" paused at its budget of CHF 0.01
+
+It stopped before it could say where it stood; its work so far is kept.
+
+Continue (CHF 0.03 more)
+Adds CHF 0.03 to its budget and starts a session that goes on from where it stopped.
+Cancel task
+Drops it; its work is set aside unless a later task built on it.
+Updates
+Mark all read (2)
+
+Bakery site: Ended before this month's cap of CHF 150.00 ran out.
+
+Agent · 1 min ago
+Mark read
+
+Bakery site: did 1 task: "Welcome page in welcome.html".
+
+Agent · 4 min ago
+Mark read
+
+Your last session was interrupted when Forerunner closed. "Welcome page in welcome.html" is ready again.
+
+Agent · 5 min ago

@@ -1,0 +1,71 @@
+Forerunner
+Resume walk (r125 17:02:26)
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (1)
+Resume walk (r125 17:02:26)
+Task: Write the guide in guide.md
+just now
+
+"Write the guide in guide.md" paused before its budget ran out
+
+It spent CHF 0.06 of its budget of CHF 0.12, more than its estimate of CHF 0.03, keeping CHF 0.03 for its review. "Write the notes in notes.md" waits on it.
+
+Where it stopped
+
+guide.md has 11 parts.
+
+Left to do
+
+write the rest of guide.md
+check guide.md against the criteria
+Continue (CHF 0.13 more)
+Adds CHF 0.13 to its budget and starts a session that goes on from where it stopped.
+Cancel task
+Drops it; its work is set aside; "Write the notes in notes.md" will be stuck.
+Updates
+Mark all read (7)
+
+Resume walk (r125 17:02:26): did 1 task: "Write the intro in intro.md".
+
+Agent · just now
+Mark read
+
+A01 walk w125: did 1 task: "Fix: it spent CHF 9.99".
+
+Agent · just now
+Mark read
+
+A01 walk w070: did 1 task: "Fix: it spent CHF 9.99".
+
+Agent · 1 min ago
+Mark read
+
+A01 walk w080: did 1 task: "Fix: it spent CHF 9.99".
+
+Agent · 2 min ago
+Mark read
+
+Resume walk (r080 16:59:03): did 1 task: "Write the notes in notes.md".
+
+Agent · 3 min ago
+Mark read
+
+Resume walk (r080 16:59:03): did 1 task: "Write the guide in guide.md".
+
+Agent · 3 min ago
+Mark read
+
+Resume walk (r080 16:59:03): did 1 task: "Write the intro in intro.md".
+
+Agent · 4 min ago
+Mark read
+Answered (2)

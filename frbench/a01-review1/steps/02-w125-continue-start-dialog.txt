@@ -1,0 +1,39 @@
+Forerunner
+Bakery site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you
+
+Nothing needs you.
+
+Updates
+
+Your last session was interrupted when Forerunner closed. "Welcome page in welcome.html" is ready again.
+
+· just now
+Continue
+Opens Start with the rest of your last session and the CHF 4.98 left of its budget.
+Start a session
+×
+
+This session runs "Welcome page in welcome.html" (about CHF 0.08).
+
+Session budget (CHF)
+What is left of that session's budget is filled in: it goes on with that, never more. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 4.98.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Work you make ready while it runs joins it if its budget has room.
+
+Cancel
+Start

@@ -1,0 +1,89 @@
+Forerunner
+Club w5r125
+▾
+Home
+Inbox5
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club w5r125
+Waiting for you: 2 paused tasks
+Answer
+Create a repository
+Start session
+
+Docs
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the guide in guide.md
+Light review · Medium priority
+	Paused at its budget	coder	less than CHF 0.01
+of CHF 0.01 budget
+	—	
+Answer
+Cancel
+
+Write the notes in notes.md
+Light review · Medium priority
+	Paused at its budget	coder	
+less than CHF 0.01 budget
+	—	
+Answer
+Cancel
+Write the guide in guide.md
+×
+Paused at its budget
+Light review · Medium priority · coder · spent less than CHF 0.01 of CHF 0.01 budget
+
+Continue or cancel in the Inbox.
+
+What done looks like
+
+Write the guide in guide.md is written
+
+What you can do
+Answer
+Opens its card in the Inbox.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Cancel
+Drops it. Its work so far is set aside unless a later task built on it; Undo brings it back.
+In your Inbox
+"Write the guide in guide.md" paused at its budget of CHF 0.01. Open
+Runs
+coder · 9 Dec 2026, 21:21 · Stopped at a budget · less than CHF 0.01 · Open the session
+The run stopped at its budget of CHF 0.01: it spent less than CHF 0.01, and its next step would have gone over.
+Writing part 1 of guide.md.
+
+Changed: guide.md

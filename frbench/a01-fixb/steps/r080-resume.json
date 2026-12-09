@@ -1,0 +1,190 @@
+{
+  "label": "r080",
+  "repo": null,
+  "checks": [
+    {
+      "name": "the guide paused after its wrap-up and reads so",
+      "ok": false,
+      "detail": "{\"key\":\"answer\",\"label\":\"Paused at its budget\",\"tone\":\"warn\",\"detail\":\"Continue or cancel in the Inbox.\",\"agentName\":null,\"since\":null,\"blocker\":{\"kind\":\"card\",\"taskId\":null,\"requestId\":\"01a25bbe-94bf-72eb-98bb-ca52a2762a20\",\"title\":null,\"cardKind\":\"budget\"},\"cancelWork\":\"Its work so far is set aside unless a later task built on it; Undo brings it back.\"}"
+    },
+    {
+      "name": "the guide's work is a work-in-progress commit with its to-do list",
+      "ok": true,
+      "detail": "{\"log\":[\"6da1d2a Did \\\"Write the intro in intro.md\\\"\",\"45c485f Work in progress: Write the guide in guide.md (paused at its budget)\"],\"status\":\"\"}"
+    },
+    {
+      "name": "the guide's card offers Continue (CHF N more) and Cancel task",
+      "ok": true,
+      "detail": "[\"Continue (CHF 0.03 more)\",\"Cancel task\"]"
+    },
+    {
+      "name": "the guide's card names its budget, what is done and what is left",
+      "ok": false,
+      "detail": "\"Write the guide in guide.md\" paused at its budget of CHF 0.01 | It stopped before it could say where it stood; its work so far is kept. \"Write the notes in notes.md\" waits on it. | []"
+    },
+    {
+      "name": "Continue started a session at once",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "the guide's next brief starts from where the last run stopped (its note and to-do list)",
+      "ok": true,
+      "detail": "## Where the last run stopped\nThe last run of this task paused at a budget before its work was done. Its work so far is in the folder you work in (kept as a commit of its own): continue from it, do not start again.\nIt left no note: it stopped at its budget before it could write one. Read the files it changed to see where the work stands.\nFiles it changed: \"guide.md\"\n\n## Project\nResume walk (r080 1"
+    },
+    {
+      "name": "the guide finished and was reviewed once",
+      "ok": true,
+      "detail": "{\"status\":\"done\",\"reviews\":1,\"second\":\"01a25bbe-af54-738b-a6bd-b8171f1bad9b\"}"
+    },
+    {
+      "name": "the notes paused at their tiny budget",
+      "ok": true,
+      "detail": "{\"key\":\"answer\",\"label\":\"Paused at its budget\",\"tone\":\"warn\",\"detail\":\"Continue or cancel in the Inbox.\",\"agentName\":null,\"since\":null,\"blocker\":{\"kind\":\"card\",\"taskId\":null,\"requestId\":\"01a25bbe-b716-74fe-ad26-4199bd267da1\",\"title\":null,\"cardKind\":\"budget\"}}"
+    },
+    {
+      "name": "the notes' card offers Continue (CHF N more)",
+      "ok": true,
+      "detail": "[\"Continue (CHF 0.04 more)\",\"Cancel task\"]"
+    },
+    {
+      "name": "the notes' next brief says the run left no note and lists the files it changed",
+      "ok": false,
+      "detail": "## Where the last run stopped\nThe last run of this task paused at a budget before its work was done, before it changed any file.\nIt left no note: it stopped at its budget before it could write one. Read the files it changed to see where the work stands.\nFiles it changed: none.\n\n## Project\nResume walk (r080 16:59:03): An intro, a guide and notes, each within its budget\nWhat the project is and what "
+    },
+    {
+      "name": "every task of the chain is done",
+      "ok": true,
+      "detail": "[{\"title\":\"Write the intro in intro.md\",\"status\":\"done\",\"label\":\"Done\"},{\"title\":\"Write the guide in guide.md\",\"status\":\"done\",\"label\":\"Done\"},{\"title\":\"Write the notes in notes.md\",\"status\":\"done\",\"label\":\"Done\"}]"
+    }
+  ],
+  "cards": [
+    {
+      "task": "Write the guide in guide.md",
+      "title": "\"Write the guide in guide.md\" paused at its budget of CHF 0.01",
+      "body": "It stopped before it could say where it stood; its work so far is kept. \"Write the notes in notes.md\" waits on it.",
+      "choices": [
+        {
+          "label": "Continue (CHF 0.03 more)",
+          "explain": "Adds CHF 0.03 to its budget and starts a session that goes on from where it stopped.",
+          "tone": "primary"
+        },
+        {
+          "label": "Cancel task",
+          "explain": "Drops it; its work is set aside; \"Write the notes in notes.md\" will be stuck.",
+          "tone": "danger"
+        }
+      ],
+      "links": [],
+      "lists": []
+    },
+    {
+      "task": "Write the notes in notes.md",
+      "title": "\"Write the notes in notes.md\" paused at its budget of less than CHF 0.01",
+      "body": "It stopped before it wrote anything.",
+      "choices": [
+        {
+          "label": "Continue (CHF 0.04 more)",
+          "explain": "Adds CHF 0.04 to its budget and starts a session that goes on from where it stopped.",
+          "tone": "primary"
+        },
+        {
+          "label": "Cancel task",
+          "explain": "Drops it.",
+          "tone": "danger"
+        }
+      ],
+      "links": [],
+      "lists": []
+    }
+  ],
+  "briefs": {
+    "guide": [
+      "## Goal\nWrite the guide in guide.md: guide.md is written\n## Context\n- task:01a25bbe-8a5b-713d-8bee-0f2901dd9aa3\n## Constraints\n- Stay inside the worktree and the allowed tools.\n- Forerunner commits your changes in the project's folder after the run: do not commit yourself. A criterion that asks for a commit is Forerunner's step: do not report it as not met.\n- Git's read commands (git status, git diff, git log) work in the folder, to see what you changed.\n- Report evidence (commands and output), not claims.\n- How your work is checked: after your run Forerunner runs the project's own build, lint and tests (its package.json scripts as they were before your task, or node --test, pytest, cargo test or go test), runs a command line tool you made with the sample input its brief or README names, starts a server you made and calls its routes, opens a page you made or changed in a browser, and the critic reads your work and the project's files against each acceptance criterion. Nothing is done on your word alone. Write the exact command a person runs in backticks in the README, so it can be tried.\n- If you add behaviour to code (a function, a command, a route, logic in a script), add a test that runs it and say how to run it, unless the brief leaves the tests to another task.\n- Lessons go only in your final message, never in a file: end that message with one line per lesson worth keeping, as 'Lesson: ...'. Leave no scratch notes in the project: every file you leave there is part of the",
+      "## Goal\nWrite the guide in guide.md: guide.md is written\n## Context\n- task:01a25bbe-8a5b-713d-8bee-0f2901dd9aa3\n## Constraints\n- Stay inside the worktree and the allowed tools.\n- Forerunner commits your changes in the project's folder after the run: do not commit yourself. A criterion that asks for a commit is Forerunner's step: do not report it as not met.\n- Git's read commands (git status, git diff, git log) work in the folder, to see what you changed.\n- Report evidence (commands and output), not claims.\n- How your work is checked: after your run Forerunner runs the project's own build, lint and tests (its package.json scripts as they were before your task, or node --test, pytest, cargo test or go test), runs a command line tool you made with the sample input its brief or README names, starts a server you made and calls its routes, opens a page you made or changed in a browser, and the critic reads your work and the project's files against each acceptance criterion. Nothing is done on your word alone. Write the exact command a person runs in backticks in the README, so it can be tried.\n- If you add behaviour to code (a function, a command, a route, logic in a script), add a test that runs it and say how to run it, unless the brief leaves the tests to another task.\n- Lessons go only in your final message, never in a file: end that message with one line per lesson worth keeping, as 'Lesson: ...'. Leave no scratch notes in the project: every file you leave there is part of the"
+    ],
+    "notes": [
+      "## Goal\nWrite the notes in notes.md: notes.md is written\n## Context\n- task:01a25bbe-8a65-764c-966a-1f329032f224\n## Constraints\n- Stay inside the worktree and the allowed tools.\n- Forerunner commits your changes in the project's folder after the run: do not commit yourself. A criterion that asks for a commit is Forerunner's step: do not report it as not met.\n- Git's read commands (git status, git diff, git log) work in the folder, to see what you changed.\n- Report evidence (commands and output), not claims.\n- How your work is checked: after your run Forerunner runs the project's own build, lint and tests (its package.json scripts as they were before your task, or node --test, pytest, cargo test or go test), runs a command line tool you made with the sample input its brief or README names, starts a server you made and calls its routes, opens a page you made or changed in a browser, and the critic reads your work and the project's files against each acceptance criterion. Nothing is done on your word alone. Write the exact command a person runs in backticks in the README, so it can be tried.\n- If you add behaviour to code (a function, a command, a route, logic in a script), add a test that runs it and say how to run it, unless the brief leaves the tests to another task.\n- Lessons go only in your final message, never in a file: end that message with one line per lesson worth keeping, as 'Lesson: ...'. Leave no scratch notes in the project: every file you leave there is part of the",
+      "## Goal\nWrite the notes in notes.md: notes.md is written\n## Context\n- task:01a25bbe-8a65-764c-966a-1f329032f224\n## Constraints\n- Stay inside the worktree and the allowed tools.\n- Forerunner commits your changes in the project's folder after the run: do not commit yourself. A criterion that asks for a commit is Forerunner's step: do not report it as not met.\n- Git's read commands (git status, git diff, git log) work in the folder, to see what you changed.\n- Report evidence (commands and output), not claims.\n- How your work is checked: after your run Forerunner runs the project's own build, lint and tests (its package.json scripts as they were before your task, or node --test, pytest, cargo test or go test), runs a command line tool you made with the sample input its brief or README names, starts a server you made and calls its routes, opens a page you made or changed in a browser, and the critic reads your work and the project's files against each acceptance criterion. Nothing is done on your word alone. Write the exact command a person runs in backticks in the README, so it can be tried.\n- If you add behaviour to code (a function, a command, a route, logic in a script), add a test that runs it and say how to run it, unless the brief leaves the tests to another task.\n- Lessons go only in your final message, never in a file: end that message with one line per lesson worth keeping, as 'Lesson: ...'. Leave no scratch notes in the project: every file you leave there is part of the"
+    ]
+  },
+  "git": {
+    "guidePaused": {
+      "dir": "/tmp/frbench/a01-fixb/home/data/projects/01a25bbe-8a11-740a-bbe1-9077a472e345/workspace",
+      "branch": "main",
+      "log": [
+        "6da1d2a Did \"Write the intro in intro.md\"",
+        "45c485f Work in progress: Write the guide in guide.md (paused at its budget)",
+        "405f024 Workspace before \"Write the guide in guide.md\"",
+        "8305b33 Workspace before \"Write the intro in intro.md\""
+      ],
+      "status": "",
+      "lastBody": "Did \"Write the intro in intro.md\"\n\nCommitted by Forerunner at the end of the session started 2026-12-09 16:59 UTC."
+    },
+    "hostWhilePaused": null,
+    "guideDone": {
+      "dir": "/tmp/frbench/a01-fixb/home/data/projects/01a25bbe-8a11-740a-bbe1-9077a472e345/workspace",
+      "branch": "main",
+      "log": [
+        "dc9cb02 Did \"Write the guide in guide.md\"",
+        "b465f58 Workspace before \"Write the notes in notes.md\"",
+        "3ff5024 Workspace before \"Write the guide in guide.md\"",
+        "6da1d2a Did \"Write the intro in intro.md\"",
+        "45c485f Work in progress: Write the guide in guide.md (paused at its budget)",
+        "405f024 Workspace before \"Write the guide in guide.md\""
+      ],
+      "status": "",
+      "lastBody": "Did \"Write the guide in guide.md\"\n\nCommitted by Forerunner at the end of the session started 2026-12-09 16:59 UTC."
+    },
+    "notesPaused": {
+      "dir": "/tmp/frbench/a01-fixb/home/data/projects/01a25bbe-8a11-740a-bbe1-9077a472e345/workspace",
+      "branch": "main",
+      "log": [
+        "dc9cb02 Did \"Write the guide in guide.md\"",
+        "b465f58 Workspace before \"Write the notes in notes.md\"",
+        "3ff5024 Workspace before \"Write the guide in guide.md\"",
+        "6da1d2a Did \"Write the intro in intro.md\"",
+        "45c485f Work in progress: Write the guide in guide.md (paused at its budget)",
+        "405f024 Workspace before \"Write the guide in guide.md\""
+      ],
+      "status": "",
+      "lastBody": "Did \"Write the guide in guide.md\"\n\nCommitted by Forerunner at the end of the session started 2026-12-09 16:59 UTC."
+    }
+  },
+  "guideAfterFirst": {
+    "status": "needs_human",
+    "display": {
+      "key": "answer",
+      "label": "Paused at its budget",
+      "tone": "warn",
+      "detail": "Continue or cancel in the Inbox.",
+      "agentName": null,
+      "since": null,
+      "blocker": {
+        "kind": "card",
+        "taskId": null,
+        "requestId": "01a25bbe-94bf-72eb-98bb-ca52a2762a20",
+        "title": null,
+        "cardKind": "budget"
+      },
+      "cancelWork": "Its work so far is set aside unless a later task built on it; Undo brings it back."
+    }
+  },
+  "final": [
+    {
+      "title": "Write the intro in intro.md",
+      "status": "done",
+      "label": "Done"
+    },
+    {
+      "title": "Write the guide in guide.md",
+      "status": "done",
+      "label": "Done"
+    },
+    {
+      "title": "Write the notes in notes.md",
+      "status": "done",
+      "label": "Done"
+    }
+  ]
+}

@@ -1,0 +1,392 @@
+{
+ "bundle": "A01",
+ "part": "b",
+ "branch": "fix/sk-carried-rest-a01-b (fix/sk-carried-rest-a01 moved to the same HEAD with git branch -f; never checked out)",
+ "head_sha": "dc3f8c38a7d1d1e96b6ab0773abc508a8375a321",
+ "backup_pushed": "dc3f8c38a7d1d1e96b6ab0773abc508a8375a321 pushed to refs/heads/claude/nifty-knuth-f9udt0-backup/a01 under /tmp/frbench/push.lock. It was a fast-forward (f9176221..dc3f8c38), with no force and no retries needed.",
+ "commits": [
+  {
+   "sha": "ea88300c",
+   "subject": "a01: one floor-to-whole-cents rule for every money figure shown (W8j-mgsk-leftcent, W8j-lce-budgetround) [part a]"
+  },
+  {
+   "sha": "b5d63cb7",
+   "subject": "a01: what is left and every figure shown cut to whole centimes; a typed CHF has two decimals (W8j-mgsk-leftcent, W8j-lce-budgetround, W8j-lce-reviewround) [part a]"
+  },
+  {
+   "sha": "b403edbb",
+   "subject": "a01: the phone's spend is the CHF booked; a task's share reads one figure in the log, the panel and the header (SK-hv-17, W8j-lce-sharetasks) [part a]"
+  },
+  {
+   "sha": "26d94c2f",
+   "subject": "a01: maintainer docs and user guide for the whole-centime rule and the booked spend (W8j-mgsk-leftcent, W8j-lce-budgetround, W8j-lce-reviewround, W8j-lce-sharetasks, SK-hv-17) [part a]"
+  },
+  {
+   "sha": "04aee8a5",
+   "subject": "a01: a promise's figure is its tasks' figures as each reads, on the card, the start line and the review; UI cases at the whole-centime rule (W8j-lce-budgetround, W8j-mgsk-leftcent, W8j-lce-reviewround) [part a]"
+  },
+  {
+   "sha": "f9176221",
+   "subject": "a01: S-6 reads the promise with its rows (W8j-lce-budgetround, W8j-mgsk-leftcent) [part a]"
+  },
+  {
+   "sha": "bbf21b61",
+   "subject": "a01: a line's CHF quote is the figure its own sentence wrote, and its part never reads past what the sentence bounds (W8j-lce-quotematch, W8j-lce-stopquote)"
+  },
+  {
+   "sha": "d6505a91",
+   "subject": "a01: a chat Go ahead budgets the CHF its ask line said, at the day's rate (W8j-lce-quotematch)"
+  },
+  {
+   "sha": "5bb69d76",
+   "subject": "a01: a credential wait's continuation goes on with the CHF its page names (SK-hv-2)"
+  },
+  {
+   "sha": "fc75083f",
+   "subject": "a01: a task check's cost and an email command's cap and cost are the CHF set and booked (SK-hv-17)"
+  },
+  {
+   "sha": "526265e7",
+   "subject": "a01: the phone's log reads at the booked rate; the amount above which chat asks has two decimals (SK-hv-17, W8j-lce-budgetround)"
+  },
+  {
+   "sha": "dc3f8c38",
+   "subject": "a01: the phase 1 gate reads a paused task's budget in the whole centimes it holds (W8j-lce-budgetround)"
+  }
+ ],
+ "fixed": [
+  {
+   "item": "W8j-lce-quotematch",
+   "rule": "cost-quote-anchor",
+   "sites": [
+    "packages/runtime/src/daemon/event-audience.ts:309 costQuoteOf (the quote is read in the run's own sentence; the finished and 'tried again' forms are matched whole; a helper's figure is read only after how long it ran; CHF 1'234.50 figures are read)",
+    "packages/runtime/src/daemon/api-types.ts (EventView.costQuoteMost)",
+    "packages/runtime/src/daemon/views.ts (serves costQuoteMost)",
+    "apps/ui/src/pages/SessionPage.tsx:164 (substitutes only at costQuoteAt; the lastIndexOf fallback is removed)",
+    "packages/runtime/src/conversation/depth.ts:263 usdMicroOfCentimes, :291 atMostChfOf, :301 yesUsdMicro, :315 yesCovers",
+    "packages/runtime/src/conversation/agent.ts:1043, :1061, :1089, :1141, :2047, :2255, :2296, :2456, :2913 (the offer and the closer keep atMostChfMicro; personsPass budgets the yes in that CHF at today's rate)",
+    "packages/runtime/src/conversation/transcript.ts:270 chfOfOffer (a stored offer or closer keeps its whole-centime CHF)",
+    "packages/runtime/src/daemon/server.ts:3889 (Think it through budgets yesUsdMicro(r.closer, chf()))"
+   ],
+   "failing_test_before": "All of these fail on the base and pass at HEAD:\n- packages/runtime/test/quote-anchor.test.ts (12 cases). On the base, the title's figure was named as the quote, the model's '(CHF 0.07)' was named as the run's figure, and costQuoteMost was missing.\n- apps/ui/test/session.test.tsx \"A01: the page says a line's part only where ...\". On the base it received '\"Fix: it spent less than CHF 0.01\" paused at a budget.'\n- packages/runtime/test/chat-depth.test.ts \"A01: a Go ahead after the rate moved budgets the CHF the line said\". Offered at 0.80 with 'at most CHF 0.04', a Go ahead at 1.25 after a restart said 'at most CHF 0.07'. From 1.25 to 0.70 it said CHF 0.06 for CHF 0.04.\nNew guards:\n- apps/ui/test/real-daemon-quote-anchor.test.ts, through the real daemon at 0.70, then a restart at 1.25.\n- chat-depth-words.test.ts 'A01: a Go ahead budgets the CHF its line said', for every pair of 0.70, 0.80 and 1.25.",
+   "how": "Root cause: costQuoteOf took a paused line's last 'it spent CHF x' anywhere in its text, so a task title such as 'Fix: it spent CHF 9.99' became the quote. It also treated any task.finished text ending ' (CHF x).' as the run's figure, including a failed run's model words. The page fell back to lastIndexOf.\n\nThe quote is now anchored to the run's own sentence: the summary after 'The run ' at the line's end, or the text after the title's closing quote. The page substitutes only at costQuoteAt.\n\nFor chat, the stored offer and closer kept only the USD of the line's 'at most' at the offer's rate, and the Go ahead reworded it at today's rate. They now keep atMostChfMicro (the centimes the line said) and budget that CHF at today's rate. A row stored before this keeps its USD.",
+   "check_in_the_app": "1. Make a task titled 'Fix: it spent CHF 9.99' with a CHF 0.01 budget and start it. When it pauses at its budget, the Session page keeps the title exactly as typed. The figure after 'it spent' is in the run's own sentence and matches Costs.\n2. In chat, ask for something large enough to get 'about CHF X (at most CHF Y)'. Quit Forerunner and start it again on a day the exchange rate has moved, then press Go ahead. The step says 'at most CHF Y' as the ask line did, and Costs never shows more than CHF Y for it."
+  },
+  {
+   "item": "W8j-lce-stopquote",
+   "rule": "run-spent-quote",
+   "sites": [
+    "packages/runtime/src/daemon/event-audience.ts:332, :364 (costQuoteMost: the limit the sentence names less the room kept for its review, or a helper's cap), :428 (doc of the most a part may read)",
+    "packages/runtime/src/daemon/api-types.ts (EventView.costQuoteMost)",
+    "apps/ui/src/pages/SessionPage.tsx:175 keepWithinMost call, :205 sayPart, :227 keepWithinMost"
+   ],
+   "failing_test_before": "These fail on the base and pass at HEAD:\n- apps/ui/test/session-log-figures.test.ts \"A01: a paused run's part is said ...\". On the base, session 9 read 'this run spent CHF 0.28 and its helper CHF 0.01, CHF 0.28 in all', so the pair collapsed into one figure.\n- packages/runtime/test/quote-anchor.test.ts: the costQuoteMost cases. On the base no limit was served, so a helper line could read 'stopped at its cap of CHF 0.29 ... for CHF 0.30'.",
+   "how": "Root cause: a run's part can be up to a centime over the run's own figure. The page wrote the part in place of the quote with no bound, so 'CHF a, CHF b in all' read 'CHF b, CHF b in all', and a helper's part could read past its cap.\n\nThe daemon now serves costQuoteMost. The page keeps each part within it, and gives the centime to the nearest line whose part was cut down (keepWithinMost). Where a run's part reaches the task's 'in all' after its helpers, the page says 'it spent CHF b' (sayPart), so the pair is never collapsed.",
+   "check_in_the_app": "1. With helpers on, run a task that uses a helper and pauses at its budget. Its line reads 'this run spent CHF a and its helper CHF b, CHF c in all' with two different figures, and the parts add up to Costs' total.\n2. A helper line 'stopped at its cap of CHF x' never names more than CHF x."
+  },
+  {
+   "item": "SK-hv-2",
+   "rule": "continue-budget-chf-roundtrip",
+   "sites": [
+    "packages/runtime/src/daemon/left-money.ts:54 sessionLeftOf (the CHF set less the CHF the ledger booked, cut to whole centimes)",
+    "packages/runtime/src/session/runner.ts:5226-5234 (the kept continuation carries that CHF alone, and none is kept under a centime)",
+    "packages/runtime/src/daemon/server.ts:2761 waitBlockOf (the wait block over the meter)",
+    "packages/runtime/src/daemon/views.ts:1378 (the interrupted session's Continue: 'the CHF x left of its budget')",
+    "packages/runtime/src/daemon/left-money.ts (sessionLeftMoney removed, now unused)"
+   ],
+   "failing_test_before": "These fail on the base and pass at HEAD:\n- apps/ui/test/real-daemon-continuation-money.test.ts (new; the real daemon at 0.70, 0.80 and 1.25, with a restart at another rate). On the base: 'expected 7980000 to be 7830000' at 1.25, 7990000 for 7900000 at 0.70, and 7990000 for 7890000 at 0.80.\n- packages/runtime/test/continuation.test.ts \"A01: the continuation a credential wait keeps ...\": 7990000 for 7910000 and 7840000.\nNew guards: left-money.test.ts and start-gate.test.ts 'A01: a continuation kept as CHF alone ...' (every whole centime up to CHF 100.00 at 0.70, 0.80 and 1.25).",
+   "how": "Root cause: the runner kept the CHF set less the session row's live USD counter at the rate of the moment, but the page reads the CHF the ledger booked. The counter misses what only the ledger books, such as the critic's review of a finished task. At 1.25, a CHF 8.00 session with CHF 0.16 booked therefore went on with CHF 7.98 under a page saying CHF 7.83.\n\nThe runner also kept a continuation whenever the USD left was above zero, so it could keep CHF 0, and that starts with the project's default budget.\n\nNow one function, sessionLeftOf, feeds the wait block, Continue and the kept continuation. The continuation carries the CHF alone, and at the reset it runs on the USD that this CHF allows at that day's rate (startBudgetAt).",
+   "check_in_the_app": "1. Start a session with CHF 8.00 and let it reach the Claude credential wait (sign Claude Code out, or let the limit hit).\n2. The Session page's wait block names 'CHF x left'.\n3. After the reset, the continuing session's budget on its card is exactly CHF x, and Costs never goes over CHF 8.00 for both together.\n4. Stop a session mid-run: Continue names the same 'CHF x left of its budget'."
+  },
+  {
+   "item": "SK-hv-17 (layer-sweep sites)",
+   "rule": "spent-figure-from-booked-ledger",
+   "sites": [
+    "packages/runtime/src/session/task-check.ts:1638 checkCostChf (costLedger.sum({runId}) through bookedChfOf), :1696 checkAtBoundary",
+    "packages/runtime/src/conversation/task-fix-tool.ts:23, :156, :210 (chat's 'Checking the tasks cost CHF x' footer)",
+    "packages/capabilities/src/email/commands.ts:427 effectivePerEmailCapUsdMicro (now delegates), :435 effectivePerEmailCap (new), :904, :914 (over-cap reply names the CHF cap), :941 budget_chf_micro, :956 capChfMicro, :991 ack '(cap CHF x)', :1221/:1242 'Cost:' from costChfMicro",
+    "packages/capabilities/src/email/types.ts:525 CloudSessionRequest.capChfMicro",
+    "services/cloud-runner/src/email-watch.ts:354 costChfMicro",
+    "services/cloud-runner/src/runner.ts:817 (budgetChfMicro from capChfMicro), :833 (costChfMicro from the result's spentChfMicro)"
+   ],
+   "failing_test_before": "All booked at 0.80. These fail on the base and pass at HEAD:\n- packages/runtime/test/task-check.test.ts \"A01: the task check's line says the CHF its call booked\": '(CHF 0.02)' for '(CHF 0.03)' at 0.70, and likewise at 1.25.\n- packages/runtime/test/chat-fix-tasks.test.ts \"A01: chat's 'Checking the tasks cost' ...\": CHF 0.02 at 0.70 and CHF 0.05 at 1.25, for CHF 0.03.\n- packages/capabilities/test/email-commands.test.ts \"A01: an email command's cap and cost are the CHF set and the CHF booked (SK-hv-17)\": the start had no capChfMicro at 0.70 or 1.25. For a 40-call Sonnet session booked as CHF 3.34, the base said 'Cost: CHF 2.92' at 0.70 and 'Cost: CHF 5.22' at 1.25.\nGuard: services/cloud-runner/test/runner.test.ts 'at %s an emailed task runs on the CHF 5.00 cap ...'. It passes on the base too.",
+   "how": "Root cause:\n- The task check and chat's fix footer said the run's USD at today's rate.\n- The email completion hook got only the session's USD and converted it at today's rate.\n- The email handler kept the per-email cap as USD only, so the reply named the USD read back. The cloud start then carried the USD of the day the email came.\n\nThe fix:\n- checkCostChf reads the ledger's booked CHF for the run.\n- effectivePerEmailCap returns the CHF set and its USD. The replies name that CHF, the task stores budget_chf_micro, and the start carries capChfMicro, which the runner passes to startBudgetAt as budgetChfMicro.\n- The completion mail's Cost is the session result's spentChfMicro.",
+   "check_in_the_app": "1. On Tasks, run 'Check the task list'. The session line 'Checked the task list ... (CHF x)' equals Costs' row for that check.\n2. In chat, ask it to fix the tasks. The footer 'Checking the tasks cost CHF x' equals Costs.\n3. Set the per-email cap to CHF 2.35 and email 'task: ...' to the agent's mailbox. The reply says '(cap CHF 2.35)', the cloud session's budget is CHF 2.35, and the done mail's 'Cost: CHF x' equals Costs."
+  },
+  {
+   "item": "SK-hv-17 (part (a) gap: the phone's log)",
+   "rule": "spent-figure-from-booked-ledger",
+   "sites": [
+    "packages/runtime/src/daemon/left-money.ts:77 sessionBookedRate (new: ledger CHF/USD, else the start line's cap CHF/USD, else today's rate)",
+    "packages/runtime/src/daemon/server.ts:230, :2974 (bookedRateOf is now that helper)",
+    "services/state-api/src/routes/sessions.ts:1, :108 (JSON page), :128 (stream)"
+   ],
+   "failing_test_before": "services/state-api/test/routes.test.ts \"at ${rate}: a session's log lines read at the rate it booked at, 0.80, as the desktop's do\". A review of USD 0.066 is booked as 52,800 micro-CHF at 0.80. On the base it read 46,200 at 0.70 and 82,500 at 1.25. It passes at HEAD.",
+   "how": "Root cause: part (a) made the phone's spent figures the CHF booked, but /sessions/:id/events still read each line's USD at the service's rate. The desktop reads it at the session's booked rate (ADR 0008 amendment of 2026-12-04, point 2), so a review booked as CHF 0.05 at 0.80 read CHF 0.04 or CHF 0.08 on the phone. The daemon and the state service now share one helper, sessionBookedRate.",
+   "check_in_the_app": "Open a finished session's log on the phone and on the desktop on a day the rate differs from the day it ran. Each line's CHF figure, such as the review line, is the same on both."
+  },
+  {
+   "item": "W8j-lce-budgetround (part (a) gap: chat_ask_above)",
+   "rule": "typed-chf-two-decimals",
+   "sites": [
+    "packages/commands/src/commands/settings.ts:753 (chat_ask_above schema .refine(!numberHasMoreThanTwoDecimals, CHF_TWO_DECIMALS))",
+    "apps/ui/test/fake-daemon.ts:10019 (the fake daemon's settings.set refuses it the same way)"
+   ],
+   "failing_test_before": "These fail on the base and pass at HEAD:\n- packages/commands/test/commands.test.ts 'A01: CHF 0.015 and 0.008 are refused in one sentence and nothing is kept; CHF 0.01 is taken'. On the base the result was done, not refused.\n- apps/ui/test/real-daemon-budgets.test.ts 'CHF 0.015 is refused on a task, ...'. The added chat_ask_above step returned done on the base.",
+   "how": "Root cause: settings.set chat_ask_above took CHF 0.015 and said it as CHF 0.01, while chat went on without asking up to CHF 0.015. Its schema now refuses more than two decimals with the same sentence every typed CHF gets.",
+   "check_in_the_app": "1. In Settings, Chat asks first, or by asking chat to set it, enter 0.015. It is refused with 'A CHF amount has at most two decimals, like 0.01 or 0.02.' and the old amount stays.\n2. Enter 0.01. Settings then reads 'before a stronger model or an answer over CHF 0.01'."
+  }
+ ],
+ "sites_beyond_plan": [
+  {
+   "file": "packages/runtime/src/session/runner.ts",
+   "rule": "continue-budget-chf-roundtrip",
+   "what": "Before, a credential-wait continuation was kept whenever the USD left was above zero, so CHF 0 could be kept, and a continuation with no budget starts on the project's default budget.",
+   "done": "Fixed: none is kept when sessionLeftOf is under a centime (5bb69d76)."
+  },
+  {
+   "file": "packages/runtime/src/daemon/left-money.ts",
+   "rule": "continue-budget-chf-roundtrip",
+   "what": "sessionLeftMoney was left with no callers once sessionLeftOf fed every reader.",
+   "done": "Fixed: removed (5bb69d76)."
+  },
+  {
+   "file": "docs/decisions/0008-money.md",
+   "rule": "continue-budget-chf-roundtrip",
+   "what": "Part (a)'s floor amendment said a kept continuation 'keeps the same cut CHF' without saying it reads the CHF booked.",
+   "done": "Fixed: the sentence now points to the new dated amendment of 2026-12-09 on the continuation (5bb69d76)."
+  },
+  {
+   "file": "packages/capabilities/src/email/commands.ts and services/cloud-runner/src/runner.ts",
+   "rule": "spent-figure-from-booked-ledger / budget is the CHF set",
+   "what": "Beyond the 'Cost:' line, an emailed task's stored budget and the cloud start carried the cap's USD at the day the email came.",
+   "done": "Fixed: budget_chf_micro and capChfMicro, passed to startBudgetAt as budgetChfMicro (fc75083f)."
+  },
+  {
+   "file": "services/state-api/src/routes/sessions.ts",
+   "rule": "spent-figure-from-booked-ledger",
+   "what": "The phone's session log read each line's USD at the service's rate, not the session's booked rate. Part (a) claimed the phone was done.",
+   "done": "Fixed with the shared sessionBookedRate (526265e7)."
+  },
+  {
+   "file": "packages/commands/src/commands/settings.ts",
+   "rule": "typed-chf-two-decimals (W8j-lce-budgetround)",
+   "what": "chat_ask_above took more than two decimals through settings.set. Part (a) covered the UI field and the budgets only.",
+   "done": "Fixed with a refine; the fake daemon mirrors it (526265e7)."
+  },
+  {
+   "file": "packages/capabilities/test/phase1-gate.integration.test.ts",
+   "rule": "whole-centime floor (part a)",
+   "what": "The integration gate expected the half-up 'CHF 0.05.' for a USD 0.06 budget (CHF 0.048 at 0.80). Part (a) did not run the integration suite.",
+   "done": "Fixed: the assertion is now the full floored sentence '\"Runaway\" paused at its budget of CHF 0.04.' (dc3f8c38)."
+  },
+  {
+   "file": "packages/runtime/test/held-words.test.ts",
+   "rule": "run-spent-quote",
+   "what": "The plan named it as a place for the stopquote tests, but it does not cover the quote or the part.",
+   "done": "Unaffected: the tests are in quote-anchor.test.ts, session-log-figures.test.ts and real-daemon-quote-anchor.test.ts."
+  },
+  {
+   "file": "packages/runtime/src/daemon/event-audience.ts",
+   "rule": "cost-quote-anchor",
+   "what": "taskFigures did not read figures of a thousand francs or more, such as \"CHF 1'234.50\".",
+   "done": "Fixed in bbf21b61."
+  }
+ ],
+ "not_done": [
+  {
+   "item": "SK-hv-2",
+   "what": "An app walk of the credential-wait continuation on the bench.",
+   "why": "The bench stand-in has no Claude Code credential to wait for. The fix is done and tested through the real daemon (real-daemon-continuation-money.test.ts at 0.70, 0.80 and 1.25 with a restart). The walk moves to step F live checks.",
+   "never_cut": true
+  },
+  {
+   "item": "W8j-lce-stopquote",
+   "what": "An app walk of a helper's 'stopped at its cap' line, such as a CHF 0.296 cap.",
+   "why": "The bench runs did not produce a helper hitting its cap. This is covered by quote-anchor.test.ts and session-log-figures.test.ts, and moves to step F.",
+   "never_cut": true
+  },
+  {
+   "item": "SK-hv-17 (email)",
+   "what": "An app walk of a real email command's cap and Cost lines.",
+   "why": "The bench has no mailbox. This is covered by email-commands.test.ts and cloud-runner runner.test.ts at 0.70 and 1.25, and moves to step F.",
+   "never_cut": true
+  },
+  {
+   "item": "Word findings (not A01 items)",
+   "what": "Two sentences whose floored figures read as inconsistent, seen on bench screenshot 40: 'This run may spend CHF 0.01, too little to wrap up (two steps may cost CHF 0.01)' and 'Session review: planned tasks cost CHF 0.04, over their estimate of CHF 0.02 by 56%'.",
+   "why": "They are not false, so they are outside A01's money rules. They are raised for a later words bundle (A02/A03).",
+   "never_cut": false
+  },
+  {
+   "item": "CI-style unit and UI runs",
+   "what": "The re-run with HOME set to an empty folder.",
+   "why": "The sandbox refuses setting HOME for a worktree-isolated agent. Both suites were re-run with FORCE_COLOR=1 and the normal HOME, and passed.",
+   "never_cut": false
+  },
+  {
+   "item": "Bench resume journey",
+   "what": "The notes check 'lists the files it changed' fails with 'Files it changed: none' in r080 and r125.",
+   "why": "Not triaged: no A01 change touches that path, and it was not checked on the base. Left for the session lead.",
+   "never_cut": false
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0: lint, typecheck, unit (668 files, 7421 passed, 7 skipped), docs check and secret scan"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "30 passed, 97 skipped. Before dc3f8c38, phase1-gate failed with 'Expected CHF 0.05., Received CHF 0.04.'; fixed and re-run green."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "14 files: 28 passed, 1 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "PASS, 147 cases"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/live test",
+   "result": "11 files passed, 4 skipped; 63 tests passed, 17 skipped. Stand-ins only; no live keys or tokens used."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "164 files, 2368 passed"
+  },
+  {
+   "command": "approvals-web suite",
+   "result": "68 passed"
+  },
+  {
+   "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && (cd apps/ui && npx playwright test --config playwright.local.config.ts)",
+   "result": "48 passed. playwright.local.config.ts is left untracked and not committed."
+  },
+  {
+   "command": "FORCE_COLOR=1 flock /tmp/frbench/heavy.lock pnpm test:unit (CI style; the empty-HOME variant was refused by the sandbox)",
+   "result": "exit 0: 668 files passed, 7421 passed, 7 skipped"
+  },
+  {
+   "command": "cd apps/ui && FORCE_COLOR=1 flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts (CI style; normal HOME)",
+   "result": "exit 0: 164 files, 2368 passed"
+  },
+  {
+   "command": "git grep -nE '^(<<<<<<<|>>>>>>>|=======$)' -- ':!*.md'",
+   "result": "none"
+  },
+  {
+   "command": "signature and trailer check over 969124ea..HEAD (12 commits)",
+   "result": "Every commit has gpgsig=1, Co-Authored-By and the Claude-Session line"
+  },
+  {
+   "command": "cargo fmt/clippy/test in apps/desktop/src-tauri",
+   "result": "Not run: apps/desktop/src-tauri is untouched"
+  },
+  {
+   "command": "git status --short",
+   "result": "Only '?? apps/ui/playwright.local.config.ts', which is never committed"
+  }
+ ],
+ "walks": [
+  {
+   "walk": "Bench a01-fixb (49902/3502), resume journey at 0.80 with --guide-chf 0.015 --notes-chf 0.008",
+   "result": "8/11. The cards read 'paused at its budget of CHF 0.01' and 'of less than CHF 0.01'; Continue offers CHF 0.03 and CHF 0.04 more. The 3 failures are the journey's expectations for its default budgets, not app faults.",
+   "evidence": "/tmp/frbench/a01-fixb/steps/"
+  },
+  {
+   "walk": "Workspace walk at 0.80 (w080)",
+   "result": "8/10. Both failures were the walk script, which did not press Add task in the New task dialog (the dialog shows its error only then). The script was fixed, and the 0.70 and 1.25 runs below pass. Spent stayed the same across a restart (session 16,126 micro-CHF).",
+   "evidence": "/tmp/frbench/a01-fixb/steps/"
+  },
+  {
+   "walk": "Workspace walk at 0.70 (w070), with restart",
+   "result": "10/10. Left reads CHF 149.91, CHF 149.92 is refused, and spent is unchanged across the restart.",
+   "evidence": "/tmp/frbench/a01-fixb/steps/"
+  },
+  {
+   "walk": "Workspace walk at 1.25 (w125), with restart",
+   "result": "10/10. Left reads CHF 149.90, CHF 149.91 is refused. The pause line for 'Fix: it spent CHF 9.99' keeps the title and shows the run's own CHF 0.01 and CHF 0.02. Spent is unchanged across the restart.",
+   "evidence": "/tmp/frbench/a01-fixb/steps/"
+  },
+  {
+   "walk": "Resume journey at 1.25 with default budgets (r125)",
+   "result": "10/11. The notes check 'lists the files it changed' fails ('Files it changed: none'), as in r080. No A01 change touches that path.",
+   "evidence": "/tmp/frbench/a01-fixb/steps/"
+  },
+  {
+   "walk": "Budget journey at 0.80 with --long-chf 0.08 --tiny-chf 0.01 (b080)",
+   "result": "8/8",
+   "evidence": "/tmp/frbench/a01-fixb/steps/ (40 screenshots in all)"
+  },
+  {
+   "walk": "Bench stop",
+   "result": "Stopped with stop.mjs --clean. Its home is removed and nothing listens on 49902 or 3502. Only bench.json and steps/ remain."
+  }
+ ],
+ "status_lines": [
+  "UPDATE-LOG: 2026-12-09, A01 (step 5, sk-carried-rest) part (b) is on fix/sk-carried-rest-a01 at dc3f8c38. W8j-lce-quotematch, W8j-lce-stopquote, SK-hv-2 and SK-hv-17's layer-sweep sites (task check, chat fix footer, email cap and Cost) are fixed. Two part (a) gaps are closed: the phone's log reads at the booked rate, and chat_ask_above takes at most two decimals. The phase 1 gate now reads the whole-centime rule. Full validation is green. Walks ran at 0.70, 0.80 and 1.25 with restarts. Step F still has the credential wait, the helper cap and email live checks.",
+  "CHANGELOG: Fixed: a session line's 'it spent CHF x' names the run's own figure, never one inside a task title, and a run's share never reads past the limit its sentence names.",
+  "CHANGELOG: Fixed: a chat Go ahead given after the exchange rate moved budgets the CHF its ask line said.",
+  "CHANGELOG: Fixed: a session that waited for its Claude credential continues with exactly the CHF its page names as left.",
+  "CHANGELOG: Fixed: the task check's cost, chat's 'Checking the tasks cost' and an emailed task's cap and Cost now name the CHF set and the CHF booked.",
+  "CHANGELOG: Fixed: the phone's session log reads each line at the rate the session booked at, as the desktop does.",
+  "CHANGELOG: Fixed: 'Chat asks first' above an amount refuses more than two decimals, as every other CHF field does.",
+  "requirements: W8j-lce-quotematch, W8j-lce-stopquote, SK-hv-2 and SK-hv-17 (layer-sweep sites) are done in A01 (dc3f8c38). Their step F live checks are still pending: the credential-wait continuation, a helper's cap line, and an email command's cap and Cost."
+ ],
+ "live_checks_for_step_F": [
+  "SK-hv-2: with real Claude Code, let a CHF 8.00 session reach the credential wait. The wait block's 'CHF x left' equals the continuing session's budget after the reset, and Costs for the two together never goes over CHF 8.00. Continue on an interrupted session names the same figure.",
+  "SK-hv-17 email: set the per-email cap to CHF 2.35 and email 'task: ...' to the agent's mailbox. The reply says '(cap CHF 2.35)', the cloud session's budget is CHF 2.35, and the done mail's 'Cost: CHF x' equals Costs' row.",
+  "SK-hv-17 task check: with a real model, the 'Checked the task list ... (CHF x)' line and chat's 'Checking the tasks cost CHF x' footer each equal Costs' row.",
+  "SK-hv-17 phone: a finished session's log on the phone shows the same CHF per line as the desktop on a day the rate differs from the day it ran.",
+  "W8j-lce-quotematch chat: get an ask line 'about CHF X (at most CHF Y)', restart Forerunner on a day the rate moved, and press Go ahead. The step says 'at most CHF Y' and spend stays at or under CHF Y.",
+  "W8j-lce-quotematch log: a task titled 'Fix: it spent CHF 9.99' that pauses at a CHF 0.01 budget keeps its title as typed and shows the run's own figure.",
+  "W8j-lce-stopquote: with helpers on, a helper stopped at its cap (for example CHF 0.29) never names more than its cap. A run with a helper reads two different figures, 'this run spent CHF a and its helper CHF b, CHF c in all'."
+ ],
+ "tests_changed": [
+  {
+   "test": "apps/ui/test/session.test.tsx (fixup2 and R3 fixtures)",
+   "why": "The fixtures now carry costQuoteAt as the daemon serves it, because the page no longer falls back to lastIndexOf. No assertion was changed."
+  },
+  {
+   "test": "packages/runtime/test/helpers.ts AcceptingCriticProvider",
+   "why": "Gains an optional parameter so a continuation test can book the critic's review cost, the cost the live counter missed. Existing callers are unchanged."
+  },
+  {
+   "test": "packages/runtime/test/continuation.test.ts (compose options)",
+   "why": "The setup takes the session's budget and rate for the new A01 case. Existing cases and assertions are unchanged."
+  },
+  {
+   "test": "packages/runtime/test/chat-fix-tasks.test.ts (setup options)",
+   "why": "The setup takes a rate for the new A01 case at 0.70 and 1.25. Existing assertions are unchanged."
+  },
+  {
+   "test": "packages/capabilities/test/email-commands.test.ts 'turns a task into a task row and a capped cloud session ...'",
+   "why": "Changed assertion: it now also expects the task's budget_chf_micro: 5_000_000 and the start's capChfMicro: 5_000_000, the CHF set. This is stricter; nothing was removed."
+  },
+  {
+   "test": "packages/capabilities/test/helpers/email-world.ts",
+   "why": "New optional rate: the store's chfPerUsd and FixedRate use it, so the email cases run at 0.70 and 1.25. The default is unchanged."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-budgets.test.ts 'CHF 0.015 is refused on a task, ...'",
+   "why": "A step was added: chat_ask_above 0.015 must be refused with the two-decimals sentence. Nothing was removed."
+  },
+  {
+   "test": "packages/capabilities/test/phase1-gate.integration.test.ts:404",
+   "why": "Changed assertion: 'CHF 0.05.' became '\"Runaway\" paused at its budget of CHF 0.04.'. The USD 0.06 budget is CHF 0.048 at 0.80, and part (a)'s whole-centime rule floors it. The new assertion checks the whole sentence."
+  }
+ ],
+ "notes_for_next": [
+  "Reviewer: part (a)'s claims were checked. Two gaps were found and fixed in 526265e7: the state service's log rate, and chat_ask_above taking more than two decimals. Part (a) had not run test:integration, and phase1-gate failed on the floor rule (fixed in dc3f8c38). Later bundles should run the integration suite before each push.",
+  "sessionBookedRate (packages/runtime/src/daemon/left-money.ts) is now the one helper for the rate a log line reads at. The state service imports it from '@forerunner/runtime/daemon/left-money'. Any new reader of a line's USD should use it.",
+  "sessionLeftOf is the one source for 'CHF left' on a session: the wait block, Continue and the runner's kept continuation. The continuation carries CHF only, and startBudgetAt builds the USD at the reset's rate.",
+  "effectivePerEmailCap returns { usdMicro, chfMicro }. effectivePerEmailCapUsdMicro stays as a thin wrapper for existing callers.",
+  "EventView.costQuoteMost reaches the fake daemon because it spreads costQuoteOf. No daemon route changed in part (b) apart from settings.set validation, which fake-daemon.ts mirrors.",
+  "For A02/A03 words: 'This run may spend CHF 0.01, too little to wrap up (two steps may cost CHF 0.01)' and 'planned tasks cost CHF 0.04, over their estimate of CHF 0.02 by 56%' compare floored figures, or take a percentage from unfloored ones, so they read as inconsistent.",
+  "The bench resume journey's 'lists the files it changed' check fails at default budgets (r080, r125: 'Files it changed: none'). It was not triaged against the base, and no A01 change touches that path.",
+  "The bench resume journey hard-codes figures for its default budgets, so off-cent flags (--guide-chf 0.015 --notes-chf 0.008) give 3 expected-figure failures. The journey could derive its expectations from the flags.",
+  "The CI-style re-run with an empty HOME cannot be done from a worktree-isolated agent, because the sandbox refuses setting HOME. CI itself will run it."
+ ]
+}

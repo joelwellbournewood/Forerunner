@@ -1,0 +1,64 @@
+Forerunner
+Bakery site
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Bakery site · session at 21:20
+Ended before this month's cap ran out
+Agent
+Open the project
+All sessions
+Steps
+1
+Nothing spent of this session's budget of CHF 1.00
+Tasks in this session
+"Fix: it spent CHF 9.99 (w125)"
+Paused before this month's cap of CHF 150.00 ran out
+
+"Fix: it spent CHF 9.99 (w125)" paused before this month's cap of CHF 150.00 ran out: it is ready again once that limit is raised or resets, for your next Start. Ended before this month's cap of CHF 150.00 ran out.
+
+Read aloud
+Show:
+Updates (17)
+Details
+Show the raw events
+Follow
+21:20
+You started the session with a budget of CHF 1.00.
+21:20
+Reading the project's skills.
+21:20
+Read the project's skills: none is on.
+21:20
+Memory: 0 lessons, 0 of 1500 tokens.
+21:20
+State brief ready: 0 unread, 1 ready task, warnings: monthly cap at 80% or more.
+21:20
+No other agent works on this project right now.
+21:20
+Plan: 1 ready task in priority order.
+21:20
+It promised 1 task, about CHF 0.01.
+21:20
+The coder started "Fix: it spent CHF 9.99 (w125)" (about CHF 0.01).
+21:20
+This run may spend less than its first step may cost (both are under CHF 0.01): it pauses at this month's cap before that step.
+21:20
+"Fix: it spent CHF 9.99 (w125)" stopped at this month's cap of CHF 150.00: it spent CHF 0.00, and its next step would have gone over.
+21:20
+Notified you: "Bakery site: "Fix: it…" paused before this month's cap ran…".
+21:20
+Updated the project status in docs/status.md.
+21:20
+Session review measured: 0 of 1 planned task done; the planned tasks cost CHF 0.00 against an estimate of CHF 0.01.
+21:20
+Session review: accepted (grade 100, 0 findings).
+21:20
+Ended before this month's cap ran out: 1 paused.
+21:20
+Notified you: "Bakery site: ended before this month's cap ran out".

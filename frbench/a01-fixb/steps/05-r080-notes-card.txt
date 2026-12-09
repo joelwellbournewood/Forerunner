@@ -1,0 +1,38 @@
+Forerunner
+Resume walk (r080 16:59:03)
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (1)
+Resume walk (r080 16:59:03)
+Task: Write the notes in notes.md
+just now
+
+"Write the notes in notes.md" paused at its budget of less than CHF 0.01
+
+It stopped before it wrote anything.
+
+Continue (CHF 0.04 more)
+Adds CHF 0.04 to its budget and starts a session that goes on from where it stopped.
+Cancel task
+Drops it.
+Updates
+Mark all read (2)
+
+Resume walk (r080 16:59:03): did 1 task: "Write the guide in guide.md".
+
+Agent · just now
+Mark read
+
+Resume walk (r080 16:59:03): did 1 task: "Write the intro in intro.md".
+
+Agent · just now
+Mark read
+Answered (1)

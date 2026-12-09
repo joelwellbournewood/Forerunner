@@ -1,0 +1,47 @@
+Forerunner
+Resume walk (r080 16:59:03)
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Resume walk (r080 16:59:03)
+Done: all 3 tasks.
+Open your files
+Create a repository
+Start session
+
+An intro, a guide and notes, each within its budget
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the notes in notes.md".
+Nothing left. CHF 0.01.
+
+just now · Open the session · All 3 sessions
+
+Your files
+/tmp/frbench/a01-fixb/home/data/projects/01a25bbe-8a11-740a-bbe1-9077a472e345/workspace
+Copy path
+
+Changed by the last session: notes.md
+
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

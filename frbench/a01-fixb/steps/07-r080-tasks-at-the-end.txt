@@ -1,0 +1,62 @@
+Forerunner
+Resume walk (r080 16:59:03)
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Resume walk (r080 16:59:03)
+Done: all 3 tasks.
+Open your files
+Create a repository
+Start session
+
+An intro, a guide and notes, each within its budget
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the intro in intro.md
+Light review · Medium priority
+	Done	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the guide in guide.md
+Light review · Medium priority
+	Done	coder	CHF 0.02	Reviewed	
+Redo
+
+Write the notes in notes.md
+Light review · Medium priority
+	Done	coder	CHF 0.01	Reviewed	
+Redo

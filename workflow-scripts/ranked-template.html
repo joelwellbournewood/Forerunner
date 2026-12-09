@@ -1,0 +1,146 @@
+<title>What is left, ranked</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a decision document for one owner
+   IDEA a triage sheet: every item sorted into four bins, the bins drawn to scale
+   PICTURE two stacked bars (items and hours by group) beside the new plan's six steps
+   COLOUR white ground, near-black ink; group colours red, amber, slate, light grey
+   TYPE Source Sans 3 throughout
+   LAYOUT laptop: finding + bars left, plan right; phone: stacked, table rows become cards */
+:root{--bg:#fff;--ink:#16181d;--soft:#545a66;--rule:#e2e4e9;--tint:#f5f6f8;--c1:#b3261e;--c2:#c77700;--c3:#5b6b82;--c4:#c9ced6;--c4ink:#3d4350;--a01:#2f6db5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121418;--ink:#eceef2;--soft:#a5abb8;--rule:#2b2f37;--tint:#1a1d23;--c1:#ef6b62;--c2:#f0a43a;--c3:#8ea0bb;--c4:#4a505c;--c4ink:#d5d9e0;--a01:#79a9e6}}
+:root[data-theme="dark"]{--bg:#121418;--ink:#eceef2;--soft:#a5abb8;--rule:#2b2f37;--tint:#1a1d23;--c1:#ef6b62;--c2:#f0a43a;--c3:#8ea0bb;--c4:#4a505c;--c4ink:#d5d9e0;--a01:#79a9e6}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:"Source Sans 3",system-ui,sans-serif;font-size:16px;line-height:1.5;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));padding-block:28px 48px}
+h1{font-size:44px;line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:800}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:36px 0 8px;font-weight:800}
+.stamp{color:var(--soft);font-size:14px;margin:0 0 18px}
+.top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:36px;align-items:start}
+@media (max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.lede{font-size:19px;line-height:1.45;margin:0 0 18px}
+.bars .lab{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin:14px 0 4px}
+.bar{display:flex;height:40px;border-radius:4px;overflow:hidden;background:var(--tint)}
+.bar i{display:block;height:100%}
+.b1{background:var(--c1)}.b2{background:var(--c2)}.b3{background:var(--c3)}.b4{background:var(--c4)}
+.key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;margin-top:14px;font-size:14px}
+.key div{display:flex;gap:8px;align-items:baseline;min-width:0}
+.key b{font-size:20px;min-width:2.2em;text-align:right}
+.chip{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:800;font-size:13px;flex:none}
+.c1{background:var(--c1)}.c2{background:var(--c2)}.c3{background:var(--c3)}.c4{background:var(--c4);color:var(--c4ink)}
+.plan{border-left:4px solid var(--ink);padding-left:18px;min-width:0}
+.plan h2{margin-top:0}
+.plan ol{list-style:none;margin:0;padding:0;counter-reset:s}
+.plan li{counter-increment:s;padding:10px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 10px}
+.plan li::before{content:counter(s);font-weight:800;font-size:18px}
+.plan li .hh{font-weight:700;white-space:nowrap;font-size:15px}
+.plan li p{margin:2px 0 0;color:var(--soft);font-size:15px;grid-column:2/4}
+.plan .after{margin-top:12px;font-size:15px}
+.when{display:flex;flex-wrap:wrap;gap:10px 22px;margin:14px 0 0;padding:12px 14px;background:var(--tint);border-radius:6px;font-size:15px}
+.when b{font-size:22px;display:block;line-height:1.1}
+.note{font-size:15px;color:var(--soft)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 10px}
+.controls button{font:inherit;font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.controls button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.controls input{font:inherit;font-size:15px;padding:6px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);min-width:0;flex:1 1 200px;max-width:320px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--rule)}
+thead th{font-size:13px;color:var(--soft);font-weight:600;white-space:nowrap}
+td.n{color:var(--soft);width:2.5em}
+td.w{min-width:280px}
+td.w b{display:block;font-weight:700}
+td.w span{display:block;color:var(--soft);margin-top:2px}
+td.h{white-space:nowrap}
+tr.grp th{padding:22px 10px 8px;font-size:18px;font-weight:800;border-bottom:2px solid var(--ink)}
+tr.grp .gn{font-weight:600;font-size:14px;color:var(--soft);margin-left:6px}
+tr.grp .gd{font-weight:400;font-size:14px;color:var(--soft);margin-top:2px}
+.act{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:4px}
+.act.do{background:var(--c2);color:#fff}
+.act.chk{box-shadow:inset 0 0 0 1.5px var(--c2);color:var(--ink)}
+.act.maybe{box-shadow:inset 0 0 0 1.5px var(--c3);color:var(--ink)}
+.act.skip{background:var(--tint);color:var(--soft)}
+.act.a01{box-shadow:inset 0 0 0 1.5px var(--a01);color:var(--ink)}
+.dec li{margin:6px 0}
+@media (max-width:620px){
+ h1{font-size:34px}
+ thead{display:none} table,tbody{display:block} tr{display:block;padding:10px 0;border-bottom:1px solid var(--rule)}
+ td{display:block;border:0;padding:2px 0} td.n{display:none} td.w{min-width:0} td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var(--soft)}
+ tr.grp{border-bottom:2px solid var(--ink)} tr.grp th{display:block;padding:18px 0 6px;border:0}
+ .key{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+<div class="wrap">
+<h1>What is left, ranked</h1>
+<p class="stamp">Wednesday 9 December 2026, __STAMP__ UTC. Every open item, rated by how much it matters to a person using Forerunner. Agreed with you at 21:27: usability first.</p>
+<div class="top">
+<div>
+<p class="lede"><b>None of the 182 open fixes stops you using the app.</b> Six mislead you or might cost you something; 42 are rough edges; 134 do not matter to you (rounding of a centime or two, internal tests and tooling, rare setups). Almost all were found by agents reading the code, not by using the app. The real risk is what nobody has tried since November: a whole real project, from brief to merged pull request, on the installed app.</p>
+<div class="bars" role="img" aria-label="Of 182 open items: none stop you using it, 6 mislead you, 42 are rough edges, 134 do not matter. Of about 203 hours: 17 for the 6, 58 for rough edges, 127 for what does not matter.">
+ <div class="lab"><span>The 182 open items</span><span>182</span></div>
+ <div class="bar">__BAR__</div>
+ <div class="lab"><span>Their hours under the old plan</span><span>about 203 h</span></div>
+ <div class="bar">__HBAR__</div>
+ <div class="key">
+  <div><span class="chip c1">1</span><b>0</b><span>stop you using it</span></div>
+  <div><span class="chip c2">2</span><b>6</b><span>mislead you · 17 h</span></div>
+  <div><span class="chip c3">3</span><b>42</b><span>rough edges · 58 h</span></div>
+  <div><span class="chip c4">4</span><b>134</b><span>do not matter · 127 h</span></div>
+ </div>
+</div>
+<p class="note" style="margin-top:14px">A01, the rounding work running now, is all group 4. It started before your rule. Its last check finishes this week with allowance that could not fit anything else, so I let it finish rather than throw the work away.</p>
+</div>
+<div class="plan">
+<h2>The new plan</h2>
+<ol>
+ <li><b>This week, until the pause</b><span class="hh">about 3 h</span><p>A01's last check finishes. I check that the test repository's GitHub token still works, and write the real project's plan here (the project and every line I will type) before any money is spent.</p></li>
+ <li><b>From Sunday 13 December: A01 joins the work branch</b><span class="hh">about 4 h</span><p>Every test suite, then GitHub's checks on Windows and Linux.</p></li>
+ <li><b>The real project, moved forward</b><span class="hh">about 13 h</span><p>On the installed Linux app, with the real model and the forerunner-sandbox repository, capped at USD 25: a plan from a brief, a question answered, steering from chat, Stop and Continue, a restart, merging pull requests. I judge the result as you would.</p></li>
+ <li><b>Fix what it finds, and the 8 group-2 fixes</b><span class="hh">about 40 h</span><p>24 h are known; the rest depends on what the real project finds (25 to 60 h in all).</p></li>
+ <li><b>The independent final check</b><span class="hh">about 33 h</span><p>Agents who wrote none of the fixes walk every main use with the real model, including a task budget and the monthly cap stopping work midway. Up to USD 73.</p></li>
+ <li><b>Hand-over</b><span class="hh">about 8 h</span><p>The installer, the update log with a "Check in the app" step for each fix, and an honest list of what was tried for real, with stand-ins only, or not at all.</p></li>
+</ol>
+<div class="when"><div><b>about Tue 22 Dec</b>hand-over (19 to 28 Dec)</div><div><b>about 98 h</b>from Sunday (70 to 131)</div><div><b>was 5 Jan</b>old plan (30 Dec to 17 Jan)</div></div>
+<p class="after">Then you install it and walk six steps on Linux and Windows, and I fix what you find. After that the phone gets its own review. Group 3 items are taken only when their screen is being fixed anyway; the rest go on a list for you to choose from later. Group 4 is set aside.</p>
+</div>
+</div>
+
+<h2>Every item</h2>
+<p class="note">Grouped by how much it matters, most important first. "How often" is who would meet it. Hours include the review and checks each fix needs. The six big steps above are not repeated here.</p>
+<div class="controls" role="group" aria-label="Show">
+ <button type="button" data-f="all" aria-pressed="true">All</button>
+ <button type="button" data-f="do" aria-pressed="false">Fix before hand-over</button>
+ <button type="button" data-f="chk" aria-pressed="false">Tried for real</button>
+ <button type="button" data-f="maybe" aria-pressed="false">Only if nearby</button>
+ <button type="button" data-f="skip" aria-pressed="false">Set aside</button>
+ <button type="button" data-f="a01" aria-pressed="false">A01</button>
+ <input id="q" type="search" placeholder="Search, e.g. phone, Stop, GitHub" aria-label="Search the items">
+</div>
+<div class="tw"><table id="t">
+<thead><tr><th>#</th><th>What is wrong</th><th>How often</th><th>Kind</th><th>Hours</th><th>What we do</th></tr></thead>
+<tbody>
+__ROWS__
+</tbody></table></div>
+
+<h2>Decisions still open</h2>
+<ul class="dec">
+__DEC__
+</ul>
+<p class="note" style="margin-top:28px">How this was made: six agents rated the items by theme; a second reader checked every disputed rating (the items earlier called must-fix but rated low, and any rated top) and agreed with all of them; a last reader made the ratings consistent (it moved 9 down and 1 up) and named two gaps no item covered, now in group 2: agents skipping skills, and a plan making a task wait for another task's file. Sources: the step-5 plan of 8 December and my notes since.</p>
+</div>
+<script>
+(function(){
+var t=document.getElementById('t');var hs=[].map.call(t.querySelectorAll('thead th'),function(x){return x.textContent});
+t.querySelectorAll('tbody tr:not(.grp)').forEach(function(r){[].forEach.call(r.children,function(c,i){if(i>1)c.setAttribute('data-l',hs[i])})});
+var f='all',q=document.getElementById('q');
+function apply(){var s=(q.value||'').toLowerCase().trim();var g=null,shown=0;
+ [].forEach.call(t.tBodies[0].rows,function(r){
+  if(r.classList.contains('grp')){if(g)g.hidden=!shown;g=r;shown=0;return}
+  var ok=(f==='all'||r.getAttribute('data-a')===f)&&(!s||r.textContent.toLowerCase().indexOf(s)>=0);
+  r.hidden=!ok;if(ok)shown++;});
+ if(g)g.hidden=!shown;}
+document.querySelectorAll('.controls button').forEach(function(b){b.addEventListener('click',function(){f=b.getAttribute('data-f');document.querySelectorAll('.controls button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});apply();})});
+q.addEventListener('input',apply);
+})();
+</script>

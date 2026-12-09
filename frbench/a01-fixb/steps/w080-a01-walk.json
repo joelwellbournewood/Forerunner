@@ -1,0 +1,54 @@
+{
+  "label": "w080",
+  "results": [
+    {
+      "name": "New task: CHF 0.015 is refused with the two-decimals sentence",
+      "ok": false,
+      "detail": "ainst its data, method an… tester: Writes and runs tests that prove or disprove a change against its acc… writer-marketing: Writes user-facing text, release notes, documentation pages and marke… Me: ask me in the Inbox Priority Low Medium High High runs first. Budget (CHF, optional) Its work, the critic's reviews and any fixes count. Empty: each run stops at its specialist's limit. Cancel Add task"
+    },
+    {
+      "name": "New task: its create button is disabled at CHF 0.015",
+      "ok": false,
+      "detail": false
+    },
+    {
+      "name": "Start: the dialog names what is left this month in whole centimes",
+      "ok": true,
+      "detail": "149.93"
+    },
+    {
+      "name": "Start: CHF 149.94 (a centime above CHF 149.93) is refused",
+      "ok": true,
+      "detail": "That is more than what is left of your monthly cap (CHF 149.93). Give the session less, or raise the cap in Settings."
+    },
+    {
+      "name": "Start: CHF 149.93 (what is left this month) is taken",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Session: it ended",
+      "ok": true,
+      "detail": "completed"
+    },
+    {
+      "name": "Session: no line about the task quotes CHF 9.99 as what it cost",
+      "ok": true,
+      "detail": "\"Fix: it spent CHF 9.99\" | Did 1 task: \"Fix: it spent CHF 9.99\". Nothing left. CHF 0.01. | The coder started \"Fix: it spent CHF 9.99\" (about CHF 0.02). | The coder finished \"Fix: it spent CHF 9.99\" (less than CHF 0.01). | The critic accepted \"Fix: it spent CHF 9.99\"."
+    },
+    {
+      "name": "Session: the header's spend is the ledger's booked CHF",
+      "ok": true,
+      "detail": "{\"sessionSpent\":{\"usdMicro\":20156,\"chfMicro\":16126},\"taskSpent\":16126}"
+    },
+    {
+      "name": "Settings: chat asks first above CHF 0.015 is refused with the two-decimals sentence",
+      "ok": true,
+      "detail": "{\"status\":\"refused\",\"commands\":[\"settings.set\"],\"card\":null,\"reason\":\"A CHF amount has at most two decimals, like 0.01 or 0.02.\",\"code\":\"validation\",\"details\":{\"key\":\"chat_ask_above\"}}"
+    },
+    {
+      "name": "Settings: chat asks first still reads CHF 0.10",
+      "ok": true
+    }
+  ]
+}

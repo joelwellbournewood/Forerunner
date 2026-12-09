@@ -1,0 +1,273 @@
+{
+ "verdict": "fix-needed",
+ "blocking": [
+  {
+   "issue": "Under the reviewround rule and point 1 of the ADR 0008 amendment of 2026-12-09, the session review says a positive spend under one centime is \"CHF 0.00\". A01 changed the critic's chfText from toFixed(2) (half-up) to formatChf (floor) but did not add the \"less than CHF 0.01\" wording that moneyWords and chfWords give. So the finding \"... but the ledger shows CHF 0.00\" and the review summary's \"cost CHF 0.00 against an estimate of ...\" (costText at :1017-1030) state a false figure. The session log line just above gives the same fact as \"less than CHF 0.01\", so the page shows two figures for one fact. The text also reaches the phone, because state-api eventText passes the review summary through raw.",
+   "evidence": "Bench a01-review1, a paused run that booked 6,782 micro-CHF at 0.70 and 3,859 micro-CHF at 1.25. The session page reads \"Session review measured: 0 of 1 planned task done; the planned tasks cost less than CHF 0.01 against an estimate of CHF 0.01.\", then \"Session review: summary claims a cost of CHF 9.99 but the ledger shows CHF 0.00 (grade 85, 1 finding).\", then \"Session over: 1 paused. Less than CHF 0.01.\" Files: /tmp/frbench/a01-review1/steps/14-w070-quote-session-details.txt:71 and /tmp/frbench/a01-review1/steps/20-w125b-quote-session-details.txt:65. The base (fix/sk-carried-rest-t1:packages/critic/src/session-review.ts:375) had chfText = `CHF ${(micro / 1_000_000).toFixed(2)}`, which read CHF 0.01. docs/user-guide.md (A01) and ADR 0008 point 1 both say an amount above zero under a centime reads \"less than CHF 0.01\". No critic or real-daemon case covers a ledger or cost under a centime.",
+   "expected": "chfText in the critic reads a positive amount under a centime as \"less than CHF 0.01\" (moneyWords or chfWords semantics; zero stays CHF 0.00), in the claims finding and in the cost, tasks, own-checks, work and reviews parts. Add a session-review.test.ts case and a real-daemon case with a sub-centime ledger at 0.70 and 1.25, and update docs/maintainers/critic.md.",
+   "never_cut": true,
+   "where": "packages/critic/src/session-review.ts:415-417 (chfText), used at :770 (claims finding) and :1017-1030 (costText)"
+  },
+  {
+   "issue": "Under the quotematch rule (cost-quote-anchor: a figure in a task's title is never the run's), the critic's claims parser takes a figure in a task title as the session summary's own cost claim. A paused task titled \"Fix: it spent CHF 9.99\" makes the session review file a medium finding, \"Summary claims a cost of CHF 9.99 but the ledger shows ...\", and lowers the grade to 85. The summary claimed no cost; the figure is the title's, which the A01 amendment says must keep its figures as written and never be read as the run's. This is the same class A01 fixed for the session page's cost quote, at a reader A01 did not cover. The parser is unchanged from the base.",
+   "evidence": "A tsx probe of parseSummaryClaims('Session over: 1 paused. \"Fix: it spent CHF 9.99 (w070)\" stopped at its budget of CHF 0.01: it spent less than CHF 0.01, and its next step would have gone over.') returns {\"costChfMicro\":9990000}. The probe is at /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/rv/probe/probe2.mjs. On the bench the finding appeared at 0.70 and at 1.25 (same step files as above). The regex /\\b(?:cost|spent|spend|total)\\b[^\\d\\n]{0,24}?CHF\\s*(...)/ runs over the whole summary, quoted titles included. ADR 0008 amendment of 2026-12-09 \"on a line's own figure\" and the user guide say a task's title keeps its figures as written and is never the run's.",
+   "expected": "parseSummaryClaims ignores figures inside quoted task titles (and the model's quoted words) and reads only the summary's own cost sentence. Add a case with a title \"Fix: it spent CHF 9.99\" at 0.70 and 1.25: no cost finding, grade unaffected. Add it to the critic unit tests and to real-daemon-quote-anchor.",
+   "never_cut": true,
+   "where": "packages/critic/src/session-review.ts:465-469 (parseSummaryClaims), read at :717 and :760-772"
+  }
+ ],
+ "non_blocking": [
+  "The critic.review log line in event-lines.ts:788 uses chfOf with no moneyWords, so a review that cost 4,200-7,500 micro-CHF reads \", CHF 0.00.\". A tsx probe with costUsdMicro 6,000 gave this at 0.70, 0.80 and 1.25; under the half-up base it read CHF 0.01 from 5,000 micro-CHF. The desktop session page puts the line's share in place of that figure (costQuote), and in the walk it read CHF 0.01. A reader of the raw line still gets CHF 0.00. Consider moneyWords there with the B1 fix.",
+  "The email per-email cap's `budget_chf_micro: cap.chfMicro` (packages/capabilities/src/email/commands.ts:941) can be removed and every test still passes. At 0.70, 0.80, 1.25 and any rate below 1, the CHF to USD to CHF round trip of a whole-centime cap is exact, so nothing visible changes at the tested rates. At a rate such as 1.30, a CHF 0.08 cap would be stored as 79,999 and read CHF 0.07. A case at such a rate would pin the guard.",
+  "packages/commands/src/commands/settings.ts:1046 (withRunChfSet) and packages/runtime/src/jobs/calibration.ts:106 (jobRunChf) round a USD-only monthly-job run budget to CHF half-up: USD 0.019 at 0.80 is stored as CHF 0.02, above CHF 0.0152. ADR 0008 point 1 treats this as a conversion, and only an API caller that sends budget_usd alone, or an old store, reaches it. Worth a note in the ADR.",
+  "Weakening monthLeftMoney's floor is not caught by the unit tests (start-gate.test.ts, left-money.test.ts). Only the real-daemon UI case catches it. That is acceptable, since the boundary test is the one that matters.",
+  "money-floor-a01.test.tsx still passes with the UI's formatAmount back at half-up. money.test.ts catches that weakening, so the guard is covered.",
+  "The diff deletes no test file and adds no skip, todo or only. Every changed assertion carries an A01 comment that names the old figure (for example estimate CHF 0.06 to 0.05, 'of CHF 0.01' to 'of less than CHF 0.01', and USD left to CHF left). The fake daemon is updated in step, and chf-refusals.ts is one probe read against the fake and the real daemon. Restart cases are present: what is left at 0.80, 1.25 and 0.70; continuation money; quote anchor. The added tests show no Windows-unsafe patterns. Every changed module has its maintainer doc updated. critic.md says 'a figure the data does not hold reads CHF 0.00', which does not cover the positive sub-centime case in B1.",
+  "The phone and approvals-web cannot be walked on the bench, because the bench has no state service. They are covered by mobile-remote, mobile-intent and mobile-change-card tests, by the state-api routes tests (SK-hv-17 booked spend, line rate, Continue carries CHF left) and by the Playwright mobile specs (48 passed). approvals-web does no money formatting of its own.",
+  "Bench walk 4 at 1.25 was first confounded by 28 synthetic month ledger rows I had added. I deleted them and restarted the daemon. It was not a product issue.",
+  "The bench is stopped and its ports 49911 and 3511 are free. Its home is deleted; bench.json and the steps/ screenshots are kept at /tmp/frbench/a01-review1. The worktree is clean at c9506019 and nothing was committed."
+ ],
+ "sites_traced": [
+  {
+   "rule": "W8j-mgsk-leftcent (what is left, floored; a Continue starts with that figure)",
+   "sites": 15,
+   "missed": []
+  },
+  {
+   "rule": "W8j-lce-budgetround (typed CHF has at most 2 decimals; a stored off-centime limit reads cut)",
+   "sites": 26,
+   "missed": []
+  },
+  {
+   "rule": "SK-hv-2 continue-budget-chf-roundtrip",
+   "sites": 8,
+   "missed": []
+  },
+  {
+   "rule": "SK-hv-17 spent-figure-from-booked-ledger",
+   "sites": 12,
+   "missed": []
+  },
+  {
+   "rule": "W8j-lce-reviewround / W8j-lce-sharetasks one-figure-per-fact",
+   "sites": 8,
+   "missed": [
+    "packages/critic/src/session-review.ts:415-417 chfText: a ledger or cost under a centime reads 'CHF 0.00' beside the measured line's 'less than CHF 0.01' (finding at :770, costText at :1017-1030)"
+   ]
+  },
+  {
+   "rule": "W8j-lce-quotematch cost-quote-anchor",
+   "sites": 9,
+   "missed": [
+    "packages/critic/src/session-review.ts:465-469 parseSummaryClaims reads a task title's 'spent CHF 9.99' as the summary's cost claim"
+   ]
+  },
+  {
+   "rule": "W8j-lce-stopquote run-spent-quote",
+   "sites": 5,
+   "missed": []
+  }
+ ],
+ "red_first_checked": [
+  {
+   "test": "apps/ui/test/real-daemon-budgets.test.ts 'A01: what is left is cut to whole centimes ...' (3 cases at 0.80, 1.25 and 0.70 across restarts)",
+   "fails_without_fix": true,
+   "how": "Reverted leftMoney's floorToCents locally: 3 failed. Reverted the Continue prelude to the USD left at the rate: the Continue case failed. Took the floor out of monthLeftMoney: the month-cap case failed. With the fix, the UI suite is green (2402 passed)."
+  },
+  {
+   "test": "packages/runtime/test/left-money.test.ts + continuation.test.ts 'A01: the continuation a credential wait keeps ...' + apps/ui/test/real-daemon-continuation-money.test.ts",
+   "fails_without_fix": true,
+   "how": "Changed sessionLeftOf back to the row's live USD counter at the rate (the base behaviour): 6 unit cases and 3 real-daemon cases failed. All pass with the fix (pnpm check, UI suite)."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-budgets.test.ts 'CHF 0.015 is refused on a task, a project, a start, budget.set and a monthly job's cap' + plan-approval-daemon.test.ts",
+   "fails_without_fix": true,
+   "how": "Removed the BudgetChfMicro .refine(isWholeCents) in api-types.ts: the real-daemon case failed, and so did the 1.25 case in plan-approval-daemon."
+  },
+  {
+   "test": "apps/ui/test/money-typed-a01.test.tsx (drawer, New task, four Settings money fields)",
+   "fails_without_fix": true,
+   "how": "Removed the hasMoreThanTwoDecimals guard from chfToMicro: 7 failed."
+  },
+  {
+   "test": "services/state-api/test/routes.test.ts 'A01: the phone's spent figures are the CHF the ledger booked'",
+   "fails_without_fix": true,
+   "how": "Changed sessionView's spent back to money(s.spent_usd_micro, rate) (base): 2 failed (0.70 and 1.25)."
+  },
+  {
+   "test": "packages/runtime/test/quote-anchor.test.ts + apps/ui/test/real-daemon-quote-anchor.test.ts",
+   "fails_without_fix": true,
+   "how": "Made the paused-run quote search from the start of the line, so a title can match: 4 unit cases failed (a title that reads like the sentence, at 0.70, 0.80 and 1.25, plus the cut title), and the real-daemon case failed at 0.70 and after a restart at 1.25."
+  },
+  {
+   "test": "apps/ui/test/session-log-figures.test.ts 'in each of 400 sessions: the quote in the run's sentence, within its bounds, adding up'",
+   "fails_without_fix": true,
+   "how": "Made keepWithinMost a no-op: it failed."
+  },
+  {
+   "test": "packages/runtime/test/promise-total-a01.test.ts (start line and review say the rows' total)",
+   "fails_without_fix": true,
+   "how": "Changed rowsTotal to the floor of the exact sum (the base start line): 6 failed."
+  },
+  {
+   "test": "packages/critic/test/session-review.test.ts 'cost CHF 0.18 (work CHF 0.15 ..., reviews CHF 0.03)'",
+   "fails_without_fix": true,
+   "how": "Rounded the two review parts each on its own instead of centShares: it failed."
+  },
+  {
+   "test": "packages/runtime/test/chat-depth.test.ts 'A01: a Go ahead after the rate moved budgets the CHF the line said'",
+   "fails_without_fix": true,
+   "how": "Made yesUsdMicro return the stored atMostUsdMicro (base): 5 or more rate pairs failed."
+  },
+  {
+   "test": "packages/runtime/test/task-check.test.ts + chat-fix-tasks.test.ts (the check's cost is the CHF booked)",
+   "fails_without_fix": true,
+   "how": "Made checkCostChf price the USD at the caller's rate (base): 4 failed."
+  },
+  {
+   "test": "packages/capabilities/test/email-commands.test.ts 'the completion's Cost is the CHF a long session booked at 0.80'",
+   "fails_without_fix": true,
+   "how": "Made the reply ignore costChfMicro (USD at today's rate): 3 failed."
+  },
+  {
+   "test": "apps/ui/test/mobile-intent.test.ts (no command for 0.015, the refusal)",
+   "fails_without_fix": true,
+   "how": "Made chfRefusal return null: 5 or more failed."
+  },
+  {
+   "test": "packages/billing/test/money.test.ts + apps/ui/test/money.test.ts + session-review-inbox.test.ts (449,999 reads CHF 0.44)",
+   "fails_without_fix": true,
+   "how": "Put formatAmount (billing and UI) back to half-up: billing 3 plus session-review-inbox 1 failed; UI money.test.ts 3 failed."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0: lint, paths and typecheck clean; 668 test files, 7429 passed, 7 skipped; docs check and link check ok; secret scan clean (2632 files)"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 165 files, 2402 tests passed"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 8 skipped (environment-gated); 30 passed, 97 skipped. phase1-gate.integration.test.ts run alone in verbose mode: 5/5 passed, including the overspend case the bundle changed"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files, 28 passed, 1 skipped"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts (template copied in, then removed)",
+   "result": "exit 0: 48 passed"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0, no failures listed"
+  },
+  {
+   "command": "weakening runs: python weaken.py <guard>, then the named vitest files under flock, then git checkout -- . (17 guards, one at a time)",
+   "result": "16 caught. The email task budget_chf_micro guard is not caught, because it is equivalent at the tested rates (see non_blocking). The worktree was restored after each run and is clean at c9506019."
+  },
+  {
+   "command": "cargo fmt/clippy/test",
+   "result": "not run: the bundle does not touch apps/desktop/src-tauri"
+  }
+ ],
+ "walks": [
+  {
+   "walk": "Walk 1, leftcent: a session interrupted with 4,986,712 micro-CHF left. Read through the API at 0.80, in the UI after a restart at 1.25, then a Continue at 0.70.",
+   "result": "pass. The Update says CHF 4.98, the Continue dialog CHF 4.98 and the month's left CHF 4.98. CHF 4.99 is refused and the refusal names CHF 4.98; 0.015 is refused. The Continue and Start session at 0.70 began with exactly 4,980,000 micro-CHF in the store. The shares add up to the header."
+  },
+  {
+   "walk": "Walk 4, quotematch and stopquote: a paused task titled 'Fix: it spent CHF 9.99', at 0.70 and at 1.25, with a restart",
+   "result": "fail (blocking items 1 and 2). The title is kept as written and the run's own figure shows the line's part; the card reads CHF 0.01; spend is stable across the restart (6,782 micro-CHF). But the session review says 'summary claims a cost of CHF 9.99 but the ledger shows CHF 0.00', beside 'less than CHF 0.01' on the same page. Files: /tmp/frbench/a01-review1/steps/14-w070-quote-session-details.txt and /tmp/frbench/a01-review1/steps/20-w125b-quote-session-details.txt."
+  },
+  {
+   "walk": "Walk 5, budgetround at 1.25: tasks stored with CHF 0.015 and CHF 0.008 (posted as USD), run in a CHF 1.00 session",
+   "result": "pass. The Inbox cards, the drawer and the Tasks rows read 'of CHF 0.01' and 'of less than CHF 0.01'. The guide's spend of 7,709 micro-CHF reads 'less than CHF 0.01'. The drawer's Edit opens at 0.01; typing 0.015 shows 'A CHF amount has at most two decimals, like 0.01 or 0.02.' and sends nothing (no PATCH). Screenshots: /tmp/frbench/a01-review1/steps/22-25-w5r125-*.png."
+  },
+  {
+   "walk": "Walk 6, the same project after a daemon restart at 0.80",
+   "result": "pass. The same figures appear on the Tasks tab, the drawer and the Inbox. The store holds budget_chf_micro 15,000 and 8,000, with ledgers of 7,709 and 0 micro-CHF; each figure on screen agrees with the store to the centime. Screenshots: /tmp/frbench/a01-review1/steps/26-28-w6r080-*.png."
+  },
+  {
+   "walk": "Phone and approvals-web",
+   "result": "Not walkable on the bench (no state service). Covered by the Playwright mobile specs (48 passed) and the state-api and mobile unit and real-daemon cases; approvals-web does no money formatting of its own."
+  }
+ ],
+ "weakened_guard_caught": [
+  {
+   "guard": "leftMoney floorToCents (left-money.ts:16)",
+   "caught_by": "left-money.test.ts (6), continuation.test.ts (2), real-daemon-budgets 'A01: what is left' (3)"
+  },
+  {
+   "guard": "sessionLeftOf reads the CHF booked (left-money.ts:63-67)",
+   "caught_by": "left-money.test.ts (4), continuation.test.ts (2), real-daemon-continuation-money.test.ts (3)"
+  },
+  {
+   "guard": "Continue prelude: the CHF set less the CHF booked (start-gate.ts:399)",
+   "caught_by": "real-daemon-budgets 'a session interrupted with 4,986,712 micro-CHF left ...'"
+  },
+  {
+   "guard": "monthLeftMoney through leftMoney (start-gate.ts:255)",
+   "caught_by": "real-daemon-budgets '4,986,712 micro-CHF left of the month's cap ...' (not by the unit tests)"
+  },
+  {
+   "guard": "UI formatAmount unitsDown (apps/ui/src/lib/money.ts:35)",
+   "caught_by": "apps/ui/test/money.test.ts (3)"
+  },
+  {
+   "guard": "billing formatAmount unitsDown (packages/billing/src/money.ts:136)",
+   "caught_by": "packages/billing/test/money.test.ts (3), session-review-inbox.test.ts (1)"
+  },
+  {
+   "guard": "chfToMicro two-decimals guard (apps/ui/src/lib/money.ts:93)",
+   "caught_by": "money-typed-a01.test.tsx (7)"
+  },
+  {
+   "guard": "BudgetChfMicro .refine(isWholeCents) (api-types.ts:1679)",
+   "caught_by": "real-daemon-budgets 'CHF 0.015 is refused ...', plan-approval-daemon.test.ts"
+  },
+  {
+   "guard": "state-api sessionView spent from the ledger (views.ts)",
+   "caught_by": "services/state-api/test/routes.test.ts 'A01: the phone's spent figures ...' (2)"
+  },
+  {
+   "guard": "costQuoteOf anchored by runSentenceAt (event-audience.ts:321)",
+   "caught_by": "quote-anchor.test.ts (4), real-daemon-quote-anchor.test.ts (1)"
+  },
+  {
+   "guard": "keepWithinMost (SessionPage.tsx:227)",
+   "caught_by": "session-log-figures.test.ts '400 sessions'"
+  },
+  {
+   "guard": "centShares split in the review cost (session-review.ts:1015)",
+   "caught_by": "critic session-review.test.ts 'cost CHF 0.18 (work CHF 0.15 ..., reviews CHF 0.03)'"
+  },
+  {
+   "guard": "rowsTotal sums the cut rows (cents.ts:101)",
+   "caught_by": "promise-total-a01.test.ts (6), billing money.test.ts"
+  },
+  {
+   "guard": "yesUsdMicro budgets the CHF the line said (depth.ts:301)",
+   "caught_by": "chat-depth.test.ts (5 or more rate pairs)"
+  },
+  {
+   "guard": "checkCostChf from the ledger (task-check.ts)",
+   "caught_by": "task-check.test.ts (2), chat-fix-tasks.test.ts (2)"
+  },
+  {
+   "guard": "email Cost reads costChfMicro (email/commands.ts:1242)",
+   "caught_by": "email-commands.test.ts (3)"
+  },
+  {
+   "guard": "phone chfRefusal (mobile/intent.ts)",
+   "caught_by": "mobile-intent.test.ts (5 or more)"
+  },
+  {
+   "guard": "email task budget_chf_micro: cap.chfMicro (email/commands.ts:941)",
+   "caught_by": "not caught: no visible change at 0.70, 0.80 or 1.25 because the round trip is exact for whole-centime caps (see non_blocking)"
+  }
+ ]
+}
