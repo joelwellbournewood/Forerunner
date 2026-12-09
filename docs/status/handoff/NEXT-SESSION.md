@@ -15,6 +15,81 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-09 22:56 UTC (usability first: the step-5 list ranked, A01 stopped, a real project next)
+
+**Head: this status note**, on top of 969124ea (nothing else has joined this branch since 8 Dec).
+The owner's line stays at 92% of the weekly allowance. The owner said at about 23:00 UTC that
+usage was about 78% (my estimate had been 86%) and asked to keep working, so the order below
+starts now. The allowance resets on Sunday 13 Dec at about 05:00 UTC; a scheduled task resumes
+this session at 05:10 UTC if work stops at 92% before then.
+
+- **The owner changed the plan (9 Dec, 21:27 UTC: "Agreed, a good plan").** In their words before
+  it: tiny rounding differences (0.04 against 0.05, 0.23 against 0.22) do not matter; only a very
+  different value does; the same number should show everywhere, and a correct exact number should
+  exist somewhere. The aim is that "everything on the screen is more or less correct, within
+  reason, and the thing works and can be used." **The step-5 plan of record v9 (15 bundles,
+  about 222 h, hand-over 5 Jan) is superseded** by the order below.
+- **The ranked list.** Every open item was ranked by what it does to the person (workflow
+  wf_a2404210-7f8; data `frbench/triage/final-rows.json` and `frbench/triage/result.json` in the
+  `plan-files` backup branch; the owner's page is https://claude.ai/artifact/AjZrzCng2rbsSpy9Vm7w9R).
+  Groups: 1 stops you using it or hurts you; 2 misleads you, or might stop you; 3 a rough edge;
+  4 does not matter. Of the 182 open step-5 items: group 1, none; group 2, six (about 17 h);
+  group 3, 42 (about 58 h); group 4, 134 (about 127 h). 99 of them came from reading code, 55
+  from reviewing tests and CI, 21 from the bench and 7 from the real model. All eight A01 items
+  are group 4.
+- **The eight fixes before the hand-over.** The six group-2 items:
+  - W8j-skchk-pushtoken: no test proves a coding agent cannot push straight to the main branch.
+  - W8j-skfind-importtoken: with a company GitHub server, a short-name import sends the token to
+    public github.com.
+  - W8j-skfind-httptokentest: no end-to-end test that skill downloads send the token only to
+    its own server.
+  - W8j-lce-paidlimit: paid work is marked failed when GitHub's request limit blocks opening the
+    pull request.
+  - W8j-lce-critic-skillread: a skill switched on for every agent may not reach the task
+    reviewer.
+  - W8j-wf-wincopy: on Windows, a repository with file names Windows cannot hold cannot be worked
+    on.
+
+  And two the ranking added (no step-5 item covered them):
+  - Agents may skip skills the person switched on (about 4 h).
+  - A plan can give a task a check that needs a file only another task's unmerged pull request
+    creates (about 3 h; with stand-ins, two tasks were each sent back four times for this).
+- **Seven rough edges are added (owner, 9 Dec, about 22:58 UTC: "that's a good new plan. Let's
+  do that").** They are group 3, but a person meets them on the main screens (about 11 h):
+  W8j-lce-plan-answer (Overview shows a waiting plan twice, with Open and Answer),
+  W8j-lce-folder-id (Overview shows an internal folder path with a code instead of a name),
+  W8j-lce-stopkept-words (after Stop, nothing says the finished work was kept),
+  W8j-stf-startgate and W8j-sg-skillreadwait (Start sits silent while GitHub is slow),
+  W8j-mgsk-mergehang (a Merge pressed just before quitting can silently not happen) and
+  W8j-lce-captask-answer (a task stopped by the monthly cap shows Answer with nothing to answer).
+- **The other groups 3 and 4 are set aside.** A group-3 item is fixed only when its screen is
+  being changed for something else, or when the real project meets it; the rest go on a list
+  after the hand-over for the owner to decide. Group 4 is not done.
+- **A01 (money rounding) was stopped at 22:47 UTC** during its fixup2 round, to save allowance.
+  Branch `fix/sk-carried-rest-a01`, head b6cbf424, backed up to
+  `claude/nifty-knuth-f9udt0-backup/a01`. Up to c9506019 it passed every suite after fixup1; the
+  six commits a1b8214e to b6cbf424 (figures under a centime read "less than CHF 0.01"; a review's
+  claims ignore quoted task titles) are not validated and had no independent check. **Rule:** A01
+  joins this branch only if every suite passes on the merged tree; there is no further
+  independent round. If the merged tree fails and the cause is not quick, merge c9506019 instead
+  under the same rule, or drop A01 and say so on the dashboard.
+- **The order from Sunday** (about 109 h, 78 to 146; hand-over about Wed 23 Dec, 20 to 30 Dec):
+  1. A01 joins, as above (about 4 h).
+  2. A real project (about 13 h; what was step P): a small real project on the installed Linux
+     app with the real model, on `forerunner-sandbox`, at most USD 25. First check that the test
+     repository's GitHub token still works there, then write the project and every line to be
+     typed, and put that on the dashboard before any money is spent.
+  3. Fix what it finds, the eight fixes and the seven rough edges above (about 51 h), each with a
+     failing test first, an independent review and every suite.
+  4. The independent final check (about 33 h; real model up to USD 73), which must see a budget
+     and the monthly cap stop work midway.
+  5. The hand-over (about 8 h). Then the owner installs the build and walks the six steps on
+     Linux and Windows, then the phone review.
+- **Owner questions keep their defaults:** no Helpers row (HL-12), full local test runs, no cloud
+  sessions, gitleaks as is. Optional before about 18 Dec: a second GitHub account, a Claude login,
+  and the cap for the final check (USD 73, or 45).
+- **Real-model money:** USD 1.38 of the USD 100 spent.
+
 ## Status at 2026-12-08 14:10 UTC (steps 1 to 4 merged; green on Windows, Linux and Android; step-5 plan of record v9; paused before the 92% line)
 
 **Head: this status note**, committed on top of dea163df (pushed 11:01 UTC; every commit signed).
