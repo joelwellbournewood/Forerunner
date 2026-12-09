@@ -1,4 +1,4 @@
-import { centShares, DEFAULT_CHF_PER_USD, formatChf } from "@forerunner/billing";
+import { centShares, DEFAULT_CHF_PER_USD, formatChf, rowsTotal } from "@forerunner/billing";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type {
   FindingStatus,
@@ -47,6 +47,12 @@ export interface SessionReviewData {
   session: SessionRow;
   planItems: SessionPlanItemLike[];
   planEstimateUsdMicro: number;
+  /**
+   * A01 with W8f-left-24: the figures that make `planEstimateUsdMicro` (the promise's tasks,
+   * then what joined), so the review says the total as the start line does (`rowsTotal`).
+   * Absent for a plan written before its promise carried them.
+   */
+  planEstimateRowsUsdMicro?: number[];
   /** Tasks the plan names or the session ran, by id. */
   tasks: Map<string, TaskRow>;
   runs: RunRow[];
@@ -97,6 +103,8 @@ export interface SessionMetrics {
   /** Done tasks among everything the session planned or ran. */
   doneTasks: number;
   estimateUsdMicro: number;
+  /** A01: the rows of `estimateUsdMicro` (`SessionReviewData.planEstimateRowsUsdMicro`). */
+  estimateRowsUsdMicro?: number[];
   actualUsdMicro: number;
   /**
    * W15-18: the critic's reviews in `actualUsdMicro` (their Run rows) and the work's cost
@@ -238,15 +246,46 @@ export function tasksTriedAgainOf(items: SessionPlanItemLike[]): number {
 }
 
 /** The session's promise on its plan (S-6: the tasks it promised and their figure), or null. */
-export function promiseOf(plan: JsonValue): { taskIds: string[]; estimateUsdMicro: number } | null {
+export function promiseOf(
+  plan: JsonValue,
+): { taskIds: string[]; estimateUsdMicro: number; estimatesUsdMicro?: number[] } | null {
   const p = (plan as { promise?: unknown } | null)?.promise;
   if (!p || typeof p !== "object" || Array.isArray(p)) return null;
-  const o = p as { taskIds?: unknown; estimateUsdMicro?: unknown };
+  const o = p as { taskIds?: unknown; estimateUsdMicro?: unknown; estimatesUsdMicro?: unknown };
   const ids = Array.isArray(o.taskIds)
     ? o.taskIds.filter((x): x is string => typeof x === "string")
     : [];
   const est = num(o.estimateUsdMicro);
-  return ids.length > 0 && est !== undefined ? { taskIds: ids, estimateUsdMicro: est } : null;
+  // A01 with W8f-left-24: the figures the promise's total is made of, when it carries them.
+  const rows = Array.isArray(o.estimatesUsdMicro)
+    ? o.estimatesUsdMicro.filter((x): x is number => typeof x === "number" && Number.isFinite(x))
+    : null;
+  return ids.length > 0 && est !== undefined
+    ? { taskIds: ids, estimateUsdMicro: est, ...(rows ? { estimatesUsdMicro: rows } : {}) }
+    : null;
+}
+
+/**
+ * A01 with W8f-left-24: the figures `planEstimateOf` adds up for a session with a promise that
+ * carries them (its tasks', then each task that joined it, as `planEstimateOf` counts them), so
+ * the review says the total as the start line and the plan card do (`rowsTotal`: each cut to
+ * whole centimes, added up). Undefined otherwise: the total reads as before.
+ */
+export function planEstimateRowsOf(
+  plan: JsonValue,
+  items: SessionPlanItemLike[],
+): number[] | undefined {
+  const promise = promiseOf(plan);
+  if (!promise?.estimatesUsdMicro) return undefined;
+  const promised = new Set(promise.taskIds);
+  const seen = new Set<string>();
+  const joined: number[] = [];
+  for (const i of items) {
+    if (i.again || seen.has(i.taskId) || promised.has(i.taskId)) continue;
+    seen.add(i.taskId);
+    joined.push(i.estimateUsdMicro ?? 0);
+  }
+  return [...promise.estimatesUsdMicro, ...joined];
 }
 
 /**
@@ -309,10 +348,12 @@ export async function loadSessionReviewData(
     }
   }
   const replaced = await replacedDuring(store, session);
+  const estimateRows = planEstimateRowsOf(session.plan, planItems);
   return {
     session,
     planItems,
     planEstimateUsdMicro: planEstimateOf(session.plan, planItems),
+    ...(estimateRows ? { planEstimateRowsUsdMicro: estimateRows } : {}),
     tasks,
     runs,
     ledgerUsdMicro: ledger.entries > 0 ? ledger.usd_micro : null,
@@ -773,6 +814,9 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
       ...(replaced.size ? { replacedTasks: replaced.size } : {}),
       doneTasks,
       estimateUsdMicro: estimate,
+      ...(data.planEstimateRowsUsdMicro
+        ? { estimateRowsUsdMicro: data.planEstimateRowsUsdMicro }
+        : {}),
       actualUsdMicro: actual,
       reviewsUsdMicro: reviews,
       workUsdMicro: work,
@@ -947,7 +991,14 @@ export async function reviewSession(opts: ReviewSessionOptions): Promise<ReviewO
   const rate = reviewRate(data);
   const spentChf =
     checks.metrics.actualChfMicro ?? Math.round(checks.metrics.actualUsdMicro * rate);
-  const estimateText = chfText(Math.round(checks.metrics.estimateUsdMicro * rate));
+  // A01 with W8f-left-24: the estimate as the start line and the plan card say it, its tasks'
+  // figures cut to whole centimes and added up; a plan written before reads its sum cut.
+  const rows = checks.metrics.estimateRowsUsdMicro;
+  const estimateText = chfText(
+    rows
+      ? rowsTotal(rows.map((u) => Math.round(Math.max(0, u) * rate)))
+      : Math.round(checks.metrics.estimateUsdMicro * rate),
+  );
   const reviewsUsd = checks.metrics.reviewsUsdMicro ?? 0;
   // W15-18: with reviews, the work's cost is what the estimate is set against. d1116-budget-all
   // (BA-8): a plan whose estimates hold the reviews sets the planned tasks' whole cost against

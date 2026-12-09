@@ -7901,7 +7901,13 @@ with exactly the CHF it names; `bookedChfOf` and `sessionCapChf` are its readers
 continuation after a credential wait keeps the cut CHF (`session/runner.ts`). A helper's cap
 (`helpers/event-line.ts` `capWords`) is cut too and says "less than CHF 0.01" without "up to"
 (`helpers/lines.ts`). The session review's log line splits its parts as shares of one total
-(`centShares`), so they add up to the header. A typed CHF has at most two decimals: the
+(`centShares`), so they add up to the header. A promise says its tasks' figures as the plan
+card reads them, added up (`rowsTotal`, ADR 0008 point 5; W8f-left-24): the runner's
+`session.promised` carries `estimatesUsdMicro`, one row per promised task (a continued session's
+rows are the tasks it carries), event-lines.ts says "It promised N tasks, about CHF X." from them,
+and the measured line of `critic.session_review_metrics` (`daemon/views.ts`) says "against an
+estimate of" from the metrics' `estimateRowsUsdMicro`; an event without the rows reads its sum,
+cut, as before (test: `promise-total-a01.test.ts`). A typed CHF has at most two decimals: the
 daemon's `BudgetChfMicro` (task, project and start bodies; `isWholeCents`) and the commands
 (`budget.set` `amountChf`, `session.start` `budgetChf`, a task's `budgetChfMicro`, a monthly
 job's `budget_chf`; `numberHasMoreThanTwoDecimals`) refuse more with `CHF_TWO_DECIMALS`, and
@@ -12464,6 +12470,9 @@ shows it (`intakeCardTotal` from InboxPage.tsx over GET /inbox), and asserts the
 code never reprices between the card and Approve and start (both read the learned estimate
 then), so the 'changed' branch is gone. A mutation that prices the start line 10% higher fails
 the case ('It promised 2 tasks, about CHF 0.29.' against '... CHF 0.26.'); the old case passed it.
+A01 (2026-12-09) found the case red at the whole-centime rule: the card added its rows cut (CHF
+0.25) while the start line cut the sum (CHF 0.26). Both now say the rows' total (`rowsTotal`), so
+the same plan reads 'It promised 2 tasks, about CHF 0.25.'.
 
 ### A task that waits for GitHub starts no session by itself (W8g-ghw2-handsoff)
 

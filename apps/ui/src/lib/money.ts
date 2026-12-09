@@ -10,10 +10,11 @@ import {
   CHF_TWO_DECIMALS,
   floorToCents,
   hasMoreThanTwoDecimals,
+  rowsTotal,
   unitsDown,
 } from "@forerunner/runtime/session/money-words";
 
-export { CHF_TWO_DECIMALS, floorToCents, hasMoreThanTwoDecimals };
+export { CHF_TWO_DECIMALS, floorToCents, hasMoreThanTwoDecimals, rowsTotal };
 
 export interface MoneyLike {
   usdMicro: number;

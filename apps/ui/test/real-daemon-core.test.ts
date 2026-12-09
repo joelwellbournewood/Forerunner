@@ -69,7 +69,7 @@ import { streamChat } from "../src/api/chat-stream.ts";
 import { ApiError, createClient, type DaemonClient, describeError } from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
 import { parseDaemonEvent, readSseStream, subscribeSessionEvents } from "../src/api/sse.ts";
-import { formatChf } from "../src/lib/money.ts";
+import { floorToCents, formatChf } from "../src/lib/money.ts";
 import { currentFromLog, taskStepsFromLog } from "../src/lib/session-steps.ts";
 import { memoryStorage } from "../src/lib/storage.ts";
 import { actionExplain, specialistName } from "../src/lib/task-actions.ts";
@@ -2993,13 +2993,33 @@ describe("the UI client against the real daemon: a Claude credential at its limi
         20_000,
       );
       const after = await rt.store.session.mustGet(second);
-      expect(after.budget_cap_usd_micro).toBe(row.budget_cap_usd_micro - row.spent_usd_micro);
+      // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): the rest of its budget is the
+      // CHF set less the CHF its ledger booked, cut to whole centimes toward zero (the figure its
+      // Continue names), its USD that CHF at the day's rate. Before: the USD cap less the USD
+      // spent (6,249,690 here, CHF 4.999752 at 0.80, more than the CHF 4.99 said).
+      const bookedFirst = (await rt.store.costLedger.sum({ sessionId: first })).chf_micro;
+      const capChf = row.budget_cap_chf_micro ?? 0;
+      expect(capChf).toBeGreaterThan(0);
+      const leftChf = floorToCents(capChf - bookedFirst);
+      expect(after.budget_cap_chf_micro).toBe(leftChf);
+      expect(after.budget_cap_usd_micro).toBe(Math.round(leftChf / rt.chfPerUsd()));
       expect((after.plan as { startedBy?: unknown }).startedBy).toMatchObject({
         by: "person",
         continues: first,
       });
-      // A session that used its whole budget has nothing to go on with.
+      // A session that used its whole budget has nothing to go on with: its ledger booked the
+      // rest of its CHF (A01: what is left is read from the CHF booked, as its Update says it).
       await rt.store.session.patch(first, { spent_usd_micro: row.budget_cap_usd_micro });
+      await rt.store.costLedger.record({
+        human_id: rt.human.id,
+        project_id: project.id,
+        session_id: first,
+        kind: "api",
+        usd_micro: row.budget_cap_usd_micro - row.spent_usd_micro,
+        chf_micro: capChf - bookedFirst,
+        rate_chf_per_usd: rt.chfPerUsd(),
+        model: "fake",
+      } as never);
       const refused = await client
         .startSession({ agentId, projectId: project.id, continues: first })
         .then(
@@ -6367,8 +6387,10 @@ describe("d1109-cred-screens, run C", () => {
         "Use API key",
       );
       // The month's cap has no room: nothing to offer either.
-      // W8i-chf-anchor: set as the person sets it, CHF 0.024 (USD 0.03 at 0.80).
-      await setMonthlyCapChf(client, 0.024);
+      // W8i-chf-anchor: set as the person sets it. A01 (W8j-lce-budgetround): a typed CHF has at
+      // most two decimals, so the cap is CHF 0.02 below the CHF 0.024 booked (before: a cap of
+      // CHF 0.024, refused now in words).
+      await setMonthlyCapChf(client, 0.02);
       await rt.store.costLedger.record({
         human_id: rt.human.id,
         agent_id: rt.agent.id,
@@ -6384,7 +6406,8 @@ describe("d1109-cred-screens, run C", () => {
       expect((await client.startCheck(project.id)).credential?.runOut ?? null).toBeNull();
       // Room again, but the session's budget is above what is left this month: refused in words,
       // and no yes is written for the stop (the key is not widened by a start that never ran).
-      await setMonthlyCapChf(client, 0.824, rt);
+      // CHF 0.82 less the CHF 0.024 booked: CHF 0.79 left this month, cut to whole centimes.
+      await setMonthlyCapChf(client, 0.82, rt);
       const agentId = (await client.agents())[0]?.id ?? "";
       await expect(
         client.startSession({

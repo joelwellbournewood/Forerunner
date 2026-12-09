@@ -121,7 +121,10 @@ describe("w15-words, wave 15 run B", () => {
     it("chfWords and aboutChf: 'less than CHF 0.01' above zero, 'CHF 0.00' for nothing", () => {
       expect(chfWords(3_200)).toBe("less than CHF 0.01");
       expect(chfWords(0)).toBe("CHF 0.00");
-      expect(chfWords(5_000)).toBe("CHF 0.01");
+      // A01 (ADR 0008 amendment of 2026-12-09): half a centime is under a centime, cut toward
+      // zero (before: CHF 0.01, half-up); a whole centime reads CHF 0.01.
+      expect(chfWords(5_000)).toBe("less than CHF 0.01");
+      expect(chfWords(10_000)).toBe("CHF 0.01");
       expect(aboutChf(3_200)).toBe("less than CHF 0.01");
       expect(aboutChf(400_000)).toBe("about CHF 0.40");
       expect(formatMoney(money(4_000))).toBe("less than CHF 0.01");

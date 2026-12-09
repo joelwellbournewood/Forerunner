@@ -2347,7 +2347,9 @@ chat and the app say "A CHF amount has at most two decimals, like 0.01 or 0.02."
 What a session or a task spent reads the same on your phone as on your computer, in the francs
 it cost on the day it ran, whatever the day's exchange rate is now. On a session's page, each
 task's figure under **Tasks in this session** is the one its own lines in the log add up to, and
-it stays the same when you tick **Details**.
+it stays the same when you tick **Details**. A plan card's total is its tasks' figures added up as
+they read, and the session you start from it says the same total ("It promised 2 tasks, about CHF
+0.25."), as does its review's "against an estimate of".
 
 A start you ask for is checked the same way wherever you press it: the Start dialog, chat, your
 phone, Approve and start on a plan card and Continue on a budget card. A start above what is

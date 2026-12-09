@@ -4,6 +4,8 @@ import {
   DEFAULT_CHF_PER_USD,
   FixedRateSource,
   formatChf,
+  rowsTotal,
+  usdToChfMicro,
 } from "@forerunner/billing";
 import type { CommandDef } from "@forerunner/commands";
 import { spokenProjectSummary, staticRisk } from "@forerunner/commands";
@@ -1263,6 +1265,21 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
           ? `${replaced} planned ${replaced === 1 ? "task" : "tasks"} replaced`
           : `${k("plannedDoneTasks")} of ${k("plannedTasks")} planned ${k("plannedTasks") === 1 ? "task" : "tasks"} done${replaced > 0 ? `, ${replaced} replaced` : ""}`;
       const money = (key: string) => moneyWords(chfOf(k(key), chfPerUsd), k(key));
+      // A01 with W8f-left-24: the estimate as the start line says it, its tasks' figures cut to
+      // whole centimes and added up (`rowsTotal`); metrics written before read their sum cut.
+      const rows = Array.isArray(m.estimateRowsUsdMicro)
+        ? (m.estimateRowsUsdMicro as unknown[]).filter(
+            (x): x is number => typeof x === "number" && Number.isFinite(x),
+          )
+        : null;
+      const estimateWords = rows
+        ? moneyWords(
+            formatChf(
+              rowsTotal(rows.map((u) => usdToChfMicro(Math.max(0, Math.round(u)), chfPerUsd))),
+            ),
+            k("estimateUsdMicro"),
+          )
+        : money("estimateUsdMicro");
       // A01 (W8j-lce-reviewround): the parts of what the session spent are shares of one total,
       // cut as the log's shares are (`centShares`), so they add up to the header's figure; before,
       // each was rounded on its own and the line could say a centime more than the session spent.
@@ -1277,13 +1294,13 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
       // written before read as written.
       if (m.counts === "all" && typeof m.tasksUsdMicro === "number") {
         const [tasks, other] = parts(["tasksUsdMicro", "otherUsdMicro"]);
-        return `Session review measured: ${done}; the planned tasks cost ${tasks} against an estimate of ${money("estimateUsdMicro")}${k("otherUsdMicro") > 0 ? `, and the session's own checks ${other}` : ""}.`;
+        return `Session review measured: ${done}; the planned tasks cost ${tasks} against an estimate of ${estimateWords}${k("otherUsdMicro") > 0 ? `, and the session's own checks ${other}` : ""}.`;
       }
       if (typeof m.workUsdMicro === "number") {
         const [work, reviews] = parts(["workUsdMicro", "reviewsUsdMicro"]);
-        return `Session review measured: ${done}; the work cost ${work} against an estimate of ${money("estimateUsdMicro")}${k("reviewsUsdMicro") > 0 ? `, and the reviews ${reviews}` : ""}.`;
+        return `Session review measured: ${done}; the work cost ${work} against an estimate of ${estimateWords}${k("reviewsUsdMicro") > 0 ? `, and the reviews ${reviews}` : ""}.`;
       }
-      return `Session review measured: ${done}, ${money("actualUsdMicro")} spent of a ${money("estimateUsdMicro")} estimate.`;
+      return `Session review measured: ${done}, ${money("actualUsdMicro")} spent of a ${estimateWords} estimate.`;
     }
     case "critic.session_review": {
       // L3-run-8 (live check 3): a session whose work waits only for the person says what they

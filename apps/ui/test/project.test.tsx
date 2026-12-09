@@ -969,8 +969,9 @@ describe("w8-github-feed, wave 8", () => {
     )
       .getAllByRole("cell")
       .map((c) => c.textContent);
-    // Before: "0 / 1 (0%)" (tries read as runs) or "0 / 0 (0%)".
-    expect(cells).toEqual(["Write the FAQ page", "1", "1 waiting to go on", "—", "CHF 0.10"]);
+    // Before: "0 / 1 (0%)" (tries read as runs) or "0 / 0 (0%)". Its cost, USD 0.12 at 0.80, is
+    // CHF 0.096, cut to CHF 0.09 (A01, ADR 0008 amendment of 2026-12-09; before: CHF 0.10).
+    expect(cells).toEqual(["Write the FAQ page", "1", "1 waiting to go on", "—", "CHF 0.09"]);
     // A bucket with tries and a try in progress says both.
     expect(
       acceptedWords({

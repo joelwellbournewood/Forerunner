@@ -1732,11 +1732,14 @@ describe("d1109-oversize-start, run C", () => {
       const said = (await client.sessionEvents(sessionId))
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
+      // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): what is left when it takes the
+      // task (the CHF 1.28 of the check less the part of a centime its planning took) is cut to
+      // whole centimes toward zero: CHF 1.27 (before: CHF 1.28, half-up).
       expect(
         said.filter((l) => l.startsWith('Took "Build the shop"')),
         said.join(" | "),
       ).toEqual([
-        'Took "Build the shop", larger than this session\'s work budget, with about CHF 1.28 left.',
+        'Took "Build the shop", larger than this session\'s work budget, with about CHF 1.27 left.',
       ]);
       const ended = await client.session(sessionId);
       expect(ended.summary ?? "").not.toContain("Nothing could run");
@@ -2203,7 +2206,9 @@ describe("d1109-sessions, run C", () => {
         const m = /CHF (\d+\.\d{2})\.\s*$/.exec(text ?? "");
         return m ? Math.round(Number(m[1]) * 100) : null;
       };
-      const cents = (micro: number) => Math.round(micro / 10_000);
+      // A01 (ADR 0008 amendment of 2026-12-09): the figure said is cut to whole centimes toward
+      // zero (before: half-up).
+      const cents = (micro: number) => Math.floor(micro / 10_000);
       const check = async () => {
         const t = await three();
         expect(t.row?.spent.chfMicro).toBe(t.booked.chf_micro);
@@ -2243,7 +2248,7 @@ describe("d1109-sessions, run C", () => {
       });
       const late = await check();
       expect(late.booked.chf_micro).toBe(before.booked.chf_micro + 20_000);
-      expect(late.row?.spentWords).toBe(`CHF ${(late.booked.chf_micro / 1_000_000).toFixed(2)}`);
+      expect(late.row?.spentWords).toBe(`CHF ${(cents(late.booked.chf_micro) / 100).toFixed(2)}`);
       expect((await rt.store.session.mustGet(sessionId)).summary).toBe(storedRow.summary);
       expect(
         JSON.stringify(

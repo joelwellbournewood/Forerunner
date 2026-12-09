@@ -507,11 +507,12 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     const rate = session.spent.chfMicro / session.spent.usdMicro;
     for (const [k, e] of started.entries()) {
       const cap = (e.payload as { capUsdMicro: number }).capUsdMicro;
+      // A01 (the helper cap figure, ADR 0008 amendment of 2026-12-09): cut to whole centimes,
+      // and a cap under a centime is "less than CHF 0.01" without "up to" (before: "up to less
+      // than CHF 0.01").
       const shown = formatChf(Math.round(cap * rate));
-      const words = shown === "CHF 0.00" ? "less than CHF 0.01" : shown;
-      expect(e.text, `helper ${k + 1}`).toContain(
-        `; it may spend up to ${words} of this task's budget.`,
-      );
+      const words = shown === "CHF 0.00" ? "less than CHF 0.01" : `up to ${shown}`;
+      expect(e.text, `helper ${k + 1}`).toContain(`; it may spend ${words} of this task's budget.`);
     }
   }, 120_000);
 
@@ -611,8 +612,9 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
         // The person reads that cap, in CHF at the session's rate.
         const rate = session.spent.chfMicro / session.spent.usdMicro;
         const shown = formatChf(Math.round(belowLine * rate));
+        // A01: under a centime, "less than CHF 0.01" without "up to".
         expect(started[0]?.text).toContain(
-          `; it may spend up to ${shown === "CHF 0.00" ? "less than CHF 0.01" : shown} of this task's budget.`,
+          `; it may spend ${shown === "CHF 0.00" ? "less than CHF 0.01" : `up to ${shown}`} of this task's budget.`,
         );
       } else {
         seenBranches.push("refused");

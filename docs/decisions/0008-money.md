@@ -403,10 +403,23 @@ and the session review's parts were each rounded on their own beside the total
    review's planned tasks and own checks, or work and reviews) cuts them as the session log cuts
    each line's share (`centShares`: the running total cut to whole centimes less the one before),
    so they add up to the total the header says.
+5. **A total of estimates is its rows as each reads, added up.** The plan card says each task's
+   figure cut to whole centimes and its total as their sum, so the total adds up as read (W15-72:
+   three rows of about CHF 0.44 total CHF 1.32, never 1.33). Approve and start's start line ("It
+   promised 2 tasks, about CHF X.") and the session review's "against an estimate of" cut the sum
+   of the estimates instead, so two tasks of CHF 0.1255 and CHF 0.1350 read "about CHF 0.25" on the
+   card and "about CHF 0.26" in the session (W8f-left-24). One helper now gives all three:
+   `rowsTotal` (`cents.ts`), each row cut, added up, or the exact sum when that is under a centime
+   (it then reads "less than CHF 0.01"). The promise keeps its rows (`session.promised`
+   `estimatesUsdMicro`); a promise written before it kept them reads its sum, cut, as before.
 
 Tests: `apps/ui/test/real-daemon-budgets.test.ts` ("A01: what is left is cut to whole centimes
 ..." at 0.70, 0.80 and 1.25 across restarts; "A01: a typed CHF budget has at most two decimals
 ..."), `services/state-api/test/routes.test.ts` ("A01: the phone's Continue carries the CHF left
 ..."), `apps/ui/test/money-floor-a01.test.tsx`, `packages/runtime/test/helpers-visible.test.ts`
 ("A01: a helper's cap is never said above the cap"), `packages/runtime/test/session-review-inbox.test.ts`
-(449,999 micro-CHF reads CHF 0.44) and `packages/billing/test/money.test.ts`.
+(449,999 micro-CHF reads CHF 0.44), `packages/billing/test/money.test.ts`,
+`packages/runtime/test/promise-total-a01.test.ts` (point 5 at 0.70, 0.80 and 1.25 over a
+twelve-task plan at real prices) and `apps/ui/test/real-daemon-start-check.test.ts` ("learned
+estimate: Approve and start's start line ...", the card's figure and the start line through the
+real daemon).

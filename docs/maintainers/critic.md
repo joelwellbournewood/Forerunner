@@ -483,6 +483,12 @@ list (one that waited behind a larger task, at its left-out figure), so "0 of 2 
 done" matches "It promised 2 tasks"; `planEstimateOf` is the promise's figure plus what joined it
 (`promiseOf`), so a re-plan's re-priced estimate of a promised task no longer moves the measured
 figure away from "It promised 3 tasks, about CHF X.". A plan without a promise reads as before.
+A01 (ADR 0008 point 5): `planEstimateRowsOf(plan, items)` gives the same figure as rows (the
+promise's `estimatesUsdMicro`, then each task that joined it once, an `again` item skipped), kept
+as `planEstimateRowsUsdMicro` and in the metrics as `estimateRowsUsdMicro`; "against an estimate
+of" says them cut and added (`rowsTotal`), the start line's and the plan card's figure. A promise
+written before it kept its rows has none, and the estimate reads its sum, cut. Test: the runtime's
+`test/promise-total-a01.test.ts`.
 
 l4-chat-carried, run L4 (SC-13; ADR 0119 dated note 2026-11-23): a planned task split, or dropped
 as the same as another, while the session ran is **replaced**, never planned and left undone: a

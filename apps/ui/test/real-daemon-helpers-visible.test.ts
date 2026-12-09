@@ -694,6 +694,20 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     ]);
   }, 120_000);
 
+  // A01 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09): a CHF budget the person types
+  // has at most two decimals, and the route refuses CHF 0.012 in words; a case at CHF 0.012 keeps
+  // its figure as a budget stored before that rule (the store's row), the others go through the
+  // route as New task sends them.
+  const wholeCentimes = (chf: number) => Math.abs(Math.round(chf * 100) - chf * 100) < 1e-9;
+  const storeBudgetIfOffCentime = async (
+    w: Awaited<ReturnType<typeof world>>,
+    taskId: string,
+    chf: number | null,
+  ) => {
+    if (chf !== null && !wholeCentimes(chf))
+      await w.rt.store.task.patch(taskId, { budget_chf_micro: Math.round(chf * 1_000_000) });
+  };
+
   for (const chf of [0.06, 0.02, 0.012])
     it(`a task budget of CHF ${chf}: the coder's row, its line and its own sentence say the same CHF, the helper's CHF is on its own line, all add up`, async () => {
       const w = await world();
@@ -703,8 +717,9 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
         outcome: OUTCOME,
         riskTier: 1,
         specialist: "coder",
-        budgetChfMicro: Math.round(chf * 1_000_000),
+        ...(wholeCentimes(chf) ? { budgetChfMicro: Math.round(chf * 1_000_000) } : {}),
       });
+      await storeBudgetIfOffCentime(w, created.id, chf);
       const sessionId = await runToEnd(w.client, w.agentId, projectId);
       const { events, runs } = await moneyAgrees(w, sessionId, created.id);
       const work = runs.filter((r) => !r.parent_run_id && r.specialist !== "critic");
@@ -734,8 +749,11 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
         outcome: OUTCOME,
         riskTier: 1,
         specialist: "coder",
-        ...(chf === null ? {} : { budgetChfMicro: Math.round(chf * 1_000_000) }),
+        ...(chf === null || !wholeCentimes(chf)
+          ? {}
+          : { budgetChfMicro: Math.round(chf * 1_000_000) }),
       });
+      await storeBudgetIfOffCentime(w, created.id, chf);
       const said = (await w.client.startCheck(projectId)).helpers;
       const sessionId = await runToEnd(w.client, w.agentId, projectId);
       const runs = await w.rt.store.run.forTask(created.id);

@@ -88,3 +88,23 @@ export function centShares(parts: readonly number[]): number[] {
     return share;
   });
 }
+
+/**
+ * A01 with W15-72 and W8f-left-24: a total of estimates said beside its rows (the plan card's
+ * "About CHF 0.25 for the 2 tasks.", a session's "It promised 2 tasks, about CHF 0.25." and the
+ * review's "against an estimate of CHF 0.25"): the rows' figures as each reads, cut to whole
+ * centimes, added up, so the total is the sum of what the rows say. When every row reads under a
+ * centime, the exact sum (its words say "less than CHF 0.01"). Before, the card added the rows'
+ * cut figures and the start line cut the sum: CHF 0.125 and CHF 0.135 read CHF 0.25 on the card
+ * and CHF 0.26 in the session's start line.
+ */
+export function rowsTotal(rows: readonly number[]): number {
+  let exact = 0;
+  let shown = 0;
+  for (const row of rows) {
+    const micro = Math.max(0, Math.round(row));
+    exact += micro;
+    shown += floorToCents(micro);
+  }
+  return shown > 0 ? shown : exact;
+}

@@ -1991,8 +1991,16 @@ export class SessionRunner {
      * next Start"). A newcomer joins only when its estimate fits the work budget left after the
      * remaining estimates of the session's own tasks and of what joined.
      */
-    let promise: { taskIds: string[]; estimateUsdMicro: number; afterLarge?: string[] } | null =
-      null;
+    let promise: {
+      taskIds: string[];
+      estimateUsdMicro: number;
+      /**
+       * A01 with W8f-left-24: the figures that make `estimateUsdMicro`, one per priced task, so
+       * the start line and the review say the total as the plan card does (`rowsTotal`).
+       */
+      estimatesUsdMicro?: number[];
+      afterLarge?: string[];
+    } | null = null;
     /** S-10: the earlier session's promise this one goes on with, when it continues one. */
     let continuedPromise: string[] | null = null;
     const own = new Set<string>();
@@ -2553,9 +2561,14 @@ export class SessionRunner {
         for (const l of plan.leftOutForBudget ?? [])
           if (l.reason === "after_large") ownEstimate.set(l.taskId, l.estimateUsdMicro);
         for (const f of taken) ownEstimate.set(f.taskId, f.estimateUsdMicro);
+        const estimatesUsdMicro = [
+          ...plan.items.map((i) => i.estimateUsdMicro),
+          ...taken.map((f) => f.estimateUsdMicro),
+        ];
         promise = {
           taskIds: [...first, ...taken.map((f) => f.taskId)],
           estimateUsdMicro: planned + taken.reduce((sum, f) => sum + f.estimateUsdMicro, 0),
+          estimatesUsdMicro,
           ...(afterLarge.length ? { afterLarge } : {}),
         };
         // S-10: the rest of the earlier session's promise, still open now.
@@ -2575,9 +2588,11 @@ export class SessionRunner {
               const row = await store.task.get(id);
               if (row) ownEstimate.set(id, await this.priceNow(row));
             }
+          const restEstimates = rest.map((id) => ownEstimate.get(id) ?? 0);
           promise = {
             taskIds: rest,
-            estimateUsdMicro: rest.reduce((sum, id) => sum + (ownEstimate.get(id) ?? 0), 0),
+            estimateUsdMicro: restEstimates.reduce((sum, e) => sum + e, 0),
+            estimatesUsdMicro: restEstimates,
           };
         }
         for (const id of promise.taskIds) own.add(id);
@@ -2658,6 +2673,7 @@ export class SessionRunner {
         await emit(PROMISED_EVENT, {
           taskIds: promise.taskIds,
           estimateUsdMicro: promise.estimateUsdMicro,
+          ...(promise.estimatesUsdMicro ? { estimatesUsdMicro: promise.estimatesUsdMicro } : {}),
           ...(promise.afterLarge ? { afterLarge: promise.afterLarge } : {}),
         });
       if (waitingForSandbox.length && sandboxAnswer) {

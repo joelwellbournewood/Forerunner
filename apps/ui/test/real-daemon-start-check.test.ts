@@ -491,8 +491,11 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
       if (!card) throw new Error("no plan card");
       await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
       const after = (await client.inbox(me.id)).requests.find((r) => r.id === card.id);
+      // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): the planning call booked a
+      // part of a centime, so what is left of the CHF 1.60 cap is cut to CHF 1.59 (before: CHF
+      // 1.60, half-up, a centime more than there was).
       expect(after?.outcome).toBe(
-        "Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap (CHF 1.60).",
+        "Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap (CHF 1.59).",
       );
       expect((await client.tasks(project.id)).map((t) => t.status)).toEqual(["ready", "ready"]);
       // The planning call has a session row of its own; no work session started.

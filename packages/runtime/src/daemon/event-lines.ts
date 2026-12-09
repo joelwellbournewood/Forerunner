@@ -6,7 +6,7 @@
  * `describeEvent` (`views.ts`); an unknown one gets its type in words and its warning, never
  * JSON. Money is CHF at the day's rate.
  */
-import { formatChf, usdToChfMicro } from "@forerunner/billing";
+import { formatChf, rowsTotal, usdToChfMicro } from "@forerunner/billing";
 import { branchWords } from "@forerunner/capabilities";
 import { quotedWords, saidByName } from "@forerunner/critic";
 import { AUTONOMY_NAMES } from "../enforcement/autonomy.ts";
@@ -734,8 +734,20 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
     // Start, and a session that goes on with the person's earlier one.
     case PROMISED_EVENT_TYPE: {
       const count = Array.isArray(p.taskIds) ? p.taskIds.length : 0;
+      // A01 with W8f-left-24: the promise's figure is its tasks' figures as each reads, cut to
+      // whole centimes and added up (`rowsTotal`), the plan card's total; a promise written
+      // before it carried them reads its sum as before.
+      const rows = list(p, "estimatesUsdMicro").filter(
+        (x): x is number => typeof x === "number" && Number.isFinite(x),
+      );
+      const figure =
+        rows.length > 0
+          ? formatChf(
+              rowsTotal(rows.map((u) => usdToChfMicro(Math.max(0, Math.round(u)), chfPerUsd))),
+            )
+          : chf("estimateUsdMicro");
       return count
-        ? `It promised ${count === 1 ? "1 task" : `${count} tasks`}, about ${chf("estimateUsdMicro")}.`
+        ? `It promised ${count === 1 ? "1 task" : `${count} tasks`}, about ${figure}.`
         : null;
     }
     case JOINED_EVENT_TYPE:

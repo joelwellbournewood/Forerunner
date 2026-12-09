@@ -11,6 +11,7 @@ export {
   isWholeCents,
   MICRO_PER_CENT,
   numberHasMoreThanTwoDecimals,
+  rowsTotal,
   unitsDown,
 } from "@forerunner/billing/cents";
 

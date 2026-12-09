@@ -114,7 +114,7 @@ describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's r
     });
   });
 
-  it("the same rate on Updates: Run evaluations says its USD 2.50 at the daemon's 1.25 (CHF 3.13) when no project has a budget of its own, never at the UI's 0.80 (CHF 2.00)", async () => {
+  it("the same rate on Updates: Run evaluations says its USD 2.50 at the daemon's 1.25 (CHF 3.12) when no project has a budget of its own, never at the UI's 0.80 (CHF 2.00)", async () => {
     const harness = createHarness();
     harness.daemon.state.chfPerUsd = 1.25;
     for (const p of harness.daemon.state.projects) p.budget = { usdMicro: 0, chfMicro: 0 };
@@ -123,6 +123,8 @@ describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's r
     expect(button).toHaveTextContent(
       `Run evaluations (up to ${formatChf(Math.round(2_500_000 * 1.25))})`,
     );
-    expect(formatChf(Math.round(2_500_000 * 1.25))).toBe("CHF 3.13");
+    // A01 (ADR 0008 amendment of 2026-12-09): CHF 3.125 cut to whole centimes, never more than
+    // the limit (before: CHF 3.13, half-up).
+    expect(formatChf(Math.round(2_500_000 * 1.25))).toBe("CHF 3.12");
   });
 });
