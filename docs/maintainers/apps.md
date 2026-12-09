@@ -403,7 +403,9 @@ session's spend, live-early W8j-lce-retrylogcost and its fixup (B2), `session.te
 `real-daemon-session-log-money.test.ts`; each line shows not its own figure rounded alone but its
 part of the session's spend, `shownFigures`: the running total of the view's lines (every line of
 the view, before the level filters, so a filter never moves a figure) at the session's own rate
-(its spend's CHF over its USD), rounded to the centime, less the total before it, so the figures
+(its spend's CHF over its USD), cut to the centime toward zero (A01, ADR 0008's amendment of
+2026-12-09; it was rounded half-up, so a session of CHF 0.0750 read CHF 0.08 in the header and
+its lines), less the total before it, so the figures
 add up at the centimes shown to the spend in the header and the last one ends on it; a line that
 moves the rounded total by nothing reads "less than CHF 0.01", and a line whose text says its own
 figure (the daemon's `costQuote`, at `costQuoteAt`) says this one in its place, so a line says one figure (fixup2
@@ -413,7 +415,9 @@ at real prices, `real-daemon-session-log-money.test.ts`); a run paused or stoppe
 says it in its sentence ("... ran out: it spent CHF 0.02 and listed 2 things left to do; CHF 0.03
 is kept for its review."), its budget and the room kept for its review keeping their own figures,
 and **Tasks in this session** says for each task the figures of its lines in the person's view
-added up (`taskFigures`, whichever view the log is in), where those lines hold all the task spent
+added up (`taskFigures` through `sessionTaskWords`, always the view with Details off, so a task's
+share does not move when Details is ticked and is the figure its paused line says in both views:
+W8j-lce-sharetasks, `real-daemon-session-log-money.test.ts`), where those lines hold all the task spent
 in the session (the daemon's `spent` for it), else the daemon's `spentWords` (a run still in
 flight, a log read in part): so the tasks with the lines of no task add up to the spend in the
 header too (fixup3 live-early, R3: the paused guide read "it spent CHF 0.03" beside CHF 0.02 and

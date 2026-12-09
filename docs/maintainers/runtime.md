@@ -7882,6 +7882,39 @@ calibration and handover reports `chfText` (`src/money-words.ts`, the default ra
 day's rate is at hand). The critic reads a "Spent CHF x" claim and checks it against the
 ledger's CHF (`critic.md`).
 
+**A01 (2026-12-09; ADR 0008 amendment of 2026-12-09): one rounding rule, whole centimes toward
+zero.** Every figure the runtime words goes through `formatChf` / `unitsDown` (billing's
+`cents.ts`, re-exported by `session/money-words.ts` with `floorToCents`, `centShares` and the
+two-decimal checks); `moneyWords` turns a positive "CHF 0.00" into "less than CHF 0.01". The
+sites that rounded on their own now cut: the cards' `chfAt` (`daemon/request-words.ts`: "It
+spent CHF 0.09" beside the session line's CHF 0.09, before CHF 0.10), a monthly job's cap
+(`daemon/run-words.ts`), chat's spent footer (`conversation/depth.ts` `chfSpent`; `chfUp`, an
+"at most" figure, still rounds up), the review answers (`session/session-review-answers.ts`) and
+the commands' CHF numbers (`commands/settings.ts` `chatAskAboveWords`, `runCapWords`). What is
+left of a limit is one helper, `daemon/left-money.ts` `leftMoney(capChf, spentChf, rate)`: the
+CHF set less the CHF booked, cut to whole centimes, its USD that CHF at the day's rate (0 when
+nothing is left); `sessionLeftMoney` (the interrupted session's Update, `crashContinueOf`, and
+the wait block, `waitBlockOf`), `StartGate.monthLeftMoney` ("Left this month") and the start a
+Continue sends (`prelude`: the earlier session's cap CHF less its booked CHF and what the
+sessions that went on with it took, booked or else their cap) all use it, so a Continue starts
+with exactly the CHF it names; `bookedChfOf` and `sessionCapChf` are its readers. A kept
+continuation after a credential wait keeps the cut CHF (`session/runner.ts`). A helper's cap
+(`helpers/event-line.ts` `capWords`) is cut too and says "less than CHF 0.01" without "up to"
+(`helpers/lines.ts`). The session review's log line splits its parts as shares of one total
+(`centShares`), so they add up to the header. A typed CHF has at most two decimals: the
+daemon's `BudgetChfMicro` (task, project and start bodies; `isWholeCents`) and the commands
+(`budget.set` `amountChf`, `session.start` `budgetChf`, a task's `budgetChfMicro`, a monthly
+job's `budget_chf`; `numberHasMoreThanTwoDecimals`) refuse more with `CHF_TWO_DECIMALS`, and
+`parse()` in `server.ts` answers it in that one sentence (409, `details.reason: "chf_decimals"`).
+The spoken summary (`commands/summary.ts`, the project's Read aloud) says the CHF booked (the
+callers pass the booked rate, `bookedRate`), cut. Tests: `real-daemon-budgets.test.ts` (A01
+cases), `helpers-visible.test.ts` ("A01: a helper's cap is never said above the cap"),
+`session-review-inbox.test.ts` (449,999 micro-CHF reads CHF 0.44), and the moved assertions in
+`budget-pause.test.ts`, `task-budget-cap.test.ts`, `session-log-person.test.ts`,
+`notifications-channels.test.ts` and `handover-job.test.ts`. A case that needs a limit a few
+micro-CHF above a spend stores it as one set before the rule (`test/month-cap.ts`
+`storeMonthlyCapChf`); every other case sets it through the route.
+
 ### Person-level lines and Details (design §3.7, §5)
 
 Every `EventView` carries `audience` (`daemon/event-audience.ts`, no Node, shared with the

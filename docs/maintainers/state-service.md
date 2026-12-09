@@ -531,3 +531,19 @@ specialist whose run it is, never its helper's row".
 `views.ts` `eventView` words a `helper.*` event with `helperEventLine` (the daemon's own leaf,
 with the request's CHF rate), so the phone and the web read the same sentence as the session
 log: how the helper ended and what it spent, never the event's type.
+
+## Spent figures are the CHF booked, and what is left is cut to whole centimes (A01, 2026-12-09, ADR 0008 amendment of 2026-12-09)
+
+A task's and a session's spend on the phone is the CHF the ledger booked for it at each entry's
+own rate, as the desktop says it (`bookedMoney` from `@forerunner/runtime/daemon/views`; SK-hv-17).
+`GET /projects/:id/tasks` reads every task's sum in one query (`costLedger.byTaskOf`), `GET
+/tasks/:id` and a transition's reply its own (`costLedger.sum({ taskId })`), and `taskView`
+carries it as `spent` (the phone shows `spent` before `actual`); `GET /sessions` and `GET
+/sessions/:id` give `sessionView` the session's sum, so its `spent` is booked (its counter at the
+service's rate only with no entry), and the phone's session page reads its log shares at that
+spend's rate. Before, a task had no `spent` and a session's was its USD at the service's rate,
+another CHF than the desktop's once the rate moved. What is left (the interrupted session's
+Continue, `crashContinueOf`) comes from the daemon's `leftMoney`: the CHF set less the CHF
+booked, cut to whole centimes (W8j-mgsk-leftcent). Tests: `routes.test.ts` "A01: the phone's
+spent figures are the CHF the ledger booked (SK-hv-17)" (40 calls booked at 0.80, read at 0.70
+and 1.25) and "A01: the phone's Continue carries the CHF left cut to whole centimes".

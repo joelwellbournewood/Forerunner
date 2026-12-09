@@ -550,7 +550,17 @@ store and persists a `Review` with `session_id` set and `task_id` null:
 
 Money in its findings and evidence is CHF (design §5 rule 7): `sessionChecks` converts at the
 ledger's own rate (`ledgerChfMicro / ledgerUsdMicro`), else `DEFAULT_CHF_PER_USD` ("Session cost
-CHF 0.20 exceeded its estimate CHF 0.10 by 100%"); it said "USD 0.2000". d1116-budget-all
+CHF 0.20 exceeded its estimate CHF 0.10 by 100%"); it said "USD 0.2000". A01 (2026-12-09, ADR
+0008 amendment of 2026-12-09, W8j-lce-reviewround): `chfText` says a figure in the whole
+centimes it holds (`formatChf`; before `toFixed(2)`, half-up, so the reviews' CHF 0.048 read CHF
+0.05), and a figure the data does not hold reads CHF 0.00, never "CHF NaN". The summary's cost
+with its two parts ("cost CHF 0.28 (the planned tasks ... the session's own checks ...)", or
+work and reviews) splits the booked cost into shares of it (`centShares`, the first part at the
+rate the cost was booked at), so the parts add up to the cost before them; the daemon's log line
+for `critic.session_review_metrics` does the same (`daemon/views.ts`). Tests:
+`test/session-review.test.ts` (L3-run-2 and l4-chat-carried read the cut figures),
+`packages/runtime/test/session-review-inbox.test.ts` (449,999 micro-CHF reads CHF 0.44 on the
+card and in the corrected summary). d1116-budget-all
 (BA-8, the owner's answer of 2026-11-16: a task's budget and its estimate count its work, its
 reviews and its fixes): a plan the runner marked `counts: "all"` (`planCountsAll`; every plan it
 writes since) is set against what its planned tasks cost, their ledger rows (their runs when

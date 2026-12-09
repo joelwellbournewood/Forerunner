@@ -2344,6 +2344,10 @@ amount above zero under a centime reads "less than CHF 0.01". Continue after For
 or after a wait for Claude, starts with exactly the amount its line names, on your computer and
 on your phone. An amount you type in CHF has at most two decimals; with more (0.015), the field,
 chat and the app say "A CHF amount has at most two decimals, like 0.01 or 0.02." and keep nothing.
+What a session or a task spent reads the same on your phone as on your computer, in the francs
+it cost on the day it ran, whatever the day's exchange rate is now. On a session's page, each
+task's figure under **Tasks in this session** is the one its own lines in the log add up to, and
+it stays the same when you tick **Details**.
 
 A start you ask for is checked the same way wherever you press it: the Start dialog, chat, your
 phone, Approve and start on a plan card and Continue on a budget card. A start above what is
