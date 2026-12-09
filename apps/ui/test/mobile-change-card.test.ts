@@ -178,3 +178,46 @@ describe("inversePlan", () => {
     expect(inversePlan(stop, buildPlanCard(stop, ctx), ctx)).toBeNull();
   });
 });
+
+// A01 fixup1 (W8j-lce-leftcent, never cut: money; ADR 0008 amendment of 2026-12-09, point 1): the
+// phone's card says a stored cap or budget in the whole centimes it holds, toward zero, as the
+// PC's card does. Before, half-up: a monthly cap of CHF 4.375 (an earlier USD 6.25 cap read at
+// 0.70) read "from CHF 4.38", a project budget of CHF 0.015 read "CHF 0.02".
+describe("A01 fixup1: the phone's card reads a stored half-centime down", () => {
+  it("a monthly cap of CHF 4.375 reads CHF 4.37 and a project budget of CHF 0.015 reads CHF 0.01", () => {
+    const month = buildPlanCard(
+      [{ name: "budget.set", params: { scope: "month", amountChf: 150 } }],
+      { ...ctx, monthlyCeilingChfMicro: 4_375_000 },
+    );
+    expect(month).toMatchObject({ oldValue: "CHF 4.37", newValue: "CHF 150.00" });
+    expect(month.sentence).toBe("Raised the monthly cap from CHF 4.37 to CHF 150.00. Undo.");
+    const project = buildPlanCard(
+      [{ name: "budget.set", params: { scope: "project", amountChf: 20, project: "proj_pharma" } }],
+      {
+        ...ctx,
+        projects: [{ id: "proj_pharma", name: "PharmaWatch", budgetChfMicro: 15_000 }],
+      },
+    );
+    expect(project.oldValue).toBe("CHF 0.01");
+    expect(chfShort(4_986_712)).toBe("CHF 4.98");
+  });
+});
+
+// A01 fixup1 (W8j-lce-budgetround): the card builder refuses a plan whose CHF has more than two
+// decimals, whatever built it (a sentence, the Remote controls, an undo): it would say the figure
+// cut while the plan carries the uncut one.
+describe("A01 fixup1: no card for a CHF with more than two decimals", () => {
+  it("budget.set 0.015 and session.start 4.986 are refused in the one sentence; 0.01 makes a card", () => {
+    const TWO = "A CHF amount has at most two decimals, like 0.01 or 0.02.";
+    expect(() =>
+      buildPlanCard([{ name: "budget.set", params: { scope: "session", amountChf: 0.015 } }], ctx),
+    ).toThrow(TWO);
+    expect(() =>
+      buildPlanCard([{ name: "session.start", params: { runner: "pc", budgetChf: 4.986 } }], ctx),
+    ).toThrow(TWO);
+    expect(
+      buildPlanCard([{ name: "budget.set", params: { scope: "session", amountChf: 0.01 } }], ctx)
+        .newValue,
+    ).toBe("CHF 0.01");
+  });
+});

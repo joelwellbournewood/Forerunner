@@ -1,5 +1,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { usdToChfMicro } from "@forerunner/billing";
 import { appDirs, join, Logger, type LogRecord, SimulatedClock } from "@forerunner/platform";
 import type { DeviceRow, HumanRequestRow } from "@forerunner/state";
 import { MemoryVault } from "@forerunner/vault";
@@ -1127,5 +1128,26 @@ describe("fixup2 of helpers-visible: a start's USD that is its CHF's at the rate
       chfMicro: 4_000_000,
     });
     expect(startBudgetAt({ budgetUsdMicro: 7 }, rate)).toEqual({ usdMicro: 7, chfMicro: 6 });
+  });
+});
+
+/**
+ * A01 (SK-hv-2, rule continue-budget-chf-roundtrip, never cut: money; ADR 0008's amendment of
+ * 2026-12-09): the continuation a credential wait keeps carries the CHF alone, the whole
+ * centimes its page named (the CHF figure is the budget); at the reset its session runs on the
+ * USD that CHF allows at that day's rate. The edge: that USD, spent to the last micro and booked
+ * at the same rate as the ledger books it, never comes to more CHF than was kept, for every whole
+ * centime up to CHF 100.00 at 0.70, 0.80 and 1.25.
+ */
+describe("A01: a continuation kept as CHF alone runs on a USD that never books more CHF (SK-hv-2)", () => {
+  it.each([0.7, 0.8, 1.25])("at %s, every whole centime up to CHF 100.00", (rate) => {
+    for (let centimes = 1; centimes <= 10_000; centimes++) {
+      const chfMicro = centimes * 10_000;
+      const budget = startBudgetAt({ budgetChfMicro: chfMicro }, rate);
+      expect(budget?.chfMicro).toBe(chfMicro);
+      const usd = budget?.usdMicro ?? 0;
+      if (usdToChfMicro(usd, rate) > chfMicro)
+        throw new Error(`CHF ${chfMicro} at ${rate}: USD ${usd} books ${usdToChfMicro(usd, rate)}`);
+    }
   });
 });

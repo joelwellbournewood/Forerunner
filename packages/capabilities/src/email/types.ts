@@ -517,6 +517,12 @@ export interface CloudSessionRequest {
   taskId: string;
   /** Hard budget for the session in USD micro-units (the per-email cap). */
   capUsdMicro: number;
+  /**
+   * The per-email cap's CHF (A01, SK-hv-17): the session runs on this CHF, its USD at the rate
+   * when it starts, so a start queued across a rate change never gets more or less than the cap.
+   * Absent from an older caller: the USD stands.
+   */
+  capChfMicro?: number;
   /** Autonomy level in force for the session (the email autonomy level). */
   autonomyLevel: 0 | 1 | 2 | 3 | 4;
   trigger: "email";

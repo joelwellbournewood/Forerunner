@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import { CHF_TWO_DECIMALS } from "@forerunner/billing/cents";
 import type { AppDirs, Clock } from "@forerunner/platform";
 import type { StateStore } from "@forerunner/state";
 import type { Vault } from "@forerunner/vault";
@@ -139,6 +140,14 @@ export function createPlanAllowanceRoutes(deps: PlanAllowanceRoutesDeps): Hono {
   app.post("/settings/plan-allowance", async (c) => {
     const parsed = PlanAllowanceBody.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
+      // A01 fixup1 (W8j-lce-budgetround): more than two decimals is refused in the one sentence
+      // every typed CHF gets; before, 160.005 was kept as CHF 160.01 (round2, half-up).
+      if (parsed.error.issues.some((i) => i.message === CHF_TWO_DECIMALS)) {
+        return c.json(
+          { code: "validation", message: CHF_TWO_DECIMALS, details: { reason: "chf_decimals" } },
+          400,
+        );
+      }
       return c.json(
         {
           code: "validation",

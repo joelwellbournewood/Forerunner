@@ -1,5 +1,6 @@
 import { ForerunnerError } from "@forerunner/platform";
 import { describe, expect, it } from "vitest";
+import { floorToCents, isWholeCents } from "../src/cents.ts";
 import {
   assertMicro,
   chfMicro,
@@ -64,19 +65,39 @@ describe("micro-unit conversion", () => {
 });
 
 describe("formatting", () => {
-  it("shows two decimals, rounding half-up", () => {
+  // A01 (W8j-mgsk-leftcent, W8j-lce-budgetround; ADR 0008 amendment of 2026-12-09): a figure is
+  // shown in the whole centimes it holds, never more (before: half-up, "CHF 1.24" for 1.235).
+  it("shows two decimals, never more than the amount (whole centimes toward zero)", () => {
     expect(formatUsd(1_234_567)).toBe("USD 1.23");
-    expect(formatChf(1_235_000)).toBe("CHF 1.24");
+    expect(formatChf(1_235_000)).toBe("CHF 1.23");
     expect(formatChf(1_234_999)).toBe("CHF 1.23");
     expect(formatChf(0)).toBe("CHF 0.00");
     expect(formatChf(-1_500_000)).toBe("CHF -1.50");
-    expect(formatChf(5_000)).toBe("CHF 0.01");
+    expect(formatChf(-1_505_000)).toBe("CHF -1.50");
+    expect(formatChf(5_000)).toBe("CHF 0.00");
     expect(formatChf(4_999)).toBe("CHF 0.00");
   });
 
+  it("A01: the edges of the rule read down to the centime they hold (4,986,712; 0.015; 0.008; 0.296)", () => {
+    expect(formatChf(4_986_712)).toBe("CHF 4.98");
+    expect(formatChf(15_000)).toBe("CHF 0.01");
+    expect(formatChf(8_000)).toBe("CHF 0.00");
+    expect(formatChf(296_000)).toBe("CHF 0.29");
+    expect(formatChf(449_999)).toBe("CHF 0.44");
+    expect(formatChf(4_980_000)).toBe("CHF 4.98");
+    expect(floorToCents(4_986_712)).toBe(4_980_000);
+    expect(floorToCents(15_000)).toBe(10_000);
+    expect(floorToCents(9_999)).toBe(0);
+    expect(floorToCents(-15_000)).toBe(-10_000);
+    expect(floorToCents(4_980_000)).toBe(4_980_000);
+    expect(isWholeCents(4_980_000)).toBe(true);
+    expect(isWholeCents(15_000)).toBe(false);
+    expect(() => floorToCents(1.5)).toThrow();
+  });
+
   it("supports grouping and other precisions", () => {
-    expect(formatAmount(1_234_567_890, { grouping: "'" })).toBe("1'234.57");
-    expect(formatAmount(1_500_000, { decimals: 0 })).toBe("2");
+    expect(formatAmount(1_234_567_890, { grouping: "'" })).toBe("1'234.56");
+    expect(formatAmount(1_500_000, { decimals: 0 })).toBe("1");
     expect(formatAmount(5_000, { decimals: 4 })).toBe("0.0050");
     expect(formatAmount(123, { decimals: 6 })).toBe("0.000123");
     expect(() => formatAmount(1, { decimals: 7 })).toThrow(ForerunnerError);

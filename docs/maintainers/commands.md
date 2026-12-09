@@ -671,7 +671,11 @@ switch models and do an expensive task, it should warn/ask first"), global, in
 before every longer answer; a stronger model always asks whatever the amount. Medium risk with
 `narrowingActsAtOnce`: a lower amount (or 0) acts at once with its Undo, a higher one is read
 back. A negative amount is refused in one sentence ("The amount is in CHF, 0 or more: 0 makes
-chat ask before every longer answer."), at most CHF 100. Its words: `chatAskAboveWords`, the
+chat ask before every longer answer."), at most CHF 100, and at most two decimals (A01 part b,
+W8j-lce-budgetround: CHF 0.015 is refused with `CHF_TWO_DECIMALS` and nothing is kept; before, it
+was kept and said as CHF 0.01 while chat went on without asking up to CHF 0.015; tests:
+`commands.test.ts` "A01: CHF 0.015 and 0.008 are refused ...", the real-daemon case "CHF 0.015 is
+refused on a task, ..." and the fake daemon's branch). Its words: `chatAskAboveWords`, the
 amount alone ("CHF 0.10", "CHF 0.00"), after its label ("Set the amount above which chat asks
 first from CHF 0.10 to CHF 0.05. Undo."; fixup-d1109-chat-depth: before, "asks first above CHF
 0.10", so the sentence said "asks first" twice). What 0 means is the spec's `effect`, after both

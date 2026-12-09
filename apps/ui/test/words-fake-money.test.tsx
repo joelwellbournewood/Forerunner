@@ -56,7 +56,10 @@ describe("w8f-words-fake, wave 8: the drawer's Save sends the budget only when y
     planned(harness);
     renderApp("/projects/proj_atlas/tasks", harness);
     const { user, form } = await openEdit();
-    expect(within(form).getByTestId("edit-budget")).toHaveValue("1.88");
+    // A01 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09): a budget stored off a centime
+    // (CHF 1.875) reads cut to whole centimes in the field (before: 1.88, half-up), and Save with
+    // the field untouched still sends no budget.
+    expect(within(form).getByTestId("edit-budget")).toHaveValue("1.87");
     const title = within(form).getByTestId("edit-title");
     await user.clear(title);
     await user.type(title, "Write the shipping page in ship.md");

@@ -27,6 +27,7 @@ import {
   Money,
 } from "../../components/ui.tsx";
 import {
+  chfInputProblem,
   chfToMicro,
   formatAmount,
   formatMoney,
@@ -763,7 +764,8 @@ function EditTaskForm({
     if (busy) return;
     const chf = budget.trim() ? chfToMicro(budget) : 0;
     if (chf === null) {
-      setError("The budget is an amount in CHF, like 2.40 or 2,40.");
+      // A01 (W8j-lce-budgetround): more than two decimals is refused as such.
+      setError(chfInputProblem(budget) ?? "The budget is an amount in CHF, like 2.40 or 2,40.");
       return;
     }
     const body: UpdateTaskInput = {

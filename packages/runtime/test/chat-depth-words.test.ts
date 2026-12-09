@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   askLine,
+  atMostChfOf,
+  atMostOf,
   CHAT_THOROUGH_RULES,
   CHAT_WRAP_UP,
   CLOSED_WORDS,
@@ -22,6 +24,7 @@ import {
   thinkItThroughExplain,
   thinkingLongerFact,
   withoutWordsOffer,
+  yesUsdMicro,
 } from "../src/conversation/depth.ts";
 
 /**
@@ -334,4 +337,43 @@ describe("l4-chat-depth, run L4: the lines the app reads itself (L4-chat-202)", 
       withoutWordsOffer("Sonnet is a stronger model than Haiku.\n\nWant me to think it through?"),
     ).toBe("Sonnet is a stronger model than Haiku.");
   });
+});
+
+/**
+ * A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008, amendment of 2026-12-09 on a line's
+ * own figure): an ask line's "at most" is the CHF it says (`chfUp`, the centimes rounded up), and
+ * a Go ahead on another day's rate budgets that CHF: the step says the line's figure and the pass
+ * may spend no more CHF than it. Before, the yes kept the offer day's USD: at 0.80 a line of "at
+ * most CHF 0.21" kept USD 0.2625, which a Go ahead at 1.25 budgeted as "at most CHF 0.33".
+ * Real prices: Sonnet's USD 3 per million tokens in, 15 out, a pass's floor of five calls.
+ */
+describe("A01: a Go ahead budgets the CHF its line said, whatever the day's rate (W8j-lce-quotematch)", () => {
+  const sonnetCall = 6_000 * 3 + 1_200 * 15;
+  const figures = (rate: number, atMostUsdMicro: number): PassFigures => ({
+    rung: "stronger",
+    tier: "sonnet",
+    sameModel: false,
+    estimateUsdMicro: 3 * sonnetCall,
+    atMostUsdMicro,
+    seconds: 20,
+    chfPerUsd: rate,
+  });
+  for (const offered of [0.7, 0.8, 1.25])
+    for (const today of [0.7, 0.8, 1.25])
+      it(`offered at ${offered}, Go ahead at ${today}`, () => {
+        const atMost = atMostOf(3 * sonnetCall, 5 * sonnetCall, offered);
+        const line = askLine(figures(offered, atMost));
+        const said = /\(at most (CHF \d+\.\d\d)\)/.exec(line)?.[1] ?? "";
+        const chfMicro = atMostChfOf(atMost, offered);
+        expect(`CHF ${(chfMicro / 1_000_000).toFixed(2)}`).toBe(said);
+        const budget = yesUsdMicro({ atMostUsdMicro: atMost, atMostChfMicro: chfMicro }, today);
+        // The step says the line's figure ...
+        const step = handOverStep({ ...figures(today, atMost), budgetUsdMicro: budget });
+        expect(step).toBe(`Thinking it through with Sonnet: about 20 seconds, at most ${said}.`);
+        // ... and the most the pass may spend, at today's rate, is within it, to the micro-CHF.
+        expect(budget * today).toBeLessThanOrEqual(chfMicro);
+        expect((budget + 2) * today).toBeGreaterThan(chfMicro - 10_000);
+        // An offer stored before kept its USD only.
+        expect(yesUsdMicro({ atMostUsdMicro: atMost }, today)).toBe(atMost);
+      });
 });

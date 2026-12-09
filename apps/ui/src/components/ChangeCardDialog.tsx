@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CommandResultJson } from "../api/client.ts";
 import { type ChangeCardView, parseChangeCard } from "../api/contracts.ts";
+import { chfWords } from "../lib/money.ts";
 import { inAppText, withoutUndoWord } from "../lib/plain-words.ts";
 import { Badge, Button, ErrorBanner } from "./ui.tsx";
 
@@ -52,7 +53,8 @@ export function ChangeCard({
       ) : null}
       {card.impact.costChfMicro !== undefined ? (
         <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
-          Cost impact: CHF {(card.impact.costChfMicro / 1_000_000).toFixed(2)}
+          {/* A01 (W8j-lce-budgetround): the one rule, whole centimes toward zero. */}
+          Cost impact: {chfWords(card.impact.costChfMicro)}
         </p>
       ) : null}
       {card.undoHint ? (

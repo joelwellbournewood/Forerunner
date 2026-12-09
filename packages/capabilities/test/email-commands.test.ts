@@ -5,11 +5,15 @@ import { forwardedCopy, quotedReply, spoofedFrom } from "@forerunner/testenv";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type CommandOutcome,
+  chfMicroWords,
   EMAIL_COMMAND_TOOL,
   EMAIL_INBOUND_FLAGGED_TOOL,
   emailCommandAudit,
+  formatChfMicro,
+  formatUsdMicroAsChf,
   parseYesNo,
   pickProject,
+  usdMicroAsChfWords,
 } from "../src/email/index.ts";
 import {
   AGENT,
@@ -427,6 +431,8 @@ describe("EmailCommandHandler: what it does with the owner's mail", () => {
       title: "Add quick start",
       status: "ready",
       budget_usd_micro: 6_250_000,
+      // A01 (SK-hv-17): the cap's CHF is the task's budget.
+      budget_chf_micro: 5_000_000,
       est_cost_usd_micro: 90_220,
       owner_agent_id: world.agentId,
       author_human: world.human.id,
@@ -438,6 +444,8 @@ describe("EmailCommandHandler: what it does with the owner's mail", () => {
         projectId: world.projects[0]?.id,
         taskId: outcome.taskId,
         capUsdMicro: 6_250_000,
+        // A01 (SK-hv-17): the session is started on the cap's CHF, its USD at the rate then.
+        capChfMicro: 5_000_000,
         autonomyLevel: 2,
         trigger: "email",
         source: {
@@ -1129,5 +1137,292 @@ describe("approvals by reply (T.11): the same checks apply to the answer", () =>
     expect(parseYesNo("Do it")).toBe("yes");
     expect(parseYesNo("I think yes")).toBeNull();
     expect(parseYesNo("")).toBeNull();
+  });
+});
+
+/**
+ * A01 (SK-hv-17, never cut: money; ADR 0008): what an email command's replies say about money.
+ * The per-email cap is the CHF the person set: the replies name it, the task's budget is it, and
+ * the cloud session is started on it (its USD at the rate when it starts). The completion's
+ * "Cost:" is the CHF the session's cost ledger booked, never its USD at today's rate. Before,
+ * the start carried only the USD of the day the email came, and "Cost:" converted the USD again.
+ */
+describe("A01: an email command's cap and cost are the CHF set and the CHF booked (SK-hv-17)", () => {
+  // claude-sonnet-5-5 at its list price (USD 2 in, USD 10 out per million tokens), a long session.
+  const SONNET_IN = 2;
+  const SONNET_OUT = 10;
+  const history = Array.from({ length: 40 }, (_, i) => ({
+    tokensIn: 18_000 + i * 731,
+    tokensOut: 2_100 + i * 97,
+  }));
+
+  it.each([0.7, 1.25])(
+    "at %s a CHF 2.35 cap is named, budgeted and started as CHF 2.35",
+    async (rate) => {
+      world = await emailWorld({ rate, perEmailCapChfMicro: 2_350_000 });
+      world.provider.pushReplies(
+        interpretation(
+          { kind: "task", project: "Sample", summary: "Add a quick start section to the README" },
+          "README",
+        ),
+      );
+      const stored = await ownerSends(world, { subject: "README", text: "Add a quick start." });
+      const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
+      if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
+      const usd = Math.round(2_350_000 / rate);
+      expect(outcome.capUsdMicro).toBe(usd);
+      const task = await world.store.task.mustGet(outcome.taskId);
+      expect(task).toMatchObject({ budget_usd_micro: usd, budget_chf_micro: 2_350_000 });
+      expect(world.cloud.started[0]).toMatchObject({ capUsdMicro: usd, capChfMicro: 2_350_000 });
+      expect(lastOwnerMail(world)?.parsed.text ?? "").toMatch(/\(cap CHF 2\.35\)/);
+    },
+  );
+
+  // A01 fix-up 2 (the review's note on the guard): at 0.70 and 1.25 a cap's USD read back at the
+  // rate gives the same CHF, so a task budgeted from the USD would pass the case above. At 1.30
+  // CHF 0.60 is USD 0.461538, which reads back as 599,999 micro-CHF ("CHF 0.59"): the task, the
+  // start and the reply keep the CHF the person set.
+  it("at 1.30 a CHF 0.60 cap is named, budgeted and started as CHF 0.60, never CHF 0.59", async () => {
+    const rate = 1.3;
+    world = await emailWorld({ rate, perEmailCapChfMicro: 600_000 });
+    world.provider.pushReplies(
+      interpretation(
+        { kind: "task", project: "Sample", summary: "Add a quick start section to the README" },
+        "README",
+      ),
+    );
+    const stored = await ownerSends(world, { subject: "README", text: "Add a quick start." });
+    const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
+    if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
+    const usd = Math.round(600_000 / rate);
+    expect(usd).toBe(461_538);
+    // The USD read back at the rate is a centime less, cut.
+    expect(formatUsdMicroAsChf(usd, rate)).toBe("CHF 0.59");
+    expect(outcome.capUsdMicro).toBe(usd);
+    const task = await world.store.task.mustGet(outcome.taskId);
+    expect(task).toMatchObject({ budget_usd_micro: usd, budget_chf_micro: 600_000 });
+    expect(world.cloud.started[0]).toMatchObject({ capUsdMicro: usd, capChfMicro: 600_000 });
+    const text = lastOwnerMail(world)?.parsed.text ?? "";
+    expect(text).toMatch(/\(cap CHF 0\.60\)/);
+    expect(text).not.toContain("CHF 0.59");
+  });
+
+  it.each([0.7, 1.25])(
+    "at %s the completion's Cost is the CHF a long session booked at 0.80",
+    async (rate) => {
+      world = await emailWorld({ rate });
+      world.provider.pushReplies(
+        interpretation(
+          { kind: "task", project: "Sample", summary: "Fix the login bug" },
+          "login bug",
+        ),
+      );
+      const stored = await ownerSends(world, { subject: "Login", text: "Fix the login bug." });
+      const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
+      if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
+      const bookedAt = 0.8;
+      for (const [i, call] of history.entries()) {
+        const usdMicro = call.tokensIn * SONNET_IN + call.tokensOut * SONNET_OUT;
+        await world.store.costLedger.record({
+          human_id: world.human.id,
+          agent_id: world.agentId,
+          project_id: world.projects[0]?.id ?? null,
+          session_id: world.sessionId,
+          task_id: outcome.taskId,
+          run_id: `run-${i}`,
+          billing_source_id: null,
+          kind: "api",
+          usd_micro: usdMicro,
+          chf_micro: Math.round(usdMicro * bookedAt),
+          rate_chf_per_usd: bookedAt,
+          plan_usage_share: null,
+          model: "claude-sonnet-5-5",
+          tokens_in: call.tokensIn,
+          tokens_out: call.tokensOut,
+          cache_read_tokens: 0,
+          cache_write_tokens: 0,
+          occurred_at: world.clock.nowIso(),
+        });
+      }
+      const booked = await world.store.costLedger.sum({ sessionId: world.sessionId });
+      expect(booked.entries).toBe(history.length);
+      // The guard: today's rate gives another centime than the ledger booked.
+      expect(formatUsdMicroAsChf(booked.usd_micro, rate)).not.toBe(
+        formatChfMicro(booked.chf_micro),
+      );
+      await world.handler.onSessionCompleted({
+        agentId: world.agentId,
+        sessionId: outcome.sessionId,
+        summary: "Login bug fixed.",
+        costUsdMicro: booked.usd_micro,
+        costChfMicro: booked.chf_micro,
+      });
+      const text = lastOwnerMail(world)?.parsed.text ?? "";
+      expect(text).toContain(`Cost: ${formatChfMicro(booked.chf_micro)}`);
+    },
+  );
+});
+
+/**
+ * A01 fixup1 (W8j-lce-leftcent, never cut: money; ADR 0008 amendment of 2026-12-09, point 1): an
+ * email's CHF is said in the whole centimes it holds, toward zero, as every screen says it. A long
+ * session booked at 0.80 comes to CHF 3.717677: its completion's Cost reads CHF 3.71. Before,
+ * `formatChfMicro` rounded half-up and the mail said CHF 3.72, a centime more than was booked.
+ */
+describe("A01 fixup1: an email's Cost reads the CHF booked in whole centimes toward zero", () => {
+  // claude-sonnet-5-5 at its list price (USD 2 in, USD 10 out per million tokens), 43 calls.
+  const history = Array.from({ length: 43 }, (_, i) => ({
+    tokensIn: 18_000 + i * 731,
+    tokensOut: 2_100 + i * 97,
+  }));
+
+  it("a long session booked at 0.80 and mailed at 1.25 says Cost: CHF 3.71", async () => {
+    world = await emailWorld({ rate: 1.25 });
+    world.provider.pushReplies(
+      interpretation(
+        { kind: "task", project: "Sample", summary: "Fix the login bug" },
+        "login bug",
+      ),
+    );
+    const stored = await ownerSends(world, { subject: "Login", text: "Fix the login bug." });
+    const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
+    if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
+    for (const [i, call] of history.entries()) {
+      const usdMicro = call.tokensIn * 2 + call.tokensOut * 10;
+      await world.store.costLedger.record({
+        human_id: world.human.id,
+        agent_id: world.agentId,
+        project_id: world.projects[0]?.id ?? null,
+        session_id: world.sessionId,
+        task_id: outcome.taskId,
+        run_id: `run-${i}`,
+        billing_source_id: null,
+        kind: "api",
+        usd_micro: usdMicro,
+        chf_micro: Math.round(usdMicro * 0.8),
+        rate_chf_per_usd: 0.8,
+        plan_usage_share: null,
+        model: "claude-sonnet-5-5",
+        tokens_in: call.tokensIn,
+        tokens_out: call.tokensOut,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        occurred_at: world.clock.nowIso(),
+      });
+    }
+    const booked = await world.store.costLedger.sum({ sessionId: world.sessionId });
+    expect(booked.chf_micro).toBe(3_717_677);
+    await world.handler.onSessionCompleted({
+      agentId: world.agentId,
+      sessionId: outcome.sessionId,
+      summary: "Login bug fixed.",
+      costUsdMicro: booked.usd_micro,
+      costChfMicro: booked.chf_micro,
+    });
+    const text = lastOwnerMail(world)?.parsed.text ?? "";
+    expect(text).toContain("Cost: CHF 3.71");
+    expect(text).not.toContain("CHF 3.72");
+    expect(formatChfMicro(4_986_712)).toBe("CHF 4.98");
+    expect(formatChfMicro(-4_986_712)).toBe("-CHF 4.98");
+    expect(formatChfMicro(4_990_000)).toBe("CHF 4.99");
+  });
+});
+
+/**
+ * A01 fix-up 2 (W8j-lce-reviewround's sibling, never cut: money, a false sentence; ADR 0008
+ * amendment of 2026-12-09, point 1): a cost above zero under a centime reads "less than CHF 0.01"
+ * in the mail, as every screen says it; nothing spent stays "CHF 0.00". The floor made a short
+ * task's completion mail "Cost: CHF 0.00" (before the floor, half-up, CHF 0.01 at most of these
+ * amounts). Two short calls on claude-sonnet-5-5 at its list price (USD 2 in, USD 10 out per
+ * million tokens), booked at the day's rate and mailed at it, as the cost of the session and from
+ * its USD.
+ */
+describe("A01 fix-up 2: an email's Cost under a centime reads 'less than CHF 0.01'", () => {
+  const calls = [
+    { tokensIn: 1_200, tokensOut: 150 },
+    { tokensIn: 900, tokensOut: 120 },
+  ];
+  const SONNET_IN = 2;
+  const SONNET_OUT = 10;
+
+  async function shortSession(rate: number) {
+    const w = await emailWorld({ rate });
+    world = w;
+    world.provider.pushReplies(
+      interpretation({ kind: "task", project: "Sample", summary: "Fix the typo" }, "typo"),
+    );
+    const stored = await ownerSends(world, { subject: "Typo", text: "Fix the typo." });
+    const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
+    if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
+    for (const [i, call] of calls.entries()) {
+      const usdMicro = call.tokensIn * SONNET_IN + call.tokensOut * SONNET_OUT;
+      await world.store.costLedger.record({
+        human_id: world.human.id,
+        agent_id: world.agentId,
+        project_id: world.projects[0]?.id ?? null,
+        session_id: world.sessionId,
+        task_id: outcome.taskId,
+        run_id: `run-${i}`,
+        billing_source_id: null,
+        kind: "api",
+        usd_micro: usdMicro,
+        chf_micro: Math.round(usdMicro * rate),
+        rate_chf_per_usd: rate,
+        plan_usage_share: null,
+        model: "claude-sonnet-5-5",
+        tokens_in: call.tokensIn,
+        tokens_out: call.tokensOut,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        occurred_at: world.clock.nowIso(),
+      });
+    }
+    const booked = await world.store.costLedger.sum({ sessionId: world.sessionId });
+    expect(booked.usd_micro).toBe(6_900);
+    expect(booked.chf_micro).toBeGreaterThan(0);
+    expect(booked.chf_micro).toBeLessThan(10_000);
+    return { w, outcome, booked };
+  }
+
+  it.each([0.7, 0.8, 1.25])("the CHF booked at %s reads less than CHF 0.01", async (rate) => {
+    const { w, outcome, booked } = await shortSession(rate);
+    await w.handler.onSessionCompleted({
+      agentId: w.agentId,
+      sessionId: outcome.sessionId,
+      summary: "Typo fixed.",
+      costUsdMicro: booked.usd_micro,
+      costChfMicro: booked.chf_micro,
+    });
+    const text = lastOwnerMail(w)?.parsed.text ?? "";
+    expect(text).toContain("Cost: less than CHF 0.01");
+    expect(text).not.toContain("CHF 0.00");
+  });
+
+  it.each([0.7, 0.8, 1.25])(
+    "a cost known only in USD, at %s, reads less than CHF 0.01",
+    async (rate) => {
+      const { w, outcome, booked } = await shortSession(rate);
+      await w.handler.onSessionCompleted({
+        agentId: w.agentId,
+        sessionId: outcome.sessionId,
+        summary: "Typo fixed.",
+        costUsdMicro: booked.usd_micro,
+      });
+      const text = lastOwnerMail(w)?.parsed.text ?? "";
+      expect(text).toContain("Cost: less than CHF 0.01");
+      expect(text).not.toContain("CHF 0.00");
+    },
+  );
+
+  it("the words: nothing spent is CHF 0.00, a centime and more keep their figure, cut", () => {
+    expect(chfMicroWords(0)).toBe("CHF 0.00");
+    expect(chfMicroWords(1)).toBe("less than CHF 0.01");
+    expect(chfMicroWords(9_999)).toBe("less than CHF 0.01");
+    expect(chfMicroWords(10_000)).toBe("CHF 0.01");
+    expect(chfMicroWords(15_000)).toBe("CHF 0.01");
+    expect(chfMicroWords(3_717_677)).toBe("CHF 3.71");
+    expect(usdMicroAsChfWords(6_900, 0.7)).toBe("less than CHF 0.01");
+    expect(usdMicroAsChfWords(0, 1.25)).toBe("CHF 0.00");
+    expect(usdMicroAsChfWords(90_220, 0.8)).toBe("CHF 0.07");
   });
 });

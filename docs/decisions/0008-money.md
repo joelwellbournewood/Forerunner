@@ -368,3 +368,246 @@ was intended; it was not.
 No amendment above says a spent figure moves with the rate. The test is "sk-carried-nc, SK: what
 was spent reads the CHF booked with it at every later rate" in `apps/ui/test/real-daemon.test.ts`
 (booked at 1.25, read at 1.25 and after a restart at 0.70).
+
+## Amendment of 2026-12-09: a figure of money is cut to whole centimes, never rounded up (A01)
+
+A figure the person reads was rounded half-up wherever it was formatted, so it could say more
+than there was: after a crash with 4,986,712 micro-CHF left the desktop's Update said "the CHF
+4.99 left of its budget" while the phone's card said CHF 4.98 (it floored on its own), a task
+given CHF 0.015 "paused at its budget of CHF 0.02", a helper's cap of CHF 0.296 read CHF 0.30,
+and the session review's parts were each rounded on their own beside the total
+(W8j-mgsk-leftcent, W8j-lce-budgetround, W8j-lce-reviewround, the helper cap figure).
+
+1. **One rule for every figure shown: whole centimes toward zero.** `formatAmount` (billing and
+   the UI) cuts with `unitsDown`; `floorToCents` (`packages/billing/src/cents.ts`, dependency
+   free, so the UI reaches it through `@forerunner/runtime/session/money-words`) is the one
+   helper. An amount above zero that would read "CHF 0.00" reads "less than CHF 0.01"
+   (`moneyWords`, the UI's `chfWords`), the helper's cap included. Conversions between USD and
+   CHF stay half-up (they are not figures shown), and so does what a Continue on a budget card
+   adds (ADR 0112: a whole amount rounded up so the run has what it needs).
+2. **What is left is the CHF set less the CHF booked, cut to whole centimes, and a Continue starts
+   with exactly that.** `leftMoney` (`daemon/left-money.ts`) builds it for the interrupted
+   session's Update (`crashContinueOf`, on the desktop and the phone), the session page's
+   Continue (`waitBlockOf`), the start check's "Left this month" (`monthLeftMoney`) and the start
+   a Continue sends (`prelude`: the earlier session's cap less its booked CHF and what a session
+   that went on with it took). Its USD is that CHF at the day's rate. Before, the Continue started
+   with the USD left turned back into CHF at the day's rate, another figure once the rate moved.
+   A kept continuation of a session that waited for a credential keeps the same cut CHF (the
+   amendment below on the continuation says how it reads the CHF booked).
+3. **A CHF amount a person types has at most two decimals.** The fields (Start, the task drawer,
+   New task, Settings' money fields and the monthly jobs' caps), the daemon's bodies
+   (`BudgetChfMicro`: task, project and start bodies) and the commands (`budget.set`
+   `amountChf`, `session.start` `budgetChf`, a task's `budgetChfMicro`, a monthly job's
+   `budget_chf`) refuse more in one sentence: "A CHF amount has at most two decimals, like 0.01
+   or 0.02." A limit stored off a centime before this rule reads cut to whole centimes.
+4. **The parts of one total are shares of it.** A line that says a total in parts (the session
+   review's planned tasks and own checks, or work and reviews) cuts them as the session log cuts
+   each line's share (`centShares`: the running total cut to whole centimes less the one before),
+   so they add up to the total the header says.
+5. **A total of estimates is its rows as each reads, added up.** The plan card says each task's
+   figure cut to whole centimes and its total as their sum, so the total adds up as read (W15-72:
+   three rows of about CHF 0.44 total CHF 1.32, never 1.33). Approve and start's start line ("It
+   promised 2 tasks, about CHF X.") and the session review's "against an estimate of" cut the sum
+   of the estimates instead, so two tasks of CHF 0.1255 and CHF 0.1350 read "about CHF 0.25" on the
+   card and "about CHF 0.26" in the session (W8f-left-24). One helper now gives all three:
+   `rowsTotal` (`cents.ts`), each row cut, added up, or the exact sum when that is under a centime
+   (it then reads "less than CHF 0.01"). The promise keeps its rows (`session.promised`
+   `estimatesUsdMicro`); a promise written before it kept them reads its sum, cut, as before.
+
+Tests: `apps/ui/test/real-daemon-budgets.test.ts` ("A01: what is left is cut to whole centimes
+..." at 0.70, 0.80 and 1.25 across restarts; "A01: a typed CHF budget has at most two decimals
+..."), `services/state-api/test/routes.test.ts` ("A01: the phone's Continue carries the CHF left
+..."), `apps/ui/test/money-floor-a01.test.tsx`, `packages/runtime/test/helpers-visible.test.ts`
+("A01: a helper's cap is never said above the cap"), `packages/runtime/test/session-review-inbox.test.ts`
+(449,999 micro-CHF reads CHF 0.44), `packages/billing/test/money.test.ts`,
+`packages/runtime/test/promise-total-a01.test.ts` (point 5 at 0.70, 0.80 and 1.25 over a
+twelve-task plan at real prices) and `apps/ui/test/real-daemon-start-check.test.ts` ("learned
+estimate: Approve and start's start line ...", the card's figure and the start line through the
+real daemon).
+
+## Amendment of 2026-12-09 on a line's own figure (A01)
+
+The session page says each line's part of the session's spend where the line's sentence says its
+own figure (`costQuote`). That place was found loosely: a paused run's quote was the last "it
+spent CHF x" anywhere in its line, so a task titled "Fix: it spent CHF 9.99" whose pause line had
+no figure of its own read "Fix: it spent less than CHF 0.01"; a failed run whose words ended
+"(CHF 0.03)." had the model's figure replaced; and the page fell back to the last place the words
+appeared. And the part, a centime more than the run's own figure at times, could read past what
+the sentence bounds it by: "this run spent CHF 0.13, CHF 0.13 in all", or a helper "stopped at
+its cap of CHF 0.29 ... for CHF 0.30" (W8j-lce-quotematch, W8j-lce-stopquote).
+
+1. **A line's quote is the figure its own sentence wrote, found where it wrote it.** The run's
+   sentence is its summary after "The run " at the line's end (`runSentenceAt`), its first spend
+   figure the quote; a `task.finished` line has one only in its "finished" or "tried again" form
+   matched whole, a helper's end only after how long it ran. A line with none says no part in its
+   text: the page substitutes only at `costQuoteAt`.
+2. **A part never reads past what its sentence bounds.** The daemon names `costQuoteMost`, the
+   limit the sentence names less the room kept for its review, or a helper's cap, where the run's
+   own figure is within it; the page reads a part above it at that most and gives the centime to
+   the nearest line, earlier first, whose part was cut down, so the parts still add up to the
+   header. A part below its own figure by more than a centime happens only where the sentence was
+   written at another day's rate than the ledger booked (a run over midnight): its sentence stays
+   true. A run's "this run spent CHF a, CHF b in all" whose part reaches what is left of b after
+   its helpers says it in one figure, "it spent CHF b" (the earlier runs then spent less than a
+   centime): never the run's figure and the task's in all as one figure twice.
+3. **A chat yes covers the CHF its line said.** An ask line's "at most" (rounded up to the
+   centime, as it is a promise of the most) is kept as `atMostChfMicro`; a Go ahead, a typed yes
+   or Think it through budgets that CHF at today's rate, so its step says the line's figure and
+   the pass spends no more CHF than the person accepted. Before, the yes kept the offer day's
+   USD: offered at 0.80 with "at most CHF 0.04", a Go ahead at 1.25 said "at most CHF 0.07".
+
+Tests: `packages/runtime/test/chat-depth.test.ts` ("A01: a Go ahead after the rate moved ...",
+0.80 to 1.25, 0.80 to 0.70 and 1.25 to 0.70 across a restart), `packages/runtime/test/chat-depth-words.test.ts`,
+`packages/runtime/test/quote-anchor.test.ts` (0.70, 0.80 and 1.25, a helper cap of CHF
+0.296), `apps/ui/test/session-log-figures.test.ts` ("A01: a paused run's part is said where its
+sentence wrote it ...", 400 random sessions of paused runs and helpers at real prices),
+`apps/ui/test/session.test.tsx` ("A01: the page says a line's part only where ...") and
+`apps/ui/test/real-daemon-quote-anchor.test.ts` (a run paused at 0.70, read again after a restart
+at 1.25).
+
+## Amendment of 2026-12-09: a credential wait's continuation goes on with the CHF its page names (A01)
+
+A session the person started that ended to wait for its Claude credential keeps its
+continuation with the rest of its budget, and its page names that rest: the wait block's figure
+over the meter and Continue's "the CHF x left of its budget". The runner kept the CHF set less
+the session row's live USD counter at the rate of the moment, while the page reads the CHF its
+ledger booked; the counter misses what only the ledger books (the critic's review of a finished
+task), so at 1.25 a CHF 8.00 session with CHF 0.16 booked went on with CHF 7.98 under a page
+saying CHF 7.83, more than was left of the CHF set (SK-hv-2, rule continue-budget-chf-roundtrip).
+
+1. **The continuation keeps the figure its page names.** `sessionLeftOf`
+   (`daemon/left-money.ts`): the CHF set less the CHF the session's ledger booked (each entry at
+   the rate of its day), cut to whole centimes, read by the wait block, the interrupted session's
+   Continue and the runner's kept continuation alike. None is kept when that is under a centime:
+   a continuation kept with CHF 0 would start with the project's default budget, as a start that
+   names no budget does.
+2. **It carries the CHF alone.** The CHF figure is the budget (W8i-chf-anchor): at the reset its
+   session runs on the USD that CHF allows at that day's rate (`startBudgetAt`), whatever the rate
+   when it was kept; that USD, spent to the last micro and booked at the same rate, never comes to
+   more CHF than was kept. Its USD may differ from the USD left on the day it was kept, by design.
+
+Tests: `apps/ui/test/real-daemon-continuation-money.test.ts` (booked at 0.70, 0.80 and 1.25, the
+page, the kept continuation and the session that goes on after a restart at another rate),
+`packages/runtime/test/continuation.test.ts` ("A01: the continuation a credential wait keeps
+..."), `packages/runtime/test/left-money.test.ts` and `packages/runtime/test/start-gate.test.ts`
+("A01: a continuation kept as CHF alone ...", every whole centime up to CHF 100.00 at 0.70, 0.80
+and 1.25).
+
+## Amendment of 2026-12-09: a task check's cost and an email command's cap and cost (A01)
+
+The amendment of 2026-12-04 made every sum of what was spent the CHF booked. Three figures still
+converted a USD at the reader's rate (SK-hv-17, rule spent-figure-from-booked-ledger): the
+session's "Checked the task list after ..." line, chat's "Checking the tasks cost ..." and an
+email session's completion "Cost:". An email command's cap was also read back from its USD.
+
+1. **A task check's cost is the CHF its run booked.** `checkCostChf` (`session/task-check.ts`):
+   the ledger's CHF for the check's run, its USD at the rate only when the ledger has no row.
+   The session's line and chat's footer both read it.
+2. **An email session's "Cost:" is the CHF its ledger booked.** The cloud runner hands the
+   session result's `spentChfMicro` to the completion mail; the USD at today's rate is said only
+   by an older caller that gives no CHF.
+3. **The per-email cap is the CHF set.** The over-cap reply and the acknowledgement name that
+   CHF; the task's budget is it beside its USD; the session is started on it, its USD at the rate
+   when it starts (`startBudgetAt`), so a start queued across a rate change is given the cap the
+   person set. An explicit USD cap stays a USD cap, its CHF at the day's rate.
+
+Tests: `packages/runtime/test/task-check.test.ts` and `chat-fix-tasks.test.ts` (booked at 0.80,
+read at 0.70 and 1.25), `packages/capabilities/test/email-commands.test.ts` ("A01: an email
+command's cap and cost are the CHF set and the CHF booked", a 40-call session at Sonnet's list
+price) and `services/cloud-runner/test/runner.test.ts` (an emailed task at 0.70 and 1.25).
+
+## Amendment of 2026-12-09: the phone's log lines and the amount above which chat asks (A01)
+
+Two figures part (a) of A01 left behind. The phone's session log (the state service's
+`/sessions/:id/events`) read each line's USD at the service's rate while the desktop's reads it at
+the rate its session booked at (point 2 of the amendment of 2026-12-04), so a review booked as
+CHF 0.05 at 0.80 read CHF 0.04 at 0.70 and CHF 0.08 at 1.25 on the phone. And the amount above
+which chat asks first took CHF 0.015 through `settings.set` and said it as CHF 0.01.
+
+1. **The phone's log reads at the booked rate.** One helper, `sessionBookedRate`
+   (`daemon/left-money.ts`), gives the rate for the desktop's log and the phone's.
+2. **The amount above which chat asks first has at most two decimals**, refused in the one
+   sentence every typed CHF is refused with.
+
+Tests: `services/state-api/test/routes.test.ts` ("a session's log lines read at the rate it booked
+at", at 0.70 and 1.25), `packages/commands/test/commands.test.ts` ("A01: CHF 0.015 and 0.008 are
+refused ...") and `apps/ui/test/real-daemon-budgets.test.ts` ("CHF 0.015 is refused on a task,
+...").
+
+## Amendment of 2026-12-09: every place a CHF is typed, and every figure read, follows the rule (A01, fix-up 1)
+
+The review of A01 found the rule of point 3 (amendment of 2026-12-09, "a figure of money is cut to
+whole centimes") missing where a CHF is typed outside the desktop's fields, and guards of points 1,
+3 and 4 that no test would miss:
+
+- The phone's Remote amount field and its typed or spoken sentences took CHF 0.015: the card said
+  CHF 0.01 while `amountChf` 0.015 was sent. The phone now refuses it in the one sentence at three
+  places: the parser (`mobile/intent.ts`, a refusal and no plan), the card builder
+  (`planAmountProblem` in `mobile/change-card.ts`, whatever built the plan) and the controller's
+  one send (`sendPlan`). Phone chat says it in place and relays nothing. An undo restores a stored
+  project budget or month cap in whole centimes. A decimal comma ("1,50") stays one amount.
+- A monthly job's "Budget for the run (CHF)" refused 0.015 by greying out Apply with no word of
+  why. The field is now a CHF field (`runChfProblem`) that says the one sentence, or why else it is
+  refused, under it.
+- The Claude subscription allowance (Settings, its route `POST /settings/plan-allowance`, the
+  setup question and `fr setup --plan-chf-monthly`) kept 160.005 as CHF 160.01 and 99.999 as
+  CHF 100.00. It is refused in the one sentence: the route answers 400 `validation` with
+  `details.reason` `chf_decimals`, the setup question keeps the default and says why, the flag
+  fails.
+- The test daemon (`apps/ui/test/fake-daemon.ts`) refused none of the commands and answered the
+  bodies 400 where the daemon answers 409 `conflict` `chf_decimals`; it now answers as the daemon
+  does, and one probe (`apps/ui/test/chf-refusals.ts`) reads both.
+
+Tests: `apps/ui/test/mobile-remote.test.tsx` and `apps/ui/test/mobile-intent.test.ts` ("A01
+fixup1"), `apps/ui/test/money-typed-a01.test.tsx` (every desktop field, the stored half-centime on
+Settings and the change card, the fake's answers), `apps/ui/test/settings-plan-allowance.test.tsx`,
+`apps/ui/test/real-daemon-budgets.test.ts` ("A01 fixup1: the allowance takes at most two decimals",
+across a restart), `packages/runtime/test/plan-allowance-route.test.ts`,
+`packages/runtime/test/subscription-path.test.ts`, and for the figures read:
+`packages/capabilities/test/email-commands.test.ts` (an email's Cost, CHF 3.717677 reads CHF 3.71),
+`packages/commands/test/commands.test.ts` (the summary read aloud says the CHF booked at 1.25 on a
+day at 0.70, CHF 5.60), `services/cloud-runner/test/runner.test.ts` (the email port runs on the
+cap's CHF and hands the completion the CHF booked), `packages/runtime/test/run-indicator.test.ts`,
+`apps/ui/test/mobile-change-card.test.ts`, `packages/critic/test/session-review.test.ts` and
+`packages/runtime/test/promise-total-a01.test.ts` (the parts of CHF 0.18 add up to it). Each
+fails when its guard is taken out.
+
+## Amendment of 2026-12-09 on figures under a centime (A01 fix-up 2)
+
+Point 1 of the first amendment of this day says an amount above zero that would read "CHF 0.00"
+reads "less than CHF 0.01". The floor itself moved every amount of 5,000 to 9,999 micro-CHF from
+"CHF 0.01" (half-up) to "CHF 0.00", so each place that formatted a spent or estimated figure
+without `moneyWords` began to say money that was spent as none. The review of A01 fix-up 1 found
+it in the session review ("cost CHF 0.00", "the ledger shows CHF 0.00" for a session that booked
+CHF 0.0068); following the data found it in the session log's critic review line, the start line
+and the line of a task made ready while a session ran, the task drawer's run line after a switch,
+the switch lines, a plan's approval steps, the chat's facts about the last session, the
+calibration notice, the model watch's eval cost, the summary's correction and the email's Cost.
+
+1. **Every spent or estimated figure goes through the words.** The runtime's `chfMicroWords`
+   and `chfWordsAt` (`src/money-words.ts`), `moneyWords` and `aboutWords`, the UI's `chfWords`,
+   and the email module's `chfMicroWords` (the capabilities package cannot use the runtime's
+   helper). A part of a total that cuts to zero but holds money reads "less than CHF 0.01" too.
+   Nothing spent stays "CHF 0.00". A budget or cap the person typed has whole centimes and is
+   said as typed. A guard (`packages/runtime/test/money-words-sweep.test.ts`) holds each source
+   file to the bare formatter calls this sweep read, each with its reason.
+2. **A figure the person set is said as set.** The session review's "budget" is the session's
+   `budget_cap_chf_micro`, never its USD read back at the ledger's rate, which tiny rows each
+   rounded on their own put a hair under the day's ("budget CHF 4.99" for CHF 5.00 at 1.25).
+3. **A task's title or the model's words are never the summary's claim** (rule
+   cost-quote-anchor, the amendment on a line's own figure): the review reads only the summary's
+   own sentences (`ownSummaryText`), so a task titled "Fix: it spent CHF 9.99" files no cost
+   finding and leaves the grade alone.
+4. **Conversions that set a budget stay half-up.** `withRunChfSet` (`commands/settings.ts`) and
+   `jobRunChf` (`jobs/calibration.ts`) turn a monthly job's legacy USD budget into the CHF kept,
+   rounded half-up to the centime: they set a limit, they do not say a figure, and the CHF they
+   keep is then said as set. A figure read back from them is cut like every other.
+
+Tests: `packages/critic/test/session-review-a01-fixup2.test.ts`,
+`packages/runtime/test/under-a-centime-a01.test.ts`,
+`packages/runtime/test/session-review-inbox.test.ts` (the card and the corrected summary),
+`packages/runtime/test/credential-switch.test.ts` (the drawer's run line),
+`packages/capabilities/test/email-commands.test.ts` (the Cost, and a cap of CHF 0.60 at 1.30
+whose USD reads back as 599,999 micro-CHF), and `apps/ui/test/real-daemon-quote-anchor.test.ts`
+(the session review through the real daemon at 0.70 and 1.25, read again after a restart). Each
+was run against the code before this amendment and failed.

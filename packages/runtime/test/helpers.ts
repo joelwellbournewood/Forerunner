@@ -331,7 +331,9 @@ export function removeHomes(homes: string[]): void {
  * not the review: their tasks are done after an accept, as a person's would be, and `inner`
  * sees only the calls it was written for. `sendBack`: how many first verdicts send the work
  * back (`revise`, one major finding) before the critic accepts (helpers-core: a helper's parent
- * the critic sends back).
+ * the critic sends back). `reviewTokensIn`: the input tokens each review call reports (A01,
+ * SK-hv-2: a review that reads the brief, the diff and the checks at length books more than the
+ * 100 of the default).
  */
 export class AcceptingCriticProvider implements ModelProvider {
   readonly name: string;
@@ -340,6 +342,7 @@ export class AcceptingCriticProvider implements ModelProvider {
   constructor(
     private readonly inner: ModelProvider,
     private readonly sendBack = 0,
+    private readonly reviewTokensIn = 100,
   ) {
     this.name = inner.name;
   }
@@ -400,7 +403,7 @@ export class AcceptingCriticProvider implements ModelProvider {
       type: "message_end",
       stop_reason: answered ? "end_turn" : "tool_use",
       usage: {
-        input_tokens: 100,
+        input_tokens: this.reviewTokensIn,
         output_tokens: 20,
         cache_read_input_tokens: 0,
         cache_creation_input_tokens: 0,

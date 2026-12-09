@@ -6,15 +6,29 @@
  * about 9 billion units, far beyond any cap Forerunner enforces.
  *
  * Rounding rule, used everywhere a fractional value becomes an integer (decimal input to
- * micro-units, currency conversion, shares of a cap, 2-decimal display): half-up, with ties
- * rounded away from zero (0.5 -> 1, -0.5 -> -1). Binary float noise on decimal inputs
+ * micro-units, currency conversion, shares of a cap): half-up, with ties rounded away from zero
+ * (0.5 -> 1, -0.5 -> -1). A figure shown with its decimals is cut to the places it holds, never
+ * more than the amount (`formatAmount`, `floorToCents` in cents.ts; ADR 0008 amendment of
+ * 2026-12-09). Binary float noise on decimal inputs
  * (1.005 * 1e6 = 1004999.9999999999) is absorbed by a tiny epsilon before flooring; the
  * epsilon is far below any real tie at the magnitudes money takes.
  */
 import { ForerunnerError } from "@forerunner/platform";
+import { MICRO_PER_CENT, unitsDown } from "./cents.ts";
+
+export {
+  CHF_TWO_DECIMALS,
+  centShares,
+  floorToCents,
+  hasMoreThanTwoDecimals,
+  isWholeCents,
+  MICRO_PER_CENT,
+  numberHasMoreThanTwoDecimals,
+  rowsTotal,
+  unitsDown,
+} from "./cents.ts";
 
 export const MICRO_PER_UNIT = 1_000_000;
-export const MICRO_PER_CENT = 10_000;
 
 export type Currency = "USD" | "CHF";
 
@@ -106,15 +120,20 @@ export interface FormatOptions {
   grouping?: string;
 }
 
-/** Format micro-units as a plain decimal string with fixed decimals, rounding half-up. */
+/**
+ * Format micro-units as a plain decimal string with fixed decimals, never more than the amount:
+ * the digits shown are the whole places it holds, toward zero (A01, ADR 0008 amendment of
+ * 2026-12-09: "the CHF 4.99 left" of 4,986,712 micro-CHF promised a centime that was not there).
+ * Conversions between currencies and micro-units stay half-up (point 1); only the figure shown
+ * is cut to its places.
+ */
 export function formatAmount(micro: number, opts: FormatOptions = {}): string {
   assertMicro(micro);
   const decimals = opts.decimals ?? 2;
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 6) {
     throw validationError("decimals must be an integer between 0 and 6", { decimals });
   }
-  const scale = 10 ** (6 - decimals);
-  const units = roundHalfUp(micro / scale);
+  const units = unitsDown(micro, decimals);
   const negative = units < 0;
   const abs = Math.abs(units);
   const divisor = 10 ** decimals;

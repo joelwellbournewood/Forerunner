@@ -316,8 +316,10 @@ export interface TaskMirrorExtras {
 }
 
 export function formatMicro(micro: number): string {
-  // Round half up on cents (1.275 -> 1.28), not on the binary float.
-  return (Math.round(micro / 10_000) / 100).toFixed(2);
+  // A01 (ADR 0008): whole centimes toward zero (1.275 -> 1.27), on the integer, never the float.
+  const m = Math.round(micro);
+  const cents = (m - (m % 10_000)) / 10_000;
+  return (cents / 100).toFixed(2);
 }
 
 /** Pure mapping of a task row (plus ledger and review facts) to a project item. */

@@ -94,3 +94,12 @@ frames it does not know, so the phone and older shells still get their reply. A 
 never stops a turn: `POST /chat/turns/:id/stop` does (and `/answer-now` for a longer answer).
 `/events` sends `conversation.changed {projectId}` when a turn starts, takes a step or ends, and a
 screen that shows that conversation reads it again.
+
+## Amendment 2026-12-09: money is cut to whole centimes, and typed CHF has two decimals (A01)
+
+Point 6's "half-up" is replaced (ADR 0008's amendment of 2026-12-09): the UI's `formatAmount`,
+`formatChf`, `formatMoney`, `chfWords` and `aboutChf` cut a figure to whole centimes toward zero
+(`floorToCents`, reached through `@forerunner/runtime/session/money-words`), and an amount above
+zero that would read "CHF 0.00" reads "less than CHF 0.01". `chfToMicro` refuses an amount with
+more than two decimals (null), and the budget fields say why with `chfInputProblem`: "A CHF amount
+has at most two decimals, like 0.01 or 0.02." The daemon refuses such a body in the same sentence.

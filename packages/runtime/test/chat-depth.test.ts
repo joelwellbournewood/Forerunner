@@ -1721,3 +1721,40 @@ describe("l4-chat-depth, run L4: the history is read from the prompt cache (L4-c
     expect(second?.messages[0]).toEqual(first?.messages[0]);
   });
 });
+
+/**
+ * A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008, amendment of 2026-12-09 on a line's
+ * own figure), through the conversation agent and its store: an ask line offered at 0.80, the
+ * app started again on a day of 1.25, then Go ahead. The step says the line's "at most" and the
+ * pass's budget at 1.25 is no more CHF than it. Before, the yes kept the USD of 0.80, so the step
+ * said a higher "at most" and the pass could spend more CHF than the person accepted.
+ */
+describe("A01: a Go ahead after the rate moved budgets the CHF the line said (W8j-lce-quotematch)", () => {
+  it.each([
+    [0.8, 1.25],
+    [0.8, 0.7],
+    [1.25, 0.7],
+  ])("offered at %s, Go ahead at %s after a restart", async (offered, today) => {
+    let rate = offered;
+    const w = await world({
+      replies: [textReply("It fails because the stylesheet is not linked.", { times: 3 })],
+      deps: { chfPerUsd: () => rate },
+    });
+    await seedPass(w, { depth: "stronger", model: "fake-sonnet", costUsdMicro: 1_000 });
+    const r = await w.chat(`use a stronger model: ${QUESTION}`);
+    const atMost = atMostChf(r.reply);
+    expect(atMost, r.reply).toBeGreaterThan(0);
+    const stored = (await offerRows(w)).at(-1) as { atMostChfMicro?: number };
+    expect(stored.atMostChfMicro).toBe(Math.round(atMost * 1_000_000));
+    rate = today;
+    w.restart();
+    const steps: string[] = [];
+    const go = await w.chat("Go ahead.", { offer: r.transcriptId, onStep: (l) => steps.push(l) });
+    expect(go.footer, go.reply).toMatch(/^Thought it through with Sonnet · /);
+    const handOver = steps.find((s) => s.startsWith("Thinking it through with Sonnet"));
+    expect(atMostChf(handOver), steps.join("\n")).toBe(atMost);
+    const budget = w.runs.at(-1)?.req.budget.limits.budgetUsdMicro ?? Number.POSITIVE_INFINITY;
+    expect(budget * today).toBeLessThanOrEqual(atMost * 1_000_000);
+    expect(go.costUsdMicro * today).toBeLessThanOrEqual(atMost * 1_000_000);
+  });
+});

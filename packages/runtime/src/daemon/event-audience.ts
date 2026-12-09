@@ -312,42 +312,153 @@ export function costQuoteOf(
   ownUsdMicro: number,
   figure: string,
   text: string,
-): { costQuote: string; costQuoteAt: number } | undefined {
+): CostQuote | undefined {
   const cost = p.costUsdMicro;
   if (typeof cost !== "number" || cost !== ownUsdMicro || !(cost > 0)) return undefined;
   if (type === "task.finished" && p.outcome === "paused") {
-    let last: RegExpExecArray | undefined;
-    for (const m of text.matchAll(RUN_SPENT_WORDS)) last = m;
-    const quote = last?.[2];
-    return last && quote
-      ? { costQuote: quote, costQuoteAt: last.index + (last[1]?.length ?? 0) }
-      : undefined;
+    // A01 (W8j-lce-quotematch): the run's own sentence, where the line wrote it (after the
+    // task's name), never a title or the model's words that read like it.
+    const from = runSentenceAt(p, text);
+    if (from < 0) return undefined;
+    const sentence = text.slice(from);
+    const m = RUN_SPENT_WORDS.exec(sentence);
+    const quote = m?.[2];
+    if (!m || !quote) return undefined;
+    const at = m.index + (m[1]?.length ?? 0);
+    const most = runQuoteMost(sentence.slice(0, at), sentence.slice(at + quote.length), quote);
+    return {
+      costQuote: quote,
+      costQuoteAt: from + at,
+      ...(most === undefined ? {} : { costQuoteMost: most }),
+    };
   }
+  // As the line says it (`moneyWords`): never "CHF 0.00" for a cost above zero.
+  const words = figure === "CHF 0.00" ? "less than CHF 0.01" : figure;
   if (type === "task.finished") {
-    // As the line says it (`moneyWords`): never "CHF 0.00" for a cost above zero.
-    const words = figure === "CHF 0.00" ? "less than CHF 0.01" : figure;
-    return text.endsWith(` (${words}).`)
+    // A01 (W8j-lce-quotematch): only a run's "finished" or "tried again" line says its cost, at
+    // its end ('The coder finished "X" (CHF 0.02).'); a failed run's line ends with the model's
+    // words, which can read "(CHF 0.02).".
+    if (typeof p.outcome === "string" && WORDS_OF_THEIR_OWN.has(p.outcome)) return undefined;
+    const line = new RegExp(
+      `^[^"]+ (?:finished|tried) (?:"[^"]*"|the task)(?: again)? \\(${escaped(words)}\\)\\.$`,
+    );
+    return line.test(text)
       ? { costQuote: words, costQuoteAt: text.length - words.length - 2 }
       : undefined;
   }
   // helpers-visible (HL-11): a helper's end says its cost inside its sentence ("The coder's
-  // helper finished in 2 min for CHF 0.07: ..."), once, after " for ".
+  // helper finished in 2 min for CHF 0.07: ..."), once, after how long it ran (A01,
+  // W8j-lce-quotematch: there and nowhere else).
   if (type === "helper.finished") {
-    const words = figure === "CHF 0.00" ? "less than CHF 0.01" : figure;
-    const at = text.indexOf(` for ${words}`);
-    return at >= 0 ? { costQuote: words, costQuoteAt: at + 5 } : undefined;
+    const m = new RegExp(
+      `^(The .+?'s helper (?:finished in|stopped at (.+?) after|was stopped with .+? after|ran out of time after|failed after) (?:less than a minute|\\d+ min) for )${escaped(words)}(?![\\d.])`,
+    ).exec(text);
+    const head = m?.[1];
+    if (!m || !head) return undefined;
+    // A01: stopped at a cap it did not pass, its part reads no more than that cap.
+    const cap = m[2] ? centimesIn(m[2]) : undefined;
+    const most = cap !== undefined && centimesOfWords(words) <= cap ? cap : undefined;
+    return {
+      costQuote: words,
+      costQuoteAt: head.length,
+      ...(most === undefined ? {} : { costQuoteMost: most }),
+    };
   }
+  // A01 fix-up 2: the review's line says a cost under a centime as "less than CHF 0.01" too.
   if (type === "critic.review")
-    return text.endsWith(`, ${figure}.`)
-      ? { costQuote: figure, costQuoteAt: text.length - figure.length - 1 }
+    return text.endsWith(`, ${words}.`)
+      ? { costQuote: words, costQuoteAt: text.length - words.length - 1 }
       : undefined;
   return undefined;
+}
+
+/** A line's own cost as its text says it (`costQuoteOf`). */
+export interface CostQuote {
+  costQuote: string;
+  costQuoteAt: number;
+  /**
+   * A01 (the sibling of W8j-lce-stopquote): the most the line's part of the session's spend may
+   * read in `costQuote`'s place, in whole centimes, for its sentence to stay true: the limit it
+   * names less the room it keeps for its review ('paused before its budget of CHF 0.06 ran out:
+   * it spent CHF 0.03 ...; CHF 0.03 is kept for its review'), or a helper's cap ('stopped at its
+   * cap of CHF 0.29 after 3 min for CHF 0.29'), where the run's own figure is within it. Before,
+   * a part a centime over its own figure could read past it. Absent: no bound. (The task's spend
+   * in all the sentence names after the run's is the page's to keep apart: `sayPart`.)
+   */
+  costQuoteMost?: number;
+}
+
+/** The outcomes whose line says the model's words, or no cost: never a quote of the run's cost. */
+const WORDS_OF_THEIR_OWN = new Set([
+  "failed",
+  "timeout",
+  "budget_exceeded",
+  "paused",
+  "killed",
+  "usage_limit",
+  "needs_human",
+]);
+
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Where a paused or stopped run's sentence starts in its line ('"X" paused before ...'): the line
+ * is the task's name, then the run's summary without its "The run " (`describeEvent`). A title
+ * never holds a double quote (`quoted` makes them single), so a line written without its summary
+ * starts its sentence after the name's closing quote. -1: the line says no sentence of the run's.
+ */
+function runSentenceAt(p: Record<string, unknown>, text: string): number {
+  const summary = typeof p.summary === "string" ? p.summary : "";
+  if (summary) {
+    if (!summary.startsWith("The run ")) return -1;
+    const rest = summary.slice("The run ".length);
+    return text.endsWith(` ${rest}`) ? text.length - rest.length : -1;
+  }
+  if (text.startsWith('"')) {
+    const close = text.indexOf('"', 1);
+    return close > 0 ? close + 1 : -1;
+  }
+  return text.startsWith("The task ") ? "The task ".length : -1;
+}
+
+const CHF_WORDS = "(?:less than )?CHF [\\d',]+\\.\\d\\d";
+const ROOM_BEFORE = new RegExp(`, less the (${CHF_WORDS}) kept for its review`);
+const ROOM_AFTER = new RegExp(`^[^;]*; (${CHF_WORDS}) is kept for its review`);
+
+/**
+ * The most a run's part may read in its sentence (`CostQuote.costQuoteMost`): `before` is the
+ * sentence up to the quote ('paused before its budget of CHF 0.06 ran out: it spent '), `after`
+ * what follows it. None where the run's own figure is above it (a run that went over its limit
+ * says so).
+ */
+function runQuoteMost(before: string, after: string, quote: string): number | undefined {
+  const bounds: number[] = [];
+  if (!before.endsWith(", after spending ")) {
+    const lessThe = ROOM_BEFORE.exec(before);
+    const room = lessThe?.[1] ?? ROOM_AFTER.exec(after)?.[1];
+    const limit = centimesIn(lessThe ? before.slice(0, lessThe.index) : before);
+    if (limit !== undefined) bounds.push(limit - (room ? centimesOfWords(room) : 0));
+  }
+  const most = bounds.length > 0 ? Math.min(...bounds) : undefined;
+  return most !== undefined && most >= centimesOfWords(quote) ? most : undefined;
+}
+
+/** The first CHF figure in `words`, in whole centimes. */
+function centimesIn(words: string): number | undefined {
+  const m = /CHF ([\d',]+)\.(\d\d)/.exec(words);
+  return m?.[1] && m[2] ? Number(m[1].replace(/[',]/g, "")) * 100 + Number(m[2]) : undefined;
+}
+
+/** "CHF 0.03" as 3 centimes, "CHF 1'234.50" as 123450; "less than CHF 0.01" as 0. */
+export function centimesOfWords(words: string): number {
+  return words.startsWith("less than ") ? 0 : (centimesIn(words) ?? 0);
 }
 
 /**
  * The words a paused or stopped run's sentence says its own spend in (`pauseSentence`): "it
  * spent CHF 0.03", "this run spent CHF 0.03, CHF 0.05 in all," (the first figure is the run's),
- * "after spending CHF 0.04"; group 2 is the figure, as `moneyWords` words it.
+ * "after spending CHF 0.04"; group 2 is the figure, as `moneyWords` words it. A01
+ * (W8j-lce-quotematch): read in the run's own sentence only, its first.
  */
 const RUN_SPENT_WORDS =
-  /(: it spent |: this run spent |, after spending )((?:less than )?CHF [\d',]+\.\d\d)/g;
+  /(: it spent |: this run spent |, after spending )((?:less than )?CHF [\d',]+\.\d\d)/;

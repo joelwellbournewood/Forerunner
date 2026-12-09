@@ -22,7 +22,6 @@ import {
   type TaskStatus,
   type WaitingTask,
 } from "@forerunner/state";
-import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import type { ContextManager, ContextSessionEnd } from "../context/manager.ts";
 import {
   LATE_COST_EVENT,
@@ -36,6 +35,7 @@ import {
   TOOK_LARGER_EVENT,
 } from "../daemon/event-audience.ts";
 import { couldNotWords } from "../daemon/event-lines.ts";
+import { sessionLeftOf } from "../daemon/left-money.ts";
 import {
   cardKindOf,
   holdsTask,
@@ -119,6 +119,7 @@ import {
   statusReadLine,
   waitsForMergeLine,
 } from "../loop/status-read.ts";
+import { chfWordsAt } from "../money-words.ts";
 import { isSandboxNotReady } from "../sandbox/readiness.ts";
 import { isSkillName } from "../skills/name.ts";
 import {
@@ -331,7 +332,11 @@ export type SessionTriggerKind =
  */
 export const QUEUE_CONSUMED_AUDIT_TOOL = "queue.consumed";
 
-/** S-6: the session's promise at its start (`{ taskIds, estimateUsdMicro, afterLarge? }`). */
+/**
+ * S-6: the session's promise at its start (`{ taskIds, estimateUsdMicro, estimatesUsdMicro?,
+ * afterLarge? }`; A01: `estimatesUsdMicro`, one figure per promised task, so the start line adds
+ * them as the plan card reads them, `rowsTotal`).
+ */
 export const PROMISED_EVENT = "session.promised";
 /** S-7: work prepared outside the session joined it (`{ taskId, title, estimateUsdMicro, by }`). */
 export const JOINED_EVENT = "session.joined";
@@ -1991,8 +1996,16 @@ export class SessionRunner {
      * next Start"). A newcomer joins only when its estimate fits the work budget left after the
      * remaining estimates of the session's own tasks and of what joined.
      */
-    let promise: { taskIds: string[]; estimateUsdMicro: number; afterLarge?: string[] } | null =
-      null;
+    let promise: {
+      taskIds: string[];
+      estimateUsdMicro: number;
+      /**
+       * A01 with W8f-left-24: the figures that make `estimateUsdMicro`, one per priced task, so
+       * the start line and the review say the total as the plan card does (`rowsTotal`).
+       */
+      estimatesUsdMicro?: number[];
+      afterLarge?: string[];
+    } | null = null;
     /** S-10: the earlier session's promise this one goes on with, when it continues one. */
     let continuedPromise: string[] | null = null;
     const own = new Set<string>();
@@ -2553,9 +2566,14 @@ export class SessionRunner {
         for (const l of plan.leftOutForBudget ?? [])
           if (l.reason === "after_large") ownEstimate.set(l.taskId, l.estimateUsdMicro);
         for (const f of taken) ownEstimate.set(f.taskId, f.estimateUsdMicro);
+        const estimatesUsdMicro = [
+          ...plan.items.map((i) => i.estimateUsdMicro),
+          ...taken.map((f) => f.estimateUsdMicro),
+        ];
         promise = {
           taskIds: [...first, ...taken.map((f) => f.taskId)],
           estimateUsdMicro: planned + taken.reduce((sum, f) => sum + f.estimateUsdMicro, 0),
+          estimatesUsdMicro,
           ...(afterLarge.length ? { afterLarge } : {}),
         };
         // S-10: the rest of the earlier session's promise, still open now.
@@ -2575,9 +2593,11 @@ export class SessionRunner {
               const row = await store.task.get(id);
               if (row) ownEstimate.set(id, await this.priceNow(row));
             }
+          const restEstimates = rest.map((id) => ownEstimate.get(id) ?? 0);
           promise = {
             taskIds: rest,
-            estimateUsdMicro: rest.reduce((sum, id) => sum + (ownEstimate.get(id) ?? 0), 0),
+            estimateUsdMicro: restEstimates.reduce((sum, e) => sum + e, 0),
+            estimatesUsdMicro: restEstimates,
           };
         }
         for (const id of promise.taskIds) own.add(id);
@@ -2658,6 +2678,7 @@ export class SessionRunner {
         await emit(PROMISED_EVENT, {
           taskIds: promise.taskIds,
           estimateUsdMicro: promise.estimateUsdMicro,
+          ...(promise.estimatesUsdMicro ? { estimatesUsdMicro: promise.estimatesUsdMicro } : {}),
           ...(promise.afterLarge ? { afterLarge: promise.afterLarge } : {}),
         });
       if (waitingForSandbox.length && sandboxAnswer) {
@@ -2753,11 +2774,10 @@ export class SessionRunner {
           ].join(" "),
           steps: approvalItems.map(
             (i) =>
-              `${i.title} (${i.specialist}, about ${formatChf(
-                usdToChfMicro(
-                  Math.max(0, Math.round(i.estimateUsdMicro)),
-                  this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
-                ),
+              `${i.title} (${i.specialist}, ${chfWordsAt(
+                i.estimateUsdMicro,
+                this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
+                "about",
               )})`,
           ),
           options: [...PLAN_APPROVAL_OPTIONS],
@@ -4705,9 +4725,7 @@ export class SessionRunner {
                 ...(couldNot !== null && !result.reviewOnly && ownUsdMicro(result) > 0
                   ? { couldNot, runCostUsdMicro: ownUsdMicro(result) }
                   : {}),
-                text: reviewPausedWords(task.title, stop, (n) =>
-                  formatChf(usdToChfMicro(Math.max(0, Math.round(n)), rate)),
-                ),
+                text: reviewPausedWords(task.title, stop, (n) => chfWordsAt(n, rate)),
               });
               if (stopEndsSession(source)) {
                 stopReason = budgetStopReasonOf(source);
@@ -5200,20 +5218,26 @@ export class SessionRunner {
         !handover && (who === "person" || who === "continuation" || opts.personSchedule === true);
       const row = await store.session.get(session.id).catch(() => undefined);
       const stopping = row?.status === "paused" || personStop !== null || budget.noNewWork;
-      const left =
-        opts.budgetCapUsdMicro - (row?.spent_usd_micro ?? budget.snapshot().sessionSpentUsdMicro);
       // w8j-start-truth (W8j-chf-queuedstart): kept as the CHF left, so it goes on with that CHF
       // whatever the rate at the reset (before: the USD left, which read another CHF figure after
-      // a restart at another rate). The CHF set less the spend at the rate of now; a row without
-      // a CHF figure: the USD left at that rate.
+      // a restart at another rate). A01 (SK-hv-2, ADR 0008's amendment of 2026-12-09): the figure
+      // its page's wait block names (`sessionLeftOf`): the CHF set less the CHF its ledger booked,
+      // cut to whole centimes. Before, the CHF set less the row's live USD counter at the rate of
+      // now, and that counter misses the critic's review the ledger booked: at 1.25 it went on
+      // with CHF 7.98 of a CHF 8.00 budget that had CHF 0.16 booked, under a page saying CHF 7.83.
+      // None with nothing of its budget left: a continuation kept with CHF 0 would go on with
+      // the project's default budget, as a start without a budget does.
       const rateNow = this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
-      const capChf = row?.budget_cap_chf_micro ?? 0;
-      const spentUsd = row?.spent_usd_micro ?? budget.snapshot().sessionSpentUsdMicro;
-      const leftChf =
-        capChf > 0
-          ? Math.max(0, capChf - budgetChfOfUsd(spentUsd, rateNow))
-          : budgetChfOfUsd(left, rateNow);
-      if (persons && !stopping && left > 0)
+      const booked = await store.costLedger.sum({ sessionId: session.id }).catch(() => null);
+      const leftChf = sessionLeftOf(
+        row ?? {
+          budget_cap_usd_micro: opts.budgetCapUsdMicro,
+          spent_usd_micro: budget.snapshot().sessionSpentUsdMicro,
+        },
+        booked,
+        rateNow,
+      ).chfMicro;
+      if (persons && !stopping && leftChf > 0)
         goesOn = await this.deps.continuation
           .keep(project.id, { continues: session.id, budgetChfMicro: leftChf, at: clock.nowIso() })
           .catch((e: unknown) => {
@@ -5448,7 +5472,7 @@ export class SessionRunner {
                 limit: limitWords(
                   source,
                   typeof card.cap_usd_micro === "number" ? card.cap_usd_micro : 0,
-                  (n) => formatChf(usdToChfMicro(Math.max(0, Math.round(n)), rate)),
+                  (n) => chfWordsAt(n, rate),
                   typeof card.specialist === "string" ? card.specialist : "specialist",
                 ),
                 // A limit no Continue lifts: it goes on by itself once raised or reset.

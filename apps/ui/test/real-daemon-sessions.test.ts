@@ -43,6 +43,7 @@ import {
 } from "../../../testenv/src/provider/messages-api.ts";
 import { ApiError, createClient, type DaemonClient } from "../src/api/client.ts";
 import { readSseStream } from "../src/api/sse.ts";
+import { floorToCents } from "../src/lib/money.ts";
 import { intakeCardOf, intakeCardTotal, personQuestionsOf } from "../src/pages/InboxPage.tsx";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import {
@@ -1731,11 +1732,14 @@ describe("d1109-oversize-start, run C", () => {
       const said = (await client.sessionEvents(sessionId))
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
+      // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): what is left when it takes the
+      // task (the CHF 1.28 of the check less the part of a centime its planning took) is cut to
+      // whole centimes toward zero: CHF 1.27 (before: CHF 1.28, half-up).
       expect(
         said.filter((l) => l.startsWith('Took "Build the shop"')),
         said.join(" | "),
       ).toEqual([
-        'Took "Build the shop", larger than this session\'s work budget, with about CHF 1.28 left.',
+        'Took "Build the shop", larger than this session\'s work budget, with about CHF 1.27 left.',
       ]);
       const ended = await client.session(sessionId);
       expect(ended.summary ?? "").not.toContain("Nothing could run");
@@ -2202,7 +2206,9 @@ describe("d1109-sessions, run C", () => {
         const m = /CHF (\d+\.\d{2})\.\s*$/.exec(text ?? "");
         return m ? Math.round(Number(m[1]) * 100) : null;
       };
-      const cents = (micro: number) => Math.round(micro / 10_000);
+      // A01 (ADR 0008 amendment of 2026-12-09): the figure said is cut to whole centimes toward
+      // zero (before: half-up).
+      const cents = (micro: number) => Math.floor(micro / 10_000);
       const check = async () => {
         const t = await three();
         expect(t.row?.spent.chfMicro).toBe(t.booked.chf_micro);
@@ -2242,7 +2248,7 @@ describe("d1109-sessions, run C", () => {
       });
       const late = await check();
       expect(late.booked.chf_micro).toBe(before.booked.chf_micro + 20_000);
-      expect(late.row?.spentWords).toBe(`CHF ${(late.booked.chf_micro / 1_000_000).toFixed(2)}`);
+      expect(late.row?.spentWords).toBe(`CHF ${(cents(late.booked.chf_micro) / 100).toFixed(2)}`);
       expect((await rt.store.session.mustGet(sessionId)).summary).toBe(storedRow.summary);
       expect(
         JSON.stringify(
@@ -4570,8 +4576,10 @@ describe("l4-starts-sessions, run L4", () => {
       expect(offered).toMatchObject({ kind: "continue", label: "Continue", projectId });
       const interruptedId = offered?.sessionId ?? "";
       const interrupted = await second.client.session(interruptedId);
-      const left = interrupted.budgetCap.usdMicro - interrupted.spent.usdMicro;
-      expect(offered?.budgetLeft?.usdMicro).toBe(left);
+      // A01 (W8j-mgsk-leftcent): what is left is the CHF set less the CHF booked, cut to whole
+      // centimes (before: the USD cap less the USD spent).
+      const left = floorToCents(interrupted.budgetCap.chfMicro - interrupted.spent.chfMicro);
+      expect(offered?.budgetLeft?.chfMicro).toBe(left);
       // The Continue, as the Start dialog sends it; the critic takes its time, so the
       // continuation is still at work when the person presses Stop now on its page.
       second.bench.criticDelayMs = 60_000;
@@ -4582,7 +4590,7 @@ describe("l4-starts-sessions, run L4", () => {
       });
       expect(goesOn.result, JSON.stringify(goesOn)).toBe("started");
       const continuationId = goesOn.session?.id ?? "";
-      expect(goesOn.session?.budgetCap.usdMicro).toBe(left);
+      expect(goesOn.session?.budgetCap.chfMicro).toBe(left);
       const row = async () => (await second.client.tasks(projectId)).find((t) => t.id === taskId);
       // w8h-own-devices-rest (W8h-ghwd-recovery; changed for the design): the finished work was
       // kept for its review through the crash, so the continuation reviews it with no coder call
@@ -4611,7 +4619,7 @@ describe("l4-starts-sessions, run L4", () => {
       // A Continue of the interrupted session sent after that (a Start dialog left open, the
       // phone) goes on with what is left of its promise: the continuation's spend is taken from
       // it, never the whole of it again.
-      const spentByContinuation = (await second.client.session(continuationId)).spent.usdMicro;
+      const spentByContinuation = (await second.client.session(continuationId)).spent.chfMicro;
       expect(spentByContinuation).toBeGreaterThan(0);
       const again = await second.client.startSession({
         agentId: second.rt.agent.id,
@@ -4619,7 +4627,11 @@ describe("l4-starts-sessions, run L4", () => {
         continues: interruptedId,
       });
       expect(again.result, JSON.stringify(again)).toBe("started");
-      expect(again.session?.budgetCap.usdMicro).toBe(left - spentByContinuation);
+      expect(again.session?.budgetCap.chfMicro).toBe(
+        floorToCents(
+          interrupted.budgetCap.chfMicro - interrupted.spent.chfMicro - spentByContinuation,
+        ),
+      );
       await ended(second.client, again.session?.id ?? "", "the second continuation");
     } finally {
       second.bench.criticDelayMs = 0;

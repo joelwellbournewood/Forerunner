@@ -101,14 +101,21 @@ export function registerProjectRoutes(app: App, ctx: RouteContext): void {
       orderBy: [{ column: "priority", direction: "desc" }, { column: "created_at" }],
     });
     const r = await rate();
-    return c.json({ tasks: rows.map((t) => taskView(t, r)) });
+    // A01 (SK-hv-17): what each task spent, its reviews included, as the ledger booked it (the
+    // daemon's task list reads the same `byTaskOf`).
+    const booked = new Map(
+      (await ctx.store.costLedger.byTaskOf(projectId))
+        .filter((b) => b.key !== null)
+        .map((b) => [b.key as string, b] as const),
+    );
+    return c.json({ tasks: rows.map((t) => taskView(t, r, booked.get(t.id))) });
   });
 
   app.get("/tasks/:id", async (c) => {
     requireScope(principal(c), "read");
     const t = await ctx.store.task.get(c.req.param("id"));
     if (!t) throw notFound("task", c.req.param("id"));
-    return c.json(taskView(t, await rate()));
+    return c.json(taskView(t, await rate(), await ctx.store.costLedger.sum({ taskId: t.id })));
   });
 
   // Phone edits of a task's status go through the same workflow graph and version check as
@@ -127,7 +134,7 @@ export function registerProjectRoutes(app: App, ctx: RouteContext): void {
       projectId: row.project_id,
       payload: { status: row.status, claimedBy: row.claimed_by },
     });
-    return c.json(taskView(row, await rate()));
+    return c.json(taskView(row, await rate(), await ctx.store.costLedger.sum({ taskId: row.id })));
   });
 
   app.get("/projects/:id/decisions", async (c) => {

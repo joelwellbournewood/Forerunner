@@ -5,6 +5,7 @@ import type { JsonValue, ProjectRow, SessionRow, StateStore, TaskRow } from "@fo
 import { z } from "zod";
 import type { RunPricing, RunRequest, RunResult } from "../agent/loop.ts";
 import { ToolRegistry } from "../agent/tools.ts";
+import { bookedChfOf } from "../daemon/left-money.ts";
 import { loadTaskDisplayContext } from "../daemon/task-display.ts";
 import { runOrder, taskDisplay } from "../daemon/task-words.ts";
 import { type AutonomyLevel, decideAutonomy } from "../enforcement/autonomy.ts";
@@ -1627,6 +1628,23 @@ function factOf(c: TaskChange): TaskChangeFact {
 }
 
 /**
+ * A01 (SK-hv-17, rule spent-figure-from-booked-ledger, never cut: money; ADR 0008's amendment of
+ * 2026-12-04 on the CHF booked): what a check's call cost in CHF, as its ledger booked it (each
+ * entry at the rate of its day); a run with no entry (nothing booked, or a ledger that could not
+ * be read) reads its USD at `chfPerUsd`. The session's Details line and chat's footer say it.
+ * Before, both priced the call's USD at the rate the caller held, another figure than the ledger's
+ * once the two rates differ (the session's rate read at its start, the call booked at its day's).
+ */
+export async function checkCostChf(
+  store: Pick<StateStore, "costLedger">,
+  run: { runId: string; costUsdMicro: number },
+  chfPerUsd: number,
+): Promise<number> {
+  const sum = await store.costLedger.sum({ runId: run.runId }).catch(() => null);
+  return bookedChfOf(sum, run.costUsdMicro, chfPerUsd);
+}
+
+/**
  * One check at a task boundary (ADR 0119 point 3): the call (no call when every line is flagged,
  * when no Claude can serve or when its cap does not fit the room), the fence, then by autonomy
  * the changes as the agent's own or one suggestion card. One check of a project at a time.
@@ -1673,15 +1691,16 @@ export async function checkAtBoundary(
   }
   return withTaskCheckLock(input.project.id, async () => {
     const run = await runTaskCheck(port.deps, input);
-    const chf = (usd: number) => Math.round(usd * input.chfPerUsd);
     if (run.status === "not_made") return { ...none, keep: true };
+    // A01 (SK-hv-17): the line says the CHF its call booked.
+    const costChf = await checkCostChf(port.deps.store, run, input.chfPerUsd);
     if (run.status === "failed")
       return {
         ...none,
         called: true,
         keep: true,
         costUsdMicro: run.costUsdMicro,
-        line: taskCheckedLine(input.after, { kind: "failed" }, chf(run.costUsdMicro)),
+        line: taskCheckedLine(input.after, { kind: "failed" }, costChf),
       };
     const cost = run.costUsdMicro;
     if (!run.reply.ok)
@@ -1689,7 +1708,7 @@ export async function checkAtBoundary(
         ...none,
         called: true,
         costUsdMicro: cost,
-        line: taskCheckedLine(input.after, { kind: "unreadable" }, chf(cost)),
+        line: taskCheckedLine(input.after, { kind: "unreadable" }, costChf),
       };
     const { store } = port.deps;
     const project = (await store.project.get(input.project.id)) ?? input.project;
@@ -1726,7 +1745,7 @@ export async function checkAtBoundary(
         line: taskCheckedLine(
           input.after,
           proposalId ? { kind: "suggested", count: fence.changes.length } : { kind: "no_change" },
-          chf(cost),
+          costChf,
         ),
       };
     }
@@ -1747,7 +1766,7 @@ export async function checkAtBoundary(
         applied.applied.length
           ? { kind: "changed", count: applied.applied.length }
           : { kind: "no_change", ...(first ? { noted: quotedPhrase(first) } : {}) },
-        chf(cost),
+        costChf,
       ),
     };
   });

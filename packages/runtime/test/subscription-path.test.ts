@@ -1060,8 +1060,24 @@ describe("billing sources from the vault", () => {
     );
     expect(parsePlanChfMonthly("160")).toBe(160);
     expect(parsePlanChfMonthly(" CHF 160,50 ")).toBe(160.5);
-    expect(parsePlanChfMonthly("chf 99.999")).toBe(100);
-    for (const bad of ["", "abc", "0", "0.001", "-5", "1,2,3", "USD 20", undefined, null]) {
+    // A01 fixup1 (W8j-lce-budgetround): more than two decimals names no centime and is refused
+    // (before, "chf 99.999" was kept as CHF 100.00, above what was typed).
+    expect(parsePlanChfMonthly("chf 99.99")).toBe(99.99);
+    for (const bad of [
+      "",
+      "abc",
+      "0",
+      "0.001",
+      "-5",
+      "1,2,3",
+      "USD 20",
+      "chf 99.999",
+      "160.005",
+      "160,005",
+      160.005,
+      undefined,
+      null,
+    ]) {
       expect(parsePlanChfMonthly(bad)).toBeNull();
     }
   });

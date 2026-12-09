@@ -91,6 +91,17 @@ describe("the run indicator's words (V-1)", () => {
     }
   });
 
+  // A01 fixup1 (W8j-lce-leftcent, never cut: money; ADR 0008 amendment of 2026-12-09): a run cap
+  // stored at CHF 4.375 (written before the two-decimal refusal) is said as CHF 4.37, the whole
+  // centimes it holds; before, `toFixed(2)` said CHF 4.38, more than the run may spend.
+  it("says a stored run cap of CHF 4.375 as CHF 4.37 on either credential", () => {
+    for (const onPlan of [true, false]) {
+      const s = calibrationExplain({ budgetChfMicro: 4_375_000, onPlan });
+      expect(s).toContain("CHF 4.37 a month");
+      expect(s).not.toContain("4.38");
+    }
+  });
+
   it("says when a person's waiting session goes on, in each form", () => {
     expect(
       runText({ projectName: P, state: "waiting", wait: { kind: "limit", at: "15:40" } }),

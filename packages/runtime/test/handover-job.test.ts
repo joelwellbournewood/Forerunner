@@ -415,7 +415,8 @@ describe("monthly handover test job (P.15)", () => {
       expect(said[0]).toBe(
         `Handover test on ${(await w.store.project.mustGet(w.project)).name}: a fresh agent with no memory tried "${SEED.title}" in the session of 09:00.`,
       );
-      expect(said[1]).toMatch(/^It made the change\. It cost CHF \d+\.\d{2}\.$/);
+      // A01 (ADR 0008): this run cost under a centime, said so (before, half-up: "CHF 0.01").
+      expect(said[1]).toBe("It made the change. It cost less than CHF 0.01.");
       expect(said.at(-1)).toBe(
         'Filed the docs task "Docs: where the handover agent got stuck (2026-10-20)"; it runs at your next Start.',
       );

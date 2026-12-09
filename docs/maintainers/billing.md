@@ -249,7 +249,16 @@ overridden (the row is then marked `source: "override"`); a new model needs all 
 ### CHF conversion (`src/rates.ts`, `src/money.ts`)
 
 Amounts are integers in micro-units (`usdMicro`, `chfMicro`, `fromCents`, `formatChf`,
-`formatUsd` with two decimals). Rounding is half-up, ties away from zero, everywhere.
+`formatUsd` with two decimals). Conversions round half-up, ties away from zero. A figure shown
+is cut to whole centimes toward zero (A01, ADR 0008's amendment of 2026-12-09): `formatAmount`
+cuts with `unitsDown`, and `src/cents.ts` (dependency free, so the UI reaches it through
+`@forerunner/runtime/session/money-words`) holds the one rule: `floorToCents`, `isWholeCents`,
+`hasMoreThanTwoDecimals` and `numberHasMoreThanTwoDecimals` (a typed CHF amount has at most two
+decimals, refused with `CHF_TWO_DECIMALS`) and `centShares` (the parts of one total, each the
+running total cut to whole centimes less the one before, so they add up to the cut total) and
+`rowsTotal` (a total of estimates as its rows read: each cut, added up, the exact sum when that
+is under a centime; the plan card, the start line and the review's estimate, ADR 0008 point 5).
+Tests: `test/money.test.ts` ("A01: the edges ..."), the runtime's `test/promise-total-a01.test.ts`.
 `RateSource.quote(dateIso)` gives `{ chfPerUsd, requestedDate, rateDate, origin, fetchedAt }`.
 `FrankfurterRateSource` fetches `https://api.frankfurter.app/latest?from=USD&to=CHF` (or
 `/<date>` for past days), caches each day's rate in `<appDirs().cache>/rates-usd-chf.json`

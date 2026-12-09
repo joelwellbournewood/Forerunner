@@ -10,7 +10,7 @@ import { Link } from "react-router";
 import { type CreateTaskInput, describeError, type TaskTransitionView } from "../../api/client.ts";
 import { Dialog } from "../../components/Dialog.tsx";
 import { Button, ErrorBanner, Field, INPUT_CLASS } from "../../components/ui.tsx";
-import { chfToMicro } from "../../lib/money.ts";
+import { chfInputProblem, chfToMicro } from "../../lib/money.ts";
 import {
   FULL_REVIEW_SPECIALISTS,
   FULL_REVIEW_TIER,
@@ -207,7 +207,8 @@ export function NewTaskDialog({
     if (busy) return;
     const chf = budget.trim() ? chfToMicro(budget) : null;
     if (budget.trim() && chf === null) {
-      setError("The budget is an amount in CHF, like 2.40 or 2,40.");
+      // A01 (W8j-lce-budgetround): more than two decimals is refused as such.
+      setError(chfInputProblem(budget) ?? "The budget is an amount in CHF, like 2.40 or 2,40.");
       return;
     }
     setBusy(true);

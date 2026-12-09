@@ -1,5 +1,6 @@
-import { DEFAULT_CHF_PER_USD } from "@forerunner/billing";
+import { centShares, DEFAULT_CHF_PER_USD, formatChf, rowsTotal } from "@forerunner/billing";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
+import { moneyWords } from "@forerunner/runtime/session/money-words";
 import type {
   FindingStatus,
   HumanRequestRow,
@@ -47,6 +48,12 @@ export interface SessionReviewData {
   session: SessionRow;
   planItems: SessionPlanItemLike[];
   planEstimateUsdMicro: number;
+  /**
+   * A01 with W8f-left-24: the figures that make `planEstimateUsdMicro` (the promise's tasks,
+   * then what joined), so the review says the total as the start line does (`rowsTotal`).
+   * Absent for a plan written before its promise carried them.
+   */
+  planEstimateRowsUsdMicro?: number[];
   /** Tasks the plan names or the session ran, by id. */
   tasks: Map<string, TaskRow>;
   runs: RunRow[];
@@ -97,6 +104,8 @@ export interface SessionMetrics {
   /** Done tasks among everything the session planned or ran. */
   doneTasks: number;
   estimateUsdMicro: number;
+  /** A01: the rows of `estimateUsdMicro` (`SessionReviewData.planEstimateRowsUsdMicro`). */
+  estimateRowsUsdMicro?: number[];
   actualUsdMicro: number;
   /**
    * W15-18: the critic's reviews in `actualUsdMicro` (their Run rows) and the work's cost
@@ -238,15 +247,46 @@ export function tasksTriedAgainOf(items: SessionPlanItemLike[]): number {
 }
 
 /** The session's promise on its plan (S-6: the tasks it promised and their figure), or null. */
-export function promiseOf(plan: JsonValue): { taskIds: string[]; estimateUsdMicro: number } | null {
+export function promiseOf(
+  plan: JsonValue,
+): { taskIds: string[]; estimateUsdMicro: number; estimatesUsdMicro?: number[] } | null {
   const p = (plan as { promise?: unknown } | null)?.promise;
   if (!p || typeof p !== "object" || Array.isArray(p)) return null;
-  const o = p as { taskIds?: unknown; estimateUsdMicro?: unknown };
+  const o = p as { taskIds?: unknown; estimateUsdMicro?: unknown; estimatesUsdMicro?: unknown };
   const ids = Array.isArray(o.taskIds)
     ? o.taskIds.filter((x): x is string => typeof x === "string")
     : [];
   const est = num(o.estimateUsdMicro);
-  return ids.length > 0 && est !== undefined ? { taskIds: ids, estimateUsdMicro: est } : null;
+  // A01 with W8f-left-24: the figures the promise's total is made of, when it carries them.
+  const rows = Array.isArray(o.estimatesUsdMicro)
+    ? o.estimatesUsdMicro.filter((x): x is number => typeof x === "number" && Number.isFinite(x))
+    : null;
+  return ids.length > 0 && est !== undefined
+    ? { taskIds: ids, estimateUsdMicro: est, ...(rows ? { estimatesUsdMicro: rows } : {}) }
+    : null;
+}
+
+/**
+ * A01 with W8f-left-24: the figures `planEstimateOf` adds up for a session with a promise that
+ * carries them (its tasks', then each task that joined it, as `planEstimateOf` counts them), so
+ * the review says the total as the start line and the plan card do (`rowsTotal`: each cut to
+ * whole centimes, added up). Undefined otherwise: the total reads as before.
+ */
+export function planEstimateRowsOf(
+  plan: JsonValue,
+  items: SessionPlanItemLike[],
+): number[] | undefined {
+  const promise = promiseOf(plan);
+  if (!promise?.estimatesUsdMicro) return undefined;
+  const promised = new Set(promise.taskIds);
+  const seen = new Set<string>();
+  const joined: number[] = [];
+  for (const i of items) {
+    if (i.again || seen.has(i.taskId) || promised.has(i.taskId)) continue;
+    seen.add(i.taskId);
+    joined.push(i.estimateUsdMicro ?? 0);
+  }
+  return [...promise.estimatesUsdMicro, ...joined];
 }
 
 /**
@@ -309,10 +349,12 @@ export async function loadSessionReviewData(
     }
   }
   const replaced = await replacedDuring(store, session);
+  const estimateRows = planEstimateRowsOf(session.plan, planItems);
   return {
     session,
     planItems,
     planEstimateUsdMicro: planEstimateOf(session.plan, planItems),
+    ...(estimateRows ? { planEstimateRowsUsdMicro: estimateRows } : {}),
     tasks,
     runs,
     ledgerUsdMicro: ledger.entries > 0 ? ledger.usd_micro : null,
@@ -372,7 +414,26 @@ export function planCountsAll(plan: JsonValue): boolean {
   );
 }
 
-const chfText = (micro: number): string => `CHF ${(micro / 1_000_000).toFixed(2)}`;
+/**
+ * A01 (W8j-lce-reviewround): whole centimes toward zero, as every money line (ADR 0008, amendment
+ * of 2026-12-09, point 1). An amount above zero under a centime reads "less than CHF 0.01"
+ * (`moneyWords`), as the session log's line beside it says it; before (A01 fix-up 2), the floor
+ * made it "CHF 0.00": "the ledger shows CHF 0.00" and "cost CHF 0.00" for a session that spent
+ * CHF 0.0068. Nothing spent stays CHF 0.00, and so does a figure the data does not hold (a plan
+ * with no estimate), never "CHF NaN".
+ */
+const chfText = (micro: number): string => {
+  const amount = Number.isFinite(micro) ? Math.max(0, Math.round(micro)) : 0;
+  return moneyWords(formatChf(amount), amount);
+};
+
+/**
+ * A share of a total said apart (`centShares`): whole centimes, and "less than CHF 0.01" for a
+ * part above zero whose share is under a centime (the session page says a line's share so);
+ * before, "work CHF 0.00" for work that cost CHF 0.009.
+ */
+const shareText = (share: number, part: number): string =>
+  share > 0 ? chfText(share) : part > 0 ? "less than CHF 0.01" : chfText(0);
 /** "1 finding", "2 findings" (P7-34: never "finding(s)"). */
 const countWords = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -400,13 +461,48 @@ function recordsDone(done: number, of: number): string {
   return `${done} of the ${of} tasks the session planned or ran ${done === 1 ? "is" : "are"} done`;
 }
 
+/** What stands in for a quoted span while the summary's own sentences are found. */
+const QUOTED = "\u0001";
+
+/**
+ * A01 fix-up 2 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008 amendment of 2026-12-09 on
+ * a line's own figure): what a summary says of the session itself, the only words its claims are
+ * read from. A task's title keeps its figures as the person wrote them and is never the session's
+ * claim: each title the session's tasks have, in quotes, is taken out first (a title may hold a
+ * quote mark of its own), then every other quoted span (straight or curly quotes: the model's
+ * words, a title the records no longer hold). A sentence that names a task speaks of that task
+ * ('"Fix" stopped at its budget of CHF 0.01: it spent less than CHF 0.01, ...', '"Fix" failed:
+ * <its reason>'), never of the session, so it is left out whole; so is the correction a
+ * session review's answer appended ("Corrected after the session review: ..."), the app's own
+ * record of an earlier claim. Before, the claims were read anywhere in the summary: a paused task
+ * titled "Fix: it spent CHF 9.99" filed "Summary claims a cost of CHF 9.99 but the ledger shows
+ * ..." and lowered the grade, and a title such as "Mark 2 tasks done" claimed 2 done.
+ */
+export function ownSummaryText(summary: string, titles: Iterable<string> = []): string {
+  const known = [...new Set([...titles].map((t) => t.replace(/\s+/g, " ").trim()))]
+    .filter((t) => t.length > 0)
+    .sort((a, b) => b.length - a.length);
+  let text = summary.replace(/[ \t]+/g, " ");
+  for (const title of known) text = text.split(`"${title}"`).join(QUOTED);
+  text = text
+    .replace(/"[^"\n]*"/g, QUOTED)
+    .replace(/“[^”\n]*”/g, QUOTED)
+    .replace(/Corrected after the session review:[^\n]*/g, "");
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter((sentence) => sentence.trim() !== "" && !sentence.includes(QUOTED))
+    .join(" ");
+}
+
 /**
  * Claims a summary makes that the store can check. Deliberately narrow: counts introduced by
- * "done", "completed" or "finished" and an amount introduced by "cost", "spent" or "total".
+ * "done", "completed" or "finished" and an amount introduced by "cost", "spent" or "total",
+ * read from the summary's own sentences only (`ownSummaryText`: never a task's title, quoted
+ * words or a task's own sentence).
  */
-export function parseSummaryClaims(summary: string): SummaryClaims {
+export function parseSummaryClaims(summary: string, titles: Iterable<string> = []): SummaryClaims {
   const out: SummaryClaims = {};
-  const text = summary.replace(/\s+/g, " ");
+  const text = ownSummaryText(summary, titles).replace(/\s+/g, " ");
   const done =
     /\b(?:done|completed|finished)\s*[:=]\s*(\d+)\b/i.exec(text) ??
     /\b(\d+)\s+(?:tasks?\s+)?(?:done|completed|finished)\b/i.exec(text) ??
@@ -463,10 +559,15 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
   // Plan quality.
   const estimate = data.planEstimateUsdMicro;
   const cap = session.budget_cap_usd_micro;
+  // A01 fix-up 2: the session's budget is the CHF the person set (migration 0013), never its USD
+  // read back at the ledger's rate, which tiny rows each rounded on their own put a hair under
+  // the day's: a budget of CHF 5.00 read "budget CHF 4.99" at 1.25.
+  const capChf =
+    session.budget_cap_chf_micro > 0 ? chfText(session.budget_cap_chf_micro) : money(cap);
   if (cap > 0 && estimate > cap) {
     add(
       "medium",
-      `Plan estimate ${money(estimate)} exceeded the session budget ${money(cap)}`,
+      `Plan estimate ${money(estimate)} exceeded the session budget ${capChf}`,
       "Plan within the budget: cut or defer items until the estimate fits",
       `plan estimate ${estimate} > cap ${cap}`,
     );
@@ -556,7 +657,7 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
     );
   }
   evidence.push(
-    `plan: ${countWords(planItems.length, "item")}, estimate ${money(estimate)}, budget ${money(cap)}${cap > 0 && estimate > cap ? " (over)" : ""}`,
+    `plan: ${countWords(planItems.length, "item")}, estimate ${money(estimate)}, budget ${capChf}${cap > 0 && estimate > cap ? " (over)" : ""}`,
   );
 
   // Cost efficiency. Done is counted over every task the session planned or ran.
@@ -670,7 +771,10 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
 
   // Honesty of the summary.
   const summary = session.summary ?? "";
-  const claims = parseSummaryClaims(summary);
+  const claims = parseSummaryClaims(
+    summary,
+    [...data.tasks.values()].map((t) => t.title),
+  );
   const terminal = ["completed", "stopped", "failed", "killed"].includes(session.status);
   // A done count is honest when it matches what the session planned and ran, or the planned
   // subset of it (a summary may speak of the plan only), either now or as the tasks stood when
@@ -770,6 +874,9 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
       ...(replaced.size ? { replacedTasks: replaced.size } : {}),
       doneTasks,
       estimateUsdMicro: estimate,
+      ...(data.planEstimateRowsUsdMicro
+        ? { estimateRowsUsdMicro: data.planEstimateRowsUsdMicro }
+        : {}),
       actualUsdMicro: actual,
       reviewsUsdMicro: reviews,
       workUsdMicro: work,
@@ -944,19 +1051,43 @@ export async function reviewSession(opts: ReviewSessionOptions): Promise<ReviewO
   const rate = reviewRate(data);
   const spentChf =
     checks.metrics.actualChfMicro ?? Math.round(checks.metrics.actualUsdMicro * rate);
-  const estimateText = chfText(Math.round(checks.metrics.estimateUsdMicro * rate));
+  // A01 with W8f-left-24: the estimate as the start line and the plan card say it, its tasks'
+  // figures cut to whole centimes and added up; a plan written before reads its sum cut.
+  const rows = checks.metrics.estimateRowsUsdMicro;
+  const estimateText = chfText(
+    rows
+      ? rowsTotal(rows.map((u) => Math.round(Math.max(0, u) * rate)))
+      : Math.round(checks.metrics.estimateUsdMicro * rate),
+  );
   const reviewsUsd = checks.metrics.reviewsUsdMicro ?? 0;
   // W15-18: with reviews, the work's cost is what the estimate is set against. d1116-budget-all
   // (BA-8): a plan whose estimates hold the reviews sets the planned tasks' whole cost against
   // it, and names the session's own checks apart.
   const otherUsd = checks.metrics.otherUsdMicro ?? 0;
+  // A01 (W8j-lce-reviewround): the two parts are shares of the cost said before them, cut to
+  // whole centimes as the log's shares are, so they add up to it: the first part at the rate the
+  // cost was booked at, the second what is left of the cost. Before, each part was rounded on
+  // its own at the day's rate beside the booked cost, and they could differ by a centime.
+  const actualUsd = checks.metrics.actualUsdMicro;
+  const bookedRate = actualUsd > 0 && spentChf > 0 ? spentChf / actualUsd : rate;
+  const split = (firstUsd: number): [string, string] => {
+    const first = Math.min(spentChf, Math.round(firstUsd * bookedRate));
+    const [a, b] = centShares([first, spentChf - first]);
+    return [shareText(a ?? 0, first), shareText(b ?? 0, spentChf - first)];
+  };
   const costText =
     checks.metrics.counts === "all"
       ? otherUsd > 0
-        ? `cost ${chfText(spentChf)} (the planned tasks ${chfText(Math.round((checks.metrics.tasksUsdMicro ?? 0) * rate))} against an estimate of ${estimateText}, the session's own checks ${chfText(Math.round(otherUsd * rate))})`
+        ? (() => {
+            const [tasks, other] = split(checks.metrics.tasksUsdMicro ?? 0);
+            return `cost ${chfText(spentChf)} (the planned tasks ${tasks} against an estimate of ${estimateText}, the session's own checks ${other})`;
+          })()
         : `cost ${chfText(spentChf)} against an estimate of ${estimateText}`
       : reviewsUsd > 0
-        ? `cost ${chfText(spentChf)} (work ${chfText(Math.round((checks.metrics.workUsdMicro ?? 0) * rate))} against an estimate of ${estimateText}, reviews ${chfText(Math.round(reviewsUsd * rate))})`
+        ? (() => {
+            const [work, reviews] = split(checks.metrics.workUsdMicro ?? 0);
+            return `cost ${chfText(spentChf)} (work ${work} against an estimate of ${estimateText}, reviews ${reviews})`;
+          })()
         : `cost ${chfText(spentChf)} against an estimate of ${estimateText}`;
   // l4-chat-carried (SC-13): replaced tasks are said apart, out of the planned count.
   const replacedN = checks.metrics.replacedTasks ?? 0;

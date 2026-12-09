@@ -13,7 +13,14 @@ import {
   INPUT_CLASS,
   Money,
 } from "../../components/ui.tsx";
-import { aboutChf, chfToMicro, chfWords, formatAmount, type MoneyLike } from "../../lib/money.ts";
+import {
+  aboutChf,
+  chfInputProblem,
+  chfToMicro,
+  chfWords,
+  formatAmount,
+  type MoneyLike,
+} from "../../lib/money.ts";
 import { useAsync } from "../../lib/use-async.ts";
 import { useClient, useIdentity, useUiState } from "../../store/context.tsx";
 import { useIntakeStatus } from "./IntakeBanner.tsx";
@@ -301,6 +308,9 @@ function BlockerLines({ check, said = null }: { check: StartCheckView; said?: st
 /** The budget field's value refused in words (design §3.6), or null when it can be sent. */
 export function budgetProblem(text: string, monthLeft: MoneyLike | null): string | null {
   if (!text.trim()) return null;
+  // A01 (W8j-lce-budgetround): a CHF amount has at most two decimals, said as such.
+  const decimals = chfInputProblem(text);
+  if (decimals) return decimals;
   const chf = chfToMicro(text.replace(",", "."));
   if (chf === null)
     return text.trim().startsWith("-")

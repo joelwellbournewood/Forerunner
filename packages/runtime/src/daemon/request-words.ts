@@ -7,7 +7,7 @@ import {
   refusedClosedLine,
 } from "../session/credential-words.ts";
 import { cutAtSentence } from "../session/cut-words.ts";
-import { moneyWords } from "../session/money-words.ts";
+import { moneyWords, unitsDown } from "../session/money-words.ts";
 import {
   isPreparedOutcome,
   type PreparedContext,
@@ -860,13 +860,17 @@ function intakeOutcome(card: JsonObject): string | null {
   return null;
 }
 
-/** An amount in micro-USD as "CHF 0.40" at the card's rate (design §5 rule 7). */
+/**
+ * An amount in micro-USD as "CHF 0.40" at the card's rate (design §5 rule 7), in the whole
+ * centimes it holds (A01, W8j-lce-budgetround; ADR 0008): before, half-up, so a paused card said
+ * "It spent CHF 0.10" beside the session line's "it spent CHF 0.09" for the same CHF 0.0952.
+ */
 function chfAt(usdMicro: unknown, rate: unknown): string | null {
   if (typeof usdMicro !== "number" || !Number.isFinite(usdMicro)) return null;
   const r = typeof rate === "number" && rate > 0 ? rate : 0.8;
-  const cents = Math.round(Math.round(Math.max(0, usdMicro) * r) / 10_000);
+  const chf = Math.round(Math.max(0, usdMicro) * r);
   // W15-74: an amount above zero under a centime is "less than CHF 0.01", never "CHF 0.00".
-  return moneyWords(`CHF ${(cents / 100).toFixed(2)}`, usdMicro);
+  return moneyWords(`CHF ${(unitsDown(chf, 2) / 100).toFixed(2)}`, usdMicro);
 }
 
 /**

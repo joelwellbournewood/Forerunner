@@ -1,4 +1,5 @@
 import type { PlanCommand } from "../api/state-client.ts";
+import { CHF_TWO_DECIMALS, hasMoreThanTwoDecimals } from "../lib/money.ts";
 import { endOfTonight, localMidnight, nextLocalTime, startOfTomorrow } from "./time.ts";
 
 /**
@@ -34,6 +35,11 @@ export interface IntentQuestion {
 export interface IntentResult {
   commands: PlanCommand[];
   question?: IntentQuestion;
+  /**
+   * A01 fixup1 (W8j-lce-budgetround): the one sentence a change the phone will not make is
+   * refused with (a CHF amount with more than two decimals); no command, nothing to send.
+   */
+  refusal?: string;
   matched: "pattern" | "none";
   unmatched: string[];
 }
@@ -74,6 +80,7 @@ interface When {
 interface Match {
   command?: PlanCommand;
   question?: IntentQuestion;
+  refusal?: string;
   project?: string | null;
 }
 
@@ -83,6 +90,16 @@ function amount(raw: string): number {
 
 function isUsd(currency: string): boolean {
   return new RegExp(`^${USD}$`, "i").test(currency);
+}
+
+/**
+ * A01 fixup1 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09, point 3): a CHF amount the
+ * person says has at most two decimals, as every field and chat command takes it. Before, "set
+ * the project budget to 0.015" made a card that read CHF 0.01 and sent 0.015, which the PC then
+ * refused after the person had confirmed. A USD amount is converted, not a CHF figure typed.
+ */
+function chfRefusal(raw: string, currency: string): Match | null {
+  return !isUsd(currency) && hasMoreThanTwoDecimals(raw) ? { refusal: CHF_TWO_DECIMALS } : null;
 }
 
 function amountParams(raw: string, currency: string): Record<string, unknown> {
@@ -158,6 +175,9 @@ function clean(clause: string): string {
 const GUARD_OPEN = "\uE000";
 const GUARD_CLOSE = "\uE001";
 const GUARD_RE = /\uE000(\d+)\uE001/g;
+/** A decimal comma between digits ("1,50", "1,005"): an amount, never a clause separator. */
+const DECIMAL_COMMA = "\uE002";
+const DECIMAL_COMMA_RE = /(?<=\d),(?=\d)/g;
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -180,8 +200,15 @@ function splitClauses(text: string, projects: IntentProject[]): string[] {
     protectedText = protectedText.replace(re, `${GUARD_OPEN}${i}${GUARD_CLOSE}`);
   });
   return protectedText
+    .replace(DECIMAL_COMMA_RE, DECIMAL_COMMA)
     .split(SPLIT_RE)
-    .map((clause) => clean(clause.replace(GUARD_RE, (_m, i: string) => guarded[Number(i)] ?? "")))
+    .map((clause) =>
+      clean(
+        clause
+          .replace(GUARD_RE, (_m, i: string) => guarded[Number(i)] ?? "")
+          .replaceAll(DECIMAL_COMMA, ","),
+      ),
+    )
     .filter(Boolean);
 }
 
@@ -207,7 +234,7 @@ export function parseIntent(text: string, ctx: IntentContext): IntentResult {
     }
     if (m.project !== undefined) project = m.project;
     matches.push(m);
-    if (m.question) break;
+    if (m.question || m.refusal) break;
   }
   if (unmatched.length === 0 && matches.length > 0) return finish(matches, []);
   if (QUESTION_RE.test(trimmed) && matches.length === 0) {
@@ -226,6 +253,8 @@ export function parseIntent(text: string, ctx: IntentContext): IntentResult {
 }
 
 function finish(matches: Match[], unmatched: string[]): IntentResult {
+  const refusal = matches.find((m) => m.refusal)?.refusal;
+  if (refusal) return { commands: [], refusal, matched: "pattern", unmatched };
   const question = matches.find((m) => m.question)?.question;
   if (question) return { commands: [], question, matched: "pattern", unmatched };
   const commands = matches.map((m) => m.command).filter((c): c is PlanCommand => !!c);
@@ -340,6 +369,8 @@ function matchMonthlyCap(c: string): Match | null {
       "i",
     ).exec(c);
   if (!m?.[1]) return null;
+  const refused = chfRefusal(m[1], m[2] ?? "chf");
+  if (refused) return refused;
   return {
     command: {
       name: "budget.set",
@@ -354,6 +385,8 @@ function matchScopedBudget(c: string, ctx: IntentContext, current: string | null
     "i",
   ).exec(c);
   if (!m) return null;
+  const refused = chfRefusal(m[3] as string, m[4] ?? "chf");
+  if (refused) return refused;
   const scope = (m[1] as string).toLowerCase();
   const pid = projectIdFor(m[2], ctx, current);
   if (typeof pid !== "string" && pid !== null) return { question: pid };
@@ -372,6 +405,8 @@ function matchGive(c: string, ctx: IntentContext, current: string | null): Match
     "i",
   ).exec(c);
   if (!m) return null;
+  const refused = chfRefusal(m[3] as string, m[4] as string);
+  if (refused) return refused;
   const pid = projectIdFor(m[1] ? undefined : m[2], ctx, current);
   if (typeof pid !== "string" && pid !== null) return { question: pid };
   const when = parseWhen(m[5] ?? "", ctx);
@@ -424,12 +459,12 @@ function matchStart(c: string, ctx: IntentContext, current: string | null): Matc
     runner = /cloud/i.test(tail[1] as string) ? "cloud" : "pc";
     rest = rest.slice(0, tail.index).trim();
   }
-  let budgetChf: number | undefined;
+  let budgetRaw: string | undefined;
   const withBudget = new RegExp(String.raw`\s+(?:with|mit)\s+${AMOUNT}\s*${CHF}\s*$`, "i").exec(
     rest,
   );
   if (withBudget) {
-    budgetChf = amount(withBudget[1] as string);
+    budgetRaw = withBudget[1] as string;
     rest = rest.slice(0, withBudget.index).trim();
   }
   const m =
@@ -442,11 +477,14 @@ function matchStart(c: string, ctx: IntentContext, current: string | null): Matc
     ) ??
     /^(?:session|sitzung)\s+starten$/i.exec(rest);
   if (!m) return null;
+  // Refused once the rest is a start: "with 2.345 chf" alone is no request.
+  const refused = budgetRaw === undefined ? null : chfRefusal(budgetRaw, "chf");
+  if (refused) return refused;
   const pid = projectIdFor(m[1], ctx, current);
   if (typeof pid !== "string" && pid !== null) return { question: pid };
   const params: Record<string, unknown> = {};
   if (pid) params.project = pid;
   if (runner) params.runner = runner;
-  if (budgetChf !== undefined) params.budgetChf = budgetChf;
+  if (budgetRaw !== undefined) params.budgetChf = amount(budgetRaw);
   return { command: { name: "session.start", params } };
 }

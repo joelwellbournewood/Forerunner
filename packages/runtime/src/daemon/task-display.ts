@@ -1,9 +1,4 @@
-import {
-  type BillingSource,
-  type BillingSourceKind,
-  formatChf,
-  nextMonthStartIso,
-} from "@forerunner/billing";
+import { type BillingSource, type BillingSourceKind, nextMonthStartIso } from "@forerunner/billing";
 import { isAbsolute } from "@forerunner/platform";
 import type {
   EventRow,
@@ -17,6 +12,7 @@ import type {
 } from "@forerunner/state";
 import { helperEntry } from "../helpers/entry.ts";
 import { mergeModeOf } from "../loop/merge-mode.ts";
+import { chfMicroWords } from "../money-words.ts";
 import {
   type CredentialWaitWords,
   continuationGoesOnAt,
@@ -779,7 +775,11 @@ export async function taskDetail(
     const to = r.billing_source_id ? sourceKinds.get(r.billing_source_id) : undefined;
     const switchLine =
       from && to
-        ? drawerRunLine(to, from, formatChf(money(r.cost_usd_micro, rateOf(r.session_id)).chfMicro))
+        ? drawerRunLine(
+            to,
+            from,
+            chfMicroWords(money(r.cost_usd_micro, rateOf(r.session_id)).chfMicro),
+          )
         : null;
     // helpers-core (HL-9): a helper's row is none of the task's work runs and no review; before,
     // the drawer named it "Review by the critic" and, stopped, "Review stopped".

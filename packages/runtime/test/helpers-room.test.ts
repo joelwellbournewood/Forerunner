@@ -368,8 +368,11 @@ describe("fixup2 of helpers-visible (item G): the Start dialog promises a helper
     );
     const rate = check.json.workBudget.chfMicro / check.json.workBudget.usdMicro;
     // The project's session budget, as Settings, Budgets sends it, and its yes when asked.
-    const sessionBudget = async (usdMicro: number) => {
-      const amountChf = Math.round(usdMicro * rate) / 1_000_000;
+    // A01 (W8j-lce-budgetround): Settings sends whole centimes, so the CHF is cut to the centime
+    // on the side of the boundary the case is on (below it down, above it up).
+    const sessionBudget = async (usdMicro: number, above: boolean) => {
+      const cents = (above ? Math.ceil : Math.floor)((usdMicro * rate) / 10_000);
+      const amountChf = cents / 100;
       const set = await w.call<Record<string, unknown>>("/commands/execute", {
         method: "POST",
         body: JSON.stringify({
@@ -400,7 +403,7 @@ describe("fixup2 of helpers-visible (item G): the Start dialog promises a helper
       return found.planHelpers ?? [];
     };
     for (const session of [Math.floor(said.below / 2), 2 * said.at, Math.floor(said.below / 2)]) {
-      await sessionBudget(session);
+      await sessionBudget(session, session > said.at);
       expect(await card(), `a session budget of ${session} micro-USD`).toEqual(
         session > said.at ? ["The coder may use helpers, paid from each task's budget."] : [],
       );

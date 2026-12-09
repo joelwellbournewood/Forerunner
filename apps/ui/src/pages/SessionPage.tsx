@@ -131,11 +131,18 @@ export function shownFigures(
   details: boolean,
   spent?: MoneyLike | null,
 ): Map<string, ShownFigure> {
-  const out = new Map<string, ShownFigure>();
   const rate = spent && spent.usdMicro > 0 && spent.chfMicro > 0 ? spent : null;
   let usd = 0;
   let chf = 0;
   let centimes = 0;
+  const parts: {
+    e: EventView;
+    part: number;
+    own: number;
+    at?: number;
+    quote?: string;
+    most?: number;
+  }[] = [];
   for (const e of lines) {
     const own = shownCost(e, details);
     usd += own.usdMicro;
@@ -146,27 +153,96 @@ export function shownFigures(
         ? rate.chfMicro
         : Math.round((usd * rate.chfMicro) / rate.usdMicro)
       : chf;
-    const now = Math.max(centimes, Math.round(total / 10_000));
-    const words = now > centimes ? formatChf((now - centimes) * 10_000) : "less than CHF 0.01";
+    // A01 (W8j-lce-sharetasks; ADR 0008): the running total in the whole centimes it holds, as
+    // the header says the spend; before, half-up, so the shares could add up to a centime more.
+    const now = Math.max(centimes, Math.floor(Math.round(total) / 10_000));
+    // A01 (W8j-lce-quotematch): the quote only where the daemon says it starts; before, a line
+    // without one had its last match of the words replaced, which could be in a task's title.
+    const quoted =
+      !!e.costQuote &&
+      own.usdMicro === e.cost.usdMicro &&
+      typeof e.costQuoteAt === "number" &&
+      e.text.startsWith(e.costQuote, e.costQuoteAt);
+    parts.push({
+      e,
+      part: now - centimes,
+      own: Math.floor(own.chfMicro / 10_000),
+      ...(quoted ? { at: e.costQuoteAt, quote: e.costQuote } : {}),
+      ...(quoted && typeof e.costQuoteMost === "number" ? { most: e.costQuoteMost } : {}),
+    });
     centimes = now;
-    const quote = e.costQuote;
-    // fixup3 live-early (R3): where the daemon says the quote starts (a paused run's "it spent"
-    // figure, before the room kept for its review, which can read the same).
-    const at =
-      quote && own.usdMicro === e.cost.usdMicro
-        ? typeof e.costQuoteAt === "number" && e.text.startsWith(quote, e.costQuoteAt)
-          ? e.costQuoteAt
-          : e.text.lastIndexOf(quote)
-        : -1;
+  }
+  keepWithinMost(parts);
+  const out = new Map<string, ShownFigure>();
+  for (const { e, part, at, quote } of parts) {
+    const words = part > 0 ? formatChf(part * 10_000) : "less than CHF 0.01";
     out.set(e.id, {
       words,
-      text:
-        at >= 0 && quote
-          ? `${e.text.slice(0, at)}${words}${e.text.slice(at + quote.length)}`
-          : e.text,
+      text: at !== undefined && quote ? sayPart(e.text, at, quote, words, part) : e.text,
     });
   }
   return out;
+}
+
+const THIS_RUN = "this run spent ";
+const IN_ALL =
+  /^( and its helpers? ((?:less than )?CHF [\d',]+\.\d\d))?, ((?:less than )?CHF [\d',]+\.\d\d) in all,/;
+
+/** "CHF 0.03" as 3 centimes, "CHF 1'234.50" as 123450; "less than CHF 0.01" as 0. */
+function centimesOfWords(words: string): number {
+  const m = /^CHF ([\d',]+)\.(\d\d)$/.exec(words);
+  return m?.[1] && m[2] ? Number(m[1].replace(/[',]/g, "")) * 100 + Number(m[2]) : 0;
+}
+
+/**
+ * A line's text with its part (`words`, `part` centimes) said where its sentence says its own
+ * figure (`quote` at `at`). A01 (W8j-lce-stopquote; ADR 0008 amendment of 2026-12-09): a run's
+ * sentence that says the task's spend in all after its own ('this run spent CHF 0.24, CHF 0.25
+ * in all, and listed ...') says its part in one figure where the part reaches what is left of
+ * the in all after its helpers ('it spent CHF 0.25 and listed ...'): before, it read "this run
+ * spent CHF 0.25, CHF 0.25 in all", the run's figure and the running total one figure.
+ */
+function sayPart(text: string, at: number, quote: string, words: string, part: number): string {
+  const before = text.slice(0, at);
+  const after = text.slice(at + quote.length);
+  const pair = before.endsWith(THIS_RUN) ? IN_ALL.exec(after) : null;
+  if (pair?.[3]) {
+    const helpers = pair[2] === undefined ? 0 : centimesOfWords(pair[2]);
+    if (part > centimesOfWords(pair[3]) - Math.max(1, helpers))
+      return `${before.slice(0, -THIS_RUN.length)}it spent ${words}${pair[1] ?? ""}${after.slice(pair[0].length)}`;
+  }
+  return `${before}${words}${after}`;
+}
+
+/**
+ * A01 (W8j-lce-stopquote; ADR 0008 amendment of 2026-12-09): a line whose sentence bounds what it
+ * may say it spent (`costQuoteMost`: the limit it names less the room it keeps, a helper's cap,
+ * below the task's spend in all) says no more than that; the centime over goes to the nearest
+ * line, earlier first, whose part was cut down (its part is its own figure, not one more) and
+ * that has room for it, so the parts still add up to the session's spend and each stays within a
+ * centime of its own CHF. Before, a run's part a centime over its own figure read "paused before
+ * its budget of CHF 0.04 ran out: it spent CHF 0.05", or "this run spent CHF 0.13, CHF 0.13 in
+ * all". Where no line can take it (none in practice), the part stays as it was.
+ */
+function keepWithinMost(parts: { part: number; own: number; most?: number }[]): void {
+  parts.forEach((p, i) => {
+    if (p.most === undefined || p.part <= p.most) return;
+    let over = p.part - p.most;
+    const takers = [...parts.slice(0, i).reverse(), ...parts.slice(i + 1)];
+    const moves: { to: (typeof parts)[number]; n: number }[] = [];
+    for (const t of takers) {
+      if (over === 0) break;
+      const room = Math.min(t.own + 1 - t.part, t.most === undefined ? 1 : t.most - t.part);
+      if (room > 0 && t.part <= t.own) {
+        const n = Math.min(room, over);
+        moves.push({ to: t, n });
+        over -= n;
+      }
+    }
+    if (over > 0) return;
+    for (const m of moves) m.to.part += m.n;
+    p.part = p.most;
+  });
 }
 
 /**
@@ -195,8 +271,8 @@ export function taskFigures(
       if (!f || p.taskId !== t.id) continue;
       any = true;
       usd += shownCost(e, false).usdMicro;
-      const m = /^CHF (\d+)\.(\d\d)$/.exec(f.words);
-      if (m) centimes += Number(m[1]) * 100 + Number(m[2]);
+      // A01: a figure of a thousand francs or more reads "CHF 1'234.50" (it was left out).
+      centimes += centimesOfWords(f.words);
     }
     out.set(
       t.id,
@@ -208,6 +284,22 @@ export function taskFigures(
     );
   }
   return out;
+}
+
+/**
+ * fixup3 live-early (R3): "Tasks in this session" says the figures of each task's lines as the
+ * person reads them (Details off), whichever view the log is in (`taskFigures`). A01
+ * (W8j-lce-sharetasks): the page's one place for it, so a case reads the panel the page shows
+ * beside the paused line's share under Details as well (the shares are cut to whole centimes, as
+ * the header says the spend).
+ */
+export function sessionTaskWords(
+  events: readonly EventView[],
+  spent: MoneyLike | null | undefined,
+  tasks: readonly { id: string; spent: MoneyLike; spentWords: string }[],
+): Map<string, string> {
+  const person = events.filter((e) => e.audience === "person");
+  return taskFigures(person, shownFigures(person, false, spent), tasks);
 }
 
 /**
@@ -462,12 +554,10 @@ export function SessionPage() {
     () => shownFigures(shown, details, shownSpent),
     [shown, details, shownSpent],
   );
-  // fixup3 live-early (R3): "Tasks in this session" says the figures of each task's lines as the
-  // person reads them (Details off), whichever view the log is in (`taskFigures`).
-  const taskWords = useMemo(() => {
-    const person = events.filter((e) => e.audience === "person");
-    return taskFigures(person, shownFigures(person, false, shownSpent), tasks?.tasks ?? []);
-  }, [events, shownSpent, tasks]);
+  const taskWords = useMemo(
+    () => sessionTaskWords(events, shownSpent, tasks?.tasks ?? []),
+    [events, shownSpent, tasks],
+  );
   const counts = useMemo(() => {
     const c: Record<Level, number> = { info: 0, warning: 0, escalation: 0, error: 0 };
     for (const e of shown) c[e.level] += 1;

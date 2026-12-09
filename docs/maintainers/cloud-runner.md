@@ -288,8 +288,13 @@ with the day's rate: an override while open, the CHF figure set, each at the rat
 the day's rate (`defaultSessionCapUsdMicro` from `@forerunner/billing`; w8i-redo-words,
 W8i-chf-sessiondefault, 2026-12-03: before, USD 6.25 at any rate and the USD a CHF budget was
 stored at; test: runner.test.ts 'at 1.25 a start with no budget runs with CHF 5.00'); an email
-session's cap is the per-email cap and its
-autonomy the email autonomy level, both from the email command settings (T.12). Grants are the
+session's cap is the per-email cap (its CHF as `budgetChfMicro`, its USD at the rate when the
+session starts; A01, SK-hv-17) and its autonomy the email autonomy level, both from the email
+command settings (T.12); its completion mail's "Cost:" is the session result's `spentChfMicro`,
+the CHF the cost ledger booked (`EmailWatch.completed({ costChfMicro })`); an amount above zero
+under a centime reads "Cost: less than CHF 0.01", as the summary above it says, never "CHF 0.00"
+(A01 fix-up 2, ADR 0008 amendment of 2026-12-09; test: runner.test.ts 'at 0.7 an emailed task
+runs on the CHF 5.00 cap and its completion's Cost is the CHF booked'). Grants are the
 daemon's: the file tools and bridged extension tools, the worktrees directory, the GitHub host,
 the GitHub token when the vault holds one.
 

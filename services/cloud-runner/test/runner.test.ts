@@ -1,13 +1,17 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { MemoryGitHost } from "@forerunner/capabilities";
-import { EmailSettingsStore, TestMailbox } from "@forerunner/capabilities/email/index";
+import {
+  EmailSettingsStore,
+  type StartCloudSessionPort,
+  TestMailbox,
+} from "@forerunner/capabilities/email/index";
 import { join, SimulatedClock } from "@forerunner/platform";
 import { planIdOf, planKeyOf } from "@forerunner/runtime";
 import { HELPERS_OFF_LINE, withHelpersSection } from "@forerunner/runtime/helpers/prompt";
 import { openStore, type StateStore } from "@forerunner/state";
 import { FakeProvider, generateDkimKeyPair, LocalMailServer, textReply } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLOUD_HELPERS_OFF_LINE, type CloudRunner, startCloudRunner } from "../src/runner.ts";
 import {
   addReadyTask,
@@ -509,6 +513,99 @@ ${HELPERS_OFF_LINE}
     expect(JSON.parse(audit[0]?.result_summary ?? "{}")).toMatchObject({
       outcome: "task",
       sessionId: session.id,
+    });
+  });
+
+  // A01 (SK-hv-17, never cut: money; ADR 0008): an emailed task runs on the per-email cap's CHF
+  // (CHF 5.00 by default), its USD at the day's rate, and its completion mail's "Cost:" is the
+  // CHF the session's cost ledger booked, from the runner's own session result.
+  it.each(["0.7", "1.25"])(
+    "at %s an emailed task runs on the CHF 5.00 cap and its completion's Cost is the CHF booked",
+    async (rate) => {
+      w = await world({ env: { FORERUNNER_CHF_PER_USD: rate } });
+      w.provider.pushReplies(
+        textReply(
+          JSON.stringify({
+            kind: "task",
+            project: "Sample",
+            title: "Fix CI",
+            summary: "Fix the failing CI build",
+            answer: null,
+          }),
+          { when: { lastUserIncludes: "Please fix CI" } },
+        ),
+      );
+      await w.server.sendFrom(OWNER_EMAIL, {
+        to: AGENT_ADDRESS,
+        subject: `${MARKER} Fix CI`,
+        text: "Please fix CI before the morning.",
+      });
+      const ownerBox = w.server.mailbox(OWNER_EMAIL);
+      await advanceUntil(w.clock, () => (ownerBox?.messages.length ?? 0) > 0, 60_000);
+      expect(ownerBox?.messages[0]?.parsed.text).toContain("(cap CHF 5.00)");
+      const session = await waitFor(async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id, trigger: "email" });
+        return rows?.find((s) => s.status === "completed");
+      });
+      expect(session).toMatchObject({
+        budget_cap_chf_micro: 5_000_000,
+        budget_cap_usd_micro: Math.round(5_000_000 / Number(rate)),
+      });
+      const completion = await waitFor(() =>
+        ownerBox?.messages.find((m) => (m.parsed.text ?? "").startsWith("Done:")),
+      );
+      const booked = await w.store.costLedger.sum({ sessionId: session.id });
+      expect(booked.entries).toBeGreaterThan(0);
+      // A01 fix-up 2 (ADR 0008, amendment of 2026-12-09, point 1): the stand-in's short session
+      // books more than nothing and less than a centime, so "Cost:" reads "less than CHF 0.01",
+      // as the summary above it says, never "CHF 0.00".
+      expect(booked.chf_micro).toBeGreaterThan(0);
+      expect(booked.chf_micro).toBeLessThan(10_000);
+      expect(completion.parsed.text).toContain("Less than CHF 0.01.");
+      expect(completion.parsed.text).toContain("Cost: less than CHF 0.01");
+      expect(completion.parsed.text).not.toContain("CHF 0.00");
+    },
+  );
+
+  // A01 fixup1 (SK-hv-17, never cut: money; ADR 0008): the runner's email port is the seam the
+  // two figures cross. A request whose USD was built at another rate (CHF 5.00 at 0.70 is USD
+  // 7.142857; the port's contract: a start queued across a rate change) runs on the CHF 5.00 the
+  // person set, its USD at the runner's 1.25; and the completion is handed the CHF the ledger
+  // booked, to the micro. Before, the port passed the USD alone (the session ran on CHF 8.92) and
+  // the completion the USD alone (the mail converted it again at the day's rate).
+  it("the email port runs a start built at 0.70 on its CHF 5.00 at 1.25 and hands the completion the CHF booked", async () => {
+    w = await world({ env: { FORERUNNER_CHF_PER_USD: "1.25" } });
+    const email = w.runner.email;
+    if (!email) throw new Error("the runner has no email watch");
+    const completed = vi.spyOn(email, "completed").mockResolvedValue(undefined as never);
+    const task = await addReadyTask(w.store, w.seed.project.id, "Fix CI");
+    const port = (email as unknown as { deps: { cloud: StartCloudSessionPort } }).deps.cloud;
+    await port.start({
+      agentId: w.seed.agent.id,
+      humanId: w.seed.human.id,
+      projectId: w.seed.project.id,
+      taskId: task.id,
+      capUsdMicro: Math.round(5_000_000 / 0.7),
+      capChfMicro: 5_000_000,
+      autonomyLevel: 2,
+      trigger: "email",
+      source: { messageId: null, subject: "Fix CI", from: OWNER_EMAIL },
+    });
+    const session = await waitFor(async () => {
+      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id, trigger: "email" });
+      return rows?.find((s) => s.status === "completed");
+    });
+    expect(session).toMatchObject({
+      budget_cap_chf_micro: 5_000_000,
+      budget_cap_usd_micro: 4_000_000,
+    });
+    await waitFor(() => (completed.mock.calls.length > 0 ? true : undefined));
+    const booked = await w.store.costLedger.sum({ sessionId: session.id });
+    expect(booked.entries).toBeGreaterThan(0);
+    expect(completed.mock.calls[0]?.[0]).toMatchObject({
+      sessionId: session.id,
+      costUsdMicro: booked.usd_micro,
+      costChfMicro: booked.chf_micro,
     });
   });
 });

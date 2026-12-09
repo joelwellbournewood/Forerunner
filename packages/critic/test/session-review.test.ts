@@ -811,7 +811,9 @@ describe("l3-money-engine, run L3", () => {
         workUsdMicro: 230_000,
       });
       expect(checks.findings.map((f) => f.description)).toEqual([
-        "Session work cost CHF 0.18 exceeded its estimate CHF 0.08 by 130%, with one task tried twice (the reviews, CHF 0.05 more, are not in the estimate)",
+        // A01 (ADR 0008): the reviews' USD 0.06 is CHF 0.048, in whole centimes toward zero
+        // (before, half-up: CHF 0.05).
+        "Session work cost CHF 0.18 exceeded its estimate CHF 0.08 by 130%, with one task tried twice (the reviews, CHF 0.04 more, are not in the estimate)",
       ]);
     } finally {
       await w.close();
@@ -1246,7 +1248,8 @@ describe("l4-chat-carried, run L4: a split or dropped task counts as replaced (S
       expect(out).toMatchObject({ verdict: "accept", grade: 100 });
       expect(reviseCause(out.findings)).toBeNull();
       expect(out.summary).toBe(
-        "Session review: 0 done tasks (1 planned task replaced), cost CHF 0.02 against an estimate of CHF 0.08; 0 findings.",
+        // A01 (ADR 0008): USD 0.02 is CHF 0.016, in whole centimes toward zero (before: CHF 0.02).
+        "Session review: 0 done tasks (1 planned task replaced), cost CHF 0.01 against an estimate of CHF 0.08; 0 findings.",
       );
     } finally {
       await w.close();
@@ -1402,6 +1405,100 @@ describe("l4-chat-carried, run L4: a split or dropped task counts as replaced (S
       await planned(w, [a, b], 100_000);
       const out = await review(w);
       expect(out.summary).toMatch(/\(1\/2 planned\)/);
+    } finally {
+      await w.close();
+    }
+  });
+});
+
+/**
+ * A01 fixup1 (W8j-lce-reviewround with W8f-left-24, never cut: money; ADR 0008 amendment of
+ * 2026-12-09): the session review's summary says the estimate as the start line does, its tasks'
+ * figures cut to whole centimes and added up, and the cost's two parts as shares of the cost said
+ * before them, so they add up to it. Two tasks estimated at USD 0.109375 and USD 0.134375 are
+ * CHF 0.0875 and CHF 0.1075 at 0.80: the start line says about CHF 0.18 (0.08 + 0.10), never the
+ * sum cut (CHF 0.19). The work booked CHF 0.155 and the two reviews CHF 0.025, CHF 0.18 in all:
+ * work CHF 0.15 and reviews CHF 0.03 add up to it. Before, each part was cut on its own (reviews
+ * CHF 0.02, a centime short of the cost said beside it).
+ */
+describe("A01 fixup1: the review's estimate is its rows' total and its cost's parts add up to the cost", () => {
+  it("cost CHF 0.18 (work CHF 0.15 against an estimate of CHF 0.18, reviews CHF 0.03)", async () => {
+    const w = await world();
+    try {
+      const a = await w.newTask({ status: "done", title: "Write the pairing tool" });
+      const b = await w.newTask({ status: "done", title: "Write its tests" });
+      const rows: [number, number] = [109_375, 134_375];
+      await w.store.session.patch(w.ids.session, {
+        reason: "planned for the test",
+        author_agent: w.ids.owner,
+        plan: {
+          items: [
+            { taskId: a.id, title: a.title, estimateUsdMicro: rows[0] },
+            { taskId: b.id, title: b.title, estimateUsdMicro: rows[1] },
+          ],
+          estimateUsdMicro: 243_750,
+          promise: { taskIds: [a.id, b.id], estimateUsdMicro: 243_750, estimatesUsdMicro: rows },
+          summary: "",
+        },
+        summary: "Done: 2.",
+        status: "completed",
+      });
+      // Booked at 0.80: the work CHF 0.08 and CHF 0.075, the reviews CHF 0.015 and CHF 0.01.
+      for (const [task, specialist, usd] of [
+        [a.id, "coder", 100_000],
+        [b.id, "coder", 93_750],
+        [a.id, "critic", 18_750],
+        [b.id, "critic", 12_500],
+      ] as const) {
+        await w.store.run.insert({
+          task_id: task,
+          session_id: w.ids.session,
+          specialist,
+          model: "claude-sonnet-5-5",
+          provider: "fake",
+          effort: "medium",
+          cost_usd_micro: usd,
+          duration_ms: 60_000,
+          outcome: "completed",
+        });
+        await w.store.costLedger.record({
+          human_id: w.ids.human,
+          session_id: w.ids.session,
+          task_id: task,
+          kind: "api",
+          usd_micro: usd,
+          chf_micro: Math.round(usd * 0.8),
+          rate_chf_per_usd: 0.8,
+          model: "claude-sonnet-5-5",
+        });
+      }
+      const data = await loadSessionReviewData(w.store, w.ids.session);
+      const checks = sessionChecks(data);
+      expect(checks.metrics).toMatchObject({
+        estimateUsdMicro: 243_750,
+        estimateRowsUsdMicro: rows,
+        actualUsdMicro: 225_000,
+        actualChfMicro: 180_000,
+        reviewsUsdMicro: 31_250,
+        workUsdMicro: 193_750,
+      });
+      const out = await reviewSession({
+        store: w.store,
+        sessionId: w.ids.session,
+        criticAgentId: w.ids.critic,
+        chfPerUsd: 0.8,
+      });
+      expect(out.summary).toContain(
+        "cost CHF 0.18 (work CHF 0.15 against an estimate of CHF 0.18, reviews CHF 0.03)",
+      );
+      // The parts said add up to the cost said; the estimate is the start line's rows added up.
+      const said = [...out.summary.matchAll(/CHF (\d+\.\d{2})/g)].map((m) => Number(m[1]));
+      expect(Math.round((said[1] ?? 0) * 100) + Math.round((said[3] ?? 0) * 100)).toBe(
+        Math.round((said[0] ?? 0) * 100),
+      );
+      expect(Math.round((said[2] ?? 0) * 100)).toBe(
+        rows.reduce((c, u) => c + Math.floor(Math.round(u * 0.8) / 10_000), 0),
+      );
     } finally {
       await w.close();
     }

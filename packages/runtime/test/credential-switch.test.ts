@@ -110,12 +110,20 @@ describe("d1109-cred-screens, run C: the switch's data and its session log line 
     ).toBe(true);
 
     // The task drawer's run line (CS-6), its CHF the Run row's; none for the third task's runs.
+    // A01 fix-up 2 (ADR 0008 amendment of 2026-12-09, point 1): the run's CHF 0.00x reads "less
+    // than CHF 0.01", as the session log says it (before, the drawer said "· CHF 0.00").
     const drawer = async (taskId: string) =>
       (await req<TaskDetailView>(`/tasks/${taskId}`)).body.runs;
     const styleRuns = await drawer(tasks[0]?.id ?? "");
     const keyRun = styleRuns.find((r) => r.switchLine);
+    const runChf = keyRun?.cost.chfMicro ?? -1;
+    expect(runChf).toBeGreaterThan(0);
+    expect(runChf).toBeLessThan(10_000);
     expect(keyRun?.switchLine).toBe(
-      `On your API key after your subscription's limit · ${formatChf(keyRun?.cost.chfMicro ?? -1)}`,
+      "On your API key after your subscription's limit · less than CHF 0.01",
+    );
+    expect(keyRun?.switchLine).toBe(
+      `On your API key after your subscription's limit · ${moneyWords(formatChf(runChf), runChf)}`,
     );
     expect((await drawer(third)).some((r) => r.switchLine)).toBe(false);
 
@@ -154,7 +162,7 @@ describe("d1109-cred-screens, run C: the switch's data and its session log line 
     const total = await rt.store.costLedger.sum({ sessionId: result.sessionId });
     const line = await page(req);
     expect(line).toBe(
-      `Your API key took over at 14:00 (your subscription's limit): ${formatChf(onKey.chf_micro)} of ${formatChf(total.chf_micro)}.`,
+      `Your API key took over at 14:00 (your subscription's limit): ${moneyWords(formatChf(onKey.chf_micro), onKey.chf_micro)} of ${moneyWords(formatChf(total.chf_micro), total.chf_micro)}.`,
     );
 
     // CS-9: Costs by credential, from the ledger: the key's row and the subscription's, adding

@@ -1,5 +1,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { costOf, formatChf, usdToChfMicro } from "@forerunner/billing";
 import { SESSION_REVIEW_KEY } from "@forerunner/critic";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import { FakeProvider, textReply } from "@forerunner/testenv";
@@ -301,4 +302,51 @@ describe("w8i-redo-minor-b, wave 8: the session review says money in CHF and plu
       "Session completed. Done: 2. Spent $1.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent CHF 0.45; the summary said 2 done and a cost of CHF 0.90.",
     );
   });
+  // A01 (W8j-lce-reviewround, never cut: money): the review's figures read the whole centimes
+  // they hold, as every money line does (ADR 0008's amendment of 2026-12-09). Before, "Correct the
+  // summary" wrote `toFixed(2)`: 449,999 micro-CHF read CHF 0.45, more than was spent.
+  it("a spend of 449,999 micro-CHF reads CHF 0.44 on the card and in the corrected summary, never CHF 0.45", async () => {
+    const d = await daemon({ chfPerUsd: 0.9 });
+    const { sessionId, requestId } = await untrueSession(d, {
+      summary: "Session completed. Done: 2. Spent $1.00.",
+      // USD 0.499999 at 0.90: 449,999 micro-CHF.
+      spentUsdMicro: 499_999,
+    });
+    const card = (await shown(d, requestId)) as HumanRequestView;
+    expect(card.details).toContain(
+      "Summary claims a cost of CHF 0.90 but the ledger shows CHF 0.44: Report the cost from the ledger",
+    );
+    await click(d, card, "Correct the summary");
+    const summary = await summaryOf(d, sessionId);
+    expect(summary).toContain("and it spent CHF 0.44;");
+    expect(summary).not.toContain("CHF 0.45");
+  });
+  // A01 fix-up 2 (W8j-lce-reviewround, never cut: money, a false sentence): a spend above zero
+  // under a centime reads "less than CHF 0.01" on the card and in the corrected summary, as the
+  // session log says it; the floor rule made it "the ledger shows CHF 0.00" and "it spent CHF
+  // 0.00" for money that was spent. Real prices: a light review on Haiku 5.5 (5,000 tokens in,
+  // 600 out) and a short Sonnet 5.5 call (600 in, 90 out), USD 0.0029.
+  for (const rate of [0.7, 0.8, 1.25])
+    it(`a spend under a centime reads 'less than CHF 0.01' on the card and in the corrected summary, at ${rate}`, async () => {
+      const spent =
+        costOf({ tokens_in: 5_000, tokens_out: 600 }, "claude-haiku-5-5") +
+        costOf({ tokens_in: 600, tokens_out: 90 }, "claude-sonnet-5-5");
+      expect(spent).toBe(2_900);
+      expect(usdToChfMicro(spent, rate)).toBeLessThan(10_000);
+      const d = await daemon({ chfPerUsd: rate });
+      const { sessionId, requestId } = await untrueSession(d, {
+        summary: "Session completed. Done: 2. Spent $1.00.",
+        spentUsdMicro: spent,
+      });
+      const claimed = formatChf(usdToChfMicro(1_000_000, rate));
+      const card = (await shown(d, requestId)) as HumanRequestView;
+      expect(card.details).toContain(
+        `Summary claims a cost of ${claimed} but the ledger shows less than CHF 0.01: Report the cost from the ledger`,
+      );
+      for (const line of card.details ?? []) expect(line).not.toContain("CHF 0.00");
+      await click(d, card, "Correct the summary");
+      expect(await summaryOf(d, sessionId)).toBe(
+        `Session completed. Done: 2. Spent $1.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent less than CHF 0.01; the summary said 2 done and a cost of ${claimed}.`,
+      );
+    });
 });

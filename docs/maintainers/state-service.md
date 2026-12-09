@@ -156,7 +156,7 @@ biometric API succeeded for that action. Admin callers hold every scope and do n
 | `GET /remote/commands/pending?target=&deviceId=&humanId=&agentId=` (admin) | atomic pick-up (`RemoteCommandRepo.pickUp`): 200 with the command or 204; `humanId` restricts it to commands from that human's devices and `agentId` to commands for that agent (the runner passes its own) |
 | `POST /remote/commands/:id/complete|fail { result }` (admin) | |
 | `GET /sessions?agentId=&projectId=&status=`, `GET /sessions/:id` | `SessionView` with the current task; a device sees only sessions of its own human's agents (summaries and handoff text are that human's notes), `agentId` of another human is 403; admins see every session |
-| `GET /sessions/:id/events?afterSeq=` | JSON page, or SSE with `Accept: text/event-stream` (`session.event`, `session.changed`, heartbeat; `Last-Event-ID` = seq) |
+| `GET /sessions/:id/events?afterSeq=` | JSON page, or SSE with `Accept: text/event-stream` (`session.event`, `session.changed`, heartbeat; `Last-Event-ID` = seq). Each line's cost and figures read at the rate its session booked at (`sessionBookedRate` from `@forerunner/runtime/daemon/left-money`, the daemon's own; A01 part b, ADR 0008's amendment of 2026-12-04 point 2): before, at the service's rate, so a review's cost on the phone said another CHF than beside the meter (test: routes.test.ts "a session's log lines read at the rate it booked at") |
 | `GET /events` | SSE change feed, see Realtime |
 | `GET /costs?projectId=&humanId=&from=&to=` | `CostView`; devices only for their own human |
 | `GET /audit/export?agentId=&sessionId=&from=&to=&format=jsonl\|csv&humanId=` | spec S.9, ADR 0050: the audit log as a file download, streamed in pages of 500 through the daemon's export module (`@forerunner/runtime/daemon/audit-export`; `runtime.md`, "Audit log export"), JSON lines or RFC 4180 CSV with the summaries as stored; a device gets the rows naming its human or one of its human's agents (never the install-level rows that name nobody), another human's agent or an unknown one is 404 `not_found`, another human's `humanId` is 403; an admin reads the whole log, or one human's rows with `humanId`; a bad format, timestamp or inverted window is 400 before anything streams; `Content-Disposition` names the file after the clock |
@@ -531,3 +531,19 @@ specialist whose run it is, never its helper's row".
 `views.ts` `eventView` words a `helper.*` event with `helperEventLine` (the daemon's own leaf,
 with the request's CHF rate), so the phone and the web read the same sentence as the session
 log: how the helper ended and what it spent, never the event's type.
+
+## Spent figures are the CHF booked, and what is left is cut to whole centimes (A01, 2026-12-09, ADR 0008 amendment of 2026-12-09)
+
+A task's and a session's spend on the phone is the CHF the ledger booked for it at each entry's
+own rate, as the desktop says it (`bookedMoney` from `@forerunner/runtime/daemon/views`; SK-hv-17).
+`GET /projects/:id/tasks` reads every task's sum in one query (`costLedger.byTaskOf`), `GET
+/tasks/:id` and a transition's reply its own (`costLedger.sum({ taskId })`), and `taskView`
+carries it as `spent` (the phone shows `spent` before `actual`); `GET /sessions` and `GET
+/sessions/:id` give `sessionView` the session's sum, so its `spent` is booked (its counter at the
+service's rate only with no entry), and the phone's session page reads its log shares at that
+spend's rate. Before, a task had no `spent` and a session's was its USD at the service's rate,
+another CHF than the desktop's once the rate moved. What is left (the interrupted session's
+Continue, `crashContinueOf`) comes from the daemon's `leftMoney`: the CHF set less the CHF
+booked, cut to whole centimes (W8j-mgsk-leftcent). Tests: `routes.test.ts` "A01: the phone's
+spent figures are the CHF the ledger booked (SK-hv-17)" (40 calls booked at 0.80, read at 0.70
+and 1.25) and "A01: the phone's Continue carries the CHF left cut to whole centimes".

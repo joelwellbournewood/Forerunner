@@ -6,7 +6,7 @@
  * `describeEvent` (`views.ts`); an unknown one gets its type in words and its warning, never
  * JSON. Money is CHF at the day's rate.
  */
-import { formatChf, usdToChfMicro } from "@forerunner/billing";
+import { formatChf, rowsTotal, usdToChfMicro } from "@forerunner/billing";
 import { branchWords } from "@forerunner/capabilities";
 import { quotedWords, saidByName } from "@forerunner/critic";
 import { AUTONOMY_NAMES } from "../enforcement/autonomy.ts";
@@ -734,12 +734,27 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
     // Start, and a session that goes on with the person's earlier one.
     case PROMISED_EVENT_TYPE: {
       const count = Array.isArray(p.taskIds) ? p.taskIds.length : 0;
-      return count
-        ? `It promised ${count === 1 ? "1 task" : `${count} tasks`}, about ${chf("estimateUsdMicro")}.`
-        : null;
+      // A01 with W8f-left-24: the promise's figure is its tasks' figures as each reads, cut to
+      // whole centimes and added up (`rowsTotal`), the plan card's total; a promise written
+      // before it carried them reads its sum as before.
+      const rows = list(p, "estimatesUsdMicro").filter(
+        (x): x is number => typeof x === "number" && Number.isFinite(x),
+      );
+      // A01 fix-up 2: an estimate above zero under a centime is "less than CHF 0.01", as
+      // `rowsTotal` says (never "about CHF 0.00", which the floor made of CHF 0.008).
+      const figure =
+        rows.length > 0
+          ? (() => {
+              const total = rowsTotal(
+                rows.map((u) => usdToChfMicro(Math.max(0, Math.round(u)), chfPerUsd)),
+              );
+              return aboutWords(formatChf(total), total);
+            })()
+          : aboutWords(chf("estimateUsdMicro"), n("estimateUsdMicro"));
+      return count ? `It promised ${count === 1 ? "1 task" : `${count} tasks`}, ${figure}.` : null;
     }
     case JOINED_EVENT_TYPE:
-      return `Took "${s("title") || "a task"}", made ready while it ran (about ${chf("estimateUsdMicro")}).`;
+      return `Took "${s("title") || "a task"}", made ready while it ran (${aboutWords(chf("estimateUsdMicro"), n("estimateUsdMicro"))}).`;
     case LEFT_FOR_NEXT_START_EVENT_TYPE: {
       const tasks = Array.isArray(p.tasks)
         ? (p.tasks as { title?: unknown; estimateUsdMicro?: unknown }[])
@@ -773,7 +788,7 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
     case "session.replanned":
       return s("text") ? cutAtWord(plainLine(s("text")), 200) : null;
     case "critic.review":
-      return `Critic review of the ${s("subject") || "work"} (${reviewLevel(n("tier"))}): ${verdictWords(s("verdict"))}, grade ${n("grade")}, ${plural(n("findings"), "finding")}, ${chfOf(n("costUsdMicro"), chfPerUsd)}.`;
+      return `Critic review of the ${s("subject") || "work"} (${reviewLevel(n("tier"))}): ${verdictWords(s("verdict"))}, grade ${n("grade")}, ${plural(n("findings"), "finding")}, ${moneyWords(chfOf(n("costUsdMicro"), chfPerUsd), n("costUsdMicro"))}.`;
     case "critic.session_review_failed":
       return `The session review did not run: ${s("warning")}`;
     case "memory.lessons_rejected":

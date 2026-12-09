@@ -221,6 +221,12 @@ export function ChatScreen() {
         return;
       }
     }
+    // A01 fixup1 (W8j-lce-budgetround): a change with a CHF of more than two decimals is refused
+    // here in the one sentence, never relayed to the PC as chat.
+    if (intent?.refusal) {
+      setError(intent.refusal);
+      return;
+    }
     if (intent && intent.commands.length > 0) {
       navigate("/remote", { state: { words } });
       return;

@@ -1,3 +1,4 @@
+import { CHF_TWO_DECIMALS, isWholeCents } from "@forerunner/billing/cents";
 import { ForerunnerError, isAbsolute } from "@forerunner/platform";
 import { defaultRiskTier, riskTierFor } from "@forerunner/runtime";
 // The module itself (a pure module of words), as the priority one below.
@@ -131,7 +132,14 @@ const noteParam = z.string().trim().max(2000).optional().describe(NOTE_PARAM_DES
  */
 export const TASK_BUDGET_CHF_PARAM =
   "The task's own budget in micro-CHF, the CHF amount the person said (CHF 2.40 is 2400000); 0: none of its own. Use this, not budget_usd_micro, for a budget the person gives.";
-const budgetChfParam = z.number().int().nonnegative().optional().describe(TASK_BUDGET_CHF_PARAM);
+// A01 (W8j-lce-budgetround): whole centimes only, refused in one sentence.
+const budgetChfParam = z
+  .number()
+  .int()
+  .nonnegative()
+  .refine(isWholeCents, { message: CHF_TWO_DECIMALS })
+  .optional()
+  .describe(TASK_BUDGET_CHF_PARAM);
 
 /**
  * L4-selftasks-120: a note is the person's only when the person gave it: their own command (the

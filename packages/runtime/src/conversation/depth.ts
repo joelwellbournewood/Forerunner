@@ -1,4 +1,5 @@
 import type { ModelTier } from "../provider/types.ts";
+import { unitsDown } from "../session/money-words.ts";
 import { NO_MODEL_CHAT_LINK } from "../setup/no-model.ts";
 
 /**
@@ -240,11 +241,14 @@ export function chfUp(usdMicro: number, chfPerUsd: number): string {
   return `CHF ${(centimesUp(usdMicro, chfPerUsd) / 100).toFixed(2)}`;
 }
 
-/** A spent amount in a footer: "CHF 0.06", or "under CHF 0.01" below a centime (w15-words). */
+/**
+ * A spent amount in a footer: "CHF 0.06", or "under CHF 0.01" below a centime (w15-words), in
+ * the whole centimes it holds (A01; ADR 0008): before, CHF 0.065 read CHF 0.07.
+ */
 export function chfSpent(usdMicro: number, chfPerUsd: number): string {
-  const chfMicro = Math.max(0, usdMicro) * chfPerUsd;
+  const chfMicro = Math.round(Math.max(0, usdMicro) * chfPerUsd);
   if (chfMicro < 10_000) return "under CHF 0.01";
-  return `CHF ${(Math.round(chfMicro / 10_000) / 100).toFixed(2)}`;
+  return `CHF ${(unitsDown(chfMicro, 2) / 100).toFixed(2)}`;
 }
 
 /** USD micro of a CHF amount at the day's rate. */
@@ -277,6 +281,30 @@ export function atMostOf(
     centimesUp(floorUsdMicro, chfPerUsd),
   );
   return usdMicroOfCentimes(centimes, chfPerUsd);
+}
+
+/**
+ * A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008, amendment of 2026-12-09 on a line's
+ * own figure): the CHF an ask line says as its "at most" (`askLine`'s `chfUp`, the centimes it
+ * holds rounded up), kept with the offer so a Go ahead on another day's rate budgets that CHF.
+ */
+export function atMostChfOf(atMostUsdMicro: number, chfPerUsd: number): number {
+  return centimesUp(atMostUsdMicro, chfPerUsd) * 10_000;
+}
+
+/**
+ * What a yes covers, in USD at today's rate: the CHF its line said (`atMostChfMicro`), so the
+ * pass's budget and its "at most" step say that figure and it spends no more CHF than the person
+ * accepted. Before, the yes kept the USD of the offer's day, which at a higher rate spent more CHF
+ * than the line said, and the step said another "at most". An offer stored before keeps its USD.
+ */
+export function yesUsdMicro(
+  yes: { atMostUsdMicro: number; atMostChfMicro?: number },
+  chfPerUsd: number,
+): number {
+  return yes.atMostChfMicro !== undefined
+    ? usdMicroOfCentimes(Math.floor(yes.atMostChfMicro / 10_000), chfPerUsd)
+    : yes.atMostUsdMicro;
 }
 
 /**

@@ -13,7 +13,9 @@ import { handoverSettingsOf } from "@forerunner/runtime/jobs/handover";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { fileBudgetStopCard } from "@forerunner/runtime/session/budget-card";
 import { parseHandoff } from "@forerunner/runtime/session/budget-pause";
-import { isIntakeSession } from "@forerunner/runtime/session/recovery";
+import { CREDENTIAL_WAIT_STOP } from "@forerunner/runtime/session/credential-wait";
+import { INTERRUPTED_STOP_REASON, isIntakeSession } from "@forerunner/runtime/session/recovery";
+import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import { configPath, runSetup } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -40,6 +42,7 @@ import { ApiError, createClient, type DaemonClient } from "../src/api/client.ts"
 import {
   chfMicroToUsdMicro,
   chfToMicro,
+  floorToCents,
   formatChf,
   formatMoney,
   rateOf,
@@ -47,6 +50,7 @@ import {
 import { intakeCardOf, intakeCardTotal } from "../src/pages/InboxPage.tsx";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
+import { CHF_REFUSALS_EXPECTED, probeChfRefusals } from "./chf-refusals.ts";
 import {
   composeWithRolePlayer,
   eventually,
@@ -315,7 +319,9 @@ describe("the UI client against the real daemon: a paused task keeps its work an
     // listed whole (before: '... paused at its budget of CHF 0.04' and 'Done: guide.md has N
     // parts; left: write the rest of guide.md, check guide.md against the criteria.').
     expect(card?.title).toBe('"Write the guide in guide.md" paused before its budget ran out');
-    expect(card?.body ?? "").toMatch(/^It spent CHF 0\.0\d of its budget of CHF 0\.04\.$/);
+    // A01 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09): a budget stored off a centime
+    // (CHF 0.036) reads cut to whole centimes, CHF 0.03 (before: CHF 0.04, half-up).
+    expect(card?.body ?? "").toMatch(/^It spent CHF 0\.0\d of its budget of CHF 0\.03\.$/);
     expect(card?.lists?.map((l) => l.label)).toEqual(["Where it stopped", "Left to do"]);
     expect(card?.lists?.[0]?.items).toEqual([
       expect.stringMatching(/^guide\.md has \d+ parts?\.$/),
@@ -335,7 +341,7 @@ describe("the UI client against the real daemon: a paused task keeps its work an
     // l3-handoff-checks: before, "Paused at its budget of CHF 0.04" above "paused before ...").
     const here = await client.sessionTasks(started.session?.id ?? "");
     expect(here.tasks.map((t) => [t.title, t.here])).toEqual([
-      ["Write the guide in guide.md", "Paused before its budget of CHF 0.04 ran out"],
+      ["Write the guide in guide.md", "Paused before its budget of CHF 0.03 ran out"],
     ]);
     const labels = (card?.choices ?? []).map((c) => c.label);
     expect(labels[0]).toMatch(/^Continue \(CHF \d+\.\d\d more\)$/);
@@ -591,11 +597,20 @@ describe("l3-money-engine, run L3", () => {
       // "Left this month" is the CHF the person set less the CHF booked with each ledger entry
       // (sk-carried-nc, W8j-mg4-loglines; ADR 0008 point 2), its USD that CHF at the day's rate.
       // So the month falls by the CHF the cut-off call was booked at, to the centime the person
-      // reads and to the micro-franc; its USD fall is that CHF at the rate, which can differ by
-      // one micro-dollar from the run's USD (two roundings: skills-run fixup, review blocking
-      // item 2, at 62,258 micro-dollars it fell by 62,257).
+      // reads; its USD fall is that CHF at the rate, which can differ by one micro-dollar from
+      // the run's USD (two roundings: skills-run fixup, review blocking item 2, at 62,258
+      // micro-dollars it fell by 62,257). A01 (W8j-mgsk-leftcent, ADR 0008 amendment of
+      // 2026-12-09): what is left is cut to whole centimes toward zero, before and after, so it
+      // falls by whole centimes (before: by the micro-francs booked, 50,527 here).
+      const prefs = (await rt.store.human.mustGet(me.id)).notify_prefs as {
+        monthly_cap_chf_micro?: number;
+      };
+      const capChf = prefs.monthly_cap_chf_micro ?? 0;
+      expect(capChf).toBeGreaterThan(0);
+      const ledgerBefore = (await rt.store.costLedger.sum({ humanId: me.id })).chf_micro;
       const monthBefore = (await client.startCheck(project.id)).monthLeft?.chfMicro ?? 0;
       expect(monthBefore).toBeGreaterThan(0);
+      expect(monthBefore).toBe(floorToCents(capChf - ledgerBefore));
       const costsBefore = (await client.costs({ projectId: project.id })).totals.usdMicro;
       // Approve and start: the session's first specialist call is held after its message_start.
       const started = w.holdNextCall();
@@ -647,7 +662,7 @@ describe("l3-money-engine, run L3", () => {
         sessionRow: runCost,
         byTask: runCost,
         costs: runCost,
-        monthFellChf: bookedChf,
+        monthFellChf: monthBefore - floorToCents(capChf - ledgerBefore - bookedChf),
         sessionWords: chf,
         rowWords: chf,
       });
@@ -1132,8 +1147,11 @@ describe("l4-money-pause, run L4", () => {
       const start = lines.find((l) => l.startsWith("This run may spend")) ?? "";
       // Review of L4-money-103: the whole line, its review's room and reserve included (it was
       // cut on screen at 200 characters: "... keeping a reserve of…").
+      // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): the rest of the budget is cut
+      // to whole centimes toward zero; the planning call took a part of a centime of the CHF
+      // 0.06, so CHF 0.05 is what the run may spend (before: CHF 0.06, half-up, and CHF 0.05).
       expect(start, lines.join(" | ")).toBe(
-        "This run may spend CHF 0.06, the rest of the project's budget: it is told to wrap up before a step that could pass CHF 0.05, keeping CHF 0.01 to finish.",
+        "This run may spend CHF 0.05, the rest of the project's budget: it is told to wrap up before a step that could pass CHF 0.04, keeping CHF 0.01 to finish.",
       );
       // Before: "This run may spend CHF 1.20: ..." and a hard stop at the project's budget.
       expect(lines.join(" | ")).not.toMatch(/This run may spend CHF 1\.\d\d/);
@@ -1158,8 +1176,11 @@ describe("l4-money-pause, run L4", () => {
       const start = lines.find((l) => l.startsWith("This run may spend")) ?? "";
       // Before: "This run may spend CHF 0.xx, what is left of the project's budget less the CHF
       // 0.xx kept for its review: ... keeping a reserve of…", cut at 200 characters on screen.
+      // A01 (W8j-lce-reviewround, ADR 0008 amendment of 2026-12-09): each figure cut to whole
+      // centimes toward zero, the room kept for the review (CHF 0.0375) too: CHF 0.03, never
+      // more than is kept (before: CHF 0.04, half-up).
       expect(start, lines.join(" | ")).toBe(
-        "This run may spend CHF 0.20, the rest of the project's budget after CHF 0.04 for its review: it is told to wrap up before a step that could pass CHF 0.16, keeping CHF 0.04 to finish.",
+        "This run may spend CHF 0.20, the rest of the project's budget after CHF 0.03 for its review: it is told to wrap up before a step that could pass CHF 0.16, keeping CHF 0.04 to finish.",
       );
       expect(start.length).toBeLessThanOrEqual(200);
     } finally {
@@ -1257,13 +1278,15 @@ describe("l4-money-pause, run L4", () => {
         lines.filter((l) => l.startsWith("Plan:")),
         said,
       ).toEqual(["Plan: the first session you approved with the project plan, in its order."]);
+      // A01 (ADR 0008 amendment of 2026-12-09, W8f-left-24): the promise says its tasks' figures as
+      // each reads (about CHF 0.12 and about CHF 0.13 below), added up; before, the sum cut, 0.26.
       expect(
         lines.filter((l) => l.startsWith("It promised")),
         said,
-      ).toEqual(["It promised 2 tasks, about CHF 0.26."]);
+      ).toEqual(["It promised 2 tasks, about CHF 0.25."]);
       // The session's size is said once: no other line counts its tasks with a figure.
       expect(lines.filter((l) => /\b\d+ tasks?(?: in its order|, about CHF)/.test(l))).toEqual([
-        "It promised 2 tasks, about CHF 0.26.",
+        "It promised 2 tasks, about CHF 0.25.",
       ]);
       expect(said).not.toMatch(/for the next session/);
       const build = tasks.find((t) => t.specialist === "coder");
@@ -2628,7 +2651,9 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its
         '"Write the heron page" paused before the project\'s budget ran out',
       );
       // Before: "It stopped before it wrote anything. Ready again once ...", no word of the two
-      // replies the run paid for. The figure is the two calls' sum (each about CHF 0.034).
+      // replies the run paid for. The figure is the two calls' sum (each about CHF 0.034), CHF
+      // 0.068 cut to whole centimes: CHF 0.06, as the two lines' CHF 0.03 add up (A01, ADR 0008
+      // amendment of 2026-12-09; before: CHF 0.07, half-up).
       // Review fixup (B2, design section 5 rule 1: a card body is at most two sentences): the
       // body stays what happened and what is next; the cut is said under "Where it stopped", as
       // when the run wrote its note (before the fixup the body was three sentences, the cut
@@ -2639,7 +2664,7 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its
       expect(card?.lists ?? []).toEqual([
         {
           label: "Where it stopped",
-          items: ["Two of its replies were cut off at their length limit (CHF 0.07)."],
+          items: ["Two of its replies were cut off at their length limit (CHF 0.06)."],
         },
       ]);
     } finally {
@@ -3810,6 +3835,54 @@ describe("w8j-plain-words, wave 8: the monthly cap's card says Approve and Rejec
   }, 120_000);
 });
 
+/**
+ * A01 fixup1 (W8j-lce-budgetround; a sibling of the typed budgets the review of A01 did not name):
+ * the subscription allowance is a CHF amount the person types. Before, POST /settings/plan-allowance
+ * took 160.005 and kept CHF 160.01 (round2, half-up), a figure the person did not type; now it is
+ * refused in the one sentence with `details.reason` "chf_decimals" and the allowance is unchanged,
+ * also after a restart. The fake answers the same (settings-plan-allowance.test.tsx).
+ */
+describe("A01 fixup1: the allowance takes at most two decimals (W8j-lce-budgetround)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("POST /settings/plan-allowance with 160.005 is refused in the sentence and keeps nothing; 160.01 is kept as typed across a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-allow-"));
+    homes.push(home);
+    const over = {
+      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "0.8" },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    const first = await composeWithRolePlayer({}, over);
+    try {
+      const refused = await first.client.setPlanAllowance(160.005).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(refused).toBeInstanceOf(ApiError);
+      expect(refused).toMatchObject({
+        status: 400,
+        code: "validation",
+        message: "A CHF amount has at most two decimals, like 0.01 or 0.02.",
+        details: { reason: "chf_decimals" },
+      });
+      expect((await first.client.planAllowance()).chfMonthly).toBe(40);
+      expect(await first.client.setPlanAllowance(160.01)).toMatchObject({ chfMonthly: 160.01 });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const again = await composeWithRolePlayer({}, over);
+    try {
+      expect((await again.client.planAllowance()).chfMonthly).toBe(160.01);
+    } finally {
+      await settleSessions(again.rt);
+      await again.rt.close();
+    }
+  }, 60_000);
+});
+
 // sk-carried-nc, SK (W8j-rvcr-allowdefault, never cut: a money figure). The default plan
 // allowance was USD 50 said at the day's rate, so Settings read "CHF 62.50 a month (the default)"
 // at 1.25 and CHF 35.00 at 0.70: the default the person is offered changed with the rate. It is
@@ -4021,7 +4094,9 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
     const booked = {
       review:
         "Critic review of the price page (a light review): accepted, grade 90, 0 findings, CHF 0.02.",
-      ended: "Session over: 1 done. CHF 0.04.",
+      // A01 (ADR 0008 amendment of 2026-12-09): the CHF 0.035 booked, cut to whole centimes
+      // (before: CHF 0.04, half-up).
+      ended: "Session over: 1 done. CHF 0.03.",
       estimate: "about CHF 0.20",
       quietEstimate: "about CHF 0.20",
       meter: 35_000,
@@ -4030,8 +4105,9 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
       project: 35_000,
       costs: [35_000, 35_000, 35_000],
       monthOnKey: 35_000,
-      // CHF 150.00 less the CHF 0.035 booked.
-      monthLeft: 149_965_000,
+      // CHF 150.00 less the CHF 0.035 booked, cut to whole centimes (A01, W8j-mgsk-leftcent;
+      // before: 149,965,000).
+      monthLeft: 149_960_000,
     };
     for (const rate of ["1.25", "0.70"]) {
       const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: rate }));
@@ -4043,4 +4119,432 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
       }
     }
   });
+});
+
+// A01 (W8j-mgsk-leftcent, W8j-lce-budgetround, never cut: money; ADR 0008's amendment of
+// 2026-12-09). A figure of what is left, or of what may be spent, is never more than it is: it is
+// cut to whole centimes toward zero, and a Continue starts with exactly the figure its Update
+// names. Before, after a crash with 4,986,712 micro-CHF left the desktop's Update said "the CHF
+// 4.99 left" (half-up) while the phone's card said CHF 4.98 (floored on its own), the start check
+// said 4,986,712 left this month, and a Continue started with the USD left turned back to CHF at
+// the day's rate (CHF 5.61 at 0.70 after a spend booked at 0.80). A budget typed with more than
+// two decimals reached the store as it was.
+describe("A01: what is left is cut to whole centimes on every screen, and the Continue starts with that figure (W8j-mgsk-leftcent)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+  /**
+   * A long history of calls booked at 0.80 (real prices, a half-centime every third call) whose
+   * CHF adds up to `totalChf`: the last call takes what is missing.
+   */
+  const history = (totalChf: number, perCallUsd: number) => {
+    const rows: Array<{ usd: number; chf: number }> = [];
+    let chf = 0;
+    for (let i = 0; i < 39; i++) {
+      const usd = perCallUsd + i * 2_011 + (i % 3 === 0 ? 6_250 : 0);
+      rows.push({ usd, chf: Math.round(usd * 0.8) });
+      chf += Math.round(usd * 0.8);
+    }
+    const last = totalChf - chf;
+    expect(last).toBeGreaterThan(0);
+    rows.push({ usd: Math.round(last / 0.8), chf: last });
+    return rows;
+  };
+  const book = async (
+    rt: RuntimeApp,
+    rows: Array<{ usd: number; chf: number }>,
+    where: { projectId?: string; sessionId?: string } = {},
+  ) => {
+    for (const { usd, chf } of rows)
+      await rt.store.costLedger.record({
+        human_id: rt.human.id,
+        agent_id: rt.agent.id,
+        project_id: where.projectId ?? null,
+        session_id: where.sessionId ?? null,
+        kind: "api",
+        usd_micro: usd,
+        chf_micro: chf,
+        rate_chf_per_usd: 0.8,
+        model: "claude-sonnet-5-5",
+        occurred_at: rt.clock.nowIso(),
+      } as never);
+  };
+  const refusal = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
+    );
+  // CHF 10.00 set, CHF 5.013288 booked: 4,986,712 micro-CHF left.
+  const LEFT_EXACT = 4_986_712;
+  const LEFT = 4_980_000;
+  const task = {
+    title: "Welcome page in welcome.html",
+    outcome: "welcome.html greets the bakery's visitors",
+    riskTier: 1,
+    specialist: "coder",
+  };
+
+  it("a session interrupted with 4,986,712 micro-CHF left: the Update says CHF 4.98 at 0.80 and after a restart at 1.25, and the Continue at 0.70 starts with CHF 4.98", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-leftcent-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.80" }));
+    let projectId = "";
+    let interruptedId = "";
+    try {
+      const project = await first.client.createProject({ name: "Bakery site", goal: "Pages" });
+      projectId = project.id;
+      const page = await first.client.createTask(project.id, task);
+      const rows = history(10_000_000 - LEFT_EXACT, 100_000);
+      const interrupted = await first.rt.store.session.insert({
+        agent_id: first.rt.agent.id,
+        project_id: project.id,
+        trigger: "manual",
+        plan: {},
+        budget_cap_usd_micro: 12_500_000,
+        budget_cap_chf_micro: 10_000_000,
+        step_cap: 100,
+        spent_usd_micro: rows.reduce((n, r) => n + r.usd, 0),
+        steps: 40,
+        status: "stopped",
+        ended_at: first.rt.clock.nowIso(),
+        summary: "",
+        handoff: { stop_reason: INTERRUPTED_STOP_REASON, released: [page.id] },
+        runner: "pc",
+      } as never);
+      interruptedId = interrupted.id;
+      await book(first.rt, rows, { projectId, sessionId: interrupted.id });
+      await first.rt.store.message.send({
+        from_agent_id: first.rt.agent.id,
+        to_human_id: first.rt.human.id,
+        project_id: project.id,
+        type: "info",
+        body: `${INTERRUPTED_UPDATE_LEAD} "Welcome page in welcome.html" is ready again.`,
+        requires_ack: false,
+        author_agent: first.rt.agent.id,
+      } as never);
+    } finally {
+      await first.rt.close();
+    }
+    const offered = async (client: DaemonClient) => {
+      const me = await client.me();
+      return (await client.inbox(me.id)).messages.find((m) =>
+        m.body.startsWith(INTERRUPTED_UPDATE_LEAD),
+      )?.action;
+    };
+    for (const rate of [0.8, 1.25]) {
+      const day = await composeWithRolePlayer(
+        {},
+        overOf(home, { FORERUNNER_CHF_PER_USD: String(rate) }),
+      );
+      try {
+        const action = await offered(day.client);
+        expect(action?.explain, `at ${rate}`).toBe(
+          "Opens Start with the rest of your last session and the CHF 4.98 left of its budget.",
+        );
+        // One figure: the CHF the Update names, and the USD that CHF allows at the day's rate.
+        expect(action?.budgetLeft, `at ${rate}`).toEqual({
+          chfMicro: LEFT,
+          usdMicro: Math.round(LEFT / rate),
+        });
+      } finally {
+        await day.rt.close();
+      }
+    }
+    // At 0.70 the Continue, as the Start dialog sends it, starts with the CHF the Update names.
+    const last = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.70" }));
+    try {
+      expect((await offered(last.client))?.budgetLeft?.chfMicro).toBe(LEFT);
+      const goesOn = await last.client.startSession({
+        agentId: last.rt.agent.id,
+        projectId,
+        continues: interruptedId,
+      });
+      expect(goesOn.result, JSON.stringify(goesOn)).toBe("started");
+      expect(goesOn.session?.budgetCap).toEqual({
+        chfMicro: LEFT,
+        usdMicro: Math.round(LEFT / 0.7),
+      });
+      expect(formatChf(goesOn.session?.budgetCap.chfMicro ?? 0)).toBe("CHF 4.98");
+    } finally {
+      await settleSessions(last.rt);
+      await last.rt.close();
+    }
+  }, 120_000);
+
+  it("a session stopped to wait for Claude with 4,986,712 micro-CHF left: its page's Continue says CHF 4.98 and carries 4,980,000", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-waitleft-"));
+    homes.push(home);
+    const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    try {
+      const project = await at.client.createProject({ name: "Bakery site", goal: "Pages" });
+      await at.client.createTask(project.id, task);
+      const rows = history(10_000_000 - LEFT_EXACT, 100_000);
+      const waited = await at.rt.store.session.insert({
+        agent_id: at.rt.agent.id,
+        project_id: project.id,
+        trigger: "manual",
+        plan: {},
+        budget_cap_usd_micro: 8_000_000,
+        budget_cap_chf_micro: 10_000_000,
+        step_cap: 100,
+        spent_usd_micro: rows.reduce((n, r) => n + r.usd, 0),
+        steps: 40,
+        status: "stopped",
+        ended_at: at.rt.clock.nowIso(),
+        summary: "",
+        handoff: { stop_reason: CREDENTIAL_WAIT_STOP },
+        runner: "pc",
+      } as never);
+      await book(at.rt, rows, { projectId: project.id, sessionId: waited.id });
+      const block = (await at.client.session(waited.id)).waitBlock;
+      expect(block?.state).toBe("stopped");
+      expect(block?.explain).toBe(
+        "Opens Start with the rest of this session and the CHF 4.98 left of its budget.",
+      );
+      expect(block?.budgetLeft).toEqual({ chfMicro: LEFT, usdMicro: Math.round(LEFT / 1.25) });
+    } finally {
+      await settleSessions(at.rt);
+      await at.rt.close();
+    }
+  }, 60_000);
+
+  it("4,986,712 micro-CHF left of the month's cap: the start check says 4,980,000 at 0.80 and after a restart at 1.25 and 0.70, CHF 4.99 is refused naming CHF 4.98, and CHF 4.98 starts", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-a01-monthleft-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.80" }));
+    let projectId = "";
+    try {
+      const project = await first.client.createProject({ name: "Cap", goal: "A page" });
+      projectId = project.id;
+      await first.client.createTask(project.id, task);
+      // The default cap, CHF 150.00, less CHF 145.013288 booked this month.
+      await book(first.rt, history(150_000_000 - LEFT_EXACT, 4_400_000));
+    } finally {
+      await first.rt.close();
+    }
+    for (const rate of [0.8, 1.25, 0.7]) {
+      const day = await composeWithRolePlayer(
+        {},
+        overOf(home, { FORERUNNER_CHF_PER_USD: String(rate) }),
+      );
+      try {
+        const check = await day.client.startCheck(projectId);
+        expect(check.monthLeft, `at ${rate}`).toEqual({
+          chfMicro: LEFT,
+          usdMicro: Math.round(LEFT / rate),
+        });
+        expect(
+          await refusal(
+            day.client.startSession({
+              agentId: day.rt.agent.id,
+              projectId,
+              trigger: "manual",
+              budgetChfMicro: 4_990_000,
+            }),
+          ),
+          `at ${rate}`,
+        ).toBe(
+          "That is more than what is left of your monthly cap (CHF 4.98). Give the session less, or raise the cap in Settings.",
+        );
+        expect(await day.client.sessions({ projectId }), `at ${rate}`).toHaveLength(0);
+        if (rate === 0.7) {
+          const started = await day.client.startSession({
+            agentId: day.rt.agent.id,
+            projectId,
+            trigger: "manual",
+            budgetChfMicro: LEFT,
+          });
+          expect(started.result, JSON.stringify(started)).toBe("started");
+          expect(started.session?.budgetCap.chfMicro).toBe(LEFT);
+        }
+      } finally {
+        await settleSessions(day.rt);
+        await day.rt.close();
+      }
+    }
+  }, 120_000);
+});
+
+// A01 (W8j-lce-budgetround, never cut: money; live-early finding 23). A task given CHF 0.015
+// "paused at its budget of CHF 0.02", and CHF 0.008 read "CHF 0.01": the stored limit was
+// rounded half-up, and every typed path took any number of decimals. A typed budget has at most
+// two decimals, refused in one sentence on every path; a limit already stored off a centime reads
+// cut to whole centimes, "less than CHF 0.01" under a centime.
+describe("A01: a typed CHF budget has at most two decimals, and a stored one off a centime never reads above it (W8j-lce-budgetround)", () => {
+  const SAID = "A CHF amount has at most two decimals, like 0.01 or 0.02.";
+  const refusal = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
+    );
+
+  it("CHF 0.015 is refused on a task, a project, a start, budget.set and a monthly job's cap; nothing is kept", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {}, {});
+    try {
+      const project = await client.createProject({ name: "Guide", goal: "A guide" });
+      const t = await client.createTask(project.id, {
+        title: "Write the guide",
+        outcome: "guide.md has every part",
+        specialist: "coder",
+      });
+      expect(
+        await refusal(
+          client.createTask(project.id, {
+            title: "Write the index",
+            outcome: "index.md lists the parts",
+            budgetChfMicro: 15_000,
+          }),
+        ),
+      ).toBe(SAID);
+      expect(
+        await refusal(
+          client.updateTask(t.id, { version: t.version, budgetChfMicro: 15_000 } as never),
+        ),
+      ).toBe(SAID);
+      expect(
+        await refusal(
+          client.createProject({ name: "Atlas", goal: "A map", budgetChfMicro: 8_000 } as never),
+        ),
+      ).toBe(SAID);
+      expect(
+        await refusal(
+          client.startSession({
+            agentId: rt.agent.id,
+            projectId: project.id,
+            trigger: "manual",
+            budgetChfMicro: 4_985_000,
+          }),
+        ),
+      ).toBe(SAID);
+      const viaChat = JSON.stringify(
+        await client.executeCommands({
+          commands: [
+            {
+              name: "budget.set",
+              params: { scope: "project", project: project.id, amountChf: 0.015 },
+            },
+          ],
+          source: "ui",
+          confirm: "tap",
+        }),
+      );
+      expect(viaChat).toContain(SAID);
+      const job = JSON.stringify(
+        await client.executeCommands({
+          commands: [
+            {
+              name: "settings.set",
+              params: { key: "calibration", value: { enabled: true, budget_chf: 0.015 } },
+            },
+          ],
+          source: "ui",
+          confirm: "tap",
+        }),
+      );
+      expect(job).toContain(SAID);
+      // A01 (part b): the amount above which chat asks first is a CHF figure too; before, CHF
+      // 0.015 was kept and Settings said CHF 0.01 while chat went on without asking up to 0.015.
+      const askAbove = JSON.stringify(
+        await client.executeCommands({
+          commands: [{ name: "settings.set", params: { key: "chat_ask_above", value: 0.015 } }],
+          source: "ui",
+          confirm: "tap",
+        }),
+      );
+      expect(askAbove).toContain(SAID);
+      expect((await rt.store.human.mustGet(rt.human.id)).notify_prefs.chat_ask_above).toBe(
+        undefined,
+      );
+      // A01 fixup1: every way the UI's client sends 0.015, chat's own commands included (the
+      // review removed the session.start and task refines with no case failing), answered as the
+      // fake answers them (money-typed-a01.test.tsx runs the same probe against the fake).
+      expect(
+        await probeChfRefusals(client, {
+          projectId: project.id,
+          taskId: t.id,
+          taskVersion: t.version,
+          agentId: rt.agent.id,
+        }),
+      ).toEqual(CHF_REFUSALS_EXPECTED);
+      expect((await client.tasks(project.id)).map((x) => x.title)).toEqual(["Write the guide"]);
+      expect((await rt.store.task.mustGet(t.id)).budget_chf_micro ?? 0).toBe(0);
+      expect(await client.sessions({ projectId: project.id })).toHaveLength(0);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+
+  for (const rate of [0.7, 0.8, 1.25]) {
+    it(`at ${rate}: a task stored with CHF 0.015 pauses "at its budget of CHF 0.01", one with CHF 0.008 at "less than CHF 0.01", and its row says no more`, async () => {
+      const { rt, client } = await composeWithRolePlayer(
+        {},
+        { env: { FORERUNNER_CHF_PER_USD: String(rate) } },
+      );
+      try {
+        const me = await client.me();
+        const project = await client.createProject({ name: "Guide", goal: "A guide" });
+        for (const [chf, said] of [
+          [15_000, "CHF 0.01"],
+          [8_000, "less than CHF 0.01"],
+        ] as const) {
+          const t = await client.createTask(project.id, {
+            title: `Write part ${chf}`,
+            outcome: "the part is written",
+            specialist: "coder",
+          });
+          // A budget stored before the rule (an earlier version took any decimals).
+          await rt.store.task.patch(t.id, { budget_chf_micro: chf } as never);
+          const row = await rt.store.task.mustGet(t.id);
+          await rt.store.task.transition(row.id, row.version, "needs_human", "paused", {
+            agentId: rt.agent.id,
+          });
+          const waiting = await rt.store.task.mustGet(t.id);
+          await fileBudgetStopCard({
+            store: rt.store,
+            task: waiting,
+            session: null,
+            humanId: me.id,
+            agentId: rt.agent.id,
+            runId: null,
+            stop: {
+              capUsdMicro: waiting.budget_usd_micro,
+              spentUsdMicro: waiting.budget_usd_micro,
+              source: "task_budget",
+              specialist: "coder",
+              stoppedBy: "budget",
+            },
+            handoff: {
+              ...parseHandoff("Done.\n\nWhere I stopped: half.\n\nLeft to do:\n- the rest\n"),
+              stoppedBy: "budget",
+            },
+            now: new Date().toISOString(),
+            chfPerUsd: rate,
+          });
+          const card = (await client.inbox(me.id)).requests.find(
+            (r) => r.taskId === t.id && r.status === "open",
+          );
+          expect(card?.title, `${chf} at ${rate}`).toBe(
+            `"Write part ${chf}" paused at its budget of ${said}`,
+          );
+          const shown = (await client.tasks(project.id)).find((x) => x.id === t.id);
+          expect(shown?.budget.chfMicro).toBe(chf);
+          expect(formatMoney(shown?.budget ?? { usdMicro: 0, chfMicro: 0 })).not.toMatch(
+            /CHF 0\.02/,
+          );
+          // The limit is said cut to whole centimes; the Continue's raise stays a whole amount
+          // rounded up (ADR 0112: what it adds, never less than the run needs).
+          expect(card?.why).toBe(`${card?.title}.`);
+          expect(card?.choices?.[0]?.label).toMatch(/^Continue \(CHF \d+\.\d\d more\)$/);
+        }
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+    }, 60_000);
+  }
 });

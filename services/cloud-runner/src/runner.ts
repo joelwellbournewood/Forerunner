@@ -812,6 +812,9 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
           trigger: "email",
           reason: `email ${req.source.messageId ?? "(no id)"}`,
           budgetUsdMicro: req.capUsdMicro,
+          // A01 (SK-hv-17): the cap's CHF, so a start queued across a rate change runs on the
+          // CHF the person set, its USD at the rate of then (`startBudgetAt`).
+          ...(req.capChfMicro ? { budgetChfMicro: req.capChfMicro } : {}),
           autonomy: req.autonomyLevel,
           force: true,
         },
@@ -826,6 +829,8 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
             prUrls: task?.pr_url ? [task.pr_url] : [],
             logUrl: `forerunner://sessions/${result.sessionId}`,
             costUsdMicro: result.spentUsdMicro,
+            // A01 (SK-hv-17): the CHF the cost ledger booked, never the USD at today's rate.
+            ...(result.spentChfMicro !== undefined ? { costChfMicro: result.spentChfMicro } : {}),
           });
         },
         (e: unknown) => {

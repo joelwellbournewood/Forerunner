@@ -1,9 +1,20 @@
 /**
  * Money display. The daemon sends USD micro-units plus CHF micro-units computed at the day's
  * rate (ADR 0008, ADR 0011); the UI shows CHF with two decimals and never USD, a tooltip included
- * (design section 5 rule 7; w8i-redo-words, W8i-wnc-usdtip). Arithmetic mirrors `@forerunner/billing` (`formatAmount`: half-up, ties away from
- * zero) without importing it, because billing pulls in Node-only modules.
+ * (design section 5 rule 7; w8i-redo-words, W8i-wnc-usdtip). A figure reads the whole centimes it
+ * holds, never more (A01, ADR 0008 amendment of 2026-12-09): the one helper is the billing
+ * package's dependency-free `cents.ts`, reached through `@forerunner/runtime/session/money-words`
+ * because the rest of billing pulls in Node-only modules.
  */
+import {
+  CHF_TWO_DECIMALS,
+  floorToCents,
+  hasMoreThanTwoDecimals,
+  rowsTotal,
+  unitsDown,
+} from "@forerunner/runtime/session/money-words";
+
+export { CHF_TWO_DECIMALS, floorToCents, hasMoreThanTwoDecimals, rowsTotal };
 
 export interface MoneyLike {
   usdMicro: number;
@@ -16,11 +27,13 @@ function roundHalfUp(value: number): number {
   return value < 0 ? -Math.round(-value) : Math.round(value);
 }
 
-/** "12.34" from chf micro-units. Throws on a non-integer. */
+/**
+ * "12.34" from chf micro-units: the places it holds, never more (4,986,712 reads "4.98"; A01).
+ * Throws on a non-integer.
+ */
 export function formatAmount(micro: number, decimals = 2): string {
   if (!Number.isInteger(micro)) throw new Error(`money: not an integer micro amount: ${micro}`);
-  const scale = 10 ** (6 - decimals);
-  const units = roundHalfUp(micro / scale);
+  const units = unitsDown(micro, decimals);
   const negative = units < 0;
   const abs = Math.abs(units);
   const divisor = 10 ** decimals;
@@ -75,6 +88,9 @@ export function percent(ratio: number): string {
  * refused rather than read as 1.25 or 1250.
  */
 export function chfToMicro(input: string): number | null {
+  // A01 (W8j-lce-budgetround): CHF has two decimals; "0.015" names no centime and is refused
+  // (`chfInputProblem` says why) rather than rounded to one the person did not type.
+  if (hasMoreThanTwoDecimals(input)) return null;
   let trimmed = input
     .trim()
     .replace(/^CHF\s*/i, "")
@@ -87,6 +103,15 @@ export function chfToMicro(input: string): number | null {
   const value = Number(trimmed);
   if (!Number.isFinite(value) || value < 0) return null;
   return roundHalfUp(value * MICRO);
+}
+
+/**
+ * A01 (W8j-lce-budgetround): why a typed CHF amount cannot be read as one, when the reason is its
+ * decimals: more than two name no centime (CHF 0.015). Null otherwise (empty, a whole-centime
+ * amount, or one the field refuses in its own words).
+ */
+export function chfInputProblem(input: string): string | null {
+  return hasMoreThanTwoDecimals(input) ? CHF_TWO_DECIMALS : null;
 }
 
 /**

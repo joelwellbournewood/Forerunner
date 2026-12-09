@@ -1368,12 +1368,14 @@ describe("Inbox", () => {
       expect(within(card).getByTestId("request-title")).toHaveTextContent(
         '"Decide the versioning scheme" paused at its budget of CHF 0.40',
       );
+      // A01 (ADR 0008 amendment of 2026-12-09): USD 0.42 at 0.80 is CHF 0.336, cut to CHF 0.33
+      // (before: CHF 0.34, half-up).
       // Before: "So far it spent CHF 0.34; its next step would have gone over the budget."
       // L3-research-2: what it spent, then where it stopped and what is left as lists, each item
       // whole (before: "Done: versioning.md compares three schemes; left: pick one, write the
       // decision.").
       expect(within(card).getByTestId("request-body")).toHaveTextContent(
-        /^It spent CHF 0\.34 of its budget of CHF 0\.40\.$/,
+        /^It spent CHF 0\.33 of its budget of CHF 0\.40\.$/,
       );
       expect(
         within(card)
@@ -2070,9 +2072,10 @@ describe("l3-handoff-checks, run L3", () => {
     expect(within(card).getByTestId("request-title")).toHaveTextContent(
       '"Decide the versioning scheme" paused before its budget ran out',
     );
-    // As the session's line: "paused before its budget of CHF 0.40 ran out: it spent CHF 0.34".
+    // As the session's line: "paused before its budget of CHF 0.40 ran out: it spent CHF 0.33"
+    // (A01: USD 0.42 at 0.80 is CHF 0.336, cut to whole centimes; before: CHF 0.34).
     expect(within(card).getByTestId("request-body")).toHaveTextContent(
-      /^It spent CHF 0\.34 of its budget of CHF 0\.40\.$/,
+      /^It spent CHF 0\.33 of its budget of CHF 0\.40\.$/,
     );
     const lists = within(card).getAllByTestId("request-list");
     expect(lists.map((l) => within(l).getByTestId("request-list-label").textContent)).toEqual([

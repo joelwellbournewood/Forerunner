@@ -836,7 +836,10 @@ already stored a `sk-ant-oat…` token; format-checked only, no request, ADR 004
 subscription source exists, the plan allowance (w8j-carried-rest, W8j-chf-setupallowance: the
 question asks "Enter an amount of CHF" with the default, CHF 40.00 a month at every rate,
 `planAllowanceQuestion()`, and takes "160", "160,50" or "CHF 160",
-`parsePlanChfMonthly`; `--plan-chf-monthly` the same; both kept as the CHF typed,
+`parsePlanChfMonthly`; `--plan-chf-monthly` the same; more than two decimals ("160.005") is
+refused in `CHF_TWO_DECIMALS`, the question keeping the default and saying why, the flag a
+`validation` error (A01 fix-up 1; before, it was rounded to CHF 160.01; test
+`plan-allowance-route.test.ts` "160.005 at the setup question ..."); both kept as the CHF typed,
 `subscription.planChfMonthly`, with `planUsdMonthly` its USD at FORERUNNER_CHF_PER_USD or 0.80,
 `chfPerUsdOfEnv`, as a Settings save keeps them; `--plan-usd-monthly` and
 `FORERUNNER_PLAN_USD_MONTHLY` are an operator's explicit USD, written as `planUsdMonthly` alone;
@@ -930,7 +933,8 @@ principal, `<agent>_imap_password` for another agent). Test: `secret-store-route
 CHF at `rt.chfPerUsd()`, its `origin` (`default`, `config`, or `env`/`option` from compose),
 `overridden` when `FORERUNNER_PLAN_USD_MONTHLY` or the composition decides, `stopShare` from the
 row's `planShareCap`); `POST /settings/plan-allowance { chfMonthly }` (positive, at most
-100,000; converted to USD at the day's rate, rounded to cents; written to `config.json`'s
+100,000, at most two decimals: more is 400 `validation` with `details.reason` `chf_decimals` and
+nothing kept, A01 fix-up 1; converted to USD at the day's rate, rounded to cents; written to `config.json`'s
 `subscription.planUsdMonthly`, created through `runSetup` when missing, and to the subscription
 row's `limits.planUsdMicro`; `rt.billing.planAllowance` follows; a `settings.plan_allowance`
 audit row; 400 for a bad amount, 409 while the environment decides). Test:
@@ -4977,6 +4981,17 @@ now; `budget.test.ts` `SessionBudget.wrapUpNow`.
   longer) measured a floor a few hundred micro-USD above it: after one cheap stronger answer
   anywhere on the install (the estimate is the median across the one conversation session), every
   later Go ahead showed the same ask again and made no call (live check 4, LC-C14).
+  A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008, amendment of 2026-12-09 on a line's
+  own figure): the offer and the closer also keep `atMostChfMicro`, the CHF the line said
+  (`atMostChfOf`: the "at most" in centimes rounded up, as `askLine` and
+  `thinkItThroughExplain` say it); a yes is judged and budgeted in that CHF at today's rate
+  (`yesUsdMicro`, `usdMicroOfCentimes`), so the hand-over step says the line's figure and the pass
+  spends no more CHF than the person accepted, whatever the rate did between the ask and the Go
+  ahead (the transcript's Think it through line says the same). Before, the yes kept the USD of
+  the offer's day: offered at 0.80 with "at most CHF 0.04", a Go ahead at 1.25 said "at most CHF
+  0.07" and could spend it. A row stored before keeps its USD (`chat-depth.test.ts` 'A01: a Go
+  ahead after the rate moved ...', `chat-depth-words.test.ts` 'A01: a Go ahead budgets the CHF
+  ...').
   live-early (W8j-lce-goaheadfloor, 2026-12-07, a regression of the above): an accepted offer
   (Go ahead, a typed yes, Think it through's press) is measured, and runs, on the conversation as
   it was when offered: `historyOf` leaves out the offered turn (`AcceptedOffer.transcriptId`), so
@@ -7882,6 +7897,86 @@ calibration and handover reports `chfText` (`src/money-words.ts`, the default ra
 day's rate is at hand). The critic reads a "Spent CHF x" claim and checks it against the
 ledger's CHF (`critic.md`).
 
+**A01 (2026-12-09; ADR 0008 amendment of 2026-12-09): one rounding rule, whole centimes toward
+zero.** Every figure the runtime words goes through `formatChf` / `unitsDown` (billing's
+`cents.ts`, re-exported by `session/money-words.ts` with `floorToCents`, `centShares` and the
+two-decimal checks); `moneyWords` turns a positive "CHF 0.00" into "less than CHF 0.01". The
+sites that rounded on their own now cut: the cards' `chfAt` (`daemon/request-words.ts`: "It
+spent CHF 0.09" beside the session line's CHF 0.09, before CHF 0.10), a monthly job's cap
+(`daemon/run-words.ts`), chat's spent footer (`conversation/depth.ts` `chfSpent`; `chfUp`, an
+"at most" figure, still rounds up), the review answers (`session/session-review-answers.ts`) and
+the commands' CHF numbers (`commands/settings.ts` `chatAskAboveWords`, `runCapWords`). What is
+left of a limit is one helper, `daemon/left-money.ts` `leftMoney(capChf, spentChf, rate)`: the
+CHF set less the CHF booked, cut to whole centimes, its USD that CHF at the day's rate (0 when
+nothing is left); `sessionLeftOf(row, ledgerSum, rate)` (the interrupted session's Update,
+`crashContinueOf`, the wait block, `waitBlockOf`, and the continuation a credential wait keeps in
+`session/runner.ts`), `StartGate.monthLeftMoney` ("Left this month") and the start a Continue
+sends (`prelude`: the earlier session's cap CHF less its booked CHF and what the sessions that
+went on with it took, booked or else their cap) all use it, so a Continue starts with exactly
+the CHF it names; `bookedChfOf` and `sessionCapChf` are its readers; `sessionBookedRate(store,
+sessionId, rate)` is the rate a session's log lines read their USD at (its ledger's CHF over its
+USD, else its start line's, else `rate`), for the daemon's `/sessions/:id/events` and the state
+service's phone log alike (A01 part b). A01's SK-hv-2 (rule
+continue-budget-chf-roundtrip): the runner keeps a credential wait's continuation with
+`sessionLeftOf` of the session's row and its ledger's sum, the one figure the wait block names,
+and keeps none when that is under a centime (a continuation kept with CHF 0 would start with the
+project's default budget, as a start without a budget does). Before, it kept the CHF set less the
+row's live USD counter at the rate of the moment; that counter misses what only the ledger books
+(the critic's review of a finished task), so at 1.25 a CHF 8.00 session with CHF 0.16 booked went
+on with CHF 7.98 under a page saying CHF 7.83. The continuation carries the CHF alone; at the
+reset its session runs on the USD that CHF allows at that day's rate (`startBudgetAt`), which,
+booked at that rate, never comes to more CHF than was kept (start-gate.test.ts checks every whole
+centime up to CHF 100.00 at 0.70, 0.80 and 1.25). Tests: real-daemon-continuation-money.test.ts
+(booked at 0.70, 0.80 and 1.25, gone on after a restart at another rate), continuation.test.ts
+and left-money.test.ts. A helper's cap
+(`helpers/event-line.ts` `capWords`) is cut too and says "less than CHF 0.01" without "up to"
+(`helpers/lines.ts`). The session review's log line splits its parts as shares of one total
+(`centShares`), so they add up to the header. A promise says its tasks' figures as the plan
+card reads them, added up (`rowsTotal`, ADR 0008 point 5; W8f-left-24): the runner's
+`session.promised` carries `estimatesUsdMicro`, one row per promised task (a continued session's
+rows are the tasks it carries), event-lines.ts says "It promised N tasks, about CHF X." from them,
+and the measured line of `critic.session_review_metrics` (`daemon/views.ts`) says "against an
+estimate of" from the metrics' `estimateRowsUsdMicro`; an event without the rows reads its sum,
+cut, as before (test: `promise-total-a01.test.ts`). A typed CHF has at most two decimals: the
+daemon's `BudgetChfMicro` (task, project and start bodies; `isWholeCents`) and the commands
+(`budget.set` `amountChf`, `session.start` `budgetChf`, a task's `budgetChfMicro`, a monthly
+job's `budget_chf`; `numberHasMoreThanTwoDecimals`) refuse more with `CHF_TWO_DECIMALS`, and
+`parse()` in `server.ts` answers it in that one sentence (409, `details.reason: "chf_decimals"`).
+The spoken summary (`commands/summary.ts`, the project's Read aloud) says the CHF booked (the
+callers pass the booked rate, `bookedRate`), cut. Tests: `real-daemon-budgets.test.ts` (A01
+cases), `helpers-visible.test.ts` ("A01: a helper's cap is never said above the cap"),
+`session-review-inbox.test.ts` (449,999 micro-CHF reads CHF 0.44), and the moved assertions in
+`budget-pause.test.ts`, `task-budget-cap.test.ts`, `session-log-person.test.ts`,
+`notifications-channels.test.ts` and `handover-job.test.ts`. A case that needs a limit a few
+micro-CHF above a spend stores it as one set before the rule (`test/month-cap.ts`
+`storeMonthlyCapChf`); every other case sets it through the route.
+
+**A01 fix-up 2 (2026-12-09; ADR 0008 amendment of 2026-12-09, point 1): under a centime is
+"less than CHF 0.01" wherever a spend or an estimate is said.** The floor made an amount of
+5,000 to 9,999 micro-CHF read "CHF 0.00" (half-up said CHF 0.01), so every place that formats a
+spent or estimated figure without `moneyWords` said money that was spent as none. Two helpers in
+`src/money-words.ts` carry the rule: `chfMicroWords(chfMicro)` (a CHF micro amount) and
+`chfWordsAt(usdMicro, rate, "about"?)` (a USD amount at a rate; with `"about"`, an estimate:
+"about CHF 0.40", or "less than CHF 0.01" alone). They are used by the task drawer's run line
+after a switch (`task-display.ts`), the session page's and the result's switch lines and the
+missed start's figures (`server.ts`), a plan's approval steps and the review-paused and limit
+lines (`session/runner.ts`), the chat's "Spent:" of the last session and its "working now" line
+(`conversation/project-facts.ts`), the calibration notice (`notifications/producers.ts`) and the
+summary's correction ("it spent less than CHF 0.01", `session/session-review-answers.ts`). The
+session log's critic review line, the start line ("It promised 1 task, less than CHF 0.01.")
+and a task made ready while the session ran (`event-lines.ts`), the "Session ended" fallback
+and the credential ask's estimate (`views.ts`) and the model watch's eval cost
+(`models/watch.ts`) wrap their figure with `moneyWords`/`aboutWords`; `costQuoteOf` finds the
+review line's quote as those words. The email command's mail uses its own `chfMicroWords`
+(`email.md`). `test/money-words-sweep.test.ts` counts, per source file in runtime,
+critic, capabilities, commands, the UI and approvals-web, the CHF formatter calls with none of
+these words on their line or the two before, and holds each file to the calls kept, each with
+its reason (a budget the person typed, a ChfAmount pair the oversize words wrap, a local wrapper
+that calls `moneyWords`): a new bare call, or a fixed site put back, fails there. Tests:
+`under-a-centime-a01.test.ts` (0.70, 0.80 and 1.25, real prices), `session-review-inbox.test.ts`
+(the card and the corrected summary), `credential-switch.test.ts` (the drawer's run line through
+the daemon) and `apps/ui/test/real-daemon-quote-anchor.test.ts` (the session review).
+
 ### Person-level lines and Details (design §3.7, §5)
 
 Every `EventView` carries `audience` (`daemon/event-audience.ts`, no Node, shared with the
@@ -7944,13 +8039,32 @@ the line's part in their place. A run paused or stopped at a limit says its spen
 sentence ('"X" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2
 things left to do.', "... stopped at its budget of CHF 0.04: it spent CHF 0.03, and its next step
 would have gone over.", "..., after spending CHF 0.04."), beside its budget, the room kept for its
-review and the task's spend in all; its `costQuote` is the last "it spent", "this run spent" or
-"after spending" figure, found by those words, since the sentence was written at the run's day's
-rate, and `costQuoteAt` says where it starts in `text` (the room kept for its review can read the
-same figure); every quote carries `costQuoteAt` (fixup3 live-early, R3: the paused line said "it
-spent CHF 0.03" beside its CHF 0.02 after a priced task; `test/pause-line-quote.test.ts` reads
-each form `pauseSentence` writes, `apps/ui/test/real-daemon-session-log-money.test.ts` 'a run
-paused at its budget after a priced task ...' a real run). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
+review and the task's spend in all; its `costQuote` is the first "it spent", "this run spent" or
+"after spending" figure of the run's own sentence, found by those words, since the sentence was
+written at the run's day's rate, and `costQuoteAt` says where it starts in `text` (the room kept
+for its review can read the same figure); every quote carries `costQuoteAt` (fixup3 live-early,
+R3: the paused line said "it spent CHF 0.03" beside its CHF 0.02 after a priced task;
+`test/pause-line-quote.test.ts` reads each form `pauseSentence` writes,
+`apps/ui/test/real-daemon-session-log-money.test.ts` 'a run paused at its budget after a priced
+task ...' a real run). A01 (W8j-lce-quotematch, rule cost-quote-anchor; ADR 0008's amendment of
+2026-12-09 on a line's own figure): a quote is the figure the runner's own sentence wrote, found where it wrote
+it, never in a title or the model's words. The run's sentence is the summary's after its "The
+run " (`runSentenceAt`: the line must end with it; a line written without a summary starts it
+after the title's closing quote, since `quoted` turns a title's double quotes into single ones);
+a pause line of an older wording ('"Fix: it spent CHF 9.99" paused at a budget.') has no quote.
+A `task.finished` line has one only in the "finished" or "tried again" form, matched whole (a
+failed run's line ends with the model's words, which can read "(CHF 0.02)."), and a helper's end
+only after how long it ran ("... after 3 min for CHF 0.29"). Before, the paused line's quote was
+the last match anywhere in its text, the finished line's any text ending in its figure, and the
+page fell back to the last place the words appeared. `costQuoteMost` (whole centimes) is the most
+the line's part may read there for its sentence to stay true: the limit the sentence names less
+the room it keeps for its review, or a helper's cap, where the run's own figure is within it
+(`runQuoteMost`; none for "after spending", a run that reached its limit). Tests:
+`test/quote-anchor.test.ts` at 0.70, 0.80 and 1.25, `apps/ui/test/session-log-figures.test.ts`
+'A01: a paused run's part is said where its sentence wrote it ...', `apps/ui/test/session.test.tsx`
+'A01: the page says a line's part only where ...' and `apps/ui/test/real-daemon-quote-anchor.test.ts`
+(a task titled "Fix: it spent CHF 9.99" paused at its budget at 0.70 and read again after a restart
+at 1.25). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
 read 'The designer could not do "Style the page": "The work needs …". Trying again.' (design §5,
 "Log line"), "… It needs your decision (Inbox)." (W15B-14: the verdict's `card`, `cardKindOf` of
 the card it filed, read by the runner's `verdictCardKind`: a questions card "… The specialist asks
@@ -8910,6 +9024,15 @@ runs it before any chat-model call; `CHAT_TASK_RULES` is in the stable system pa
 are in `sentences.ts` (`fix*`). The check is booked to the project (the conversation session's
 spend), refused before the call when its cap does not fit `chatRoom`, held by the credential
 policy (SC-14), and one check of a project runs at a time (`withTaskCheckLock`).
+
+What a task check cost (A01, SK-hv-17, 2026-12-09; ADR 0008's amendment of that day): the
+session's "Checked the task list after ..." line (`checkAtBoundary`) and chat's "Checking the
+tasks cost ..." footer (`fixTasksInChat`) say `checkCostChf(store, run, rate)`: the CHF the cost
+ledger booked for the check's run (`costLedger.sum({ runId })`, `bookedChfOf`), its USD at the
+rate only when the ledger has no row. Before, the run's USD at today's rate (CHF 0.02 at 0.70
+and CHF 0.05 at 1.25 for a check booked as CHF 0.03 at 0.80). Tests: task-check.test.ts 'A01: the
+task check's line says the CHF its call booked (SK-hv-17)'; chat-fix-tasks.test.ts 'A01: chat's
+"Checking the tasks cost" says the CHF the check booked (SK-hv-17)'.
 
 The results loop composes several pending task changes of one model turn into one card
 (`CommandLoop.recompose`): the separate cards are marked `chat_only` and cancelled, so the Inbox
@@ -12431,6 +12554,9 @@ shows it (`intakeCardTotal` from InboxPage.tsx over GET /inbox), and asserts the
 code never reprices between the card and Approve and start (both read the learned estimate
 then), so the 'changed' branch is gone. A mutation that prices the start line 10% higher fails
 the case ('It promised 2 tasks, about CHF 0.29.' against '... CHF 0.26.'); the old case passed it.
+A01 (2026-12-09) found the case red at the whole-centime rule: the card added its rows cut (CHF
+0.25) while the start line cut the sum (CHF 0.26). Both now say the rows' total (`rowsTotal`), so
+the same plan reads 'It promised 2 tasks, about CHF 0.25.'.
 
 ### A task that waits for GitHub starts no session by itself (W8g-ghw2-handsoff)
 
@@ -13435,14 +13561,15 @@ restart at 1.25 ran on USD 10.00 (CHF 12.50) and every screen said CHF 12.50.
 - `KeptStart.budgetChfMicro` (wiring/billing-pick.ts) is what a kept start stores; `keptOf` reads
   one an earlier version stored with `budgetUsdMicro` only at `BUDGET_FILL_CHF_PER_USD` (0.80).
   The start gate's `prelude` keeps a continuation's left as CHF (`budgetChfOfUsd` of the USD left),
-  and the runner keeps a credential wait's continuation as the CHF set less the spend
-  (`budget_cap_chf_micro`).
+  and the runner keeps a credential wait's continuation as the CHF set less the CHF its ledger
+  booked, cut to whole centimes (`sessionLeftOf`, A01's SK-hv-2).
 - The runner writes `session.budget_cap_chf_micro` (migration 0013, runner option
   `budgetCapChfMicro`) and puts `budgetCapChfMicro` on the `session.started` payload;
   `startedCapChf` (daemon/event-lines.ts) says that CHF in the started line, else the USD at the
-  day's rate for an event an earlier version wrote. `sessionCapMoney` and `sessionLeftMoney`
-  (daemon/views.ts) give the session view's `budgetCap`, the run bar's `waitBlock.budgetLeft` and
-  Continue's `budgetLeft` from the CHF column (the CHF set less the spend at the day's rate).
+  day's rate for an event an earlier version wrote. `sessionCapMoney` (daemon/views.ts) and
+  `sessionLeftOf` (daemon/left-money.ts) give the session view's `budgetCap`, the run bar's
+  `waitBlock.budgetLeft` and Continue's `budgetLeft` from the CHF column (the CHF set less the CHF
+  booked, cut to whole centimes).
 - GET /projects/:id/start-check takes `budgetChfMicro` beside `budgetUsdMicro` and builds the USD
   the same way (`budgetChfMicro` wins when both come). `StartSessionBody.budgetChfMicro`
   (daemon/api-types.ts) is the new field. Its real-daemon case (fixup-w8j-start-truth, validation
@@ -14664,8 +14791,8 @@ the USD at `rate` without any), `bookedRate(sum, rate)` (the sum's CHF over its 
 CHF in `projectTaskViews`), `costView` (totals, buckets, by task and by credential at
 `bookedMoney`, by specialist at the window's `bookedRate`), the task drawer's runs
 (`task-display.ts` `sessionRatesOf`, a copy because task-display may not import views) and
-`GET /projects/:id/runs` (`bookedRates`), `sessionLeftMoney(s, rate, spentChfMicro)` (the
-Continue sentence and the credential wait), `PlanUsage.monthChfMicro` (billing-pick
+`GET /projects/:id/runs` (`bookedRates`), `sessionLeftOf(s, ledgerSum, rate)` (the Continue
+sentence, the credential wait and its kept continuation), `PlanUsage.monthChfMicro` (billing-pick
 `planUsageOf`) for Settings' `monthSpent`, `StartGate.monthLeftMoney` for the start check's
 `monthLeft` and the month sentences (`leftWords` in `start-gate.ts`; `startMissedNow` takes
 `leftChfMicro`). The session page's lines (`GET /sessions/:id/events` and its SSE frames) read at

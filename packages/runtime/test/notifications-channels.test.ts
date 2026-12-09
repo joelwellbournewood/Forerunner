@@ -717,7 +717,7 @@ describe("producers", () => {
       stopReason: "done",
       // The session's result as the runner writes it (design §5, "Session result").
       summary:
-        '"Style the page" needs your decision (Inbox).\nDid 2 tasks: "Create index.html" and "Write script.js".\n1 task waits on it. CHF 1.88.',
+        '"Style the page" needs your decision (Inbox).\nDid 2 tasks: "Create index.html" and "Write script.js".\n1 task waits on it. CHF 1.87.',
       spentUsdMicro: 2_345_678,
       completed: ["a", "b"],
       needsHuman: ["c"],
@@ -731,7 +731,7 @@ describe("producers", () => {
     expect(ended).toMatchObject({
       kind: "session_ended",
       title: 'Quote page: "Style the page" needs your decision',
-      body: 'Did 2 tasks: "Create index.html" and "Write script.js". 1 task waits on it. CHF 1.88. Answer it in the Inbox.',
+      body: 'Did 2 tasks: "Create index.html" and "Write script.js". 1 task waits on it. CHF 1.87. Answer it in the Inbox.',
       link: "/sessions/s-1",
       sessionId: "s-1",
       projectId: "p-1",
@@ -749,8 +749,10 @@ describe("producers", () => {
     expect(done.body).toBe("Nothing left. CHF 0.20. Open the session for the details.");
     const stop = producers.sessionEnded("h-1", { ...facts, stopReason: "budget_exceeded" });
     expect(stop.kind).toBe("budget_stop");
-    // CHF (U-074): the ledger's figure when the facts carry it, else the default rate.
-    expect(stop.title).toBe("Quote page: stopped, the budget is used (CHF 1.88 spent)");
+    // CHF (U-074): the ledger's figure when the facts carry it, else the default rate. A01 (ADR
+    // 0008): CHF 1.876542 in whole centimes toward zero (before, half-up: CHF 1.88), as the
+    // session's result says it.
+    expect(stop.title).toBe("Quote page: stopped, the budget is used (CHF 1.87 spent)");
     expect(
       producers.sessionEnded("h-1", {
         ...facts,

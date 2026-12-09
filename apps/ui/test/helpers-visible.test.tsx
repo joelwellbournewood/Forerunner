@@ -14,7 +14,9 @@ import { createHarness, renderApp } from "./helpers.tsx";
 
 const STARTED =
   "The researcher asked a helper (Haiku) to find which versioning schemes the three largest libraries use and why; it may spend up to CHF 0.24 of this task's budget.";
-const FINISHED = "The researcher's helper finished in 2 min for CHF 0.06: an answer of 6 lines.";
+// A01 (ADR 0008 amendment of 2026-12-09): USD 0.07 at 0.80 is CHF 0.056, cut to CHF 0.05 (before:
+// CHF 0.06, half-up).
+const FINISHED = "The researcher's helper finished in 2 min for CHF 0.05: an answer of 6 lines.";
 const USED =
   "The researcher says it used part of the helper's answer: kept the two libraries that use calendar versions.";
 const RETURNED =
@@ -89,7 +91,7 @@ describe("helpers-visible (HL-11, HL-12): the task's drawer has a Helpers sectio
     expect(within(e).getByTestId("drawer-helper-ask")).toHaveTextContent(
       "The researcher asked a helper (Haiku): Find which versioning schemes the three largest libraries use and why",
     );
-    expect(e).toHaveTextContent("Finished · CHF 0.06 · 2 min");
+    expect(e).toHaveTextContent("Finished · CHF 0.05 · 2 min");
     expect(within(e).getByTestId("drawer-helper-checks")).toHaveTextContent("Ran no checks");
     expect(within(e).getByTestId("drawer-helper-used")).toHaveTextContent(
       "Partly used, the researcher says: kept the two libraries that use calendar versions",

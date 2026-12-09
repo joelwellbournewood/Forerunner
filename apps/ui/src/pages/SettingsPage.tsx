@@ -15,7 +15,13 @@ import {
   Loading,
   Money,
 } from "../components/ui.tsx";
-import { chfToMicro, formatAmount, type MoneyLike } from "../lib/money.ts";
+import {
+  chfInputProblem,
+  chfToMicro,
+  floorToCents,
+  formatAmount,
+  type MoneyLike,
+} from "../lib/money.ts";
 import { formatDuration } from "../lib/time.ts";
 import { useAsync } from "../lib/use-async.ts";
 import { useScrollToHash } from "../lib/use-hash-scroll.ts";
@@ -219,6 +225,9 @@ export const asChf = (value: string): number | null => {
  */
 export function moneyProblem(value: string, zero?: SettingCommand["zero"]): string | null {
   if (!value.trim()) return null;
+  // A01 (W8j-lce-budgetround): a CHF amount has at most two decimals, said as such.
+  const decimals = chfInputProblem(value);
+  if (decimals) return decimals;
   const micro = chfToMicro(value);
   if (micro === null)
     return value.trim().startsWith("-")
@@ -288,7 +297,11 @@ export function commandForSetting(s: SettingView): SettingCommand | null {
       inputType: "money",
       unit: "CHF",
       zero: CHAT_ASK_ABOVE_ZERO,
-      initial: (current) => (typeof current === "number" ? current.toFixed(2) : "0.10"),
+      // A01 (ADR 0008): a stored amount in whole centimes toward zero (before: `toFixed(2)`).
+      initial: (current) =>
+        typeof current === "number"
+          ? (floorToCents(Math.round(Math.max(0, current) * 1_000_000)) / 1_000_000).toFixed(2)
+          : "0.10",
       params: (v) => {
         const micro = v.trim() ? chfToMicro(v) : null;
         if (micro === null || micro < 0) return null;

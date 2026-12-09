@@ -9,6 +9,11 @@ import {
   moneyRank,
   type PricingTable,
 } from "@forerunner/billing";
+import {
+  CHF_TWO_DECIMALS,
+  numberHasMoreThanTwoDecimals,
+  unitsDown,
+} from "@forerunner/billing/cents";
 import { errorMessage, ForerunnerError, log } from "@forerunner/platform";
 // The module path, not the package index: the index imports this package back (a cycle).
 import { AUTONOMY_NAMES, type AutonomyLevel } from "@forerunner/runtime/enforcement/autonomy";
@@ -212,7 +217,13 @@ const MonthlyJobFields = {
   day: DAY_OF_MONTH.optional(),
   time: z.string().regex(HHMM).optional(),
   budget_usd: z.number().positive().max(1000).optional(),
-  budget_chf: z.number().positive().max(1000).optional(),
+  // A01 (W8j-lce-budgetround): at most two decimals, refused in one sentence.
+  budget_chf: z
+    .number()
+    .positive()
+    .max(1000)
+    .refine((n) => !numberHasMoreThanTwoDecimals(n), { message: CHF_TWO_DECIMALS })
+    .optional(),
 };
 export const CalibrationSetting = z.object({
   ...MonthlyJobFields,
@@ -736,6 +747,11 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
       })
       .refine((v) => v <= 100, {
         message: "The amount is at most CHF 100.00.",
+      })
+      // A01 (W8j-lce-budgetround; ADR 0008): at most two decimals, as every CHF the person
+      // types; before, CHF 0.015 was kept and said as CHF 0.01 while chat went on to 0.015.
+      .refine((v) => !numberHasMoreThanTwoDecimals(v), {
+        message: CHF_TWO_DECIMALS,
       }) as unknown as z.ZodType<JsonValue>,
     plainRefusals: true,
     narrowingActsAtOnce: true,
@@ -789,7 +805,16 @@ export const CHAT_ASK_ABOVE_DEFAULT_CHF = 0.1;
 export function chatAskAboveWords(value: unknown): string {
   const chf =
     typeof value === "number" && Number.isFinite(value) ? value : CHAT_ASK_ABOVE_DEFAULT_CHF;
-  return `CHF ${Math.max(0, chf).toFixed(2)}`;
+  return chfNumberWords(chf);
+}
+
+/**
+ * A01 (W8j-lce-budgetround; ADR 0008): a CHF figure kept as a number of francs, in the whole
+ * centimes it holds ("CHF 0.10"); before, `toFixed(2)` said a stored CHF 0.015 as CHF 0.02.
+ */
+function chfNumberWords(chf: number): string {
+  const micro = Math.round(Math.max(0, chf) * 1_000_000);
+  return `CHF ${(unitsDown(micro, 2) / 100).toFixed(2)}`;
 }
 
 /** The risk of setting `value` on the key: its `riskFor` when it has one, else its `risk`. */
@@ -928,7 +953,7 @@ function show(v: unknown): string {
  * 1 at 07:00 to on, day 1 at 07:00".
  */
 function runCapWords(chf: unknown): string {
-  return typeof chf === "number" && chf > 0 ? `, up to CHF ${chf.toFixed(2)}` : "";
+  return typeof chf === "number" && chf > 0 ? `, up to ${chfNumberWords(chf)}` : "";
 }
 
 /** The monthly critic calibration in words (later #30): "off", "on, day 1 at 06:00, up to CHF 8.00". */

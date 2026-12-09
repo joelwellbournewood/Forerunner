@@ -91,9 +91,11 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
     expect(await within(dialog).findByTestId("start-session-plan")).toHaveTextContent(
       /^This session runs "A" \(about CHF 0\.19\), then works on "Build the shop" with what is left\.$/,
     );
-    // CHF 4.00 less 0.19: about CHF 3.81 for the larger task (before: 0.12 and 3.88).
+    // CHF 4.00 less A's figure (CHF 0.19 and part of a centime): about CHF 3.80 for the larger
+    // task, cut to whole centimes (A01, ADR 0008 amendment of 2026-12-09; before: 3.81 half-up,
+    // and before that 0.12 and 3.88).
     expect(within(dialog).getByTestId("start-session-oversized")).toHaveTextContent(
-      /^"Build the shop" needs about CHF 6\.07, more than this session's work budget of CHF 4\.00: after "A" it works with about CHF 3\.81, keeps its work, and asks you to continue\.$/,
+      /^"Build the shop" needs about CHF 6\.07, more than this session's work budget of CHF 4\.00: after "A" it works with about CHF 3\.80, keeps its work, and asks you to continue\.$/,
     );
     expect(within(dialog).getByTestId("confirm-start-session")).toBeEnabled();
   });

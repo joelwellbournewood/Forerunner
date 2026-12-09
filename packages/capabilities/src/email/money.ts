@@ -28,9 +28,13 @@ export function usdToChfMicro(usdMicro: number, rateChfPerUsd: number): number {
   return roundHalfUp(usdMicro * assertRate(rateChfPerUsd));
 }
 
-/** "CHF 5.00" from micro-units, two decimals, half-up. */
+/**
+ * "CHF 5.00" from micro-units, two decimals, in the whole centimes it holds, toward zero (A01;
+ * ADR 0008, amendment of 2026-12-09): before, half-up, so CHF 4.986 read CHF 4.99.
+ */
 export function formatChfMicro(chfMicro: number): string {
-  const cents = roundHalfUp(chfMicro / 10_000);
+  const m = Math.round(chfMicro);
+  const cents = (m - (m % 10_000)) / 10_000;
   const negative = cents < 0;
   const abs = Math.abs(cents);
   return `${negative ? "-" : ""}CHF ${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
@@ -39,6 +43,24 @@ export function formatChfMicro(chfMicro: number): string {
 /** Format a USD micro amount as CHF at the given rate. */
 export function formatUsdMicroAsChf(usdMicro: number, rateChfPerUsd: number): string {
   return formatChfMicro(usdToChfMicro(usdMicro, rateChfPerUsd));
+}
+
+/**
+ * A cost or an estimate as the person reads it in a mail (A01 fix-up 2; ADR 0008, amendment of
+ * 2026-12-09, point 1): above zero under a centime "less than CHF 0.01", as every screen says it
+ * (the runtime's `moneyWords`); nothing spent stays "CHF 0.00". Before, the floor made a task that
+ * booked CHF 0.0068 mail "Cost: CHF 0.00". A cap the person typed has whole centimes and keeps
+ * `formatChfMicro`.
+ */
+export function chfMicroWords(chfMicro: number): string {
+  const m = Math.round(chfMicro);
+  const text = formatChfMicro(m);
+  return m > 0 && text === "CHF 0.00" ? "less than CHF 0.01" : text;
+}
+
+/** The same for a USD micro amount at the given rate. */
+export function usdMicroAsChfWords(usdMicro: number, rateChfPerUsd: number): string {
+  return chfMicroWords(usdToChfMicro(usdMicro, rateChfPerUsd));
 }
 
 /** Local calendar day (YYYY-MM-DD) of an instant in an IANA time zone; UTC when the zone is unknown. */

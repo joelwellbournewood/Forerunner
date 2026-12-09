@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { makeBillingSource } from "@forerunner/billing";
+import { formatChf, makeBillingSource } from "@forerunner/billing";
 import { Logger } from "@forerunner/platform";
 import { join } from "@forerunner/platform/paths";
 import { openStore, type StateStore, type TaskRow } from "@forerunner/state";
@@ -11,18 +11,22 @@ import { EnforcementHooks } from "../src/enforcement/hooks.ts";
 import { RoutedProvider } from "../src/provider/routed.ts";
 import type { ModelProvider } from "../src/provider/types.ts";
 import type { TaskBillingPick } from "../src/session/billing.ts";
+import { moneyWords } from "../src/session/money-words.ts";
 import {
   type CheckSpecialist,
+  checkAtBoundary,
   fenceTaskChanges,
   readTaskCheckReply,
   runTaskCheck,
   type TaskCheckDeps,
   type TaskCheckReply,
+  type TaskCheckRunnerPort,
   withTaskCheckLock,
 } from "../src/session/task-check.ts";
 import type { TaskListNote } from "../src/session/task-list-notes.ts";
 import { PRELOAD_HEADING, PRELOAD_TOKEN_CAP, preloadOverLine } from "../src/skills/preload.ts";
 import type { SkillEntry } from "../src/skills/resolve.ts";
+import { pricingFor } from "../src/wiring/billing-ports.ts";
 import { StateLedger } from "../src/wiring/state-ports.ts";
 import { flatPricing, harness, ScriptedProvider } from "./helpers.ts";
 
@@ -1012,4 +1016,65 @@ describe("skills-agents, SK-29: the task check carries the skills on for plannin
     if (r.status === "not_made") expect(r.capUsdMicro ?? 0).toBeGreaterThan(plainCap);
     expect(provider.calls.length).toBe(0);
   });
+});
+
+/**
+ * A01 (SK-hv-17, rule spent-figure-from-booked-ledger, never cut: money; ADR 0008's amendment of
+ * 2026-12-04 on the CHF booked). The session's Details line of a task check says the CHF its call
+ * booked: the ledger books each entry at the rate of its day (here 0.80), the session holds the
+ * rate it read at its start (0.70 or 1.25). Real prices (claude-sonnet-5-5, USD 2 and 10 a
+ * million tokens). Before, the line priced the call's USD at the session's rate: another centime
+ * than the ledger's, the meter's and the session log's sum.
+ */
+describe("A01: the task check's line says the CHF its call booked (SK-hv-17)", () => {
+  const MODEL = "claude-sonnet-5-5";
+  it.each([0.7, 1.25])(
+    "booked at 0.80, the session's rate %s: 'Checked the task list ... (CHF x).' is the ledger's CHF",
+    async (rate) => {
+      const w = await world();
+      const provider = new ScriptedProvider(
+        [{ text: NO_CHANGE, usage: { output_tokens: 3_900 } }],
+        w.h.clock,
+      );
+      const deps: TaskCheckDeps = {
+        ...checkDeps(w, provider),
+        model: () => MODEL,
+        pricing: () => pricingFor(MODEL),
+      };
+      const port: TaskCheckRunnerPort = {
+        deps,
+        changes: {
+          run: () => Promise.reject(new Error("no change is made by a check that changes nothing")),
+        },
+        propose: () => Promise.resolve(null),
+      };
+      const done = await checkAtBoundary(port, {
+        session: await w.store.session.mustGet(w.session),
+        budget: sessionBudget(w),
+        agentId: w.agent,
+        ownerHumanId: w.human,
+        project: await w.store.project.mustGet(w.project),
+        // The report's own line only (the flagged one is said on the line too, not under test here).
+        notes: [{ ...NOTE, taskId: w.tasks.create?.id ?? "", lines: NOTE.lines.slice(0, 1) }],
+        roomUsdMicro: 1_000_000,
+        level: 2,
+        addedThisSession: 0,
+        after: "Create the page",
+        chfPerUsd: rate,
+      });
+      expect(done.called).toBe(true);
+      const run = (await w.store.run.list({ session_id: w.session } as never)).find(
+        (x) => x.specialist === "task-check",
+      );
+      const booked = await w.store.costLedger.sum({ runId: run?.id ?? "" });
+      expect(booked.entries).toBe(1);
+      expect(booked.usd_micro).toBe(done.costUsdMicro);
+      // The case is one where the two rates say different centimes.
+      const atRate = Math.round(done.costUsdMicro * rate);
+      expect(Math.floor(atRate / 10_000)).not.toBe(Math.floor(booked.chf_micro / 10_000));
+      expect(done.line).toBe(
+        `Checked the task list after "Create the page": no change (${moneyWords(formatChf(booked.chf_micro), booked.chf_micro)}).`,
+      );
+    },
+  );
 });

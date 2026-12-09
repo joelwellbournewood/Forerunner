@@ -963,8 +963,13 @@ retry, the notifications sent) and the level filters; escalations are highlighte
 shows on one line in either view, so the figures add up to what the session spent: under
 Details a review's cost is on its own "Critic review of the work … CHF 0.08." line, and the
 critic's line after it shows no figure. They add up as you read them, to the centime: each line
-shows what it adds to the session's spend, rounded, so a line can read a centime more or less
-than it would alone, and one that adds less than a centime reads "less than CHF 0.01". Under it,
+shows what it adds to the session's spend, cut to whole centimes as the total is, so a line can
+read a centime more or less than it would alone (the session review's parts add up the same way), and one that adds less than a centime reads "less than CHF 0.01". A line that says
+what its run spent in its own sentence says the figure beside it there, and only there: a task's
+title or the model's own words keep their figures as written. It never says more than the limit
+it names less what it keeps for its review, or a helper's cap (the centime goes to another line);
+and a run that says "this run spent CHF 0.12, CHF 0.13 in all" says "it spent CHF 0.13" when its
+part reaches the task's spend in all. Under it,
 **Show the raw events** adds each line's event type and the raw data the app records, for a bug
 report. A step that was refused says what and why: "was not allowed to write
 /tmp/players-readme.json (outside the project's folder)". The page's title says when the session began ("Quote page · session at
@@ -1087,7 +1092,10 @@ Inbox: its Details say each finding in plain words ("Summary claims 2 tasks done
 tasks the session planned or ran is done"), and every amount is in CHF at the day's rate.
 **Correct the summary** adds one sentence to the session's result, also in CHF ("...; the
 summary said 2 done and a cost of CHF 0.90."), even when the summary itself named dollars
-(2026-12-03).
+(2026-12-03). The review reads only what the summary says itself: a task's name in it, such as
+"Fix: it spent CHF 9.99", is never taken as a claim about the session's cost. A session that
+spent less than a centime reads "less than CHF 0.01" on the Reviews tab, on the card and in the
+corrected summary, and the review's budget is the one you gave the session (2026-12-09).
 
 **Every session of a project** is listed under **More ▾ → Sessions** (also **All 3 sessions** on
 the Overview's Last result, and **All sessions** on every session page). The heading is the
@@ -2040,6 +2048,8 @@ or GPU (NVIDIA, fastest), each with its disk size shown. A cloud voice provider 
 Install it in Settings → Voice, or type below."; type instead meanwhile.
 Email is set on the Email page (Settings → Capabilities → Email) and nowhere else; it is your
 agent's mailbox, so the page has a card for your agent only.
+A task you send by email runs on your per-email cap in CHF, the figure its reply names, whatever
+the rate when it starts, and the mail sent when it is done says what it cost as Costs does.
 Cartesia, ElevenLabs) is added in Extensions; paste its API key on its row there. The agent's
 mailbox password goes into the password box on Settings → Capabilities → Email. Both are kept
 in this computer's credential store and never shown again.
@@ -2337,6 +2347,36 @@ app, notifications, the agent's commits and its email signature use it at once, 
 30 seconds; its projects, sessions and memory stay with it.
 
 ### Every Start says the same (2026-11-30)
+
+Every amount of money the app shows is cut to whole centimes, never rounded up: CHF 4.986712
+left reads CHF 4.98, so a figure of what is left or of a limit is never more than there is, and an
+amount above zero under a centime reads "less than CHF 0.01", wherever it is said: the session
+log's review line, the task's drawer, chat, a notice and the email's "Cost:". The same holds in Settings (a
+monthly job's budget or the amount above which chat asks first, set before this rule as CHF 4.375,
+reads CHF 4.37), on a change card, on your phone's card, in the email that tells you a task by
+email is done ("Cost:" is the francs it booked) and in a project's summary read aloud ("Spent
+5.60 francs.", the francs its work booked). Where a total is said in parts, such as a session
+review's work and reviews, the parts add up to the total said beside them. Continue after
+Forerunner closed, or after a wait for Claude, starts with exactly the amount its line names, on
+your computer and on your phone. A session that goes on by itself after a wait for Claude goes on
+with the amount its page names: its budget less everything it spent, the critic's reviews
+included, whatever the exchange rate on the day it goes on; with less than a centime left it does
+not go on.
+
+An amount you type in CHF has at most two decimals. With more (0.015), you read "A CHF amount has
+at most two decimals, like 0.01 or 0.02." and nothing is kept or sent, wherever you type it: a
+task's or a project's budget, the Start dialog, a Settings amount, a monthly job's "Budget for the
+run (CHF)" (the sentence shows under the field), your Claude subscription allowance, the
+allowance question in `fr setup` (the default, CHF 40.00 a month, applies until you set it in
+Settings) and `fr setup --plan-chf-monthly`, chat on your computer, and on your phone the amount
+field on Remote, a sentence you type or say there ("set the project budget to 0.015") and phone
+chat. In these fields and on your phone a comma works as the decimal point: 1,50 is CHF 1.50.
+What a session or a task spent reads the same on your phone as on your computer, in the francs
+it cost on the day it ran, whatever the day's exchange rate is now. On a session's page, each
+task's figure under **Tasks in this session** is the one its own lines in the log add up to, and
+it stays the same when you tick **Details**. A plan card's total is its tasks' figures added up as
+they read, and the session you start from it says the same total ("It promised 2 tasks, about CHF
+0.25."), as does its review's "against an estimate of".
 
 A start you ask for is checked the same way wherever you press it: the Start dialog, chat, your
 phone, Approve and start on a plan card and Continue on a budget card. A start above what is

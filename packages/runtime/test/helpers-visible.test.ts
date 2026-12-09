@@ -543,3 +543,69 @@ describe("helpers-visible: a helper's entry in the task drawer (HL-11, HL-12)", 
     expect(noChecks.checks).toBe("Could not run checks here: no container sandbox");
   });
 });
+
+// A01 (the helper cap figure, SK-hv-16's money half; never cut: money). A helper's cap was said
+// with `formatChf` alone, half-up, while its spend and limit beside it went through `moneyWords`:
+// a cap of CHF 0.296 read CHF 0.30, above the cap, and a cap under a centime read "CHF 0.00". One
+// floor rule: whole centimes toward zero, and "less than CHF 0.01" under a centime, in the log's
+// line, the drawer's entry and the words the phone and approvals-web read (`describeEvent`).
+describe("A01: a helper's cap is never said above the cap (the helper cap figure)", () => {
+  for (const rate of [0.7, 0.8, 1.25]) {
+    const at = (usdMicro: number) => formatChf(Math.round(usdMicro * rate));
+    it(`at ${rate}: a cap of CHF 0.296 reads CHF 0.29, one under a centime "less than CHF 0.01"`, () => {
+      const capOf = (chfMicro: number) => Math.round(chfMicro / rate);
+      const started = (capChfMicro: number) => ({
+        specialist: "coder-helper",
+        model: "claude-haiku-4-5",
+        goal: "Draft unit tests for parseDate in src/date.ts",
+        capUsdMicro: capOf(capChfMicro),
+      });
+      expect(helperEventLine(HELPER_STARTED_EVENT, started(296_000), at)).toBe(
+        "The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may spend up to CHF 0.29 of this task's budget.",
+      );
+      expect(describeEvent(HELPER_STARTED_EVENT, started(296_000), rate)).toContain(
+        "up to CHF 0.29 of",
+      );
+      expect(helperEventLine(HELPER_STARTED_EVENT, started(8_000), at)).toBe(
+        "The coder asked a helper (Haiku) to draft unit tests for parseDate in src/date.ts; it may spend less than CHF 0.01 of this task's budget.",
+      );
+      const stopped = (capChfMicro: number) => ({
+        specialist: "coder-helper",
+        ended: "stopped_at_cap",
+        costUsdMicro: capOf(5_000),
+        capUsdMicro: capOf(capChfMicro),
+        durationMs: 120_000,
+        addedLines: 41,
+        answerLines: 0,
+      });
+      expect(helperEventLine(HELPER_FINISHED_EVENT, stopped(296_000), at)).toContain(
+        "stopped at its cap of CHF 0.29 after 2 min",
+      );
+      expect(helperEventLine(HELPER_FINISHED_EVENT, stopped(5_000), at)).toContain(
+        "stopped at its cap of less than CHF 0.01 after 2 min",
+      );
+      // The drawer's entry says the cap as the log does.
+      const entry = (capChfMicro: number) =>
+        helperEntry(
+          {
+            id: "run-1-h1",
+            specialist: "coder-helper",
+            model: "claude-haiku-4-5",
+            duration_ms: 120_000,
+            outcome: "completed",
+            cost_usd_micro: capOf(5_000),
+            artifacts: [
+              { helper_brief: { goal: "Draft unit tests.", capUsdMicro: capOf(capChfMicro) } },
+              { helper_result: { ended: "stopped_at_cap", text: "", addedLines: 41 } },
+            ],
+          } as never,
+          null,
+          { usdMicro: capOf(5_000), chfMicro: 5_000 },
+          at,
+        );
+      expect(JSON.stringify(entry(296_000))).toContain("its cap of CHF 0.29");
+      expect(JSON.stringify(entry(296_000))).not.toContain("CHF 0.30");
+      expect(JSON.stringify(entry(5_000))).toContain("its cap of less than CHF 0.01");
+    });
+  }
+});

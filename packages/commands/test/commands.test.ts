@@ -1857,6 +1857,36 @@ describe("d1109-chat-depth, run C: chat_ask_above", () => {
     );
     await w.store.close();
   });
+
+  // A01 (W8j-lce-budgetround, never cut: money; ADR 0008's amendment of 2026-12-09): an amount
+  // with more than two decimals names no centime. Before, CHF 0.015 was kept and its sentence
+  // said "to CHF 0.01" while chat went on without asking up to CHF 0.015.
+  it("A01: CHF 0.015 and 0.008 are refused in one sentence and nothing is kept; CHF 0.01 is taken", async () => {
+    const w = await world();
+    for (const value of [0.015, 0.008]) {
+      const off = refused(
+        await w.executor.execute({
+          name: "settings.set",
+          params: { key: "chat_ask_above", value },
+          ctx: w.ctx(),
+        }),
+      );
+      expect(off.reason).toBe("A CHF amount has at most two decimals, like 0.01 or 0.02.");
+      expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(undefined);
+    }
+    const cent = done(
+      await w.executor.execute({
+        name: "settings.set",
+        params: { key: "chat_ask_above", value: 0.01 },
+        ctx: w.ctx(),
+      }),
+    );
+    expect(cent.sentence).toBe(
+      "Set the amount above which chat asks first from CHF 0.10 to CHF 0.01. Undo.",
+    );
+    expect((await w.store.human.mustGet(w.human.id)).notify_prefs.chat_ask_above).toBe(0.01);
+    await w.store.close();
+  });
 });
 
 // l4-chat-depth (L4-chat-211, live check 4): the Changes row read "from CHF 0.00, so chat asks
@@ -1922,6 +1952,48 @@ describe("w8-start-money, wave 8: the start sentences say 'A session of X' (L4i-
       "A session of PharmaWatch starts after the one running now (up to CHF 1.00).",
       "A session of PharmaWatch starts when your quiet hours end (up to CHF 1.00).",
     ]);
+    await w.store.close();
+  });
+});
+
+/**
+ * A01 fixup1 (SK-hv-17, W8j-lce-leftcent, never cut: money; ADR 0008 amendment of 2026-12-09):
+ * the summary read aloud says the CHF the project's ledger booked, in the whole centimes it holds.
+ * 42 calls at claude-sonnet-5-5's list price booked at 1.25 come to CHF 5.60994, read on a day at
+ * 0.70. Before, the summary said the USD at today's rate (CHF 3.14), and half-up (CHF 5.61).
+ */
+describe("A01 fixup1: summary.speak says the CHF booked, in whole centimes toward zero", () => {
+  it("a long history booked at 1.25 and read at 0.70 says Spent 5.60 francs", async () => {
+    const w = await world();
+    w.ports.chfPerUsd = async () => 0.7;
+    for (let i = 0; i < 42; i++) {
+      const tokensIn = 18_000 + i * 731;
+      const tokensOut = 2_100 + i * 97;
+      const usd = tokensIn * 2 + tokensOut * 10;
+      await w.store.costLedger.record({
+        human_id: w.human.id,
+        project_id: w.pharma.id,
+        kind: "api",
+        usd_micro: usd,
+        chf_micro: Math.round(usd * 1.25),
+        rate_chf_per_usd: 1.25,
+        model: "claude-sonnet-5-5",
+        tokens_in: tokensIn,
+        tokens_out: tokensOut,
+      });
+    }
+    const booked = await w.store.costLedger.sum({ projectId: w.pharma.id });
+    expect(booked).toMatchObject({ usd_micro: 4_487_952, chf_micro: 5_609_940 });
+    const r = done(
+      await w.executor.execute({
+        name: "summary.speak",
+        params: {},
+        ctx: w.ctx({ source: "voice", wordsUsed: "read me the summary" }),
+      }),
+    );
+    expect(r.sentence).toContain("Spent 5.60 francs.");
+    // The floor on its own: CHF 4.986712 (USD 6.23339 at 0.80) is CHF 4.98.
+    expect(spokenProjectSummary(w.pharma, 6_233_390, 0.8)).toContain("Spent 4.98 francs.");
     await w.store.close();
   });
 });

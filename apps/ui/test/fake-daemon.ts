@@ -298,6 +298,10 @@ import {
   lastResultBesideNext,
   PR_KEPT_GONE_REASON,
 } from "@forerunner/runtime/session/github-wait";
+import {
+  isWholeCents,
+  numberHasMoreThanTwoDecimals,
+} from "@forerunner/runtime/session/money-words";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import {
   NO_MODEL_CHAT_LINK,
@@ -387,7 +391,12 @@ import type {
   ModelWatchReportSummary,
   QueueItemView,
 } from "../src/api/contracts.ts";
-import { formatChf } from "../src/lib/money.ts";
+import {
+  CHF_TWO_DECIMALS,
+  floorToCents,
+  formatChf,
+  hasMoreThanTwoDecimals,
+} from "../src/lib/money.ts";
 import { FULL_REVIEW_SPECIALISTS, FULL_REVIEW_TIER } from "../src/lib/task-actions.ts";
 import { TASK_TRANSITIONS } from "../src/lib/task-transitions.ts";
 import {
@@ -2318,6 +2327,61 @@ function heldByFor(state: FakeDaemonState, projectId: string): Record<string, st
   return { ...kept, ...(state.heldByOthers?.[projectId] ?? {}) };
 }
 
+/**
+ * A01 (W8j-lce-budgetround), as the daemon's `parse`: a body whose CHF budget has more than two
+ * decimals is refused in that one sentence; any other body problem as zod says it.
+ */
+function bodyWords(error: { message: string; issues: Array<{ message: string }> }): string {
+  return error.issues.some((i) => i.message === CHF_TWO_DECIMALS)
+    ? CHF_TWO_DECIMALS
+    : error.message;
+}
+
+/**
+ * A01 fixup1: a body the schema refused, answered as the daemon answers it. A CHF with more than
+ * two decimals is the daemon's `validation` with `details.reason` "chf_decimals", which its error
+ * mapping sends as 409 "conflict" with the cause in the details (before, the fake said 400
+ * "validation" with no details); any other body problem as the fake said it before.
+ */
+function bodyRefused(c: Context, error: { message: string; issues: Array<{ message: string }> }) {
+  if (bodyWords(error) === CHF_TWO_DECIMALS)
+    return c.json(
+      {
+        code: "conflict",
+        message: CHF_TWO_DECIMALS,
+        details: { reason: "chf_decimals", cause: "validation" },
+      },
+      409,
+    );
+  return errorBody(c, 400, "validation", bodyWords(error));
+}
+
+/**
+ * A01 fixup1, as the commands' schemas (`budget.set` amountChf, `session.start` budgetChf, a
+ * task's `budget_chf_micro`, a monthly job's `budget_chf`, `chat_ask_above`): a CHF with more than
+ * two decimals is refused in the one sentence before anything else is read. Before, the fake
+ * refused it only for chat_ask_above, so a screen could pass against the fake with a 0.015 the
+ * daemon refuses.
+ */
+function commandChfProblem(name: string, params: Record<string, unknown>): string | null {
+  const off = (v: unknown) => typeof v === "number" && numberHasMoreThanTwoDecimals(v);
+  if (name === "budget.set" && off(params.amountChf)) return CHF_TWO_DECIMALS;
+  if (name === "session.start" && off(params.budgetChf)) return CHF_TWO_DECIMALS;
+  if (
+    (name === "task.create" || name === "task.update") &&
+    typeof params.budget_chf_micro === "number" &&
+    !isWholeCents(params.budget_chf_micro)
+  )
+    return CHF_TWO_DECIMALS;
+  if (name === "settings.set") {
+    const v = params.value as { budget_chf?: unknown } | null | undefined;
+    if ((params.key === "calibration" || params.key === "handover") && off(v?.budget_chf))
+      return CHF_TWO_DECIMALS;
+    if (params.key === "chat_ask_above" && off(params.value)) return CHF_TWO_DECIMALS;
+  }
+  return null;
+}
+
 export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const token = options.token ?? randomBytes(16).toString("hex");
   const eventDelayMs = options.eventDelayMs ?? 150;
@@ -2357,7 +2421,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
    * with the rate.
    */
   const monthLeftChfNow = () =>
-    Math.max(0, monthlyCapNow().chfMicro - Math.round(FAKE_MONTH_SPENT_USD_MICRO * 0.8));
+    // A01 (W8j-mgsk-leftcent), as the daemon's `leftMoney`: cut to whole centimes.
+    floorToCents(
+      Math.max(0, monthlyCapNow().chfMicro - Math.round(FAKE_MONTH_SPENT_USD_MICRO * 0.8)),
+    );
   /**
    * What is left of the month's cap now in USD, as the daemon's start gate: the CHF left at the
    * day's rate, so a budget is refused where "Left this month" says. A test that names what is
@@ -2365,10 +2432,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
    */
   const monthLeftNow = () => options.monthLeftUsdMicro ?? Math.round(monthLeftChfNow() / rateNow());
   /** Both halves; a test that names what is left (`monthLeftUsdMicro`) reads it at the rate now. */
-  const monthLeftMoneyNow = () =>
-    options.monthLeftUsdMicro !== undefined
-      ? moneyAtRate(options.monthLeftUsdMicro)
-      : { usdMicro: monthLeftNow(), chfMicro: monthLeftChfNow() };
+  const monthLeftMoneyNow = () => {
+    if (options.monthLeftUsdMicro === undefined)
+      return { usdMicro: monthLeftNow(), chfMicro: monthLeftChfNow() };
+    // A01 (W8j-mgsk-leftcent): the CHF of what is left cut to whole centimes, its USD that CHF.
+    const named = moneyAtRate(options.monthLeftUsdMicro);
+    const chfMicro = floorToCents(named.chfMicro);
+    return chfMicro === named.chfMicro
+      ? named
+      : { chfMicro, usdMicro: Math.round(chfMicro / rateNow()) };
+  };
   let counter = 100;
   const nextId = (prefix: string) => `${prefix}_${++counter}`;
 
@@ -3492,7 +3565,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   };
   app.post("/projects", async (c) => {
     const parsed = CreateProjectBody.safeParse(await c.req.json());
-    if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    if (!parsed.success) return bodyRefused(c, parsed.error);
     // As the daemon (d1109-onerepo-link, `RepositoryUse.check`): the link first, before
     // anything is written: a URL on another host, a project here that uses it, the repository's
     // own project that is not on this computer (the offer, Take it over, Work together).
@@ -4342,7 +4415,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const closed = joinedRefusalOf(id);
     if (closed) return errorBody(c, 409, "conflict", closed);
     const parsed = CreateTaskBody.safeParse(await c.req.json());
-    if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    if (!parsed.success) return bodyRefused(c, parsed.error);
     // Like the daemon (U-040): an unknown or cancelled dependency is refused, nothing written.
     const deps = checkFakeDependencies(state.tasks, id, null, parsed.data.dependsOn);
     if (!deps.ok) return errorBody(c, 409, "conflict", deps.message);
@@ -4484,7 +4557,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const task = state.tasks.find((t) => t.id === c.req.param("id"));
     if (!task) return errorBody(c, 404, "not_found", "no such task");
     const parsed = UpdateTaskBody.safeParse(await c.req.json());
-    if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    if (!parsed.success) return bodyRefused(c, parsed.error);
     if (parsed.data.version !== task.version) return stale(c, task);
     if (!["draft", "ready", "needs_human", "failed"].includes(task.status))
       return errorBody(
@@ -5318,7 +5391,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
 
   app.post("/sessions", async (c) => {
     const parsed = StartSessionBody.safeParse(await c.req.json());
-    if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    if (!parsed.success) return bodyRefused(c, parsed.error);
     // w8j-start-truth (W8j-chf-queuedstart), as the daemon's `startBudgetAt`: the CHF typed is
     // the budget; its USD is built at the day's rate (a CHF figure wins over a USD one, unless
     // that USD is the CHF's at the rate already: fixup2 of helpers-visible).
@@ -5399,10 +5472,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (parsed.data.continues) {
       const earlier = state.sessions.find((x) => x.id === parsed.data.continues);
       if (!earlier) return errorBody(c, 404, "not_found", "no such session");
+      // A01 (W8j-mgsk-leftcent), as the daemon's `leftMoney`: the CHF set less the CHF spent and
+      // taken, cut to whole centimes, and its USD at the day's rate.
       const taken = state.sessions
         .filter((x) => x.id !== earlier.id && state.continuesOf[x.id] === earlier.id)
-        .reduce((n, x) => n + (x.endedAt ? x.spent.usdMicro : x.budgetCap.usdMicro), 0);
-      const left = earlier.budgetCap.usdMicro - earlier.spent.usdMicro - taken;
+        .reduce((n, x) => n + (x.endedAt ? x.spent.chfMicro : x.budgetCap.chfMicro), 0);
+      const left = floorToCents(
+        Math.max(0, earlier.budgetCap.chfMicro - earlier.spent.chfMicro - taken),
+      );
       if (left <= 0)
         return errorBody(
           c,
@@ -5411,7 +5488,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           "That session used its whole budget: start a new one to go on.",
         );
       parsed.data.projectId ??= earlier.projectId ?? undefined;
-      parsed.data.budgetUsdMicro = left;
+      parsed.data.budgetUsdMicro = Math.round(left / rateNow());
+      parsed.data.budgetChfMicro = left;
     }
     // W15B-02, as the daemon: a removed project (its creation undone) starts nothing, refused in
     // one sentence with its name before the removal (the daemon keeps it in the settings; the
@@ -5960,7 +6038,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         const ended = state.sessions.find(
           (s) => s.projectId === m.projectId && s.stopReason === "interrupted",
         );
-        const left = ended ? ended.budgetCap.chfMicro - ended.spent.chfMicro : 0;
+        // A01 (W8j-mgsk-leftcent): cut to whole centimes, as the daemon's `leftMoney`.
+        const left = ended
+          ? floorToCents(Math.max(0, ended.budgetCap.chfMicro - ended.spent.chfMicro))
+          : 0;
         const ready = state.tasks.some((t) => t.projectId === m.projectId && t.status === "ready");
         const later = state.sessions.some(
           (s) =>
@@ -5969,10 +6050,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             (s.startedAt ?? "") > (ended?.endedAt ?? ""),
         );
         if (!ended || left <= 0 || !ready || later) return m;
-        const budgetLeft = {
-          usdMicro: ended.budgetCap.usdMicro - ended.spent.usdMicro,
-          chfMicro: left,
-        };
+        const budgetLeft = { usdMicro: Math.round(left / rateNow()), chfMicro: left };
         return {
           ...m,
           action: {
@@ -9130,6 +9208,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     "shared_with",
   ]);
   const plan = (name: string, params: Record<string, unknown>): PlanOutcome => {
+    const chfProblem = commandChfProblem(name, params);
+    if (chfProblem) return refuse(chfProblem);
     const projectRef = typeof params.project === "string" ? params.project : undefined;
     if (name === "email.mode.set") {
       // As the daemon's command (spec S.15, Q high risk; ADR 0066 amended): the agent must be
@@ -9986,6 +10066,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           return refuse(
             "The amount is in CHF, 0 or more: 0 makes chat ask before every longer answer.",
           );
+        // A01 (W8j-lce-budgetround), as SETTING_SPECS.chat_ask_above: at most two decimals.
+        if (hasMoreThanTwoDecimals(String(value))) return refuse(CHF_TWO_DECIMALS);
         const had = state.settingValues.chat_ask_above;
         const before = typeof had === "number" ? had : 0.1;
         // l4-chat-depth (L4-chat-211): the amount alone; what 0 means after the amounts.
@@ -11436,6 +11518,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/settings/plan-allowance", (c) => c.json(allowanceView()));
   app.post("/settings/plan-allowance", async (c) => {
     const { chfMonthly } = (await c.req.json().catch(() => ({}))) as { chfMonthly?: unknown };
+    // A01 fixup1, as the daemon's PlanAllowanceBody: more than two decimals in the one sentence.
+    if (typeof chfMonthly === "number" && numberHasMoreThanTwoDecimals(chfMonthly)) {
+      return c.json(
+        { code: "validation", message: CHF_TWO_DECIMALS, details: { reason: "chf_decimals" } },
+        400,
+      );
+    }
     if (typeof chfMonthly !== "number" || !(chfMonthly > 0) || chfMonthly > 100_000) {
       return errorBody(
         c,

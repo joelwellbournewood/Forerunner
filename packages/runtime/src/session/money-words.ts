@@ -1,4 +1,21 @@
 /**
+ * A01 (ADR 0008, amendment of 2026-12-09): the one rounding rule for money a person reads, from
+ * the billing package's dependency-free module, so the desktop's browser build uses the same
+ * helper as the daemon (`apps/ui/src/lib/money.ts` imports it from here).
+ */
+export {
+  CHF_TWO_DECIMALS,
+  centShares,
+  floorToCents,
+  hasMoreThanTwoDecimals,
+  isWholeCents,
+  MICRO_PER_CENT,
+  numberHasMoreThanTwoDecimals,
+  rowsTotal,
+  unitsDown,
+} from "@forerunner/billing/cents";
+
+/**
  * One money rule for what a person reads (W14-6, polish-words; design §5 rule 7): an amount above
  * zero never reads "CHF 0.00", which beside a budget with no room read as a contradiction
  * ("Ended before the project's budget of CHF 0.01 ran out. CHF 0.00."); below a centime it is "less than
