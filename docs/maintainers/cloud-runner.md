@@ -291,7 +291,10 @@ stored at; test: runner.test.ts 'at 1.25 a start with no budget runs with CHF 5.
 session's cap is the per-email cap (its CHF as `budgetChfMicro`, its USD at the rate when the
 session starts; A01, SK-hv-17) and its autonomy the email autonomy level, both from the email
 command settings (T.12); its completion mail's "Cost:" is the session result's `spentChfMicro`,
-the CHF the cost ledger booked (`EmailWatch.completed({ costChfMicro })`). Grants are the
+the CHF the cost ledger booked (`EmailWatch.completed({ costChfMicro })`); an amount above zero
+under a centime reads "Cost: less than CHF 0.01", as the summary above it says, never "CHF 0.00"
+(A01 fix-up 2, ADR 0008 amendment of 2026-12-09; test: runner.test.ts 'at 0.7 an emailed task
+runs on the CHF 5.00 cap and its completion's Cost is the CHF booked'). Grants are the
 daemon's: the file tools and bridged extension tools, the worktrees directory, the GitHub host,
 the GitHub token when the vault holds one.
 
