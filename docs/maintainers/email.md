@@ -183,7 +183,17 @@ only the USD of the day the email came and "Cost:" converted the USD again (CHF 
 and CHF 5.22 at 1.25 for a session booked as CHF 3.34 at 0.80). Tests: email-commands.test.ts
 'A01: an email command's cap and cost are the CHF set and the CHF booked (SK-hv-17)';
 cloud-runner runner.test.ts 'at %s an emailed task runs on the CHF 5.00 cap and its
-completion's Cost is the CHF booked'. `commandAudit(agentId)` returns the email, its interpretation and the result together,
+completion's Cost is the CHF booked'. A01 fix-up 2 (point 1 of that amendment): the completion's
+"Cost:" and the "Estimated cost" of the acknowledgement and the over-cap reply say an amount
+above zero under a centime as "less than CHF 0.01" (`chfMicroWords`, `usdMicroAsChfWords` in
+`money.ts`, the runtime's `moneyWords` rule; the capabilities package cannot use the runtime's
+helper); nothing spent stays CHF 0.00. Before, a short task mailed "Cost: CHF 0.00". The cap
+keeps `formatChfMicro`: it is the CHF the person set. An explicit USD cap
+(`perEmailCapUsdMicro`, a setting the screens never write) reads its CHF at the rate, cut.
+Tests: email-commands.test.ts 'A01 fix-up 2: an email's Cost under a centime reads "less than CHF
+0.01"' (three Haiku calls booked at 0.70, 0.80 and 1.25, from the CHF and from the USD) and 'at
+1.30 a CHF 0.60 cap is named, budgeted and started as CHF 0.60' (its USD read back is 599,999
+micro-CHF). `commandAudit(agentId)` returns the email, its interpretation and the result together,
 newest first (T.14; `GET .../commands`).
 
 ### Handled once (idempotency)
@@ -235,7 +245,7 @@ runtime's own requests; `EmailPolicy.resolveApproval` for `send_email`, `new_rec
 | `tools.ts` | `emailTools`/`registerEmailTools`: `email_send` (`external_send`, high; routes through `EmailPolicy`), `email_list` and `email_read` (`read`, low; `untrusted` output, references only, the owner's command marker replaced by `[command marker]` through `hideCommandMarker`), `email_draft` (`routine_reversible`, low) |
 | `routes.ts` | `createEmailRoutes(deps, app)` / `emailRouteTable(deps)`; with `humanFor` and `identity` set, every route under `/agents/:agentId` refuses (403, `tool_not_allowed`, `details.reason: "not_owner"`) a signed-in human who is not the agent's owner; a mount with `humanFor` and no `identity` fails closed (403, `reason: "identity_port_missing"`, one error log line at construction); every refusal is an `email.settings` audit row with `allowed = false`, the reason as `denied_reason` (`EmailOwnerRefusal`) and `result_summary` `{ status: "refused", reason }`, and stands (403, one `warn` line) when that row cannot be written (ADR 0084); the daemon mounts the table with both (`packages/runtime/src/daemon/server.ts`, ADR 0066); the seven routes are in `DAEMON_ROUTES` and their views in `api-types.ts`. `modeChangeCommand` (the daemon passes `"email.mode.set"`) makes the table refuse a `PUT` whose `settings.mode` is a valid mode other than the stored one (403 `tool_not_allowed`, `reason: "mode_change_needs_command"`, the command in `details.command` and in the message, `modeBefore` and `modeRequested` beside it, an audited refusal like the owner check's, nothing in the body written): the sending mode is the registry's high-risk change (spec Q "Confirmation by risk": a change card, then a confirmation on a paired device, one change log row with undo; ADR 0066 amended 2026-10-25), so neither the page nor any other token holder sets it through the raw route; the stored mode in the body is no change, and a host without a registry leaves the option unset (`EmailRouteRefusal` is the union of every audited reason) |
 | `ports.ts` | production adapters (`StoreIdentityLookup`, `HumanRequestApprovalPort`, `StoreEventSink`) and fakes (`StaticIdentity`, `FakeApprovalPort`, `FixedRate`, `MemoryEventSink`, `FakeCloudSessions`) |
-| `money.ts` | micro-unit helpers mirroring `@forerunner/billing` (`chfToUsdMicro`, `formatUsdMicroAsChf`, `localDayKey`); `formatChfMicro` says a figure in the whole centimes it holds, toward zero (A01, ADR 0008 amendment of 2026-12-09: before, half-up, CHF 4.986 read CHF 4.99); conversions stay half-up |
+| `money.ts` | micro-unit helpers mirroring `@forerunner/billing` (`chfToUsdMicro`, `formatUsdMicroAsChf`, `localDayKey`); `formatChfMicro` says a figure in the whole centimes it holds, toward zero (A01, ADR 0008 amendment of 2026-12-09: before, half-up, CHF 4.986 read CHF 4.99); `chfMicroWords` and `usdMicroAsChfWords` say a cost or an estimate, "less than CHF 0.01" above zero under a centime (A01 fix-up 2); conversions stay half-up |
 
 ## Settings storage and the sent log (ADR 0013)
 

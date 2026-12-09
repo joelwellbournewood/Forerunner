@@ -7951,6 +7951,32 @@ cases), `helpers-visible.test.ts` ("A01: a helper's cap is never said above the 
 micro-CHF above a spend stores it as one set before the rule (`test/month-cap.ts`
 `storeMonthlyCapChf`); every other case sets it through the route.
 
+**A01 fix-up 2 (2026-12-09; ADR 0008 amendment of 2026-12-09, point 1): under a centime is
+"less than CHF 0.01" wherever a spend or an estimate is said.** The floor made an amount of
+5,000 to 9,999 micro-CHF read "CHF 0.00" (half-up said CHF 0.01), so every place that formats a
+spent or estimated figure without `moneyWords` said money that was spent as none. Two helpers in
+`src/money-words.ts` carry the rule: `chfMicroWords(chfMicro)` (a CHF micro amount) and
+`chfWordsAt(usdMicro, rate, "about"?)` (a USD amount at a rate; with `"about"`, an estimate:
+"about CHF 0.40", or "less than CHF 0.01" alone). They are used by the task drawer's run line
+after a switch (`task-display.ts`), the session page's and the result's switch lines and the
+missed start's figures (`server.ts`), a plan's approval steps and the review-paused and limit
+lines (`session/runner.ts`), the chat's "Spent:" of the last session and its "working now" line
+(`conversation/project-facts.ts`), the calibration notice (`notifications/producers.ts`) and the
+summary's correction ("it spent less than CHF 0.01", `session/session-review-answers.ts`). The
+session log's critic review line, the start line ("It promised 1 task, less than CHF 0.01.")
+and a task made ready while the session ran (`event-lines.ts`), the "Session ended" fallback
+and the credential ask's estimate (`views.ts`) and the model watch's eval cost
+(`models/watch.ts`) wrap their figure with `moneyWords`/`aboutWords`; `costQuoteOf` finds the
+review line's quote as those words. The email command's mail uses its own `chfMicroWords`
+(`email.md`). `test/money-words-sweep.test.ts` counts, per source file in runtime,
+critic, capabilities, commands, the UI and approvals-web, the CHF formatter calls with none of
+these words on their line or the two before, and holds each file to the calls kept, each with
+its reason (a budget the person typed, a ChfAmount pair the oversize words wrap, a local wrapper
+that calls `moneyWords`): a new bare call, or a fixed site put back, fails there. Tests:
+`under-a-centime-a01.test.ts` (0.70, 0.80 and 1.25, real prices), `session-review-inbox.test.ts`
+(the card and the corrected summary), `credential-switch.test.ts` (the drawer's run line through
+the daemon) and `apps/ui/test/real-daemon-quote-anchor.test.ts` (the session review).
+
 ### Person-level lines and Details (design §3.7, §5)
 
 Every `EventView` carries `audience` (`daemon/event-audience.ts`, no Node, shared with the

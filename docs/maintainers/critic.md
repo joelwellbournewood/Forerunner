@@ -552,14 +552,30 @@ store and persists a `Review` with `session_id` set and `task_id` null:
   count is a high finding ("Summary claims N task(s) done but M of the K task(s) the session
   planned or ran are done") and the verdict is `human`: the human was told something untrue.
   A cost claim more than 10% off is medium. An empty summary of a finished session with a plan
-  is low.
+  is low. A01 fix-up 2 (W8j-lce-quotematch, rule cost-quote-anchor): the parser reads only the
+  summary's own sentences (`ownSummaryText(summary, titles)`): it drops each task's title in
+  quotes (the session's task titles first, so a title with a quote mark of its own is still
+  dropped), every other quoted span (the model's words), and an earlier "Corrected after the
+  session review: ..." sentence. Before, the paused task "Fix: it spent CHF 9.99" in the runner's
+  summary was read as a cost claim of CHF 9.99 (a medium finding, grade 85), and a title "Mark 2
+  tasks done" as a done claim (a high finding that asked the person).
 
 Money in its findings and evidence is CHF (design §5 rule 7): `sessionChecks` converts at the
 ledger's own rate (`ledgerChfMicro / ledgerUsdMicro`), else `DEFAULT_CHF_PER_USD` ("Session cost
 CHF 0.20 exceeded its estimate CHF 0.10 by 100%"); it said "USD 0.2000". A01 (2026-12-09, ADR
 0008 amendment of 2026-12-09, W8j-lce-reviewround): `chfText` says a figure in the whole
 centimes it holds (`formatChf`; before `toFixed(2)`, half-up, so the reviews' CHF 0.048 read CHF
-0.05), and a figure the data does not hold reads CHF 0.00, never "CHF NaN". The summary's cost
+0.05), and a figure the data does not hold reads CHF 0.00, never "CHF NaN". A01 fix-up 2 (point 1
+of that amendment): `chfText` goes through `moneyWords`, so an amount above zero under a centime
+reads "less than CHF 0.01" in the summary, the evidence, the overrun findings and the claims
+finding ("Summary claims a cost of CHF 5.00 but the ledger shows less than CHF 0.01"); nothing
+spent stays CHF 0.00. A part of a split that cuts to zero but holds money (`shareText`) reads
+"less than CHF 0.01" too. The session's budget in the evidence and the over-budget finding is
+the CHF the person set (`session.budget_cap_chf_micro`), never its USD read back at the
+ledger's rate, which tiny rows each rounded on their own put a hair under the day's ("budget CHF
+4.99" for CHF 5.00 at 1.25). Tests: `test/session-review-a01-fixup2.test.ts` (0.70, 0.80 and
+1.25, real prices) and `apps/ui/test/real-daemon-quote-anchor.test.ts` (the Reviews tab and the
+session log through the real daemon, read again after a restart at another rate). The summary's cost
 with its two parts ("cost CHF 0.28 (the planned tasks ... the session's own checks ...)", or
 work and reviews) splits the booked cost into shares of it (`centShares`, the first part at the
 rate the cost was booked at), so the parts add up to the cost before them; the daemon's log line

@@ -571,3 +571,43 @@ cap's CHF and hands the completion the CHF booked), `packages/runtime/test/run-i
 `apps/ui/test/mobile-change-card.test.ts`, `packages/critic/test/session-review.test.ts` and
 `packages/runtime/test/promise-total-a01.test.ts` (the parts of CHF 0.18 add up to it). Each
 fails when its guard is taken out.
+
+## Amendment of 2026-12-09 on figures under a centime (A01 fix-up 2)
+
+Point 1 of the first amendment of this day says an amount above zero that would read "CHF 0.00"
+reads "less than CHF 0.01". The floor itself moved every amount of 5,000 to 9,999 micro-CHF from
+"CHF 0.01" (half-up) to "CHF 0.00", so each place that formatted a spent or estimated figure
+without `moneyWords` began to say money that was spent as none. The review of A01 fix-up 1 found
+it in the session review ("cost CHF 0.00", "the ledger shows CHF 0.00" for a session that booked
+CHF 0.0068); following the data found it in the session log's critic review line, the start line
+and the line of a task made ready while a session ran, the task drawer's run line after a switch,
+the switch lines, a plan's approval steps, the chat's facts about the last session, the
+calibration notice, the model watch's eval cost, the summary's correction and the email's Cost.
+
+1. **Every spent or estimated figure goes through the words.** The runtime's `chfMicroWords`
+   and `chfWordsAt` (`src/money-words.ts`), `moneyWords` and `aboutWords`, the UI's `chfWords`,
+   and the email module's `chfMicroWords` (the capabilities package cannot use the runtime's
+   helper). A part of a total that cuts to zero but holds money reads "less than CHF 0.01" too.
+   Nothing spent stays "CHF 0.00". A budget or cap the person typed has whole centimes and is
+   said as typed. A guard (`packages/runtime/test/money-words-sweep.test.ts`) holds each source
+   file to the bare formatter calls this sweep read, each with its reason.
+2. **A figure the person set is said as set.** The session review's "budget" is the session's
+   `budget_cap_chf_micro`, never its USD read back at the ledger's rate, which tiny rows each
+   rounded on their own put a hair under the day's ("budget CHF 4.99" for CHF 5.00 at 1.25).
+3. **A task's title or the model's words are never the summary's claim** (rule
+   cost-quote-anchor, the amendment on a line's own figure): the review reads only the summary's
+   own sentences (`ownSummaryText`), so a task titled "Fix: it spent CHF 9.99" files no cost
+   finding and leaves the grade alone.
+4. **Conversions that set a budget stay half-up.** `withRunChfSet` (`commands/settings.ts`) and
+   `jobRunChf` (`jobs/calibration.ts`) turn a monthly job's legacy USD budget into the CHF kept,
+   rounded half-up to the centime: they set a limit, they do not say a figure, and the CHF they
+   keep is then said as set. A figure read back from them is cut like every other.
+
+Tests: `packages/critic/test/session-review-a01-fixup2.test.ts`,
+`packages/runtime/test/under-a-centime-a01.test.ts`,
+`packages/runtime/test/session-review-inbox.test.ts` (the card and the corrected summary),
+`packages/runtime/test/credential-switch.test.ts` (the drawer's run line),
+`packages/capabilities/test/email-commands.test.ts` (the Cost, and a cap of CHF 0.60 at 1.30
+whose USD reads back as 599,999 micro-CHF), and `apps/ui/test/real-daemon-quote-anchor.test.ts`
+(the session review through the real daemon at 0.70 and 1.25, read again after a restart). Each
+was run against the code before this amendment and failed.

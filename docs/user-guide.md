@@ -1092,7 +1092,10 @@ Inbox: its Details say each finding in plain words ("Summary claims 2 tasks done
 tasks the session planned or ran is done"), and every amount is in CHF at the day's rate.
 **Correct the summary** adds one sentence to the session's result, also in CHF ("...; the
 summary said 2 done and a cost of CHF 0.90."), even when the summary itself named dollars
-(2026-12-03).
+(2026-12-03). The review reads only what the summary says itself: a task's name in it, such as
+"Fix: it spent CHF 9.99", is never taken as a claim about the session's cost. A session that
+spent less than a centime reads "less than CHF 0.01" on the Reviews tab, on the card and in the
+corrected summary, and the review's budget is the one you gave the session (2026-12-09).
 
 **Every session of a project** is listed under **More ▾ → Sessions** (also **All 3 sessions** on
 the Overview's Last result, and **All sessions** on every session page). The heading is the
@@ -2347,7 +2350,8 @@ app, notifications, the agent's commits and its email signature use it at once, 
 
 Every amount of money the app shows is cut to whole centimes, never rounded up: CHF 4.986712
 left reads CHF 4.98, so a figure of what is left or of a limit is never more than there is, and an
-amount above zero under a centime reads "less than CHF 0.01". The same holds in Settings (a
+amount above zero under a centime reads "less than CHF 0.01", wherever it is said: the session
+log's review line, the task's drawer, chat, a notice and the email's "Cost:". The same holds in Settings (a
 monthly job's budget or the amount above which chat asks first, set before this rule as CHF 4.375,
 reads CHF 4.37), on a change card, on your phone's card, in the email that tells you a task by
 email is done ("Cost:" is the francs it booked) and in a project's summary read aloud ("Spent
