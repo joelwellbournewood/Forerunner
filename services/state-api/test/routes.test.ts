@@ -1370,6 +1370,72 @@ describe("A01: the phone's Continue carries the CHF left cut to whole centimes (
 });
 
 /**
+ * A01 (SK-hv-17, never cut: money): what a task and a session spent, on the phone, is the CHF the
+ * ledger booked for it at each entry's own rate, as the desktop says it (`bookedMoney`). Before,
+ * the service priced the task's USD and the session's counter at its own rate (the latest entry's),
+ * so after a long history booked at 0.80 the phone said another CHF once the rate moved, and the
+ * session page's log shares, which read at the session's spend, moved with it.
+ */
+describe("A01: the phone's spent figures are the CHF the ledger booked (SK-hv-17)", () => {
+  for (const rate of [0.7, 1.25]) {
+    it(`at ${rate}: 40 calls booked at 0.80 read their booked CHF on the task and the session`, async () => {
+      const h = await harness({ chfPerUsd: rate });
+      try {
+        const phone = await h.pairDevice(h.seed.ada.id);
+        let bookedChf = 0;
+        let bookedUsd = 0;
+        for (let i = 0; i < 40; i++) {
+          // Real prices: a Sonnet call of 20k in and 1.2k out is USD 0.078; every third a
+          // half-centime more.
+          const usd = 78_000 + i * 1_013 + (i % 3 === 0 ? 6_250 : 0);
+          const chf = Math.round(usd * 0.8);
+          bookedChf += chf;
+          bookedUsd += usd;
+          await h.store.costLedger.record({
+            human_id: h.seed.ada.id,
+            project_id: h.seed.project.id,
+            session_id: h.seed.session.id,
+            task_id: h.seed.task1.id,
+            kind: "api",
+            usd_micro: usd,
+            chf_micro: chf,
+            rate_chf_per_usd: 0.8,
+            model: "fake-sonnet",
+          } as never);
+        }
+        await h.store.task.patch(h.seed.task1.id, { actual_cost_usd_micro: bookedUsd } as never);
+        await h.store.session.patch(h.seed.session.id, { spent_usd_micro: bookedUsd } as never);
+        // Today's call, elsewhere, at the day's rate: the service reads its rate from it.
+        h.clock.advance(60_000);
+        await h.store.costLedger.record({
+          human_id: h.seed.ada.id,
+          kind: "api",
+          usd_micro: 10_000,
+          chf_micro: Math.round(10_000 * rate),
+          rate_chf_per_usd: rate,
+          model: "fake-haiku",
+        } as never);
+        const want = { usdMicro: bookedUsd, chfMicro: bookedChf };
+        const tasks = await json<{ tasks: { id: string; spent?: unknown }[] }>(
+          await phone.get(`/projects/${h.seed.project.id}/tasks`),
+        );
+        expect(tasks.tasks.find((t) => t.id === h.seed.task1.id)?.spent).toEqual(want);
+        const one = await json<{ spent?: unknown }>(await phone.get(`/tasks/${h.seed.task1.id}`));
+        expect(one.spent).toEqual(want);
+        const session = await json<{ spent: unknown }>(
+          await phone.get(`/sessions/${h.seed.session.id}`),
+        );
+        expect(session.spent).toEqual(want);
+        // Never the USD at the service's rate (the figure before).
+        expect(bookedChf).not.toBe(Math.round(bookedUsd * rate));
+      } finally {
+        await h.close();
+      }
+    });
+  }
+});
+
+/**
  * sk-carried-nc (W8j-pm5-phoneplan, never cut): the phone's plan card showed a count of tasks and
  * the button, with no task, no figure and no decision, because the service's view of a plan card
  * had empty details and no `planTasks` (the desktop draws the plan from the change card, with the

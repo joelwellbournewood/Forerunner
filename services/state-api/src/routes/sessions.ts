@@ -19,7 +19,14 @@ async function currentTaskOf(ctx: RouteContext, s: SessionRow) {
 }
 
 async function toView(ctx: RouteContext, s: SessionRow, rate: number) {
-  return sessionView(s, await agentName(ctx.store, s.agent_id), rate, await currentTaskOf(ctx, s));
+  return sessionView(
+    s,
+    await agentName(ctx.store, s.agent_id),
+    rate,
+    await currentTaskOf(ctx, s),
+    // A01 (SK-hv-17): its spend as the ledger booked it.
+    await ctx.store.costLedger.sum({ sessionId: s.id }),
+  );
 }
 
 /**

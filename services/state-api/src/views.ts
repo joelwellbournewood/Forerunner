@@ -11,7 +11,12 @@ import type {
 import { chfOf, eventAudience, helperEventLine } from "@forerunner/runtime/daemon/event-lines";
 import { storedPlanTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
 import { resultAfterWait } from "@forerunner/runtime/daemon/run-indicator";
-import { crashContinueOf, requestContexts, requestView } from "@forerunner/runtime/daemon/views";
+import {
+  bookedMoney,
+  crashContinueOf,
+  requestContexts,
+  requestView,
+} from "@forerunner/runtime/daemon/views";
 import { priorityLevel } from "@forerunner/runtime/priority";
 import type {
   CostBucket,
@@ -67,8 +72,21 @@ export async function currentChfRate(
   return fallback ?? 0;
 }
 
-export function taskView(t: TaskRow, rate: number): TaskViewType {
+/** A ledger sum, as `costLedger.sum` and `byTaskOf` give it. */
+export interface BookedSum {
+  usd_micro: number;
+  chf_micro: number;
+  entries: number;
+}
+
+/**
+ * A01 (SK-hv-17): what a task spent, its reviews included, is the CHF the ledger booked for it at
+ * each entry's own rate (`bookedMoney`, as the daemon's task list says it); before, the phone had
+ * no `spent` and read the task's USD at this service's rate.
+ */
+export function taskView(t: TaskRow, rate: number, booked?: BookedSum): TaskViewType {
   return {
+    ...(booked && booked.entries > 0 ? { spent: bookedMoney(booked, rate) } : {}),
     id: t.id,
     projectId: t.project_id,
     milestoneId: t.milestone_id,
@@ -222,6 +240,8 @@ export function sessionView(
   agentName: string,
   rate: number,
   currentTask: { id: string; title: string; specialist: string } | null,
+  /** A01 (SK-hv-17): the session's ledger sum, for its spend as booked. */
+  booked?: BookedSum,
 ): SessionViewType {
   return {
     id: s.id,
@@ -239,7 +259,11 @@ export function sessionView(
       { budget_usd_micro: s.budget_cap_usd_micro, budget_chf_micro: s.budget_cap_chf_micro },
       rate,
     ),
-    spent: money(s.spent_usd_micro, rate),
+    // A01 (SK-hv-17): the CHF the ledger booked for the session at each entry's own rate, as the
+    // desktop says it (`bookedMoney`); its counter at this service's rate only with no entry.
+    // The session page reads its log lines' shares at this spend's rate.
+    spent:
+      booked && booked.entries > 0 ? bookedMoney(booked, rate) : money(s.spent_usd_micro, rate),
     stepCap: s.step_cap,
     steps: s.steps,
     currentTask,

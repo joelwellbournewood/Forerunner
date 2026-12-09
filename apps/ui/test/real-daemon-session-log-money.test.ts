@@ -6,7 +6,12 @@ import { removeHomes, settleSessions } from "../../../packages/runtime/test/help
 import type { DaemonClient, EventView } from "../src/api/client.ts";
 import { readSseStream } from "../src/api/sse.ts";
 import { formatChf } from "../src/lib/money.ts";
-import { shownCost, shownFigures, taskFigures } from "../src/pages/SessionPage.tsx";
+import {
+  sessionTaskWords,
+  shownCost,
+  shownFigures,
+  taskFigures,
+} from "../src/pages/SessionPage.tsx";
 import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
 
 /**
@@ -241,8 +246,9 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
         .filter((e) => figures.has(e.id))
         .map((e) => `${figures.get(e.id)?.words}: ${figures.get(e.id)?.text}`);
       const sum = [...figures.values()].reduce((s, f) => s + centimes(f.words), 0);
-      // The header's figure, as the page rounds it (`formatChf`: half-up on the micro amount).
-      expect(sum, read.join("\n")).toBe(Math.round(spent.chfMicro / 10_000));
+      // The header's figure, as the page says it (`formatChf`: whole centimes toward zero since
+      // A01, ADR 0008; before, half-up on the micro amount).
+      expect(sum, read.join("\n")).toBe(Math.floor(spent.chfMicro / 10_000));
       for (const f of figures.values()) {
         const said = new Set(
           [...f.text.matchAll(/(?:less than )?CHF \d+\.\d\d/g)].map((m) => m[0]),
@@ -267,15 +273,18 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
    * its place, and "Tasks in this session" says the figures of each task's lines (`taskFigures`).
    */
   it("a run paused at its budget after a priced task says the figure beside its line, and 'Tasks in this session' says the same", async () => {
-    // The usages put the guide's spend on a rounding edge (the session's CHF 0.0537 before it,
-    // the guide's CHF 0.0224: its line's part reads CHF 0.03). They are sized for the daemon's
+    // The usages put the guide's spend on a rounding edge (the guide's CHF 0.0224: its line's
+    // part reads CHF 0.03 where its own figure cut alone reads CHF 0.02). A01 (ADR 0008): the
+    // review's usage is 11,000 (was 4,375) so the edge holds once every figure is cut to whole
+    // centimes toward zero (the session's spend before the guide ends past CHF 0.058, where
+    // before CHF 0.0537 rounded half-up made the edge). They are sized for the daemon's
     // default since HL-22, helpers offered: each coder call carries its Helpers section and
     // ask_helper (fixup2 of helpers-visible, item E: before, this case started its daemon with
     // FORERUNNER_HELPERS=0 and no longer ran the journey the person has).
     const world = await composeWithRolePlayer({
       FORERUNNER_BENCH_LONG: "Write the guide",
       FORERUNNER_BENCH_USAGE: "Alpha:11403",
-      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:4375",
+      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:11000",
     });
     rt = world.rt;
     homes.push(dirname(world.rt.dirs.data));
@@ -324,7 +333,8 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     const all = events.map((e) => `${e.type} ${e.cost.chfMicro}: ${e.text}`).join("\n");
     const centimes = (words: string) =>
       /^less than /.test(words) ? 0 : Math.round(Number(words.replace(/^CHF /, "")) * 100);
-    const header = Math.round(spent.chfMicro / 10_000);
+    // The header as the page says it: whole centimes toward zero (A01; before, half-up).
+    const header = Math.floor(spent.chfMicro / 10_000);
     const paused = events.find(
       (e) =>
         e.type === "task.finished" &&
@@ -356,6 +366,12 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       // And the figures beside the lines add up to the session's spend, as before.
       const sum = [...figures.values()].reduce((s, f) => s + centimes(f.words), 0);
       expect(sum, read).toBe(header);
+      // A01 (W8j-lce-sharetasks): "Tasks in this session", as the page builds it for this view,
+      // says the guide's figure as its paused line says it spent, Details on or off (one figure
+      // for one fact). Before, the panel said the Details-off figures while the log under
+      // Details said the line's share of another running total.
+      const panelNow = sessionTaskWords(events, spent, tasks);
+      expect(panelNow.get(guide.id), read).toBe(shown?.words);
     }
 
     // "Tasks in this session" says each task's figure as its lines in the log say it (Details

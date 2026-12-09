@@ -213,6 +213,22 @@ export function taskFigures(
 }
 
 /**
+ * fixup3 live-early (R3): "Tasks in this session" says the figures of each task's lines as the
+ * person reads them (Details off), whichever view the log is in (`taskFigures`). A01
+ * (W8j-lce-sharetasks): the page's one place for it, so a case reads the panel the page shows
+ * beside the paused line's share under Details as well (the shares are cut to whole centimes, as
+ * the header says the spend).
+ */
+export function sessionTaskWords(
+  events: readonly EventView[],
+  spent: MoneyLike | null | undefined,
+  tasks: readonly { id: string; spent: MoneyLike; spentWords: string }[],
+): Map<string, string> {
+  const person = events.filter((e) => e.audience === "person");
+  return taskFigures(person, shownFigures(person, false, spent), tasks);
+}
+
+/**
  * The pull requests the session's tasks went to, from the log (`task.files` carries the PR and
  * its branch, ADR 0106), each once, the last word on a task winning. Before (GitHub walk,
  * 2026-11-02) the session page named neither the PR nor the branch.
@@ -464,12 +480,10 @@ export function SessionPage() {
     () => shownFigures(shown, details, shownSpent),
     [shown, details, shownSpent],
   );
-  // fixup3 live-early (R3): "Tasks in this session" says the figures of each task's lines as the
-  // person reads them (Details off), whichever view the log is in (`taskFigures`).
-  const taskWords = useMemo(() => {
-    const person = events.filter((e) => e.audience === "person");
-    return taskFigures(person, shownFigures(person, false, shownSpent), tasks?.tasks ?? []);
-  }, [events, shownSpent, tasks]);
+  const taskWords = useMemo(
+    () => sessionTaskWords(events, shownSpent, tasks?.tasks ?? []),
+    [events, shownSpent, tasks],
+  );
   const counts = useMemo(() => {
     const c: Record<Level, number> = { info: 0, warning: 0, escalation: 0, error: 0 };
     for (const e of shown) c[e.level] += 1;
