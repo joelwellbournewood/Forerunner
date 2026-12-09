@@ -124,7 +124,9 @@ export function parseChord(text: string): ChordResult {
     if (token === "")
       return fail("empty-token", 'the shortcut has an empty part ("++" or a + at an end)');
     const lower = token.toLowerCase();
-    const modifier = Object.hasOwn(MODIFIER_ALIASES, lower) ? MODIFIER_ALIASES[lower] : undefined;
+    const modifier = Object.keys(MODIFIER_ALIASES).includes(lower)
+      ? MODIFIER_ALIASES[lower]
+      : undefined;
     if (modifier) {
       if (key !== null)
         return fail("key-not-last", `the key must come last; "${token}" follows it`);

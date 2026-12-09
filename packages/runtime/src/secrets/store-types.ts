@@ -33,13 +33,14 @@ export const MAILBOX_PASSWORD_PATTERN = /^[a-z][a-z0-9_]{0,40}_(imap|smtp)_passw
 export function isStorableSecretName(name: unknown): name is StorableSecretName | string {
   return (
     typeof name === "string" &&
-    (Object.hasOwn(STORABLE_SECRETS, name) || MAILBOX_PASSWORD_PATTERN.test(name))
+    (Object.keys(STORABLE_SECRETS).includes(name) || MAILBOX_PASSWORD_PATTERN.test(name))
   );
 }
 
 /** What the person calls it, and whether it is an API key (no spaces) or a password. */
 export function storableSecretInfo(name: string): { label: string; kind: "password" | "api_key" } {
-  if (Object.hasOwn(STORABLE_SECRETS, name)) return STORABLE_SECRETS[name as StorableSecretName];
+  if (Object.keys(STORABLE_SECRETS).includes(name))
+    return STORABLE_SECRETS[name as StorableSecretName];
   const side = MAILBOX_PASSWORD_PATTERN.exec(name)?.[1];
   return {
     label:

@@ -372,7 +372,7 @@ export function stuckLine(titles: readonly string[]): string | null {
       ? named[0]
       : more
         ? `${named.join(", ")}${more}`
-        : `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
+        : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
   return titles.length === 1
     ? `${list} waits on it and will be stuck.`
     : `${titles.length} tasks will be stuck: ${list}.`;

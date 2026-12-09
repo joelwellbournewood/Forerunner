@@ -1228,6 +1228,15 @@ l4-cred-screens, run L4 ([ADR 0120](../decisions/0120-which-claude-does-the-work
 
 ## How to change it
 
+- **Code the phone runs**: the phone app runs this bundle in Android's WebView, and the oldest
+  one it meets (the emulator image of `android.yml`, Android 11) is Chrome 83. Vite's build target
+  rewrites syntax, never library methods, so a call to `replaceAll`, `.at(`, `Object.hasOwn`,
+  `structuredClone` or another built-in newer than Chrome 83 in a module the phone reaches throws
+  on such a phone (A01 merge, Android run 48430368735: the Remote screen showed "replaceAll is
+  not a function" and drew no change card). `test/phone-webview-methods.test.ts` walks every
+  module reachable from `src/mobile/MobileApp.tsx` and fails on such a call, naming the file and
+  line; use the older form (`replace` with a global pattern, `[a.length - 1]`,
+  `Object.keys(o).includes(k)`).
 - **Add a page**: create `src/pages/XPage.tsx`, add a `<Route>` in `src/routes.tsx`, a nav entry
   in `shell/Shell.tsx` (`NAV`) if it belongs in the header, a palette command in
   `shell/commands.ts` and, if it gets a shortcut, an entry in `shell/shortcuts.ts` (`SHORTCUTS`)

@@ -178,6 +178,8 @@ const GUARD_RE = /\uE000(\d+)\uE001/g;
 /** A decimal comma between digits ("1,50", "1,005"): an amount, never a clause separator. */
 const DECIMAL_COMMA = "\uE002";
 const DECIMAL_COMMA_RE = /(?<=\d),(?=\d)/g;
+/** The decimal comma's stand-in, put back (a global pattern: the phone's WebView may predate replaceAll). */
+const DECIMAL_COMMA_BACK_RE = /\uE002/g;
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -206,7 +208,7 @@ function splitClauses(text: string, projects: IntentProject[]): string[] {
       clean(
         clause
           .replace(GUARD_RE, (_m, i: string) => guarded[Number(i)] ?? "")
-          .replaceAll(DECIMAL_COMMA, ","),
+          .replace(DECIMAL_COMMA_BACK_RE, ","),
       ),
     )
     .filter(Boolean);
