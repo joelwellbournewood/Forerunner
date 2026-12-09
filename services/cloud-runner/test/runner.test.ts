@@ -3,6 +3,7 @@ import { MemoryGitHost } from "@forerunner/capabilities";
 import {
   EmailSettingsStore,
   formatChfMicro,
+  type StartCloudSessionPort,
   TestMailbox,
 } from "@forerunner/capabilities/email/index";
 import { join, SimulatedClock } from "@forerunner/platform";
@@ -11,7 +12,7 @@ import { HELPERS_OFF_LINE, withHelpersSection } from "@forerunner/runtime/helper
 import { openStore, type StateStore } from "@forerunner/state";
 import { FakeProvider, generateDkimKeyPair, LocalMailServer, textReply } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLOUD_HELPERS_OFF_LINE, type CloudRunner, startCloudRunner } from "../src/runner.ts";
 import {
   addReadyTask,
@@ -559,6 +560,48 @@ ${HELPERS_OFF_LINE}
       expect(completion.parsed.text).toContain(`Cost: ${formatChfMicro(booked.chf_micro)}`);
     },
   );
+
+  // A01 fixup1 (SK-hv-17, never cut: money; ADR 0008): the runner's email port is the seam the
+  // two figures cross. A request whose USD was built at another rate (CHF 5.00 at 0.70 is USD
+  // 7.142857; the port's contract: a start queued across a rate change) runs on the CHF 5.00 the
+  // person set, its USD at the runner's 1.25; and the completion is handed the CHF the ledger
+  // booked, to the micro. Before, the port passed the USD alone (the session ran on CHF 8.92) and
+  // the completion the USD alone (the mail converted it again at the day's rate).
+  it("the email port runs a start built at 0.70 on its CHF 5.00 at 1.25 and hands the completion the CHF booked", async () => {
+    w = await world({ env: { FORERUNNER_CHF_PER_USD: "1.25" } });
+    const email = w.runner.email;
+    if (!email) throw new Error("the runner has no email watch");
+    const completed = vi.spyOn(email, "completed").mockResolvedValue(undefined as never);
+    const task = await addReadyTask(w.store, w.seed.project.id, "Fix CI");
+    const port = (email as unknown as { deps: { cloud: StartCloudSessionPort } }).deps.cloud;
+    await port.start({
+      agentId: w.seed.agent.id,
+      humanId: w.seed.human.id,
+      projectId: w.seed.project.id,
+      taskId: task.id,
+      capUsdMicro: Math.round(5_000_000 / 0.7),
+      capChfMicro: 5_000_000,
+      autonomyLevel: 2,
+      trigger: "email",
+      source: { messageId: null, subject: "Fix CI", from: OWNER_EMAIL },
+    });
+    const session = await waitFor(async () => {
+      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id, trigger: "email" });
+      return rows?.find((s) => s.status === "completed");
+    });
+    expect(session).toMatchObject({
+      budget_cap_chf_micro: 5_000_000,
+      budget_cap_usd_micro: 4_000_000,
+    });
+    await waitFor(() => (completed.mock.calls.length > 0 ? true : undefined));
+    const booked = await w.store.costLedger.sum({ sessionId: session.id });
+    expect(booked.entries).toBeGreaterThan(0);
+    expect(completed.mock.calls[0]?.[0]).toMatchObject({
+      sessionId: session.id,
+      costUsdMicro: booked.usd_micro,
+      costChfMicro: booked.chf_micro,
+    });
+  });
 });
 
 /**

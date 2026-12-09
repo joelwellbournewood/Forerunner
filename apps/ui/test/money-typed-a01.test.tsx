@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { ChangeCard } from "../src/components/ChangeCardDialog.tsx";
 import { CHF_TWO_DECIMALS } from "../src/lib/money.ts";
 import { CHF_REFUSALS_EXPECTED, probeChfRefusals } from "./chf-refusals.ts";
 import { TASKS } from "./fixtures.ts";
@@ -185,5 +186,68 @@ describe("A01 fixup1: the fake daemon refuses a CHF with more than two decimals 
         agentId: "agent_alice",
       }),
     ).toEqual(CHF_REFUSALS_EXPECTED);
+  });
+});
+
+/**
+ * A01 fixup1 (W8j-lce-leftcent, never cut: money; ADR 0008 amendment of 2026-12-09, point 1): a
+ * stored amount that is not a whole centime (written before the two-decimal refusal, or a USD
+ * figure read at the day's rate: USD 6.25 at 0.70 is CHF 4.375) is said in the whole centimes it
+ * holds, toward zero, on the Settings row, in the field the Change dialog opens with, and on a
+ * change card. Before, each read half-up: CHF 4.375 read CHF 4.38, more than the cap holds.
+ */
+describe("A01 fixup1: a stored half-centime is said in the whole centimes it holds on Settings and the change card", () => {
+  it("the critic calibration's stored CHF 4.375 reads CHF 4.37 on its row and in the dialog's run budget", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.settingValues.calibration = {
+      enabled: true,
+      day: 1,
+      time: "06:00",
+      tier: 1,
+      budget_chf: 4.375,
+    };
+    renderApp("/settings", harness);
+    const row = await settingRow("human.calibration");
+    await waitFor(() => expect(row.textContent).toContain("up to CHF 4.37,"));
+    expect(row.textContent).not.toContain("4.38");
+    await user.click(within(row).getByTestId("setting-change"));
+    const dialog = await screen.findByTestId("setting-dialog");
+    expect(within(dialog).getByTestId("setting-field-budget_chf")).toHaveValue("4.37");
+  });
+
+  it("chat's ask-first amount stored at CHF 0.125 reads CHF 0.12 on its row and in the dialog", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.settingValues.chat_ask_above = 0.125;
+    renderApp("/settings", harness);
+    const row = await settingRow("human.chat_ask_above");
+    await waitFor(() => expect(row.textContent).toContain("an answer over CHF 0.12"));
+    await user.click(within(row).getByTestId("setting-change"));
+    const dialog = await screen.findByTestId("setting-dialog");
+    expect(within(dialog).getByTestId("setting-value")).toHaveValue("0.12");
+  });
+
+  it("a change card's cost impact of CHF 4.986712 reads CHF 4.98", () => {
+    render(
+      <ChangeCard
+        card={
+          {
+            command: "budget.set",
+            what: "the monthly cap",
+            oldValue: "CHF 100.00",
+            newValue: "CHF 104.98",
+            scope: "global",
+            scopeLabel: "All projects",
+            duration: "permanent",
+            impact: { risk: "high", costChfMicro: 4_986_712 },
+            undoHint: "Undo",
+            sentence: "Raised the monthly cap from CHF 100.00 to CHF 104.98.",
+            reversible: true,
+          } as never
+        }
+      />,
+    );
+    expect(screen.getByText(/^Cost impact:/).textContent).toBe("Cost impact: CHF 4.98");
   });
 });

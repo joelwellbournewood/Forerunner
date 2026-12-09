@@ -136,3 +136,57 @@ describe("A01: a promise's figure is its tasks' figures as each reads, added up 
     ).toBeUndefined();
   });
 });
+
+/**
+ * A01 fixup1 (W8j-lce-reviewround, never cut: money; ADR 0008 amendment of 2026-12-09): the
+ * review's measured line says the parts of what the session spent as shares of one total, cut to
+ * whole centimes as the log's shares are, so they add up to the session's cost (CHF 0.18 here:
+ * the work USD 0.19375 is CHF 0.155 at 0.80, the reviews USD 0.03125 CHF 0.025). Before, each was
+ * cut on its own and the two read CHF 0.15 and CHF 0.02, a centime short of the CHF 0.18 spent.
+ */
+describe("A01 fixup1: the measured line's parts add up to what the session spent", () => {
+  const spentCentimes = Math.floor(usdToChfMicro(225_000, 0.8) / 10_000);
+
+  it("work and reviews: CHF 0.15 and CHF 0.03 of CHF 0.18", () => {
+    const line = describeEvent(
+      "critic.session_review_metrics",
+      {
+        metrics: {
+          plannedTasks: 2,
+          plannedDoneTasks: 2,
+          estimateUsdMicro: 243_750,
+          actualUsdMicro: 225_000,
+          workUsdMicro: 193_750,
+          reviewsUsdMicro: 31_250,
+        },
+      },
+      0.8,
+    );
+    expect(line).toBe(
+      "Session review measured: 2 of 2 planned tasks done; the work cost CHF 0.15 against an estimate of CHF 0.19, and the reviews CHF 0.03.",
+    );
+    expect(15 + 3).toBe(spentCentimes);
+  });
+
+  it("the planned tasks and the session's own checks: CHF 0.15 and CHF 0.03 of CHF 0.18", () => {
+    const line = describeEvent(
+      "critic.session_review_metrics",
+      {
+        metrics: {
+          plannedTasks: 2,
+          plannedDoneTasks: 2,
+          counts: "all",
+          estimateUsdMicro: 243_750,
+          estimateRowsUsdMicro: [109_375, 134_375],
+          actualUsdMicro: 225_000,
+          tasksUsdMicro: 193_750,
+          otherUsdMicro: 31_250,
+        },
+      },
+      0.8,
+    );
+    expect(line).toBe(
+      "Session review measured: 2 of 2 planned tasks done; the planned tasks cost CHF 0.15 against an estimate of CHF 0.18, and the session's own checks CHF 0.03.",
+    );
+  });
+});

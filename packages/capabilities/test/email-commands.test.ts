@@ -1231,3 +1231,68 @@ describe("A01: an email command's cap and cost are the CHF set and the CHF booke
     },
   );
 });
+
+/**
+ * A01 fixup1 (W8j-lce-leftcent, never cut: money; ADR 0008 amendment of 2026-12-09, point 1): an
+ * email's CHF is said in the whole centimes it holds, toward zero, as every screen says it. A long
+ * session booked at 0.80 comes to CHF 3.717677: its completion's Cost reads CHF 3.71. Before,
+ * `formatChfMicro` rounded half-up and the mail said CHF 3.72, a centime more than was booked.
+ */
+describe("A01 fixup1: an email's Cost reads the CHF booked in whole centimes toward zero", () => {
+  // claude-sonnet-5-5 at its list price (USD 2 in, USD 10 out per million tokens), 43 calls.
+  const history = Array.from({ length: 43 }, (_, i) => ({
+    tokensIn: 18_000 + i * 731,
+    tokensOut: 2_100 + i * 97,
+  }));
+
+  it("a long session booked at 0.80 and mailed at 1.25 says Cost: CHF 3.71", async () => {
+    world = await emailWorld({ rate: 1.25 });
+    world.provider.pushReplies(
+      interpretation(
+        { kind: "task", project: "Sample", summary: "Fix the login bug" },
+        "login bug",
+      ),
+    );
+    const stored = await ownerSends(world, { subject: "Login", text: "Fix the login bug." });
+    const outcome = await world.handler.handle(world.agentId, await inboundOf(stored));
+    if (outcome.kind !== "task") throw new Error(`unexpected ${outcome.kind}`);
+    for (const [i, call] of history.entries()) {
+      const usdMicro = call.tokensIn * 2 + call.tokensOut * 10;
+      await world.store.costLedger.record({
+        human_id: world.human.id,
+        agent_id: world.agentId,
+        project_id: world.projects[0]?.id ?? null,
+        session_id: world.sessionId,
+        task_id: outcome.taskId,
+        run_id: `run-${i}`,
+        billing_source_id: null,
+        kind: "api",
+        usd_micro: usdMicro,
+        chf_micro: Math.round(usdMicro * 0.8),
+        rate_chf_per_usd: 0.8,
+        plan_usage_share: null,
+        model: "claude-sonnet-5-5",
+        tokens_in: call.tokensIn,
+        tokens_out: call.tokensOut,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        occurred_at: world.clock.nowIso(),
+      });
+    }
+    const booked = await world.store.costLedger.sum({ sessionId: world.sessionId });
+    expect(booked.chf_micro).toBe(3_717_677);
+    await world.handler.onSessionCompleted({
+      agentId: world.agentId,
+      sessionId: outcome.sessionId,
+      summary: "Login bug fixed.",
+      costUsdMicro: booked.usd_micro,
+      costChfMicro: booked.chf_micro,
+    });
+    const text = lastOwnerMail(world)?.parsed.text ?? "";
+    expect(text).toContain("Cost: CHF 3.71");
+    expect(text).not.toContain("CHF 3.72");
+    expect(formatChfMicro(4_986_712)).toBe("CHF 4.98");
+    expect(formatChfMicro(-4_986_712)).toBe("-CHF 4.98");
+    expect(formatChfMicro(4_990_000)).toBe("CHF 4.99");
+  });
+});
