@@ -139,7 +139,7 @@ import {
   joinedIntoSentence,
   spentBeforeJoinSentence,
 } from "./join-words.ts";
-import { leftMoney } from "./left-money.ts";
+import { sessionLeftOf } from "./left-money.ts";
 import { projectHealth } from "./project-health.ts";
 import {
   blockedTaskIds,
@@ -259,27 +259,6 @@ export function sessionCapMoney(
   return chf > 0
     ? { usdMicro: s.budget_cap_usd_micro, chfMicro: chf }
     : money(s.budget_cap_usd_micro, chfPerUsd);
-}
-
-/**
- * What is left of a session's budget: the CHF set less the CHF booked (`spentChfMicro`; else the
- * spend at the day's rate), never below zero, and its USD at the day's rate. w8j-start-truth: a
- * session that spent nothing has exactly the CHF the person set left. A01 (W8j-mgsk-leftcent):
- * cut to whole centimes toward zero (`leftMoney`), the figure its Continue starts with; before,
- * the USD left was the cap's USD less the USD spent, another figure once the rate moved.
- */
-export function sessionLeftMoney(
-  s: Pick<SessionRow, "budget_cap_usd_micro" | "budget_cap_chf_micro" | "spent_usd_micro">,
-  chfPerUsd: number,
-  /** sk-carried-nc (W8j-mg4-loglines): the CHF the session's ledger booked, when read. */
-  spentChfMicro?: number,
-): Money {
-  const cap = sessionCapMoney(s, chfPerUsd);
-  return leftMoney(
-    cap.chfMicro,
-    spentChfMicro ?? Math.round(s.spent_usd_micro * chfPerUsd),
-    chfPerUsd,
-  );
 }
 
 /**
@@ -1395,11 +1374,12 @@ export async function crashContinueOf(
   if (sessions.some((s) => s.id !== ended.id && s.created_at > endedAt && !isIntakeSession(s)))
     return undefined;
   // A01 (W8j-mgsk-leftcent): what is left is the CHF set less the CHF booked, cut to whole
-  // centimes; nothing to continue with under a centime.
-  const budgetLeft = sessionLeftMoney(
+  // centimes; nothing to continue with under a centime. SK-hv-2: the one figure of the session's
+  // wait block and of its continuation (`sessionLeftOf`).
+  const budgetLeft = sessionLeftOf(
     ended,
+    await store.costLedger.sum({ sessionId: ended.id }).catch(() => null),
     opts.chfPerUsd,
-    bookedMoney(await store.costLedger.sum({ sessionId: ended.id }), opts.chfPerUsd).chfMicro,
   );
   if (budgetLeft.chfMicro <= 0) return undefined;
   const released = ((ended.handoff ?? {}) as { released?: unknown }).released;

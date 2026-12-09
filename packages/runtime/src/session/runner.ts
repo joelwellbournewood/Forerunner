@@ -1,4 +1,4 @@
-import { DEFAULT_CHF_PER_USD, floorToCents, formatChf, usdToChfMicro } from "@forerunner/billing";
+import { DEFAULT_CHF_PER_USD, formatChf, usdToChfMicro } from "@forerunner/billing";
 import { reviseCause } from "@forerunner/critic";
 import {
   type Clock,
@@ -22,7 +22,6 @@ import {
   type TaskStatus,
   type WaitingTask,
 } from "@forerunner/state";
-import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import type { ContextManager, ContextSessionEnd } from "../context/manager.ts";
 import {
   LATE_COST_EVENT,
@@ -36,6 +35,7 @@ import {
   TOOK_LARGER_EVENT,
 } from "../daemon/event-audience.ts";
 import { couldNotWords } from "../daemon/event-lines.ts";
+import { sessionLeftOf } from "../daemon/left-money.ts";
 import {
   cardKindOf,
   holdsTask,
@@ -5220,22 +5220,26 @@ export class SessionRunner {
         !handover && (who === "person" || who === "continuation" || opts.personSchedule === true);
       const row = await store.session.get(session.id).catch(() => undefined);
       const stopping = row?.status === "paused" || personStop !== null || budget.noNewWork;
-      const left =
-        opts.budgetCapUsdMicro - (row?.spent_usd_micro ?? budget.snapshot().sessionSpentUsdMicro);
       // w8j-start-truth (W8j-chf-queuedstart): kept as the CHF left, so it goes on with that CHF
       // whatever the rate at the reset (before: the USD left, which read another CHF figure after
-      // a restart at another rate). The CHF set less the spend at the rate of now; a row without
-      // a CHF figure: the USD left at that rate.
+      // a restart at another rate). A01 (SK-hv-2, ADR 0008's amendment of 2026-12-09): the figure
+      // its page's wait block names (`sessionLeftOf`): the CHF set less the CHF its ledger booked,
+      // cut to whole centimes. Before, the CHF set less the row's live USD counter at the rate of
+      // now, and that counter misses the critic's review the ledger booked: at 1.25 it went on
+      // with CHF 7.98 of a CHF 8.00 budget that had CHF 0.16 booked, under a page saying CHF 7.83.
+      // None with nothing of its budget left: a continuation kept with CHF 0 would go on with
+      // the project's default budget, as a start without a budget does.
       const rateNow = this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
-      const capChf = row?.budget_cap_chf_micro ?? 0;
-      const spentUsd = row?.spent_usd_micro ?? budget.snapshot().sessionSpentUsdMicro;
-      // A01 (W8j-mgsk-leftcent): cut to whole centimes, as the wait block names it.
-      const leftChf = floorToCents(
-        capChf > 0
-          ? Math.max(0, capChf - budgetChfOfUsd(spentUsd, rateNow))
-          : Math.max(0, budgetChfOfUsd(left, rateNow)),
-      );
-      if (persons && !stopping && left > 0)
+      const booked = await store.costLedger.sum({ sessionId: session.id }).catch(() => null);
+      const leftChf = sessionLeftOf(
+        row ?? {
+          budget_cap_usd_micro: opts.budgetCapUsdMicro,
+          spent_usd_micro: budget.snapshot().sessionSpentUsdMicro,
+        },
+        booked,
+        rateNow,
+      ).chfMicro;
+      if (persons && !stopping && leftChf > 0)
         goesOn = await this.deps.continuation
           .keep(project.id, { continues: session.id, budgetChfMicro: leftChf, at: clock.nowIso() })
           .catch((e: unknown) => {

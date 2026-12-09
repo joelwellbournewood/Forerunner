@@ -22,6 +22,7 @@ import {
 import { CONTINUES_EVENT } from "../src/session/runner.ts";
 import { sessionStatusText } from "../src/session/stop-words.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
+import { keptContinuationOf } from "../src/wiring/billing-pick.ts";
 import {
   AcceptingCriticProvider,
   removeHomes,
@@ -50,14 +51,19 @@ const START = "2026-10-31T09:00:00Z";
 const RESET = "2026-10-31T14:00:00.000Z";
 const BUDGET = 5_000_000;
 
-/** The stand-in Claude Code: the first `limited` calls meet the plan's usage limit. */
+/**
+ * The stand-in Claude Code: the first `limited` calls meet the plan's usage limit (`limitedAt`:
+ * the calls that do, by their number from 1, instead).
+ */
 function claudeCode(
   calls: string[],
-  opts: { limited?: number; onCall?: () => Promise<void> } = {},
+  opts: { limited?: number; limitedAt?: number[]; onCall?: () => Promise<void> } = {},
 ) {
   const query: QueryLike = ({ prompt }) => {
     calls.push(prompt);
-    const limited = calls.length <= (opts.limited ?? 1);
+    const limited = opts.limitedAt
+      ? opts.limitedAt.includes(calls.length)
+      : calls.length <= (opts.limited ?? 1);
     return (async function* () {
       yield { type: "system", subtype: "init", session_id: "sdk-continues" };
       await opts.onCall?.();
@@ -116,7 +122,12 @@ async function compose(
     clock?: SimulatedClock;
     calls?: string[];
     limited?: number;
+    limitedAt?: number[];
     onCall?: (w: World) => Promise<void>;
+    /** The day's CHF per USD (default: the configured 0.80). */
+    chfPerUsd?: number;
+    /** The input tokens each critic review call reports (default 100). */
+    reviewTokensIn?: number;
   } = {},
 ): Promise<World> {
   const home = opts.home ?? mkdtempSync(join(tmpdir(), "fr-continues-"));
@@ -135,9 +146,11 @@ async function compose(
       [SECRET_NAMES.anthropicOauth]: OAUTH,
       [SECRET_NAMES.anthropic]: API_KEY,
     }),
-    provider: new AcceptingCriticProvider(provider),
+    ...(opts.chfPerUsd !== undefined ? { chfPerUsd: opts.chfPerUsd } : {}),
+    provider: new AcceptingCriticProvider(provider, 0, opts.reviewTokensIn ?? 100),
     sdkQuery: claudeCode(calls, {
       ...(opts.limited !== undefined ? { limited: opts.limited } : {}),
+      ...(opts.limitedAt !== undefined ? { limitedAt: opts.limitedAt } : {}),
       ...(opts.onCall
         ? {
             onCall: () => (world ? (opts.onCall?.(world) ?? Promise.resolve()) : Promise.resolve()),
@@ -707,6 +720,90 @@ describe("w8g-start-money, wave 8: a running continuation's Sessions row while i
       "goes on with your session of 10:00",
     );
   }, 90_000);
+});
+
+/**
+ * A01 (SK-hv-2, rule continue-budget-chf-roundtrip, never cut: money; ADR 0008's amendment of
+ * 2026-12-09). The continuation a credential wait keeps goes on with the figure its session's
+ * page names: the CHF set less the CHF its ledger booked, cut to whole centimes, whatever the rate
+ * at the reset. A first task done and reviewed (the critic reads at length), the second meeting
+ * the subscription's limit; the session booked at one rate and goes on after a restart at
+ * another. Before, the runner kept the CHF set less the session row's live USD counter at the
+ * rate of the moment, a counter that misses the critic's review.
+ */
+describe("A01: the continuation a credential wait keeps has the CHF its page names (SK-hv-2)", () => {
+  const CHF_8 = 8_000_000;
+  it.each([
+    [0.7, 1.25],
+    [1.25, 0.7],
+  ])(
+    "booked at %s, gone on after a restart at %s: kept, shown and started with CHF 8.00 less the CHF booked, never more",
+    async (rate, laterRate) => {
+      const clock = new SimulatedClock(START);
+      const calls: string[] = [];
+      const w1 = await compose({
+        clock,
+        calls,
+        limitedAt: [2],
+        chfPerUsd: rate,
+        reviewTokensIn: 60_000,
+      });
+      const { project, task } = await changelog(w1.rt);
+      const second = await w1.rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the release note",
+        outcome: "the release note is written",
+        acceptance_criteria: ["it is written"],
+        risk_tier: 0,
+        status: "ready",
+        priority: 4,
+        est_cost_usd_micro: 100_000,
+        reason: "seed",
+      });
+      const started = await w1.post<{ result: string; session: { id: string } | null }>(
+        "/sessions",
+        { agentId: w1.rt.agent.id, projectId: project.id, budgetChfMicro: CHF_8 },
+      );
+      expect(started.json.result).toBe("started");
+      const id = started.json.session?.id ?? "";
+      await until("the session to end", async () => {
+        const row = await w1.rt.store.session.mustGet(id);
+        return !["running", "planned", "paused"].includes(row.status);
+      });
+      await settleSessions(w1.rt);
+      expect((await w1.rt.store.task.mustGet(task.id)).status).toBe("done");
+      expect((await w1.rt.store.task.mustGet(second.id)).status).toBe("ready");
+      const booked = await w1.rt.store.costLedger.sum({ sessionId: id });
+      // More than a centime booked (the work and its review), so CHF 7.99 is not what is left.
+      expect(booked.chf_micro).toBeGreaterThan(10_000);
+      const left = Math.floor((CHF_8 - booked.chf_micro) / 10_000) * 10_000;
+      const kept = await keptContinuationOf(w1.rt.store, project.id);
+      expect(kept?.kept.continues).toBe(id);
+      expect(kept?.kept.budgetChfMicro).toBe(left);
+      expect((kept?.kept.budgetChfMicro ?? 0) + booked.chf_micro).toBeLessThanOrEqual(CHF_8);
+      const page = await w1.get<{ waitBlock: { budgetLeft: { chfMicro: number } } | null }>(
+        `/sessions/${id}`,
+      );
+      expect(page.json.waitBlock?.budgetLeft.chfMicro).toBe(left);
+      await w1.close();
+
+      const w2 = await compose({ home: w1.home, clock, calls, chfPerUsd: laterRate });
+      await atTheReset(w2);
+      await until("the continuation to end", async () =>
+        (await sessionsOf(w2.rt, project.id)).some((s) => s.id !== id && s.ended_at !== null),
+      );
+      await nothingMore(w2.rt);
+      const goesOn = (await sessionsOf(w2.rt, project.id)).find((s) => s.id !== id);
+      expect((goesOn?.plan as { startedBy?: unknown } | null)?.startedBy).toMatchObject({
+        by: "continuation",
+        continues: id,
+      });
+      expect(goesOn?.budget_cap_chf_micro).toBe(left);
+      expect(goesOn?.budget_cap_usd_micro).toBe(Math.round(left / laterRate));
+      await w2.close();
+    },
+    90_000,
+  );
 });
 
 /**

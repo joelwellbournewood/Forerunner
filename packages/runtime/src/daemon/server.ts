@@ -227,6 +227,7 @@ import { heldDisplay } from "./held-display.ts";
 import { heldDependency } from "./held-words.ts";
 import { joinPreview, sharesRepositoryWith, togetherPreview } from "./join-preview.ts";
 import { joinedIntoOf } from "./join-words.ts";
+import { sessionLeftOf } from "./left-money.ts";
 import { buildModelSettingsView } from "./model-settings-view.ts";
 import { overBudgetView, oversizedView } from "./oversize-view.ts";
 import { reviewMayWaitLine } from "./oversize-words.ts";
@@ -293,7 +294,6 @@ import {
   reviewCostsOf,
   reviewsView,
   runView,
-  sessionLeftMoney,
   sessionView,
   stillBlocked,
   taskView,
@@ -2759,10 +2759,11 @@ export function createDaemonApp(
     const names = left.length
       ? `"${shortTitle(left[0]?.title ?? "", 40)}"${left.length > 1 ? ` and ${left.length - 1} more` : ""}`
       : null;
-    const budgetLeft = sessionLeftMoney(
+    // A01 (SK-hv-2): the figure the session's continuation was kept with (`sessionLeftOf`).
+    const budgetLeft = sessionLeftOf(
       s,
+      await rt.store.costLedger.sum({ sessionId: s.id }).catch(() => null),
       chf(),
-      bookedMoney(await rt.store.costLedger.sum({ sessionId: s.id }), chf()).chfMicro,
     );
     const wait = await rt.billing.waits.now(projectId).catch(() => null);
     // l4-cred-screens (L4-creds-18, C6L-5): the share's wait offers Change the allowance beside

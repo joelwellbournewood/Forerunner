@@ -2347,7 +2347,9 @@ Every amount of money the app shows is cut to whole centimes, never rounded up: 
 left reads CHF 4.98, so a figure of what is left or of a limit is never more than there is, and an
 amount above zero under a centime reads "less than CHF 0.01". Continue after Forerunner closed,
 or after a wait for Claude, starts with exactly the amount its line names, on your computer and
-on your phone. An amount you type in CHF has at most two decimals; with more (0.015), the field,
+on your phone. A session that goes on by itself after a wait for Claude goes on with the amount
+its page names: its budget less everything it spent, the critic's reviews included, whatever the
+exchange rate on the day it goes on; with less than a centime left it does not go on. An amount you type in CHF has at most two decimals; with more (0.015), the field,
 chat and the app say "A CHF amount has at most two decimals, like 0.01 or 0.02." and keep nothing.
 What a session or a task spent reads the same on your phone as on your computer, in the francs
 it cost on the day it ran, whatever the day's exchange rate is now. On a session's page, each

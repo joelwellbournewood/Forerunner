@@ -7904,12 +7904,24 @@ spent CHF 0.09" beside the session line's CHF 0.09, before CHF 0.10), a monthly 
 the commands' CHF numbers (`commands/settings.ts` `chatAskAboveWords`, `runCapWords`). What is
 left of a limit is one helper, `daemon/left-money.ts` `leftMoney(capChf, spentChf, rate)`: the
 CHF set less the CHF booked, cut to whole centimes, its USD that CHF at the day's rate (0 when
-nothing is left); `sessionLeftMoney` (the interrupted session's Update, `crashContinueOf`, and
-the wait block, `waitBlockOf`), `StartGate.monthLeftMoney` ("Left this month") and the start a
-Continue sends (`prelude`: the earlier session's cap CHF less its booked CHF and what the
-sessions that went on with it took, booked or else their cap) all use it, so a Continue starts
-with exactly the CHF it names; `bookedChfOf` and `sessionCapChf` are its readers. A kept
-continuation after a credential wait keeps the cut CHF (`session/runner.ts`). A helper's cap
+nothing is left); `sessionLeftOf(row, ledgerSum, rate)` (the interrupted session's Update,
+`crashContinueOf`, the wait block, `waitBlockOf`, and the continuation a credential wait keeps in
+`session/runner.ts`), `StartGate.monthLeftMoney` ("Left this month") and the start a Continue
+sends (`prelude`: the earlier session's cap CHF less its booked CHF and what the sessions that
+went on with it took, booked or else their cap) all use it, so a Continue starts with exactly
+the CHF it names; `bookedChfOf` and `sessionCapChf` are its readers. A01's SK-hv-2 (rule
+continue-budget-chf-roundtrip): the runner keeps a credential wait's continuation with
+`sessionLeftOf` of the session's row and its ledger's sum, the one figure the wait block names,
+and keeps none when that is under a centime (a continuation kept with CHF 0 would start with the
+project's default budget, as a start without a budget does). Before, it kept the CHF set less the
+row's live USD counter at the rate of the moment; that counter misses what only the ledger books
+(the critic's review of a finished task), so at 1.25 a CHF 8.00 session with CHF 0.16 booked went
+on with CHF 7.98 under a page saying CHF 7.83. The continuation carries the CHF alone; at the
+reset its session runs on the USD that CHF allows at that day's rate (`startBudgetAt`), which,
+booked at that rate, never comes to more CHF than was kept (start-gate.test.ts checks every whole
+centime up to CHF 100.00 at 0.70, 0.80 and 1.25). Tests: real-daemon-continuation-money.test.ts
+(booked at 0.70, 0.80 and 1.25, gone on after a restart at another rate), continuation.test.ts
+and left-money.test.ts. A helper's cap
 (`helpers/event-line.ts` `capWords`) is cut too and says "less than CHF 0.01" without "up to"
 (`helpers/lines.ts`). The session review's log line splits its parts as shares of one total
 (`centShares`), so they add up to the header. A promise says its tasks' figures as the plan
@@ -13507,14 +13519,15 @@ restart at 1.25 ran on USD 10.00 (CHF 12.50) and every screen said CHF 12.50.
 - `KeptStart.budgetChfMicro` (wiring/billing-pick.ts) is what a kept start stores; `keptOf` reads
   one an earlier version stored with `budgetUsdMicro` only at `BUDGET_FILL_CHF_PER_USD` (0.80).
   The start gate's `prelude` keeps a continuation's left as CHF (`budgetChfOfUsd` of the USD left),
-  and the runner keeps a credential wait's continuation as the CHF set less the spend
-  (`budget_cap_chf_micro`).
+  and the runner keeps a credential wait's continuation as the CHF set less the CHF its ledger
+  booked, cut to whole centimes (`sessionLeftOf`, A01's SK-hv-2).
 - The runner writes `session.budget_cap_chf_micro` (migration 0013, runner option
   `budgetCapChfMicro`) and puts `budgetCapChfMicro` on the `session.started` payload;
   `startedCapChf` (daemon/event-lines.ts) says that CHF in the started line, else the USD at the
-  day's rate for an event an earlier version wrote. `sessionCapMoney` and `sessionLeftMoney`
-  (daemon/views.ts) give the session view's `budgetCap`, the run bar's `waitBlock.budgetLeft` and
-  Continue's `budgetLeft` from the CHF column (the CHF set less the spend at the day's rate).
+  day's rate for an event an earlier version wrote. `sessionCapMoney` (daemon/views.ts) and
+  `sessionLeftOf` (daemon/left-money.ts) give the session view's `budgetCap`, the run bar's
+  `waitBlock.budgetLeft` and Continue's `budgetLeft` from the CHF column (the CHF set less the CHF
+  booked, cut to whole centimes).
 - GET /projects/:id/start-check takes `budgetChfMicro` beside `budgetUsdMicro` and builds the USD
   the same way (`budgetChfMicro` wins when both come). `StartSessionBody.budgetChfMicro`
   (daemon/api-types.ts) is the new field. Its real-daemon case (fixup-w8j-start-truth, validation
@@ -14736,8 +14749,8 @@ the USD at `rate` without any), `bookedRate(sum, rate)` (the sum's CHF over its 
 CHF in `projectTaskViews`), `costView` (totals, buckets, by task and by credential at
 `bookedMoney`, by specialist at the window's `bookedRate`), the task drawer's runs
 (`task-display.ts` `sessionRatesOf`, a copy because task-display may not import views) and
-`GET /projects/:id/runs` (`bookedRates`), `sessionLeftMoney(s, rate, spentChfMicro)` (the
-Continue sentence and the credential wait), `PlanUsage.monthChfMicro` (billing-pick
+`GET /projects/:id/runs` (`bookedRates`), `sessionLeftOf(s, ledgerSum, rate)` (the Continue
+sentence, the credential wait and its kept continuation), `PlanUsage.monthChfMicro` (billing-pick
 `planUsageOf`) for Settings' `monthSpent`, `StartGate.monthLeftMoney` for the start check's
 `monthLeft` and the month sentences (`leftWords` in `start-gate.ts`; `startMissedNow` takes
 `leftChfMicro`). The session page's lines (`GET /sessions/:id/events` and its SSE frames) read at

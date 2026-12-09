@@ -392,7 +392,8 @@ and the session review's parts were each rounded on their own beside the total
    a Continue sends (`prelude`: the earlier session's cap less its booked CHF and what a session
    that went on with it took). Its USD is that CHF at the day's rate. Before, the Continue started
    with the USD left turned back into CHF at the day's rate, another figure once the rate moved.
-   A kept continuation of a session that waited for a credential keeps the same cut CHF.
+   A kept continuation of a session that waited for a credential keeps the same cut CHF (the
+   amendment below on the continuation says how it reads the CHF booked).
 3. **A CHF amount a person types has at most two decimals.** The fields (Start, the task drawer,
    New task, Settings' money fields and the monthly jobs' caps), the daemon's bodies
    (`BudgetChfMicro`: task, project and start bodies) and the commands (`budget.set`
@@ -463,3 +464,31 @@ sentence wrote it ...", 400 random sessions of paused runs and helpers at real p
 `apps/ui/test/session.test.tsx` ("A01: the page says a line's part only where ...") and
 `apps/ui/test/real-daemon-quote-anchor.test.ts` (a run paused at 0.70, read again after a restart
 at 1.25).
+
+## Amendment of 2026-12-09: a credential wait's continuation goes on with the CHF its page names (A01)
+
+A session the person started that ended to wait for its Claude credential keeps its
+continuation with the rest of its budget, and its page names that rest: the wait block's figure
+over the meter and Continue's "the CHF x left of its budget". The runner kept the CHF set less
+the session row's live USD counter at the rate of the moment, while the page reads the CHF its
+ledger booked; the counter misses what only the ledger books (the critic's review of a finished
+task), so at 1.25 a CHF 8.00 session with CHF 0.16 booked went on with CHF 7.98 under a page
+saying CHF 7.83, more than was left of the CHF set (SK-hv-2, rule continue-budget-chf-roundtrip).
+
+1. **The continuation keeps the figure its page names.** `sessionLeftOf`
+   (`daemon/left-money.ts`): the CHF set less the CHF the session's ledger booked (each entry at
+   the rate of its day), cut to whole centimes, read by the wait block, the interrupted session's
+   Continue and the runner's kept continuation alike. None is kept when that is under a centime:
+   a continuation kept with CHF 0 would start with the project's default budget, as a start that
+   names no budget does.
+2. **It carries the CHF alone.** The CHF figure is the budget (W8i-chf-anchor): at the reset its
+   session runs on the USD that CHF allows at that day's rate (`startBudgetAt`), whatever the rate
+   when it was kept; that USD, spent to the last micro and booked at the same rate, never comes to
+   more CHF than was kept. Its USD may differ from the USD left on the day it was kept, by design.
+
+Tests: `apps/ui/test/real-daemon-continuation-money.test.ts` (booked at 0.70, 0.80 and 1.25, the
+page, the kept continuation and the session that goes on after a restart at another rate),
+`packages/runtime/test/continuation.test.ts` ("A01: the continuation a credential wait keeps
+..."), `packages/runtime/test/left-money.test.ts` and `packages/runtime/test/start-gate.test.ts`
+("A01: a continuation kept as CHF alone ...", every whole centime up to CHF 100.00 at 0.70, 0.80
+and 1.25).
