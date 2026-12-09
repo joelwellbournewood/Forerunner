@@ -287,7 +287,10 @@ describe("scenario 2: email task", () => {
     expect(completion.parsed.text).toContain('Done: Did 1 task: "Health endpoint".');
     expect(completion.parsed.text).toContain(`Pull requests:\n- ${task.pr_url}`);
     expect(completion.parsed.text).toContain(`Session log: forerunner://sessions/${session.id}`);
-    expect(completion.parsed.text).toMatch(/Cost: CHF /);
+    // The cost line holds a whole-centime figure, or, for a cost above zero under a centime,
+    // "less than CHF 0.01" (cloud-runner.md, A01 fix-up 2); never "CHF 0.00".
+    expect(completion.parsed.text).toMatch(/^Cost: (CHF \d+\.\d{2}|less than CHF 0\.01)$/m);
+    expect(completion.parsed.text).not.toMatch(/Cost: CHF 0\.00/);
     // Both replies are in the agent's sent log, threaded under J's email (T.10). The mail can
     // arrive before its send is logged (it failed once under load with ["ack"] only), so the
     // log is waited for, never read once.
