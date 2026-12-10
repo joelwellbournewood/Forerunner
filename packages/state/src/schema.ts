@@ -258,7 +258,7 @@ export const ENTITIES: Record<string, EntityDef> = {
       ),
       json(
         "skills_seen",
-        "The skills on for the task's specialist in its project when its `skills` list was named (migration 0016, F20, ADR 0124's amendment of 2026-12-10): `{ specialist, on }`, written with a list (an approved plan, POST /projects/:id/plan; a split's parts copy it), NULL when `skills` is NULL and for every task stored before 0016. A skill on now for that specialist that is not in `on` was added or switched on for it later and joins the task's run; one in `on` the list left out stays out.",
+        "The skills the plan saw for the task's specialist in its project and did not name in `skills` (migration 0016, F20, ADR 0124's amendment of 2026-12-10): `{ specialist, on }`, written with a list (an approved plan from what the planning call was shown, kept on its card as `skills_shown`; POST /projects/:id/plan from what is on as it is stored; a split's parts copy it), NULL when `skills` is NULL and for every task stored before 0016. A skill on now for that specialist that is not in `on` was added or switched on for it after the planner was asked and joins the task's run; one in `on` stays out.",
         { nullable: true },
       ),
     ],

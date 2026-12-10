@@ -1997,13 +1997,15 @@ export function createDaemonApp(
     const body = await parse(c, ProjectPlanBody);
     // skills-agents (SK-26, SK-27): a task's planned skills are kept within those on now for its
     // specialist, as an approved plan card's are (the project's skills read once if need be).
-    await rt.skills.readForPrice(project.id);
+    // F20 fixup: when they cannot be read (and none is kept), the lists are stored as written
+    // and nothing as seen: "nothing on" would drop every name and let every skill join later.
+    const read = await rt.skills.readForPrice(project.id);
     const applied = await applyProjectPlan(
       rt.store,
       project,
       body,
       { humanId: rt.human.id },
-      { skillsOn: (specialist) => rt.skills.onFor(project.id, specialist) },
+      read ? { skillsOn: (specialist) => rt.skills.onFor(project.id, specialist) } : {},
     );
     rt.events.emit("project", { id: project.id });
     const view: PlanProjectView = {

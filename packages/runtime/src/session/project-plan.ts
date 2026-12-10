@@ -490,10 +490,20 @@ export async function applyProjectPlan(
      * skills-agents (SK-26, SK-27): the names of the skills on now for a specialist in the project
      * (a task with no specialist runs as the coder). A task's planned list keeps only these, so
      * what is stored is what its run may get; absent, the list is stored as planned. With a list,
-     * what is on is stored too (`task.skills_seen`, F20): a skill added for the specialist later
-     * joins the task's runs. Absent, nothing is stored and the list alone is read.
+     * what the plan saw for the specialist and left out is stored too (`task.skills_seen`, F20):
+     * a skill added for the specialist later joins the task's runs. Absent, nothing is stored and
+     * the list alone is read.
      */
     skillsOn?: (specialist: string) => readonly string[];
+    /**
+     * F20 fixup: what the planner was shown for a specialist when it named the lists (the plan
+     * card's `skills_shown`, kept from the planning call). A skill on now that it was not shown
+     * (one fetched while the card waited) is not stored as left out, so it joins the task's runs.
+     * It is used with or without `skillsOn` (the skills read at Approve may fail). Absent (a plan
+     * written straight away, or a card filed before it was kept): `skillsOn`, and without that
+     * too nothing is stored as seen.
+     */
+    skillsShown?: (specialist: string) => readonly string[];
   } = {},
 ): Promise<AppliedPlan> {
   const plan = parsePlan(input);
@@ -606,9 +616,15 @@ export async function applyProjectPlan(
         attempt: 0,
         specialist: task.specialist,
         skills,
-        // F20: what was on for the specialist when the list was named, so a skill added for it
-        // later joins its runs and one the list left out stays out (ADR 0124, 2026-12-10).
-        skills_seen: on ? skillsSeenFor(skills, runsAs, on) : null,
+        // F20: what the plan saw for the specialist when it named the list and left out (what
+        // the planner was shown, else what is on now), so a skill added for it later joins its
+        // runs and one the list left out stays out (ADR 0124, 2026-12-10). Neither known (the
+        // skills could not be read): nothing, and the list is read alone.
+        skills_seen: opts.skillsShown
+          ? skillsSeenFor(task.skills, runsAs, opts.skillsShown(runsAs))
+          : on
+            ? skillsSeenFor(task.skills, runsAs, on)
+            : null,
         reason: plan.reason,
         ...authorColumns,
       });

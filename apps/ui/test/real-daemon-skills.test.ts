@@ -2023,16 +2023,21 @@ describe("F20: a skill fetched after the plan joins the planned task's next run 
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-late-"));
-    // The project's repository.
-    const bare = join(dir, "kite.git");
-    await run(["git", "init", "--bare", "-b", "main", bare]);
-    const work = join(dir, "seed-kite");
-    const seed = new GitOps({ cwd: work, identity: { name: "Seed", email: "seed@example.test" } });
-    await seed.clone(bare);
-    writeFileSync(join(work, "README.md"), "# kite\n");
-    await seed.commitAll("seed");
-    await seed.push("main");
-    await host.createRepo({ owner: "o", name: "kite", private: true, cloneUrl: bare });
+    // Each case's project repository (a project claims its repository with a marker).
+    for (const name of ["kite", "kite-window"]) {
+      const bare = join(dir, `${name}.git`);
+      await run(["git", "init", "--bare", "-b", "main", bare]);
+      const work = join(dir, `seed-${name}`);
+      const seed = new GitOps({
+        cwd: work,
+        identity: { name: "Seed", email: "seed@example.test" },
+      });
+      await seed.clone(bare);
+      writeFileSync(join(work, "README.md"), "# kite\n");
+      await seed.commitAll("seed");
+      await seed.push("main");
+      await host.createRepo({ owner: "o", name, private: true, cloneUrl: bare });
+    }
     // The team's skills, a repository on this computer.
     skills = join(dir, "kite-skills.git");
     await run(["git", "init", "--bare", "-b", "main", skills]);
@@ -2167,6 +2172,147 @@ describe("F20: a skill fetched after the plan joins the planned task's next run 
       );
       expect(review).toContain(listed("kite-tests"));
       expect(review).not.toContain("kite-style-notes");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 300_000);
+
+  /**
+   * The fixup's case (the review of the F20 fix): what the plan left out is what the planner was
+   * shown, not what is on at Approve. kite-tests, fetched while the plan card waits, was never
+   * shown to the planner: the card names it at once, and the approved task's drawer, its first
+   * run's line and brief have it. kite-style-notes was shown and left out: unticked for the
+   * tester before Approve and ticked again after, it stays out. Before the fixup, kite-tests
+   * counted as left out at Approve (the card, the drawer and the run said kite-house-style alone,
+   * and no Redo could bring it in), and kite-style-notes joined the Redo run.
+   */
+  it("fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again", async () => {
+    const { rt, client, bench, specialistCalls } = await composeWithRolePlayer(
+      { FORERUNNER_BENCH_PLAN_SKILLS: "first" },
+      { gitHost: host },
+    );
+    try {
+      bench.intake = "malformed";
+      const project = await client.createProject({
+        name: "Kite club season",
+        goal: "The season page",
+        repos: ["o/kite-window"],
+        brief:
+          "A web page that lists the club's eight club days of the season, with a README that says how to open it.",
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id)?.catch(() => undefined);
+      bench.intake = "ok";
+      const source = await client.addSkillSource(skills, "skills");
+      const fetch = (folder: string, agents: string[]) =>
+        client.fetchSkill({
+          sourceId: source.id,
+          folder,
+          uses: [{ project: project.id, agents }],
+        });
+      await fetch("kite-house-style", ["tester", "critic"]);
+      const notes = await fetch("kite-style-notes", ["tester"]);
+      await client.retryIntake(project.id);
+      await rt.intake.inFlight(project.id);
+
+      // The plan card waits. The person fetches kite-tests for the tester and the critic, and
+      // unticks the tester from kite-style-notes, before pressing Approve.
+      await fetch("kite-tests", ["tester", "critic"]);
+      const unticked = await client.setSkillUses(notes.key, [{ project: project.id, agents: [] }]);
+      expect(unticked.usedIn).toBe("Kite club season: no agent");
+
+      // The card names kite-tests for the tester's task as soon as it is on.
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      if (!card) throw new Error("no plan card");
+      expect(
+        (card.planTasks ?? []).find((t) => t.key === "check")?.skills,
+        "the plan card",
+      ).toEqual(["kite-house-style", "kite-tests"]);
+      const planning = (await client.sessions({ projectId: project.id })).length;
+      const before = specialistCalls.length;
+      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+      const tasks = await client.tasks(project.id);
+      const testTask = tasks.find((t) => t.title.startsWith("Check that index.html"));
+      if (!testTask) throw new Error(`no tester task: ${tasks.map((t) => t.title).join(", ")}`);
+      expect((await client.task(testTask.id)).skills, "the drawer after Approve").toEqual([
+        "kite-house-style",
+        "kite-tests",
+      ]);
+      const states = async () =>
+        (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      await eventually(
+        async () => {
+          const sessions = await client.sessions({ projectId: project.id });
+          const ended = ["completed", "failed", "stopped", "killed"];
+          return sessions.length > planning && sessions.every((s) => ended.includes(s.status));
+        },
+        "the plan's session to end",
+        states,
+        150_000,
+      );
+      await settleSessions(rt);
+      // The first run of the tester's task: its line names kite-tests, its brief lists it.
+      const firstRun: string[] = [];
+      for (const s of await client.sessions({ projectId: project.id }))
+        for (const e of await client.sessionEvents(s.id))
+          if (e.audience === "person") firstRun.push(e.text);
+      const firstLines = [...new Set(firstRun.filter((l) => l.startsWith("Skills for this run")))];
+      expect(firstLines).toHaveLength(1);
+      expect(firstLines[0]).toMatch(
+        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\.$/,
+      );
+      const brief = told(
+        specialistCalls.slice(before).find((c) => told(c).includes(testTask.title)),
+      );
+      expect(brief).toContain(listed("kite-tests"));
+      expect(brief).not.toContain("kite-style-notes");
+
+      // kite-style-notes ticked for the tester again: the planner saw it and left it out, so the
+      // drawer and the Redo run go without it.
+      const ticked = await client.setSkillUses(notes.key, [
+        { project: project.id, agents: ["tester"] },
+      ]);
+      expect(ticked.usedIn).toBe("Kite club season: the tester (not on the cloud runner yet)");
+      const drawer = await client.task(testTask.id);
+      expect(drawer.skills, "the drawer after the notes are ticked again").toEqual([
+        "kite-house-style",
+        "kite-tests",
+      ]);
+      expect(drawer.task.status).toBe("done");
+      await client.taskAction(testTask.id, {
+        version: drawer.task.version,
+        action: "redo",
+        note: "Once more, with the kite-tests skill.",
+      });
+      const redoBefore = specialistCalls.length;
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(sessionId)).status !== "running",
+        "the Redo's session to end",
+        states,
+        90_000,
+      );
+      await settleSessions(rt);
+      const redone = (await client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      const redoLines = [...new Set(redone.filter((l) => l.startsWith("Skills for this run")))];
+      expect(redoLines).toHaveLength(1);
+      expect(redoLines[0]).toMatch(
+        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\.$/,
+      );
+      expect(redone.join("\n")).not.toContain("kite-style-notes");
+      const redoBrief = told(
+        specialistCalls.slice(redoBefore).find((c) => told(c).includes(testTask.title)),
+      );
+      expect(redoBrief).toContain(listed("kite-tests"));
+      expect(redoBrief).not.toContain("kite-style-notes");
     } finally {
       await settleSessions(rt);
       await rt.close();

@@ -3943,6 +3943,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           },
           cost_usd_micro: 0,
           ...(planOnly ? { plan_only: true } : { docs_target: docsTarget }),
+          // F20 fixup, as the daemon: each specialist's skills as the planning call listed them
+          // (`skillsShownCard`); the card names a skill on since under a task that lists skills.
+          skills_shown: Object.fromEntries(
+            Object.keys(FAKE_REGISTRY_TOOLS).map((s) => [s, skillsOnNow(id, s)]),
+          ),
           applied_at: null,
         },
         status: "open",

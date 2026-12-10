@@ -347,7 +347,7 @@ export function daemonFor(
       specialists: absent("rt.skills.specialists"),
       tokens: () => 0,
       onFor: () => [],
-      readForPrice: async () => undefined,
+      readForPrice: async () => true,
       library: absent("rt.skills.library"),
       timeZone: absent("rt.skills.timeZone"),
     },

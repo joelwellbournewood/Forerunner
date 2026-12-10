@@ -1334,7 +1334,11 @@ export interface RuntimeApp {
      * within on the plan card and the task drawer.
      */
     onFor(projectId: string, specialist: string): string[];
-    readForPrice(projectId: string): Promise<void>;
+    /**
+     * The project's skills read again for a price; never throws. F20 fixup: false when the read
+     * failed and none is kept since the daemon started (`onFor` then gives nothing).
+     */
+    readForPrice(projectId: string): Promise<boolean>;
     /** skills-find: the trusted sources, search, Fetch, updates and removal. */
     library: SkillLibrary;
     /** skills-find (W8j-skrv-panelcommit): the person's time zone for the panel's words. */
@@ -3920,10 +3924,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ).skills;
   // skills-agents (SK-26, SK-27): each runnable specialist's skills on in a project now, by name:
   // the planning call lists them and the approval keeps a task's planned names within them.
+  // F20 fixup: a read that fails gives the last one that ended; with none since the daemon
+  // started it fails too, never "no skill on" (what the approval stores as seen would be false).
   const specialistSkillsNow = async (projectId: string): Promise<SpecialistSkills[]> => {
-    const entries = await skillCatalog
-      .forProject(projectId)
-      .catch(() => skillCatalog.last(projectId));
+    const entries = await skillCatalog.forProject(projectId).catch((e: unknown) => {
+      const kept = skillCatalog.kept(projectId);
+      if (kept) return kept;
+      throw e;
+    });
     return registry
       .runnableSpecialists()
       .map((d) => ({ specialist: d.name, skills: skillsOnFor(entries, projectId, d.name) }));
@@ -4021,10 +4029,19 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     }).skills;
     return listingTokens(skills) + listingTokens(critic);
   };
-  const skillsReadForPrice = async (projectId: string): Promise<void> => {
-    await skillCatalog.forPrice(projectId).catch((e: unknown) => {
+  /**
+   * The project's skills read for a price (`forPrice`); never throws. F20 fixup: true when they
+   * were read now or an earlier read is kept, false when none was (`onFor` then says none on,
+   * which is not what is on: POST /projects/:id/plan stores no `skills_seen` from it).
+   */
+  const skillsReadForPrice = async (projectId: string): Promise<boolean> => {
+    try {
+      await skillCatalog.forPrice(projectId);
+      return true;
+    } catch (e) {
       logger.warn("skills not read for a price", { projectId, error: errorMessage(e) });
-    });
+      return skillCatalog.kept(projectId) !== null;
+    }
   };
   // W8-own-4: the device a claim names beside the agent; the desktop's row is known only once
   // it is registered (below), so the runner reads it at each claim.

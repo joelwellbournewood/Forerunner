@@ -118,7 +118,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-086 | 2026-11-01, owner (test build) | A failed run cannot be looked into in the app: the session's Raw output has only the session's own events, and a run that ended with an empty reply reads "completed". The owner had to export the audit log to see what the coder did. | Each run keeps its steps (model calls with their stop reason, tool calls with allowed or refused, the final reply) under its task; a run that ends with no report and no change says so in words. | open |
 | U-087 | 2026-11-01, owner (test build) | Every session opens a new docs status pull request (#1, #2, #3 after three sessions), so they pile up. | One standing status pull request that each session updates until it is merged. | open |
 | U-088 | 2026-11-01, owner (test build) | Firefox blocks the test build's download: "contains malware". | The installer's stop-Forerunner step no longer runs a hidden PowerShell command with `-ExecutionPolicy Bypass` that force-ends processes (a pattern scanners take for malware); the installers are code-signed (the owner's decision: a certificate or a signing service costs money). Until then: check the download's SHA-256 against the artifact's digest on the run page before allowing it. | open |
-| U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them; nor can you find or fetch a skill from elsewhere, and a plan cannot say which skills a task gets. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Extensions → Skills → **Find skills** searches the sources you trust (Anthropic's skills to start) and fetches a skill with one press into the projects and agents you choose; a run gets a copy of its skills' scripts only where it may run commands, never committed or pushed; **Check for updates** lists a newer version under Skill updates with **Update** (ADR 0124, amendment 2026-12-05). Chat, planning, the task check and the critic use the skills switched on for them. The project manager names which of a specialist's skills each task gets: the plan card says "Skills: notes-style" under the task, the task drawer says it first, a name that is not on for the task's specialist is left out with a sentence that says so, each part of a split keeps the list, and a skill switched off after planning is left out of the run with a line in its log (ADR 0124, amendment 2026-12-06); a skill fetched or switched on for the task's specialist after the plan joins the task's next run, its log line and the drawer, while one the plan left out stays out (amendment 2026-12-10). Task runs on the cloud runner load none yet, and Extensions says so ("not on the cloud runner yet"). The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them; nor can you find or fetch a skill from elsewhere, and a plan cannot say which skills a task gets. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Extensions → Skills → **Find skills** searches the sources you trust (Anthropic's skills to start) and fetches a skill with one press into the projects and agents you choose; a run gets a copy of its skills' scripts only where it may run commands, never committed or pushed; **Check for updates** lists a newer version under Skill updates with **Update** (ADR 0124, amendment 2026-12-05). Chat, planning, the task check and the critic use the skills switched on for them. The project manager names which of a specialist's skills each task gets: the plan card says "Skills: notes-style" under the task, the task drawer says it first, a name that is not on for the task's specialist is left out with a sentence that says so, each part of a split keeps the list, and a skill switched off after planning is left out of the run with a line in its log (ADR 0124, amendment 2026-12-06); a skill fetched or switched on for the task's specialist after the project manager planned, also while the plan card waits, joins the task's next run, its log line, the drawer and the card, while one the project manager was shown and left out stays out (amendment 2026-12-10). Task runs on the cloud runner load none yet, and Extensions says so ("not on the cloud runner yet"). The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
@@ -611,15 +611,27 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     tester's task kite-house-style alone, never reached that task, not even after Redo with a
     note naming it; the log said "Skills for this run, ...: kite-house-style." and the drawer
     "Skills: kite-house-style". The stored list (`task.skills`) was fixed at approval. Now a
-    task keeps, with its list, which skills were on for its specialist when the list was stored
-    (`task.skills_seen`, migration 0016, ADR 0124's amendment of 2026-12-10): a skill on for it
-    now that was not on then joins the task's next run, its "Skills for this run" line, its
-    brief, the Start figure and the drawer's Skills line, after a restart too. A skill that was
-    on and that the plan left out stays out, also after an update to a newer version. Tests:
+    task keeps, with its list, which skills the project manager was shown for its specialist
+    when it planned and did not give the task (`task.skills_seen`, migration 0016, ADR 0124's
+    amendment of 2026-12-10; the plan card keeps the planning call's lines, `skills_shown`): a
+    skill on for it now that the planner was not shown joins the task's next run, its "Skills for
+    this run" line, its brief, the Start figure, the drawer's Skills line and the open plan
+    card, after a restart too, also when it was fetched while the plan card waited. A skill the
+    planner was shown and left out stays out, also after an update to a newer version or after
+    it is unticked and ticked again. Each part of a split keeps it, and a task the retry ladder
+    hands to another specialist takes the late skills on for that one. When the project's
+    skills cannot be read as the plan is stored (after a restart, with nothing read yet), the
+    plan's lists are kept as planned and a skill the plan left out does not join; before, the
+    failed read counted as "no skill on" and every skill on joined later. Tests:
     `runtime/test/skills-late-join.test.ts` (failed before: the drawer and the Redo run had
-    kite-house-style alone), the real-daemon case "F20: a skill fetched after the plan joins the
-    planned task's next run" in `apps/ui/test/real-daemon-skills.test.ts` (failed before the
-    same way), `runtime/test/plan-skills.test.ts` "F20" and `state/test/task-skills-seen.test.ts`.
+    kite-house-style alone; its "F20 fixup" case fails without the split's copy, the ladder's
+    read for the planned specialist or the Start figure's read; "a skills read that fails as the
+    plan is stored" failed with kite-style-notes in the drawer), the real-daemon cases "F20: a
+    skill fetched after the plan joins the planned task's next run" in
+    `apps/ui/test/real-daemon-skills.test.ts` (failed before the same way; "fetched while the
+    plan card waits" failed with the card, the drawer and the run naming kite-house-style alone,
+    and with kite-style-notes joining once ticked again), `runtime/test/plan-skills.test.ts`
+    "F20" and `state/test/task-skills-seen.test.ts`.
 - **Not in this fix:**
   - Task runs on the cloud runner load no skill (ADR 0124, items 28 and 39): its executor has a
     skills port that loads none, so the brief says "none", and a run whose specialist has skills
@@ -778,6 +790,15 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       in neither, also after a change to its SKILL.md reaches the default branch. Quit and
       start the app again: the drawer still names the new skill, and the next Redo's log line
       too.
+  21. A skill added while the plan card waits: make a project on the repository of step 14
+      again with a brief for more writing (the dialog offers **Add to it**). While its plan card
+      waits in the Inbox, fetch a skill the project does not have yet and under **Use in** tick
+      this project with **the writer**. Open the Inbox again: under each writer task that has a
+      "Skills:" line, the line now names the new skill too. If a writer task's line leaves out
+      notes-style or release-notes, untick the writer from that one in Extensions. Press
+      **Approve and start**: that task's drawer and its run's "Skills for this run, ..." line
+      name the new skill. Tick the writer for the skill you unticked again and press **Redo** on
+      the task: the drawer and the next run's line still leave it out.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-088 Browsers flag the test installer as malware

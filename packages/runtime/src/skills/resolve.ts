@@ -225,6 +225,15 @@ export class SkillCatalog {
   }
 
   /**
+   * F20 fixup: what the last read found for the project, or null when no read of it has ended
+   * since the daemon started. `last` gives [] for both, which a reader that stores what was on
+   * (a task's `skills_seen`) must not take for "no skill on".
+   */
+  kept(projectId: string): SkillEntry[] | null {
+    return this.lastEntries.get(projectId) ?? null;
+  }
+
+  /**
    * SK-10: the project's entries for a price (the Start dialog, the plan card, a session's plan):
    * the person's choices and the fetched rows read now, the repository's skills as its last read
    * found them (one read, with its fetch, only when there was none), so a poll prices without a

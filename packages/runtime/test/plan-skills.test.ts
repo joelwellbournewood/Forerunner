@@ -9,8 +9,11 @@ import {
   planSkillsSection,
   resolveRunSkillsFor,
   type SkillEntry,
+  shownFor,
   skillsOnFor,
   skillsSeenFor,
+  skillsShownCard,
+  skillsShownOf,
   taskSkillsNow,
 } from "../src/skills/index.ts";
 
@@ -192,17 +195,58 @@ describe("skills-agents, SK-27: a run gets the skills its task names, never one 
 describe("F20: a skill on for the task's specialist after its list was named joins its runs", () => {
   const seen = { specialist: "writer-marketing", on: ["brand-voice", "release-notes"] };
 
-  it("what is kept with a list: its specialist's name and what was on, sorted once; nothing without a list", () => {
+  it("what is kept with a list: its specialist's name and what the plan saw and left out, sorted once; nothing without a list", () => {
     expect(skillsSeenFor(null, "writer-marketing", ["release-notes"])).toBeNull();
     expect(skillsSeenFor(undefined, "writer-marketing", ["release-notes"])).toBeNull();
+    // F20 fixup: the names the plan gave are not kept as left out (the plan chose them).
     expect(
       skillsSeenFor(["release-notes"], "writer-marketing", [
         "release-notes",
         "brand-voice",
         "release-notes",
+        "style-guide",
       ]),
-    ).toEqual(seen);
+    ).toEqual({ specialist: "writer-marketing", on: ["brand-voice", "style-guide"] });
+    expect(skillsSeenFor([], "writer-marketing", ["release-notes", "brand-voice"])).toEqual(seen);
     expect(skillsSeenFor([], "tester", [])).toEqual({ specialist: "tester", on: [] });
+  });
+
+  it("F20 fixup: a skill the plan named, switched off before Approve and on again later, joins: the plan chose it", () => {
+    // The planner was shown pdf and release-notes and named pdf; pdf was switched off before
+    // Approve, so Approve stores an empty list.
+    const planned = ["pdf"];
+    const stored = plannedSkills(planned, ["release-notes"]).skills;
+    expect(stored).toEqual([]);
+    const kept = skillsSeenFor(planned, "writer-marketing", ["pdf", "release-notes"]);
+    expect(kept).toEqual({ specialist: "writer-marketing", on: ["release-notes"] });
+    // pdf on again: it joins; release-notes, seen and left out, stays out.
+    expect(namedSkillsNow(stored, kept, "writer-marketing", ["pdf", "release-notes"])).toEqual([
+      "pdf",
+    ]);
+  });
+
+  it("F20 fixup: the plan card keeps what the planner was shown per specialist and reads it back", () => {
+    const card = {
+      skills_shown: skillsShownCard([
+        { specialist: "tester", skills: ["kite-style-notes", "kite-house-style"] },
+        { specialist: "coder", skills: [] },
+      ]),
+    };
+    expect(card.skills_shown).toEqual({
+      tester: ["kite-house-style", "kite-style-notes"],
+      coder: [],
+    });
+    const shown = skillsShownOf(JSON.parse(JSON.stringify(card)));
+    if (!shown) throw new Error("nothing read back");
+    expect(shownFor(shown, "tester")).toEqual(["kite-house-style", "kite-style-notes"]);
+    expect(shownFor(shown, "coder")).toEqual([]);
+    // A specialist the planner had no line for was shown nothing.
+    expect(shownFor(shown, "writer-marketing")).toEqual([]);
+    // A card filed before it was kept, or one that holds something else: null (what is on now).
+    expect(skillsShownOf({})).toBeNull();
+    expect(skillsShownOf(null)).toBeNull();
+    expect(skillsShownOf({ skills_shown: ["tester"] })).toBeNull();
+    expect(skillsShownOf({ skills_shown: { tester: [1] } })).toBeNull();
   });
 
   it("the list now: the plan's names, then each skill on now that was not on then; one left out stays out", () => {
