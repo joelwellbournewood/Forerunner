@@ -583,7 +583,9 @@ Since the project manager names a task's skills (`task.skills`, ADR 0124 amendme
 the executor passes them as the port's `declared` set, and the runner's `forRun` hands its input
 to `resolveRunSkillsFor` unchanged: the line names only the planned skills that are on for the
 specialist ("so this run goes without release-notes"), and a task planned with none gets no
-line. The run still loads none.
+line. The run still loads none. The executor passes `task.skills_seen` as `seen` too (F20, ADR
+0124 amendment 2026-12-10), which the runner's port also hands on unchanged: a skill switched on
+for the specialist after the list was named is named in that line with the planned ones.
 
 ## Helpers are off here until they are checked here (helpers-core, HL-19, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
 

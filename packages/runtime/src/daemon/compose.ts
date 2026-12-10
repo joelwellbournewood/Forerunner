@@ -85,6 +85,7 @@ import {
   type ReviewVerdict,
   type StateStore,
   type TaskRow,
+  type TaskSkillsSeen,
 } from "@forerunner/state";
 import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import {
@@ -403,6 +404,7 @@ import {
   afterSessionCauseOf,
   githubTokenHome,
   listingTokens,
+  namedSkillsNow,
   RepoSkills,
   RunSkillBook,
   resolveRunSkills,
@@ -3989,17 +3991,25 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     project_id: string | null;
     specialist: string | null;
     skills?: readonly string[] | null;
+    skills_seen?: TaskSkillsSeen | null;
   }): number => {
     if (!task.project_id) return 0;
     // The specialist the plan names for it (a task with none is the coder's, as planned).
     const agent = canonicalSpecialistName(task.specialist ?? "coder");
+    const entries = skillCatalog.last(task.project_id);
     // skills-agents (SK-26, SK-27): the listing of the skills the plan named for the task (all
-    // on for its specialist when it named none), as its run would be given.
-    const { skills } = resolveRunSkills(skillCatalog.last(task.project_id), {
+    // on for its specialist when it named none), as its run would be given; F20: with every
+    // skill on for it that was not on when the list was named.
+    const { skills } = resolveRunSkills(entries, {
       projectId: task.project_id,
       agent,
       agentLabel: agent,
-      declared: task.skills ?? null,
+      declared: namedSkillsNow(
+        task.skills ?? null,
+        task.skills_seen ?? null,
+        agent,
+        skillsOnFor(entries, task.project_id, agent),
+      ),
     });
     // skills-agents (SK-31): the critic's listing in its review, input of the review's calls,
     // in the task's figure the same way (the review samples' fold takes it out).

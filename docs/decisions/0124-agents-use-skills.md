@@ -438,3 +438,59 @@ Alternatives considered:
   behind it is the stop that missed before (Stop found nothing to stop and answered "stopped").
 - **Give the read a shorter limit.** Rejected: a slow GitHub is not an error, and a fixed wait
   would cut a read that would have answered; the person can stop the session instead.
+
+## Amendment 2026-12-10 (F20): a skill added after the plan joins the task's next run
+
+Items 35 to 39 stand, with item 37's list read as below. In the owner's real project of
+2026-12-10 the plan gave the tester's task kite-house-style alone. The person then fetched
+kite-tests from a folder on this computer and ticked "the tester" and "the critic" in Use in, and
+pressed Redo on the tester's task with a note naming it. The run's log said "Skills for this run,
+from /home/frp/kite-skills at eaebb36: kite-house-style." and the drawer "Skills:
+kite-house-style": the stored list (item 37) left kite-tests out for good, and nothing said so.
+The plan never had the choice: kite-tests was not on when it named the list.
+
+40. **What was on when the list was named (`task.skills_seen`, migration 0016).** With a stored
+    list, the task keeps the specialist it was named for and the names of the skills on for that
+    specialist in the project at that moment: `{ "specialist": "tester", "on": [...] }`. The
+    moment is when the list is stored: Approve on the plan card (what the card showed the
+    person) or `POST /projects/:id/plan`. Each part a split adds copies it with the list (item
+    37). NULL with a NULL list, and for every task stored before 0016.
+41. **The list a run reads.** The plan's names, then each skill on now for the task's specialist
+    that is not in `on`: fetched, added to the project's repository, switched on, or given that
+    specialist in Use in since (`namedSkillsNow`). The executor's next run of the task (Start,
+    or Start after Redo) gets it, its "Skills for this run, ..." line names it, its brief lists
+    it, the drawer's "Skills:" line shows it (`GET /tasks/:id`), and the Start dialog's figure
+    prices its listing (`skillTokensNow`). All read the same stored row, so it holds after the
+    daemon starts again.
+42. **What stays out.** A skill in `on` that the list left out stays out: the plan saw it and
+    chose. Its update to a new version keeps its name, so it stays out too (names are kept, not
+    versions). A named skill switched off or unticked since is still left out with item 36's
+    line. A late skill switched off or unticked again simply stops joining, as for a task with no
+    list. A task stored before 0016 reads its list alone, as before: nothing recorded what was on.
+    A task now named for another specialist than `skills_seen.specialist` (an Edit, or a split
+    part given another one) reads its list alone too, since `on` was that other specialist's. On
+    the ladder (item 8's retry to another specialist), the late skills of the planned specialist
+    join the list and the ladder then keeps only those on for the one that runs, with its line.
+43. **The critic and tasks with no list.** The critic's review of a task already lists every
+    skill on for the critic in the project (items 25 and 26), so a skill ticked for the critic
+    after the plan is in its review; the boundary test now holds it. A task a person or chat
+    writes has a NULL list and gets every skill on for its specialist, late ones included, as
+    before.
+
+Alternatives considered for this amendment:
+
+- **Compare times: a skill fetched after the task was stored joins.** Rejected: a skill found in
+  the project's repository has no time of its own; a change to Use in that does not touch the
+  task's specialist (the critic ticked on a skill the tester already had) would look new; and
+  updating a left-out skill to a new version gives it a new time, so it would join although the
+  plan left it out. Names, per specialist, give none of these.
+- **Add the skill to every stored list when it is fetched or switched on.** Rejected: it writes
+  every task of the project at each Fetch, moves their versions under the person's open Edit,
+  and misses skills that arrive with the project's repository at the run's read.
+- **Keep the list as it is and say a line that the new skill is not used.** Rejected: the person
+  ticked the skill for that specialist in this project; the plan's list was never a choice
+  against it.
+
+Open: a skill added between the plan's drafting and Approve is in `on` when the list is stored,
+so it counts as left out. The plan card does not name it either, so the person approves what
+they see; the proposal does not keep what was on when the planner wrote it.

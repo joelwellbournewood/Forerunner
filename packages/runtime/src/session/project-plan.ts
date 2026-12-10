@@ -4,7 +4,7 @@ import { z } from "zod";
 import { SIGNOFF_SPECIALISTS } from "../loop/verification.ts";
 import { DEFAULT_TASK_PRIORITY, PRIORITY_VALUES, TaskPrioritySchema } from "../priority.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
-import { plannedSkills } from "../skills/plan.ts";
+import { plannedSkills, skillsSeenFor } from "../skills/plan.ts";
 import { FULL_REVIEW_TIER } from "./sandbox-gate.ts";
 
 /**
@@ -489,7 +489,9 @@ export async function applyProjectPlan(
     /**
      * skills-agents (SK-26, SK-27): the names of the skills on now for a specialist in the project
      * (a task with no specialist runs as the coder). A task's planned list keeps only these, so
-     * what is stored is what its run may get; absent, the list is stored as planned.
+     * what is stored is what its run may get; absent, the list is stored as planned. With a list,
+     * what is on is stored too (`task.skills_seen`, F20): a skill added for the specialist later
+     * joins the task's runs. Absent, nothing is stored and the list alone is read.
      */
     skillsOn?: (specialist: string) => readonly string[];
   } = {},
@@ -585,6 +587,9 @@ export async function applyProjectPlan(
     const ids = new Map<string, string>();
     const tasks: TaskRow[] = [];
     for (const { task, milestone } of ordered) {
+      const runsAs = task.specialist ?? "coder";
+      const on = opts.skillsOn ? opts.skillsOn(runsAs) : null;
+      const skills = on ? plannedSkills(task.skills, on).skills : task.skills;
       const row = await tx.task.insert({
         project_id: project.id,
         milestone_id: milestone ? (idOf.get(milestone) ?? null) : null,
@@ -600,9 +605,10 @@ export async function applyProjectPlan(
         actual_cost_usd_micro: 0,
         attempt: 0,
         specialist: task.specialist,
-        skills: opts.skillsOn
-          ? plannedSkills(task.skills, opts.skillsOn(task.specialist ?? "coder")).skills
-          : task.skills,
+        skills,
+        // F20: what was on for the specialist when the list was named, so a skill added for it
+        // later joins its runs and one the list left out stays out (ADR 0124, 2026-12-10).
+        skills_seen: on ? skillsSeenFor(skills, runsAs, on) : null,
         reason: plan.reason,
         ...authorColumns,
       });

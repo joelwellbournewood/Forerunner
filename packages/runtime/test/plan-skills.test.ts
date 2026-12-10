@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PlanTask, shapeProjectPlan } from "../src/session/project-plan.ts";
 import {
+  namedSkillsNow,
   notOnForTaskLine,
   notOnNowLine,
   PLAN_SKILLS_RULE,
@@ -9,6 +10,7 @@ import {
   resolveRunSkillsFor,
   type SkillEntry,
   skillsOnFor,
+  skillsSeenFor,
   taskSkillsNow,
 } from "../src/skills/index.ts";
 
@@ -184,5 +186,86 @@ describe("skills-agents, SK-27: a run gets the skills its task names, never one 
     expect(
       skillsOnFor([...entries, entry({ name: "broken", problem: "unreadable" })], "p1", "tester"),
     ).toEqual([]);
+  });
+});
+
+describe("F20: a skill on for the task's specialist after its list was named joins its runs", () => {
+  const seen = { specialist: "writer-marketing", on: ["brand-voice", "release-notes"] };
+
+  it("what is kept with a list: its specialist's name and what was on, sorted once; nothing without a list", () => {
+    expect(skillsSeenFor(null, "writer-marketing", ["release-notes"])).toBeNull();
+    expect(skillsSeenFor(undefined, "writer-marketing", ["release-notes"])).toBeNull();
+    expect(
+      skillsSeenFor(["release-notes"], "writer-marketing", [
+        "release-notes",
+        "brand-voice",
+        "release-notes",
+      ]),
+    ).toEqual(seen);
+    expect(skillsSeenFor([], "tester", [])).toEqual({ specialist: "tester", on: [] });
+  });
+
+  it("the list now: the plan's names, then each skill on now that was not on then; one left out stays out", () => {
+    const on = ["brand-voice", "release-notes", "style-guide", "pdf"];
+    expect(namedSkillsNow(["release-notes"], seen, "writer-marketing", on)).toEqual([
+      "release-notes",
+      "pdf",
+      "style-guide",
+    ]);
+    // [] named none of what was on; one added since still joins.
+    expect(namedSkillsNow([], seen, "writer-marketing", on)).toEqual(["pdf", "style-guide"]);
+    // Nothing on since: the list as named (brand-voice, on then and left out, stays out).
+    expect(namedSkillsNow(["release-notes"], seen, "writer-marketing", seen.on)).toEqual([
+      "release-notes",
+    ]);
+    // A named skill switched off is kept here: the run leaves it out with its line.
+    expect(namedSkillsNow(["release-notes"], seen, "writer-marketing", ["brand-voice"])).toEqual([
+      "release-notes",
+    ]);
+  });
+
+  it("null stays every skill on; a list with nothing kept, or kept for another specialist, is the list alone", () => {
+    const on = ["release-notes", "style-guide"];
+    expect(namedSkillsNow(null, seen, "writer-marketing", on)).toBeNull();
+    expect(namedSkillsNow(undefined, null, "writer-marketing", on)).toBeNull();
+    expect(namedSkillsNow(["release-notes"], null, "writer-marketing", on)).toEqual([
+      "release-notes",
+    ]);
+    expect(namedSkillsNow(["release-notes"], seen, "tester", on)).toEqual(["release-notes"]);
+  });
+
+  it("a run: the late skill joins, the one left out stays out whatever its version, a named one switched off still says its line", () => {
+    const entries = [
+      entry({ name: "release-notes", uses: [{ project: "p1", agents: ["writer-marketing"] }] }),
+      entry({
+        name: "brand-voice",
+        version: "def5678",
+        uses: [{ project: "p1", agents: ["writer-marketing"] }],
+      }),
+      entry({ name: "style-guide", uses: [{ project: "p1", agents: ["writer-marketing"] }] }),
+    ];
+    const run = (list: readonly SkillEntry[]) =>
+      resolveRunSkillsFor(list, {
+        projectId: "p1",
+        agent: "writer-marketing",
+        agentLabel: "the writer",
+        planned: null,
+        declared: ["release-notes"],
+        seen,
+      });
+    const r = run(entries);
+    expect(r.skills.map((s) => s.name)).toEqual(["release-notes", "style-guide"]);
+    expect(r.dropped).toEqual([]);
+    const off = run([
+      entry({ name: "release-notes", enabled: false }),
+      ...entries.filter((e) => e.name !== "release-notes"),
+    ]);
+    expect(off.skills.map((s) => s.name)).toEqual(["style-guide"]);
+    expect(off.dropped).toEqual([
+      {
+        name: "release-notes",
+        line: "release-notes is not switched on for the writer now, so this run goes without it.",
+      },
+    ]);
   });
 });

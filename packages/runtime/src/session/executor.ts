@@ -17,6 +17,7 @@ import {
   type ProjectRow,
   type StateStore,
   type TaskRow,
+  type TaskSkillsSeen,
 } from "@forerunner/state";
 import { z } from "zod";
 import { withClaudeCodeTools } from "../agent/cc-tools.ts";
@@ -583,6 +584,12 @@ export interface ExecutorSkillsPort {
      * longer on is left out with a line).
      */
     declared?: readonly string[] | null;
+    /**
+     * F20 (`task.skills_seen`, ADR 0124's amendment of 2026-12-10): the skills on for the task's
+     * specialist when `declared` was named; one on for it now that was not joins the list (added
+     * or switched on since, so the plan never left it out). Null or absent: the list alone.
+     */
+    seen?: TaskSkillsSeen | null;
   }): Promise<RunSkillsResult>;
   book: RunSkillBook;
   /**
@@ -1050,6 +1057,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           agentLabel: specialistWords(specialist),
           planned: null,
           declared: task.skills ?? null,
+          seen: task.skills_seen ?? null,
         })
         .then((r) => r.skills.map((s) => s.name).filter(isSkillName))
         .catch((): string[] => []);
@@ -1068,6 +1076,8 @@ export class LoopTaskExecutor implements TaskExecutor {
       planned: planned !== specialist ? planned : null,
       // SK-26, SK-27: the skills the plan named for the task; null for every one on.
       declared: task.skills ?? null,
+      // F20: what was on for its specialist when the list was named; a skill on since joins.
+      seen: task.skills_seen ?? null,
     });
     const bad = pick.badName ?? pick.skills.find((s) => !isSkillName(s.name))?.name ?? null;
     if (bad !== null) return { skills: [], dropped: [], refused: skillNameRefusedLine(bad) };

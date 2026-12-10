@@ -256,6 +256,11 @@ export const ENTITIES: Record<string, EntityDef> = {
         "The skills the project manager named for the task from its specialist's skills on in the project (migration 0014, skills-agents SK-27, ADR 0124's amendment of 2026-12-06): NULL for every skill on for the specialist (a task a person or chat wrote, and every task stored before 0014), [] for none, a list of skill names for those. A run loads only names on for its specialist when it starts.",
         { nullable: true },
       ),
+      json(
+        "skills_seen",
+        "The skills on for the task's specialist in its project when its `skills` list was named (migration 0016, F20, ADR 0124's amendment of 2026-12-10): `{ specialist, on }`, written with a list (an approved plan, POST /projects/:id/plan; a split's parts copy it), NULL when `skills` is NULL and for every task stored before 0016. A skill on now for that specialist that is not in `on` was added or switched on for it later and joins the task's run; one in `on` the list left out stays out.",
+        { nullable: true },
+      ),
     ],
     indexes: [
       { columns: ["project_id", "status"] },

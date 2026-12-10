@@ -1997,3 +1997,179 @@ describe("skills-agents, SK: the project manager names each task's skills and th
     }
   }, 120_000);
 });
+
+/**
+ * F20 (the real project of 10 December; ADR 0124's amendment of 2026-12-10): a skill the person
+ * fetches after the plan named a task's skills joins that task's next run. Through the UI's
+ * client against the real daemon, as the person did it: the team's skill folder added as a
+ * source; kite-house-style fetched for the tester and the critic and kite-style-notes for the
+ * tester; the plan card names kite-house-style alone for the tester's task (the stand-in names
+ * the first skill of a specialist's line) and is approved and run; kite-tests is fetched for the
+ * tester and the critic; the drawer says it; Redo with a note and Start run the tester with it,
+ * the session log's line names it and the critic's review lists it. kite-style-notes, which the
+ * plan saw and left out, stays out. Before, the run said "Skills for this run, ...:
+ * kite-house-style." and the drawer "Skills: kite-house-style".
+ */
+describe("F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10)", () => {
+  const host = new MemoryGitHost("alice");
+  let dir = "";
+  let skills = "";
+  const SKILL_TEXT = {
+    "kite-house-style": "Write every page in the club's house style.",
+    "kite-style-notes": "Keep notes on the style choices.",
+    "kite-tests": "Write each page's tests beside it as <page>.test.mjs with node:assert/strict.",
+  } as const;
+  const listed = (name: keyof typeof SKILL_TEXT) => `- ${name}: ${SKILL_TEXT[name]}`;
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-late-"));
+    // The project's repository.
+    const bare = join(dir, "kite.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const work = join(dir, "seed-kite");
+    const seed = new GitOps({ cwd: work, identity: { name: "Seed", email: "seed@example.test" } });
+    await seed.clone(bare);
+    writeFileSync(join(work, "README.md"), "# kite\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    await host.createRepo({ owner: "o", name: "kite", private: true, cloneUrl: bare });
+    // The team's skills, a repository on this computer.
+    skills = join(dir, "kite-skills.git");
+    await run(["git", "init", "--bare", "-b", "main", skills]);
+    const team = join(dir, "seed-skills");
+    const teamSeed = new GitOps({
+      cwd: team,
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await teamSeed.clone(skills);
+    for (const [name, description] of Object.entries(SKILL_TEXT)) {
+      mkdirSync(join(team, "skills", name), { recursive: true });
+      writeFileSync(
+        join(team, "skills", name, "SKILL.md"),
+        `---\nname: ${name}\ndescription: ${description}\n---\nFollow ${name}.\n`,
+      );
+    }
+    await teamSeed.commitAll("kite skills");
+    await teamSeed.push("main");
+  }, 120_000);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const told = (c: ModelRequest | undefined) =>
+    JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
+
+  it("fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out", async () => {
+    const { rt, client, bench, specialistCalls, criticCalls } = await composeWithRolePlayer(
+      { FORERUNNER_BENCH_PLAN_SKILLS: "first" },
+      { gitHost: host },
+    );
+    try {
+      // The first plan fails, so Try again plans once the skills are fetched for the project.
+      bench.intake = "malformed";
+      const project = await client.createProject({
+        name: "Kite club season",
+        goal: "The season page",
+        repos: ["o/kite"],
+        brief:
+          "A web page that lists the club's eight club days of the season, with a README that says how to open it.",
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id)?.catch(() => undefined);
+      bench.intake = "ok";
+      const source = await client.addSkillSource(skills, "skills");
+      const fetch = (folder: string, agents: string[]) =>
+        client.fetchSkill({
+          sourceId: source.id,
+          folder,
+          uses: [{ project: project.id, agents }],
+        });
+      await fetch("kite-house-style", ["tester", "critic"]);
+      await fetch("kite-style-notes", ["tester"]);
+      await client.retryIntake(project.id);
+      await rt.intake.inFlight(project.id);
+
+      // The plan card names the house style alone for the tester's task (its check of the page).
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      if (!card) throw new Error("no plan card");
+      expect((card.planTasks ?? []).find((t) => t.key === "check")?.skills).toEqual([
+        "kite-house-style",
+      ]);
+      const planning = (await client.sessions({ projectId: project.id })).length;
+      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+      const tasks = await client.tasks(project.id);
+      const testTask = tasks.find((t) => t.title.startsWith("Check that index.html"));
+      if (!testTask) throw new Error(`no tester task: ${tasks.map((t) => t.title).join(", ")}`);
+      expect((await client.task(testTask.id)).skills).toEqual(["kite-house-style"]);
+      const states = async () =>
+        (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      await eventually(
+        async () => {
+          const sessions = await client.sessions({ projectId: project.id });
+          const ended = ["completed", "failed", "stopped", "killed"];
+          return sessions.length > planning && sessions.every((s) => ended.includes(s.status));
+        },
+        "the plan's session to end",
+        states,
+        150_000,
+      );
+      await settleSessions(rt);
+
+      // After the plan: kite-tests, for the tester and the critic.
+      const tests = await fetch("kite-tests", ["tester", "critic"]);
+      expect(tests.usedIn).toBe(
+        "Kite club season: the tester and the critic (not on the cloud runner yet)",
+      );
+      // The drawer's "Skills:" line. (Soft: the run below is what the person met, and is
+      // checked whatever the drawer says.)
+      const drawer = await client.task(testTask.id);
+      expect.soft(drawer.skills).toEqual(["kite-house-style", "kite-tests"]);
+
+      // Redo with the person's note, then Start.
+      expect(drawer.task.status).toBe("done");
+      await client.taskAction(testTask.id, {
+        version: drawer.task.version,
+        action: "redo",
+        note: "Follow the kite-tests skill I added: one test file beside each page.",
+      });
+      const specialistsBefore = specialistCalls.length;
+      const reviewsBefore = criticCalls.length;
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(sessionId)).status !== "running",
+        "the Redo's session to end",
+        states,
+        90_000,
+      );
+      const person = (await client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      const runLines = [...new Set(person.filter((l) => l.startsWith("Skills for this run")))];
+      expect(runLines).toHaveLength(1);
+      expect(runLines[0]).toMatch(
+        // Both fetched at the source's one commit: one place, both names.
+        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\.$/,
+      );
+      expect(person.join("\n")).not.toContain("kite-style-notes");
+      const brief = told(
+        specialistCalls.slice(specialistsBefore).find((c) => told(c).includes(testTask.title)),
+      );
+      expect(brief).toContain(listed("kite-house-style"));
+      expect(brief).toContain(listed("kite-tests"));
+      expect(brief).not.toContain("kite-style-notes");
+      const review = told(
+        criticCalls.slice(reviewsBefore).find((c) => told(c).includes(testTask.title)),
+      );
+      expect(review).toContain(listed("kite-tests"));
+      expect(review).not.toContain("kite-style-notes");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 300_000);
+});

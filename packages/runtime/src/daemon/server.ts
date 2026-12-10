@@ -103,7 +103,7 @@ import { startBudgetAt, startByOf } from "../session/triggers.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
 import { createPlanAllowanceRoutes } from "../setup/plan-allowance-routes.ts";
 import { createSetupRoutes } from "../setup/routes.ts";
-import { taskSkillsNow } from "../skills/plan.ts";
+import { namedSkillsNow, taskSkillsNow } from "../skills/plan.ts";
 import { createSkillsRoutes } from "../skills/routes.ts";
 import { isLinkRefusal, isLinkRefusalCause, type LinkCheck } from "../sources/repository-use.ts";
 import { createSourcesRoutes } from "../sources/routes.ts";
@@ -1827,7 +1827,9 @@ export function createDaemonApp(
     if (t.project_id && !isPersonTask(t)) {
       await rt.skills.readForPrice(t.project_id);
       const runsAs = canonicalSpecialistName(t.specialist ?? "coder");
-      skills = taskSkillsNow(t.skills, rt.skills.onFor(t.project_id, runsAs)).skills;
+      const on = rt.skills.onFor(t.project_id, runsAs);
+      // F20: with every skill on for it that was not on when the plan named its list.
+      skills = taskSkillsNow(namedSkillsNow(t.skills, t.skills_seen, runsAs, on), on).skills;
     }
     return c.json({ ...detail, skills });
   });

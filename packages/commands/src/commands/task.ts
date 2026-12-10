@@ -2833,8 +2833,11 @@ export const taskSplit: CommandDef<TaskSplitParams> = {
           // skills-agents (SK-27, ADR 0124 item 37): each part keeps the skills the project
           // manager named for the task, as stored (null every skill on for the specialist, []
           // none, a list those names); the run's start narrows them to what its specialist has
-          // on, as for the task kept as the first part.
+          // on, as for the task kept as the first part. It keeps what was on when they were named
+          // too (F20): a part that runs as the same specialist takes a skill added for it since;
+          // one that runs as another reads the list alone.
           skills: task.skills ?? null,
+          skills_seen: task.skills_seen ?? null,
           reason: `Split from ${quote(task.title)} by ${by}`,
           ...authorOf(ctx),
         }),

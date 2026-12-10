@@ -135,6 +135,7 @@ function rowOf(t: TaskView, meta: FakeTaskMeta): TaskRow {
     // The fake keeps a planned skill list beside the row (`state.taskSkills`); the row's own
     // words never read it.
     skills: null,
+    skills_seen: null,
     created_at: new Date(Date.UTC(2026, 0, 1) + added * 1000).toISOString(),
     updated_at: t.updatedAt,
     author_agent: paused ? null : "agent_alice",

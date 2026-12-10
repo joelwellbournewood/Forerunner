@@ -3240,5 +3240,26 @@ export function defineStateSuite(target: SuiteTarget): void {
         expect((await store.task.mustGet(all.id)).skills).toBeNull();
       });
     });
+
+    // F20 (ADR 0124's amendment of 2026-12-10): what was on for the task's specialist when its
+    // skills were named, kept as written on both dialects; null when nothing was kept.
+    describe("F20: what was on when a task's skills were named (migration 0016)", () => {
+      it("keeps the specialist and the names as written, null when absent; an Edit of another field keeps them", async () => {
+        const seen = { specialist: "tester", on: ["kite-house-style", "kite-style-notes"] };
+        const named = await store.task.insert({
+          project_id: s.project.id,
+          title: "Write the season page's tests",
+          specialist: "tester",
+          skills: ["kite-house-style"],
+          skills_seen: seen,
+        });
+        const unsaid = await store.task.insert({ project_id: s.project.id, title: "By chat" });
+        expect(named.skills_seen).toEqual(seen);
+        expect(unsaid.skills_seen).toBeNull();
+        await store.task.edit(named.id, named.version, { priority: 3 }, "sooner");
+        expect((await store.task.mustGet(named.id)).skills_seen).toEqual(seen);
+        expect((await store.task.mustGet(unsaid.id)).skills_seen).toBeNull();
+      });
+    });
   });
 }

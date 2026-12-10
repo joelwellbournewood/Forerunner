@@ -9,6 +9,8 @@
  * specialist is dropped: on the plan card (with one sentence), again at approval (what is stored
  * is clean), and again when the run starts (a skill switched off since).
  */
+import type { TaskSkillsSeen } from "@forerunner/state";
+import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { specialistLabel } from "./uses.ts";
 
 /** The section's heading, as the model reads it. */
@@ -57,6 +59,50 @@ export function plannedSkills(
   const dropped: string[] = [];
   for (const name of new Set(named)) (onSet.has(name) ? skills : dropped).push(name);
   return { skills, dropped };
+}
+
+/**
+ * F20 (ADR 0124's amendment of 2026-12-10): what a task keeps of what was on for its specialist
+ * when its list was named (`task.skills_seen`, migration 0016): written with a list, null without
+ * one (`named` null already gives every skill on, late ones included).
+ */
+export function skillsSeenFor(
+  named: readonly string[] | null | undefined,
+  specialist: string,
+  on: readonly string[],
+): TaskSkillsSeen | null {
+  if (named === null || named === undefined) return null;
+  return {
+    specialist: canonicalSpecialistName(specialist),
+    on: [...new Set(on)].sort((a, b) => a.localeCompare(b)),
+  };
+}
+
+/**
+ * F20 (ADR 0124's amendment of 2026-12-10): a task's list as its next run reads it. The plan's
+ * names, then every skill on now for the task's specialist (`on`) that was not on for it when the
+ * list was named (`seen.on`): fetched, added to the project's repository, switched on or set to be
+ * used by that specialist since, so the plan never had the choice to leave it out. A skill the
+ * plan saw and left out stays out, whatever version it is at now (a name, not a version, is
+ * kept). `named` null stays null (every skill on). A list with no `seen` (stored before migration
+ * 0016), or named for another specialist than `specialist` (an Edit or a split part moved the
+ * task), is the plan's names alone, as before.
+ */
+export function namedSkillsNow(
+  named: readonly string[] | null | undefined,
+  seen: TaskSkillsSeen | null | undefined,
+  specialist: string,
+  on: readonly string[],
+): string[] | null {
+  if (named === null || named === undefined) return null;
+  if (!seen || canonicalSpecialistName(seen.specialist) !== canonicalSpecialistName(specialist))
+    return [...named];
+  const before = new Set(seen.on);
+  const listed = new Set(named);
+  const late = [...new Set(on)]
+    .filter((name) => !before.has(name) && !listed.has(name))
+    .sort((a, b) => a.localeCompare(b));
+  return [...named, ...late];
 }
 
 /**

@@ -4764,7 +4764,13 @@ skills" (with "a project whose first read outlasts the list's wait": the host's 
 the stream's frame awaited) and "skills-run fixup, SK: a skill read the run may not make is told in the session
 log" (the coder's first call held while `client.toggleSkill` switches the skill off or on, or
 planted to read a skill the run was not given) and `test/two-installs.test.ts` "skills-run,
-wave 8: skills".
+wave 8: skills". The drawer's "Skills:" line (`TaskDetailView.skills`) is the daemon's list
+read with `task.skills_seen` (F20, ADR 0124 amendment 2026-12-10): a skill fetched for the
+task's specialist after the plan is named in it; the route's shape is unchanged, and the
+fake's `TaskRow` (`fake-tasks.ts`) carries `skills_seen: null`. Test:
+`test/real-daemon-skills.test.ts` "F20: a skill fetched after the plan joins the planned task's
+next run" (the plan card, Approve and start, a fetch with Use in, the drawer, Redo and the
+session log's "Skills for this run" line).
 
 ### Find skills, Remove and Skill updates (skills-find, 2026-12-05, ADR 0124 amendment)
 

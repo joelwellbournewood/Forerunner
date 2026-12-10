@@ -900,7 +900,10 @@ run C").
   copies the task's `skills` as stored (skills-agents SK-27, ADR 0124 item 37: NULL, [] or the
   names the project manager gave it; the kept first part keeps its own), so a split never widens
   what the plan gave the task; before, a new part was stored NULL and got every skill on for its
-  specialist. The run's start narrows a part's list to what its specialist has on.
+  specialist. The run's start narrows a part's list to what its specialist has on. Each part
+  copies `skills_seen` too (F20, migration 0016, ADR 0124 amendment 2026-12-10): a part that
+  runs as the same specialist takes a skill added for it since the list was named; one given
+  another specialist reads its list alone.
 - **`task.create` `before` and `why`**: a step added before named Draft or Ready tasks of the
   same project ('Added "X" before "Y".'; a cycle is refused: '"X" cannot both wait for "Y" and
   come before it. Nothing was added.'); its Undo takes it out of what they wait for first. (The

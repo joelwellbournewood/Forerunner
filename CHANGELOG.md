@@ -54,7 +54,9 @@ Problems and their status, released or not, are tracked in
   task; the task drawer says the same on its first line under the header. A skill the plan names
   that is not switched on for that specialist is left out, and the card says so. Each part of a
   split task keeps the list, and a skill you switch off before the task starts is left out of its
-  run (U-099, ADR 0124).
+  run. A skill you fetch or switch on for that specialist after the plan joins the task's next
+  run (Start or Redo), its log line and the drawer; one the plan left out stays out (U-099, ADR
+  0124).
 - **Find skills** in Extensions → Skills: search the sources you trust (Anthropic's skills to
   start, or a GitHub repository, a git address or a folder you add) and fetch a skill with one
   press for the projects and agents you choose. Its scripts run only where a task may run
