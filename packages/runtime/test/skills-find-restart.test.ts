@@ -23,6 +23,7 @@ import {
   runSkillsArtifact,
   runSkillsLine,
   runSkillsOf,
+  skillWhereWords,
 } from "../src/skills/index.ts";
 import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
 
@@ -287,6 +288,37 @@ describe("skills-find, SK: the run's line says each place its skills come from o
     ).toBe(
       "Skills for this run, from this project's folder: a, b; from github.com/acme/skills, version 1.2.0: lint.",
     );
+  });
+
+  it("a place longer than 80 characters keeps its end, after an ellipsis: a Windows folder path still names the repository and the folder (F20, CI on Windows)", () => {
+    const line = runSkillsLine([
+      {
+        name: "kite-house-style",
+        version: "1376a8f0c0ffee00112233445566778899aabbcc",
+        origin: "fetched",
+        source:
+          "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\frt-tpu71j\\fr-late-skills-src-y3AJMZ\\kite-skills.git, folder skills",
+      },
+    ]);
+    expect(line).toBe(
+      "Skills for this run, from …\\Local\\Temp\\frt-tpu71j\\fr-late-skills-src-y3AJMZ\\kite-skills.git, folder skills at 1376a8f: kite-house-style.",
+    );
+    // The same place in the other words a run's skill is said in.
+    expect(
+      skillWhereWords({
+        origin: "fetched",
+        version: "2.0.0",
+        source:
+          "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\frt-tpu71j\\fr-late-skills-src-y3AJMZ\\kite-skills.git, folder skills",
+      }),
+    ).toBe(
+      "…\\Local\\Temp\\frt-tpu71j\\fr-late-skills-src-y3AJMZ\\kite-skills.git, folder skills, version 2.0.0",
+    );
+    // 80 characters or fewer: said whole, as before.
+    const short = "C:\\Users\\Joel\\kite-skills, folder skills";
+    expect(
+      runSkillsLine([{ name: "a", version: "abcdef1", origin: "fetched", source: short }]),
+    ).toBe(`Skills for this run, from ${short} at abcdef1: a.`);
   });
 });
 

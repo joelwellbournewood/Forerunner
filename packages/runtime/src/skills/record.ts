@@ -55,14 +55,24 @@ export function runSkillsOf(run: { artifacts?: readonly unknown[] | null }): Run
   return [];
 }
 
+/**
+ * A fetched skill's place in the log's words: the source without its scheme or trailing slash,
+ * at most 80 characters. A longer one keeps its end after an ellipsis
+ * ("…\Temp\fr-src\kite-skills.git, folder skills"), so a long folder path (a Windows one under
+ * AppData) still names the repository and the folder; before, it was cut at 80 characters with
+ * no mark, mid-word ("…\kite-s at 1376a8f"), and read as another place (F20, CI on Windows).
+ */
+export function skillPlaceWords(source: string | null): string {
+  const place = source ? source.replace(/^https?:\/\//, "").replace(/\/+$/, "") : "";
+  return place.length > 80 ? `…${place.slice(-79)}` : place;
+}
+
 /** Where a skill came from, in the log's words ("this project's repository, 1a2b3c4"). */
 export function skillWhereWords(s: Pick<RunSkillRecord, "origin" | "version" | "source">): string {
   if (s.origin === "repository") return `this project's repository, ${s.version.slice(0, 7)}`;
   if (s.origin === "folder") return "this project's folder";
-  const source = s.source ? s.source.replace(/^https?:\/\//, "").replace(/\/+$/, "") : "";
-  return source
-    ? `${source.slice(0, 80)}, version ${s.version}`
-    : `added here, version ${s.version}`;
+  const source = skillPlaceWords(s.source);
+  return source ? `${source}, version ${s.version}` : `added here, version ${s.version}`;
 }
 
 /**
@@ -89,11 +99,11 @@ function skillGroupWords(s: Pick<RunSkillRecord, "origin" | "version" | "source"
   if (s.origin === "repository")
     return `from this project's repository at ${s.version.slice(0, 7)}`;
   if (s.origin === "folder") return "from this project's folder";
-  const source = s.source ? s.source.replace(/^https?:\/\//, "").replace(/\/+$/, "") : "";
+  const source = skillPlaceWords(s.source);
   const at = /^[0-9a-f]{7,64}$/.test(s.version)
     ? ` at ${s.version.slice(0, 7)}`
     : `, version ${s.version}`;
-  return source ? `from ${source.slice(0, 80)}${at}` : `added here${at}`;
+  return source ? `from ${source}${at}` : `added here${at}`;
 }
 
 /**

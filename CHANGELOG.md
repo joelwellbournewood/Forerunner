@@ -92,6 +92,9 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
+  no mark ("from C:\\Users\\…\\kite-s at 1376a8f"). A source over 80 characters now keeps its end
+  after "…", so a long Windows folder path still names the repository and the folder (F20).
 - Merge on a pull request that builds on others no longer stops after the first one with "changed
   after the review" when nothing changed. Right after one merge into main, GitHub refuses the next
   for a moment; Forerunner now checks that the pull request is still the reviewed one, waits a few

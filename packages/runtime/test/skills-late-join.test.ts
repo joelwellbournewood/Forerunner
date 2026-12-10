@@ -11,6 +11,7 @@ import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { skillListingUsdMicro } from "../src/estimates/model.ts";
 import type { ModelRequest } from "../src/provider/types.ts";
+import { skillPlaceWords } from "../src/skills/record.ts";
 import { listingTokens } from "../src/skills/tokens.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
 
@@ -188,7 +189,8 @@ describe("F20: a skill added after the plan joins the task's next run, the criti
   let taskId = "";
   const TITLE = "Write the season page's tests";
   /** The line's place words for a skill fetched at a commit, as `runSkillsLine` says them. */
-  const from = (version: string) => `from ${bare}, folder skills at ${version}`;
+  const from = (version: string) =>
+    `from ${skillPlaceWords(`${bare}, folder skills`)} at ${version}`;
   const versions: Record<string, string> = {};
 
   it("fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update", async () => {
@@ -402,7 +404,7 @@ describe("F20 fixup: a late skill reaches every part a split adds, a run the lad
   const told = (c: ModelRequest | undefined) =>
     JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
   const both = (version: string) =>
-    `Skills for this run, from ${bare}, folder skills at ${version}: kite-house-style, kite-tests.`;
+    `Skills for this run, from ${skillPlaceWords(`${bare}, folder skills`)} at ${version}: kite-house-style, kite-tests.`;
 
   it("a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out", async () => {
     const rt0 = await composeOn(home, "2026-12-10T08:00:00Z");
@@ -610,7 +612,7 @@ describe("F20 fixup: a skills read that fails as the plan is stored lets no skil
   const told = (c: ModelRequest | undefined) =>
     JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
   const line = (version: string, names: string) =>
-    `Skills for this run, from ${bare}, folder skills at ${version}: ${names}.`;
+    `Skills for this run, from ${skillPlaceWords(`${bare}, folder skills`)} at ${version}: ${names}.`;
 
   /**
    * The first daemon: the project, the team's skills as a source, kite-house-style fetched for
