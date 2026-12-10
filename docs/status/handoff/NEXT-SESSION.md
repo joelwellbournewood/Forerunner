@@ -15,6 +15,75 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-10 07:16 UTC (steps 1 and 2 done; paused before step 3 to keep under the 92% line)
+
+**Head: this status note**, on top of b09f70ab. Step 1 (A01 joins) was done at 00:51 UTC and
+every CI job passed on Windows, Linux and Android. Step 2 (the real project) was done at 07:15
+UTC. Step 3 is about 51 h and would cross the owner's 92% line (the owner read 78% at about
+23:00 UTC on 9 Dec; my estimate is now 87 to 91%), so work is paused until the weekly reset on
+Sunday 13 Dec (about 05:00 UTC; a scheduled task resumes this session at 05:10) unless the owner
+gives a reading with clear room.
+
+- **The real project** ("Kite club season" on `forerunner-sandbox`): the installed 1.0.4 .deb
+  on Linux, real model, no-push route (the club's dates in the brief and the house-style skill
+  from a local folder, because the push of the club files was refused and the owner did not
+  answer by 05:30). Ten tasks, ten pull requests (#65 to #74), all merged. **USD 3.824411** in
+  all (the app's ledger, 158 rows; GET /costs and every Costs-tab and task figure agree; the
+  Costs tab shows CHF 3.05 for CHF 3.0595, cut to the centime as designed). Real-model money
+  for checks: USD 5.20 of the USD 100.
+- **The finished site, judged without trusting the app** (workflow wf_4c907c6d-16d: four judges,
+  every defect re-checked by a refuter): the page is right over file:// with no network at
+  1280x800 and 375x740 (eight days, Next club day on 1 Mar, 2 Aug and 4 Oct and at the edges,
+  the two answers exactly, filter, calendar links); the nine .ics files are valid and every
+  instant is right across the 28 March change. The tests are not reliable: two of them
+  regenerate events.js and the .ics files while others read them (7 of 200 runs fail; a wrong
+  time planted in an .ics is overwritten and never caught). kite/index.html and kite/events.html
+  were edited for the links but break the house style. The research notes give no iPhone source.
+- **Findings** (F0 to F24; full text with evidence in `frbench/stepP/findings.md` in the
+  `plan-files` backup branch). Step 3 takes these first, with the eight fixes and seven rough
+  edges below:
+  - **F8/F7 (stops use): a research task cannot finish in its budget.** It paused at its budget
+    twice with nothing written (it re-read the whole RFC 5545 each run) and finished only after
+    a note; CHF 1.40 against a plan of CHF 0.48. Its wrap-up call is the most expensive one
+    (cache read about 3k, cache write about 98k tokens, USD 0.27), because the prompt cache
+    breaks at the wrap-up line. Continue restarts from nothing.
+  - **F19 (stops use): a false "changed after the review" refusal at Merge.** On #67 the
+    record's reviewed_head_sha (1052a813) equalled the GitHub head and GitHub said clean, yet
+    the chain merge stopped with head_moved. Suspects in packages/runtime/src/loop/merge.ts:
+    the local-sha check (about line 440), the own_change_id comparison after bringing the base
+    in (about line 465) and the hostRefused /modified|head/ match (about line 640).
+  - **F20 (important): a skill added after the plan is never used by the planned tasks**, not
+    even after Redo with a note naming it, and nothing says so. task.skills is fixed by the plan
+    (resolveRunSkillsFor `declared`, packages/runtime/src/skills/resolve.ts about line 495). This
+    is the open item "agents may skip skills you switched on", seen for real.
+  - **F24 (important): the reviewer accepted real misses** with grades 80 to 92: tests that
+    rewrite the files they check, two edited pages that break the house-style skill the task had,
+    and research without the sources the brief asked for. Related: W8j-lce-critic-skillread.
+  - Medium: F18 (the take-over docs pull request and the tests task both write docs/testing.md,
+    so the app makes its own conflict); F15 (chat: "Nothing has been merged yet today" two
+    minutes after a merge); F13 ("go on with" a paused task gets "Nothing changed", no Resume);
+    F6 (a chat change to what done looks like is read back without the new words); F3 (Settings
+    keeps saying "downloading" after the sandbox download ends); F1 (the setup Done screen's
+    fixed Docker line).
+  - Small: F4 (chat price about 7 times the real cost), F9 (session log "promised 4 tasks" for
+    one), F11 (chat-added titles cut at about 80 characters), F14 (stale tray status), F16 ("My
+    earlier answer was wrong." with no earlier answer shown), F17 ("Make this a task" on every
+    plain answer), F21 ("nothing merged since the last session" counts only other installs'
+    merges), F23 (the stored plan summary says "$5.15" while its number is USD 1.80; not seen on
+    a screen yet), F0, F10, F12.
+  - Worked as a person would want: the plan in a minute and a change as one new card; chat
+    budgets and changes read back with Undo; Stop in 0.4 s; tray Quit warned, stopped in 3 s and
+    said so after reopening; a Merge pressed just before Quit finished; chain merges in order;
+    Redo from the task list and from an Inbox conflict card; the Start dialog's "Left this
+    month" always matched the ledger. No helper ran in the 17 work runs (still unmeasured).
+- **The bench is gone after a restart**: the installed app, its data
+  (/home/frp/fr-p) and dockerd lived in this container. The project's repository state is on
+  GitHub (`forerunner-sandbox` main 5708787); the judging copy and outputs are in
+  `frbench/stepP/judge` (logs and screenshots are not backed up).
+- **The order from here is unchanged**: 3. fix what the project found (above, first) plus the
+  eight fixes and seven rough edges (about 51 h); 4. the independent final check (about 33 h,
+  up to USD 73); 5. the hand-over, about Tue 22 Dec (19 to 29 Dec).
+
 ## Status at 2026-12-09 22:56 UTC (usability first: the step-5 list ranked, A01 stopped, a real project next)
 
 **Head: this status note**, on top of 969124ea (nothing else has joined this branch since 8 Dec).
