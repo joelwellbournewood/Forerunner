@@ -1563,7 +1563,11 @@ describe("l3-merge, run L3", () => {
    * A repository project on the fake GitHub, composed as the daemon composes it (the watcher on,
    * polled by the test), on a home the test can compose again (a restart).
    */
-  async function repoWorld(name: string, env: Record<string, string> = {}) {
+  async function repoWorld(
+    name: string,
+    env: Record<string, string> = {},
+    over: Partial<Parameters<typeof composeWithRolePlayer>[1]> = {},
+  ) {
     const work = mkdtempSync(join(tmpdir(), `fr-ui-real-l3-${name}-`));
     const clock = new SystemClock();
     const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
@@ -1602,6 +1606,7 @@ describe("l3-merge, run L3", () => {
           credentials: { github: true, anthropic: false, anthropicSubscription: false },
           stateUrl: `sqlite:${join(home, "state.sqlite")}`,
         },
+        ...over,
       });
     };
     const mainFiles = async () =>
@@ -1949,6 +1954,101 @@ describe("l3-merge, run L3", () => {
       ).toEqual([]);
       const label = (await client.tasks(project.id)).find((t) => t.id === b.id)?.display?.label;
       expect(label).not.toContain("changed after the review");
+    } finally {
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 240_000);
+
+  it("F19: Merge on B of a chain while GitHub keeps answering 'Base branch was modified' after A's merge: A merges, B's Overview row still offers Merge with a true sentence and no card, never 'changed after the review'; the same after the daemon starts again, and the next Merge, once GitHub is done, merges B", async () => {
+    // Short waits on GitHub (`mergeSettleMs`): the default is 15 s in all.
+    const w = await repoWorld("f19base", {}, { mergeSettleMs: [20, 20] });
+    let { rt, client } = await w.compose();
+    try {
+      const me = await client.me();
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({
+        name: "Kite chain",
+        goal: "The club's pages",
+        repos: ["alice/f19base"],
+      });
+      const a = await client.createTask(project.id, {
+        title: "Write kite/page.txt with one line",
+        outcome: "kite/page.txt holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const b = await client.createTask(project.id, {
+        title: "Write kite/footer.txt after the page",
+        outcome: "kite/footer.txt names the club day",
+        riskTier: 1,
+        specialist: "coder",
+        dependsOn: [a.id],
+      });
+      const statuses = async () =>
+        (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      const started = await client.startSession({ agentId, projectId: project.id });
+      await eventually(
+        async () => (await client.session(started.session?.id ?? "")).status !== "running",
+        "the session to end (at least 60 s)",
+        statuses,
+        60_000,
+      );
+      const taskA = await rt.store.task.mustGet(a.id);
+      const taskB = await rt.store.task.mustGet(b.id);
+      expect(taskB.status, await statuses()).toBe("done");
+      const [prA, prB] = [prOf(taskA.pr_url), prOf(taskB.pr_url)];
+      // GitHub, right after a merge into main, refuses the next merge of each open pull request
+      // on main with 405 "Base branch was modified. Review and try the merge again." (the real
+      // project, 10 Dec: #67 after #66); here it keeps refusing past every wait.
+      w.host.ops.baseModifiedRefusals = 1_000;
+      expect(await client.mergePullRequest(project.id, prB)).toEqual({
+        state: "queued",
+        sentence: `Merging #${prA} and #${prB} in order.`,
+        order: [prA, prB],
+      });
+      await rt.pullRequests.idle();
+      await w.host.settle();
+      expect((await w.github.getPullRequest(w.REPO, prA)).merged).toBe(true);
+      expect((await w.github.getPullRequest(w.REPO, prB)).merged).toBe(false);
+      const sentence = `GitHub was still updating #${prB} after a change to main: press Merge again in a moment.`;
+      // What the person reads, before and after the daemon starts again.
+      const seen = async () => {
+        const row = (await client.projectPullRequests(project.id)).waiting.find(
+          (r) => r.number === prB,
+        );
+        const task = (await client.tasks(project.id)).find((t) => t.id === b.id);
+        const cards = (await client.inbox(me.id)).requests.filter(
+          (r) => r.taskId === b.id && r.status === "open",
+        );
+        // Before: '#B changed after the review: look at the new commits, then merge it yourself
+        // on GitHub, or redo the task from its row in Tasks.', no Merge, and one Inbox card.
+        expect(JSON.stringify({ row, task, cards })).not.toMatch(/changed after the review/);
+        expect(row?.merge).toMatchObject({ state: "left_to_you", canMerge: true, sentence });
+        expect(task?.display).toMatchObject({
+          label: "Accepted · waiting for you to merge",
+          detail: sentence,
+        });
+        expect(cards).toEqual([]);
+      };
+      await seen();
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      await seen();
+      // GitHub is done: the next Merge merges B.
+      w.host.ops.baseModifiedRefusals = 0;
+      expect(await client.mergePullRequest(project.id, prB)).toEqual({
+        state: "queued",
+        sentence: `Merging #${prB}.`,
+        order: [prB],
+      });
+      await rt.pullRequests.idle();
+      await w.host.settle();
+      expect((await w.github.getPullRequest(w.REPO, prB)).merged).toBe(true);
+      expect(await w.mainFiles()).toContain("kite/footer.txt");
+      expect((await client.tasks(project.id)).find((t) => t.id === b.id)?.display?.label).toBe(
+        "Merged",
+      );
     } finally {
       await rt.close();
       await w.host.stop();

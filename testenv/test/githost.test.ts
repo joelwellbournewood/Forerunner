@@ -518,6 +518,52 @@ describe("FakeGitHost", () => {
       expect((fixed.json.head as Json).sha).toBe(synced[0]?.payload.after);
     });
 
+    it("right after main moves, refuses the next merge with 405 'Base branch was modified' when asked to (baseModifiedRefusals, F19), then merges the same head", async () => {
+      await host.seedCommit(
+        `alice/${repoName}`,
+        { "src/base-moved.ts": "export const b = 1;\n" },
+        "feat: b",
+        "feature/base-moved",
+      );
+      const opened = await api(base, "POST", `/repos/alice/${repoName}/pulls`, {
+        token: alice.token,
+        body: { title: "Base moved", head: "feature/base-moved", base: "main" },
+      });
+      const number = Number(opened.json.number);
+      const head = String((opened.json.head as Json).sha);
+      host.ops.baseModifiedRefusals = 1;
+      try {
+        // Another change reaches main (as a merge of the pull request before it would).
+        await host.seedCommit(
+          `alice/${repoName}`,
+          { "docs/other.md": "other\n" },
+          "other change",
+          "main",
+        );
+        const refused = await api(base, "PUT", `/repos/alice/${repoName}/pulls/${number}/merge`, {
+          token: alice.token,
+          body: { merge_method: "merge", sha: head },
+        });
+        expect(refused.status).toBe(405);
+        expect(refused.json.message).toBe(
+          "Base branch was modified. Review and try the merge again.",
+        );
+        // The pull request itself did not change.
+        const pr = await api(base, "GET", `/repos/alice/${repoName}/pulls/${number}`, {
+          token: alice.token,
+        });
+        expect((pr.json.head as Json).sha).toBe(head);
+        const merged = await api(base, "PUT", `/repos/alice/${repoName}/pulls/${number}/merge`, {
+          token: alice.token,
+          body: { merge_method: "merge", sha: head },
+        });
+        expect(merged.status).toBe(200);
+        expect(merged.json.merged).toBe(true);
+      } finally {
+        host.ops.baseModifiedRefusals = 0;
+      }
+    });
+
     it("supports squash merges", async () => {
       await host.seedCommit(`alice/${repoName}`, { "sq/1.txt": "1\n" }, "sq one", "feature/squash");
       await host.seedCommit(`alice/${repoName}`, { "sq/2.txt": "2\n" }, "sq two", "feature/squash");

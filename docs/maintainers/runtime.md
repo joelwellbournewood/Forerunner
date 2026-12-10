@@ -4112,7 +4112,21 @@ status per context: a failed, cancelled, timed-out or action-required run and a 
 its wall-clock cap; a retry looks once (`checksWaitMs` 0); nothing on the head while the base
 branch reports checks is pending; a host still showing the old head right after the push is
 pending too); `mergeable: false` is a conflict (the files from `GitOps.conflictFiles` when the
-worktree is there).
+worktree is there). **GitHub's refusal of the merge call is checked against the pull request as
+GitHub has it** (F19, 10 Dec 2026): GitHub's `405 Base branch was modified. Review and try the
+merge again.` (main moved a moment before, for example the merge of the pull request before it
+in a chain) and its `409 Head branch was modified` make the step read the pull request and its
+branch head again (`getPullRequest`, `getBranchHead`). A branch at another head than the one
+being merged is `head_moved`, as before; at the same head, GitHub is still working the pull
+request out again, so the same merge, pinned to the same head, is asked again after each of
+`HOST_SETTLE_MS` (1, 2, 4 and 8 s, real time: `MergePrToolDeps.hostSettleMs` and `settleClock`,
+compose's `mergeSettleMs` for tests), and still refused after the last is `host_updating`
+(`hostUpdatingWords`: "GitHub was still updating #67 after a change to main: press Merge again in
+a moment."). A pull request merged or closed meanwhile, or reported conflicting, is said as the
+poll says it; a record that moved while it waited is superseded (R-lock). Before, `hostRefused`
+took any refusal matching `/modified|head/` for a head that moved after the review: on the real
+project (#70 merging #66 to #69) #66 merged, then #67, whose GitHub head was the reviewed head,
+read "changed after the review", lost its Merge and got a card, and the chain stopped there.
 
 **What the record says.** Merged: `merged` with `merge_sha`, `method: "merge"`, the approval and
 who gave it (`approved_by`: the merge mode's setting, or the person; no autonomy level merges, P7-13), and every `onMerged` listener is
@@ -4123,6 +4137,16 @@ project event; 'dependent-branches' and 'merged-copy' subscribe, and 'dependent-
 next poll (after `MAX_MERGE_ATTEMPTS` tries, about a day, it goes to the person with one card
 whose sentence says what it waited on: "The checks of #4 have not finished in a day: ..." or,
 for `unreachable`, "GitHub has not answered about #4 for a day: ...").
+GitHub still refusing after the merge's waits (`host_updating`, F19): `left_to_you` with its
+sentence and no card; the Overview still offers Merge (it is not in `NO_CLICK` of
+`daemon/pull-requests.ts`), the Tasks row reads "Accepted · waiting for you to merge" with the
+sentence, the session line is "Pull request #67 is not merged yet: GitHub was still updating it.
+Press Merge on the Overview again in a moment." (`leftOpenLine`), and the pull requests of a chain
+after it are left with "#68 builds on #67, which is not merged yet: merge #67 first." Tests:
+`dependent-branches-merge.test.ts` ("f19: ...": one refusal after each merge, all three merge in
+order; refusals past every wait, then Merge again once GitHub is done; a real head move still
+`head_moved` at once) and `real-daemon-merge.test.ts` ("F19: ...", also after the daemon starts
+again).
 Anything the person must act on (`checks_failed`, `conflict`, `head_moved`, `blocked_by_rules`,
 `merge_commits_off`, `failed`): `left_to_you` with one sentence and one non-blocking `decision`
 request, filed once per record (`fileLeftOpenRequest`: `why` is 'The critic accepted "<task>",

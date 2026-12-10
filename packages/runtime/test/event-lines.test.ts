@@ -54,6 +54,16 @@ describe("session log lines", () => {
     expect(left("head_moved", "the PR head 1a2b3c4d5e6f is not the reviewed commit 0f9e8d7c")).toBe(
       "Pull request #6 changed after the review, so it waits for you (Inbox).",
     );
+    // F19: GitHub kept refusing the merge while the pull request was still the reviewed one
+    // ("Base branch was modified"): Merge again, never "changed after the review", no commit id.
+    expect(
+      left(
+        "host_updating",
+        "the host refused the merge: Base branch was modified. Review and try the merge again. (asked 5 times, the pull request still at 1a2b3c4d5e6f)",
+      ),
+    ).toBe(
+      "Pull request #6 is not merged yet: GitHub was still updating it. Press Merge on the Overview again in a moment.",
+    );
     expect(
       left(
         "not_allowed",

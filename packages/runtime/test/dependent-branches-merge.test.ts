@@ -161,6 +161,9 @@ async function chainWorld(opts: { level: 2 | 3; mode?: MergeMode }) {
       };
     },
   });
+  // F19: the merge step's waits while GitHub still updates a pull request pass on the test's
+  // clock (the fake GitHub's too), each one kept so a case can see how long it waited.
+  const settleWaits: number[] = [];
   const merge = new ReviewedPrMerge({
     store: w.store,
     clock: w.clock,
@@ -175,6 +178,12 @@ async function chainWorld(opts: { level: 2 | 3; mode?: MergeMode }) {
     allowedDomains: ["127.0.0.1"],
     stopped: (agentId) => w.kill.isFrozen({ agentId }),
     checksWaitMs: 0,
+    settleClock: {
+      sleep: async (ms: number) => {
+        settleWaits.push(ms);
+        await w.clock.advance(ms);
+      },
+    },
   });
   // As compose.ts wires them.
   const dependents = new DependentBranches({
@@ -220,6 +229,8 @@ async function chainWorld(opts: { level: 2 | 3; mode?: MergeMode }) {
     audit,
     writes,
     worktreeRoot,
+    /** F19: each wait of the merge step while GitHub still updated a pull request, in ms. */
+    settleWaits,
     /** The PR executor the session and the rebuilds use (w15-merge: a rebuild cut short). */
     executor,
     /** The bare repository behind the fake GitHub (w15-merge: a commit pushed to main). */
@@ -3747,5 +3758,186 @@ describe("l4-github-carried, run L4", { timeout: 240_000 }, () => {
     expect(merged).toContain(`/pull/${prB}`);
     expect(merged).not.toContain(urlA);
     expect(block).toContain(`Closed, but its change reached main through #${prB}: "Add page"`);
+  });
+});
+
+describe("f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified')", {
+  timeout: 240_000,
+}, () => {
+  type ChainWorld = Awaited<ReturnType<typeof chainWorld>>;
+  const changedAfterReview = /changed after the review/;
+  /** The Overview's Merge, as compose wires it: answered at once, the merges in the background. */
+  async function press(m: ChainWorld, n: number) {
+    const project = await m.w.store.project.mustGet(m.w.project);
+    const prs = new ProjectPullRequests({
+      store: m.w.store,
+      host: m.github,
+      merge: m.merge,
+      closedAtPress: (task, info) => m.dependents.closedAtPress(task, info),
+    });
+    const answer = await prs.merge(project, n, m.w.human);
+    await prs.idle();
+    await m.host.settle();
+    return answer;
+  }
+  async function overviewRow(m: ChainWorld, n: number) {
+    const project = await m.w.store.project.mustGet(m.w.project);
+    const view = await new ProjectPullRequests({ store: m.w.store, host: m.github }).view(project);
+    return view.waiting.find((r) => r.number === n);
+  }
+  /** The Tasks row's words of a task (GET /projects/:id/tasks reads `taskDisplay`). */
+  async function rowOf(m: ChainWorld, taskId: string) {
+    const tasks = await m.w.store.task.list({ project_id: m.w.project } as never);
+    const ctx = await loadTaskDisplayContext(m.w.store, tasks, true);
+    const t = tasks.find((x) => x.id === taskId);
+    if (!t) throw new Error("no task");
+    return taskDisplay(t, ctx);
+  }
+  /** GitHub's answers to the merge calls of pull request `n` (its REST log): 200, 405, ... */
+  const mergeAnswers = (m: ChainWorld, n: number) =>
+    m.host
+      .requests()
+      .filter((r) => r.method === "PUT" && r.path === `/repos/${FULL}/pulls/${n}/merge`)
+      .map((r) => r.status);
+  /** Everything the person reads about a task's merge: its record, its row, its cards. */
+  async function wordsOf(m: ChainWorld, taskId: string, n: number) {
+    const record = await m.record(taskId);
+    const row = await rowOf(m, taskId);
+    const cards = await m.cards(taskId);
+    const overview = await overviewRow(m, n);
+    return JSON.stringify({ sentence: record.sentence, row, cards, overview });
+  }
+  /** Three tasks, each built on the one before (as #66, #67 and #68 were). */
+  async function chainOfThree() {
+    const m = await chainWorld({ level: 2 });
+    const a = await m.runTask("Add page");
+    const b = await m.runTask("Add footer", { dependsOn: [a.id] });
+    const c = await m.runTask("Add header", { dependsOn: [b.id] });
+    const prs = [await m.prNumber(a.id), await m.prNumber(b.id), await m.prNumber(c.id)] as const;
+    return { m, a, b, c, prs };
+  }
+
+  it("Merge on the last of a chain while GitHub refuses each next merge for a moment after main moved: all three merge in order, each record says merged, nothing says 'changed after the review', no card", async () => {
+    const { m, a, b, c, prs } = await chainOfThree();
+    const [prA, prB, prC] = prs;
+    // As GitHub does right after a merge into main (the real project, 10 Dec: #67 a few seconds
+    // after #66): the next merge call of each open pull request on main is refused once with 405
+    // "Base branch was modified. Review and try the merge again."
+    m.host.ops.baseModifiedRefusals = 1;
+    expect(await press(m, prC)).toEqual({
+      state: "queued",
+      sentence: `Merging #${prA}, #${prB} and #${prC} in order.`,
+      order: [prA, prB, prC],
+    });
+    for (const [t, n] of [
+      [a, prA],
+      [b, prB],
+      [c, prC],
+    ] as const)
+      expect(await wordsOf(m, t.id, n)).not.toMatch(changedAfterReview);
+    for (const t of [a, b, c]) {
+      expect(await m.record(t.id)).toMatchObject({ state: "merged", last_outcome: "merged" });
+      expect((await m.pr(t.id)).merged).toBe(true);
+      expect(await m.cards(t.id)).toEqual([]);
+      expect((await rowOf(m, t.id)).label).toBe("Merged");
+    }
+    // GitHub did refuse B and C once each; Forerunner read them again and merged.
+    expect(mergeAnswers(m, prB)).toEqual([405, 200]);
+    expect(mergeAnswers(m, prC)).toEqual([405, 200]);
+    // In order, merge commits: B's merge commit's first parent is A's, C's is B's.
+    const parents = async (sha: string | null) =>
+      (await m.hostGit("rev-list", "--parents", "-n", "1", sha ?? "")).split(" ").slice(1);
+    const [ra, rb, rc] = [await m.record(a.id), await m.record(b.id), await m.record(c.id)];
+    expect((await parents(rb.merge_sha))[0]).toBe(ra.merge_sha);
+    expect((await parents(rc.merge_sha))[0]).toBe(rb.merge_sha);
+    // The wait was short: a few seconds at most for each.
+    expect(m.settleWaits.reduce((s, ms) => s + ms, 0)).toBeLessThanOrEqual(2 * 15_000);
+  });
+
+  it("GitHub still refusing after a few tries: the chain stops there with a true sentence and Merge still offered, never 'changed after the review' and no card; the next Merge, once GitHub is done, merges the rest in order", async () => {
+    const { m, a, b, c, prs } = await chainOfThree();
+    const [, prB, prC] = prs;
+    m.host.ops.baseModifiedRefusals = 1_000;
+    expect((await press(m, prC)).state).toBe("queued");
+    expect((await m.pr(a.id)).merged).toBe(true);
+    expect((await m.pr(b.id)).merged).toBe(false);
+    expect((await m.pr(c.id)).merged).toBe(false);
+    const sentence = `GitHub was still updating #${prB} after a change to main: press Merge again in a moment.`;
+    expect(await m.record(b.id)).toMatchObject({
+      state: "left_to_you",
+      last_outcome: "host_updating",
+      sentence,
+    });
+    // Bounded: a few tries a few seconds apart, then it stops.
+    const answers = mergeAnswers(m, prB);
+    expect(answers.every((s) => s === 405)).toBe(true);
+    expect(answers.length).toBeGreaterThan(1);
+    expect(answers.length).toBeLessThanOrEqual(6);
+    expect(m.settleWaits.reduce((s, ms) => s + ms, 0)).toBeLessThanOrEqual(15_000);
+    expect(mergeAnswers(m, prC)).toEqual([]);
+    // The Overview still offers Merge for B and says why it is not merged; the Tasks row too.
+    expect((await overviewRow(m, prB))?.merge).toMatchObject({
+      state: "left_to_you",
+      canMerge: true,
+      sentence,
+    });
+    expect(await rowOf(m, b.id)).toMatchObject({
+      label: "Accepted · waiting for you to merge",
+      detail: sentence,
+    });
+    // C waits for B, with B's Merge in front of it.
+    expect(await m.record(c.id)).toMatchObject({
+      state: "left_to_you",
+      sentence: `#${prC} builds on #${prB}, which is not merged yet: merge #${prB} first.`,
+    });
+    expect((await overviewRow(m, prC))?.merge).toMatchObject({ canMerge: true, first: [prB] });
+    for (const [t, n] of [
+      [b, prB],
+      [c, prC],
+    ] as const) {
+      expect(await m.cards(t.id)).toEqual([]);
+      expect(await wordsOf(m, t.id, n)).not.toMatch(changedAfterReview);
+    }
+    // GitHub is done: Merge on C again merges B and C, in order.
+    m.host.ops.baseModifiedRefusals = 0;
+    expect(await press(m, prC)).toEqual({
+      state: "queued",
+      sentence: `Merging #${prB} and #${prC} in order.`,
+      order: [prB, prC],
+    });
+    for (const t of [b, c]) {
+      expect((await m.pr(t.id)).merged).toBe(true);
+      expect(await m.record(t.id)).toMatchObject({ state: "merged", sentence: "" });
+      expect((await rowOf(m, t.id)).label).toBe("Merged");
+    }
+  });
+
+  it("a commit pushed to the branch on GitHub between the press and the merge call is still 'changed after the review', at once: nothing merges, no wait, one card, no Merge", async () => {
+    const m = await chainWorld({ level: 2 });
+    const t = await m.runTask("Add page");
+    const pr = await m.prNumber(t.id);
+    const reviewed = (await m.record(t.id)).reviewed_head_sha;
+    const branch = (await m.w.store.task.mustGet(t.id)).branch ?? "";
+    const held = m.hold("mergePullRequest");
+    const pressed = press(m, pr);
+    await held.reached;
+    await m.host.seedCommit(FULL, { "theirs.txt": "pushed on GitHub\n" }, "Their change", branch);
+    held.release();
+    expect((await pressed).state).toBe("queued");
+    expect((await m.pr(t.id)).merged).toBe(false);
+    // GitHub refused the reviewed head (409); Forerunner did not wait or try again.
+    expect(mergeAnswers(m, pr)).toEqual([409]);
+    expect(m.settleWaits).toEqual([]);
+    const sentence = `#${pr} changed after the review: look at the new commits, then merge it yourself on GitHub, or redo the task from its row in Tasks.`;
+    expect(await m.record(t.id)).toMatchObject({
+      state: "left_to_you",
+      last_outcome: "head_moved",
+      reviewed_head_sha: reviewed,
+      sentence,
+    });
+    expect(await m.cards(t.id)).toEqual([
+      { title: '"Add page" changed after the review', body: sentence },
+    ]);
+    expect((await overviewRow(m, pr))?.merge).toMatchObject({ canMerge: false, sentence });
   });
 });

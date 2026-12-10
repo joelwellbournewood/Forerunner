@@ -44,6 +44,17 @@ export class RepoOps {
    * default; a test sets it (`host.ops.pullHeadLag = 2`).
    */
   pullHeadLag = 0;
+  /**
+   * F19 (the real project, 10 Dec 2026): GitHub refuses a merge with 405 "Base branch was
+   * modified. Review and try the merge again." for a moment after the pull request's base branch
+   * moved (another pull request merged into main a second before), while it works the pull
+   * request out again; the same merge goes through a moment later. With N > 0, after a push or a
+   * merge moves a branch, each open pull request on that base refuses its next N merge calls so
+   * (a call pinned to a head that is not the branch's still gets the 409 first). Off (0) by
+   * default; a test sets it (`host.ops.baseModifiedRefusals = 1`), and setting it back to 0
+   * means GitHub is done (no pull request refuses any more).
+   */
+  baseModifiedRefusals = 0;
   /** The base..head pair each pull request's read already started working out (lazy mode). */
   private readonly lazyStarted = new WeakMap<object, string>();
 
@@ -344,6 +355,8 @@ export class RepoOps {
         );
       } else if (p.baseRef === branch) {
         p.baseSha = deleted ? p.baseSha : after;
+        // F19: GitHub works the pull request out again against the moved base (`baseModifiedRefusals`).
+        if (!deleted && this.baseModifiedRefusals > 0) p.baseModified = this.baseModifiedRefusals;
         // Like GitHub: a pull request whose head reached its base by another way (a pull
         // request that carried its commits was merged, a push) is marked merged.
         if (!deleted && p.headSha && (await repo.git.isAncestor(p.headSha, after))) {
@@ -536,6 +549,12 @@ export class RepoOps {
     await this.computeMergeability(repo, issue, { force: true });
     if (input.sha && input.sha !== p.headSha) {
       throw new HttpError(409, "Head branch was modified. Review and try the merge again.");
+    }
+    // F19: right after its base moved, GitHub refuses the merge until it worked the pull request
+    // out again (`baseModifiedRefusals`; setting it back to 0 means GitHub is done).
+    if (this.baseModifiedRefusals > 0 && p.baseModified && p.baseModified > 0) {
+      p.baseModified -= 1;
+      throw new HttpError(405, "Base branch was modified. Review and try the merge again.");
     }
     const allowed = {
       merge: repo.allowMergeCommit,

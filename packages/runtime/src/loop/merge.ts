@@ -13,6 +13,7 @@ import {
   type MergeMethod,
   NEVER_PUSHED,
   ownChangeId,
+  type PullRequestInfo,
   type RepoRef,
   resolveGitToken,
   tryWorktree,
@@ -24,6 +25,7 @@ import {
   join,
   log,
   newId,
+  SystemClock,
   safeSegment,
 } from "@forerunner/platform";
 import type {
@@ -80,7 +82,12 @@ import type { MergeOutcome, MergePort, MergeRequest, MergeStatus } from "./ports
  *     again on the new head;
  *   - the host's check runs and commit statuses on the head decide: a failed one refuses, a
  *     running one is waited for (bounded in a session, one look in a retry); none on the head
- *     while the base reports some is pending.
+ *     while the base reports some is pending;
+ *   - GitHub's refusal of the merge call is checked against the pull request as GitHub has it
+ *     (F19): a refusal while its branch is still at the merged head ("Base branch was modified":
+ *     main moved a moment before, GitHub is still working the pull request out again) is waited
+ *     out, a few seconds and a few tries (`HOST_SETTLE_MS`), and never called "changed after
+ *     the review"; only a branch at another head is.
  *
  * A merge that waits keeps its record, so a sleep, a crash or the app closing loses nothing;
  * a merge left to the person always carries one sentence on the record.
@@ -93,6 +100,13 @@ export const DEFAULT_CHECKS_POLL_MS = 30_000;
 const RETRY_TOKEN_MS = 10 * 60_000;
 /** Retries of one record before its checks count as stuck (about a day at a minute's poll). */
 export const MAX_MERGE_ATTEMPTS = 1440;
+/**
+ * F19: the waits before the merge call is made again while GitHub refuses it with the pull
+ * request's branch still at the head being merged (15 s in all, as the watcher's re-reads of a
+ * mergeability GitHub has not worked out yet, W15-07). Live (10 Dec 2026): #67, still at the
+ * reviewed head and clean, merged on GitHub by hand a little later.
+ */
+export const HOST_SETTLE_MS: readonly number[] = [1000, 2000, 4000, 8000];
 
 /** Conclusions that refuse a merge; success, neutral and skipped pass. */
 const FAILED_CONCLUSIONS: ReadonlySet<string> = new Set([
@@ -228,6 +242,17 @@ export interface MergePrToolDeps {
   identity?: GitIdentity;
   checksWaitMs?: number;
   checksPollMs?: number;
+  /**
+   * F19: the waits before the merge call is made again while GitHub refuses it and the pull
+   * request's branch is still at the head being merged (`HOST_SETTLE_MS` by default; `[]` asks
+   * once). Their number is the number of tries after the first.
+   */
+  hostSettleMs?: readonly number[];
+  /**
+   * F19: the clock those waits pass on. Default real time (GitHub works a pull request out again
+   * in real time, whatever the app's clock in a test says), as the watcher's re-reads (W15B-05).
+   */
+  settleClock?: Pick<Clock, "sleep">;
   /**
    * The branch got a new head (the base merged in, pushed): the record moves to it. False: the
    * record moved meanwhile (a rebuild voided it) or its branch owes a rebuild, so nothing is
@@ -498,32 +523,12 @@ async function mergeChecked(
   const deadline = clock.now() + waitMs;
   for (;;) {
     pr = await host.getPullRequest(ref.repo, ref.number);
-    if (pr.merged || pr.state !== "open")
-      return {
-        status: "closed",
-        message: pr.merged ? "merged meanwhile" : "the pull request was closed meanwhile",
-        ...(pr.merged
-          ? { alreadyMerged: true, ...(pr.mergeCommitSha ? { mergeSha: pr.mergeCommitSha } : {}) }
-          : { sentence: `${name} was closed without merging.` }),
-        updated,
-      };
+    if (pr.merged || pr.state !== "open") return closedMeanwhile(pr, name, updated);
     // The host has not seen the push of the merged-in base yet: like a running check.
     const stale = updated && pr.head.sha === input.head_sha;
     if (!stale && pr.head.sha !== head) return { ...headMoved(name, pr.head.sha, head), updated };
-    if (!stale && pr.mergeable === false) {
-      // The files, when the task folder can tell (the host only says "not mergeable").
-      const files = input.worktree
-        ? await conflictsIn(deps, ref.repo, input.worktree, pr.base.ref)
-        : [];
-      return {
-        status: "conflict",
-        message: `the host reports ${pr.head.ref} conflicts with ${pr.base.ref}${files.length ? ` in ${files.join(", ")}` : ""}`,
-        sentence: `${name} conflicts with ${pr.base.ref}${files.length ? ` in ${listWords(files.slice(0, 3))}` : ""}: resolve the conflict on GitHub, then merge it.`,
-        ...(files.length ? { conflicts: files } : {}),
-        headSha: head,
-        updated,
-      };
-    }
+    if (!stale && pr.mergeable === false)
+      return conflictOnHost(deps, ref.repo, input.worktree, pr, name, head, updated);
     let verdict: ChecksVerdict = {
       state: "pending",
       failed: [],
@@ -561,17 +566,95 @@ async function mergeChecked(
   // (or still owes it) stops the merge here; one that pushes after this look makes GitHub refuse
   // `head`, which the call names.
   if (deps.stillMayMerge && !(await deps.stillMayMerge(head))) return superseded(head, updated);
-  const merged = await host.mergePullRequest(ref.repo, ref.number, { sha: head, method: "merge" });
-  if (merged.merged)
-    return {
-      status: "merged",
-      message: merged.message || "merged",
-      headSha: head,
+  const waits = deps.hostSettleMs ?? HOST_SETTLE_MS;
+  const settleClock = deps.settleClock ?? REAL_TIME;
+  for (let tried = 0; ; tried++) {
+    const merged = await host.mergePullRequest(ref.repo, ref.number, {
+      sha: head,
       method: "merge",
-      ...(merged.sha ? { mergeSha: merged.sha } : {}),
-      updated,
-    };
-  return { ...hostRefused(name, merged.message), headSha: head, updated };
+    });
+    if (merged.merged)
+      return {
+        status: "merged",
+        message: merged.message || "merged",
+        headSha: head,
+        method: "merge",
+        ...(merged.sha ? { mergeSha: merged.sha } : {}),
+        updated,
+      };
+    const refused = hostRefused(name, merged.message, pr.base.ref);
+    if (refused.status !== "head_moved" && refused.status !== "host_updating")
+      return { ...refused, headSha: head, updated };
+    // F19: GitHub's "Base branch was modified" (main moved a moment ago, here the merge of the
+    // pull request before this one in the chain) and its "Head branch was modified" are checked
+    // against the pull request as GitHub has it now: its branch at another head is a head that
+    // moved after the review; at this head, GitHub is still working the pull request out again,
+    // so the same merge is asked again a moment later, a few times. Before (live, 10 Dec), every
+    // such refusal read "#67 changed after the review" and the chain stopped there, while #67 on
+    // GitHub was the reviewed head, clean, and merged on GitHub by hand a little later.
+    pr = await host.getPullRequest(ref.repo, ref.number);
+    if (pr.merged || pr.state !== "open") return closedMeanwhile(pr, name, updated);
+    // The branch as GitHub has it: its pull request shows a push a moment late (L4-creds-22).
+    const branch = await host.getBranchHead(ref.repo, pr.head.ref).catch(() => null);
+    const stale = updated && pr.head.sha === input.head_sha;
+    const onHost = branch ?? (stale ? head : pr.head.sha);
+    if (onHost !== head) return { ...headMoved(name, onHost, head), updated };
+    if (!stale && pr.mergeable === false)
+      return conflictOnHost(deps, ref.repo, input.worktree, pr, name, head, updated);
+    const wait = waits[tried];
+    if (wait === undefined)
+      return {
+        status: "host_updating",
+        message: `${refused.message} (asked ${tried + 1} times, the pull request still at ${short(head)})`,
+        sentence: hostUpdatingWords(name, refused.status === "host_updating" ? pr.base.ref : null),
+        headSha: head,
+        updated,
+      };
+    await settleClock.sleep(wait, ctx.signal);
+    // R-lock: the record may have moved while this merge waited.
+    if (deps.stillMayMerge && !(await deps.stillMayMerge(head))) return superseded(head, updated);
+  }
+}
+
+/** F19: real time for the waits on GitHub (`MergePrToolDeps.settleClock`). */
+const REAL_TIME: Pick<Clock, "sleep"> = new SystemClock();
+
+/** The pull request was merged or closed while the merge step looked at it. */
+function closedMeanwhile(
+  pr: Pick<PullRequestInfo, "merged" | "mergeCommitSha">,
+  name: string,
+  updated: boolean,
+): MergePrArtifacts {
+  return {
+    status: "closed",
+    message: pr.merged ? "merged meanwhile" : "the pull request was closed meanwhile",
+    ...(pr.merged
+      ? { alreadyMerged: true, ...(pr.mergeCommitSha ? { mergeSha: pr.mergeCommitSha } : {}) }
+      : { sentence: `${name} was closed without merging.` }),
+    updated,
+  };
+}
+
+/** GitHub reports the pull request does not merge cleanly into its base. */
+async function conflictOnHost(
+  deps: MergePrToolDeps,
+  repo: RepoRef,
+  worktree: string | undefined,
+  pr: Pick<PullRequestInfo, "head" | "base">,
+  name: string,
+  head: string,
+  updated: boolean,
+): Promise<MergePrArtifacts> {
+  // The files, when the task folder can tell (the host only says "not mergeable").
+  const files = worktree ? await conflictsIn(deps, repo, worktree, pr.base.ref) : [];
+  return {
+    status: "conflict",
+    message: `the host reports ${pr.head.ref} conflicts with ${pr.base.ref}${files.length ? ` in ${files.join(", ")}` : ""}`,
+    sentence: `${name} conflicts with ${pr.base.ref}${files.length ? ` in ${listWords(files.slice(0, 3))}` : ""}: resolve the conflict on GitHub, then merge it.`,
+    ...(files.length ? { conflicts: files } : {}),
+    headSha: head,
+    updated,
+  };
 }
 
 /**
@@ -618,9 +701,27 @@ async function conflictsIn(
   }
 }
 
-/** The host's own refusal of the merge, in the record's words. */
-function hostRefused(name: string, message: string): Omit<MergePrArtifacts, "updated"> {
+/**
+ * The host's own refusal of the merge, in the record's words. A refusal that names the head
+ * (`head_moved`) or GitHub's "Base branch was modified" (`host_updating`, F19) is only what
+ * GitHub said: `mergeChecked` reads the pull request again before it says either.
+ */
+function hostRefused(
+  name: string,
+  message: string,
+  base: string,
+): Omit<MergePrArtifacts, "updated"> {
   const said = message.replace(/^PUT \S+ -> \d+:\s*/, "").trim();
+  // F19: GitHub answers 405 "Base branch was modified. Review and try the merge again." while it
+  // works a pull request out again after its base moved (another merge into main a moment
+  // before). Nothing about the pull request's own head: before, the /modified|head/ below took it
+  // for a head that moved after the review.
+  if (/base branch was modified/i.test(said))
+    return {
+      status: "host_updating",
+      message: `the host refused the merge: ${said}`,
+      sentence: hostUpdatingWords(name, base),
+    };
   if (/merge commits are not allowed/i.test(said))
     return {
       status: "merge_commits_off",
@@ -650,6 +751,18 @@ function hostRefused(name: string, message: string): Omit<MergePrArtifacts, "upd
     message: `the host refused the merge: ${said}`,
     sentence: `GitHub refused to merge ${name}: open it on GitHub and merge it yourself.`,
   };
+}
+
+/**
+ * F19: the record's sentence when GitHub kept refusing the merge for a few seconds while the
+ * pull request on GitHub was still the one being merged: "GitHub was still updating #67 after a
+ * change to main: press Merge again in a moment." (`base`: GitHub said its base was modified);
+ * the Overview still offers Merge for it.
+ */
+export function hostUpdatingWords(name: string, base: string | null): string {
+  return base
+    ? `GitHub was still updating ${name} after a change to ${base}: press Merge again in a moment.`
+    : `GitHub did not merge ${name} yet: press Merge again in a moment, or merge it on GitHub.`;
 }
 
 /**

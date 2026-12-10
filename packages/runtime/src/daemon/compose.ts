@@ -589,6 +589,12 @@ export interface ComposeOptions {
    * failed (`RepositoryUse` `readWaitMs`); default `READ_WAIT_MS`.
    */
   githubReadWaitMs?: number;
+  /**
+   * F19 (tests): the merge's waits while GitHub refuses it with the pull request still at the
+   * head being merged ("Base branch was modified"; `MergePrToolDeps.hostSettleMs`); default
+   * `HOST_SETTLE_MS`, 15 s in all.
+   */
+  mergeSettleMs?: readonly number[];
   /** Injected Headroom port (tests); otherwise the adapter from FORERUNNER_HEADROOM_* (ADR 0003). */
   headroom?: HeadroomPort;
   registryDir?: string;
@@ -3755,6 +3761,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ...(env.FORERUNNER_MERGE_CHECKS_POLL_MS?.trim()
       ? { checksPollMs: positiveMs(env.FORERUNNER_MERGE_CHECKS_POLL_MS, 30_000) }
       : {}),
+    ...(opts.mergeSettleMs ? { hostSettleMs: opts.mergeSettleMs } : {}),
   });
   // Every merge the step makes (a session's, a retry's, a resumed one): the project's screens
   // refresh and the daemon log names the record. 'dependent-branches' and 'merged-copy'

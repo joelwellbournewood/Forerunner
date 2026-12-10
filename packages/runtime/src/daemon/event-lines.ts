@@ -636,6 +636,9 @@ export function leftOpenLine(prWords: string, status: string, reason: string): s
           : `${PR} waits for you to merge it: press Merge on the Overview.`;
     case "head_moved":
       return `${PR} changed after the review, so it waits for you (Inbox).`;
+    // F19: GitHub kept refusing the merge while the pull request was still the reviewed one.
+    case "host_updating":
+      return `${PR} is not merged yet: GitHub was still updating it. Press Merge on the Overview again in a moment.`;
     case "conflict":
       return `${PR} conflicts with main, so it waits for you (Inbox).`;
     case "checks_failed":
