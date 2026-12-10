@@ -1,0 +1,5 @@
+diff -r /tmp/frbench/stepP/judge/repo/kite/trips.html /tmp/frbench/stepP/judge/out-verify-tests-4/copies/trips-both-gone/kite/trips.html
+15c15
+< <li>Lake day, Sun 7 Mar 2027 · <a href="calendar/2027-03-07-lake-day.ics">Add to calendar</a></li>
+---
+> <li>Lake day, Sun 7 Mar 2027</li>

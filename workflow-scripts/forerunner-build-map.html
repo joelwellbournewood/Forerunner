@@ -44,6 +44,9 @@ h2{font-size:24px;line-height:1.2;margin:0 0 10px;font-weight:800}
 .route h3{font-size:17px;margin:0;font-weight:700;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .route h3 .when{font-size:14px;font-weight:600;color:var(--soft)}
 .route p{margin:3px 0 0;color:var(--soft);font-size:15px}
+.route ul{margin:4px 0 0;padding-left:20px;color:var(--soft);font-size:15px}
+.route ul li{position:static;padding:0;margin:1px 0;list-style:disc}
+.route ul li::before{display:none}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:4px}
 .t-done{background:var(--green);color:#fff}
 .t-now{background:var(--blue);color:#fff}
@@ -76,14 +79,14 @@ details li{margin:5px 0}
 </style>
 <div class="wrap">
 <h1>Forerunner: where things stand</h1>
-<p class="lede"><b>The plan is now usability first.</b> Next comes one real project with the real model, then fixes for what it finds plus 15 known items, an independent check and the hand-over, about <b>Tuesday 22 December</b>. Work continues now: you said my weekly allowance is at 78%. I pause at 92% and carry on after the reset on Sunday.</p>
-<p class="stamp">Updated Thursday 10 December 2026, 00:45 UTC. All times UTC.</p>
+<p class="lede"><b>The plan is now usability first.</b> The real project on the installed app is done: the club's page and calendar files are right, the tests are not reliable, and the app's reviewer let real misses through. Then come fixes for what it found plus 15 known items, an independent check and the hand-over, about <b>Tuesday 22 December</b>. Work is paused now, because step 3 would take my weekly allowance past 92%; it restarts after the reset on Sunday 13 December, or sooner if your reading shows room.</p>
+<p class="stamp">Updated Thursday 10 December 2026, 07:15 UTC. All times UTC.</p>
 
 <div class="figs" role="list">
  <div class="fig" role="listitem"><div class="n">about 22 Dec</div><div class="l">hand-over (19 to 29 Dec); the old plan said 5 Jan</div></div>
  <div class="fig" role="listitem"><div class="n">about 109 h</div><div class="l">of work left from now (78 to 146)</div></div>
- <div class="fig" role="listitem"><div class="n">USD 1.38</div><div class="l">of the USD 100 for real-model checks spent</div>
-  <div class="meter" aria-label="USD 1.38 of 100 spent"><i style="width:1.4%;background:var(--ink)"></i></div></div>
+ <div class="fig" role="listitem"><div class="n">USD 5.20</div><div class="l">of the USD 100 for real-model checks spent (6 Dec check 1.38, real project 3.82 at 06:44)</div>
+  <div class="meter" aria-label="USD 5.20 of 100 spent"><i style="width:5.2%;background:var(--ink)"></i></div></div>
  <div class="fig" role="listitem"><div class="n">78%</div><div class="l">of my weekly Claude allowance, your reading at about 23:00 on 9 Dec; I stop at 92%</div>
   <div class="meter" aria-label="78% of the weekly allowance used, your reading; stop at 92%"><i style="width:78%;background:var(--blue)"></i><span class="stop" style="left:92%"></span></div></div>
 </div>
@@ -94,12 +97,40 @@ details li{margin:5px 0}
  <ol class="route" aria-label="The plan, in order">
   <li class="done"><span class="dot"></span><h3>Steps 1 to 4 <span class="tag t-done">Done</span><span class="when">6 to 8 Dec</span></h3><p>Stop always stops; the fixes from the 6 December real-model check; helpers (a cheaper model doing small jobs for the coder and the researcher) that you can see and switch off.</p></li>
   <li class="done"><span class="dot"></span><h3>What is left, ranked <span class="tag t-done">Done</span><span class="when">9 Dec</span></h3><p>Every open item rated by how much it matters to you. None of the 182 open fixes stops you using the app. See <a href="https://claude.ai/artifact/AjZrzCng2rbsSpy9Vm7w9R">the ranked list</a>.</p></li>
-  <li class="stopped"><span class="dot"></span><h3>A01, the rounding work <span class="tag t-stop">Stopped</span><span class="when">9 Dec, 22:47</span></h3><p>It makes every screen show the same figure, cut to whole centimes. All of it rates "does not matter", so I stopped its last round. Its code is kept on its own branch.</p></li>
+  <li class="stopped"><span class="dot"></span><h3>A01, the rounding work <span class="tag t-stop">Stopped</span><span class="when">9 Dec, 22:47</span></h3><p>It makes every screen show the same figure, cut to whole centimes. All of it rates "does not matter", so I stopped its last round. What was finished joined the main code on 10 Dec (step 1).</p></li>
   <li class="done"><span class="dot"></span><h3>The new plan saved <span class="tag t-done">Done</span><span class="when">9 Dec, 23:10</span></h3><p>The plan, with the 7 rough edges you added, is in the hand-over notes on GitHub.</p></li>
-  <li class="now"><span class="dot"></span><h3>1. A01 joins the main code <span class="tag t-now">Now</span><span class="when">about 4 h · started 23:12</span></h3><p>Merged on my machine without conflicts. The test runs found two things A01's unchecked last round broke, both fixed: an email test still expected the old wording of a cost under a centime, and the phone's Remote screen crashed on older Android phones (a text method their built-in browser lacks; a new check now catches this). On the fixed code every suite passed here (00:21), and on GitHub the desktop app (with the Windows and Linux installers) and Android passed. One Windows test failed because Docker on GitHub's machine took 15 seconds to answer, and that test waited on it for no reason. Fixed: the test no longer asks Docker (00:25); on the new GitHub run that Windows job passed. Two jobs are still running (00:45). It joins only if all pass.</p></li>
-  <li class="next"><span class="dot"></span><h3>2. A real project, start to finish <span class="tag t-you">Needs a new GitHub key</span><span class="when">about 13 h · from 10 Dec</span></h3><p>Designed and checked (00:44): the kite club's 2027 season page, with calendar files and tests, built on the installed Linux app with the real model over two days. Expected about USD 6, at most about 11; I stop all spending at USD 12, well under the 25 cap. Every step and every line I will type is on <a href="https://claude.ai/artifact/WDSzf7GzabYrDtg4kjtudp">the real project plan</a>. It cannot start yet: the test repository's GitHub key runs out today at 04:25.</p></li>
-  <li class="pause"><span class="dot"></span><h3>Pause at 92% <span class="when">likely during step 2, about 10 to 11 Dec · until Sun 13 Dec, 05:00</span></h3><p>When the allowance reaches 92%, I stop and save. Work restarts by itself on Sunday at 05:10.</p></li>
-  <li class="next"><span class="dot"></span><h3>3. Fix what it finds, 8 known fixes and 7 rough edges <span class="when">about 51 h · about 13 to 18 Dec</span></h3><p>The 8: agents skipping skills you switched on; a plan making a task wait for another task's file; paid work marked failed when GitHub limits requests; a skill not reaching the reviewer; Windows repositories with unusual file names; a token sent to the wrong GitHub on company servers; two missing safety tests.</p><p>The 7 rough edges you would notice: the Overview showing a waiting plan twice and a coded folder path; no word after Stop that the finished work was kept; Start sitting silent while GitHub is slow (two items); a Merge lost when you quit right after; an "Answer" button with nothing to answer.</p></li>
+  <li class="done"><span class="dot"></span><h3>1. A01 joins the main code <span class="tag t-done">Done</span><span class="when">10 Dec, 00:51 · took 1 h 40</span></h3><p>Merged on my machine without conflicts. The test runs found two things A01's unchecked last round broke, both fixed: an email test still expected the old wording of a cost under a centime, and the phone's Remote screen crashed on older Android phones (a text method their built-in browser lacks; a new check now catches this). On the fixed code every suite passed here (00:21), and on GitHub the desktop app (with the Windows and Linux installers) and Android passed. One Windows test failed because Docker on GitHub's machine took 15 seconds to answer, and that test waited on it for no reason. Fixed: the test no longer asks Docker (00:25). Every GitHub job then passed on Windows and Linux, and A01 joined the main code at 00:51.</p></li>
+  <li class="done"><span class="dot"></span><h3>2. A real project, start to finish <span class="tag t-done">Done</span><span class="when">10 Dec, 04:30 to 07:15 · USD 3.82</span></h3><p>Designed and checked (00:44): the kite club's 2027 season page, with calendar files and tests, built on the installed Linux app with the real model over two days. Expected about USD 6, at most about 11; I stop all spending at USD 12, well under the 25 cap. Every step and every line I will type is on <a href="https://claude.ai/artifact/WDSzf7GzabYrDtg4kjtudp">the real project plan</a>. <b>Day 1 done at 06:16: USD 3.27 spent</b> (the app's own cost record). All 10 tasks ran and were accepted by the reviewer, each with its own pull request. The docs pull request is merged on GitHub. You did not answer about the club files, so at 05:30 I took the route that needs no push: the dates went into the brief, and the house-style note became a skill from a folder on this computer.</p><p><b>What worked as a person would want:</b></p>
+ <ul>
+  <li>the plan in a minute, and a change to it as one new card;</li>
+  <li>chat budgets and changes read back before a Yes, each with Undo;</li>
+  <li>every page task (and the tester) read the house-style skill;</li>
+  <li>Stop now stopped the tests task in 0.4 seconds;</li>
+  <li>Quit from the tray warned first, stopped cleanly in 3 seconds, and after reopening the app said "Stopped: Forerunner was closed";</li>
+  <li>a Merge pressed just before Quit was finished, not lost;</li>
+  <li>"Left this month" always matched the cost record.</li>
+ </ul><p><b>The main problem:</b> the research task (what Google Calendar and the iPhone need from a calendar file) paused at its budget twice with nothing written, and only finished after a note from me. In all it cost CHF 1.40, about 3 times its plan. Each run re-read the whole calendar standard, and its "wrap up now" step was its most expensive one, because the app's stored copy of the conversation is thrown away at that point.</p><p><b>14 findings, one that stops a person</b> (the research task). The others are smaller, for example:</p>
+ <ul>
+  <li>"go on with" a paused task is answered "Nothing changed" instead of offering Resume;</li>
+  <li>a chat change reads back "what done looks like" without the new words;</li>
+  <li>after Stop nothing says the work was kept;</li>
+  <li>Settings keeps saying "downloading" after the sandbox download ends.</li>
+ </ul><p><b>Day 2, from 06:18: USD 0.55 more, USD 3.82 in all</b> (06:44). What it showed:</p>
+ <ul>
+  <li><b>Merging:</b> all 10 pull requests are merged and none is open; the app merged chains in order ("Merging #73 and #74 in order"). Once it wrongly refused one, saying it had changed after the review when it had not; following its own advice I merged that one on GitHub, and the app caught up within 20 seconds.</li>
+  <li><b>Questions about earlier work</b> (5, on the real model): 3 right, 1 partly, 1 wrong. The wrong one said "Nothing has been merged yet today" two minutes after a merge.</li>
+  <li><b>A second skill</b> (how the club's tests are written), added and limited to the tester and the reviewer: the screens said exactly that, but the tester never got it. The app fixes each task's skills when it plans the task, so a skill added later is not used, even when you send the task back with a note naming it, and nothing says so.</li>
+  <li><b>Sending work back</b> from the task list and from an Inbox conflict card: both reran and were accepted, and both conflicts were gone.</li>
+  <li><b>Money on screen:</b> the Costs page, every task's figure and the app's own cost record agree (CHF 3.05 shown for CHF 3.0595 recorded, cut to the centime as designed).</li>
+ </ul><p><b>The finished site, judged without trusting the app</b> (07:13; four independent judges, every problem re-checked by another trying to disprove it):</p>
+ <ul>
+  <li><b>The page is right:</b> opened from the folder with no internet, at laptop and phone width, it shows the eight club days, the right "Next club day" on 1 Mar, 2 Aug and 4 Oct, your two answers exactly, and a working month filter and calendar links.</li>
+  <li><b>The calendar files are right:</b> every time is correct on a phone, across the 28 March clock change.</li>
+  <li><b>The tests are not reliable:</b> about 1 run in 30 fails, and a wrong time put into a calendar file is never caught, because two tests rewrite the club's files while the others read them.</li>
+  <li><b>House style partly:</b> the home and events pages got the new links but still break the style rules.</li>
+ </ul><p><b>The lesson for the app:</b> its reviewer accepted all of this with grades of 80 to 92, so "Accepted" can hide real misses. <b>10 new findings on Day 2</b>, 24 in all; the ones that matter most go first in step 3.</p></li>
+  <li class="pause now"><span class="dot"></span><h3>Pause until the weekly reset <span class="tag t-now">Now</span><span class="when">from 10 Dec, about 07:20 · until Sun 13 Dec, 05:00</span></h3><p>Step 3 is about 51 hours of work and would take my allowance past 92% (my estimate is 87 to 91% now), so I do not start it. Everything is saved. Work restarts by itself on Sunday at 05:10, sooner if your reading shows room.</p></li>
+  <li class="next"><span class="dot"></span><h3>3. Fix what it finds, 8 known fixes and 7 rough edges <span class="when">about 51 h · about 13 to 18 Dec</span></h3><p>First, what the real project found: the research task that cannot finish within its budget, the false "changed after the review" that blocks a merge, a skill added after the plan never reaching the planned tasks, and a reviewer that accepts tests that rewrite the files they check and pages that break the house style.</p><p>The 8: agents skipping skills you switched on (now seen for real); a plan making a task wait for another task's file; paid work marked failed when GitHub limits requests; a skill not reaching the reviewer; Windows repositories with unusual file names; a token sent to the wrong GitHub on company servers; two missing safety tests.</p><p>The 7 rough edges you would notice: the Overview showing a waiting plan twice and a coded folder path; no word after Stop that the finished work was kept; Start sitting silent while GitHub is slow (two items); a Merge lost when you quit right after; an "Answer" button with nothing to answer.</p></li>
   <li class="next"><span class="dot"></span><h3>4. The independent final check <span class="when">about 33 h · about 18 to 21 Dec</span></h3><p>Agents who wrote none of the fixes walk every main use with the real model, including a task budget and the monthly cap stopping work midway. Up to USD 73.</p></li>
   <li class="next"><span class="dot"></span><h3>5. Hand-over <span class="when">about 8 h · about Tue 22 Dec</span></h3><p>The installer, the update log with a "Check in the app" step for each fix, and an honest list of what was tried for real and what was not.</p></li>
   <li class="next"><span class="dot"></span><h3>Then: your turn <span class="tag t-you">You</span></h3><p>You install it and walk six steps on Linux and Windows; I fix what you find. After that, the phone app gets its own review.</p></li>
@@ -111,8 +142,7 @@ details li{margin:5px 0}
  <div class="box you">
   <h2>What I need from you</h2>
   <ul>
-   <li><b>Now: a new GitHub key for the test repository.</b> The current one runs out today, 10 Dec at 04:25. A fine-grained token for joelwellbournewood/forerunner-sandbox only: Contents and Pull requests read and write, Metadata read, valid at least 7 days (30 covers the final check). Put it in the cloud environment menu, Edit "Forerunner", as the new value of FORERUNNER_TEST_GITHUB_TOKEN, not in the chat. The real project starts once I can see it.</li>
-   <li><b>Now and then:</b> a reading of my weekly allowance. Thank you for the 78% one; I can only estimate it, and my estimate was 8 points too high.</li>
+   <li><b>Now, if you can:</b> a reading of my weekly allowance. With a clear margin under 92% I start step 3 at once; otherwise I wait for Sunday. Your last was 78% at about 23:00 on 9 Dec; after almost 8 hours of work since, my rough estimate is 87 to 91% (an estimate only; mine was 8 points too high last time). If you see 92% or more, tell me and I stop at once.</li>
    <li><b>Optional, before the final check (about 18 Dec):</b> a second GitHub account, for a real two-person check; your Claude login, to check paying through your subscription; and whether the final check may spend up to USD 73 or only USD 45.</li>
    <li><b>About 22 Dec:</b> install the new version and walk the six checklist steps (one needs Docker Desktop).</li>
   </ul>
@@ -126,7 +156,7 @@ details li{margin:5px 0}
  </div>
  <div class="box">
   <h2>Money</h2>
-  <p>Of the USD 100 for real-model checks: USD 1.38 spent (the 6 Dec check), up to USD 25 for the real project (expected about 6), about USD 73 for the final check. Everything else runs on free stand-ins. The app shows francs; this budget is in dollars because Claude bills in dollars.</p>
+  <p>Of the USD 100 for real-model checks: USD 1.38 spent on the 6 Dec check, USD 3.82 on the real project, now finished (expected about 6, stop at 12, cap 25), about USD 73 for the final check. Everything else runs on free stand-ins. The app shows francs; this budget is in dollars because Claude bills in dollars.</p>
  </div>
 </aside>
 </div>
@@ -138,18 +168,19 @@ details li{margin:5px 0}
   <thead><tr><th>Feature</th><th>Now</th><th>What was seen, and what happens next</th></tr></thead>
   <tbody>
    <tr><td>A plan from one line, then the work runs</td><td><span class="st s-works">Works</span></td><td>A one-line brief gave a clear two-task plan with costs; the result worked and the money matched the bill.</td></tr>
-   <tr><td>Stopping a run</td><td><span class="st s-works">Works</span></td><td>Stop now ended a session in 0.6 s with nothing spent after it; a gap in its first moments was fixed on 6 Dec.</td></tr>
-   <tr><td>Steering from chat</td><td><span class="st s-mostly">Mostly</span></td><td>Changes are read back and made as read back. "Let's not do X for now" was read as Cancel; fixed 7 Dec, tried again in the real project.</td></tr>
+   <tr><td>Stopping a run</td><td><span class="st s-works">Works</span></td><td>On the installed app on 10 Dec, Stop now stopped a task in 0.4 s, and Quit from the tray stopped a running task in 3 s, with nothing billed after. After reopening, the app said "Stopped: Forerunner was closed". Nothing says the work so far was kept (a rough edge in step 3).</td></tr>
+   <tr><td>Steering from chat</td><td><span class="st s-mostly">Mostly</span></td><td>In the real project, budgets, pause, resume, a new task and "wait for" were all read back and done with Undo. Two misses: "go on with" a paused task got "Nothing changed", and a change to what done looks like is read back without the new words.</td></tr>
    <tr><td>A stronger model for hard questions</td><td><span class="st s-mostly">Mostly</span></td><td>Offered on 4 of 4 questions that needed it and on none of 4 quick ones; Go ahead asked twice on 2 of 4 presses. Fixed 7 Dec; the final check tries it again.</td></tr>
    <tr><td>One repository, one project</td><td><span class="st s-mostly">Mostly</span></td><td>A second project on a repository in use was refused, naming the first; "open it" right after got "Which project?". Fixed 7 Dec; the final check tries it again.</td></tr>
-   <tr><td>Chat remembers past work</td><td><span class="st s-partly">Partly</span></td><td>Gave the date in only 3 of 12 answers. Fixed with stand-ins; the final check needs 10 of 12 on the real model.</td></tr>
-   <tr><td>Skills you switch on</td><td><span class="st s-mostly">Mostly</span></td><td>The coder read 1 of the 2 skills its task named, the tester none. A fix is in step 3.</td></tr>
-   <tr><td>Pause at a task budget, then Continue</td><td><span class="st s-partly">Partly</span></td><td>Works before the first step; a pause in the middle of work was never reached with the real model. The final check does it on purpose.</td></tr>
+   <tr><td>Chat remembers past work</td><td><span class="st s-partly">Partly</span></td><td>6 Dec: gave the date in only 3 of 12 answers; fixed with stand-ins. In the real project on 10 Dec, 3 of 5 answers about earlier work were right, 1 partly and 1 wrong ("nothing merged yet today" right after a merge). The final check needs 10 of 12.</td></tr>
+   <tr><td>Skills you switch on</td><td><span class="st s-partly">Partly</span></td><td>In the real project, every page task and the tester read the house-style skill (6 Dec: the tester read none). But a skill added after the plan never reached the tasks already planned, even after Redo with a note naming it, and nothing said so. Fix in step 3.</td></tr>
+   <tr><td>Pause at a task budget, then Continue</td><td><span class="st s-partly">Partly</span></td><td>Reached for real on 10 Dec: the research task paused mid-work with clear words and a Continue button. But Continue started it again from nothing, and it paused a second time with nothing written; only a note from the person got it to finish. Fix in step 3.</td></tr>
    <tr><td>The monthly cap stops spending</td><td><span class="st s-mostly">Mostly</span></td><td>Stopped before the first step with nothing spent. A stop in the middle of work was never reached with the real model; the final check does it.</td></tr>
-   <tr><td>GitHub pull requests and merging</td><td><span class="st s-partly">Partly</span></td><td>Pull requests made on a stand-in GitHub on 6 Dec; merging with the real model was last tried on 17 Nov. The real project merges for real.</td></tr>
+   <tr><td>GitHub pull requests and merging</td><td><span class="st s-mostly">Mostly</span></td><td>The real project made 10 real pull requests, each showing what it merges first, and all 10 are merged, chains in order; a Merge pressed just before Quit finished. One was wrongly refused as "changed after the review" (I merged it on GitHub, as the app advised). Fix in step 3.</td></tr>
+   <tr><td>Costs shown on screen</td><td><span class="st s-works">Works</span></td><td>In the real project, the Costs page, each task's figure, the Start dialog's "Left this month" and the app's own cost record agreed every time, within the centime.</td></tr>
    <tr><td>Setup and first look</td><td><span class="st s-mostly">Mostly</span></td><td>Clear on a new setup, run from source. The real project uses the installed app.</td></tr>
    <tr><td>Install on Windows and Linux</td><td><span class="st s-mostly">Mostly</span></td><td>Installers build and install on both; you have not installed this version yet.</td></tr>
-   <tr><td>Helpers</td><td><span class="st s-partly">Partly</span></td><td>Built and visible, on for the coder and the researcher. Never measured with the real model; the final check does (about USD 5).</td></tr>
+   <tr><td>Helpers</td><td><span class="st s-partly">Partly</span></td><td>Built and visible, on for the coder and the researcher. In the real project's 17 work runs no helper was used, so they are still unmeasured; the final check does it (about USD 5).</td></tr>
    <tr><td>Paying through your Claude subscription</td><td><span class="st s-unchk">Not checked</span></td><td>Not tried with the real model since 20 Oct; needs your Claude login.</td></tr>
    <tr><td>Two people on one repository</td><td><span class="st s-unchk">Stand-ins only</span></td><td>Passes 41 of 43 steps with stand-ins; never with two real accounts. Not your everyday use, so a rough edge.</td></tr>
    <tr><td>The phone app</td><td><span class="st s-unchk">Not reviewed</span></td><td>It exists and parts match the desktop; its own review comes after the hand-over.</td></tr>
@@ -159,6 +190,7 @@ details li{margin:5px 0}
 
 <section class="band">
  <details><summary>Done so far, newest first</summary><ul>
+  <li><b>10 Dec.</b> A01 (the rounding work) joined the main code after every check passed, with three fixes on the way: an email test, a crash on older Android phones, and a test that waited on Docker. The real project designed and checked; the installed Linux app set up with both keys, the cap lowered to CHF 16 and the sandbox downloaded. The real project started at 05:49 without the club files (no answer by 05:30). Day 1 was done by 06:16: 10 tasks accepted, one merge made, USD 3.27, 14 findings, one of which stops a person (the research task). Day 2 from 06:18: questions about earlier work, all 10 pull requests merged, a second skill, two tasks sent back and redone, costs checked on every screen; USD 3.82 in all at 06:44; judging at 07:13: page and calendar files right, tests unreliable, house style partly; work paused at about 07:20 until the weekly reset.</li>
   <li><b>9 Dec.</b> Every open item ranked by how much it matters to you; the new plan agreed at 21:27; the rounding work (A01) stopped at 22:47, its code kept; 7 rough edges added at your request; work carries on tonight after your 78% reading.</li>
   <li><b>8 Dec.</b> Helpers you can see and switch off; two Windows test fixes. Every check green on Windows, Linux and Android.</li>
   <li><b>7 Dec.</b> Helpers, the safe core; the fixes for what the 6 Dec real-model check found.</li>

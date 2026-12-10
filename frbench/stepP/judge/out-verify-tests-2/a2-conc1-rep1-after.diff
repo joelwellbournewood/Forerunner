@@ -1,0 +1,14 @@
+diff -r /tmp/frbench/stepP/judge/repo/kite/calendar/2027-04-04-hill-day.ics /tmp/frbench/stepP/judge/out-verify-tests-2/copies/plant-a2-eventsjs-date-__test_concurrency_1_-1/kite/calendar/2027-04-04-hill-day.ics
+8,9c8,9
+< DTSTART:20270404T090000Z
+< DTEND:20270404T140000Z
+---
+> DTSTART:20270411T090000Z
+> DTEND:20270411T140000Z
+diff -r /tmp/frbench/stepP/judge/repo/kite/calendar/season-2027.ics /tmp/frbench/stepP/judge/out-verify-tests-2/copies/plant-a2-eventsjs-date-__test_concurrency_1_-1/kite/calendar/season-2027.ics
+18,19c18,19
+< DTSTART:20270404T090000Z
+< DTEND:20270404T140000Z
+---
+> DTSTART:20270411T090000Z
+> DTEND:20270411T140000Z

@@ -1,0 +1,287 @@
+TAP version 13
+# file:///tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.mjs:91
+#   for (const day of days) files[day.slug + '.ics'] = calendar([day]);
+#                     ^
+# TypeError: days is not iterable
+#     at buildAll (file:///tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.mjs:91:21)
+#     at file:///tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.mjs:100:17
+#     at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+#     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+#     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+# Node.js v22.23.5
+# Subtest: running twice gives identical files; nine files
+not ok 1 - running twice gives identical files; nine files
+  ---
+  duration_ms: 145.812986
+  type: 'test'
+  location: '/tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.test.mjs:20:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Command failed: /opt/node22/bin/node /tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.mjs
+    file:///tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.mjs:91
+      for (const day of days) files[day.slug + '.ics'] = calendar([day]);
+                        ^
+    
+    TypeError: days is not iterable
+        at buildAll (file:///tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.mjs:91:21)
+        at file:///tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.mjs:100:17
+        at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+        at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+        at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+    
+    Node.js v22.23.5
+    
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    buildAll (file:///tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.mjs:91:21)
+    file:///tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.mjs:100:17
+    ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+    genericNodeError (node:internal/errors:983:15)
+    wrappedFn (node:internal/errors:537:14)
+    checkExecSyncError (node:child_process:916:11)
+    execFileSync (node:child_process:952:15)
+    TestContext.<anonymous> (file:///tmp/frbench/stepP/judge/out-verify-tests-0/w-b-0307/kite/build-calendar.test.mjs:23:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: format: CRLF, folding, structure, no BOM, no METHOD
+ok 2 - format: CRLF, folding, structure, no BOM, no METHOD
+  ---
+  duration_ms: 7.01782
+  type: 'test'
+  ...
+# Subtest: times, text and UIDs
+ok 3 - times, text and UIDs
+  ---
+  duration_ms: 53.808052
+  type: 'test'
+  ...
+# Subtest: fold keeps characters whole and unfolds back
+ok 4 - fold keeps characters whole and unfolds back
+  ---
+  duration_ms: 0.628701
+  type: 'test'
+  ...
+# Subtest: events.js loads as a classic script with eight days
+ok 5 - events.js loads as a classic script with eight days
+  ---
+  duration_ms: 147.209949
+  type: 'test'
+  ...
+# Subtest: footer contains "Kite club, since 2026"
+ok 6 - footer contains "Kite club, since 2026"
+  ---
+  duration_ms: 4.47425
+  type: 'test'
+  ...
+# Subtest: formats
+ok 7 - formats
+  ---
+  duration_ms: 1.810676
+  type: 'test'
+  ...
+# Subtest: next club day uses Zurich time
+ok 8 - next club day uses Zurich time
+  ---
+  duration_ms: 27.586098
+  type: 'test'
+  ...
+# Subtest: month filter
+ok 9 - month filter
+  ---
+  duration_ms: 0.734714
+  type: 'test'
+  ...
+# Subtest: page has no forbidden things
+ok 10 - page has no forbidden things
+  ---
+  duration_ms: 0.263873
+  type: 'test'
+  ...
+# Subtest: browser wiring with a fake DOM: list, leaders, links, hidden
+ok 11 - browser wiring with a fake DOM: list, leaders, links, hidden
+  ---
+  duration_ms: 1.062934
+  type: 'test'
+  ...
+# Subtest: index.html links to season.html, which exists
+ok 12 - index.html links to season.html, which exists
+  ---
+  duration_ms: 1.070741
+  type: 'test'
+  ...
+# Subtest: events.html links to season.html, which exists
+ok 13 - events.html links to season.html, which exists
+  ---
+  duration_ms: 0.155102
+  type: 'test'
+  ...
+# Subtest: README.md mentions the season page
+ok 14 - README.md mentions the season page
+  ---
+  duration_ms: 0.122667
+  type: 'test'
+  ...
+# Subtest: the calendar folder holds exactly the nine expected .ics files
+ok 15 - the calendar folder holds exactly the nine expected .ics files
+  ---
+  duration_ms: 1.996124
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-03-07-lake-day.ics
+ok 16 - checklist for 2027-03-07-lake-day.ics
+  ---
+  duration_ms: 2.04293
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-04-04-hill-day.ics
+ok 17 - checklist for 2027-04-04-hill-day.ics
+  ---
+  duration_ms: 1.819564
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-05-02-beach-day.ics
+ok 18 - checklist for 2027-05-02-beach-day.ics
+  ---
+  duration_ms: 0.404877
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-06-06-night-flying.ics
+ok 19 - checklist for 2027-06-06-night-flying.ics
+  ---
+  duration_ms: 0.336085
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-07-04-lake-day.ics
+ok 20 - checklist for 2027-07-04-lake-day.ics
+  ---
+  duration_ms: 0.45986
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-08-08-summer-picnic.ics
+ok 21 - checklist for 2027-08-08-summer-picnic.ics
+  ---
+  duration_ms: 0.364973
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-09-05-autumn-kite-race.ics
+ok 22 - checklist for 2027-09-05-autumn-kite-race.ics
+  ---
+  duration_ms: 0.330306
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-10-03-season-close.ics
+ok 23 - checklist for 2027-10-03-season-close.ics
+  ---
+  duration_ms: 0.522614
+  type: 'test'
+  ...
+# Subtest: checklist for season-2027.ics
+ok 24 - checklist for season-2027.ics
+  ---
+  duration_ms: 1.992706
+  type: 'test'
+  ...
+# Subtest: season file has eight VEVENTs and UIDs are unique across all files
+ok 25 - season file has eight VEVENTs and UIDs are unique across all files
+  ---
+  duration_ms: 0.715998
+  type: 'test'
+  ...
+# Subtest: season-2027.txt equals the nine expected lines exactly
+ok 26 - season-2027.txt equals the nine expected lines exactly
+  ---
+  duration_ms: 1.392103
+  type: 'test'
+  ...
+# Subtest: events.js in a vm sandbox with a fake window gives eight entries matching the txt
+ok 27 - events.js in a vm sandbox with a fake window gives eight entries matching the txt
+  ---
+  duration_ms: 1.226106
+  type: 'test'
+  ...
+# Subtest: events.js is a plain script: not a module and not JSON
+ok 28 - events.js is a plain script: not a module and not JSON
+  ---
+  duration_ms: 0.73871
+  type: 'test'
+  ...
+# Subtest: next club day: Lake day before 7 Mar
+ok 29 - next club day: Lake day before 7 Mar
+  ---
+  duration_ms: 17.259969
+  type: 'test'
+  ...
+# Subtest: next club day: club day before and after its end (winter time, 7 Mar)
+ok 30 - next club day: club day before and after its end (winter time, 7 Mar)
+  ---
+  duration_ms: 0.374039
+  type: 'test'
+  ...
+# Subtest: next club day: club day before and after its end (summer time, 4 Apr)
+ok 31 - next club day: club day before and after its end (summer time, 4 Apr)
+  ---
+  duration_ms: 0.350477
+  type: 'test'
+  ...
+# Subtest: next club day: Summer picnic after the 4 Jul Lake day ends
+ok 32 - next club day: Summer picnic after the 4 Jul Lake day ends
+  ---
+  duration_ms: 1.423952
+  type: 'test'
+  ...
+# Subtest: next club day: season over after 3 Oct 17:00 Swiss time (summer time)
+ok 33 - next club day: season over after 3 Oct 17:00 Swiss time (summer time)
+  ---
+  duration_ms: 0.470442
+  type: 'test'
+  ...
+# Subtest: month filter shows only the chosen month
+ok 34 - month filter shows only the chosen month
+  ---
+  duration_ms: 0.228284
+  type: 'test'
+  ...
+# Subtest: season.html loads events.js and season.js with plain script tags, in order
+ok 35 - season.html loads events.js and season.js with plain script tags, in order
+  ---
+  duration_ms: 0.34157
+  type: 'test'
+  ...
+# Subtest: season.html has no external URL, style attribute, module or fetch
+ok 36 - season.html has no external URL, style attribute, module or fetch
+  ---
+  duration_ms: 0.400906
+  type: 'test'
+  ...
+# Subtest: season.html has the exact house footer and head tags
+ok 37 - season.html has the exact house footer and head tags
+  ---
+  duration_ms: 0.318927
+  type: 'test'
+  ...
+# Subtest: every calendar link on season.html points to an existing file
+ok 38 - every calendar link on season.html points to an existing file
+  ---
+  duration_ms: 0.413871
+  type: 'test'
+  ...
+# Subtest: the calendar links season.js builds point to existing files
+ok 39 - the calendar links season.js builds point to existing files
+  ---
+  duration_ms: 0.242597
+  type: 'test'
+  ...
+1..39
+# tests 39
+# suites 0
+# pass 38
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 403.478451

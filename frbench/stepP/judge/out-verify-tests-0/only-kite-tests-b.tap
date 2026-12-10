@@ -1,0 +1,203 @@
+TAP version 13
+# Subtest: index.html links to season.html, which exists
+ok 1 - index.html links to season.html, which exists
+  ---
+  duration_ms: 1.306728
+  type: 'test'
+  ...
+# Subtest: events.html links to season.html, which exists
+ok 2 - events.html links to season.html, which exists
+  ---
+  duration_ms: 0.219219
+  type: 'test'
+  ...
+# Subtest: README.md mentions the season page
+ok 3 - README.md mentions the season page
+  ---
+  duration_ms: 0.25017
+  type: 'test'
+  ...
+# Subtest: the calendar folder holds exactly the nine expected .ics files
+ok 4 - the calendar folder holds exactly the nine expected .ics files
+  ---
+  duration_ms: 1.296023
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-03-07-lake-day.ics
+not ok 5 - checklist for 2027-03-07-lake-day.ics
+  ---
+  duration_ms: 1.837813
+  type: 'test'
+  location: '/tmp/frbench/stepP/judge/out-verify-tests-0/only-b/kite/tests/season-calendar.test.js:97:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + '20270307T100000Z'
+    - '20270307T090000Z'
+                ^
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '20270307T090000Z'
+  actual: '20270307T100000Z'
+  operator: 'strictEqual'
+  stack: |-
+    /tmp/frbench/stepP/judge/out-verify-tests-0/only-b/kite/tests/season-calendar.test.js:136:14
+    Array.forEach (<anonymous>)
+    TestContext.<anonymous> (/tmp/frbench/stepP/judge/out-verify-tests-0/only-b/kite/tests/season-calendar.test.js:127:9)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: checklist for 2027-04-04-hill-day.ics
+ok 6 - checklist for 2027-04-04-hill-day.ics
+  ---
+  duration_ms: 1.437756
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-05-02-beach-day.ics
+ok 7 - checklist for 2027-05-02-beach-day.ics
+  ---
+  duration_ms: 0.232056
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-06-06-night-flying.ics
+ok 8 - checklist for 2027-06-06-night-flying.ics
+  ---
+  duration_ms: 0.612883
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-07-04-lake-day.ics
+ok 9 - checklist for 2027-07-04-lake-day.ics
+  ---
+  duration_ms: 0.294761
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-08-08-summer-picnic.ics
+ok 10 - checklist for 2027-08-08-summer-picnic.ics
+  ---
+  duration_ms: 0.305458
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-09-05-autumn-kite-race.ics
+ok 11 - checklist for 2027-09-05-autumn-kite-race.ics
+  ---
+  duration_ms: 0.168932
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-10-03-season-close.ics
+ok 12 - checklist for 2027-10-03-season-close.ics
+  ---
+  duration_ms: 0.401448
+  type: 'test'
+  ...
+# Subtest: checklist for season-2027.ics
+ok 13 - checklist for season-2027.ics
+  ---
+  duration_ms: 2.3315
+  type: 'test'
+  ...
+# Subtest: season file has eight VEVENTs and UIDs are unique across all files
+ok 14 - season file has eight VEVENTs and UIDs are unique across all files
+  ---
+  duration_ms: 0.495709
+  type: 'test'
+  ...
+# Subtest: season-2027.txt equals the nine expected lines exactly
+ok 15 - season-2027.txt equals the nine expected lines exactly
+  ---
+  duration_ms: 1.941469
+  type: 'test'
+  ...
+# Subtest: events.js in a vm sandbox with a fake window gives eight entries matching the txt
+ok 16 - events.js in a vm sandbox with a fake window gives eight entries matching the txt
+  ---
+  duration_ms: 1.650318
+  type: 'test'
+  ...
+# Subtest: events.js is a plain script: not a module and not JSON
+ok 17 - events.js is a plain script: not a module and not JSON
+  ---
+  duration_ms: 1.078237
+  type: 'test'
+  ...
+# Subtest: next club day: Lake day before 7 Mar
+ok 18 - next club day: Lake day before 7 Mar
+  ---
+  duration_ms: 20.847527
+  type: 'test'
+  ...
+# Subtest: next club day: club day before and after its end (winter time, 7 Mar)
+ok 19 - next club day: club day before and after its end (winter time, 7 Mar)
+  ---
+  duration_ms: 0.544776
+  type: 'test'
+  ...
+# Subtest: next club day: club day before and after its end (summer time, 4 Apr)
+ok 20 - next club day: club day before and after its end (summer time, 4 Apr)
+  ---
+  duration_ms: 0.489813
+  type: 'test'
+  ...
+# Subtest: next club day: Summer picnic after the 4 Jul Lake day ends
+ok 21 - next club day: Summer picnic after the 4 Jul Lake day ends
+  ---
+  duration_ms: 2.100433
+  type: 'test'
+  ...
+# Subtest: next club day: season over after 3 Oct 17:00 Swiss time (summer time)
+ok 22 - next club day: season over after 3 Oct 17:00 Swiss time (summer time)
+  ---
+  duration_ms: 0.696065
+  type: 'test'
+  ...
+# Subtest: month filter shows only the chosen month
+ok 23 - month filter shows only the chosen month
+  ---
+  duration_ms: 0.300174
+  type: 'test'
+  ...
+# Subtest: season.html loads events.js and season.js with plain script tags, in order
+ok 24 - season.html loads events.js and season.js with plain script tags, in order
+  ---
+  duration_ms: 0.486617
+  type: 'test'
+  ...
+# Subtest: season.html has no external URL, style attribute, module or fetch
+ok 25 - season.html has no external URL, style attribute, module or fetch
+  ---
+  duration_ms: 0.606958
+  type: 'test'
+  ...
+# Subtest: season.html has the exact house footer and head tags
+ok 26 - season.html has the exact house footer and head tags
+  ---
+  duration_ms: 0.448793
+  type: 'test'
+  ...
+# Subtest: every calendar link on season.html points to an existing file
+ok 27 - every calendar link on season.html points to an existing file
+  ---
+  duration_ms: 0.53897
+  type: 'test'
+  ...
+# Subtest: the calendar links season.js builds point to existing files
+ok 28 - the calendar links season.js builds point to existing files
+  ---
+  duration_ms: 0.342838
+  type: 'test'
+  ...
+1..28
+# tests 28
+# suites 0
+# pass 27
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 187.945251

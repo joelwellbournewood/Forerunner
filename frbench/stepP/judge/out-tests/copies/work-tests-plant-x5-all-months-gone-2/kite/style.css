@@ -1,0 +1,18 @@
+:root {
+  --kite-blue: #1d4e89;
+  --kite-sand: #f4e9d8;
+  --kite-ink: #1b1b1b;
+}
+body {
+  font-family: sans-serif;
+  background: var(--kite-sand);
+  color: var(--kite-ink);
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+a { color: var(--kite-blue); }
+h1 { color: var(--kite-blue); }
+.club-day { border-left: 4px solid var(--kite-blue); padding-left: 0.75rem; margin: 1rem 0; }
+[hidden], .is-hidden { display: none; }
+footer { margin-top: 2rem; border-top: 1px solid var(--kite-ink); padding-top: 0.5rem; }

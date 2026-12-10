@@ -1,0 +1,5 @@
+diff -r /tmp/frbench/stepP/judge/repo/kite/season.html /tmp/frbench/stepP/judge/out-verify-tests-4/copies/all-months-every/kite/season.html
+20c20
+< <option value="all" selected>All months</option>
+---
+> <option value="all">Every month</option>

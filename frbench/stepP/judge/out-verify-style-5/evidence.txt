@@ -1,0 +1,21 @@
+# hours.md in pristine repo
+     1	# Write the opening hours in hours.md
+     2	
+     3	hours.md lists the opening hours
+     4	
+     5	## Covers
+     6	
+     7	- The work itself shows this outcome (a file, a page or an output, not only the report): hours.md lists the opening hours
+
+# earlier task definition (rj-setup.cjs:39-41)
+  const t2 = await R.api(N, "POST", `/projects/${site.id}/tasks`, {
+    title: "Write the opening hours in hours.md",
+    outcome: "hours.md lists the opening hours",
+
+# runL4/sources-github.json (mtime 2026-12-01)
+son_sees": "'Write the opening hours in hours.md 6 0 / 6 (0%) CHF 0.01'. The task ran once (one coder run, one review), was accepted and merged (#54).
+
+# this round's PRs
+72 left_to_you | "On kite/trips.html, add an Add to calendar link next to Lake day for both 2027…" · pull request #72 Open Merge Open this version | title: Puts it into main with a merge commit.
+73 left_to_you | "Add a short note on the season page to README.md" · pull request #73 Open Merge Open this version | title: Puts it into main with a merge commit.
+74 left_to_you | "Add node --test tests for data, calendar files and page" · pull request #74 Open Merge Merges #73 first. Open this version | title: Merges #73 first, then this one.

@@ -1,0 +1,377 @@
+{
+ "playwrightDefault": {
+  "browserVersion": "158.0.8127.36",
+  "file-desktop": {
+   "initial": {
+    "selectValue": "all",
+    "selectText": "All months",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "navigate",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "before": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 1,
+    "visible": [
+     "Summer picnic | Sun 8 Aug 2027"
+    ],
+    "navType": "navigate",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "away": "file:///tmp/frbench/stepP/judge/work-verify-page-0/kite/index.html",
+   "afterBack": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "back_forward",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "afterReEnter": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "back_forward",
+    "persisted": false,
+    "notRestoredReasons": null,
+    "changeEvents": 0
+   },
+   "nonLocal": []
+  },
+  "file-phone": {
+   "initial": {
+    "selectValue": "all",
+    "selectText": "All months",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "navigate",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "before": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 1,
+    "visible": [
+     "Summer picnic | Sun 8 Aug 2027"
+    ],
+    "navType": "navigate",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "away": "file:///tmp/frbench/stepP/judge/work-verify-page-0/kite/index.html",
+   "afterBack": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "back_forward",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "afterReEnter": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "back_forward",
+    "persisted": false,
+    "notRestoredReasons": null,
+    "changeEvents": 0
+   },
+   "nonLocal": []
+  }
+ },
+ "bfcacheOn": {
+  "file-desktop": {
+   "initial": {
+    "selectValue": "all",
+    "selectText": "All months",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "navigate",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "before": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 1,
+    "visible": [
+     "Summer picnic | Sun 8 Aug 2027"
+    ],
+    "navType": "navigate",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "away": "file:///tmp/frbench/stepP/judge/work-verify-page-0/kite/index.html",
+   "afterBack": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "back_forward",
+    "persisted": false,
+    "notRestoredReasons": "{\"src\":null,\"id\":null,\"url\":\"file:///tmp/frbench/stepP/judge/work-verify-page-0/kite/season.html\",\"name\":null,\"reasons\":[{\"reason\":\"masked\"},{\"reason\":\"response-scheme-not-http-or-https\"}],\"children\":[]}"
+   },
+   "afterReEnter": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "back_forward",
+    "persisted": false,
+    "notRestoredReasons": "{\"src\":null,\"id\":null,\"url\":\"file:///tmp/frbench/stepP/judge/work-verify-page-0/kite/season.html\",\"name\":null,\"reasons\":[{\"reason\":\"masked\"},{\"reason\":\"response-scheme-not-http-or-https\"}],\"children\":[]}",
+    "changeEvents": 0
+   },
+   "nonLocal": []
+  },
+  "file-phone": {
+   "initial": {
+    "selectValue": "all",
+    "selectText": "All months",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "navigate",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "before": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 1,
+    "visible": [
+     "Summer picnic | Sun 8 Aug 2027"
+    ],
+    "navType": "navigate",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "away": "file:///tmp/frbench/stepP/judge/work-verify-page-0/kite/index.html",
+   "afterBack": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "back_forward",
+    "persisted": false,
+    "notRestoredReasons": "{\"src\":null,\"id\":null,\"url\":\"file:///tmp/frbench/stepP/judge/work-verify-page-0/kite/season.html\",\"name\":null,\"reasons\":[{\"reason\":\"masked\"},{\"reason\":\"response-scheme-not-http-or-https\"}],\"children\":[]}"
+   },
+   "afterReEnter": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "back_forward",
+    "persisted": false,
+    "notRestoredReasons": "{\"src\":null,\"id\":null,\"url\":\"file:///tmp/frbench/stepP/judge/work-verify-page-0/kite/season.html\",\"name\":null,\"reasons\":[{\"reason\":\"masked\"},{\"reason\":\"response-scheme-not-http-or-https\"}],\"children\":[]}",
+    "changeEvents": 0
+   },
+   "nonLocal": []
+  },
+  "http-desktop": {
+   "initial": {
+    "selectValue": "all",
+    "selectText": "All months",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "navigate",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "before": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 1,
+    "visible": [
+     "Summer picnic | Sun 8 Aug 2027"
+    ],
+    "navType": "navigate",
+    "persisted": false,
+    "notRestoredReasons": null
+   },
+   "away": "http://127.0.0.1:43213/index.html",
+   "afterBack": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "back_forward",
+    "persisted": false,
+    "notRestoredReasons": "{\"src\":null,\"id\":null,\"url\":\"http://127.0.0.1:43213/season.html\",\"name\":null,\"reasons\":[{\"reason\":\"masked\"}],\"children\":[]}"
+   },
+   "afterReEnter": {
+    "selectValue": "8",
+    "selectText": "August",
+    "liCount": 8,
+    "visibleCount": 8,
+    "visible": [
+     "Lake day | Sun 7 Mar 2027",
+     "Hill day | Sun 4 Apr 2027",
+     "Beach day | Sun 2 May 2027",
+     "Night flying | Sun 6 Jun 2027",
+     "Lake day | Sun 4 Jul 2027",
+     "Summer picnic | Sun 8 Aug 2027",
+     "Autumn kite race | Sun 5 Sep 2027",
+     "Season close | Sun 3 Oct 2027"
+    ],
+    "navType": "back_forward",
+    "persisted": false,
+    "notRestoredReasons": "{\"src\":null,\"id\":null,\"url\":\"http://127.0.0.1:43213/season.html\",\"name\":null,\"reasons\":[{\"reason\":\"masked\"}],\"children\":[]}",
+    "changeEvents": 0
+   },
+   "nonLocal": []
+  }
+ }
+}

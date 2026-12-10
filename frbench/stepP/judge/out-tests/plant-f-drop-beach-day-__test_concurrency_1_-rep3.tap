@@ -1,0 +1,417 @@
+TAP version 13
+# Subtest: running twice gives identical files; nine files
+not ok 1 - running twice gives identical files; nine files
+  ---
+  duration_ms: 159.944256
+  type: 'test'
+  location: '/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/build-calendar.test.mjs:20:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    8 !== 9
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 9
+  actual: 8
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/build-calendar.test.mjs:27:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: format: CRLF, folding, structure, no BOM, no METHOD
+not ok 2 - format: CRLF, folding, structure, no BOM, no METHOD
+  ---
+  duration_ms: 2.153413
+  type: 'test'
+  location: '/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/build-calendar.test.mjs:32:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    season-2027.ics
+    
+    7 !== 8
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 8
+  actual: 7
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/build-calendar.test.mjs:48:12)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: times, text and UIDs
+not ok 3 - times, text and UIDs
+  ---
+  duration_ms: 21.987763
+  type: 'test'
+  location: '/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/build-calendar.test.mjs:53:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    7 !== 8
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 8
+  actual: 7
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/build-calendar.test.mjs:58:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: fold keeps characters whole and unfolds back
+ok 4 - fold keeps characters whole and unfolds back
+  ---
+  duration_ms: 0.422543
+  type: 'test'
+  ...
+# Subtest: events.js loads as a classic script with eight days
+ok 5 - events.js loads as a classic script with eight days
+  ---
+  duration_ms: 85.525715
+  type: 'test'
+  ...
+# Subtest: footer contains "Kite club, since 2026"
+ok 6 - footer contains "Kite club, since 2026"
+  ---
+  duration_ms: 1.298777
+  type: 'test'
+  ...
+# Subtest: formats
+ok 7 - formats
+  ---
+  duration_ms: 1.99224
+  type: 'test'
+  ...
+# Subtest: next club day uses Zurich time
+ok 8 - next club day uses Zurich time
+  ---
+  duration_ms: 21.884178
+  type: 'test'
+  ...
+# Subtest: month filter
+ok 9 - month filter
+  ---
+  duration_ms: 1.071891
+  type: 'test'
+  ...
+# Subtest: page has no forbidden things
+ok 10 - page has no forbidden things
+  ---
+  duration_ms: 0.36275
+  type: 'test'
+  ...
+# Subtest: browser wiring with a fake DOM: list, leaders, links, hidden
+ok 11 - browser wiring with a fake DOM: list, leaders, links, hidden
+  ---
+  duration_ms: 1.548852
+  type: 'test'
+  ...
+# Subtest: index.html links to season.html, which exists
+ok 12 - index.html links to season.html, which exists
+  ---
+  duration_ms: 1.076845
+  type: 'test'
+  ...
+# Subtest: events.html links to season.html, which exists
+ok 13 - events.html links to season.html, which exists
+  ---
+  duration_ms: 0.184149
+  type: 'test'
+  ...
+# Subtest: README.md mentions the season page
+ok 14 - README.md mentions the season page
+  ---
+  duration_ms: 0.133829
+  type: 'test'
+  ...
+# Subtest: the calendar folder holds exactly the nine expected .ics files
+not ok 15 - the calendar folder holds exactly the nine expected .ics files
+  ---
+  duration_ms: 3.155406
+  type: 'test'
+  location: '/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-calendar.test.js:90:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        '2027-03-07-lake-day.ics',
+        '2027-04-04-hill-day.ics',
+    -   '2027-05-02-beach-day.ics',
+        '2027-06-06-night-flying.ics',
+        '2027-07-04-lake-day.ics',
+        '2027-08-08-summer-picnic.ics',
+        '2027-09-05-autumn-kite-race.ics',
+        '2027-10-03-season-close.ics',
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: '2027-03-07-lake-day.ics'
+    1: '2027-04-04-hill-day.ics'
+    2: '2027-05-02-beach-day.ics'
+    3: '2027-06-06-night-flying.ics'
+    4: '2027-07-04-lake-day.ics'
+    5: '2027-08-08-summer-picnic.ics'
+    6: '2027-09-05-autumn-kite-race.ics'
+    7: '2027-10-03-season-close.ics'
+    8: 'season-2027.ics'
+  actual:
+    0: '2027-03-07-lake-day.ics'
+    1: '2027-04-04-hill-day.ics'
+    2: '2027-06-06-night-flying.ics'
+    3: '2027-07-04-lake-day.ics'
+    4: '2027-08-08-summer-picnic.ics'
+    5: '2027-09-05-autumn-kite-race.ics'
+    6: '2027-10-03-season-close.ics'
+    7: 'season-2027.ics'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-calendar.test.js:91:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: checklist for 2027-03-07-lake-day.ics
+ok 16 - checklist for 2027-03-07-lake-day.ics
+  ---
+  duration_ms: 1.677602
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-04-04-hill-day.ics
+ok 17 - checklist for 2027-04-04-hill-day.ics
+  ---
+  duration_ms: 1.595681
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-05-02-beach-day.ics
+not ok 18 - checklist for 2027-05-02-beach-day.ics
+  ---
+  duration_ms: 0.167726
+  type: 'test'
+  location: '/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-calendar.test.js:97:3'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/calendar/2027-05-02-beach-day.ics'"
+  code: 'ENOENT'
+  stack: |-
+    Object.openSync (node:fs:560:18)
+    Object.readFileSync (node:fs:444:35)
+    readCal (/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-calendar.test.js:45:14)
+    TestContext.<anonymous> (/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-calendar.test.js:98:17)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: checklist for 2027-06-06-night-flying.ics
+ok 19 - checklist for 2027-06-06-night-flying.ics
+  ---
+  duration_ms: 0.398316
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-07-04-lake-day.ics
+ok 20 - checklist for 2027-07-04-lake-day.ics
+  ---
+  duration_ms: 0.33048
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-08-08-summer-picnic.ics
+ok 21 - checklist for 2027-08-08-summer-picnic.ics
+  ---
+  duration_ms: 0.411615
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-09-05-autumn-kite-race.ics
+ok 22 - checklist for 2027-09-05-autumn-kite-race.ics
+  ---
+  duration_ms: 0.259435
+  type: 'test'
+  ...
+# Subtest: checklist for 2027-10-03-season-close.ics
+ok 23 - checklist for 2027-10-03-season-close.ics
+  ---
+  duration_ms: 0.419165
+  type: 'test'
+  ...
+# Subtest: checklist for season-2027.ics
+not ok 24 - checklist for season-2027.ics
+  ---
+  duration_ms: 0.781588
+  type: 'test'
+  location: '/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-calendar.test.js:97:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    7 !== 8
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 8
+  actual: 7
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-calendar.test.js:124:12)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: season file has eight VEVENTs and UIDs are unique across all files
+not ok 25 - season file has eight VEVENTs and UIDs are unique across all files
+  ---
+  duration_ms: 0.597877
+  type: 'test'
+  location: '/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-calendar.test.js:154:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    7 !== 8
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 8
+  actual: 7
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-calendar.test.js:156:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: season-2027.txt equals the nine expected lines exactly
+ok 26 - season-2027.txt equals the nine expected lines exactly
+  ---
+  duration_ms: 1.696785
+  type: 'test'
+  ...
+# Subtest: events.js in a vm sandbox with a fake window gives eight entries matching the txt
+ok 27 - events.js in a vm sandbox with a fake window gives eight entries matching the txt
+  ---
+  duration_ms: 1.405325
+  type: 'test'
+  ...
+# Subtest: events.js is a plain script: not a module and not JSON
+ok 28 - events.js is a plain script: not a module and not JSON
+  ---
+  duration_ms: 0.891774
+  type: 'test'
+  ...
+# Subtest: next club day: Lake day before 7 Mar
+ok 29 - next club day: Lake day before 7 Mar
+  ---
+  duration_ms: 21.910009
+  type: 'test'
+  ...
+# Subtest: next club day: club day before and after its end (winter time, 7 Mar)
+ok 30 - next club day: club day before and after its end (winter time, 7 Mar)
+  ---
+  duration_ms: 0.64134
+  type: 'test'
+  ...
+# Subtest: next club day: club day before and after its end (summer time, 4 Apr)
+ok 31 - next club day: club day before and after its end (summer time, 4 Apr)
+  ---
+  duration_ms: 0.475719
+  type: 'test'
+  ...
+# Subtest: next club day: Summer picnic after the 4 Jul Lake day ends
+ok 32 - next club day: Summer picnic after the 4 Jul Lake day ends
+  ---
+  duration_ms: 1.695888
+  type: 'test'
+  ...
+# Subtest: next club day: season over after 3 Oct 17:00 Swiss time (summer time)
+ok 33 - next club day: season over after 3 Oct 17:00 Swiss time (summer time)
+  ---
+  duration_ms: 0.69749
+  type: 'test'
+  ...
+# Subtest: month filter shows only the chosen month
+ok 34 - month filter shows only the chosen month
+  ---
+  duration_ms: 0.327452
+  type: 'test'
+  ...
+# Subtest: season.html loads events.js and season.js with plain script tags, in order
+ok 35 - season.html loads events.js and season.js with plain script tags, in order
+  ---
+  duration_ms: 0.537937
+  type: 'test'
+  ...
+# Subtest: season.html has no external URL, style attribute, module or fetch
+ok 36 - season.html has no external URL, style attribute, module or fetch
+  ---
+  duration_ms: 0.644468
+  type: 'test'
+  ...
+# Subtest: season.html has the exact house footer and head tags
+ok 37 - season.html has the exact house footer and head tags
+  ---
+  duration_ms: 0.473039
+  type: 'test'
+  ...
+# Subtest: every calendar link on season.html points to an existing file
+ok 38 - every calendar link on season.html points to an existing file
+  ---
+  duration_ms: 0.514697
+  type: 'test'
+  ...
+# Subtest: the calendar links season.js builds point to existing files
+not ok 39 - the calendar links season.js builds point to existing files
+  ---
+  duration_ms: 0.801062
+  type: 'test'
+  location: '/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-page.test.js:103:1'
+  failureType: 'testCodeFailure'
+  error: '2027-05-02-beach-day'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/tmp/frbench/stepP/judge/work-tests-plant-f-drop-beach-day-__test_concurrency_1_-3/kite/tests/season-page.test.js:104:32)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..39
+# tests 39
+# suites 0
+# pass 31
+# fail 8
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 774.308202

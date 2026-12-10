@@ -1,0 +1,39 @@
+Ask: leader first names and contact email · you: answer its questions
+Save the nine club-day lines as kite/season-2027.txt · coder · about CHF 0.07
+Skills: kite-house-style
+Research what Google Calendar and iPhone need from .ics files · researcher · about CHF 0.48
+Its budget of CHF 0.48 may leave too little for its review, which then waits for Continue.
+Generate one .ics file per club day in kite/calendar/ · coder · about CHF 0.18 · after "Save the nine club-day lines as kite/season-2027.txt", "Research what Google Calendar and iPhone need from .ics files"
+Skills: kite-house-style
+Build kite/season.html with month filter and Next club day line · coder · about CHF 0.24 · after "Ask: leader first names and contact email", "Save the nine club-day lines as kite/season-2027.txt", "Generate one .ics file per club day in kite/calendar/"
+Skills: kite-house-style
+Link season page from index and events, add README note · coder · about CHF 0.22 · after "Build kite/season.html with month filter and Next club day line"
+Skills: kite-house-style
+Add node --test tests for data, calendar files and page · tester · about CHF 0.27 · after "Link season page from index and events, add README note", "Generate one .ics file per club day in kite/calendar/"
+Skills: kite-house-style
+
+About CHF 1.46 for the 6 tasks the agent does; the docs go to the project's repository as a pull request.
+
+The coder may use helpers, paid from each task's budget.
+
+The researcher may use helpers, paid from each task's budget.
+
+Decision: Plain HTML, CSS and vanilla JavaScript in kite/, generated from kite/season-2027.txt by small dependency-free Node scripts, with tests on node --test.
+
+The full decision record
+
+Decision: season page stack
+
+Decision: Plain HTML, CSS and vanilla JavaScript in kite/, generated from kite/season-2027.txt by small dependency-free Node scripts, with tests on node --test.
+
+Why
+
+The page must open by double-click with nothing loaded from the internet, so there is no framework, CDN, web font or server. Browsers block fetch() of local files, so the club days are embedded in the HTML at build time rather than read from the txt file at run time.
+
+One source file (kite/season-2027.txt) feeds both the page and the calendar files, so they cannot disagree. The tests rerun the generators and compare.
+
+The date logic sits in kite/season.js, usable from the browser and from Node, so the Next club day rule is tested directly. It uses Europe/Zurich time through Intl, which works offline.
+
+Calendar files are plain .ics (iCalendar, RFC 5545). The exact time-zone method is chosen from the research note docs/calendar-research.md, based on what Google Calendar and iPhone both accept.
+
+The repository is https://github.com/joelwellbournewood/forerunner-sandbox; Forerunner handles files and history there. There is no hosting task, because the brief asks for a local, folder-opened page.

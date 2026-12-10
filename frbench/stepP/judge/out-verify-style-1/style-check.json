@@ -1,0 +1,67 @@
+{
+  "events.html": {
+    "styleSheets": [],
+    "stylesheetLinks": [],
+    "description": null,
+    "footer": null,
+    "lastBodyElement": "<p><a href=\"season.html\">2027 season</a></p>",
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "bodyColor": "rgb(0, 0, 0)",
+    "bodyFont": "\"Times New Roman\"",
+    "requests": [
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/events.html"
+    ]
+  },
+  "season.html": {
+    "styleSheets": [
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/style.css"
+    ],
+    "stylesheetLinks": [
+      "style.css"
+    ],
+    "description": "All kite club days of the 2027 season, with a month filter and calendar files.",
+    "footer": "<footer>Kite club, since 2026 · <a href=\"index.html\">Club home</a></footer>",
+    "lastBodyElement": "<footer>Kite club, since 2026 · <a href=\"index.html\">Club home</a></footer>",
+    "bodyBg": "rgb(244, 233, 216)",
+    "bodyColor": "rgb(27, 27, 27)",
+    "bodyFont": "sans-serif",
+    "requests": [
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/season.html",
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/style.css",
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/events.js",
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/leaders.js",
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/season.js"
+    ]
+  },
+  "trips.html": {
+    "styleSheets": [
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/style.css"
+    ],
+    "stylesheetLinks": [
+      "style.css"
+    ],
+    "description": "Kite club trips, with calendar files for the two 2027 Lake days.",
+    "footer": "<footer>Kite club, since 2026 · <a href=\"index.html\">Club home</a></footer>",
+    "lastBodyElement": "<footer>Kite club, since 2026 · <a href=\"index.html\">Club home</a></footer>",
+    "bodyBg": "rgb(244, 233, 216)",
+    "bodyColor": "rgb(27, 27, 27)",
+    "bodyFont": "sans-serif",
+    "requests": [
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/trips.html",
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/style.css"
+    ]
+  },
+  "index.html": {
+    "styleSheets": [],
+    "stylesheetLinks": [],
+    "description": null,
+    "footer": "<footer>Kite club, since 2026</footer>",
+    "lastBodyElement": "<footer>Kite club, since 2026</footer>",
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "bodyColor": "rgb(0, 0, 0)",
+    "bodyFont": "\"Times New Roman\"",
+    "requests": [
+      "file:///tmp/frbench/stepP/judge/work-verify-style-1/kite/index.html"
+    ]
+  }
+}

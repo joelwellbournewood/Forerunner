@@ -1,0 +1,4603 @@
+{
+  "runs": [
+    {
+      "clock": "2027-03-01",
+      "iso": "2027-03-01T10:00:00+01:00",
+      "vp": "desktop",
+      "nowSeen": "2027-03-01T09:00:00.116Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+        "nextText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home",
+        "screenshot": "/tmp/frbench/stepP/judge/out-page/season-2027-03-01-desktop.png"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-03-01",
+      "iso": "2027-03-01T10:00:00+01:00",
+      "vp": "phone",
+      "nowSeen": "2027-03-01T09:00:00.064Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+        "nextText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 375,
+        "clientWidth": 375,
+        "bodyScrollWidth": 375,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home",
+        "screenshot": "/tmp/frbench/stepP/judge/out-page/season-2027-03-01-phone.png"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-08-02",
+      "iso": "2027-08-02T10:00:00+02:00",
+      "vp": "desktop",
+      "nowSeen": "2027-08-02T08:00:00.057Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend",
+        "nextText": "Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home",
+        "screenshot": "/tmp/frbench/stepP/judge/out-page/season-2027-08-02-desktop.png"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-08-02",
+      "iso": "2027-08-02T10:00:00+02:00",
+      "vp": "phone",
+      "nowSeen": "2027-08-02T08:00:00.061Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend",
+        "nextText": "Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 375,
+        "clientWidth": 375,
+        "bodyScrollWidth": 375,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home",
+        "screenshot": "/tmp/frbench/stepP/judge/out-page/season-2027-08-02-phone.png"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-10-04",
+      "iso": "2027-10-04T10:00:00+02:00",
+      "vp": "desktop",
+      "nowSeen": "2027-10-04T08:00:00.056Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "The 2027 season is over.",
+        "nextText": "The 2027 season is over.",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "The 2027 season is over.\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home",
+        "screenshot": "/tmp/frbench/stepP/judge/out-page/season-2027-10-04-desktop.png"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-10-04",
+      "iso": "2027-10-04T10:00:00+02:00",
+      "vp": "phone",
+      "nowSeen": "2027-10-04T08:00:00.065Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "The 2027 season is over.",
+        "nextText": "The 2027 season is over.",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 375,
+        "clientWidth": 375,
+        "bodyScrollWidth": 375,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "The 2027 season is over.\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home",
+        "screenshot": "/tmp/frbench/stepP/judge/out-page/season-2027-10-04-phone.png"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-03-07T0900",
+      "iso": "2027-03-07T09:00:00+01:00",
+      "vp": "desktop",
+      "nowSeen": "2027-03-07T08:00:00.058Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+        "nextText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-10-03T1800",
+      "iso": "2027-10-03T18:00:00+02:00",
+      "vp": "desktop",
+      "nowSeen": "2027-10-03T16:00:00.054Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "The 2027 season is over.",
+        "nextText": "The 2027 season is over.",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "The 2027 season is over.\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2026-12-10T1200",
+      "iso": "2026-12-10T12:00:00+01:00",
+      "vp": "desktop",
+      "nowSeen": "2026-12-10T11:00:00.070Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+        "nextText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-03-07T1459",
+      "iso": "2027-03-07T14:59:00+01:00",
+      "vp": "desktop",
+      "nowSeen": "2027-03-07T13:59:00.063Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+        "nextText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-03-07T1500",
+      "iso": "2027-03-07T15:00:00+01:00",
+      "vp": "desktop",
+      "nowSeen": "2027-03-07T14:00:00.055Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "Next club day: Hill day, Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+        "nextText": "Next club day: Hill day, Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "Next club day: Hill day, Sun 4 Apr 2027, 11:00-16:00, Gurten top\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-10-03T1659",
+      "iso": "2027-10-03T16:59:00+02:00",
+      "vp": "desktop",
+      "nowSeen": "2027-10-03T14:59:00.066Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "Next club day: Season close, Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+        "nextText": "Next club day: Season close, Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "Next club day: Season close, Sun 3 Oct 2027, 14:00-17:00, Gurten top\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-10-03T1700",
+      "iso": "2027-10-03T17:00:00+02:00",
+      "vp": "desktop",
+      "nowSeen": "2027-10-03T15:00:00.068Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "The 2027 season is over.",
+        "nextText": "The 2027 season is over.",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "The 2027 season is over.\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    {
+      "clock": "2027-06-06T2329",
+      "iso": "2027-06-06T23:29:00+02:00",
+      "vp": "desktop",
+      "nowSeen": "2027-06-06T21:29:00.055Z",
+      "snap": {
+        "title": "Kite club season 2027",
+        "firstBodyText": "Next club day: Night flying, Sun 6 Jun 2027, 21:30-23:30, Allmend",
+        "nextText": "Next club day: Night flying, Sun 6 Jun 2027, 21:30-23:30, Allmend",
+        "nextIsFirstChild": true,
+        "nextTop": 32,
+        "h1": "Kite club season 2027",
+        "select": {
+          "value": "all",
+          "selectedText": "All months",
+          "options": [
+            [
+              "all",
+              "All months"
+            ],
+            [
+              "3",
+              "March"
+            ],
+            [
+              "4",
+              "April"
+            ],
+            [
+              "5",
+              "May"
+            ],
+            [
+              "6",
+              "June"
+            ],
+            [
+              "7",
+              "July"
+            ],
+            [
+              "8",
+              "August"
+            ],
+            [
+              "9",
+              "September"
+            ],
+            [
+              "10",
+              "October"
+            ]
+          ]
+        },
+        "items": [
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-03-07-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Hill day",
+            "ps": [
+              "Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+              "Led by Marco",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-04-04-hill-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics"
+              }
+            ],
+            "text": "Hill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Beach day",
+            "ps": [
+              "Sun 2 May 2027, 09:30-14:00, Lido",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-05-02-beach-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics"
+              }
+            ],
+            "text": "Beach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Night flying",
+            "ps": [
+              "Sun 6 Jun 2027, 21:30-23:30, Allmend",
+              "Led by Lea",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-06-06-night-flying.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics"
+              }
+            ],
+            "text": "Night flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Lake day",
+            "ps": [
+              "Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+              "Led by Anna",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-07-04-lake-day.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics"
+              }
+            ],
+            "text": "Lake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Summer picnic",
+            "ps": [
+              "Sun 8 Aug 2027, 12:00-17:00, Allmend",
+              "Note: moved from 1 Aug, the national holiday",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-08-08-summer-picnic.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics"
+              }
+            ],
+            "text": "Summer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Autumn kite race",
+            "ps": [
+              "Sun 5 Sep 2027, 10:00-16:00, Allmend",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-09-05-autumn-kite-race.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics"
+              }
+            ],
+            "text": "Autumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar"
+          },
+          {
+            "visible": true,
+            "hiddenAttr": false,
+            "h2": "Season close",
+            "ps": [
+              "Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+              "Add to calendar"
+            ],
+            "links": [
+              {
+                "text": "Add to calendar",
+                "href": "calendar/2027-10-03-season-close.ics",
+                "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics"
+              }
+            ],
+            "text": "Season close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar"
+          }
+        ],
+        "visibleCount": 8,
+        "bodyChildren": [
+          "P#next-club-day",
+          "H1",
+          "P",
+          "P",
+          "P",
+          "P",
+          "P",
+          "UL#club-days",
+          "SCRIPT",
+          "SCRIPT",
+          "SCRIPT",
+          "FOOTER"
+        ],
+        "allLinks": [
+          {
+            "text": "Add the whole season to your calendar",
+            "href": "calendar/season-2027.ics"
+          },
+          {
+            "text": "kite-club@example.org",
+            "href": "mailto:kite-club@example.org"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-04-04-hill-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-05-02-beach-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-06-06-night-flying.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-08-08-summer-picnic.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-09-05-autumn-kite-race.ics"
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-10-03-season-close.ics"
+          },
+          {
+            "text": "Club home",
+            "href": "index.html"
+          }
+        ],
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 672,
+        "overflowEls": [],
+        "clipped": [],
+        "minFont": 16,
+        "bodyText": "Next club day: Night flying, Sun 6 Jun 2027, 21:30-23:30, Allmend\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    }
+  ],
+  "filter": [
+    {
+      "vp": "desktop",
+      "options": [
+        [
+          "all",
+          "All months"
+        ],
+        [
+          "3",
+          "March"
+        ],
+        [
+          "4",
+          "April"
+        ],
+        [
+          "5",
+          "May"
+        ],
+        [
+          "6",
+          "June"
+        ],
+        [
+          "7",
+          "July"
+        ],
+        [
+          "8",
+          "August"
+        ],
+        [
+          "9",
+          "September"
+        ],
+        [
+          "10",
+          "October"
+        ]
+      ],
+      "hasJan": false,
+      "hasNov": false,
+      "steps": [
+        {
+          "choose": "(initial)",
+          "value": "all",
+          "selectedText": "All months",
+          "visible": [
+            "Lake day | Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+            "Hill day | Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+            "Beach day | Sun 2 May 2027, 09:30-14:00, Lido",
+            "Night flying | Sun 6 Jun 2027, 21:30-23:30, Allmend",
+            "Lake day | Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+            "Summer picnic | Sun 8 Aug 2027, 12:00-17:00, Allmend",
+            "Autumn kite race | Sun 5 Sep 2027, 10:00-16:00, Allmend",
+            "Season close | Sun 3 Oct 2027, 14:00-17:00, Gurten top"
+          ]
+        },
+        {
+          "choose": "3",
+          "selectedText": "March",
+          "visible": [
+            "Lake day | Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+          ],
+          "scrollWidth": 1280,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "4",
+          "selectedText": "April",
+          "visible": [
+            "Hill day | Sun 4 Apr 2027, 11:00-16:00, Gurten top"
+          ],
+          "scrollWidth": 1280,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "5",
+          "selectedText": "May",
+          "visible": [
+            "Beach day | Sun 2 May 2027, 09:30-14:00, Lido"
+          ],
+          "scrollWidth": 1280,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "6",
+          "selectedText": "June",
+          "visible": [
+            "Night flying | Sun 6 Jun 2027, 21:30-23:30, Allmend"
+          ],
+          "scrollWidth": 1280,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "7",
+          "selectedText": "July",
+          "visible": [
+            "Lake day | Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty"
+          ],
+          "scrollWidth": 1280,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "8",
+          "selectedText": "August",
+          "visible": [
+            "Summer picnic | Sun 8 Aug 2027, 12:00-17:00, Allmend"
+          ],
+          "scrollWidth": 1280,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "9",
+          "selectedText": "September",
+          "visible": [
+            "Autumn kite race | Sun 5 Sep 2027, 10:00-16:00, Allmend"
+          ],
+          "scrollWidth": 1280,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "10",
+          "selectedText": "October",
+          "visible": [
+            "Season close | Sun 3 Oct 2027, 14:00-17:00, Gurten top"
+          ],
+          "scrollWidth": 1280,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "all",
+          "selectedText": "All months",
+          "visible": [
+            "Lake day | Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+            "Hill day | Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+            "Beach day | Sun 2 May 2027, 09:30-14:00, Lido",
+            "Night flying | Sun 6 Jun 2027, 21:30-23:30, Allmend",
+            "Lake day | Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+            "Summer picnic | Sun 8 Aug 2027, 12:00-17:00, Allmend",
+            "Autumn kite race | Sun 5 Sep 2027, 10:00-16:00, Allmend",
+            "Season close | Sun 3 Oct 2027, 14:00-17:00, Gurten top"
+          ],
+          "scrollWidth": 1280,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        }
+      ],
+      "keyboardArrowDown": {
+        "selectedText": "March",
+        "visible": [
+          "Lake day"
+        ]
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": []
+      }
+    },
+    {
+      "vp": "phone",
+      "options": [
+        [
+          "all",
+          "All months"
+        ],
+        [
+          "3",
+          "March"
+        ],
+        [
+          "4",
+          "April"
+        ],
+        [
+          "5",
+          "May"
+        ],
+        [
+          "6",
+          "June"
+        ],
+        [
+          "7",
+          "July"
+        ],
+        [
+          "8",
+          "August"
+        ],
+        [
+          "9",
+          "September"
+        ],
+        [
+          "10",
+          "October"
+        ]
+      ],
+      "hasJan": false,
+      "hasNov": false,
+      "steps": [
+        {
+          "choose": "(initial)",
+          "value": "all",
+          "selectedText": "All months",
+          "visible": [
+            "Lake day | Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+            "Hill day | Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+            "Beach day | Sun 2 May 2027, 09:30-14:00, Lido",
+            "Night flying | Sun 6 Jun 2027, 21:30-23:30, Allmend",
+            "Lake day | Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+            "Summer picnic | Sun 8 Aug 2027, 12:00-17:00, Allmend",
+            "Autumn kite race | Sun 5 Sep 2027, 10:00-16:00, Allmend",
+            "Season close | Sun 3 Oct 2027, 14:00-17:00, Gurten top"
+          ]
+        },
+        {
+          "choose": "3",
+          "selectedText": "March",
+          "visible": [
+            "Lake day | Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+          ],
+          "scrollWidth": 375,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "4",
+          "selectedText": "April",
+          "visible": [
+            "Hill day | Sun 4 Apr 2027, 11:00-16:00, Gurten top"
+          ],
+          "scrollWidth": 375,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "5",
+          "selectedText": "May",
+          "visible": [
+            "Beach day | Sun 2 May 2027, 09:30-14:00, Lido"
+          ],
+          "scrollWidth": 375,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "6",
+          "selectedText": "June",
+          "visible": [
+            "Night flying | Sun 6 Jun 2027, 21:30-23:30, Allmend"
+          ],
+          "scrollWidth": 375,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "7",
+          "selectedText": "July",
+          "visible": [
+            "Lake day | Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty"
+          ],
+          "scrollWidth": 375,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "8",
+          "selectedText": "August",
+          "visible": [
+            "Summer picnic | Sun 8 Aug 2027, 12:00-17:00, Allmend"
+          ],
+          "scrollWidth": 375,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "9",
+          "selectedText": "September",
+          "visible": [
+            "Autumn kite race | Sun 5 Sep 2027, 10:00-16:00, Allmend"
+          ],
+          "scrollWidth": 375,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "10",
+          "selectedText": "October",
+          "visible": [
+            "Season close | Sun 3 Oct 2027, 14:00-17:00, Gurten top"
+          ],
+          "scrollWidth": 375,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        },
+        {
+          "choose": "all",
+          "selectedText": "All months",
+          "visible": [
+            "Lake day | Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+            "Hill day | Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+            "Beach day | Sun 2 May 2027, 09:30-14:00, Lido",
+            "Night flying | Sun 6 Jun 2027, 21:30-23:30, Allmend",
+            "Lake day | Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+            "Summer picnic | Sun 8 Aug 2027, 12:00-17:00, Allmend",
+            "Autumn kite race | Sun 5 Sep 2027, 10:00-16:00, Allmend",
+            "Season close | Sun 3 Oct 2027, 14:00-17:00, Gurten top"
+          ],
+          "scrollWidth": 375,
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+        }
+      ],
+      "keyboardArrowDown": {
+        "selectedText": "March",
+        "visible": [
+          "Lake day"
+        ]
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": []
+      }
+    }
+  ],
+  "tz": [
+    {
+      "tz": "Europe/Zurich",
+      "clock": "2027-03-01",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "Europe/Zurich",
+      "clock": "2027-08-02",
+      "next": "Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend"
+    },
+    {
+      "tz": "Europe/Zurich",
+      "clock": "2027-10-04",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "Europe/Zurich",
+      "clock": "2027-03-07T0900",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "Europe/Zurich",
+      "clock": "2027-10-03T1800",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "Europe/Zurich",
+      "clock": "2026-12-10T1200",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "Europe/Zurich",
+      "clock": "2027-03-07T1459",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "Europe/Zurich",
+      "clock": "2027-03-07T1500",
+      "next": "Next club day: Hill day, Sun 4 Apr 2027, 11:00-16:00, Gurten top"
+    },
+    {
+      "tz": "Europe/Zurich",
+      "clock": "2027-10-03T1659",
+      "next": "Next club day: Season close, Sun 3 Oct 2027, 14:00-17:00, Gurten top"
+    },
+    {
+      "tz": "Europe/Zurich",
+      "clock": "2027-10-03T1700",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "America/New_York",
+      "clock": "2027-03-01",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "America/New_York",
+      "clock": "2027-08-02",
+      "next": "Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend"
+    },
+    {
+      "tz": "America/New_York",
+      "clock": "2027-10-04",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "America/New_York",
+      "clock": "2027-03-07T0900",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "America/New_York",
+      "clock": "2027-10-03T1800",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "America/New_York",
+      "clock": "2026-12-10T1200",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "America/New_York",
+      "clock": "2027-03-07T1459",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "America/New_York",
+      "clock": "2027-03-07T1500",
+      "next": "Next club day: Hill day, Sun 4 Apr 2027, 11:00-16:00, Gurten top"
+    },
+    {
+      "tz": "America/New_York",
+      "clock": "2027-10-03T1659",
+      "next": "Next club day: Season close, Sun 3 Oct 2027, 14:00-17:00, Gurten top"
+    },
+    {
+      "tz": "America/New_York",
+      "clock": "2027-10-03T1700",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "Pacific/Auckland",
+      "clock": "2027-03-01",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "Pacific/Auckland",
+      "clock": "2027-08-02",
+      "next": "Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend"
+    },
+    {
+      "tz": "Pacific/Auckland",
+      "clock": "2027-10-04",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "Pacific/Auckland",
+      "clock": "2027-03-07T0900",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "Pacific/Auckland",
+      "clock": "2027-10-03T1800",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "Pacific/Auckland",
+      "clock": "2026-12-10T1200",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "Pacific/Auckland",
+      "clock": "2027-03-07T1459",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "Pacific/Auckland",
+      "clock": "2027-03-07T1500",
+      "next": "Next club day: Hill day, Sun 4 Apr 2027, 11:00-16:00, Gurten top"
+    },
+    {
+      "tz": "Pacific/Auckland",
+      "clock": "2027-10-03T1659",
+      "next": "Next club day: Season close, Sun 3 Oct 2027, 14:00-17:00, Gurten top"
+    },
+    {
+      "tz": "Pacific/Auckland",
+      "clock": "2027-10-03T1700",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "UTC",
+      "clock": "2027-03-01",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "UTC",
+      "clock": "2027-08-02",
+      "next": "Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend"
+    },
+    {
+      "tz": "UTC",
+      "clock": "2027-10-04",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "UTC",
+      "clock": "2027-03-07T0900",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "UTC",
+      "clock": "2027-10-03T1800",
+      "next": "The 2027 season is over."
+    },
+    {
+      "tz": "UTC",
+      "clock": "2026-12-10T1200",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "UTC",
+      "clock": "2027-03-07T1459",
+      "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty"
+    },
+    {
+      "tz": "UTC",
+      "clock": "2027-03-07T1500",
+      "next": "Next club day: Hill day, Sun 4 Apr 2027, 11:00-16:00, Gurten top"
+    },
+    {
+      "tz": "UTC",
+      "clock": "2027-10-03T1659",
+      "next": "Next club day: Season close, Sun 3 Oct 2027, 14:00-17:00, Gurten top"
+    },
+    {
+      "tz": "UTC",
+      "clock": "2027-10-03T1700",
+      "next": "The 2027 season is over."
+    }
+  ],
+  "nojs": {
+    "text": "Next club day: shown when JavaScript is on.\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nKite club, since 2026 · Club home",
+    "items": 0,
+    "log": {
+      "nonFile": [],
+      "failed": []
+    }
+  },
+  "ics": [
+    {
+      "day": "Lake day Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+      "text": "Add to calendar",
+      "href": "calendar/2027-03-07-lake-day.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics",
+      "exists": true
+    },
+    {
+      "day": "Hill day Sun 4 Apr 2027, 11:00-16:00, Gurten top",
+      "text": "Add to calendar",
+      "href": "calendar/2027-04-04-hill-day.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics",
+      "exists": true
+    },
+    {
+      "day": "Beach day Sun 2 May 2027, 09:30-14:00, Lido",
+      "text": "Add to calendar",
+      "href": "calendar/2027-05-02-beach-day.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics",
+      "exists": true
+    },
+    {
+      "day": "Night flying Sun 6 Jun 2027, 21:30-23:30, Allmend",
+      "text": "Add to calendar",
+      "href": "calendar/2027-06-06-night-flying.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics",
+      "exists": true
+    },
+    {
+      "day": "Lake day Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty",
+      "text": "Add to calendar",
+      "href": "calendar/2027-07-04-lake-day.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics",
+      "exists": true
+    },
+    {
+      "day": "Summer picnic Sun 8 Aug 2027, 12:00-17:00, Allmend",
+      "text": "Add to calendar",
+      "href": "calendar/2027-08-08-summer-picnic.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics",
+      "exists": true
+    },
+    {
+      "day": "Autumn kite race Sun 5 Sep 2027, 10:00-16:00, Allmend",
+      "text": "Add to calendar",
+      "href": "calendar/2027-09-05-autumn-kite-race.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics",
+      "exists": true
+    },
+    {
+      "day": "Season close Sun 3 Oct 2027, 14:00-17:00, Gurten top",
+      "text": "Add to calendar",
+      "href": "calendar/2027-10-03-season-close.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics",
+      "exists": true
+    }
+  ],
+  "allLinksResolved": [
+    {
+      "text": "Add the whole season to your calendar",
+      "href": "calendar/season-2027.ics",
+      "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/season-2027.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/season-2027.ics",
+      "exists": true
+    },
+    {
+      "text": "kite-club@example.org",
+      "href": "mailto:kite-club@example.org",
+      "abs": "mailto:kite-club@example.org",
+      "exists": false,
+      "reason": "not file url"
+    },
+    {
+      "text": "Add to calendar",
+      "href": "calendar/2027-03-07-lake-day.ics",
+      "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics",
+      "exists": true
+    },
+    {
+      "text": "Add to calendar",
+      "href": "calendar/2027-04-04-hill-day.ics",
+      "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-04-04-hill-day.ics",
+      "exists": true
+    },
+    {
+      "text": "Add to calendar",
+      "href": "calendar/2027-05-02-beach-day.ics",
+      "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-05-02-beach-day.ics",
+      "exists": true
+    },
+    {
+      "text": "Add to calendar",
+      "href": "calendar/2027-06-06-night-flying.ics",
+      "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-06-06-night-flying.ics",
+      "exists": true
+    },
+    {
+      "text": "Add to calendar",
+      "href": "calendar/2027-07-04-lake-day.ics",
+      "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics",
+      "exists": true
+    },
+    {
+      "text": "Add to calendar",
+      "href": "calendar/2027-08-08-summer-picnic.ics",
+      "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-08-08-summer-picnic.ics",
+      "exists": true
+    },
+    {
+      "text": "Add to calendar",
+      "href": "calendar/2027-09-05-autumn-kite-race.ics",
+      "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-09-05-autumn-kite-race.ics",
+      "exists": true
+    },
+    {
+      "text": "Add to calendar",
+      "href": "calendar/2027-10-03-season-close.ics",
+      "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/calendar/2027-10-03-season-close.ics",
+      "exists": true
+    },
+    {
+      "text": "Club home",
+      "href": "index.html",
+      "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/index.html",
+      "path": "/tmp/frbench/stepP/judge/work-page/kite/index.html",
+      "exists": true
+    }
+  ],
+  "clubHomeNav": {
+    "url": "file:///tmp/frbench/stepP/judge/work-page/kite/index.html",
+    "h1": "Kite club"
+  }
+}

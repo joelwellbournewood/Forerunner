@@ -1,0 +1,7 @@
+diff -r /tmp/frbench/stepP/judge/repo/kite/season.html /tmp/frbench/stepP/judge/out-verify-tests-4/copies/all-months-not-first/kite/season.html
+20,21c20,21
+< <option value="all" selected>All months</option>
+< <option value="3">March</option>
+---
+> <option value="3" selected>March</option>
+> <option value="all">All months</option>

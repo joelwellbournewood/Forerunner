@@ -1,0 +1,147 @@
+{
+  "season": [
+    {
+      "href": "calendar/season-2027.ics",
+      "kind": "download",
+      "suggested": "season-2027.ics",
+      "sameBytesAsFile": true
+    },
+    {
+      "href": "calendar/2027-03-07-lake-day.ics",
+      "kind": "download",
+      "suggested": "2027-03-07-lake-day.ics",
+      "sameBytesAsFile": true
+    },
+    {
+      "href": "calendar/2027-04-04-hill-day.ics",
+      "kind": "download",
+      "suggested": "2027-04-04-hill-day.ics",
+      "sameBytesAsFile": true
+    },
+    {
+      "href": "calendar/2027-05-02-beach-day.ics",
+      "kind": "download",
+      "suggested": "2027-05-02-beach-day.ics",
+      "sameBytesAsFile": true
+    },
+    {
+      "href": "calendar/2027-06-06-night-flying.ics",
+      "kind": "download",
+      "suggested": "2027-06-06-night-flying.ics",
+      "sameBytesAsFile": true
+    },
+    {
+      "href": "calendar/2027-07-04-lake-day.ics",
+      "kind": "download",
+      "suggested": "2027-07-04-lake-day.ics",
+      "sameBytesAsFile": true
+    },
+    {
+      "href": "calendar/2027-08-08-summer-picnic.ics",
+      "kind": "download",
+      "suggested": "2027-08-08-summer-picnic.ics",
+      "sameBytesAsFile": true
+    },
+    {
+      "href": "calendar/2027-09-05-autumn-kite-race.ics",
+      "kind": "download",
+      "suggested": "2027-09-05-autumn-kite-race.ics",
+      "sameBytesAsFile": true
+    },
+    {
+      "href": "calendar/2027-10-03-season-close.ics",
+      "kind": "download",
+      "suggested": "2027-10-03-season-close.ics",
+      "sameBytesAsFile": true
+    }
+  ],
+  "trips": [
+    {
+      "href": "calendar/2027-03-07-lake-day.ics",
+      "kind": "download",
+      "suggested": "2027-03-07-lake-day.ics",
+      "sameBytesAsFile": true
+    },
+    {
+      "href": "calendar/2027-07-04-lake-day.ics",
+      "kind": "download",
+      "suggested": "2027-07-04-lake-day.ics",
+      "sameBytesAsFile": true
+    }
+  ],
+  "sizes": {
+    "select": {
+      "fontSize": "13.3333px",
+      "w": 88,
+      "h": 19
+    },
+    "links": [
+      {
+        "text": "Add the whole season to your calendar",
+        "h": 17,
+        "w": 277
+      },
+      {
+        "text": "kite-club@example.org",
+        "h": 17,
+        "w": 164
+      },
+      {
+        "text": "Add to calendar",
+        "h": 17,
+        "w": 112
+      },
+      {
+        "text": "Add to calendar",
+        "h": 17,
+        "w": 112
+      },
+      {
+        "text": "Add to calendar",
+        "h": 17,
+        "w": 112
+      },
+      {
+        "text": "Add to calendar",
+        "h": 17,
+        "w": 112
+      },
+      {
+        "text": "Add to calendar",
+        "h": 17,
+        "w": 112
+      },
+      {
+        "text": "Add to calendar",
+        "h": 17,
+        "w": 112
+      },
+      {
+        "text": "Add to calendar",
+        "h": 17,
+        "w": 112
+      },
+      {
+        "text": "Add to calendar",
+        "h": 17,
+        "w": 112
+      },
+      {
+        "text": "Club home",
+        "h": 17,
+        "w": 77
+      }
+    ],
+    "label": "Month",
+    "styleAttrs": 0,
+    "ids": [
+      "next-club-day",
+      "month",
+      "club-days"
+    ]
+  },
+  "seasonNonFile": [],
+  "seasonErrors": [],
+  "tripsNonFile": [],
+  "tripsErrors": []
+}

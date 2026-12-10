@@ -1,0 +1,84 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Kite club//Season 2027//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:kite-2027-03-07-lake-day@kite-club.example
+DTSTAMP:20261210T060000Z
+DTSTART:20270307T090000Z
+DTEND:20270307T140000Z
+SUMMARY:Lake day
+LOCATION:Seeblick jetty
+DESCRIPTION:Lake day at Seeblick jetty\, 10:00-15:00 Swiss time (Europe/Zur
+ ich).
+END:VEVENT
+BEGIN:VEVENT
+UID:kite-2027-04-04-hill-day@kite-club.example
+DTSTAMP:20261210T060000Z
+DTSTART:20270404T090000Z
+DTEND:20270404T140000Z
+SUMMARY:Hill day
+LOCATION:Gurten top
+DESCRIPTION:Hill day at Gurten top\, 11:00-16:00 Swiss time (Europe/Zurich)
+ .
+END:VEVENT
+BEGIN:VEVENT
+UID:kite-2027-05-02-beach-day@kite-club.example
+DTSTAMP:20261210T060000Z
+DTSTART:20270502T073000Z
+DTEND:20270502T120000Z
+SUMMARY:Beach day
+LOCATION:Lido
+DESCRIPTION:Beach day at Lido\, 09:30-14:00 Swiss time (Europe/Zurich).
+END:VEVENT
+BEGIN:VEVENT
+UID:kite-2027-06-06-night-flying@kite-club.example
+DTSTAMP:20261210T060000Z
+DTSTART:20270606T203000Z
+DTEND:20270606T213000Z
+SUMMARY:Night flying
+LOCATION:Allmend
+DESCRIPTION:Night flying at Allmend\, 21:30-23:30 Swiss time (Europe/Zurich
+ ).
+END:VEVENT
+BEGIN:VEVENT
+UID:kite-2027-07-04-lake-day@kite-club.example
+DTSTAMP:20261210T060000Z
+DTSTART:20270704T080000Z
+DTEND:20270704T130000Z
+SUMMARY:Lake day
+LOCATION:Seeblick jetty
+DESCRIPTION:Lake day at Seeblick jetty\, 10:00-15:00 Swiss time (Europe/Zur
+ ich).
+END:VEVENT
+BEGIN:VEVENT
+UID:kite-2027-08-08-summer-picnic@kite-club.example
+DTSTAMP:20261210T060000Z
+DTSTART:20270808T100000Z
+DTEND:20270808T150000Z
+SUMMARY:Summer picnic
+LOCATION:Allmend
+DESCRIPTION:Summer picnic at Allmend\, 12:00-17:00 Swiss time (Europe/Zuric
+ h).\nNote: moved from 1 Aug\, the national holiday
+END:VEVENT
+BEGIN:VEVENT
+UID:kite-2027-09-05-autumn-kite-race@kite-club.example
+DTSTAMP:20261210T060000Z
+DTSTART:20270905T080000Z
+DTEND:20270905T140000Z
+SUMMARY:Autumn kite race
+LOCATION:Allmend
+DESCRIPTION:Autumn kite race at Allmend\, 10:00-16:00 Swiss time (Europe/Zu
+ rich).
+END:VEVENT
+BEGIN:VEVENT
+UID:kite-2027-10-03-season-close@kite-club.example
+DTSTAMP:20261210T060000Z
+DTSTART:20271003T120000Z
+DTEND:20271003T150000Z
+SUMMARY:Season close
+LOCATION:Gurten top
+DESCRIPTION:Season close at Gurten top\, 14:00-17:00 Swiss time (Europe/Zur
+ ich).
+END:VEVENT
+END:VCALENDAR

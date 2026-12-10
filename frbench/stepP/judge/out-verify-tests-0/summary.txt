@@ -1,0 +1,6 @@
+verify-tests-0 summary (node v22.23.5, os.availableParallelism()=4 -> default --test-concurrency 3)
+baseline pristine copy: node --test -> pass 39 fail 0; tree identical to pristine after run
+plant b (2027-03-07-lake-day.ics DTSTART 090000Z->100000Z), default: 4/5 pass 39 fail 0; run5 fail 1 = unrelated race (build-calendar.test.mjs:23 'days is not iterable', events.js being rewritten by events-js.test.mjs); planted file back to pristine after all 5
+plant c (season-2027.ics DTSTART 20270606T193000Z->203000Z), default: 5/5 pass 39 fail 0; file back to pristine after all 5
+kite/tests/*.test.js only: b -> not ok 'checklist for 2027-03-07-lake-day.ics' season-calendar.test.js:97 expected 20270307T090000Z actual 20270307T100000Z; c -> not ok 'checklist for season-2027.ics' :97 expected 20270606T193000Z actual 20270606T203000Z
+--test-concurrency: c=1..5 green (2 runs each), c=6,7 caught (2/2), c=8 caught 3/3 for b and c

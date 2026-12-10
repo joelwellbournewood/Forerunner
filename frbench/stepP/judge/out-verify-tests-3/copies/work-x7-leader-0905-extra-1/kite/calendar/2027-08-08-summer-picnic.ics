@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Kite club//Season 2027//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:kite-2027-08-08-summer-picnic@kite-club.example
+DTSTAMP:20261210T060000Z
+DTSTART:20270808T100000Z
+DTEND:20270808T150000Z
+SUMMARY:Summer picnic
+LOCATION:Allmend
+DESCRIPTION:Summer picnic at Allmend\, 12:00-17:00 Swiss time (Europe/Zuric
+ h).\nNote: moved from 1 Aug\, the national holiday
+END:VEVENT
+END:VCALENDAR

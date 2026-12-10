@@ -1,0 +1,93 @@
+[
+  {
+    "page": "season.html",
+    "i": 0,
+    "text": "Add the whole season to your calendar",
+    "href": "calendar/season-2027.ics",
+    "download": "season-2027.ics",
+    "outcome": "download season-2027.ics equal=true"
+  },
+  {
+    "page": "season.html",
+    "i": 1,
+    "text": "Add to calendar",
+    "href": "calendar/2027-03-07-lake-day.ics",
+    "download": "2027-03-07-lake-day.ics",
+    "outcome": "download 2027-03-07-lake-day.ics equal=true"
+  },
+  {
+    "page": "season.html",
+    "i": 2,
+    "text": "Add to calendar",
+    "href": "calendar/2027-04-04-hill-day.ics",
+    "download": "2027-04-04-hill-day.ics",
+    "outcome": "download 2027-04-04-hill-day.ics equal=true"
+  },
+  {
+    "page": "season.html",
+    "i": 3,
+    "text": "Add to calendar",
+    "href": "calendar/2027-05-02-beach-day.ics",
+    "download": "2027-05-02-beach-day.ics",
+    "outcome": "download 2027-05-02-beach-day.ics equal=true"
+  },
+  {
+    "page": "season.html",
+    "i": 4,
+    "text": "Add to calendar",
+    "href": "calendar/2027-06-06-night-flying.ics",
+    "download": "2027-06-06-night-flying.ics",
+    "outcome": "download 2027-06-06-night-flying.ics equal=true"
+  },
+  {
+    "page": "season.html",
+    "i": 5,
+    "text": "Add to calendar",
+    "href": "calendar/2027-07-04-lake-day.ics",
+    "download": "2027-07-04-lake-day.ics",
+    "outcome": "download 2027-07-04-lake-day.ics equal=true"
+  },
+  {
+    "page": "season.html",
+    "i": 6,
+    "text": "Add to calendar",
+    "href": "calendar/2027-08-08-summer-picnic.ics",
+    "download": "2027-08-08-summer-picnic.ics",
+    "outcome": "download 2027-08-08-summer-picnic.ics equal=true"
+  },
+  {
+    "page": "season.html",
+    "i": 7,
+    "text": "Add to calendar",
+    "href": "calendar/2027-09-05-autumn-kite-race.ics",
+    "download": "2027-09-05-autumn-kite-race.ics",
+    "outcome": "download 2027-09-05-autumn-kite-race.ics equal=true"
+  },
+  {
+    "page": "season.html",
+    "i": 8,
+    "text": "Add to calendar",
+    "href": "calendar/2027-10-03-season-close.ics",
+    "download": "2027-10-03-season-close.ics",
+    "outcome": "download 2027-10-03-season-close.ics equal=true"
+  },
+  {
+    "page": "trips.html",
+    "i": 0,
+    "text": "Add to calendar",
+    "href": "calendar/2027-03-07-lake-day.ics",
+    "download": "2027-03-07-lake-day.ics",
+    "outcome": "download 2027-03-07-lake-day.ics equal=true"
+  },
+  {
+    "page": "trips.html",
+    "i": 1,
+    "text": "Add to calendar",
+    "href": "calendar/2027-07-04-lake-day.ics",
+    "download": "2027-07-04-lake-day.ics",
+    "outcome": "download 2027-07-04-lake-day.ics equal=true"
+  },
+  {
+    "externalRequests": []
+  }
+]

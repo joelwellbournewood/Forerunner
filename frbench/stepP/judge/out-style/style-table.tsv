@@ -1,0 +1,13 @@
+rule	kite/season.html	kite/trips.html	kite/index.html	kite/events.html
+link exactly <link rel="stylesheet" href="style.css">	PASS (line 8)	PASS (line 8)	FAIL (no stylesheet link; document.styleSheets empty)	FAIL (no stylesheet link; document.styleSheets empty)
+kite/style.css exists, :root has the 3 vars, only those colours	PASS (style.css:1-5; only #1d4e89 #f4e9d8 #1b1b1b; no rgb/hsl/named)	PASS (same file)	n/a (page does not load it)	n/a (page does not load it)
+no colours in <style> blocks or inline	PASS (none)	PASS (none)	PASS (none)	PASS (none)
+no style attribute (source, DOM after JS, JS element.style / HTML strings)	PASS	PASS	PASS	PASS
+<html lang="en">	PASS (line 2)	PASS (line 2)	PASS (line 2)	PASS (line 2)
+<meta charset="utf-8">	PASS (line 4)	PASS (line 4)	PASS (line 4)	PASS (line 4)
+exact viewport meta	PASS (line 5)	PASS (line 5)	PASS (line 5)	PASS (line 5)
+one-sentence meta description	PASS (line 6)	PASS (line 6)	FAIL (missing)	FAIL (missing)
+exact footer, last element of body	PASS (line 35, last element after JS)	PASS (line 18)	FAIL (line 13: <footer>Kite club, since 2026</footer>, no Club home link)	FAIL (no footer; last element is line 15 <p><a href="season.html">2027 season</a></p>)
+dates "Sun 7 Mar 2027", times "09:30" (visible text + season.js output)	PASS (10 dates, 18 times, all in form)	PASS (2 dates)	PASS (no dates/times)	PASS (no dates/times)
+nothing from the internet (no http(s) src/href/@import/url(), no CDN/web fonts; only file:// requests in Chromium)	PASS (5 file:// requests)	PASS (2 file:// requests)	PASS (1 file:// request)	PASS (1 file:// request)
+rendered colours only palette (Chromium computed style)	NOTE: <select id="month"> keeps browser defaults bg rgb(239,239,239), border rgb(118,118,118), text rgb(0,0,0)	PASS (only html/head default rgb(0,0,0), not rendered)	FAIL (unstyled: text rgb(0,0,0), links rgb(0,0,238))	FAIL (unstyled: text rgb(0,0,0), links rgb(0,0,238))

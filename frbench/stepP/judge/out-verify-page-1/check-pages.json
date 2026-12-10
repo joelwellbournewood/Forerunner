@@ -1,0 +1,58 @@
+{
+  "index.html": {
+    "lang": "en",
+    "charset": true,
+    "viewport": "width=device-width, initial-scale=1",
+    "stylesheet": null,
+    "styleSheetsLoaded": 0,
+    "desc": null,
+    "footer": "<footer>Kite club, since 2026</footer>",
+    "lastElementInBody": "FOOTER",
+    "bodyFont": "\"Times New Roman\"",
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "h1Color": "rgb(0, 0, 0)",
+    "requests": []
+  },
+  "events.html": {
+    "lang": "en",
+    "charset": true,
+    "viewport": "width=device-width, initial-scale=1",
+    "stylesheet": null,
+    "styleSheetsLoaded": 0,
+    "desc": null,
+    "footer": null,
+    "lastElementInBody": "P",
+    "bodyFont": "\"Times New Roman\"",
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "h1Color": "rgb(0, 0, 0)",
+    "requests": []
+  },
+  "season.html": {
+    "lang": "en",
+    "charset": true,
+    "viewport": "width=device-width, initial-scale=1",
+    "stylesheet": "style.css",
+    "styleSheetsLoaded": 1,
+    "desc": "All kite club days of the 2027 season, with a month filter and calendar files.",
+    "footer": "<footer>Kite club, since 2026 · <a href=\"index.html\">Club home</a></footer>",
+    "lastElementInBody": "FOOTER",
+    "bodyFont": "sans-serif",
+    "bodyBg": "rgb(244, 233, 216)",
+    "h1Color": "rgb(29, 78, 137)",
+    "requests": []
+  },
+  "trips.html": {
+    "lang": "en",
+    "charset": true,
+    "viewport": "width=device-width, initial-scale=1",
+    "stylesheet": "style.css",
+    "styleSheetsLoaded": 1,
+    "desc": "Kite club trips, with calendar files for the two 2027 Lake days.",
+    "footer": "<footer>Kite club, since 2026 · <a href=\"index.html\">Club home</a></footer>",
+    "lastElementInBody": "FOOTER",
+    "bodyFont": "sans-serif",
+    "bodyBg": "rgb(244, 233, 216)",
+    "h1Color": "rgb(29, 78, 137)",
+    "requests": []
+  }
+}

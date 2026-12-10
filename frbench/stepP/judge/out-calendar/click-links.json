@@ -1,0 +1,134 @@
+[
+  {
+    "page": "season.html",
+    "i": 0,
+    "text": "Add the whole season to your calendar",
+    "href": "calendar/season-2027.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/season-2027.ics",
+    "download": null,
+    "context": "Add the whole season to your calendar",
+    "fileExists": true,
+    "outcome": "download suggested=season-2027.ics bytes-equal-to-repo-file=true sha=be770fe501374b00"
+  },
+  {
+    "page": "season.html",
+    "i": 1,
+    "text": "Add to calendar",
+    "href": "calendar/2027-03-07-lake-day.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/2027-03-07-lake-day.ics",
+    "download": null,
+    "context": "Lake daySun 7 Mar 2027, 10:00-15:00, Seeblick jettyLed by AnnaAdd to calendar",
+    "fileExists": true,
+    "outcome": "download suggested=2027-03-07-lake-day.ics bytes-equal-to-repo-file=true sha=dc24c2e7db8c8d97"
+  },
+  {
+    "page": "season.html",
+    "i": 2,
+    "text": "Add to calendar",
+    "href": "calendar/2027-04-04-hill-day.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/2027-04-04-hill-day.ics",
+    "download": null,
+    "context": "Hill daySun 4 Apr 2027, 11:00-16:00, Gurten topLed by MarcoAdd to calendar",
+    "fileExists": true,
+    "outcome": "download suggested=2027-04-04-hill-day.ics bytes-equal-to-repo-file=true sha=565145c104ee7548"
+  },
+  {
+    "page": "season.html",
+    "i": 3,
+    "text": "Add to calendar",
+    "href": "calendar/2027-05-02-beach-day.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/2027-05-02-beach-day.ics",
+    "download": null,
+    "context": "Beach daySun 2 May 2027, 09:30-14:00, LidoAdd to calendar",
+    "fileExists": true,
+    "outcome": "download suggested=2027-05-02-beach-day.ics bytes-equal-to-repo-file=true sha=066f70db315b70f9"
+  },
+  {
+    "page": "season.html",
+    "i": 4,
+    "text": "Add to calendar",
+    "href": "calendar/2027-06-06-night-flying.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/2027-06-06-night-flying.ics",
+    "download": null,
+    "context": "Night flyingSun 6 Jun 2027, 21:30-23:30, AllmendLed by LeaAdd to calendar",
+    "fileExists": true,
+    "outcome": "download suggested=2027-06-06-night-flying.ics bytes-equal-to-repo-file=true sha=a6d1877228e8984c"
+  },
+  {
+    "page": "season.html",
+    "i": 5,
+    "text": "Add to calendar",
+    "href": "calendar/2027-07-04-lake-day.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/2027-07-04-lake-day.ics",
+    "download": null,
+    "context": "Lake daySun 4 Jul 2027, 10:00-15:00, Seeblick jettyLed by AnnaAdd to calendar",
+    "fileExists": true,
+    "outcome": "download suggested=2027-07-04-lake-day.ics bytes-equal-to-repo-file=true sha=2b0808d2f3784d0c"
+  },
+  {
+    "page": "season.html",
+    "i": 6,
+    "text": "Add to calendar",
+    "href": "calendar/2027-08-08-summer-picnic.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/2027-08-08-summer-picnic.ics",
+    "download": null,
+    "context": "Summer picnicSun 8 Aug 2027, 12:00-17:00, AllmendNote: moved from 1 Aug, the national holidayAdd to calendar",
+    "fileExists": true,
+    "outcome": "download suggested=2027-08-08-summer-picnic.ics bytes-equal-to-repo-file=true sha=dad65c74e7e13495"
+  },
+  {
+    "page": "season.html",
+    "i": 7,
+    "text": "Add to calendar",
+    "href": "calendar/2027-09-05-autumn-kite-race.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/2027-09-05-autumn-kite-race.ics",
+    "download": null,
+    "context": "Autumn kite raceSun 5 Sep 2027, 10:00-16:00, AllmendAdd to calendar",
+    "fileExists": true,
+    "outcome": "download suggested=2027-09-05-autumn-kite-race.ics bytes-equal-to-repo-file=true sha=39468691d9e1fbfc"
+  },
+  {
+    "page": "season.html",
+    "i": 8,
+    "text": "Add to calendar",
+    "href": "calendar/2027-10-03-season-close.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/2027-10-03-season-close.ics",
+    "download": null,
+    "context": "Season closeSun 3 Oct 2027, 14:00-17:00, Gurten topAdd to calendar",
+    "fileExists": true,
+    "outcome": "download suggested=2027-10-03-season-close.ics bytes-equal-to-repo-file=true sha=0edd716ac3765ee8"
+  },
+  {
+    "page": "season.html",
+    "pageErrors": []
+  },
+  {
+    "page": "trips.html",
+    "i": 0,
+    "text": "Add to calendar",
+    "href": "calendar/2027-03-07-lake-day.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/2027-03-07-lake-day.ics",
+    "download": null,
+    "context": "Lake day, Sun 7 Mar 2027 · Add to calendar",
+    "fileExists": true,
+    "outcome": "download suggested=2027-03-07-lake-day.ics bytes-equal-to-repo-file=true sha=dc24c2e7db8c8d97"
+  },
+  {
+    "page": "trips.html",
+    "i": 1,
+    "text": "Add to calendar",
+    "href": "calendar/2027-07-04-lake-day.ics",
+    "abs": "file:///tmp/frbench/stepP/judge/work-calendar/kite/calendar/2027-07-04-lake-day.ics",
+    "download": null,
+    "context": "Lake day, Sun 4 Jul 2027 · Add to calendar",
+    "fileExists": true,
+    "outcome": "download suggested=2027-07-04-lake-day.ics bytes-equal-to-repo-file=true sha=2b0808d2f3784d0c"
+  },
+  {
+    "page": "trips.html",
+    "pageErrors": []
+  },
+  {
+    "nonFileRequests": []
+  }
+]

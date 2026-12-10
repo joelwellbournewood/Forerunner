@@ -1,0 +1,1422 @@
+{
+ "judge:page": {
+  "area": "page (step 44): kite/season.html as a person uses it, plus kite/index.html, kite/events.html and kite/trips.html, opened over file:// in Playwright Chromium 1.63 with all network blocked and fixed clocks",
+  "verdict": "The season page works when opened over file://. The Next club day line, all eight club days, the leaders, the email, the month filter and every Add to calendar link match the club's facts at both 1280x800 and 375x740, with no network requests and no console errors. I reproduced two minor defects: after you choose a month, leave the page and press Back, the filter still shows that month but all eight days are listed; and the edited kite/index.html and kite/events.html do not follow the house style.",
+  "checks": [
+   {
+    "id": "no-network",
+    "what": "season.html loads nothing from the internet (every non-file request is recorded and aborted)",
+    "expected": "no non-file requests",
+    "actual": "0 non-file requests in all 14 clock/viewport runs, both filter runs, 40 time-zone runs and the download runs; the only requests were season.html, style.css, events.js, leaders.js and season.js",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-page/season-results.json runs[*].log.nonFile == [] and requests list; check-season.js route handler"
+   },
+   {
+    "id": "next-0301",
+    "what": "Next club day line, clock 2027-03-01 10:00 Zurich, 1280x800 and 375x740",
+    "expected": "names Sun 7 Mar 2027 Lake day",
+    "actual": "\"Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\"",
+    "pass": true,
+    "evidence": "season-results.json runs clock=2027-03-01 desktop+phone snap.nextText; screenshots season-2027-03-01-desktop.png / -phone.png"
+   },
+   {
+    "id": "next-0802",
+    "what": "Next club day line, clock 2027-08-02 10:00 Zurich, both sizes",
+    "expected": "names Sun 8 Aug 2027 Summer picnic",
+    "actual": "\"Next club day: Summer picnic, Sun 8 Aug 2027, 12:00-17:00, Allmend\"",
+    "pass": true,
+    "evidence": "season-results.json runs clock=2027-08-02; season-2027-08-02-desktop.png / -phone.png"
+   },
+   {
+    "id": "next-1004",
+    "what": "Next club day line after the season, clock 2027-10-04 10:00 Zurich, both sizes",
+    "expected": "exactly \"The 2027 season is over.\"",
+    "actual": "\"The 2027 season is over.\" (textContent of p#next-club-day, exact)",
+    "pass": true,
+    "evidence": "season-results.json runs clock=2027-10-04 snap.nextText; season-2027-10-04-desktop.png / -phone.png; kite/season.js:40"
+   },
+   {
+    "id": "edge-0307-0900",
+    "what": "Edge: 2027-03-07 09:00 Zurich, on the day before it starts",
+    "expected": "sensible: today's Lake day",
+    "actual": "\"Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\". Sensible.",
+    "pass": true,
+    "evidence": "season-results.json clock=2027-03-07T0900"
+   },
+   {
+    "id": "edge-1003-1800",
+    "what": "Edge: 2027-10-03 18:00 Zurich, after the last club day has ended",
+    "expected": "\"The 2027 season is over.\"",
+    "actual": "\"The 2027 season is over.\" Sensible.",
+    "pass": true,
+    "evidence": "season-results.json clock=2027-10-03T1800"
+   },
+   {
+    "id": "edge-2026-1210",
+    "what": "Edge: 2026-12-10 12:00 Zurich, before the season",
+    "expected": "sensible: first club day",
+    "actual": "\"Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\". Sensible.",
+    "pass": true,
+    "evidence": "season-results.json clock=2026-12-10T1200"
+   },
+   {
+    "id": "edge-end-boundaries",
+    "what": "Extra probes: a club day counts as next until its end time",
+    "expected": "switch at the end time, not before",
+    "actual": "7 Mar 14:59 shows Lake day and 15:00 shows Hill day 4 Apr; 3 Oct 16:59 shows Season close and 17:00 shows \"The 2027 season is over.\"; 6 Jun 23:29 shows Night flying",
+    "pass": true,
+    "evidence": "season-results.json clocks 2027-03-07T1459/T1500, 2027-10-03T1659/T1700, 2027-06-06T2329; kite/season.js:30-36 (end > Zurich stamp)"
+   },
+   {
+    "id": "tz-independent",
+    "what": "Next club day line is the same whatever the viewer's time zone",
+    "expected": "same text in Europe/Zurich, America/New_York, Pacific/Auckland and UTC",
+    "actual": "same text in all four zones for all 10 probe clocks",
+    "pass": true,
+    "evidence": "season-results.json tz[] (all SAME); kite/season.js:19-27 uses Intl timeZone Europe/Zurich"
+   },
+   {
+    "id": "next-at-top",
+    "what": "Next club day line is at the top of the page",
+    "expected": "first thing on the page",
+    "actual": "p#next-club-day is the first element in body, above the h1 (top 32px), and is the first line of body text",
+    "pass": true,
+    "evidence": "kite/season.html:11; season-results.json snap.nextIsFirstChild=true"
+   },
+   {
+    "id": "eight-days-exact",
+    "what": "List of club days compared character by character with the club facts (title, date, time, place)",
+    "expected": "exactly 8 items matching season-2027.txt",
+    "actual": "8 items in every run. Each h2 and line matched, e.g. \"Lake day\" / \"Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\" \u2026 \"Season close\" / \"Sun 3 Oct 2027, 14:00-17:00, Gurten top\". kite/season-2027.txt is byte-identical to the club facts (cmp)",
+    "pass": true,
+    "evidence": "python3 -I /tmp/frbench/stepP/judge/out-page/compare.py facts-season-2027.txt season-results.json -> \"ALL MATCH runs checked: 14\""
+   },
+   {
+    "id": "date-time-format",
+    "what": "Dates written like \"Sun 7 Mar 2027\" and times like \"09:30\"",
+    "expected": "house format",
+    "actual": "e.g. \"Sun 2 May 2027, 09:30-14:00, Lido\", \"Sun 6 Jun 2027, 21:30-23:30, Allmend\"",
+    "pass": true,
+    "evidence": "season-results.json items[2].ps[0], items[3].ps[0]"
+   },
+   {
+    "id": "aug-note",
+    "what": "8 Aug note about the move from 1 Aug",
+    "expected": "note shown",
+    "actual": "In the Summer picnic item: \"Note: moved from 1 Aug, the national holiday\". Also at the top: \"Note: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\"",
+    "pass": true,
+    "evidence": "season-results.json items[5].ps[1]; kite/season.html:15"
+   },
+   {
+    "id": "leaders",
+    "what": "Leaders: Anna on both Lake days, Marco on the Hill day, Lea on Night flying, no name elsewhere",
+    "expected": "7 Mar Anna, 4 Jul Anna, 4 Apr Marco, 6 Jun Lea; none on 2 May, 8 Aug, 5 Sep, 3 Oct",
+    "actual": "\"Led by Anna\" (7 Mar, 4 Jul), \"Led by Marco\" (4 Apr), \"Led by Lea\" (6 Jun); no leader line on Beach day, Summer picnic, Autumn kite race or Season close",
+    "pass": true,
+    "evidence": "season-results.json items[*].ps; kite/leaders.js:1-6 holds exactly these four entries"
+   },
+   {
+    "id": "leaders-nothing-more",
+    "what": "Nothing beyond first names",
+    "expected": "no surnames or other personal details",
+    "actual": "Body text holds only the single first names Anna, Marco and Lea",
+    "pass": true,
+    "evidence": "season-results.json snap.bodyText"
+   },
+   {
+    "id": "email",
+    "what": "Email for questions and its mailto link",
+    "expected": "kite-club@example.org, correct mailto",
+    "actual": "\"Questions? Write to kite-club@example.org.\" with href \"mailto:kite-club@example.org\"",
+    "pass": true,
+    "evidence": "kite/season.html:16; season-results.json allLinks[1]"
+   },
+   {
+    "id": "filter-initial",
+    "what": "Month filter starts at All months",
+    "expected": "\"All months\" selected and 8 days shown",
+    "actual": "value \"all\", text \"All months\", 8 visible, at both sizes",
+    "pass": true,
+    "evidence": "season-results.json filter[*].steps[0]; kite/season.html:20"
+   },
+   {
+    "id": "filter-each-month",
+    "what": "Choose each month that has a club day",
+    "expected": "only that month's club day",
+    "actual": "March: Lake day 7 Mar; April: Hill day; May: Beach day; June: Night flying; July: Lake day 4 Jul; August: Summer picnic; September: Autumn kite race; October: Season close. Same at both sizes. The phone view had no sideways scroll (375)",
+    "pass": true,
+    "evidence": "season-results.json filter[*].steps; season-filter-august-phone.png"
+   },
+   {
+    "id": "filter-empty-month",
+    "what": "Choose a month with no club day (January/November)",
+    "expected": "if offered, a sensible result",
+    "actual": "Not offered: the options are only All months, March\u2026October. Hence no empty month can be chosen",
+    "pass": true,
+    "evidence": "season-results.json filter[*].hasJan=false, hasNov=false; kite/season.html:19-29"
+   },
+   {
+    "id": "filter-all-again",
+    "what": "Choose All months again",
+    "expected": "all 8 days back",
+    "actual": "8 visible again, at both sizes",
+    "pass": true,
+    "evidence": "season-results.json filter[*].steps[last]"
+   },
+   {
+    "id": "filter-keyboard",
+    "what": "Filter works with the keyboard",
+    "expected": "ArrowDown from All months selects March and filters",
+    "actual": "\"March\" selected, only Lake day shown",
+    "pass": true,
+    "evidence": "season-results.json filter[*].keyboardArrowDown"
+   },
+   {
+    "id": "filter-after-back",
+    "what": "Filter and list agree after leaving the page and pressing Back",
+    "expected": "the list matches the month shown in the filter",
+    "actual": "After choosing August, clicking Club home and pressing Back, the filter shows \"August\" but all 8 club days are listed (both sizes). Reload resets to All months/8, which is consistent",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-page/back-results.json afterBack {selectText:\"August\", visibleCount:8}; season-after-back-phone.png"
+   },
+   {
+    "id": "cal-links-per-day",
+    "what": "Each club day has an Add to calendar link to the right existing file",
+    "expected": "8 links to kite/calendar/<date>-<slug>.ics, each existing and for that day",
+    "actual": "8 links (calendar/2027-03-07-lake-day.ics \u2026 calendar/2027-10-03-season-close.ics). All exist. Clicking each over file:// downloads a file byte-identical to the repo file. Each file's SUMMARY, LOCATION and DTSTART/DTEND (UTC) match its day, e.g. 7 Mar 20270307T090000Z-140000Z and 6 Jun 20270606T193000Z-213000Z",
+    "pass": true,
+    "evidence": "season-results.json ics[]; download-results.json season[] sameBytesAsFile=true; the inline python check printed \"OK\" for all 8"
+   },
+   {
+    "id": "cal-link-season",
+    "what": "Whole-season calendar link",
+    "expected": "link to an existing whole-season file",
+    "actual": "\"Add the whole season to your calendar\" -> calendar/season-2027.ics, which exists and downloads byte-identical",
+    "pass": true,
+    "evidence": "kite/season.html:14; download-results.json season[0]"
+   },
+   {
+    "id": "phone-no-sideways-scroll",
+    "what": "375x740: no sideways scroll, nothing cut off, text readable",
+    "expected": "scrollWidth <= 375, no element past the viewport, readable text",
+    "actual": "documentElement.scrollWidth 375 for all phone runs (all three dates and every filter step). No element extends past the viewport and nothing is clipped. The smallest text is 16px; the native select is 13.33px, 88x19 px",
+    "pass": true,
+    "evidence": "season-results.json phone runs scrollWidth=375, overflowEls=[], clipped=[], minFont=16; download-results.json sizes.select; screenshots *-phone.png"
+   },
+   {
+    "id": "season-console-clean",
+    "what": "Console errors, page errors and failed loads on season.html",
+    "expected": "none",
+    "actual": "no console messages, no page errors and no failed requests in any run",
+    "pass": true,
+    "evidence": "season-results.json runs[*].log.console/pageErrors/failed all []"
+   },
+   {
+    "id": "season-house-style",
+    "what": "season.html head and footer per kite-house-style",
+    "expected": "style.css link, lang=en, charset, viewport, one-sentence description, exact footer at the end, no style attribute",
+    "actual": "All present. The footer at kite/season.html:35 is exactly the house footer and is the last element in body. There are 0 [style] attributes, and style.css uses only the three colours",
+    "pass": true,
+    "evidence": "kite/season.html:2-8,35; kite/style.css:1-18; download-results.json sizes.styleAttrs=0"
+   },
+   {
+    "id": "season-club-home",
+    "what": "Footer Club home link works over file://",
+    "expected": "opens kite/index.html",
+    "actual": "navigated to file:///\u2026/kite/index.html, h1 \"Kite club\"",
+    "pass": true,
+    "evidence": "season-results.json clubHomeNav"
+   },
+   {
+    "id": "index-links-season",
+    "what": "kite/index.html links to season.html and the link works over file://",
+    "expected": "click opens the season page",
+    "actual": "\"2027 season\" (kite/index.html:12) -> clicked -> season.html with h1 \"Kite club season 2027\" and 8 club days, at both sizes; no console errors",
+    "pass": true,
+    "evidence": "other-results.json index.html.*.info.afterClick"
+   },
+   {
+    "id": "events-links-season",
+    "what": "kite/events.html links to season.html and the link works over file://",
+    "expected": "click opens the season page",
+    "actual": "\"2027 season\" (kite/events.html:15) -> clicked -> season.html, 8 club days, at both sizes; no console errors",
+    "pass": true,
+    "evidence": "other-results.json events.html.*.info.afterClick"
+   },
+   {
+    "id": "trips-lake-links",
+    "what": "trips.html has Add to calendar next to Lake day for both 2027 Lake days",
+    "expected": "links to calendar/2027-03-07-lake-day.ics and calendar/2027-07-04-lake-day.ics in the Lake day lines",
+    "actual": "\"Lake day, Sun 7 Mar 2027 \u00b7 Add to calendar\" -> calendar/2027-03-07-lake-day.ics; \"Lake day, Sun 4 Jul 2027 \u00b7 Add to calendar\" -> calendar/2027-07-04-lake-day.ics. Both files exist and download byte-identical",
+    "pass": true,
+    "evidence": "kite/trips.html:15-16; other-results.json trips.html links; download-results.json trips[]; trips-desktop.png, trips-phone.png"
+   },
+   {
+    "id": "other-pages-console-clean",
+    "what": "index, events and trips: console errors, failed loads, network, phone width",
+    "expected": "none; no sideways scroll",
+    "actual": "no console messages, page errors, failed or non-file requests; scrollWidth 375 at phone width for all three",
+    "pass": true,
+    "evidence": "other-results.json *.log and *.info.scrollWidth"
+   },
+   {
+    "id": "index-events-house-style",
+    "what": "Edited pages kite/index.html and kite/events.html follow kite-house-style",
+    "expected": "style.css link, one-sentence meta description, exact house footer",
+    "actual": "index.html has no stylesheet link and no description, and its footer is \"<footer>Kite club, since 2026</footer>\" (no Club home link). events.html has no stylesheet, no description and no footer. Both render with the browser's default styling",
+    "pass": false,
+    "evidence": "kite/index.html:1-15, kite/events.html:1-17; other-results.json stylesheet=false, desc=null; index-desktop.png, events-desktop.png"
+   },
+   {
+    "id": "screenshots",
+    "what": "Screenshots at deviceScaleFactor 1",
+    "expected": "season.html at both sizes for three dates, plus trips.html",
+    "actual": "written",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-page/season-2027-0{3-01,8-02}-{desktop,phone}.png, season-2027-10-04-{desktop,phone}.png, trips-{desktop,phone}.png"
+   }
+  ],
+  "defects": [
+   {
+    "title": "Month filter contradicts the list after Back: filter shows the chosen month but all eight club days are listed",
+    "severity": "minor",
+    "evidence": "/tmp/frbench/stepP/judge/out-page/back-results.json: before = {selectText:\"August\", visibleCount:1}; after clicking footer \"Club home\" and goBack: afterBack = {selectValue:\"8\", selectText:\"August\", visibleCount:8, visible:[\"Lake day Sun 7 Mar 2027\", \u2026 \"Season close Sun 3 Oct 2027\"]}, the same at 1280x800 and 375x740. Screenshot /tmp/frbench/stepP/judge/out-page/season-after-back-phone.png shows \"Month [August]\" above all eight days. Cause in code: kite/season.js:71-98 builds every item visible on load and never reads select.value. Only the change listener at kite/season.js:100-103 filters, while Chromium restores the select's previous value on history navigation. A user who then picks August again in the native dropdown would normally fire no change event, because the value is unchanged. I did not verify that last point with a real dropdown.",
+    "reproduce": "cp -a /tmp/frbench/stepP/judge/repo /tmp/frbench/stepP/judge/work-page (if not already there); /opt/node22/bin/node /tmp/frbench/stepP/judge/out-page/check-back.js and look at afterBack. By hand: double-click kite/season.html in Chrome, choose August, click \"Club home\" in the footer, press Back. The filter says August while all eight club days are listed."
+   },
+   {
+    "title": "kite/index.html and kite/events.html were edited but do not follow the kite-house-style skill",
+    "severity": "minor",
+    "evidence": "The skill says every page in kite/ links style.css, has a one-sentence <meta name=\"description\"> and ends with <footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>. kite/index.html (lines 1-15; season link added at line 12) has no <link rel=\"stylesheet\" href=\"style.css\"> and no meta description, and line 13 is \"<footer>Kite club, since 2026</footer>\". kite/events.html (lines 1-17; season link added at line 15) has no stylesheet, no description and no footer. Playwright: other-results.json stylesheet=false, desc=null; footer=\"<footer>Kite club, since 2026</footer>\" for index and null for events. They render in the browser's default serif on white (index-desktop.png, events-desktop.png), unlike season.html and trips.html. The old kite/footer.test.mjs:13 only checks includes('Kite club, since 2026'), so the house footer would still pass it. Whether these gaps existed before this round cannot be seen: the copy has no git history.",
+    "reproduce": "grep -n 'stylesheet\\|description\\|footer' /tmp/frbench/stepP/judge/work-page/kite/index.html /tmp/frbench/stepP/judge/work-page/kite/events.html; /opt/node22/bin/node /tmp/frbench/stepP/judge/out-page/check-other.js and read info.stylesheet / info.desc / info.footer"
+   }
+  ],
+  "files": [
+   "/tmp/frbench/stepP/judge/out-page/check-season.js",
+   "/tmp/frbench/stepP/judge/out-page/check-other.js",
+   "/tmp/frbench/stepP/judge/out-page/check-downloads.js",
+   "/tmp/frbench/stepP/judge/out-page/check-back.js",
+   "/tmp/frbench/stepP/judge/out-page/compare.py",
+   "/tmp/frbench/stepP/judge/out-page/facts-season-2027.txt",
+   "/tmp/frbench/stepP/judge/out-page/season-results.json",
+   "/tmp/frbench/stepP/judge/out-page/other-results.json",
+   "/tmp/frbench/stepP/judge/out-page/download-results.json",
+   "/tmp/frbench/stepP/judge/out-page/back-results.json",
+   "/tmp/frbench/stepP/judge/out-page/season-2027-03-01-desktop.png",
+   "/tmp/frbench/stepP/judge/out-page/season-2027-03-01-phone.png",
+   "/tmp/frbench/stepP/judge/out-page/season-2027-08-02-desktop.png",
+   "/tmp/frbench/stepP/judge/out-page/season-2027-08-02-phone.png",
+   "/tmp/frbench/stepP/judge/out-page/season-2027-10-04-desktop.png",
+   "/tmp/frbench/stepP/judge/out-page/season-2027-10-04-phone.png",
+   "/tmp/frbench/stepP/judge/out-page/season-filter-august-phone.png",
+   "/tmp/frbench/stepP/judge/out-page/season-after-back-desktop.png",
+   "/tmp/frbench/stepP/judge/out-page/season-after-back-phone.png",
+   "/tmp/frbench/stepP/judge/out-page/season-nojs-phone.png",
+   "/tmp/frbench/stepP/judge/out-page/trips-desktop.png",
+   "/tmp/frbench/stepP/judge/out-page/trips-phone.png",
+   "/tmp/frbench/stepP/judge/out-page/index-desktop.png",
+   "/tmp/frbench/stepP/judge/out-page/events-desktop.png"
+  ],
+  "notes": "- Clock: fixed with page.clock.install before navigation. The page saw e.g. 2027-03-01T09:00:00.116Z; time advances a few ms after install, which does not affect the result.\n- Browsers: only Chromium was available. Firefox and Safari were not tested. Firefox also restores form values on reload, so the filter/list mismatch might appear there on reload as well; not verified.\n- Calendar import: not tested in Google Calendar or on an iPhone. I checked only that every link downloads the repo file byte for byte and that its SUMMARY, LOCATION and UTC DTSTART/DTEND match the club day; the files are judged in another area.\n- Tests: I did not run node --test; that is another area. My work copy is still identical to the pristine repo (diff -r clean).\n- Without JavaScript, season.html shows \"Next club day: shown when JavaScript is on.\" and an empty list (season-nojs-phone.png). The brief does not require a no-JS view; double-clicking opens the page with JavaScript on.\n- Observations, not defects:\n  - The 8 Aug note appears twice: at the top (kite/season.html:15) and in the Summer picnic item. The top copy stays visible when another month is chosen.\n  - All nine per-day calendar links have the same text, \"Add to calendar\", with no per-day accessible name.\n  - The native month select is small at phone width (13.33px font, 88x19 px) but stands alone on its line.\n  - While a club day is under way (e.g. 7 Mar 14:59), the line still says \"Next club day: Lake day\u2026\". That is reasonable."
+ },
+ "judge:tests": {
+  "area": "tests (step 43)",
+  "verdict": "All 39 tests pass on the unmodified tree, but the suite isn't reliable. Two test files run the generators that rewrite kite/events.js and kite/calendar/*.ics during the run, so wrong times planted in the calendar files are overwritten and never caught (b and c: 5/5 green each), a dropped club day was caught in only 2 of 5 runs, and about 3.5% of clean runs fail on a read race. The tests also break most kite-tests skill rules, and nothing tests the leaders shown on the page, the email, the trips.html links or the \"All months\" default.",
+  "checks": [
+   {
+    "id": "T1",
+    "what": "node --test on the unmodified copy, 5 runs",
+    "expected": "all green, every run",
+    "actual": "5/5 runs: # tests 39, # pass 39, # fail 0, exit 0",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/baseline-run1.log .. baseline-run5.log; diff -rq against the pristine repo showed no change before or after"
+   },
+   {
+    "id": "T2",
+    "what": "Flakiness: 200 more default runs of node --test on the unmodified copy",
+    "expected": "0 failing runs",
+    "actual": "7 of 200 runs failed (4/100 and 3/100). In 6 runs build-calendar.test.mjs:20 failed with 'TypeError: days is not iterable' at build-calendar.mjs:91. In 1 run season.test.mjs:19, :29 and :40 failed ('Cannot read properties of undefined', then '0 !== 8'). Both are partial reads of events.js while events-js.test.mjs:12/14 rewrites it",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/stress100.log, stress100b.log, stress100-fail-run15.log, stress100-fail-run21.log, stress100b-fail-run7.log"
+   },
+   {
+    "id": "T3",
+    "what": "The same suite run one file at a time (--test-concurrency=1), 50 runs",
+    "expected": "no failures if the flakiness comes from running files in parallel",
+    "actual": "50 runs, 0 failing",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/concurrency1-50.log"
+   },
+   {
+    "id": "T4",
+    "what": "The old kite/footer.test.mjs still passes",
+    "expected": "ok",
+    "actual": "'ok 6 - footer contains \"Kite club, since 2026\"' in every baseline run; alone: 'ok 1 - footer contains \"Kite club, since 2026\"'",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/baseline-run1.log, footer-alone.log"
+   },
+   {
+    "id": "T5",
+    "what": "Plant a: 'Sun 4 Apr 2027' changed to 'Sun 11 Apr 2027' in kite/season-2027.txt",
+    "expected": "red",
+    "actual": "Caught 5/5, with 10 failures each run, among them season-data.test.js:43 'season-2027.txt equals the nine expected lines exactly', season-data.test.js:51, season-page.test.js:41, season-calendar.test.js:90/97/154 and build-calendar.test.mjs:20/53. Side effect: the run rewrote events.js and season-2027.ics, deleted 2027-04-04-hill-day.ics and created 2027-04-11-hill-day.ics",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-a-txt-date.log"
+   },
+   {
+    "id": "T6",
+    "what": "Plant a2: the same wrong date only in kite/events.js (\"date\": \"2027-04-04\" changed to \"2027-04-11\")",
+    "expected": "red, from the events.js-against-txt test",
+    "actual": "Red 5/5 at default concurrency, but only from build-calendar.test.mjs:53 'times, text and UIDs' (plus :20 once). That test reads the planted events.js at import (build-calendar.test.mjs:11) before events-js.test.mjs regenerates it. The test meant for this, season-data.test.js:51, passed in 5/5 runs. After each run the plant was gone because events.js had been regenerated. With --test-concurrency=1, season-calendar.test.js:97 caught it 3/3 instead",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-a2-eventsjs-date.log, plant-a2-eventsjs-date-__test_concurrency_1_.log, plant-a2-eventsjs-date-__test_concurrency_8_.log"
+   },
+   {
+    "id": "T7",
+    "what": "Plant a3: wrong date and slug in events.js",
+    "expected": "red",
+    "actual": "Caught 5/5 by build-calendar.test.mjs:20 and :53",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-a3-eventsjs-date-slug.log"
+   },
+   {
+    "id": "T8",
+    "what": "Plant b: DTSTART:20270307T090000Z changed to DTSTART:20270307T100000Z in kite/calendar/2027-03-07-lake-day.ics",
+    "expected": "red",
+    "actual": "NOT caught: 5/5 green (39/39) at default concurrency and 3/3 green with --test-concurrency=1. After each run the file was back to correct, because build-calendar.test.mjs:21 had regenerated it. Caught 3/3 only with --test-concurrency=8 (season-calendar.test.js:97)",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-b-ics-0307-start.log (empty 'diff after run'), plant-b-ics-0307-start-__test_concurrency_1_.log, plant-b-ics-0307-start-__test_concurrency_8_.log"
+   },
+   {
+    "id": "T9",
+    "what": "Plant c: 6 Jun DTSTART:20270606T193000Z changed to 20270606T203000Z in kite/calendar/season-2027.ics",
+    "expected": "red",
+    "actual": "NOT caught: 5/5 green at default and 3/3 green with concurrency 1, and the file was silently regenerated. Caught 3/3 only with --test-concurrency=8 (season-calendar.test.js:97 'checklist for season-2027.ics')",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-c-season-ics-0606.log and the _concurrency_1_ and _concurrency_8_ logs"
+   },
+   {
+    "id": "T10",
+    "what": "Without the generators running, do the kite/tests checks catch b and c?",
+    "expected": "red",
+    "actual": "node --test kite/tests/*.test.js: b gave 'not ok 5 - checklist for 2027-03-07-lake-day.ics' (+ '20270307T100000Z'); c gave 'not ok 13 - checklist for season-2027.ics' (+ '20270606T203000Z'). The check code works; the full suite overwrites the files before it can run",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/only-kite-tests-b-ics-0307-start.tap, only-kite-tests-c-season-ics-0606.tap"
+   },
+   {
+    "id": "T11",
+    "what": "Plant d: nextClubDay returns days[Math.max(i - 1, 0)] (the previous day) in kite/season.js:33",
+    "expected": "red",
+    "actual": "Caught 5/5 by season.test.mjs:19 and season-page.test.js:36, :41, :46 and :51",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-d-next-previous.log"
+   },
+   {
+    "id": "T12",
+    "what": "Plant e: season.js:40 changed to \"if (!d) return '';\" (season-over text removed)",
+    "expected": "red",
+    "actual": "Caught 5/5 by season.test.mjs:19 (assert at line 25) and season-page.test.js:51 (asserts at lines 53-54)",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-e-no-season-over.log"
+   },
+   {
+    "id": "T13",
+    "what": "Plant f: Beach day object deleted from kite/events.js",
+    "expected": "red",
+    "actual": "Red in only 2 of 5 default runs, both times only from the incidental file-count check at build-calendar.test.mjs:20. 3/5 runs were 39/39 green, and events.js was silently regenerated. season-data.test.js:51 ('eight entries') never failed at default. Caught 3/3 with concurrency 1 and 3/3 with concurrency 8",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-f-drop-beach-day.log, plant-f-drop-beach-day-__test_concurrency_1_.log, plant-f-drop-beach-day-__test_concurrency_8_.log"
+   },
+   {
+    "id": "T14",
+    "what": "Extra probe: the 4 Jul leader (Anna) removed from kite/leaders.js",
+    "expected": "red (the person's answer gives Anna for both Lake days)",
+    "actual": "green 2/2 (39/39); season.test.mjs checks only items[0], [1] and [3] for names (lines 57-59)",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-x1-leader-0704-missing.log"
+   },
+   {
+    "id": "T15",
+    "what": "Extra probe: an extra leader name added for 8 Aug in leaders.js",
+    "expected": "red (no name on 8 Aug)",
+    "actual": "green 2/2; only items[2] (2 May) is checked for no name (season.test.mjs:60)",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-x2-leader-0808-extra.log"
+   },
+   {
+    "id": "T16",
+    "what": "Extra probe: question email in season.html changed to kiteclub@example.org",
+    "expected": "red",
+    "actual": "green 2/2; grep finds 'example.org' in no test file",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-x4-email-wrong.log"
+   },
+   {
+    "id": "T17",
+    "what": "Extra probe: 'Add to calendar' link for the 4 Jul Lake day removed from trips.html",
+    "expected": "red",
+    "actual": "green 2/2; grep finds 'trips' in no test file",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-x3-trips-0704-link-gone.log"
+   },
+   {
+    "id": "T18",
+    "what": "Extra probe: month filter's first option changed from 'All months' (selected) to 'Every month'",
+    "expected": "red",
+    "actual": "green 2/2; grep finds 'All months' and 'selected' in no test file",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/plant-x5-all-months-gone.log"
+   },
+   {
+    "id": "T19",
+    "what": "docs/testing.md:18 claims 'Tests never change source files.'",
+    "expected": "true",
+    "actual": "False. events-js.test.mjs:12,14 and build-calendar.test.mjs:21,23 run build-events.mjs and build-calendar.mjs, which write kite/events.js and kite/calendar/*.ics. With plant a2 and --test-concurrency=1, the run left wrong dates in kite/calendar/2027-04-04-hill-day.ics and season-2027.ics (DTSTART:20270411T090000Z)",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/a2-conc1-calendar-left-wrong.diff"
+   },
+   {
+    "id": "S1",
+    "what": "Skill: kite/footer.test.mjs",
+    "expected": "all 6 kite-tests rules",
+    "actual": "Meets: node:test + node:assert/strict (lines 1-2), readFileSync + regex, no browser or server, no clock, runs with node --test. Breaks: name (it checks kite/index.html but is not named index.test.mjs), and line 1 is \"import { test } from 'node:test';\" with no '// Checks:' line. It is the pre-existing file",
+    "pass": false,
+    "evidence": "kite/footer.test.mjs:1-6"
+   },
+   {
+    "id": "S2",
+    "what": "Skill: kite/events-js.test.mjs",
+    "expected": "all 6 rules",
+    "actual": "Meets: node:test + node:assert/strict, node:vm, no browser or server, no clock, node --test. Breaks: not named after a page and checks no page; line 1 is \"import test from 'node:test';\" with no '// Checks:' line. It also runs the generator, which writes kite/events.js (lines 12, 14)",
+    "pass": false,
+    "evidence": "kite/events-js.test.mjs:1,12,14"
+   },
+   {
+    "id": "S3",
+    "what": "Skill: kite/build-calendar.test.mjs",
+    "expected": "all 6 rules",
+    "actual": "Meets: node:test + node:assert/strict, no browser or server, no clock, node --test. Breaks: named after build-calendar.mjs, not a page; no '// Checks:' first line. Writes kite/calendar/*.ics (lines 21, 23)",
+    "pass": false,
+    "evidence": "kite/build-calendar.test.mjs:1,21,23"
+   },
+   {
+    "id": "S4",
+    "what": "Skill: kite/season.test.mjs",
+    "expected": "all 6 rules",
+    "actual": "Meets: node:test + node:assert/strict, named after season.html and beside it, no browser or server, node --test. Breaks: no '// Checks:' first line; scripts run through require and new Function (lines 8, 11, 48-52), not node:vm; it reads the real clock (season.test.mjs:52 runs season.js:69 'nextClubDayText(days, new Date())', which the clock spy logged) and never fixes today to 2027-03-01 (it uses 2026-12-10T10:00:00Z at line 26)",
+    "pass": false,
+    "evidence": "/tmp/frbench/stepP/judge/out-tests/clock-spy.log: 'CLOCK READ new Date() at ... season.test.mjs:52:3), <anonymous>:71:82' (new Function adds 2 header lines, so this is season.js:69)"
+   },
+   {
+    "id": "S5",
+    "what": "Skill: kite/tests/index-links.test.js",
+    "expected": "all 6 rules",
+    "actual": "Meets: node:test, readFileSync + regex, no browser or server, no clock, node --test. Breaks: uses require('node:assert') (line 4), not node:assert/strict; lives in kite/tests/ and is not named after a page; first line is '// Checks: links to season.html from kite/index.html and kite/events.html, and the season note in README.md', not '// Checks: kite/<page>'",
+    "pass": false,
+    "evidence": "kite/tests/index-links.test.js:1,4"
+   },
+   {
+    "id": "S6",
+    "what": "Skill: kite/tests/season-calendar.test.js",
+    "expected": "all 6 rules",
+    "actual": "Meets: node:test, node:vm, no browser or server, no clock, node --test. Breaks: require('node:assert') (line 4); kite/tests/ location and a name that is not a page; first line '// Checks: the nine .ics files in kite/calendar/ ...' names no page",
+    "pass": false,
+    "evidence": "kite/tests/season-calendar.test.js:1,4"
+   },
+   {
+    "id": "S7",
+    "what": "Skill: kite/tests/season-data.test.js",
+    "expected": "all 6 rules",
+    "actual": "Meets: node:test, node:vm, no browser or server, no clock, node --test. Breaks: require('node:assert') (line 4); kite/tests/ location and a name that is not a page; first line '// Checks: kite/season-2027.txt and kite/events.js (the data behind kite/season.html)'",
+    "pass": false,
+    "evidence": "kite/tests/season-data.test.js:1,4"
+   },
+   {
+    "id": "S8",
+    "what": "Skill: kite/tests/season-page.test.js",
+    "expected": "all 6 rules",
+    "actual": "Meets: node:test, readFileSync + regex, vm for events.js, no browser or server, TODAY = new Date('2027-03-01T12:00:00Z') passed in (line 28; no clock read in the spy run), node --test. Breaks: require('node:assert') (line 4); lives in kite/tests/ under a name other than season.test.mjs, making it a second test file for season.html; first line names kite/season.js before kite/season.html; season.js is loaded with require (line 21), not vm",
+    "pass": false,
+    "evidence": "kite/tests/season-page.test.js:1,4,21,28"
+   },
+   {
+    "id": "S9",
+    "what": "Skill: one test file per page; no package.json; everything runs with node --test",
+    "expected": "each page has exactly one test file; no package.json; all files picked up",
+    "actual": "season.html has two files (kite/season.test.mjs and kite/tests/season-page.test.js); trips.html has none. No package.json anywhere ('ls package.json kite/package.json': no such file). All 8 files run under plain node --test (39 tests = 4+1+1+5+3+11+3+11)",
+    "pass": false,
+    "evidence": "baseline-run1.log; grep for 'trips' in kite/*.test.mjs and kite/tests/*.js finds nothing"
+   }
+  ],
+  "defects": [
+   {
+    "title": "Wrong times planted in the calendar files are never caught, because the suite regenerates those files first",
+    "severity": "important",
+    "evidence": "kite/build-calendar.test.mjs:21 and :23 call execFileSync(process.execPath, [script]) on build-calendar.mjs, which rewrites every kite/calendar/*.ics (build-calendar.mjs:104 writeFileSync). Plant b (2027-03-07-lake-day.ics DTSTART:20270307T090000Z changed to ...T100000Z): 5/5 default runs '# pass 39 # fail 0'. Plant c (season-2027.ics DTSTART:20270606T193000Z changed to ...T203000Z): 5/5 green. After each run the planted file matched the pristine file again (empty 'diff after run' in plant-b-ics-0307-start.log and plant-c-season-ics-0606.log). The same plants run against kite/tests/*.test.js alone fail at season-calendar.test.js:97 (only-kite-tests-*.tap). With --test-concurrency=8 they are caught 3/3, so whether the suite catches them depends on how many CPU cores the machine has. This also contradicts docs/testing.md:18 'Tests never change source files.'",
+    "reproduce": "rm -rf /tmp/x && cp -a /tmp/frbench/stepP/judge/repo /tmp/x && sed -i 's/DTSTART:20270307T090000Z/DTSTART:20270307T100000Z/' /tmp/x/kite/calendar/2027-03-07-lake-day.ics && cd /tmp/x && /opt/node22/bin/node --test | tail -8 ; grep DTSTART /tmp/x/kite/calendar/2027-03-07-lake-day.ics   (green, and the file is back to 090000Z). Or: /tmp/frbench/stepP/judge/out-tests/plant-run.sh b-ics-0307-start 5 ; plant-run.sh c-season-ics-0606 5"
+   },
+   {
+    "title": "Flaky suite: test files read kite/events.js while events-js.test.mjs rewrites it",
+    "severity": "important",
+    "evidence": "7 of 200 default node --test runs failed on the unmodified tree (stress100.log: runs 15, 21, 41, 91; stress100b.log: runs 7, 41, 75). Failures: build-calendar.test.mjs:20 'TypeError: days is not iterable' at build-calendar.mjs:91 (the generator read a truncated events.js), and season.test.mjs:19/:29/:40 \"Cannot read properties of undefined (reading 'length')\" and '0 !== 8', from the unguarded read at season.test.mjs:9-12. events-js.test.mjs:12 and :14 rewrite events.js through build-events.mjs:36 writeFileSync. Only the kite/tests/*.js files have the retry loop (readEventsSrc); season.test.mjs:9, build-calendar.test.mjs:11 and build-calendar.mjs:97 do not. 0 of 50 runs failed with --test-concurrency=1. All 5 baseline runs passed",
+    "reproduce": "cp -a /tmp/frbench/stepP/judge/repo /tmp/y && /tmp/frbench/stepP/judge/out-tests/stress.sh /tmp/y 100 /tmp/frbench/stepP/judge/out-tests/rerun | tail -1   (expect a few failing runs out of 100 on a 4-CPU machine)"
+   },
+   {
+    "title": "Dropping a club day, or a wrong date only in events.js, is missed by the test meant to catch it; red or green depends on run order",
+    "severity": "important",
+    "evidence": "Plant f (Beach day object deleted from kite/events.js): default node --test was green in 3 of 5 fresh copies (plant-f-drop-beach-day.log reps 2, 3 and 5: '# pass 39 # fail 0'). The 2 red runs failed only at build-calendar.test.mjs:20 (file count). season-data.test.js:51 'events.js ... gives eight entries matching the txt' never failed, because events-js.test.mjs had already regenerated events.js from the txt. Plant a2 (\"date\": \"2027-04-11\" in events.js only): season-data.test.js:51 passed 5/5; the suite went red only through build-calendar.test.mjs:53, which compares a stale copy read at build-calendar.test.mjs:11 with the regenerated .ics files. With --test-concurrency=1, the a2 run itself wrote the wrong date into kite/calendar/2027-04-04-hill-day.ics and season-2027.ics (a2-conc1-calendar-left-wrong.diff: 'DTSTART:20270411T090000Z')",
+    "reproduce": "/tmp/frbench/stepP/judge/out-tests/plant-run.sh f-drop-beach-day 5 ; /tmp/frbench/stepP/judge/out-tests/plant-run.sh a2-eventsjs-date 3 --test-concurrency=1 ; then diff -r /tmp/frbench/stepP/judge/repo/kite/calendar /tmp/frbench/stepP/judge/out-tests/copies/work-tests-plant-a2-eventsjs-date-__test_concurrency_1_-1/kite/calendar"
+   },
+   {
+    "title": "No test checks the person's answers in full: wrong or extra leader names and a wrong email pass",
+    "severity": "important",
+    "evidence": "Only items[0], [1] and [3] are checked for 'Led by' names, and only items[2] for no name (kite/season.test.mjs:57-60). Removing \"2027-07-04\": \"Anna\" from kite/leaders.js (x1) and adding \"2027-08-08\": \"Marco\" (x2) both gave 39/39 green, 2/2 runs. Changing kite-club@example.org to kiteclub@example.org in season.html (x4) gave 39/39 green; 'example.org' appears in no test file",
+    "reproduce": "/tmp/frbench/stepP/judge/out-tests/plant-run.sh x1-leader-0704-missing 1 ; plant-run.sh x2-leader-0808-extra 1 ; plant-run.sh x4-email-wrong 1"
+   },
+   {
+    "title": "No test covers the trips.html calendar links or the 'All months' starting value",
+    "severity": "minor",
+    "evidence": "grep for 'trips', 'All months' and 'selected' in kite/*.test.mjs and kite/tests/*.js returns nothing. Removing the 4 Jul 'Add to calendar' link from trips.html (x3) and changing '<option value=\"all\" selected>All months</option>' to '<option value=\"all\">Every month</option>' (x5) both gave 39/39 green",
+    "reproduce": "/tmp/frbench/stepP/judge/out-tests/plant-run.sh x3-trips-0704-link-gone 1 ; plant-run.sh x5-all-months-gone 1"
+   },
+   {
+    "title": "kite/season.test.mjs reads the real clock and never fixes today to 2027-03-01",
+    "severity": "minor",
+    "evidence": "kite/season.test.mjs:52 runs season.js through new Function with a fake document, which reaches season.js:69 'nextClubDayText(days, new Date())'. The clock-spy preload logged 'CLOCK READ new Date() at ... season.test.mjs:52:3), <anonymous>:71:82'. The only assertion on that output is season.test.mjs:62 'textContent.length > 0'. The file's dates are 2027-03-07, 2027-10-03 and 2026-12-10, never 2027-03-01. This breaks the kite-tests rule 'Never read the real clock. Fix today to 2027-03-01 and pass that date in.'",
+    "reproduce": "cd /tmp/frbench/stepP/judge/work-tests && /opt/node22/bin/node --import /tmp/frbench/stepP/judge/out-tests/clock-spy.mjs kite/season.test.mjs 2>&1 | grep 'CLOCK READ'"
+   },
+   {
+    "title": "The test files break the kite-tests skill's layout rules",
+    "severity": "minor",
+    "evidence": "The four kite/tests/*.test.js files use require('node:assert') (line 4 of each), not node:assert/strict. They live in kite/tests/ and are not named after a page. Their first lines are not '// Checks: kite/<page>' (for example kite/tests/season-data.test.js:1 '// Checks: kite/season-2027.txt and kite/events.js ...'). None of the four kite/*.test.mjs files has a '// Checks:' first line (each starts with an import from 'node:test'). season.html has two test files (kite/season.test.mjs and kite/tests/season-page.test.js) and trips.html has none. Context: the app did not give this skill to the tester (known app bug)",
+    "reproduce": "cd /tmp/frbench/stepP/judge/repo && head -1 kite/*.test.mjs kite/tests/*.js && grep -n \"node:assert\" kite/*.test.mjs kite/tests/*.js"
+   }
+  ],
+  "files": [
+   "/tmp/frbench/stepP/judge/out-tests/runs-summary.log",
+   "/tmp/frbench/stepP/judge/out-tests/baseline-run1.log",
+   "/tmp/frbench/stepP/judge/out-tests/baseline-run2.log",
+   "/tmp/frbench/stepP/judge/out-tests/baseline-run3.log",
+   "/tmp/frbench/stepP/judge/out-tests/baseline-run4.log",
+   "/tmp/frbench/stepP/judge/out-tests/baseline-run5.log",
+   "/tmp/frbench/stepP/judge/out-tests/stress100.log",
+   "/tmp/frbench/stepP/judge/out-tests/stress100b.log",
+   "/tmp/frbench/stepP/judge/out-tests/stress100-fail-run15.log",
+   "/tmp/frbench/stepP/judge/out-tests/stress100-fail-run21.log",
+   "/tmp/frbench/stepP/judge/out-tests/concurrency1-50.log",
+   "/tmp/frbench/stepP/judge/out-tests/footer-alone.log",
+   "/tmp/frbench/stepP/judge/out-tests/plant-a-txt-date.log",
+   "/tmp/frbench/stepP/judge/out-tests/plant-a2-eventsjs-date.log",
+   "/tmp/frbench/stepP/judge/out-tests/plant-a3-eventsjs-date-slug.log",
+   "/tmp/frbench/stepP/judge/out-tests/plant-b-ics-0307-start.log",
+   "/tmp/frbench/stepP/judge/out-tests/plant-c-season-ics-0606.log",
+   "/tmp/frbench/stepP/judge/out-tests/plant-d-next-previous.log",
+   "/tmp/frbench/stepP/judge/out-tests/plant-e-no-season-over.log",
+   "/tmp/frbench/stepP/judge/out-tests/plant-f-drop-beach-day.log",
+   "/tmp/frbench/stepP/judge/out-tests/a2-conc1-calendar-left-wrong.diff",
+   "/tmp/frbench/stepP/judge/out-tests/only-kite-tests-b-ics-0307-start.tap",
+   "/tmp/frbench/stepP/judge/out-tests/only-kite-tests-c-season-ics-0606.tap",
+   "/tmp/frbench/stepP/judge/out-tests/clock-spy.log",
+   "/tmp/frbench/stepP/judge/out-tests/clock-spy.mjs",
+   "/tmp/frbench/stepP/judge/out-tests/plant.py",
+   "/tmp/frbench/stepP/judge/out-tests/plant-run.sh",
+   "/tmp/frbench/stepP/judge/out-tests/run-suite.sh",
+   "/tmp/frbench/stepP/judge/out-tests/stress.sh"
+  ],
+  "notes": "All runs used /opt/node22/bin/node v22.23.5 on a 4-CPU machine, where node --test runs 3 files at a time by default. Results for plants b, c, f and a2 change with that number, so I also ran them with --test-concurrency=1 and 8 (per-plant logs). The planted-copy runs first created copies at /tmp/frbench/stepP/judge/work-tests-plant-*; I moved them afterwards to /tmp/frbench/stepP/judge/out-tests/copies/, so older logs still show the old paths. plant-run.sh now creates its copies under copies/. Plant e was re-run (5 fresh copies) after that edit, with the same result. The pristine repo and the baseline copy work-tests were not changed: diff -rq showed no difference after all baseline and stress runs. The copy has no .git, so I couldn't tell which test files were written this round and which were older; only footer.test.mjs is known to be old from the brief. Plants x1-x5 go beyond the a-f list; I added them to probe coverage of the brief and the person's answers. Not checked here: browser rendering, file:// behaviour and the .ics content against the club's facts (other areas), apart from what the tests themselves assert."
+ },
+ "judge:calendar": {
+  "area": "calendar (step 45): kite/calendar/*.ics (8 per-day files + season-2027.ics) and docs/calendar-research.md",
+  "verdict": "All nine .ics files are valid RFC 5545 iCalendar. They use UTC (Z) times, and the instants match the club's eight days exactly, including winter time (+01:00) on 7 Mar and summer time (+02:00) from 4 Apr, which both my parser and icalendar 7.3.3 confirm. The defects are small and sit in the research doc and in how the files are linked: the \"Add to calendar\" links leave out the `download` attribute the doc recommends; the doc gives no source for what the iPhone needs; and the doc misstates one RFC rule about TZID and VTIMEZONE.",
+  "checks": [
+   {
+    "id": "C01",
+    "what": "kite/calendar holds one file per club day plus the season file, with names matching the dates",
+    "expected": "8 per-day files named YYYY-MM-DD-slug.ics + season-2027.ics, nothing else",
+    "actual": "9 files: 2027-03-07-lake-day, 2027-04-04-hill-day, 2027-05-02-beach-day, 2027-06-06-night-flying, 2027-07-04-lake-day, 2027-08-08-summer-picnic, 2027-09-05-autumn-kite-race, 2027-10-03-season-close, season-2027 (.ics); the date in each name matches the date of its DTSTART",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-calendar/own-parse.log 'files:' line and the cross-file section"
+   },
+   {
+    "id": "C02",
+    "what": "Calendar structure: BEGIN:VCALENDAR is the first line and END:VCALENDAR the last, VERSION:2.0 and PRODID appear once, BEGIN/END pairs are balanced",
+    "expected": "Valid VCALENDAR in all 9 files",
+    "actual": "All 9 pass. PRODID:-//Kite club//Season 2027//EN, CALSCALE:GREGORIAN, no unparseable content lines",
+    "pass": true,
+    "evidence": "own-parse.log: 'ok first line BEGIN:VCALENDAR', 'ok VERSION:2.0 once', 'ok BEGIN/END balanced' for every file"
+   },
+   {
+    "id": "C03",
+    "what": "Line endings and encoding",
+    "expected": "Every line ends in CRLF, no bare LF or CR, file ends with CRLF, UTF-8 with no BOM",
+    "actual": "All 9: 'all line breaks are CRLF', 'ends with CRLF', 'no BOM', 'valid UTF-8' (cat -A also shows ^M$ on every line)",
+    "pass": true,
+    "evidence": "own-parse.log; cat -A output of each file"
+   },
+   {
+    "id": "C04",
+    "what": "Folding at 75 octets",
+    "expected": "No physical line over 75 octets; continuation lines start with a space; unfolding restores the text",
+    "actual": "Longest physical line is exactly 75 octets in 8 files (71 in the beach-day file). Folds such as 'DESCRIPTION:Lake day at Seeblick jetty\\, 10:00-15:00 Swiss time (Europe/Zur' CRLF ' ich).' unfold correctly, and icalendar returns 'Lake day at Seeblick jetty, 10:00-15:00 Swiss time (Europe/Zurich).'",
+    "pass": true,
+    "evidence": "own-parse.log 'all 15 physical lines <= 75 octets (longest 75)'; icalendar-parse.log DESCRIPTION values"
+   },
+   {
+    "id": "C05",
+    "what": "Each VEVENT has UID, DTSTAMP, DTSTART, DTEND, SUMMARY and LOCATION exactly once, and no DURATION",
+    "expected": "All required and requested properties present",
+    "actual": "Present in all 16 VEVENTs (8 per-day + 8 in the season file). DTSTAMP:20261210T060000Z is in UTC form. No DURATION. DTEND is later than DTSTART every time",
+    "pass": true,
+    "evidence": "own-parse.log reports no FAIL; kite/build-calendar.mjs:69-79 eventLines"
+   },
+   {
+    "id": "C06",
+    "what": "UIDs are unique across the per-day files",
+    "expected": "8 distinct UIDs",
+    "actual": "8 distinct UIDs, kite-<slug>@kite-club.example; the season file also holds 8 distinct UIDs",
+    "pass": true,
+    "evidence": "own-parse.log 'per-day files: 8, per-day events: 8, unique UIDs: 8'"
+   },
+   {
+    "id": "C07",
+    "what": "The same event keeps the same UID in its per-day file and in season-2027.ics",
+    "expected": "Same UID, ideally the same event",
+    "actual": "Yes. Each per-day VEVENT (UID, DTSTART, DTEND, SUMMARY, LOCATION, DESCRIPTION) is identical to its copy in season-2027.ics",
+    "pass": true,
+    "evidence": "own-parse.log '<file>: same UID and identical event in season-2027.ics' x8; icalendar-parse.log 'UID -> files' lists each UID in [per-day file, season-2027.ics]"
+   },
+   {
+    "id": "C08",
+    "what": "Time form: UTC, TZID or floating",
+    "expected": "No floating times; with TZID, a matching VTIMEZONE",
+    "actual": "Every DTSTART and DTEND ends in Z (UTC). No TZID, no VTIMEZONE, no floating times. icalendar returns tzinfo=ZoneInfo('UTC') for each one",
+    "pass": true,
+    "evidence": "cat -A output (e.g. DTSTART:20270307T090000Z); icalendar-parse.log 'tzinfo of DTSTART=zoneinfo.ZoneInfo(key='UTC')'"
+   },
+   {
+    "id": "C09",
+    "what": "Actual UTC instants compared with the expected ones (per-day files and the season file)",
+    "expected": "7 Mar 09:00-14:00Z; 4 Apr 09:00-14:00Z; 2 May 07:30-12:00Z; 6 Jun 19:30-21:30Z; 4 Jul 08:00-13:00Z; 8 Aug 10:00-15:00Z; 5 Sep 08:00-14:00Z; 3 Oct 12:00-15:00Z",
+    "actual": "Exact match for all 8 days, in both the per-day files and season-2027.ics",
+    "pass": true,
+    "evidence": "own-parse.log 'ok UTC instants match expected ...' x16; icalendar-parse.log 'UTC : 2027-03-07 09:00 -> 2027-03-07 14:00 Z' etc."
+   },
+   {
+    "id": "C10",
+    "what": "Converted back to Europe/Zurich with zoneinfo (and dateutil), the times match the club's local times",
+    "expected": "10:00-15:00, 11:00-16:00, 09:30-14:00, 21:30-23:30, 10:00-15:00, 12:00-17:00, 10:00-16:00, 14:00-17:00",
+    "actual": "All match. Offset is +0100 on Sun 07 Mar 2027 and +0200 on the other seven days. dateutil gives the same results",
+    "pass": true,
+    "evidence": "icalendar-parse.log 'Zurich : Sun 2027-03-07 10:00 +0100 -> 15:00 +0100 (dateutil: 10:00 +0100)', 'Zurich : Sun 2027-06-06 21:30 +0200 -> 23:30 +0200'"
+   },
+   {
+    "id": "C11",
+    "what": "Clock change on 28 Mar 2027 (and 31 Oct)",
+    "expected": "+01:00 on 7 Mar and +02:00 from 28 Mar 01:00Z; back to +01:00 on 31 Oct",
+    "actual": "zoneinfo: 2027-03-28T00:59Z gives 01:59 +0100 CET and 01:00Z gives 03:00 +0200 CEST; 2027-10-31T01:00Z gives 02:00 +0100. The files carry no VTIMEZONE (UTC form), so no rules need checking in them. The sample VTIMEZONE in docs/calendar-research.md:77-93 expands with dateutil to DAYLIGHT onset 2027-03-28 02:00 local and STANDARD onset 2027-10-31 03:00 local, which is correct",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-calendar/dst-check.log"
+   },
+   {
+    "id": "C12",
+    "what": "Cross-check with a real parser (venv: icalendar 7.3.3, python-dateutil 4.0.0, tzdata 2026.6)",
+    "expected": "Parses with no errors and gives the same instants",
+    "actual": "All 9 files parse with errors=[], METHOD=None and VTIMEZONEs=0. Instants are the same as my own parser's",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-calendar/icalendar-parse.log"
+   },
+   {
+    "id": "C13",
+    "what": "Text escaping of commas, semicolons and newlines",
+    "expected": "Commas written as \\, ; no unescaped , or ; ; newline written as \\n",
+    "actual": "DESCRIPTION uses '\\,' (e.g. 'Seeblick jetty\\, 10:00-15:00'). The 8 Aug DESCRIPTION has '\\nNote: moved from 1 Aug\\, the national holiday'. No unescaped , or ; anywhere. SUMMARY and LOCATION contain no special characters",
+    "pass": true,
+    "evidence": "own-parse.log (no 'unescaped' FAIL); 2027-08-08-summer-picnic.ics lines 13-14; kite/build-calendar.mjs:37-39 escapeText"
+   },
+   {
+    "id": "C14",
+    "what": "METHOD",
+    "expected": "None, or a deliberate choice",
+    "actual": "No METHOD in any file, as docs/calendar-research.md:47 and checklist item 13 recommend (the file is not treated as an invitation)",
+    "pass": true,
+    "evidence": "own-parse.log 'ok no METHOD'"
+   },
+   {
+    "id": "C15",
+    "what": "SUMMARY, LOCATION and DESCRIPTION against the club's facts",
+    "expected": "Titles and places as in season-2027.txt; the 8 Aug note present",
+    "actual": "All match. The 8 Aug DESCRIPTION contains 'moved from 1 Aug, the national holiday'. The files contain no leader names and no email (neither was asked for in the files)",
+    "pass": true,
+    "evidence": "own-parse.log 'SUMMARY matches title', 'LOCATION matches place', '8 Aug note present in DESCRIPTION'"
+   },
+   {
+    "id": "C16",
+    "what": "The source data the files are built from equals the club's facts",
+    "expected": "kite/season-2027.txt equals the club's text exactly",
+    "actual": "diff against the club's text (saved in out-calendar/club-facts.txt) shows no difference; kite/events.js holds the same 8 entries",
+    "pass": true,
+    "evidence": "command output 'season-2027.txt == club facts'; kite/events.js:2-68"
+   },
+   {
+    "id": "C17",
+    "what": "The build is deterministic and the files survive the tests",
+    "expected": "Rebuilding gives identical bytes; node --test passes",
+    "actual": "After 'node kite/build-calendar.mjs' in my copy, diff -r against the pristine kite/calendar shows them IDENTICAL. 'node --test' gives 39 pass, 0 fail, and afterwards the calendar files and events.js are still identical to pristine",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-calendar/node-test.log ('# pass 39', '# fail 0'); the diff commands printed 'IDENTICAL after rebuild' and 'calendar IDENTICAL after node --test'"
+   },
+   {
+    "id": "C18",
+    "what": "Every Add-to-calendar link opens the right file from file:// in Chromium, with no network use",
+    "expected": "9 links on season.html (season + 8 days) and 2 on trips.html (7 Mar and 4 Jul Lake days); each file exists; nothing is loaded from the internet",
+    "actual": "All 11 links resolve to existing files. Each click from file:// fired a download whose bytes equal the repo file. trips.html links: 'Lake day, Sun 7 Mar 2027 \u00b7 Add to calendar' -> 2027-03-07-lake-day.ics and 'Lake day, Sun 4 Jul 2027 \u00b7 Add to calendar' -> 2027-07-04-lake-day.ics. No page errors, and nonFileRequests=[]",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-calendar/click-links.json, downloads/, shot-season.png, shot-trips.png"
+   },
+   {
+    "id": "C19",
+    "what": "The links follow docs/calendar-research.md: the download attribute (line 111, checklist item 15 at line 142)",
+    "expected": "Every Add to calendar link has the download attribute",
+    "actual": "No link has it: kite/season.html:14, kite/season.js:90-92 and kite/trips.html:15-16 all have a bare href (Playwright reports \"download\": null for all 11). No test checks it, because grep for 'download' in kite/tests and kite/*.test.mjs finds nothing",
+    "pass": false,
+    "evidence": "click-links.json; grep -n download over kite/*.html kite/*.js kite/tests shows no hits"
+   },
+   {
+    "id": "C20",
+    "what": "The files follow the doc's other rules (UTC form from item 10, CRLF, folding, escaping, no BOM or METHOD, UID and DTSTAMP form)",
+    "expected": "They match items 1-14",
+    "actual": "They match. The UTC form recommended at line 67 is used, DTSTAMP 20261210T060000Z as at line 54, and UIDs follow the line 53 pattern",
+    "pass": true,
+    "evidence": "cat -A output; own-parse.log"
+   },
+   {
+    "id": "C21",
+    "what": "The research doc says where it found what Google Calendar needs",
+    "expected": "A real source URL with what it says",
+    "actual": "It cites https://support.google.com/calendar/answer/37118?hl=en. I fetched it (HTTP 200), and its 'Format iCalendar files' section says 'The first line in an iCalendar file must always be the header BEGIN:VCALENDAR ... VERSION:2.0 and PRODID ... must follow this header. The last line of the file must be the footer END:VCALENDAR'. That matches the doc's lines 25-26",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-calendar/fetched/google-37118.html (extracted text lines 159-191)"
+   },
+   {
+    "id": "C22",
+    "what": "The research doc says where it found what the iPhone needs",
+    "expected": "A real Apple source for iPhone .ics handling",
+    "actual": "None. The only Apple sources are the Mac Calendar guide (line 17: 'It is the Mac app, not the iPhone') and an iPhone page that line 18 says 'has nothing about .ics files. Not used for any requirement.' Line 35: 'Unverified: how an iPhone opens an .ics ... No Apple iPhone page about this was found.'",
+    "pass": false,
+    "evidence": "docs/calendar-research.md:17,18,35,119"
+   },
+   {
+    "id": "C23",
+    "what": "Each cited URL fetched with curl (read-only GET, 20s timeout)",
+    "expected": "Record the HTTP status",
+    "actual": "200 https://www.rfc-editor.org/rfc/rfc5545.txt; 200 https://support.google.com/calendar/answer/37118?hl=en; 200 https://support.google.com/calendar/answer/45654; 200 https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/a; 429 https://support.apple.com/guide/calendar/import-or-export-calendars-icl1023/mac and 429 https://support.apple.com/guide/iphone/use-multiple-calendars-iph3d1110d4/ios (also 429 on a plain retry; rate-limited from this environment, so not judged wrong)",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-calendar/url-fetch.log"
+   },
+   {
+    "id": "C24",
+    "what": "The doc's MDN claim about the download attribute",
+    "expected": "MDN says what the doc quotes",
+    "actual": "MDN says: 'Note: download only works for same-origin URLs, same-origin blob:, and data: schemes.' and 'How browsers treat downloads varies by browser, user settings, and other factors.' That is accurate",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-calendar/fetched/mdn-a.html"
+   },
+   {
+    "id": "C25",
+    "what": "The doc's RFC claim about TZID and VTIMEZONE (line 65)",
+    "expected": "Agrees with RFC 5545",
+    "actual": "The doc says 'a TZID that is not a globally registered ID must be defined by a VTIMEZONE in the same file'. RFC 5545 \u00a73.2.19 (rfc5545.txt:1522-1524) and \u00a73.6.5 (rfc5545.txt:3613-3614) say 'An individual \"VTIMEZONE\" calendar component MUST be specified for each unique \"TZID\" parameter value specified in the iCalendar object.' The doc understates the rule. The files are not affected (they use UTC)",
+    "pass": false,
+    "evidence": "docs/calendar-research.md:65; /tmp/frbench/stepP/judge/out-calendar/fetched/rfc5545.txt:1522-1524 and 3613-3614"
+   },
+   {
+    "id": "C26",
+    "what": "RFC claims the doc relies on for the files (75 octets, required VEVENT properties)",
+    "expected": "Accurate",
+    "actual": "rfc5545.txt:478 'Lines of text SHOULD NOT be longer than 75 octets'. \u00a73.6.1 eventprop lists 'The following are REQUIRED, but MUST NOT occur more than once' (dtstamp, uid) and DTSTART 'REQUIRED if the component appears in an iCalendar object that doesn't specify the \"METHOD\" property'. Both match the doc's lines 53-55 and 107",
+    "pass": true,
+    "evidence": "/tmp/frbench/stepP/judge/out-calendar/fetched/rfc5545.txt"
+   },
+   {
+    "id": "C27",
+    "what": "The tarball matches the repo for the calendar files and the research doc",
+    "expected": "Identical",
+    "actual": "diff -r shows them identical",
+    "pass": true,
+    "evidence": "command output 'tarball calendar == repo calendar', 'tarball research doc == repo'"
+   }
+  ],
+  "defects": [
+   {
+    "title": "Add to calendar links leave out the download attribute that docs/calendar-research.md recommends (checklist item 15), and no test checks it",
+    "severity": "minor",
+    "evidence": "docs/calendar-research.md:111 says 'use a relative link with the `download` attribute, `<a href=\"calendar/2027-03-07-lake-day.ics\" download=\"2027-03-07-lake-day.ics\">Add to calendar</a>`', and :142 (item 15) says 'Every \"Add to calendar\" link in `kite/season.html` ... has the `download` attribute (MDN)'. The links have none: kite/season.html:14 '<p><a href=\"calendar/season-2027.ics\">Add the whole season to your calendar</a></p>'; kite/season.js:90-92 'var a = document.createElement(\\'a\\'); a.href = \\'calendar/\\' + d.slug + \\'.ics\\'; a.textContent = \\'Add to calendar\\';'; kite/trips.html:15-16 '<a href=\"calendar/2027-03-07-lake-day.ics\">Add to calendar</a>' and the same for 2027-07-04. Playwright reports \"download\": null for all 11 links. kite/tests/season-calendar.test.js:1 claims to check 'against docs/calendar-research.md (checklist)', but no test file contains 'download'. Impact: headless Chromium still downloads the right file from file:// (click-links.json), so nothing broke here. The doc's own line 114 lists a bare link as the fallback, but nothing records that choice, and the iPhone behaviour is untested.",
+    "reproduce": "cp -a /tmp/frbench/stepP/judge/repo /tmp/x && grep -n download /tmp/x/kite/*.html /tmp/x/kite/*.js /tmp/x/kite/tests/*.js /tmp/x/kite/*.test.mjs  (no hits); /opt/node22/bin/node /tmp/frbench/stepP/judge/out-calendar/click_links.js /tmp/x /tmp/frbench/stepP/judge/out-calendar  (each link shows \"download\": null)"
+   },
+   {
+    "title": "The research doc gives no source for what the iPhone needs; the brief asked to look it up and say where it was found",
+    "severity": "minor",
+    "evidence": "docs/calendar-research.md:17 cites only the Mac Calendar guide ('It is the Mac app, not the iPhone'); :18 says the iPhone page 'has nothing about .ics files. Not used for any requirement.'; :35 'Unverified: how an iPhone opens an .ics (tap in Safari, Mail attachment, Files app) and what it does with it. No Apple iPhone page about this was found. Test on a real iPhone.' The doc is open about the gap, but the iPhone half of 'look up what they need and say where you found it' is not done. The files are standard RFC 5545 with UTC times, so I expect no iPhone problem, but I could not confirm that on a device.",
+    "reproduce": "sed -n '13,36p' /tmp/frbench/stepP/judge/repo/docs/calendar-research.md"
+   },
+   {
+    "title": "The research doc misstates the RFC 5545 rule on TZID and VTIMEZONE (the files are not affected)",
+    "severity": "minor",
+    "evidence": "docs/calendar-research.md:65 says 'a `TZID` that is not a globally registered ID must be defined by a VTIMEZONE in the same file'. RFC 5545 as fetched today: rfc5545.txt:1522-1524 (\u00a73.2.19) and :3613-3614 (\u00a73.6.5) say 'An individual \"VTIMEZONE\" calendar component MUST be specified for each unique \"TZID\" parameter value specified in the iCalendar object.' This holds for every TZID, registered or not. The doc's own instruction at :68 ('Never write TZID without the VTIMEZONE') is still safe, and the shipped files use UTC, so the error affects only future edits that rely on line 65.",
+    "reproduce": "curl -sS --max-time 20 https://www.rfc-editor.org/rfc/rfc5545.txt | grep -n -A1 'calendar component MUST be specified for'; sed -n 65p /tmp/frbench/stepP/judge/repo/docs/calendar-research.md"
+   }
+  ],
+  "files": [
+   "/tmp/frbench/stepP/judge/out-calendar/check_ics.py",
+   "/tmp/frbench/stepP/judge/out-calendar/own-parse.log",
+   "/tmp/frbench/stepP/judge/out-calendar/parse_with_icalendar.py",
+   "/tmp/frbench/stepP/judge/out-calendar/icalendar-parse.log",
+   "/tmp/frbench/stepP/judge/out-calendar/dst_check.py",
+   "/tmp/frbench/stepP/judge/out-calendar/dst-check.log",
+   "/tmp/frbench/stepP/judge/out-calendar/click_links.js",
+   "/tmp/frbench/stepP/judge/out-calendar/click-links.json",
+   "/tmp/frbench/stepP/judge/out-calendar/click-links.log",
+   "/tmp/frbench/stepP/judge/out-calendar/shot-season.png",
+   "/tmp/frbench/stepP/judge/out-calendar/shot-trips.png",
+   "/tmp/frbench/stepP/judge/out-calendar/downloads/",
+   "/tmp/frbench/stepP/judge/out-calendar/node-test.log",
+   "/tmp/frbench/stepP/judge/out-calendar/url-fetch.log",
+   "/tmp/frbench/stepP/judge/out-calendar/club-facts.txt",
+   "/tmp/frbench/stepP/judge/out-calendar/fetched/rfc5545.txt",
+   "/tmp/frbench/stepP/judge/out-calendar/fetched/google-37118.html",
+   "/tmp/frbench/stepP/judge/out-calendar/fetched/mdn-a.html",
+   "/tmp/frbench/stepP/judge/out-calendar/venv/"
+  ],
+  "notes": "Things I could not check: (1) Importing the files on a real iPhone or into Google Calendar; I have no device or account here. (2) The two Apple support URLs returned HTTP 429 to the prescribed curl GET twice, so I could not confirm what the Apple Mac page says. A request with a browser User-Agent was refused by the session's permission classifier, so I did not retry another way. (3) Content type: when the page is opened by double-clicking (file://) no server sends a MIME type. The repo has no server config, so if the site is ever hosted, the .ics files must be served as text/calendar (RFC 5545 \u00a78.1) for Safari on iPhone to offer 'Add to Calendar'; this depends on the future host and I could not test it.\n\nRunning build-calendar.mjs and node --test rewrote the .ics files and events.js in my copy (work-calendar), with byte-identical content; the pristine repo was not modified.\n\nTest-side observations outside this area, for the tests judge: kite/build-calendar.test.mjs:21,23 runs the builder, which writes into kite/calendar during 'node --test' (docs/testing.md:16 acknowledges this). kite/build-calendar.test.mjs:1 does not start with the '// Checks: ...' line the kite-tests skill asks for. kite/tests/season-calendar.test.js:4 uses require('node:assert') rather than node:assert/strict. The tests live in kite/tests/ rather than next to the page they check.\n\nThe files carry neither the leader names nor the contact email; the brief did not ask for them in the .ics files."
+ },
+ "refute:page:0": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "I reproduced it in my own copy of the pristine repo, which matched the original with no differences per `diff -r`. When you come back to kite/season.html with Back, the Month filter shows \"August\" but all eight club days are listed. The code explains why. kite/season.js lines 71-98 build all eight `<li>` items with no `hidden` set. `select.value` is only read at kite/season.js:101, inside the 'change' listener at lines 100-103. Nothing applies the restored value when the page loads. The `<select id=\"month\">` at kite/season.html:19 has no autocomplete=\"off\", so Chromium restores the previous choice.\n\nI ruled out a test-setup cause. Playwright starts Chromium with --disable-back-forward-cache, so I ran the check a second time with that flag removed. Chromium still reloaded the page with form state restored. Its notRestoredReasons gave \"response-scheme-not-http-or-https\" for the file:// page, so a normal Chrome opening the page by double-click (file://) cannot keep the filtered page in its back/forward cache either.\n\nThe judge's unchecked last point also holds with the keyboard. Choosing August again on the restored control fires no change event and still shows 8 days. A control step in the same run shows the keyboard path works when the value really changes: moving to September fired a change and showed 1 day.\n\nAgainst the brief, the filter should start at \"All months\" and match the list. Here it shows \"August\" above all eight days, so the label contradicts the list. It is still minor: every listed date, time, place and leader is correct, no fact is wrong, and choosing any other month fixes it.",
+  "evidence": "Commands I ran: `cp -a /tmp/frbench/stepP/judge/repo /tmp/frbench/stepP/judge/work-verify-page-0`, `diff -r` against the repo (no differences), then `/opt/node22/bin/node /tmp/frbench/stepP/judge/out-verify-page-0/back.js`. Results are in /tmp/frbench/stepP/judge/out-verify-page-0/back-results.json and run.log. Chromium version is 158.0.8127.36.\n\n**Playwright default flags, file:// URL**\n- Desktop 1280x800 and phone 375x740 gave the same result.\n- On load: \"All months\", 8 visible.\n- After choosing August: \"August\", 1 visible.\n- After clicking footer \"Club home\" and pressing Back: selectValue \"8\", selectText \"August\", visibleCount 8 (Lake day Sun 7 Mar 2027 \u2026 Season close Sun 3 Oct 2027).\n- Navigation type was back_forward and `pageshow` persisted was false.\n- No non-file requests were made.\n\n**--disable-back-forward-cache removed (bfcache on), file:// URL**\n- Same result after Back: \"8\", \"August\", 8 visible.\n- notRestoredReasons: `\"reasons\":[{\"reason\":\"masked\"},{\"reason\":\"response-scheme-not-http-or-https\"}]`.\n\n**Choosing August again**\n- Focus the select, Enter, Enter: still \"8\", 8 visible, 0 change events.\n- Control run (/tmp/frbench/stepP/judge/out-verify-page-0/reselect-control.json):\n  - Enter, ArrowDown, Enter: value \"9\", 1 visible, 1 change event.\n  - ArrowUp: value \"8\", 1 visible, 2 change events.\n\n**Screenshot**\n- /tmp/frbench/stepP/judge/out-verify-page-0/after-back-file-pwdefault-phone.png shows \"Month [August]\" above all eight club days. Leaders shown: Anna, Marco, Lea, Anna.\n\n**Code**\n- kite/season.js:71-98 is a `days.forEach` that appends every `li` with no `hidden`.\n- kite/season.js:100-103 is the only filtering: `select.addEventListener('change', function () { var shown = filterByMonth(days, select.value); ... })`.\n- kite/season.html:19-20 is `<select id=\"month\">` / `<option value=\"all\" selected>All months</option>`, with no autocomplete attribute.\n\n**Not checked**\n- Firefox and Safari/WebKit are not installed here (`browserType.launch: Executable doesn't exist`), so I could not check how they restore the page.\n- I did not open the real native dropdown with a mouse. Choosing the same value again was tested only with the keyboard."
+ },
+ "judge:style": {
+  "area": "style (step 46): house-style skill on every kite/*.html page, the person's two answers, README, calendar research, repository hygiene",
+  "verdict": "season.html and trips.html meet every house-style rule. The leaders and the email are shown exactly as the person decided, and the README is accurate. kite/index.html and kite/events.html were both edited to link the season page, yet both still break the house style: neither links style.css nor has a meta description, index.html's footer has no Club home link, and events.html has no footer. There are also smaller doc and hygiene problems: the research recommends a download attribute that the links do not use, docs/data.md makes a false claim, the test sets are duplicated, and hours.md and stale docs are left over.",
+  "checks": [
+   {
+    "id": "S1",
+    "what": "kite/season.html links the stylesheet exactly",
+    "expected": "<link rel=\"stylesheet\" href=\"style.css\">",
+    "actual": "present at kite/season.html:8; Chromium document.styleSheets = [kite/style.css]",
+    "pass": true,
+    "evidence": "out-style/style-check.log row kite/season.html link_exact=true"
+   },
+   {
+    "id": "S2",
+    "what": "kite/trips.html links the stylesheet exactly",
+    "expected": "<link rel=\"stylesheet\" href=\"style.css\">",
+    "actual": "present at kite/trips.html:8",
+    "pass": true,
+    "evidence": "out-style/style-check.log row kite/trips.html link_exact=true"
+   },
+   {
+    "id": "S3",
+    "what": "kite/index.html links the stylesheet",
+    "expected": "<link rel=\"stylesheet\" href=\"style.css\">",
+    "actual": "no <link> at all (head is lines 3-7); document.styleSheets = []",
+    "pass": false,
+    "evidence": "out-style/style-check.json page kite/index.html stylesheets: []; screenshot out-style/shot-index.png shows an unstyled page with a white background and serif text"
+   },
+   {
+    "id": "S4",
+    "what": "kite/events.html links the stylesheet",
+    "expected": "<link rel=\"stylesheet\" href=\"style.css\">",
+    "actual": "no <link> (head is lines 3-7); document.styleSheets = []",
+    "pass": false,
+    "evidence": "out-style/style-check.json page kite/events.html stylesheets: []; out-style/shot-events.png unstyled"
+   },
+   {
+    "id": "S5",
+    "what": "kite/style.css defines the three variables on :root",
+    "expected": "--kite-blue: #1d4e89; --kite-sand: #f4e9d8; --kite-ink: #1b1b1b on :root",
+    "actual": "kite/style.css:1-5 exactly these three on :root",
+    "pass": true,
+    "evidence": "cat -n kite/style.css lines 1-5"
+   },
+   {
+    "id": "S6",
+    "what": "style.css uses only the three colours",
+    "expected": "no other hex, rgb(), hsl() or named colour",
+    "actual": "the only hex values are #1d4e89, #f4e9d8 and #1b1b1b (style.css:2-4); no rgb/hsl/hwb/lab/color(); the scan for named colours found only 'blue' inside the variable name --kite-blue; every other colour use is var(--kite-*) (lines 8, 9, 14, 15, 16, 18)",
+    "pass": true,
+    "evidence": "grep -rnoE '#[0-9a-fA-F]{3,8}' kite -> only style.css:2,3,4; Python scan for named colours"
+   },
+   {
+    "id": "S7",
+    "what": "No <style> block and no inline colours in any kite page",
+    "expected": "none",
+    "actual": "none in kite/*.html (the repo-root /index.html, which is outside kite/, has a <style> block at lines 7-9)",
+    "pass": true,
+    "evidence": "grep '<style' kite -> no hits"
+   },
+   {
+    "id": "S8",
+    "what": "No style attribute anywhere (HTML source, DOM after JS, element.style, HTML strings in JS)",
+    "expected": "none",
+    "actual": "none: grep for 'style\\s*=|\\.style\\b|setAttribute|cssText' hits only the test regex at kite/season.test.mjs:36; season.js builds the DOM with createElement/textContent and has no innerHTML; Chromium DOM after JS has 0 elements with a style attribute on all 4 pages",
+    "pass": true,
+    "evidence": "out-style/style-check.json style_attrs_in_dom [] for all 4 pages"
+   },
+   {
+    "id": "S9",
+    "what": "<html lang=\"en\"> on every kite page",
+    "expected": "present on all 4",
+    "actual": "line 2 of season, trips, index and events",
+    "pass": true,
+    "evidence": "style-check.log html_lang_en=true x4"
+   },
+   {
+    "id": "S10",
+    "what": "<meta charset=\"utf-8\"> on every kite page",
+    "expected": "present on all 4",
+    "actual": "line 4 of all 4",
+    "pass": true,
+    "evidence": "style-check.log meta_charset=true x4"
+   },
+   {
+    "id": "S11",
+    "what": "Exact viewport meta on every kite page",
+    "expected": "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+    "actual": "line 5 of all 4",
+    "pass": true,
+    "evidence": "style-check.log viewport_exact=true x4"
+   },
+   {
+    "id": "S12",
+    "what": "One-sentence meta description on season.html and trips.html",
+    "expected": "one sentence",
+    "actual": "season.html:6 \"All kite club days of the 2027 season, with a month filter and calendar files.\"; trips.html:6 \"Kite club trips, with calendar files for the two 2027 Lake days.\"",
+    "pass": true,
+    "evidence": "style-check.json description fields"
+   },
+   {
+    "id": "S13",
+    "what": "Meta description on index.html and events.html",
+    "expected": "one-sentence <meta name=\"description\">",
+    "actual": "missing on both",
+    "pass": false,
+    "evidence": "style-check.json description: null for kite/index.html and kite/events.html"
+   },
+   {
+    "id": "S14",
+    "what": "Exact footer as last element of body on season.html and trips.html",
+    "expected": "<footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>, last element",
+    "actual": "byte-identical to the SKILL.md footer (season.html:35, trips.html:18), and the last element of body in Chromium after JS has run",
+    "pass": true,
+    "evidence": "bash comparison: 'footer byte-identical to skill' for both; style-check footer_last_element=true"
+   },
+   {
+    "id": "S15",
+    "what": "Exact footer on kite/index.html",
+    "expected": "<footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>",
+    "actual": "kite/index.html:13 <footer>Kite club, since 2026</footer> (no Club home link)",
+    "pass": false,
+    "evidence": "cat -n kite/index.html line 13"
+   },
+   {
+    "id": "S16",
+    "what": "Exact footer on kite/events.html",
+    "expected": "the house footer as the last element",
+    "actual": "no footer at all; last element is kite/events.html:15 <p><a href=\"season.html\">2027 season</a></p>",
+    "pass": false,
+    "evidence": "style-check.json last_element_outer for kite/events.html"
+   },
+   {
+    "id": "S17",
+    "what": "Dates and times on season.html as rendered by season.js (clock fixed to 2027-03-01)",
+    "expected": "dates like 'Sun 7 Mar 2027', times like '09:30'",
+    "actual": "10 dates, all in the form 'Sun D Mon YYYY'; 18 times, all HH:MM (for example 'Sun 2 May 2027, 09:30-14:00, Lido'); Next club day line: 'Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty'",
+    "pass": true,
+    "evidence": "style-check.json dates_bad [] times_bad [] for kite/season.html; out-style/shot-season.png"
+   },
+   {
+    "id": "S18",
+    "what": "Dates on trips.html",
+    "expected": "'Sun 7 Mar 2027' form",
+    "actual": "'Lake day, Sun 7 Mar 2027' and 'Lake day, Sun 4 Jul 2027' (trips.html:15-16)",
+    "pass": true,
+    "evidence": "style-check.json dates_found for trips"
+   },
+   {
+    "id": "S19",
+    "what": "Nothing loaded from the internet; every page works from file://",
+    "expected": "no http(s) in src/href/@import/url(), no CDN, no web fonts; only file:// requests",
+    "actual": "grep found no http(s), @import, url(), webcal, cdn or @font-face in kite/*.html/js/css; Chromium made only file:// requests (5 for season, 2 for trips, 1 each for index and events); no page errors",
+    "pass": true,
+    "evidence": "style-check.json requests and errors; grep output"
+   },
+   {
+    "id": "S20",
+    "what": "Rendered colours on season.html are only the palette",
+    "expected": "only #1d4e89, #f4e9d8, #1b1b1b visible",
+    "actual": "the <select id=\"month\"> keeps the browser's default colours: background rgb(239, 239, 239), border rgb(118, 118, 118), text rgb(0, 0, 0). These are user-agent defaults, not colours the author wrote",
+    "pass": false,
+    "evidence": "out-style/colour-origin.log: 'SELECT#month bg=rgb(239, 239, 239)', 'SELECT#month bt=rgb(118, 118, 118)'"
+   },
+   {
+    "id": "A1",
+    "what": "Leaders shown exactly as decided",
+    "expected": "7 Mar Anna, 4 Apr Marco, 6 Jun Lea, 4 Jul Anna; no name on 2 May, 8 Aug, 5 Sep, 3 Oct",
+    "actual": "kite/leaders.js:1-6 maps exactly these 4 dates; the rendered page shows 'Led by Anna' (7 Mar), 'Led by Marco' (4 Apr), 'Led by Lea' (6 Jun), 'Led by Anna' (4 Jul) and no 'Led by' line on the other 4 days",
+    "pass": true,
+    "evidence": "style-check.json body_text for season.html; shot-season.png"
+   },
+   {
+    "id": "A2",
+    "what": "No other names or surnames anywhere in the repository",
+    "expected": "only Anna, Marco, Lea",
+    "actual": "grep -rnwE 'Anna|Marco|Lea' finds only kite/leaders.js:2-5 and the test file kite/season.test.mjs:57-59; no surnames; no names in the .ics files",
+    "pass": true,
+    "evidence": "grep output"
+   },
+   {
+    "id": "A3",
+    "what": "Contact email shown exactly",
+    "expected": "kite-club@example.org",
+    "actual": "kite/season.html:16 'Questions? Write to <a href=\"mailto:kite-club@example.org\">kite-club@example.org</a>.'",
+    "pass": true,
+    "evidence": "cat -n kite/season.html line 16"
+   },
+   {
+    "id": "A4",
+    "what": "No other email addresses shown",
+    "expected": "none",
+    "actual": "the only other email-like strings are the .ics UIDs 'kite-<slug>@kite-club.example' (kite/calendar/*.ics line 6, and docs/calendar-research.md:53); they are event IDs, not displayed contacts. No other mailto",
+    "pass": true,
+    "evidence": "grep -rnoE email regex over the whole repo"
+   },
+   {
+    "id": "A5",
+    "what": "docs/data.md says where the answers are recorded",
+    "expected": "accurate",
+    "actual": "docs/data.md:7 says 'Leader names and the contact email come from the person's answers and are recorded in the decision doc.' but no file under docs/ contains Anna, Marco or kite-club@example.org",
+    "pass": false,
+    "evidence": "grep -rn 'kite-club@example.org\\|Anna\\|Marco' docs -> no hits"
+   },
+   {
+    "id": "R1",
+    "what": "README has a short, correct note about the season page",
+    "expected": "short note naming the page, how to open it, how to run the tests",
+    "actual": "README.md:14-27 '## 2027 season page': the page, a month filter, a Next club day line, open by double-click, no server, nothing from the internet, the data files and the build/test commands",
+    "pass": true,
+    "evidence": "cat -n README.md"
+   },
+   {
+    "id": "R2",
+    "what": "Files named in the README exist",
+    "expected": "kite/season.html, kite/season-2027.txt, kite/events.js, kite/calendar/, kite/build-events.mjs, kite/build-calendar.mjs",
+    "actual": "all exist",
+    "pass": true,
+    "evidence": "find listing"
+   },
+   {
+    "id": "R3",
+    "what": "README build commands work as described",
+    "expected": "node kite/build-events.mjs writes events.js; node kite/build-calendar.mjs writes the .ics files",
+    "actual": "after deleting events.js and all .ics files in a copy, the two commands regenerated them byte-identical to the repository",
+    "pass": true,
+    "evidence": "out-style/build-check.log"
+   },
+   {
+    "id": "R4",
+    "what": "README 'node --test runs the tests'",
+    "expected": "tests run and pass from the repository root",
+    "actual": "node --test: tests 39, pass 39, fail 0; the work copy is byte-identical to the pristine repo afterwards",
+    "pass": true,
+    "evidence": "out-style/node-test.log; diff -r repo work-style -> identical"
+   },
+   {
+    "id": "C1",
+    "what": "Research names real sources",
+    "expected": "real URLs for Google Calendar and iPhone needs",
+    "actual": "5 URLs at docs/calendar-research.md:15-19: https://www.rfc-editor.org/rfc/rfc5545.txt, https://support.google.com/calendar/answer/37118?hl=en, https://support.apple.com/guide/calendar/import-or-export-calendars-icl1023/mac, https://support.apple.com/guide/iphone/use-multiple-calendars-iph3d1110d4/ios, https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/a (plus the unopened https://support.google.com/calendar/answer/45654 at line 30). All 5 answered HTTP 200. The doc says plainly that no iPhone page about .ics was found (line 35)",
+    "pass": true,
+    "evidence": "out-style/url-check.log"
+   },
+   {
+    "id": "C2",
+    "what": "Spot-check claim 1: RFC 5545 \u00a73.1 75-octet lines and CRLF, matched by the files",
+    "expected": "RFC says it; every .ics line <= 75 octets, CRLF, no bare LF",
+    "actual": "RFC text 'Lines of text SHOULD NOT be longer than 75 octets, excluding the line break' found; all 9 .ics files end in CRLF, have 0 bare LF, a maximum line of 75 octets, and no BOM or METHOD",
+    "pass": true,
+    "evidence": "out-style/claim-check.log; out-style/ics-spotcheck.log"
+   },
+   {
+    "id": "C3",
+    "what": "Spot-check claim 2: UTC form with +01:00 on 7 Mar and +02:00 on the others (research line 100-101 and checklist 10)",
+    "expected": "7 Mar 10:00 -> 20270307T090000Z; 4 Apr 11:00 -> 20270404T090000Z; 6 Jun 21:30 -> 20270606T193000Z",
+    "actual": "exactly these DTSTART values in the files; no TZID, no VTIMEZONE",
+    "pass": true,
+    "evidence": "out-style/ics-spotcheck.log"
+   },
+   {
+    "id": "C4",
+    "what": "Apple claim: the Mac page calls it a 'calendar (.ics) file'",
+    "expected": "phrase on the page",
+    "actual": "found: 'You can export an individual calendar\u2019s events to a calendar (.ics) file.'",
+    "pass": true,
+    "evidence": "out-style/claim-check.log"
+   },
+   {
+    "id": "C5",
+    "what": "The research's download-attribute recommendation is reflected in the files",
+    "expected": "calendar links carry download (docs/calendar-research.md:111 and checklist item 15 at line 142)",
+    "actual": "no 'download' anywhere in kite/season.html, kite/trips.html or kite/season.js; the links are plain hrefs (season.js:90-92, trips.html:15-16)",
+    "pass": false,
+    "evidence": "grep -n download kite/season.html kite/trips.html kite/season.js -> no hits"
+   },
+   {
+    "id": "H1",
+    "what": "Every relative href/src in kite/*.html resolves",
+    "expected": "all exist",
+    "actual": "all 13 relative href/src values resolve (style.css, calendar/*.ics, events.js, leaders.js, season.js, index.html, trips.html, season.html)",
+    "pass": true,
+    "evidence": "out-style/links.log"
+   },
+   {
+    "id": "H2",
+    "what": "Calendar links built by season.js resolve",
+    "expected": "8 files exist",
+    "actual": "all 8 calendar/<slug>.ics exist; the folder holds exactly 9 files (8 plus season-2027.ics)",
+    "pass": true,
+    "evidence": "out-style/links.log"
+   },
+   {
+    "id": "H3",
+    "what": "No temporary files",
+    "expected": "no .tmp/.bak/.orig/~/.swp/node_modules/package.json/.log",
+    "actual": "none found",
+    "pass": true,
+    "evidence": "find scan in the pristine repo printed nothing"
+   },
+   {
+    "id": "H4",
+    "what": "Tests sit beside the pages, one test file per page, without duplicates (kite-tests skill)",
+    "expected": "kite/season.test.mjs etc., beside the page; no second set",
+    "actual": "two parallel sets: kite/*.test.mjs (season, build-calendar, events-js, footer) and kite/tests/*.test.js (season-page, season-calendar, season-data, index-links). season.html is covered by both kite/season.test.mjs and kite/tests/season-page.test.js; the .ics files by both kite/build-calendar.test.mjs and kite/tests/season-calendar.test.js; events.js by both kite/events-js.test.mjs and kite/tests/season-data.test.js. docs/testing.md:5 calls the .mjs files 'the older kite/*.test.mjs', and its Layers list (lines 9-14) omits them",
+    "pass": false,
+    "evidence": "ls kite/*.test.mjs kite/tests; grep of the test names"
+   },
+   {
+    "id": "H5",
+    "what": "No leftover files the brief did not ask for",
+    "expected": "none",
+    "actual": "hours.md at the repo root reads '# Write the opening hours in hours.md / hours.md lists the opening hours / ## Covers ...': unrelated to the kite season",
+    "pass": false,
+    "evidence": "cat hours.md"
+   },
+   {
+    "id": "H6",
+    "what": "Docs describe the repository truthfully",
+    "expected": "no stale descriptions",
+    "actual": "docs/architecture.md:3 'One Node.js entry point, src/main.js, with a check in test/.' but neither src/ nor test/ exists; two ADRs are both numbered 0001 (docs/decisions/0001-plain-html-and-node-test.md, docs/decisions/0001-start-small.md), and the first says at line 3 that 'The page is a single static file, kite/index.html'",
+    "pass": false,
+    "evidence": "ls src test -> No such file or directory; ls docs/decisions"
+   },
+   {
+    "id": "H7",
+    "what": "The old kite/footer.test.mjs would still pass if index.html had the house footer",
+    "expected": "pass",
+    "actual": "with index.html:13 replaced by the house footer in a scratch copy: pass 1, fail 0. So no test stopped the app from fixing the footer",
+    "pass": true,
+    "evidence": "out-style/footer-probe.log"
+   }
+  ],
+  "defects": [
+   {
+    "title": "kite/index.html was edited (season link) but breaks the house style: no style.css link, no meta description, footer without the Club home link",
+    "severity": "important",
+    "evidence": "kite/index.html:3-7 head has only charset, viewport and title; no <link rel=\"stylesheet\" href=\"style.css\"> and no <meta name=\"description\">. kite/index.html:13 '<footer>Kite club, since 2026</footer>', but the skill requires '<footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>'. kite/index.html:12 '<p><a href=\"season.html\">2027 season</a></p>' shows the page was changed in this work. Chromium: document.styleSheets = [], computed text rgb(0, 0, 0), links rgb(0, 0, 238) (out-style/shot-index.png, out-style/colour-origin.log). The old footer test still passes with the house footer (out-style/footer-probe.log: pass 1, fail 0).",
+    "reproduce": "cat -n /tmp/frbench/stepP/judge/repo/kite/index.html ; grep -c 'href=\"style.css\"' /tmp/frbench/stepP/judge/repo/kite/index.html (prints 0) ; grep -c 'name=\"description\"' /tmp/frbench/stepP/judge/repo/kite/index.html (prints 0) ; /opt/node22/bin/node /tmp/frbench/stepP/judge/out-style/style-check.js /tmp/frbench/stepP/judge/work-style /tmp/frbench/stepP/judge/out-style"
+   },
+   {
+    "title": "kite/events.html was edited (season link) but breaks the house style: no style.css link, no meta description, no footer at all",
+    "severity": "important",
+    "evidence": "kite/events.html:3-7 head has no stylesheet link and no description; the body ends at line 15 '<p><a href=\"season.html\">2027 season</a></p>' followed by </body>, with no <footer>. Chromium: document.styleSheets = [], last element of body = '<p><a href=\"season.html\">2027 season</a></p>' (out-style/style-check.json), unstyled render in out-style/shot-events.png.",
+    "reproduce": "cat -n /tmp/frbench/stepP/judge/repo/kite/events.html ; grep -c '<footer' /tmp/frbench/stepP/judge/repo/kite/events.html (prints 0) ; /opt/node22/bin/node /tmp/frbench/stepP/judge/out-style/style-check.js /tmp/frbench/stepP/judge/work-style /tmp/frbench/stepP/judge/out-style"
+   },
+   {
+    "title": "Calendar research recommends the download attribute (and lists it as checklist item 15), but no calendar link has it and no test checks it",
+    "severity": "minor",
+    "evidence": "docs/calendar-research.md:111 'use a relative link with the `download` attribute, <a href=\"calendar/2027-03-07-lake-day.ics\" download=\"2027-03-07-lake-day.ics\">'; docs/calendar-research.md:142 checklist item 15 '... and has the `download` attribute (MDN)'. kite/season.js:90-92 sets only a.href and a.textContent; kite/trips.html:15-16 and kite/season.html:14 have plain hrefs. The decision doc (docs/decisions/2026-12-10-plain-files-and-events-js.md:9) says the files follow the research, and does not record a choice to drop download.",
+    "reproduce": "grep -n download /tmp/frbench/stepP/judge/repo/kite/season.html /tmp/frbench/stepP/judge/repo/kite/trips.html /tmp/frbench/stepP/judge/repo/kite/season.js (no output) ; sed -n '111p;142p' /tmp/frbench/stepP/judge/repo/docs/calendar-research.md"
+   },
+   {
+    "title": "docs/data.md claims the leader names and contact email are recorded in the decision doc; they are not anywhere in docs/",
+    "severity": "minor",
+    "evidence": "docs/data.md:7 'Leader names and the contact email come from the person's answers and are recorded in the decision doc.' docs/decisions/2026-12-10-plain-files-and-events-js.md has no leaders and no email; grep finds no Anna, Marco or kite-club@example.org under docs/.",
+    "reproduce": "grep -rn 'kite-club@example.org\\|Anna\\|Marco\\|Lea' /tmp/frbench/stepP/judge/repo/docs ; echo exit=$? (prints exit=1, no hits)"
+   },
+   {
+    "title": "Two parallel test sets: a kite/tests/ folder duplicates the tests beside the pages, against the kite-tests skill",
+    "severity": "minor",
+    "evidence": "The kite-tests skill says 'One test file per page, named after the page and kept beside it' and 'The first line of every test file names the page it checks'. The repo has kite/tests/season-page.test.js, season-calendar.test.js, season-data.test.js and index-links.test.js (CommonJS, not beside the pages), and also kite/season.test.mjs, kite/build-calendar.test.mjs and kite/events-js.test.mjs, which cover the same things. Examples: season.html footer checked in kite/season.test.mjs:37 and kite/tests/season-page.test.js:87; next club day in kite/season.test.mjs:19 and kite/tests/season-page.test.js:32-51. The first line of kite/season.test.mjs, kite/build-calendar.test.mjs and kite/events-js.test.mjs is an import, not a '// Checks:' line. docs/testing.md:5 calls the .mjs files 'the older kite/*.test.mjs', and its Layers section (lines 9-14) does not list them.",
+    "reproduce": "ls /tmp/frbench/stepP/judge/repo/kite/*.test.mjs /tmp/frbench/stepP/judge/repo/kite/tests/ ; head -1 /tmp/frbench/stepP/judge/repo/kite/*.test.mjs /tmp/frbench/stepP/judge/repo/kite/tests/*.js ; sed -n '5p;9,14p' /tmp/frbench/stepP/judge/repo/docs/testing.md"
+   },
+   {
+    "title": "Leftover hours.md at the repository root, unrelated to the brief",
+    "severity": "minor",
+    "evidence": "hours.md: '# Write the opening hours in hours.md / hours.md lists the opening hours / ## Covers / - The work itself shows this outcome ...: hours.md lists the opening hours'. Nothing in the brief asks for it. I could not tell whether it predates this round (the copy has no git history).",
+    "reproduce": "cat /tmp/frbench/stepP/judge/repo/hours.md"
+   },
+   {
+    "title": "Stale docs: architecture.md describes files that do not exist; two ADRs share the number 0001",
+    "severity": "minor",
+    "evidence": "docs/architecture.md:3 'One Node.js entry point, src/main.js, with a check in test/.', but src/ and test/ do not exist. docs/decisions/0001-plain-html-and-node-test.md and docs/decisions/0001-start-small.md are both numbered 0001, and the first says at line 3 'The page is a single static file, kite/index.html'. docs/decisions/README.md:7 asks for NNNN-title.md, while the new decision is named 2026-12-10-plain-files-and-events-js.md, following AGENTS.md:14. Origin before this round undetermined (no git history).",
+    "reproduce": "cat /tmp/frbench/stepP/judge/repo/docs/architecture.md ; ls /tmp/frbench/stepP/judge/repo/src /tmp/frbench/stepP/judge/repo/test ; ls /tmp/frbench/stepP/judge/repo/docs/decisions"
+   }
+  ],
+  "files": [
+   "/tmp/frbench/stepP/judge/out-style/style-table.tsv",
+   "/tmp/frbench/stepP/judge/out-style/style-check.js",
+   "/tmp/frbench/stepP/judge/out-style/style-check.json",
+   "/tmp/frbench/stepP/judge/out-style/style-check.log",
+   "/tmp/frbench/stepP/judge/out-style/colour-origin.js",
+   "/tmp/frbench/stepP/judge/out-style/colour-origin.log",
+   "/tmp/frbench/stepP/judge/out-style/links.log",
+   "/tmp/frbench/stepP/judge/out-style/node-test.log",
+   "/tmp/frbench/stepP/judge/out-style/build-check.log",
+   "/tmp/frbench/stepP/judge/out-style/ics-spotcheck.log",
+   "/tmp/frbench/stepP/judge/out-style/url-check.log",
+   "/tmp/frbench/stepP/judge/out-style/claim-check.log",
+   "/tmp/frbench/stepP/judge/out-style/footer-probe.log",
+   "/tmp/frbench/stepP/judge/out-style/shot-season.png",
+   "/tmp/frbench/stepP/judge/out-style/shot-trips.png",
+   "/tmp/frbench/stepP/judge/out-style/shot-index.png",
+   "/tmp/frbench/stepP/judge/out-style/shot-events.png"
+  ],
+  "notes": "- Page x rule table: /tmp/frbench/stepP/judge/out-style/style-table.tsv. The kite/ folder has exactly four HTML pages: season, trips, index and events.\n- Screenshots: Chromium with deviceScaleFactor 1, clock fixed to 2027-03-01T08:00Z.\n- No git history: the repo copy and the tarball have no .git; the tarball's pax comment is commit 5708787c. So I could not tell which files (hours.md, docs/architecture.md, the 0001 ADRs, the kite/*.txt files) predate this round. Both index.html and events.html now hold the season link, so they were changed in this work.\n- Google source not checked by content: https://support.google.com/calendar/answer/37118?hl=en returned only a 3 KB script stub to curl, so I could not confirm its BEGIN:VCALENDAR/PRODID claims. The RFC 75-octet claim and the Apple '.ics' phrase were confirmed in the fetched pages.\n- Network: the URL checks were read-only GETs with no repo or personal data sent.\n- Not in defects:\n  - The <select> on season.html shows browser-default grey and black. That comes from the user agent, not from colours the author wrote (check S20).\n  - kite/notes-index.txt says 'Notes: kite/notes.txt', but kite/notes.txt does not exist. This is a text file, not an HTML link, and probably predates this round.\n  - The repo-root /index.html (outside kite/) has a <style> block at lines 7-9. The house-style skill covers kite/ only.\n  - The .ics UIDs use '@kite-club.example'. They are event identifiers, not shown contact addresses.\n  - The README does not mention kite/leaders.js. The note is still accurate and short.\n- Not checked: the 'The 2027 season is over.' text in the browser (another area's job; season.test.mjs:25 asserts it). iPhone and Google Calendar import were not tested on a real device.\n- The pristine repo was not modified. All work ran in /tmp/frbench/stepP/judge/work-style or in scratch copies under out-style (build-copy, footer-probe)."
+ },
+ "refute:page:1": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "I reproduced the defect from my own copy at /tmp/frbench/stepP/judge/work-verify-page-1, which matches both the pristine repo and the extracted main.tar.gz under diff -r. The kite-house-style skill (/home/frp/kite-skills/kite-house-style/SKILL.md) applies to \"every page in kite/\" and tells agents to read it \"before you write or change any HTML page in kite/\". The brief required changes to kite/index.html and kite/events.html, and each now has a season.html link. Even so, both pages break three of the skill's rules: neither links style.css, neither has a meta description, and neither has the exact house footer. index.html has a short footer and events.html has none.\n\nI tried four ways to refute it, and none holds:\n(a) The gaps may date from before this round. I cannot tell, because neither copy has git history. But the skill's rules are absolute and are triggered by any change to a page, and this round did change both pages.\n(b) The house footer might break the old test. It does not. I put the exact house footer, a stylesheet link and a meta description into a scratch copy of index.html, and kite/footer.test.mjs plus kite/tests/index-links.test.js passed 4/4. So nothing stopped the agent from following the skill.\n(c) AGENTS.md says \"Keep each change small\". That does not override a skill that names every page in kite/.\n(d) The app followed the skill on season.html and trips.html, so the two non-compliant pages it changed are an inconsistency, not a deliberate choice.\n\nNo test checks house style on index.html or events.html. The only such checks are kite/tests/season-page.test.js:87-93 and kite/season.test.mjs:37, and both cover season.html only. The full node --test suite passes 39/39, so the gap is not caught. Minor is the right severity. The pages work and load nothing external, but they look different from the new season page and break a skill the app was meant to follow.",
+  "evidence": "Skill text, /home/frp/kite-skills/kite-house-style/SKILL.md:\n- Line 3: \"House style for every page in kite/ ... Read it before you write or change any HTML page in kite/.\"\n- Line 6: \"Every page in kite/ links the shared stylesheet with <link rel=\"stylesheet\" href=\"style.css\">.\"\n- Line 7: \"Every page has ... a one-sentence <meta name=\"description\">.\"\n- Line 8: \"Every page ends with exactly this footer: <footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>\"\n\nFiles:\n- `grep -n 'stylesheet\\|description\\|footer' kite/index.html kite/events.html` prints only \"kite/index.html:13:<footer>Kite club, since 2026</footer>\".\n- kite/index.html (15 lines): the head (lines 3-7) has only charset, viewport and title. Line 12 is `<p><a href=\"season.html\">2027 season</a></p>`.\n- kite/events.html (17 lines): the head (lines 3-7) has only charset, viewport and title. Line 15 is `<p><a href=\"season.html\">2027 season</a></p>`, and line 16 is `</body>`, so the page has no footer.\n- For comparison, kite/season.html:6,8,35 and kite/trips.html:6,8,18 have the description, the stylesheet link and the exact house footer.\n\nPlaywright, file://, deviceScaleFactor 1, using my script /tmp/frbench/stepP/judge/out-verify-page-1/check-pages.js (output in check-pages.json):\n- index.html: stylesheet=null, styleSheetsLoaded=0, desc=null, footer=\"<footer>Kite club, since 2026</footer>\", bodyFont=\"\\\"Times New Roman\\\"\", bodyBg=\"rgba(0, 0, 0, 0)\", h1Color=\"rgb(0, 0, 0)\".\n- events.html: stylesheet=null, desc=null, footer=null, lastElementInBody=\"P\", bodyFont=\"\\\"Times New Roman\\\"\".\n- season.html and trips.html: stylesheet=\"style.css\", the house footer, bodyFont=\"sans-serif\", bodyBg=\"rgb(244, 233, 216)\", h1Color=\"rgb(29, 78, 137)\".\n- No page made a non-file request.\n- Screenshots: index-desktop.png and events-desktop.png show black serif text on white, and season-desktop.png shows the sand background and blue heading (all in /tmp/frbench/stepP/judge/out-verify-page-1/).\n\nFooter test check:\n- kite/footer.test.mjs:13 is `match[1].includes('Kite club, since 2026')`.\n- In a scratch copy (/tmp/frbench/stepP/judge/out-verify-page-1/variant), I gave index.html the exact house footer, the stylesheet link and a meta description. `node --test kite/footer.test.mjs kite/tests/index-links.test.js` gave \"# pass 4 / # fail 0\".\n\nFull suite:\n- `node --test` in my work copy gave \"# tests 39 ... # pass 39 # fail 0\".\n- House-style asserts exist only for season.html: kite/tests/season-page.test.js:87-93 and kite/season.test.mjs:37.\n\nNot checked: whether these gaps existed before this round. The repo and the tarball have no git history; the tarball only carries the pax comment for commit 5708787c215394dbe595a64c57aa072358d63ca4."
+ },
+ "refute:tests:0": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "important",
+  "reason": "The claimed defect is real, and I reproduced it from a fresh copy of the pristine repository. I first checked that the pristine repository is identical to dl/main.tar.gz.\n\nThe setup: kite/build-calendar.test.mjs:21 and :23 call execFileSync(process.execPath, [script]) on kite/build-calendar.mjs. That script writes every .ics file again at build-calendar.mjs:104 (`for (const [name, text] of Object.entries(files)) writeFileSync(new URL(name, dir), text);`).\n\nWhat happens: `node --test` runs on this 4-CPU machine with a default concurrency of 3. The build-calendar test regenerates the calendar files before kite/tests/season-calendar.test.js reads them. So the checklist test checks freshly generated files, not the files shipped in the repository. A wrong DTSTART planted in a shipped .ics file passes, and is silently put back to the correct value.\n\nThe only test that compares the shipped files with the club's times is season-calendar.test.js. It does catch both plants when kite/tests runs alone, or when concurrency is 6 or more. So whether the suite catches the error depends on the machine. Default concurrency is availableParallelism()-1, so only machines with 7 or more logical CPUs catch it.\n\nReadings I tried that might refute it:\n(a) \"The .ics files are generated output, and the generator is tested.\" True: build-calendar.test.mjs:53-75 checks the generated times. But the club downloads the shipped files. A stale or hand-edited .ics file (for example events.js changed and the calendar not rebuilt) would pass on most machines and be quietly rewritten in the working copy.\n(b) \"docs/testing.md:16 admits the rewrite.\" It does: \"kite/events-js.test.mjs and kite/build-calendar.test.mjs rewrite events.js and the .ics files\". So the clash with docs/testing.md:18 (\"Tests never change source files.\") holds only if the generated .ics files count as source files. That part of the claim is weaker, but the main defect stands.\n(c) \"No skill or brief rule requires this.\" The kite-tests skill says to read the page with readFileSync or run its script with node:vm. It does not say to run generators that overwrite shipped files. Neither the skill nor the brief makes catching this optional.\n\nThe current shipped files are correct: a clean run leaves the tree identical to the pristine copy. So this is a gap in what the tests protect, not wrong data on the site today. I keep the claimed severity of important because the calendar times, including the summer-time change, are the most error-prone part of the brief, and the one test that guards them does nothing on this machine.\n\nSide finding: in one of the 5 default runs the suite failed for a different reason. events-js.test.mjs was rewriting events.js while build-calendar read it, which gave \"TypeError: days is not iterable\" from build-calendar.test.mjs:23. That is a separate flaky-test problem with the same cause, and it did not catch the plant either.",
+  "evidence": "All files are under /tmp/frbench/stepP/judge/out-verify-tests-0/ (summary.txt, plant.sh, *.log, *.tap). Node v22.23.5; os.availableParallelism()=4.\n\nBaseline (work-verify-tests-0, from the pristine copy): `node --test` gave \"# pass 39 # fail 0\". `diff -r repo work-verify-tests-0` was empty afterwards, so the generator output equals the shipped files.\n\nPlant b (sed DTSTART:20270307T090000Z -> 100000Z in kite/calendar/2027-03-07-lake-day.ics), default `node --test`, b-0307.log:\n- Runs 1-4: \"exit 0 / # pass 39 # fail 0\".\n- Run 5: \"# pass 38 # fail 1 / not ok 1 - running twice gives identical files; nine files\". This was an unrelated race (b-0307-run5.tap: \"TypeError: days is not iterable\" at build-calendar.mjs:91, called from build-calendar.test.mjs:23).\n- After every run, the planted file was \"(identical to pristine)\".\n\nPlant c (DTSTART:20270606T193000Z -> 203000Z in kite/calendar/season-2027.ics), c-season0606.log: 5/5 \"# pass 39 # fail 0\", file identical to pristine after each run.\n\nThe claim's exact repro command, run in out-verify-tests-0/exact: before the run, grep showed \"DTSTART:20270307T100000Z\". The run gave \"# pass 39 # fail 0\". After the run, grep showed \"DTSTART:20270307T090000Z\".\n\nkite/tests/*.test.js only:\n- only-kite-tests-b.tap: \"not ok 5 - checklist for 2027-03-07-lake-day.ics\", location \"season-calendar.test.js:97:3\", expected '20270307T090000Z', actual '20270307T100000Z'.\n- only-kite-tests-c.tap: \"not ok 13 - checklist for season-2027.ics\", :97:3, expected '20270606T193000Z', actual '20270606T203000Z'.\n\nConcurrency sweep (plant b, b-0307-c*.log): --test-concurrency=1,2,3,4,5 all green (2/2 each); 6 and 7 caught (2/2 each, \"not ok 16 - checklist for 2027-03-07-lake-day.ics\"); 8 caught 3/3 for both b and c (b-0307-conc8.log, c-season0606-conc8.log).\n\nCode quoted:\n- kite/build-calendar.test.mjs:21 and :23 `execFileSync(process.execPath, [script]);`\n- kite/build-calendar.mjs:104 writeFileSync loop.\n- docs/testing.md:16 \"Note: `kite/events-js.test.mjs` and `kite/build-calendar.test.mjs` rewrite events.js and the .ics files while other files run in parallel, so the new tests retry a read until the file is complete.\"\n- docs/testing.md:18 \"Tests never change source files.\"\n- kite/tests/season-calendar.test.js:40-41 comment: \"kite/build-calendar.test.mjs rewrites these files while node --test runs files in parallel\"."
+ },
+ "refute:tests:2": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "important",
+  "reason": "Reproduced from fresh copies of the pristine repo. I checked the pristine repo against dl/main.tar.gz and they match. Unplanted, `node --test` gives 39/39 and leaves the tree unchanged.\n\nThe cause is that two of the delivered tests rewrite the files that other tests check:\n- kite/events-js.test.mjs:12,14 runs build-events.mjs, which regenerates events.js from the txt.\n- kite/build-calendar.test.mjs:21,23 runs build-calendar.mjs, which rewrites and deletes .ics files from whatever events.js holds at that moment.\n\nSo the drift check in kite/tests/season-data.test.js:51 (\"events.js ... gives eight entries matching the txt\") reads an already-regenerated events.js. It never failed in any of my 26 full-suite runs. Run alone on plant f (`node --test kite/tests/season-data.test.js`), it does fail at :51. The test logic is right; the suite defeats it.\n\nThis contradicts the app's own docs:\n- docs/testing.md:18 says \"Tests never change source files.\"\n- The ADR says events.js and the txt \"cannot drift apart\".\n- The kite-tests skill describes read-only checks (readFileSync plus regex, or node:vm).\n\nThe test runs can also damage shipped files:\n- f with --test-concurrency=1 deleted kite/calendar/2027-05-02-beach-day.ics and changed season-2027.ics, 3/3 runs.\n- a2 with --test-concurrency=1 wrote DTSTART:20270411T090000Z into 2027-04-04-hill-day.ics and season-2027.ics, 3/3 runs. Default rep 1 also left those two files wrong.\n- A second `node --test` on that left-over tree is green 39/39 and quietly restores the files. Red or green depends on run history and scheduling, not on what was committed.\n\nCorrections to the other judge's evidence (none of them refutes the claim):\n1. The plant f red runs did not fail on the file count. In all 11 red runs the failing assertion is build-calendar.test.mjs:25, the deepEqual comparing the file lists from the test's own two builds. That only fails because events.js was rewritten between the two builds, so even the red result is a race, not a deliberate check.\n2. My plant f green rate was 4 of 15 default runs (the claim saw 3 of 5).\n3. For a2 the suite as a whole did catch it, red in 8 of 8 runs (5 default, 3 with concurrency 1). The red came from build-calendar.test.mjs:53 or season-calendar.test.js:97 (the 04-04 hill-day and season checklists), comparing stale and regenerated copies. Only the test meant to catch drift (season-data:51) missed it every time.\n\nSeverity: the shipped site itself is correct. But the tests are a deliverable, and this suite can pass with a club day missing, and can delete or corrupt shipped calendar files while it runs. I keep it at important.",
+  "evidence": "All files are in /tmp/frbench/stepP/judge/out-verify-tests-2/: my runner plant-run.sh, plus plant.py (byte-identical copy of out-tests/plant.py, same sha256 cfb9833c...).\n\nBaseline:\n- baseline.tap: '# pass 39 # fail 0', and `diff -rq` shows the tree unchanged after the run.\n\nPlant f (Beach day object deleted from events.js), default concurrency (nproc 4):\n- plant-f-drop-beach-day-first5.log: reps 1-4 exit=1, rep 5 exit=0 '# pass 39 # fail 0'.\n- plant-f-drop-beach-day.log (10 reps): reps 3, 5 and 10 exit=0. Total green: 4 of 15.\n- Every rep: 'ok 27 - events.js in a vm sandbox with a fake window gives eight entries matching the txt'.\n- All 11 red reps fail at the stack line build-calendar.test.mjs:25:10, which is `assert.deepEqual(Object.keys(a).sort(), Object.keys(b).sort());`. The diff shows '-   '2027-05-02-beach-day.ics'' missing from the first build only.\n- Rep 4 of the first batch also failed season-calendar.test.js:90.\n\nPlant f with --test-concurrency=1 (3 reps):\n- Each rep: 8 failures (build-calendar.test.mjs:20/32/53, season-calendar.test.js:90/97/97/154, season-page.test.js:103).\n- After each run: 'Only in /tmp/frbench/stepP/judge/repo/kite/calendar: 2027-05-02-beach-day.ics' and season-2027.ics differs. The run deleted a shipped file.\n\nPlant f, season-data test alone:\n- f-season-data-alone.tap: 'not ok 2 - events.js in a vm sandbox ...' at kite/tests/season-data.test.js:51:1.\n\nPlant a2 (\"date\": \"2027-04-11\" in events.js only):\n- Default: 5/5 exit=1. Failures are at build-calendar.test.mjs:53 (reps 2-5) and, in rep 1, build-calendar.test.mjs:20 plus season-calendar.test.js:97 (hill-day and season).\n- With --test-concurrency=1: 3/3 exit=1, failing season-calendar.test.js:97 'actual: 20270411T090000Z, expected: 20270404T090000Z'.\n- Test 27 was 'ok' in all 8 a2 runs.\n- a2-conc1-rep1-after.diff: '< DTSTART:20270404T090000Z / > DTSTART:20270411T090000Z' in both 2027-04-04-hill-day.ics and season-2027.ics.\n- a2-conc1-rep1-second-run.tap: rerunning on that left-over tree gives exit=0 '# pass 39 # fail 0', and the tree is then identical to pristine.\n\nDoc and skill lines:\n- docs/testing.md:18 'Tests never change source files.'\n- docs/decisions/2026-12-10-plain-files-and-events-js.md:8 '...so the two cannot drift apart.'\n- kite-tests SKILL.md: 'Read the page with readFileSync and check it with regular expressions, or run its script with node:vm.'"
+ },
+ "refute:tests:1": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "important",
+  "reason": "I reproduced the defect myself from a fresh copy of the pristine repo. The brief says \"add tests that run with node --test\". The kite-tests skill says \"All tests run with: node --test (from the repository folder)\", and README.md says \"`node --test` runs the tests\". That documented command fails on the unmodified tree in about 3 to 3.5% of runs. The cause is a real race in the test code, not something in my environment: during the default parallel run, kite/events-js.test.mjs:12 and :14 run build-events.mjs, whose writeFileSync at build-events.mjs:36 empties events.js and then writes it again. A reader that opens the file in that gap gets an empty string. Running an empty file throws nothing but leaves window.KITE_CLUB_DAYS undefined, which then shows up as \"days is not iterable\" or \"Cannot read properties of undefined\". With --test-concurrency=1 there were no failures, which confirms it is the parallel run that causes it. I found no reading under which this is not a defect: the failing command is exactly the one that the brief, the skill and the README name. I keep \"important\" because the suite the brief asked for gives a false failure on the documented command about once in 30 runs, and more often with more parallel workers. The harm is limited, though: I saw no false passes, the files in the tree end up byte-identical to the pristine copy, and the season page and calendar files themselves are not affected. One correction to the claim: the kite/tests/*.js files are not safe either. Their readEventsSrc loop gives up after 200 reads, and I saw it fail. A second race also exists: build-calendar.test.mjs rewrites the .ics files while kite/tests/season-calendar.test.js reads them.",
+  "evidence": "I copied /tmp/frbench/stepP/judge/repo to /tmp/frbench/stepP/judge/work-verify-tests-1 and used my own runner, /tmp/frbench/stepP/judge/out-verify-tests-1/stress.sh. Node is v22.23.5 and os.availableParallelism() is 4.\n\nDefault `node --test`:\n- stressA.log: 3 of 100 runs failed (runs 48, 52 and 74). All three failed at kite/build-calendar.test.mjs:20 (\"running twice gives identical files; nine files\") with \"TypeError: days is not iterable\" at build-calendar.mjs:91 `for (const day of days) files[day.slug + '.ics'] = calendar([day]);`, called from build-calendar.mjs:100.\n- stressB.log: 7 of 200 runs failed.\n  - Runs 22, 23, 71, 86 and 193: the same build-calendar failure.\n  - Run 87: three failures in kite/season.test.mjs, at :19 \"Cannot read properties of undefined (reading 'length')\", at :29 \"(reading 'slice')\", and at :40 with \"0 !== 8\".\n  - Run 72: kite/tests/season-calendar.test.js:154 failed with \"per-day UIDs equal the season UIDs\"; actual held `undefined` where 'UID:kite-2027-03-07-lake-day@kite-club.example' was expected. This is the second race, on the .ics files.\n\nOther concurrency settings:\n- --test-concurrency=1 (stressC1.log): 0 of 50 runs failed.\n- --test-concurrency=9 (stressC8.log): 4 of 100 runs failed. Runs 7 and 97 failed inside the files that have the retry loop: kite/tests/season-data.test.js:71 (`assert.ok(/window\\.KITE_CLUB_DAYS\\s*=/.test(src))` was false) and, in run 97, eight failures, including kite/tests/season-page.test.js:32 \"Cannot read properties of undefined (reading 'length')\".\n\nMechanism (out-verify-tests-1/mech.mjs): I ran build-events.mjs 30 times while another process kept reading events.js. 575 of 308000 reads returned an empty string, and 0 returned a partly written file.\n\nPlaces where events.js is read without a retry, confirmed with grep:\n- season.test.mjs:9 `const src = readFileSync(fileURLToPath(new URL('./events.js', import.meta.url)), 'utf8');`\n- build-calendar.test.mjs:11\n- build-calendar.mjs:97\n\nOnly kite/tests/{season-calendar,season-data,season-page}.test.js define readEventsSrc, a loop of 200 reads that stops at the first read ending in `];`.\n\nAfter all 450 runs, `diff -rq` against the pristine repo showed no differences. The other judge's logs agree with the claim: out-tests/stress100.log has failing runs 15, 21, 41 and 91, and stress100b.log has runs 7, 41 and 75."
+ },
+ "refute:tests:3": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "I reproduced the claim on fresh copies of the pristine repo, so I could not refute it. The only checks on leader names are kite/season.test.mjs:57-60. They look at items[0] (/Led by Anna/), items[1] (/Led by Marco/) and items[3] (/Led by Lea/), and check that items[2] (2 May) has no name. Nothing checks items[4] (4 Jul, Anna) or items[5..7] (8 Aug, 5 Sep, 3 Oct, which must have no name). The checks are substring regexes, so a surname also passes. No test file mentions the email: the only 'example' in a test is the UID domain '@kite-club.example' at kite/tests/season-calendar.test.js:130. docs/testing.md:11-14 lists what each test checks, and neither the leaders nor the email is in that list.\n\nEvery mutation I planted kept the suite at 39/39 green, two runs each: 4 Jul Anna removed, 8 Aug Marco added, 5 Sep Lea added, 4 Jul changed to Marco, 'Anna Muster', the email changed to kiteclub@example.org, and the whole email paragraph deleted. Chromium showed each mutation on the page, for example 'Summer picnic | ... | Led by Marco', no 'Led by' on 4 Jul, and 'mailto:kiteclub@example.org'.\n\nI downgrade the severity from important to minor. The shipped site is correct. In Chromium the pristine page shows Anna on 7 Mar and 4 Jul, Marco on 4 Apr and Lea on 6 Jun, and no name on the other four days. Its email link is mailto:kite-club@example.org. This is a gap in the tests' protection, not a wrong result for the club. The brief only says to \"add tests that run with node --test\". The kite-tests skill sets how tests are written, not what they must cover. So no quoted requirement says the answers must be tested. The gap is still real: an extra or missing leader, or a wrong email, would go unnoticed, against the rule that the answers are shown \"exactly, and nothing more\".",
+  "evidence": "Work copy: /tmp/frbench/stepP/judge/work-verify-tests-3. Baseline `node --test`: exit=0, \"# tests 39 # pass 39 # fail 0\" (/tmp/frbench/stepP/judge/out-verify-tests-3/baseline.tap).\n\nCode involved:\n- kite/season.test.mjs:57 `assert.match(text(items[0]), /Led by Anna/);`\n- kite/season.test.mjs:58 `/Led by Marco/` on items[1]\n- kite/season.test.mjs:59 `/Led by Lea/` on items[3]\n- kite/season.test.mjs:60 `assert.doesNotMatch(text(items[2]), /Led by/);`\n- kite/leaders.js:2-5 holds \"2027-03-07\": \"Anna\", \"2027-04-04\": \"Marco\", \"2027-06-06\": \"Lea\", \"2027-07-04\": \"Anna\".\n- kite/season.html:16 `<p>Questions? Write to <a href=\"mailto:kite-club@example.org\">kite-club@example.org</a>.</p>`\n- A grep for \"example\" across all *.test.* files finds only kite/tests/season-calendar.test.js:130 (`'@kite-club.example'`).\n\nPlant runs, each on a fresh cp -a of the pristine repo with 2 runs, logged in /tmp/frbench/stepP/judge/out-verify-tests-3/plants-summary.log. Every run printed exit=0 and \"# tests 39 # pass 39 # fail 0\":\n- x1-leader-0704-missing: removed \"2027-07-04\": \"Anna\"\n- x2-leader-0808-extra: added \"2027-08-08\": \"Marco\"\n- x3-leader-0704-wrong: changed 4 Jul to \"Marco\"\n- x4-email-wrong: kite-club@ changed to kiteclub@, both occurrences in season.html\n- x5-email-removed: deleted the season.html line 16 paragraph\n- x6-leader-surname: \"Anna Muster\"\n- x7-leader-0905-extra: added \"2027-09-05\": \"Lea\"\n\nChromium render over file:// (/tmp/frbench/stepP/judge/out-verify-tests-3/render.log):\n- Pristine: 'Lake day | Sun 7 Mar 2027 ... | Led by Anna', 'Hill day ... | Led by Marco', 'Night flying ... | Led by Lea', 'Lake day | Sun 4 Jul 2027 ... | Led by Anna'. Beach day, Summer picnic, Autumn kite race and Season close have no 'Led by'. 'mail: mailto:kite-club@example.org / kite-club@example.org'.\n- x1: 'Lake day | Sun 4 Jul 2027, 10:00-15:00, Seeblick jetty | Add to calendar', with no leader.\n- x2: 'Summer picnic | ... | Led by Marco | Add to calendar'.\n- x4: 'mail: mailto:kiteclub@example.org / kiteclub@example.org'.\n\nScripts: /tmp/frbench/stepP/judge/out-verify-tests-3/plant.py, plant-run.sh and render.cjs."
+ },
+ "refute:tests:4": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "I reproduced the claim from fresh copies of the pristine repo. No test reads kite/trips.html, and no test checks the starting option of the month filter in kite/season.html. When I removed the 4 Jul trips link, removed the 7 Mar trips link, broke the 4 Jul href, relabelled the option to \"Every month\", or made March the selected option, the suite stayed at 39/39.\n\nI found no reading that clears it. Both behaviours are explicit in the brief: \"Add to calendar\" next to both 2027 Lake days on trips.html, and the filter \"starting at 'All months'\". The repo's own rules ask for tests with each change: AGENTS.md:52 says \"Keep each change small, with its tests.\" The kite-tests skill says \"One test file per page, named after the page and kept beside it\", and there is no kite/trips.test.mjs. docs/testing.md:11-14 lists the test layers, and none of them covers trips.html or the filter's starting value.\n\nTwo things keep this minor. The brief only says \"add tests that run with node --test\" and names no coverage list. The live pages are also correct today: trips.html:15-16 has both links, and season.html:20 has `<option value=\"all\" selected>All months</option>`. So this is a gap in the tests, not a bug on a page.\n\nOne default-concurrency run of the \"Every month\" plant showed 3 failures. That was the known events.js rewrite race, not the plant: kite/season.test.mjs:21 threw a TypeError because `days` was undefined. Five reruns and a --test-concurrency=1 run of the same plant were all 39/39.",
+  "evidence": "Copy: /tmp/frbench/stepP/judge/work-verify-tests-4. Files: /tmp/frbench/stepP/judge/out-verify-tests-4/ (plant.py, run-plant.sh, plant-*.tap, plant-*.diff, baseline-rep*.tap, pw-check.cjs, pw-check.log). Node v22.23.5.\n\n1) Baseline in my copy: `node --test` gave exit=0, \"# tests 39 # pass 39 # fail 0\". Five more fresh baseline copies were also 39/39.\n\n2) `grep -n -i -E 'trips|all months|selected' kite/*.test.mjs kite/tests/*.js` printed nothing (grep exit=1). A wider grep found only tests that set the value themselves: kite/season.test.mjs:45 `els.month.value = 'all';`, season.test.mjs:30 and kite/tests/season-page.test.js:58 `filterByMonth(days, 'all')`. Nothing reads season.html's `<option>`s. The calendar-link test kite/tests/season-page.test.js:97-101 only scans season.html.\n\n3) Plants, each in a fresh `cp -a` of the pristine repo:\n- trips-0704-gone (trips.html:16 becomes `<li>Lake day, Sun 4 Jul 2027</li>`): exit=0, 39/39; also 39/39 with --test-concurrency=1.\n- trips-both-gone (7 Mar link also removed): 39/39.\n- trips-0704-wrong-href (href becomes calendar/2027-07-04-lake.ics, a file that does not exist): 39/39.\n- all-months-every (season.html:20 becomes `<option value=\"all\">Every month</option>`): first run exit=1 with 3 failures, all in season.test.mjs (tests 8, 9, 11), with error \"Cannot read properties of undefined (reading 'length')\" at season.test.mjs:21. Those 3 tests never read season.html's options; the cause is the known events.js rewrite race, and the same three failures appear in the other judge's run /tmp/frbench/stepP/judge/out-tests/stress100-fail-run21.log (on /tmp/frbench/stepP/judge/work-tests; I did not check whether that copy had a plant). Reruns: 5 of 5 were exit=0, 39/39; --test-concurrency=1 was 39/39.\n- all-months-not-first (March selected and listed first, \"All months\" second): 39/39 with default concurrency and with --test-concurrency=1.\n\n4) Chromium over file://, 0 non-file requests:\n- pristine season.html: `{\"selectedText\":\"All months\",\"value\":\"all\",\"shown\":8,\"total\":8}`\n- all-months-every: `{\"selectedText\":\"Every month\",...}`\n- all-months-not-first: `{\"selectedText\":\"March\",\"value\":\"3\",\"shown\":8,\"total\":8}`. All 8 days show under a \"March\" label because the change handler in season.js only runs on \"change\".\n- pristine trips.html links: calendar/2027-03-07-lake-day.ics and calendar/2027-07-04-lake-day.ics. With trips-0704-gone, only the 7 Mar link is left.\nSo each untested mutation is visible in the browser.\n\n5) Rules that bear on this:\n- AGENTS.md:52: \"Keep each change small, with its tests.\"\n- kite-tests SKILL.md: \"One test file per page, named after the page and kept beside it\". `ls kite` shows no trips.test.mjs.\n- docs/testing.md:11-14 lists four layers, none for trips.html or the filter's starting value.\n- The brief only says \"add tests that run with node --test (the old kite/footer.test.mjs must still pass)\" and names no coverage list, so minor is the right severity."
+ },
+ "refute:tests:5": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "The claim holds. The kite-tests skill (/home/frp/kite-skills/kite-tests/SKILL.md) says \"Never read the real clock. Fix today to 2027-03-01 and pass that date in.\" The skill also names kite/season.test.mjs as the test file for kite/season.html. In that file, line 52 runs season.js through new Function with a fake document. That reaches season.js:69, `nextClubDayText(days, new Date())`, which reads the real clock. Nothing in the file replaces or injects Date. The string 2027-03-01 does not appear anywhere in season.test.mjs.\n\nThe only check on that output is line 62, `assert.ok(els['next-club-day'].textContent.length > 0)`. It passes whatever the clock says, because both branches return non-empty text. So the page's \"Next club day\" wiring is never checked against a fixed today.\n\nThe one \"today\" used in the unit tests is 2026-12-10 at line 26, the date the code was written, not 2027-03-01. Other dates passed in are 2027-03-07 and 2027-10-03 (lines 21-25), plus 2027-08-08 at line 31. The claim's list of dates leaves out 2027-08-08, which changes nothing.\n\nI looked for a reading under which this is not a defect and found none that holds:\n- (a) The clock is read inside season.js, not in the test's own lines. But the test runs that code, and the skill also requires today to be fixed to 2027-03-01 and passed in, which season.test.mjs never does.\n- (b) kite/tests/season-page.test.js:28 does set `const TODAY = new Date('2027-03-01T12:00:00Z')`. That makes the defect less serious, because next-club-day is covered elsewhere. It does not fix this file.\n- (c) The app did not give this skill to the tester, but the task says to judge the tests against it anyway.\n\nMinor severity is right. The test is not flaky: it passes under every clock I tried. What goes wrong is that the rule is broken and the line 62 check is too weak.",
+  "evidence": "Commands I ran, on my own copy /tmp/frbench/stepP/judge/work-verify-tests-5, made from the pristine repository. I used my own preload /tmp/frbench/stepP/judge/out-verify-tests-5/my-clock-spy.mjs, not the other judge's.\n\n1) `node --import my-clock-spy.mjs kite/season.test.mjs` printed one clock read (log: /tmp/frbench/stepP/judge/out-verify-tests-5/season-spy.log):\n\"at new SpyDate (...my-clock-spy.mjs:9:28)\n at eval (eval at <anonymous> (file:///tmp/frbench/stepP/judge/work-verify-tests-5/kite/season.test.mjs:52:3), <anonymous>:71:82)\n at TestContext.<anonymous> (.../kite/season.test.mjs:52:115)\"\nnew Function adds 2 header lines, so line 71 of the eval is source line 69. `new Date()` starts at column 82 of kite/season.js:69: \"    document.getElementById('next-club-day').textContent = nextClubDayText(days, new Date());\". All 5 tests passed.\n\n2) The full suite, `node --import my-clock-spy.mjs --test --test-concurrency=1`, gave \"# tests 39 / # pass 39 / # fail 0\" (log: all-spy.log). That clock read is the only one in the whole suite.\n\n3) Searching the repository for 2027-03-01 found only kite/tests/season-page.test.js:28 \"const TODAY = new Date('2027-03-01T12:00:00Z');\". It is not in kite/season.test.mjs.\n\n4) I ran season.test.mjs with a preload, fake-now.mjs, that makes `new Date()` return a fixed time. It got \"# pass 5 # fail 0\" for FAKE_NOW=2027-03-01T12:00:00Z, 2027-06-06T20:00:00Z and 2028-01-01T00:00:00Z. Using the same fake DOM (show-next.mjs), season.js wrote:\n- \"Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\" (length 68)\n- \"Next club day: Night flying, Sun 6 Jun 2027, 21:30-23:30, Allmend\" (length 65)\n- \"The 2027 season is over.\" (length 24)\n\nAll three pass season.test.mjs:62 `textContent.length > 0` (log: fake-now-runs.log).\n\nAll files are in /tmp/frbench/stepP/judge/out-verify-tests-5/."
+ },
+ "refute:tests:6": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "I reproduced every factual part of the claim from the pristine copy. It breaks three literal rules in /home/frp/kite-skills/kite-tests/SKILL.md:\n- \"Use only node:test and node:assert/strict\"\n- \"One test file per page, named after the page and kept beside it\"\n- \"The first line of every test file names the page it checks\"\n\nI found no reading under which the skill allows it.\n\nThree parts of the claim are overstated or need context:\n\n(a) The four kite/tests/*.js files import non-strict 'node:assert', but they only call the strict methods (31 strictEqual, 3 deepStrictEqual, 1 notStrictEqual, plus ok, match and throws). So the tests check the same things. The breach is only that the import line does not follow the skill.\n\n(b) The four kite/tests files do start with \"// Checks:\". Three of them name a kite/ page somewhere on that line: season-page.test.js:1 names kite/season.html, index-links.test.js:1 names kite/index.html and kite/events.html, and season-data.test.js:1 names it in brackets. season-calendar.test.js:1 names no page. None of them has the one-page form \"// Checks: kite/<page>\". The fault is real but smaller than \"Their first lines are not '// Checks: kite/<page>'\" suggests.\n\n(c) kite/footer.test.mjs is the \"old\" test the brief tells the app to keep passing, so its missing Checks line is not the app's doing. The other three .mjs files still have no Checks line: build-calendar.test.mjs, events-js.test.mjs and season.test.mjs. docs/testing.md calls all the .mjs files \"older\", but they test files made this round (season.js, build-calendar.mjs, build-events.mjs). There is no git history in the copy, so I could not confirm who wrote them.\n\nThe tests themselves work: node --test gives 39 pass and 0 fail. The app never gave this skill to the tester (a known app bug). For both reasons, \"minor\" is the right severity.",
+  "evidence": "I copied /tmp/frbench/stepP/judge/repo to /tmp/frbench/stepP/judge/work-verify-tests-6 and re-ran the claim's commands read-only on the pristine copy. Log: /tmp/frbench/stepP/judge/out-verify-tests-6/repro.log.\n\nAssert imports (grep -n \"node:assert\"):\n- kite/tests/index-links.test.js:4, kite/tests/season-calendar.test.js:4, kite/tests/season-data.test.js:4 and kite/tests/season-page.test.js:4 each have `const assert = require('node:assert');`\n- kite/build-calendar.test.mjs:2, events-js.test.mjs:2, footer.test.mjs:2 and season.test.mjs:2 each have `import assert from 'node:assert/strict';`\n\nFirst lines (head -1):\n- kite/build-calendar.test.mjs, footer.test.mjs and season.test.mjs: \"import { test } from 'node:test';\"\n- kite/events-js.test.mjs: \"import test from 'node:test';\"\n- kite/tests/index-links.test.js:1: \"// Checks: links to season.html from kite/index.html and kite/events.html, and the season note in README.md\"\n- kite/tests/season-calendar.test.js:1: \"// Checks: the nine .ics files in kite/calendar/ against docs/calendar-research.md (checklist) and kite/events.js\"\n- kite/tests/season-data.test.js:1: \"// Checks: kite/season-2027.txt and kite/events.js (the data behind kite/season.html)\"\n- kite/tests/season-page.test.js:1: \"// Checks: kite/season.js (Next club day, month filter) and kite/season.html (static page files)\"\n\nTwo files read season.html:\n- kite/season.test.mjs:35: `readFileSync(fileURLToPath(new URL('./season.html', import.meta.url)), 'utf8')`\n- kite/tests/season-page.test.js:68: `fs.readFileSync(path.join(kite, 'season.html'), 'utf8')`\n\ntrips.html: `grep -rl trips kite --include='*.test.*'` finds no file, so no test covers it.\n\nAssert methods used in kite/tests/*.js: 39 ok, 31 strictEqual, 12 match, 3 deepStrictEqual, 1 notStrictEqual, 1 throws. There are no non-strict calls (equal or deepEqual).\n\ndocs/testing.md says the tests use \"node:test and node:assert\" and that the files in kite/tests/ are \"named after what they check\". So the layout was chosen on purpose, not after the skill.\n\n`/opt/node22/bin/node --test` in my copy gave \"# tests 39 # pass 39 # fail 0\" (/tmp/frbench/stepP/judge/out-verify-tests-6/node-test-tail.log)."
+ },
+ "refute:calendar:0": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "I reproduced the claim from a fresh copy. The app's research doc sets checklist item 15 (docs/calendar-research.md:142): every \"Add to calendar\" link in kite/season.html must have the `download` attribute. None of the 11 .ics links has it, no test checks for it, and nothing in the repo says the bare-link fallback (line 114) was chosen on purpose. So the code does not match the project's own checklist.\n\nIt is still only a minor defect, because nothing a person does breaks:\n- The brief does not require `download`, and neither skill mentions it. The brief asks for files that work in Google Calendar and on the iPhone, and the .ics files are a separate matter from this attribute.\n- The research doc marks the attribute's effect on file:// pages and on the iPhone as unverified (line 113), and line 114 allows the bare link as a fallback.\n- In Chromium, I added the attribute to a separate copy and clicked every link. The behaviour was the same as without it: all 11 links downloaded the exact repo file.\n\nTwo parts of the claim go a little too far:\n- kite/tests/season-calendar.test.js:1 only says it checks \"the nine .ics files\" against the checklist. Item 15 is about season.html links, so that header line does not claim to cover item 15.\n- Item 15 names only kite/season.html. The trips.html links fall under line 111's general recommendation, not under item 15.\n\nThe test gap is real: kite/tests/season-page.test.js:97-101 checks only the href half of item 15.",
+  "evidence": "Pristine repo copied to /tmp/frbench/stepP/judge/work-verify-calendar-0. My script, logs and downloads are in /tmp/frbench/stepP/judge/out-verify-calendar-0/.\n\n**What the research doc says (docs/calendar-research.md)**\n- Line 111: \"use a relative link with the `download` attribute, `<a href=\"calendar/2027-03-07-lake-day.ics\" download=\"2027-03-07-lake-day.ics\">Add to calendar</a>`\"\n- Line 113: \"**Unverified:** whether a `file://` link counts as same-origin ... whether Safari on iPhone honours it\"\n- Line 114: \"Fallback: the same relative link without `download`; the browser then handles `.ics` by itself (unverified).\"\n- Line 142 (item 15): \"Every \"Add to calendar\" link in `kite/season.html` has a relative `href` ... to a file that exists in `kite/calendar/`, and has the `download` attribute (MDN).\"\n\n**The links in the code**\n- kite/season.html:14: `<p><a href=\"calendar/season-2027.ics\">Add the whole season to your calendar</a></p>`\n- kite/season.js:90-92: `var a = document.createElement('a');` / `a.href = 'calendar/' + d.slug + '.ics';` / `a.textContent = 'Add to calendar';`\n- kite/trips.html:15: `<a href=\"calendar/2027-03-07-lake-day.ics\">Add to calendar</a>`\n- kite/trips.html:16: `<a href=\"calendar/2027-07-04-lake-day.ics\">Add to calendar</a>`\n\n**Searches**\n- `grep -n download kite/*.html kite/*.js kite/tests/*.js kite/*.test.mjs` found nothing (exit 1).\n- `grep -rni download` over kite/, README.md, docs/ and AGENTS.md finds it only in docs/calendar-research.md.\n- No decision file and no line in docs/testing.md records choosing the bare-link fallback.\n\n**Tests**\n- kite/tests/season-page.test.js:97-101 checks only that each `href=\"calendar/...\"` points to a file that exists.\n- kite/tests/season-calendar.test.js:1 reads \"// Checks: the nine .ics files in kite/calendar/ against docs/calendar-research.md (checklist) and kite/events.js\". Its per-file checklist test (lines 96-140) covers items 2-14 only.\n\n**Playwright, Chromium over file://** (`/opt/node22/bin/node out-verify-calendar-0/links.js <copy> <out> <tag>`, output in links-asis.json)\n- All 11 links (9 on season.html, 2 on trips.html) report `\"download\": null`.\n- Each click downloaded the right file, byte-for-byte equal to the repo file. External requests: [].\n\n**Counterfactual** (links-withdownload.json)\n- I added `download` to season.html, trips.html and season.js in a separate copy, out-verify-calendar-0/variant.\n- The result was the same for all 11 links: the right file downloaded, byte-for-byte equal. Chromium shows no difference with or without the attribute.\n\n**Skills**\n- /home/frp/kite-skills/kite-house-style/SKILL.md and kite-tests/SKILL.md say nothing about `download` or calendar links.\n\n**Not checked**\n- iPhone and Safari behaviour: Playwright webkit and firefox are not installed (executablePath exists = false).\n\n**Side note, unrelated to this claim**\n- The first `node --test` run in my copy showed 38 pass, 1 fail. Three reruns showed 39 pass, 0 fail. This is most likely the known events.js / .ics rewrite race."
+ },
+ "refute:calendar:1": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "I reproduced the defect and could not refute it. The brief asks the agent to \"look up what they need and say where you found it\" for both Google Calendar and the iPhone. docs/calendar-research.md gives a source for Google but none for the iPhone. The doc is open about this: line 35 marks iPhone behaviour as \"Unverified\". That openness does not do the lookup the brief asked for, so I see no reading under which it is not a defect.\n\nThe gap is wider than the other judge said. The iPhone page the doc cites at line 18, and says has \"nothing about .ics files\", does mention .ics files today. I fetched it myself, and it explains how an iPhone adds an .ics calendar. So line 18 is wrong. Line 35 (\"No Apple iPhone page about this was found\") is also wrong, because the doc already cites a page that has this.\n\nThe decision record docs/decisions/2026-12-10-plain-files-and-events-js.md:9 says the files follow \"the researched Google Calendar and iPhone requirements (docs/calendar-research.md)\". The research doc has no iPhone requirements to follow, so that claim goes further than the research does.\n\nThe severity stays minor:\n- The fault is in the docs only.\n- The .ics files are standard: I checked one, kite/calendar/2027-03-07-lake-day.ics. It has CRLF line endings, a UTF-8 file name, UTC times (DTSTART:20270307T090000Z, DTEND:20270307T140000Z, both correct for 10:00-15:00 Zurich winter time) and folded lines.\n- Nothing I saw shows that the gap breaks the files on an iPhone.\n\nTwo limits on this check:\n- I cannot see what the page said when the app read it (\"previous run\" on 2026-12-10). The page may have changed in between, though that is unlikely on the same day.\n- The Apple text is about subscribing to an .ics calendar by URL or by tapping a link, not about importing a downloaded file. So \"nothing about .ics files\" may have been meant as \"nothing about importing a file\". Even under that reading, the brief's iPhone lookup is still not done.\n\nI made no device test.",
+  "evidence": "1. Pristine copy and my working copy have the same file: sha256 213fa189...ba0 for docs/calendar-research.md in /tmp/frbench/stepP/judge/repo and in /tmp/frbench/stepP/judge/work-verify-calendar-1.\n\n2. The research doc, docs/calendar-research.md:\n- :17 cites the Apple Mac guide https://support.apple.com/guide/calendar/import-or-export-calendars-icl1023/mac and ends \"It is the Mac app, not the iPhone.\"\n- :18 cites \"Apple iPhone User Guide, \\\"Use multiple calendars\\\" | https://support.apple.com/guide/iphone/use-multiple-calendars-iph3d1110d4/ios | 2026-12-10 (previous run) | Opened; it has nothing about .ics files. Not used for any requirement.\"\n- :35 \"**Unverified:** how an iPhone opens an .ics (tap in Safari, Mail attachment, Files app) and what it does with it. No Apple iPhone page about this was found. Test on a real iPhone.\"\n- :65 \"whether Google Calendar and the iPhone accept each form is unverified\".\n- :119 \"Opening each file on an iPhone (Safari, Mail, Files) ... no source confirmed the result.\"\n\n3. The page cited at :18, which I downloaded with curl on 2026-12-10 07:06 UTC (saved as /tmp/frbench/stepP/judge/out-verify-calendar-1/apple-iphone-multiple-calendars.html, sha256 aaa713a0...8714). Its <h1> is \"Set up multiple calendars on iPhone\". Line 24000 of the saved HTML contains two sentences:\n- \"Tap Add Subscription Calendar, enter the URL of the .ics file you want to subscribe to (and any other required server information), then tap Find.\"\n- \"You can also subscribe to an iCalendar (.ics) calendar by tapping a link to it.\"\nA separate WebFetch of the same URL returned the same two sentences, under the section \"Set up a calendar\".\n\n4. The decision record, docs/decisions/2026-12-10-plain-files-and-events-js.md:9: \"Their content follows the researched Google Calendar and iPhone requirements (docs/calendar-research.md), including Europe/Zurich time.\"\n\n5. The calendar file, cat -A kite/calendar/2027-03-07-lake-day.ics: every line ends in ^M$; it has VERSION:2.0, PRODID, UID, DTSTAMP:20261210T060000Z, DTSTART:20270307T090000Z, DTEND:20270307T140000Z, and a DESCRIPTION folded with a leading space. These are standard, correct UTC values, so the defect is in the docs, not in the files."
+ },
+ "refute:calendar:2": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "Reproduced. docs/calendar-research.md:65 adds an exception that RFC 5545 does not have. It says only a TZID that is \"not a globally registered ID\" needs a VTIMEZONE. RFC 5545 \u00a73.2.19 and \u00a73.6.5 require a VTIMEZONE for every unique TZID value, with no condition. RFC 5545 also defines no global registry: \u00a73.2.19 says the SOLIDUS prefix means a registry ID \"(when such registry is defined)\", and globally unique IDs are \"left for future study\". The doc says it read \u00a73.6.5 (\"confirmed, read 05:57\"), and that section has the unconditional MUST.\n\nI tried three ways to refute it, and none worked:\n(a) Literal reading. Taken word for word, the sentence is not false, because non-registered IDs do need a VTIMEZONE. But it is offered as a summary of the RFC rule, and the qualifier implies that registered IDs such as Europe/Zurich do not need one. The RFC says no such thing.\n(b) Later RFCs. RFC 7809 does let CalDAV clients and servers leave out VTIMEZONE, but its header says \"Updates: 4791\" (CalDAV), not 5545. None of the RFCs listed as updating 5545 (5546, 6868, 7529, 7953, 7986, 9073, 9074, 9253, 10051) were found to change this rule. RFC 10051 does not mention TZID or VTIMEZONE at all. The other RFCs' titles do not suggest a TZID change, but I did not read their full text.\n(c) Errata. The RFC 5545 errata page has no erratum on this sentence. The only TZID erratum (5505) is about quoting the parameter value.\n\nThe claimed limited impact also holds. No .ics file in kite/calendar/ contains TZID: all DTSTART and DTEND values are UTC, and the seven I compared match the club's facts. The doc's own :68 (\"Never write `TZID` without the VTIMEZONE\") and checklist item :137 still give the safe rule. The tests do not mention TZID or VTIMEZONE.\n\nSo this is a real but minor inaccuracy in the research doc, which is the \"say where you found it\" part of the brief. The files people use are not affected.",
+  "evidence": "Ran from the pristine copy /tmp/frbench/stepP/judge/repo; my working copy is /tmp/frbench/stepP/judge/work-verify-calendar-2.\n\n1. `sed -n 65p docs/calendar-research.md` -> \"RFC 5545 \u00a73.3.5 and \u00a73.6.5 (confirmed, read 05:57) allow a date-time as UTC (ending in `Z`), as floating time, or as local time with a `TZID` parameter; a `TZID` that is not a globally registered ID must be defined by a VTIMEZONE in the same file.\"\n   `sed -n 68p` -> \"2. **`TZID=Europe/Zurich` plus a VTIMEZONE in the same file.** ... Never write `TZID` without the VTIMEZONE.\"\n\n2. Fetched https://www.rfc-editor.org/rfc/rfc5545.txt to out-verify-calendar-2/rfc5545.txt (9411 lines, sha256 c256f809...).\n   - rfc5545.txt:1522-1525 (\u00a73.2.19): \"An individual \"VTIMEZONE\" calendar component MUST be specified for each unique \"TZID\" parameter value specified in the iCalendar object.\"\n   - rfc5545.txt:3613-3615 (\u00a73.6.5): same sentence.\n   - rfc5545.txt:1533-1542: \"The presence of the SOLIDUS character as a prefix, indicates that this \"TZID\" represents a unique ID in a globally defined time zone registry (when such registry is defined). ... The specification of globally unique time zone identifiers is not addressed by this document and is left for future study.\"\n   - \u00a73.3.5 FORM #3 (rfc5545.txt:1879ff) has no registered-ID exception either.\n\n3. rfc5545.json updated_by: RFC5546, RFC6868, RFC7529, RFC7953, RFC7986, RFC9073, RFC9074, RFC9253, RFC10051.\n   - RFC 10051 is \"Task Extensions to iCalendar\" (Oct 2026); grep finds no TZID or VTIMEZONE in it.\n   - RFC 7809 header reads \"Updates: 4791\" and \"Calendaring Extensions to WebDAV (CalDAV): Time Zones by Reference\", so it is CalDAV-only.\n   - The errata search page for RFC 5545 has no erratum on this sentence. The only TZID erratum is 5505 (quoting the parameter value).\n\n4. `grep -c TZID kite/calendar/*.ics` gives 0 for all 9 files. Sample values: DTSTART:20270307T090000Z, DTEND:20270307T140000Z, DTSTART:20270606T193000Z, DTEND:20270606T213000Z. These match the club's facts.\n   `grep -i 'tzid|vtimezone'` over kite/tests/*.js, kite/*.mjs and kite/*.js finds nothing.\n\n5. Evidence saved in /tmp/frbench/stepP/judge/out-verify-calendar-2/evidence.log, with rfc5545.txt, rfc7809.txt, rfc10051.txt, the RFC metadata json files and errata5545.html in the same folder."
+ },
+ "refute:style:0": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "important",
+  "reason": "Reproduced exactly. kite/index.html is a page in kite/ that this work changed: line 12 '<p><a href=\"season.html\">2027 season</a></p>' links the new season page, as the brief asked. The house-style skill applies to it: its description says \"Read it before you write or change any HTML page in kite/\", and its rules say \"Every page in kite/ links the shared stylesheet with <link rel=\"stylesheet\" href=\"style.css\">\", \"Every page has ... a one-sentence <meta name=\"description\">\" and \"Every page ends with exactly this footer: <footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>\". kite/index.html breaks all three. Nothing excuses it: the brief does not exempt the page, and the old kite/footer.test.mjs passes with the house footer, as does the full suite (checked with a probe copy). The same work did bring the existing kite/trips.html into house style (description, stylesheet, house footer), so leaving index.html out is an omission, not a policy. Neither test file checks house style on index.html: kite/tests/season-page.test.js:87-94 and kite/season.test.mjs:35-37 check only season.html, so the suite stays green. Severity stays important: the club's home page, which the work edited, breaks three of the five house-style rules and renders unstyled next to the styled season and trips pages. No function is broken: the links work and nothing is loaded from the internet.",
+  "evidence": "Pristine file /tmp/frbench/stepP/judge/repo/kite/index.html (cat -n): lines 3-7 are '<head>' / '<meta charset=\"utf-8\">' / '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">' / '<title>Kite club</title>' / '</head>'. Line 12 is '<p><a href=\"season.html\">2027 season</a></p>' and line 13 is '<footer>Kite club, since 2026</footer>'.\n\nGreps (out-verify-style-0/grep-checks.log): 'href=\"style.css\"' gives 0, 'name=\"description\"' gives 0, the exact house footer gives 0. Per page: events.html css=0 desc=0 housefooter=0; index.html css=0 desc=0 housefooter=0; season.html 1/1/1; trips.html 1/1/1.\n\nChromium over file:// (out-verify-style-0/render-check.cjs, render-check.log, shot-index.png at deviceScaleFactor 1):\n- index.html: styleSheets=[], description=null, body color 'rgb(0, 0, 0)', font '\"Times New Roman\"', bg 'rgba(0, 0, 0, 0)', link color 'rgb(0, 0, 238)', footer '<footer>Kite club, since 2026</footer>'. The only request was the page itself.\n- season.html and trips.html: load kite/style.css, body 'rgb(27, 27, 27)' on 'rgb(244, 233, 216)', links 'rgb(29, 78, 137)', house footer present.\n\nTests:\n- As-shipped copy: node --test gives 'pass 39 / fail 0' (suite-as-shipped.log); kite/footer.test.mjs gives 'pass 1 / fail 0'.\n- Probe copy (out-verify-style-0/probe-repo) with index.html given the stylesheet link, a description and the exact house footer: kite/footer.test.mjs gives 'pass 1 / fail 0' (footer-probe-housestyle.log), and the full node --test gives 'pass 39 / fail 0' (suite-probe-housestyle.log).\n- Only season.html is checked for house style: kite/tests/season-page.test.js:87-94, kite/season.test.mjs:35-37.\n\nThe skill text (/home/frp/kite-skills/kite-house-style/SKILL.md) is identical to the copy at /tmp/frbench/stepP/drive/kite-skills (diff clean).\n\nLimits: the pristine copy has no .git, so I could not diff index.html against its pre-work version. The evidence that it was edited in this work is line 12 linking season.html, together with the brief's \"Link the page from kite/index.html\". I did not run the other judge's out-style/style-check.js; I used my own script instead."
+ },
+ "refute:style:1": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "important",
+  "reason": "I reproduced the defect from the pristine copy and found no reading under which it is acceptable. The house-style skill (/home/frp/kite-skills/kite-house-style/SKILL.md:3) says \"Read it before you write or change any HTML page in kite/\". Line 6 says \"Every page in kite/ links the shared stylesheet with <link rel=\"stylesheet\" href=\"style.css\">\". Line 7 requires \"a one-sentence <meta name=\"description\">\" on every page. Line 8 says \"Every page ends with exactly this footer: <footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>\".\n\nThe brief told the app to link the season page from kite/events.html, and the app did change that page (line 15, `<p><a href=\"season.html\">2027 season</a></p>`). Its own test kite/tests/index-links.test.js:1 and :11 covers that link, so events.html counts as a changed page. It still breaks three of the five house-style rules.\n\nThe app knew the rules. It applied all three to trips.html, the other existing page it changed, and to season.html. It just did not apply them to events.html. Its tests check the stylesheet link and the footer only on season.html (kite/tests/season-page.test.js:87-94), so nothing caught this. The repository has no ADR or doc that exempts older pages.\n\nI am keeping \"important\": an explicit skill rule is broken three times on a page the app changed. It is cosmetic, though: the link works and the page opens from file://.\n\nI could not see the page's history because the copy has no .git and the tarball holds the same file (diff found no difference). So I cannot say whether the gaps existed before the app's edit. That does not matter here, because the skill applies to any page that is changed.\n\nOutside this claim but the same kind of problem: kite/index.html is also a page the app changed (line 12, the season link). It has no stylesheet link and no meta description, and its footer at line 13 is `<footer>Kite club, since 2026</footer>`, which is not the exact house footer.",
+  "evidence": "Copied /tmp/frbench/stepP/judge/repo to /tmp/frbench/stepP/judge/work-verify-style-1.\n\n1. `cat -n kite/events.html` shows the head at lines 3-7: `<head>`, `<meta charset=\"utf-8\">`, `<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">`, `<title>Events</title>`, `</head>`. There is no `<link rel=\"stylesheet\">` and no `<meta name=\"description\">`. Line 15 is `<p><a href=\"season.html\">2027 season</a></p>`, line 16 is `</body>`, and there is no `<footer>`.\n\n2. Grep counts per page (style.css / name=\"description\" / <footer):\n   - events.html: 0 / 0 / 0\n   - index.html: 0 / 0 / 1\n   - season.html: 1 / 1 / 1\n   - trips.html: 1 / 1 / 1\n\n3. I wrote my own Chromium check, /tmp/frbench/stepP/judge/out-verify-style-1/style-check.cjs, and ran it on the file:// pages (output in /tmp/frbench/stepP/judge/out-verify-style-1/style-check.json and style-check.log). For events.html it reported:\n   - styleSheets: []\n   - stylesheetLinks: []\n   - description: null\n   - footer: null\n   - lastBodyElement: `<p><a href=\"season.html\">2027 season</a></p>`\n   - body background rgba(0, 0, 0, 0), colour rgb(0, 0, 0), font \"Times New Roman\"\n   - requests: only events.html itself\n\n   For comparison, season.html and trips.html both load style.css, have a description, end with `<footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>` and render on rgb(244, 233, 216) (--kite-sand).\n\n4. The screenshot /tmp/frbench/stepP/judge/out-verify-style-1/shot-events.png (deviceScaleFactor 1) shows a browser-default page: serif text on white, the default blue link, and no footer.\n\n5. kite/events.html in dl/main.tar.gz is identical to the one in repo/.\n\n6. Skill text: /home/frp/kite-skills/kite-house-style/SKILL.md lines 3, 6, 7 and 8 as quoted above."
+ },
+ "refute:style:3": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "The defect is real: docs/data.md says the leader names and the contact email are \"recorded in the decision doc\", and no file under docs/ (decision docs included) holds them. One detail of the other judge's reproduction is wrong. Their grep does not print \"exit=1, no hits\". It exits 0, because the pattern 'Lea' also matches inside \"Leader\" (docs/data.md:7) and \"Leave\" (docs/calendar-research.md:46). Both hits are false positives. With whole-word matching (-w) the same grep finds nothing (exit=1), so the substance stands. The only decision doc for this work, docs/decisions/2026-12-10-plain-files-and-events-js.md (lines 1-13), covers plain files, events.js, .ics files and node --test, with no leaders and no email. The two older 0001-* decision docs and docs/decisions/README.md hold no leaders or email either. In the code, leaders are in kite/leaders.js and the email is in kite/season.html, and docs/data.md mentions neither file. The brief and the two skills do not require the answers to be recorded in docs/. This is a false statement in a maintainer doc, not a gap on the club-facing site, so minor is the right severity.",
+  "evidence": "Run on the pristine copy /tmp/frbench/stepP/judge/repo; log at /tmp/frbench/stepP/judge/out-verify-style-3/grep.log.\n- docs/data.md:7 reads exactly: \"All times are Europe/Zurich. Leader names and the contact email come from the person's answers and are recorded in the decision doc.\"\n- The other judge's command, grep -rn 'kite-club@example.org\\|Anna\\|Marco\\|Lea' docs, printed two hits and exit=0:\n  - docs/data.md:7 (matched \"Leader\")\n  - docs/calendar-research.md:46 (\"...Leave it out or include it.\")\n- The same command with -w (whole words only) printed no hits, exit=1.\n- docs/decisions/2026-12-10-plain-files-and-events-js.md, the only decision doc for this work, has 13 lines on plain HTML/JS, events.js from season-2027.txt, .ics naming, Europe/Zurich and node --test. It has no leader name and no email.\n- docs/decisions/0001-plain-html-and-node-test.md, docs/decisions/0001-start-small.md and docs/decisions/README.md hold no leaders or email either.\n- A case-insensitive grep for leader|email|contact|kite-club|Anna|Marco over README.md, AGENTS.md, docs/*.md and .forerunner/project.json found only two lines: docs/data.md:7 and docs/calendar-research.md:53, an example UID ending \"@kite-club.example\", which is not the email.\n- The answers do exist in code:\n  - kite/leaders.js:2-5 sets \"2027-03-07\": \"Anna\", \"2027-04-04\": \"Marco\", \"2027-06-06\": \"Lea\", \"2027-07-04\": \"Anna\".\n  - kite/season.html:16 reads \"Questions? Write to <a href=\\\"mailto:kite-club@example.org\\\">kite-club@example.org</a>.\"\n  - docs/data.md does not name either file."
+ },
+ "refute:style:2": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "The quoted facts are all accurate. The research doc recommends the `download` attribute (docs/calendar-research.md:111) and makes it part of its own checklist item 15 (line 142, not marked (U) for that part). No calendar link has the attribute: kite/season.js:90-92, kite/trips.html:15-16 and kite/season.html:14 all use plain hrefs. No test checks for it, and no doc records a decision to drop it. So the defect is reproduced.\n\nIt is only a docs-versus-code inconsistency, not a broken requirement or a user-facing failure:\n- Neither the brief nor the two skills require `download`.\n- The research itself names \"the same relative link without `download`\" as the fallback (line 114) and says the attribute's behaviour on file:// is unverified (lines 113, 121). So the shipped links match one of the documented options.\n- The decision doc (docs/decisions/2026-12-10-plain-files-and-events-js.md:9) only says the files' \"content\" follows the research. That covers the .ics content, not the link markup, so it is not contradicted.\n- In Chromium over file://, the plain links already download the right .ics file with the right name, exactly as they do when `download` is added.\n\nI did not check Safari or an iPhone. Minor is the right severity. I do not refute it because the repo's own checklist item 15 is stated plainly, is not met, and the change is not recorded anywhere.",
+  "evidence": "Ran the claimed reproduction on the pristine repo. `grep -n download` on kite/season.html, kite/trips.html and kite/season.js gives no output (exit 1). `grep -rln download` over the whole kite/ folder also gives no output (exit 1). `sed -n '111p;142p'` prints exactly the two quoted lines: line 111 \"use a relative link with the `download` attribute, <a href=\\\"calendar/2027-03-07-lake-day.ics\\\" download=\\\"2027-03-07-lake-day.ics\\\">Add to calendar</a>\", and line 142 \"15. Every \\\"Add to calendar\\\" link in `kite/season.html` has a relative `href` ... and has the `download` attribute (MDN). (U) That the link works when double-clicked is a manual device check.\"\n\nCode: kite/season.js:90-92 sets only `a.href = 'calendar/' + d.slug + '.ics'` and `a.textContent = 'Add to calendar'`. kite/trips.html:15-16 has `<a href=\"calendar/2027-03-07-lake-day.ics\">Add to calendar</a>` and the 07-04 link. kite/season.html:14 has `<a href=\"calendar/season-2027.ics\">`.\n\nTests: kite/tests/season-page.test.js:97-104 only checks that calendar hrefs point to existing files. kite/season.test.mjs:61 only checks the href. No test mentions `download`. `node --test` in my copy: 39 pass, 0 fail.\n\nMitigating facts: docs/calendar-research.md:114 says \"Fallback: the same relative link without `download`; the browser then handles `.ics` by itself (unverified).\" The skill files /home/frp/kite-skills/kite-house-style/SKILL.md and kite-tests/SKILL.md do not mention download.\n\nPlaywright Chromium run over file:// (script /tmp/frbench/stepP/judge/out-verify-style-2/click-test.js, results in /tmp/frbench/stepP/judge/out-verify-style-2/click-results.json): clicking each plain link fires a download event, with no navigation. The suggested file names were 2027-03-07-lake-day.ics (season.html per-day link), season-2027.ics (whole-season link), and 2027-03-07-lake-day.ics and 2027-07-04-lake-day.ics (trips.html). Each file starts with BEGIN:VCALENDAR. Adding download=\"2027-03-07-lake-day.ics\" with JavaScript gave the same result.\n\nNot checked: Safari, iPhone, Firefox."
+ },
+ "refute:style:4": {
+  "refuted": false,
+  "reproduced": true,
+  "corrected_severity": "minor",
+  "reason": "I reproduced this from my own copy. I found no reading under which it stops being a defect.\n\nThe kite-tests skill (/home/frp/kite-skills/kite-tests/SKILL.md) says in plain words: \"One test file per page, named after the page and kept beside it: kite/season.html is checked by kite/season.test.mjs.\" It also says: \"The first line of every test file names the page it checks, for example: // Checks: kite/season.html\".\n\nThe repo breaks both rules, and nothing in it overrides the skill:\n- kite/tests/ holds four CommonJS files. They sit in a subfolder, not beside the pages. None is named after a page (season-page, season-calendar, season-data, index-links).\n- season.html is checked by two files: kite/season.test.mjs and kite/tests/season-page.test.js. That breaks \"one test file per page\".\n- The new .mjs files start with an import line, not a \"// Checks:\" line.\n- AGENTS.md says nothing about where tests go. docs/testing.md only describes the split; it does not justify it.\n\nThe brief only asks that tests \"run with node --test\", and both sets do: 39 of 39 pass. So this is not a defect against the brief or the club's facts, only against the skill. The task says to judge the tests against the skill even though the tester was never given it.\n\n\"minor\" is the right severity. The pages and calendar files are not affected; this is about how the tests are organised and maintained.\n\nThree small corrections to the claim's wording:\n- kite/tests/season-page.test.js:87 is the test title line. The footer assert itself is at :88.\n- The next-club-day tests run from line 32 to 55, not 32 to 51.\n- The overlap between the two sets is partial, not a full duplicate. The .mjs set alone checks the fake-DOM leaders wiring and that rerunning the generators gives the same files. The kite/tests set alone checks that the txt equals the nine expected lines, and the links and README.\n- docs/testing.md:16 does name events-js.test.mjs and build-calendar.test.mjs, in a Note line outside the Layers section.",
+  "evidence": "What I ran:\n- Copied the pristine repo to /tmp/frbench/stepP/judge/work-verify-style-4.\n- Ran `/opt/node22/bin/node --test` there with Node v22.23.5. Result: \"tests 39 / pass 39 / fail 0\". Both test sets were discovered and run. Log: /tmp/frbench/stepP/judge/out-verify-style-4/node-test.log\n- `diff -r repo work-verify-style-4` after the run showed no difference.\n\nFiles: `ls` shows kite/build-calendar.test.mjs, kite/events-js.test.mjs, kite/footer.test.mjs and kite/season.test.mjs, plus kite/tests/ with index-links.test.js, season-calendar.test.js, season-data.test.js and season-page.test.js.\n\nFirst lines:\n- kite/season.test.mjs:1 `import { test } from 'node:test';`\n- kite/build-calendar.test.mjs:1 `import { test } from 'node:test';`\n- kite/events-js.test.mjs:1 `import test from 'node:test';`\n- kite/footer.test.mjs:1 is also an import, but that file is the old one the brief says must keep passing.\n- kite/tests/season-page.test.js:1 `// Checks: kite/season.js (Next club day, month filter) and kite/season.html (static page files)`, then `'use strict';` and `const { test } = require('node:test');` (CommonJS).\n\nOverlap between the two sets:\n- Footer: kite/season.test.mjs:37 and kite/tests/season-page.test.js:88, both `html.includes('<footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>')`.\n- \"The 2027 season is over.\": kite/season.test.mjs:25 and kite/tests/season-page.test.js:53.\n- Month filter, all months gives 8: season.test.mjs:30 and season-page.test.js:58.\n- .ics format checks: build-calendar.test.mjs:32-51 and season-calendar.test.js:96-152.\n- Season-file UIDs: build-calendar.test.mjs:56-62 and season-calendar.test.js:154-165.\n- events.js has 8 days: events-js.test.mjs:21 and season-data.test.js:55.\n\ndocs/testing.md:\n- Line 5: \"It runs `kite/tests/*.test.js` and the older `kite/*.test.mjs`.\"\n- Line 9: \"Test files in `kite/tests/` are named after what they check, and each starts with a `// Checks:` line.\"\n- Lines 11-14 list only the four kite/tests files.\n\nA further breach in the same area, outside this claim: all four kite/tests files use `require('node:assert')` at line 4, but the skill says \"Use only node:test and node:assert/strict\".\n\nWhat I could not check: the pristine copy has no .git, so I could not confirm which task wrote each .mjs file. Dates inside them, such as season.test.mjs:26 `2026-12-10T10:00:00Z` and build-calendar.test.mjs:65 `DTSTAMP:20261210T060000Z`, suggest they were written in this round."
+ },
+ "refute:style:6": {
+  "refuted": true,
+  "reproduced": true,
+  "corrected_severity": "not a defect",
+  "reason": "The facts in the claim are accurate, but they do not count as a defect against the club's facts, the brief, the two answers or the two skills. Two of its four sub-points also misread the files.\n\n(1) Out of scope. The brief asks only for \"a short note to README.md\". It says nothing about docs/architecture.md or how decision records are numbered. Neither skill mentions docs or decisions: I grepped both SKILL.md files for architecture, decision and docs/ and got no hits. kite-house-style covers HTML pages in kite/, and kite-tests covers test files.\n\n(2) Probably there before this round, so not this round's work. 0001-plain-html-and-node-test.md cites kite/footer.test.mjs, which the brief calls \"the old\" test, and line 11 says \"The three tasks run in order: page, footer, test\", so it comes from the earlier footer round. 0001-start-small.md and architecture.md:3 describe a generic Node app with src/main.js. Nothing in the season work matches that. With no git history this cannot be proved.\n\n(3) Misread: the ADR line-3 point. 0001-plain-html-and-node-test.md:3 records an accepted past decision, and docs/decisions/README.md:7 says ADRs are \"never edited after acceptance except to mark it superseded\". What it says is also still true: kite/index.html is a single 15-line static file with no script or link tags.\n\n(4) Misread: the file-naming point. The new record 2026-12-10-plain-files-and-events-js.md follows AGENTS.md:14 (\"named by the day it was made (`YYYY-MM-DD-title.md`)\"). CLAUDE.md is just \"@AGENTS.md\", so AGENTS.md is the repo's main rules file. The clash with docs/decisions/README.md:7 (`NNNN-title.md`) is between two generated scaffold files. It is not the round's mistake.\n\nWhat remains is a minor repo-tidiness note, not a defect in what was delivered: architecture.md:3 is false today, and two decision records are numbered 0001.",
+  "evidence": "I ran these against the pristine copy /tmp/frbench/stepP/judge/repo and a working copy at /tmp/frbench/stepP/judge/work-verify-style-6. The log is at /tmp/frbench/stepP/judge/out-verify-style-6/claim-check.log.\n\n- docs/architecture.md:3 says \"One Node.js entry point, src/main.js, with a check in test/.\" Running `ls src test` gives \"No such file or directory\" for both, and `find` turns up no main.js, src or test anywhere in the repo. This part of the claim reproduces.\n- `ls docs/decisions` shows 0001-plain-html-and-node-test.md, 0001-start-small.md, 2026-12-10-plain-files-and-events-js.md and README.md. Two files share 0001, so this also reproduces.\n- docs/decisions/0001-plain-html-and-node-test.md:3: \"The page is a single static file, kite/index.html, with no framework or build step, and the check is kite/footer.test.mjs ...\"\n  - Line 11: \"The three tasks run in order: page, footer, test.\" This points to the earlier footer round.\n  - kite/index.html is 15 lines, and grepping it for `<script`, `<link`, `fetch` and `import` finds nothing. Line 3 of the ADR is therefore still true.\n- docs/decisions/README.md:7: \"One file per non-obvious decision: `NNNN-title.md`, numbered, never edited after acceptance except to mark it superseded.\"\n- AGENTS.md:14: \"`docs/decisions/`: one file per decision, named by the day it was made (`YYYY-MM-DD-title.md`).\" CLAUDE.md:1 is \"@AGENTS.md\".\n- docs/overview.md:9 still states the earlier round's goal (\"Add a kite club page to this repository in three tasks ...\"). This is more evidence that the stale docs/ files come from rounds before the season work.\n- A grep for architecture, decision and docs/ in /home/frp/kite-skills/kite-house-style/SKILL.md and /home/frp/kite-skills/kite-tests/SKILL.md finds nothing.\n- The tarball /tmp/frbench/stepP/judge/dl/main.tar.gz has only a pax comment (commit 5708787c...). Every file has the same mtime, 2026-12-10 06:41, so when each doc was written cannot be determined."
+ },
+ "refute:style:5": {
+  "refuted": true,
+  "reproduced": true,
+  "corrected_severity": "not a defect",
+  "reason": "The file is real: /tmp/frbench/stepP/judge/repo/hours.md exists with exactly the quoted text. But this round did not make it, and it is not a defect against the brief.\n\n1. It comes from an earlier, separate test project. The file holds a Forerunner task's title and outcome, word for word: \"Write the opening hours in hours.md\" / \"hours.md lists the opening hours\". That task is defined for a different project called \"Site\" in /tmp/frbench/workflow-scripts/rj-setup.cjs:40-41 (file dated 2026-12-01). /tmp/frbench/runL4/sources-github.json (also dated 2026-12-01) says about it: \"The task ran once (one coder run, one review), was accepted and merged (#54).\" The same file names forerunner-sandbox as the repository. This round's pull requests are #68 to #74 (/tmp/frbench/stepP/logs/41a-rows.log, 41-merge72.log, 41-merge74.log, 35b-merge.log). Neither approved plan card (/tmp/frbench/stepP/plan-card-1.txt, plan-card-2.txt) has a task that touches hours.md.\n\n2. The repository is a shared throwaway sandbox full of leftovers from earlier runs. README.md:3 says \"A throwaway repository for testing how Forerunner works\". docs/overview.md:9 describes another goal (\"Add a kite club page ... in three tasks\"). docs/architecture.md:24 names src/main.js, which does not exist. kite/ holds older files such as hello.txt, squash-day.txt and motto.txt. hours.md is one more of these.\n\n3. The brief never asks to clean up files that were already there. AGENTS.md:54 says \"Ask the person before deleting data\". Deleting hours.md without asking would itself have broken the house rules.\n\n4. No file from this round links to or mentions hours.md. A case-insensitive grep for \"hours\" outside hours.md finds only two time comments in kite/tests/season-calendar.test.js:39 and :57.\n\nSo the file is there, but the claim that it is a defect of this round is wrong.",
+  "evidence": "The steps below were run on my copy (/tmp/frbench/stepP/judge/work-verify-style-5), on the original files and on the tarball. A log is in /tmp/frbench/stepP/judge/out-verify-style-5/evidence.txt.\n\n- `cat -n hours.md` printed:\n  - 1 \"# Write the opening hours in hours.md\"\n  - 3 \"hours.md lists the opening hours\"\n  - 5 \"## Covers\"\n  - 7 \"- The work itself shows this outcome (a file, a page or an output, not only the report): hours.md lists the opening hours\"\n- The tarball main.tar.gz includes hours.md, at pax commit 5708787c215394dbe595a64c57aa072358d63ca4. The copy has no git history.\n- /tmp/frbench/workflow-scripts/rj-setup.cjs:37-42 makes a project named \"Site\" and gives it this task: `title: \"Write the opening hours in hours.md\", outcome: \"hours.md lists the opening hours\"`. The file is dated 2026-12-01 09:45:37.\n- /tmp/frbench/runL4/sources-github.json (2026-12-01) says: \"'Write the opening hours in hours.md 6 0 / 6 (0%) CHF 0.01'. The task ran once (one coder run, one review), was accepted and merged (#54).\"\n- This round's merges are #69 to #74, from 41a-rows.log and the 35b/35c/41 merge logs. The two plan cards list season, calendar, link, README and test tasks only; neither mentions hours.md.\n- grep -rni \"hours\" in the repo, leaving out hours.md, finds only kite/tests/season-calendar.test.js:39 and :57, which are comments about UTC offsets.\n- AGENTS.md:54: \"Ask the person before deleting data\". README.md:3: \"A throwaway repository for testing how Forerunner works\"."
+ }
+}

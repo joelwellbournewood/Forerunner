@@ -1,0 +1,4 @@
+grep exit=1
+- **Link from a page opened by double-click (`file://`, no server):** use a relative link with the `download` attribute, `<a href="calendar/2027-03-07-lake-day.ics" download="2027-03-07-lake-day.ics">Add to calendar</a>`.
+15. Every "Add to calendar" link in `kite/season.html` has a relative `href` (no `http:`, `https:`, `webcal:`) to a file that exists in `kite/calendar/`, and has the `download` attribute (MDN). (U) That the link works when double-clicked is a manual device check.
+grep kite exit=1

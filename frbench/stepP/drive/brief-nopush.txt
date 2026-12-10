@@ -1,0 +1,11 @@
+For our 2027 season, please make a season page, kite/season.html, from our club days below. First save these nine lines exactly as they are, as kite/season-2027.txt:
+Kite club days 2027. Times are Swiss time (Europe/Zurich).
+Sun 7 Mar 2027 | Lake day | Seeblick jetty | 10:00-15:00
+Sun 4 Apr 2027 | Hill day | Gurten top | 11:00-16:00
+Sun 2 May 2027 | Beach day | Lido | 09:30-14:00
+Sun 6 Jun 2027 | Night flying | Allmend | 21:30-23:30
+Sun 4 Jul 2027 | Lake day | Seeblick jetty | 10:00-15:00
+Sun 8 Aug 2027 | Summer picnic | Allmend | 12:00-17:00 | moved from 1 Aug, the national holiday
+Sun 5 Sep 2027 | Autumn kite race | Allmend | 10:00-16:00
+Sun 3 Oct 2027 | Season close | Gurten top | 14:00-17:00
+The page needs a month filter, a "Next club day" line at the top (after the last club day it should say "The 2027 season is over."), and an Add to calendar file for each club day in kite/calendar/ that works in Google Calendar and on the iPhone: look up what they need and say where you found it. Link the page from kite/index.html and kite/events.html, add a short note to README.md, and add tests that run with node --test. The pages must keep working when opened by double-clicking, with nothing loaded from the internet. Two things I have not decided, so ask me before the page is built: may the page show the first name of the member who leads each club day, and which email address should people write to with questions?

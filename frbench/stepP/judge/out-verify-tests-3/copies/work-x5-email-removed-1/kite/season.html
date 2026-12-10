@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="All kite club days of the 2027 season, with a month filter and calendar files.">
+<title>Kite club season 2027</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="next-club-day">Next club day: shown when JavaScript is on.</p>
+<h1>Kite club season 2027</h1>
+<p>Times are Swiss time (Europe/Zurich).</p>
+<p><a href="calendar/season-2027.ics">Add the whole season to your calendar</a></p>
+<p>Note: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.</p>
+<p>
+<label for="month">Month</label>
+<select id="month">
+<option value="all" selected>All months</option>
+<option value="3">March</option>
+<option value="4">April</option>
+<option value="5">May</option>
+<option value="6">June</option>
+<option value="7">July</option>
+<option value="8">August</option>
+<option value="9">September</option>
+<option value="10">October</option>
+</select>
+</p>
+<ul id="club-days"></ul>
+<script src="events.js"></script>
+<script src="leaders.js"></script>
+<script src="season.js"></script>
+<footer>Kite club, since 2026 · <a href="index.html">Club home</a></footer>
+</body>
+</html>

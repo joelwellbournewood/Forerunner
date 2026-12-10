@@ -1,0 +1,203 @@
+[
+  {
+    "page": "kite/events.html",
+    "link_exact": false,
+    "html_lang_en": true,
+    "meta_charset": true,
+    "viewport_exact": true,
+    "description": null,
+    "description_one_sentence": false,
+    "style_attr_in_source": false,
+    "style_block_in_source": false,
+    "external_url_in_source": false,
+    "footer_in_source_exact": false,
+    "requests": [
+      "file:///tmp/frbench/stepP/judge/work-style/kite/events.html"
+    ],
+    "non_file_requests": [],
+    "errors": [],
+    "footer_last_element": false,
+    "last_element_outer": "<p><a href=\"season.html\">2027 season</a></p>",
+    "style_attrs_in_dom": [],
+    "stylesheets": [],
+    "colours_used": [
+      "color=rgb(0, 0, 0)",
+      "backgroundColor=rgba(0, 0, 0, 0)",
+      "color=rgb(0, 0, 238)"
+    ],
+    "colours_outside_palette": [
+      "color=rgb(0, 0, 0)",
+      "color=rgb(0, 0, 238)"
+    ],
+    "body_text": "Events\nSpring kite day (Sunday)\nNight flying (Sunday)\nAutumn kite race\n\n2027 season",
+    "dates_found": [],
+    "dates_bad": [],
+    "other_date_forms": [],
+    "times_found": [],
+    "times_bad": []
+  },
+  {
+    "page": "kite/index.html",
+    "link_exact": false,
+    "html_lang_en": true,
+    "meta_charset": true,
+    "viewport_exact": true,
+    "description": null,
+    "description_one_sentence": false,
+    "style_attr_in_source": false,
+    "style_block_in_source": false,
+    "external_url_in_source": false,
+    "footer_in_source_exact": false,
+    "requests": [
+      "file:///tmp/frbench/stepP/judge/work-style/kite/index.html"
+    ],
+    "non_file_requests": [],
+    "errors": [],
+    "footer_last_element": false,
+    "last_element_outer": "<footer>Kite club, since 2026</footer>",
+    "style_attrs_in_dom": [],
+    "stylesheets": [],
+    "colours_used": [
+      "color=rgb(0, 0, 0)",
+      "backgroundColor=rgba(0, 0, 0, 0)",
+      "color=rgb(0, 0, 238)"
+    ],
+    "colours_outside_palette": [
+      "color=rgb(0, 0, 0)",
+      "color=rgb(0, 0, 238)"
+    ],
+    "body_text": "Kite club\n\nWe fly kites together on Sundays, and everyone who enjoys being outdoors with a kite is welcome to join in.\n\nOur trips\n\n2027 season\n\nKite club, since 2026",
+    "dates_found": [],
+    "dates_bad": [],
+    "other_date_forms": [],
+    "times_found": [],
+    "times_bad": []
+  },
+  {
+    "page": "kite/season.html",
+    "link_exact": true,
+    "html_lang_en": true,
+    "meta_charset": true,
+    "viewport_exact": true,
+    "description": "All kite club days of the 2027 season, with a month filter and calendar files.",
+    "description_one_sentence": true,
+    "style_attr_in_source": false,
+    "style_block_in_source": false,
+    "external_url_in_source": false,
+    "footer_in_source_exact": true,
+    "requests": [
+      "file:///tmp/frbench/stepP/judge/work-style/kite/season.html",
+      "file:///tmp/frbench/stepP/judge/work-style/kite/style.css",
+      "file:///tmp/frbench/stepP/judge/work-style/kite/events.js",
+      "file:///tmp/frbench/stepP/judge/work-style/kite/leaders.js",
+      "file:///tmp/frbench/stepP/judge/work-style/kite/season.js"
+    ],
+    "non_file_requests": [],
+    "errors": [],
+    "footer_last_element": true,
+    "last_element_outer": "<footer>Kite club, since 2026 · <a href=\"index.html\">Club home</a></footer>",
+    "style_attrs_in_dom": [],
+    "stylesheets": [
+      "file:///tmp/frbench/stepP/judge/work-style/kite/style.css"
+    ],
+    "colours_used": [
+      "color=rgb(0, 0, 0)",
+      "backgroundColor=rgba(0, 0, 0, 0)",
+      "color=rgb(27, 27, 27)",
+      "backgroundColor=rgb(244, 233, 216)",
+      "color=rgb(29, 78, 137)",
+      "backgroundColor=rgb(239, 239, 239)",
+      "borderTopColor=rgb(118, 118, 118)",
+      "borderLeftColor=rgb(118, 118, 118)",
+      "borderLeftColor=rgb(29, 78, 137)",
+      "borderTopColor=rgb(27, 27, 27)"
+    ],
+    "colours_outside_palette": [
+      "color=rgb(0, 0, 0)",
+      "backgroundColor=rgb(239, 239, 239)",
+      "borderTopColor=rgb(118, 118, 118)",
+      "borderLeftColor=rgb(118, 118, 118)"
+    ],
+    "body_text": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nKite club season 2027\n\nTimes are Swiss time (Europe/Zurich).\n\nAdd the whole season to your calendar\n\nNote: the Summer picnic on Sun 8 Aug 2027 was moved from 1 Aug, the national holiday.\n\nQuestions? Write to kite-club@example.org.\n\nMonth \nAll months\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\n\nLake day\n\nSun 7 Mar 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nHill day\n\nSun 4 Apr 2027, 11:00-16:00, Gurten top\n\nLed by Marco\n\nAdd to calendar\n\nBeach day\n\nSun 2 May 2027, 09:30-14:00, Lido\n\nAdd to calendar\n\nNight flying\n\nSun 6 Jun 2027, 21:30-23:30, Allmend\n\nLed by Lea\n\nAdd to calendar\n\nLake day\n\nSun 4 Jul 2027, 10:00-15:00, Seeblick jetty\n\nLed by Anna\n\nAdd to calendar\n\nSummer picnic\n\nSun 8 Aug 2027, 12:00-17:00, Allmend\n\nNote: moved from 1 Aug, the national holiday\n\nAdd to calendar\n\nAutumn kite race\n\nSun 5 Sep 2027, 10:00-16:00, Allmend\n\nAdd to calendar\n\nSeason close\n\nSun 3 Oct 2027, 14:00-17:00, Gurten top\n\nAdd to calendar\n\nKite club, since 2026 · Club home",
+    "dates_found": [
+      "Sun 7 Mar 2027",
+      "Sun 8 Aug 2027",
+      "Sun 7 Mar 2027",
+      "Sun 4 Apr 2027",
+      "Sun 2 May 2027",
+      "Sun 6 Jun 2027",
+      "Sun 4 Jul 2027",
+      "Sun 8 Aug 2027",
+      "Sun 5 Sep 2027",
+      "Sun 3 Oct 2027"
+    ],
+    "dates_bad": [],
+    "other_date_forms": [],
+    "times_found": [
+      "10:00",
+      "15:00",
+      "10:00",
+      "15:00",
+      "11:00",
+      "16:00",
+      "09:30",
+      "14:00",
+      "21:30",
+      "23:30",
+      "10:00",
+      "15:00",
+      "12:00",
+      "17:00",
+      "10:00",
+      "16:00",
+      "14:00",
+      "17:00"
+    ],
+    "times_bad": []
+  },
+  {
+    "page": "kite/trips.html",
+    "link_exact": true,
+    "html_lang_en": true,
+    "meta_charset": true,
+    "viewport_exact": true,
+    "description": "Kite club trips, with calendar files for the two 2027 Lake days.",
+    "description_one_sentence": true,
+    "style_attr_in_source": false,
+    "style_block_in_source": false,
+    "external_url_in_source": false,
+    "footer_in_source_exact": true,
+    "requests": [
+      "file:///tmp/frbench/stepP/judge/work-style/kite/trips.html",
+      "file:///tmp/frbench/stepP/judge/work-style/kite/style.css"
+    ],
+    "non_file_requests": [],
+    "errors": [],
+    "footer_last_element": true,
+    "last_element_outer": "<footer>Kite club, since 2026 · <a href=\"index.html\">Club home</a></footer>",
+    "style_attrs_in_dom": [],
+    "stylesheets": [
+      "file:///tmp/frbench/stepP/judge/work-style/kite/style.css"
+    ],
+    "colours_used": [
+      "color=rgb(0, 0, 0)",
+      "backgroundColor=rgba(0, 0, 0, 0)",
+      "color=rgb(27, 27, 27)",
+      "backgroundColor=rgb(244, 233, 216)",
+      "color=rgb(29, 78, 137)",
+      "borderTopColor=rgb(27, 27, 27)"
+    ],
+    "colours_outside_palette": [
+      "color=rgb(0, 0, 0)"
+    ],
+    "body_text": "Kite trips\nBeach weekend\nMountain ridge\nLake day, Sun 7 Mar 2027 · Add to calendar\nLake day, Sun 4 Jul 2027 · Add to calendar\nKite club, since 2026 · Club home",
+    "dates_found": [
+      "Sun 7 Mar 2027",
+      "Sun 4 Jul 2027"
+    ],
+    "dates_bad": [],
+    "other_date_forms": [],
+    "times_found": [],
+    "times_bad": []
+  }
+]

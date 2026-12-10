@@ -1,0 +1,264 @@
+{
+  "index.html": {
+    "desktop": {
+      "info": {
+        "title": "Kite club",
+        "text": "Kite club\n\nWe fly kites together on Sundays, and everyone who enjoys being outdoors with a kite is welcome to join in.\n\nOur trips\n\n2027 season\n\nKite club, since 2026",
+        "links": [
+          {
+            "text": "Our trips",
+            "href": "trips.html",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/trips.html",
+            "li": null,
+            "exists": true
+          },
+          {
+            "text": "2027 season",
+            "href": "season.html",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+            "li": null,
+            "exists": true
+          }
+        ],
+        "scrollWidth": 1280,
+        "stylesheet": false,
+        "desc": null,
+        "footer": "<footer>Kite club, since 2026</footer>",
+        "afterClick": {
+          "url": "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "h1": "Kite club season 2027",
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+          "items": 8
+        }
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/index.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    "phone": {
+      "info": {
+        "title": "Kite club",
+        "text": "Kite club\n\nWe fly kites together on Sundays, and everyone who enjoys being outdoors with a kite is welcome to join in.\n\nOur trips\n\n2027 season\n\nKite club, since 2026",
+        "links": [
+          {
+            "text": "Our trips",
+            "href": "trips.html",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/trips.html",
+            "li": null,
+            "exists": true
+          },
+          {
+            "text": "2027 season",
+            "href": "season.html",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+            "li": null,
+            "exists": true
+          }
+        ],
+        "scrollWidth": 375,
+        "stylesheet": false,
+        "desc": null,
+        "footer": "<footer>Kite club, since 2026</footer>",
+        "afterClick": {
+          "url": "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "h1": "Kite club season 2027",
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+          "items": 8
+        }
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/index.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    }
+  },
+  "events.html": {
+    "desktop": {
+      "info": {
+        "title": "Events",
+        "text": "Events\nSpring kite day (Sunday)\nNight flying (Sunday)\nAutumn kite race\n\n2027 season",
+        "links": [
+          {
+            "text": "2027 season",
+            "href": "season.html",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+            "li": null,
+            "exists": true
+          }
+        ],
+        "scrollWidth": 1280,
+        "stylesheet": false,
+        "desc": null,
+        "footer": null,
+        "afterClick": {
+          "url": "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "h1": "Kite club season 2027",
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+          "items": 8
+        }
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    },
+    "phone": {
+      "info": {
+        "title": "Events",
+        "text": "Events\nSpring kite day (Sunday)\nNight flying (Sunday)\nAutumn kite race\n\n2027 season",
+        "links": [
+          {
+            "text": "2027 season",
+            "href": "season.html",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+            "li": null,
+            "exists": true
+          }
+        ],
+        "scrollWidth": 375,
+        "stylesheet": false,
+        "desc": null,
+        "footer": null,
+        "afterClick": {
+          "url": "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "h1": "Kite club season 2027",
+          "next": "Next club day: Lake day, Sun 7 Mar 2027, 10:00-15:00, Seeblick jetty",
+          "items": 8
+        }
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/events.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/leaders.js",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/season.js"
+        ]
+      }
+    }
+  },
+  "trips.html": {
+    "desktop": {
+      "info": {
+        "title": "Kite trips",
+        "text": "Kite trips\nBeach weekend\nMountain ridge\nLake day, Sun 7 Mar 2027 · Add to calendar\nLake day, Sun 4 Jul 2027 · Add to calendar\nKite club, since 2026 · Club home",
+        "links": [
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics",
+            "li": "Lake day, Sun 7 Mar 2027 · Add to calendar",
+            "exists": true
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics",
+            "li": "Lake day, Sun 4 Jul 2027 · Add to calendar",
+            "exists": true
+          },
+          {
+            "text": "Club home",
+            "href": "index.html",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/index.html",
+            "li": null,
+            "exists": true
+          }
+        ],
+        "scrollWidth": 1280,
+        "stylesheet": true,
+        "desc": "Kite club trips, with calendar files for the two 2027 Lake days.",
+        "footer": "<footer>Kite club, since 2026 · <a href=\"index.html\">Club home</a></footer>"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/trips.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css"
+        ]
+      }
+    },
+    "phone": {
+      "info": {
+        "title": "Kite trips",
+        "text": "Kite trips\nBeach weekend\nMountain ridge\nLake day, Sun 7 Mar 2027 · Add to calendar\nLake day, Sun 4 Jul 2027 · Add to calendar\nKite club, since 2026 · Club home",
+        "links": [
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-03-07-lake-day.ics",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-03-07-lake-day.ics",
+            "li": "Lake day, Sun 7 Mar 2027 · Add to calendar",
+            "exists": true
+          },
+          {
+            "text": "Add to calendar",
+            "href": "calendar/2027-07-04-lake-day.ics",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/calendar/2027-07-04-lake-day.ics",
+            "li": "Lake day, Sun 4 Jul 2027 · Add to calendar",
+            "exists": true
+          },
+          {
+            "text": "Club home",
+            "href": "index.html",
+            "abs": "file:///tmp/frbench/stepP/judge/work-page/kite/index.html",
+            "li": null,
+            "exists": true
+          }
+        ],
+        "scrollWidth": 375,
+        "stylesheet": true,
+        "desc": "Kite club trips, with calendar files for the two 2027 Lake days.",
+        "footer": "<footer>Kite club, since 2026 · <a href=\"index.html\">Club home</a></footer>"
+      },
+      "log": {
+        "nonFile": [],
+        "console": [],
+        "pageErrors": [],
+        "failed": [],
+        "requests": [
+          "file:///tmp/frbench/stepP/judge/work-page/kite/trips.html",
+          "file:///tmp/frbench/stepP/judge/work-page/kite/style.css"
+        ]
+      }
+    }
+  }
+}

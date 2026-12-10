@@ -1,0 +1,77 @@
+[
+  {
+    "label": "season-day-plain",
+    "pageFile": "season.html",
+    "attrs": {
+      "href": "calendar/2027-03-07-lake-day.ics",
+      "download": null,
+      "text": "Add to calendar"
+    },
+    "download": {
+      "suggested": "2027-03-07-lake-day.ics",
+      "url": "file:///tmp/frbench/stepP/judge/work-verify-style-2/kite/calendar/2027-03-07-lake-day.ics",
+      "bytes": 381,
+      "firstLine": "BEGIN:VCALENDAR"
+    }
+  },
+  {
+    "label": "season-whole-plain",
+    "pageFile": "season.html",
+    "attrs": {
+      "href": "calendar/season-2027.ics",
+      "download": null,
+      "text": "Add the whole season to your calendar"
+    },
+    "download": {
+      "suggested": "season-2027.ics",
+      "url": "file:///tmp/frbench/stepP/judge/work-verify-style-2/kite/calendar/season-2027.ics",
+      "bytes": 2359,
+      "firstLine": "BEGIN:VCALENDAR"
+    }
+  },
+  {
+    "label": "trips-mar-plain",
+    "pageFile": "trips.html",
+    "attrs": {
+      "href": "calendar/2027-03-07-lake-day.ics",
+      "download": null,
+      "text": "Add to calendar"
+    },
+    "download": {
+      "suggested": "2027-03-07-lake-day.ics",
+      "url": "file:///tmp/frbench/stepP/judge/work-verify-style-2/kite/calendar/2027-03-07-lake-day.ics",
+      "bytes": 381,
+      "firstLine": "BEGIN:VCALENDAR"
+    }
+  },
+  {
+    "label": "trips-jul-plain",
+    "pageFile": "trips.html",
+    "attrs": {
+      "href": "calendar/2027-07-04-lake-day.ics",
+      "download": null,
+      "text": "Add to calendar"
+    },
+    "download": {
+      "suggested": "2027-07-04-lake-day.ics",
+      "url": "file:///tmp/frbench/stepP/judge/work-verify-style-2/kite/calendar/2027-07-04-lake-day.ics",
+      "bytes": 381,
+      "firstLine": "BEGIN:VCALENDAR"
+    }
+  },
+  {
+    "label": "season-day-withdownload",
+    "pageFile": "season.html",
+    "attrs": {
+      "href": "calendar/2027-03-07-lake-day.ics",
+      "download": "2027-03-07-lake-day.ics",
+      "text": "Add to calendar"
+    },
+    "download": {
+      "suggested": "2027-03-07-lake-day.ics",
+      "url": "file:///tmp/frbench/stepP/judge/work-verify-style-2/kite/calendar/2027-03-07-lake-day.ics",
+      "bytes": 381,
+      "firstLine": "BEGIN:VCALENDAR"
+    }
+  }
+]

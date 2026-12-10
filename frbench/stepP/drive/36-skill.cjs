@@ -1,0 +1,50 @@
+// Step 36 (no push): Check for updates; Find skills "kite"; Fetch kite-tests; Use in: the tester and the critic only.
+const { open, shot, tid, text } = require("./lib.cjs");
+const clean = (s) => s.replace(/\s+/g, " ").trim();
+const ts = () => new Date().toISOString().slice(11, 19);
+(async () => {
+  const { browser, page } = await open();
+  const base = new URL("/", page.url()).href;
+  await page.goto(base + "updates"); await page.waitForTimeout(2000);
+  await tid(page, "updates-check").click();
+  await page.waitForFunction(() => !/Checking/.test(document.querySelector('[data-testid="updates-check"]')?.textContent ?? ""), null, { timeout: 180000 });
+  await page.waitForTimeout(1500);
+  const up = clean(await page.locator("main").first().innerText());
+  console.log(ts(), "UPDATES:", up.slice(up.indexOf("Skill") >= 0 ? up.indexOf("Skill") : 0).slice(0, 900));
+  await shot(page, "36a-updates");
+  await page.goto(base + "projects/01a25e7f-7aa7-73df-84e2-c320a10f4daa"); await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: /^More/ }).first().click();
+  await page.getByRole("link", { name: "Extensions" }).or(page.getByRole("menuitem", { name: "Extensions" })).first().click();
+  await tid(page, "find-skills").click();
+  await tid(page, "find-skills-dialog").waitFor({ timeout: 10000 });
+  console.log(ts(), "SOURCES:", clean(await text(page, "skill-source")));
+  console.log(ts(), "USE IN:", clean(await text(page, "find-use-in")));
+  await tid(page, "skill-search").fill("kite");
+  await tid(page, "skill-search-submit").click();
+  const row = page.locator('[data-testid="skill-result"][data-name="kite-tests"]');
+  await row.waitFor({ timeout: 300000 });
+  for (const r of await page.locator('[data-testid="skill-result"]').all()) console.log(ts(), "RESULT:", clean(await r.innerText()));
+  await shot(page, "36b-search");
+  await row.locator('[data-testid="skill-fetch"]').click();
+  await page.waitForFunction(() => /kite-tests.*(fetched|could not|refused)/i.test(document.querySelector('[data-testid="find-skills-notice"]')?.textContent ?? ""), null, { timeout: 120000 });
+  console.log(ts(), "FETCH NOTICE:", clean(await text(page, "find-skills-notice")));
+  await page.keyboard.press("Escape"); await page.waitForTimeout(1500);
+  const ext = page.locator('[data-testid="extension"][data-kind="skill"]');
+  for (let i = 0; i < (await ext.count()); i++) console.log(ts(), "ROW:", clean(await ext.nth(i).innerText()));
+  const kt = ext.filter({ hasText: "kite-tests" }).first();
+  await kt.locator('[data-testid="skill-use-in"]').click();
+  const ed = page.locator('[data-testid="skill-use-in-editor"]');
+  await ed.waitFor({ timeout: 10000 });
+  console.log(ts(), "EDITOR BEFORE:", clean(await ed.innerText()));
+  for (const cb of await ed.locator('[data-testid="skill-use-in-agent"]').all()) {
+    const label = clean(await cb.locator("xpath=..").innerText());
+    const want = /^the (tester|critic)$/i.test(label);
+    if ((await cb.isChecked()) !== want) await cb.click();
+  }
+  console.log(ts(), "EDITOR SET:", clean(await ed.innerText()), "| checked:", JSON.stringify(await ed.locator('[data-testid="skill-use-in-agent"]').evaluateAll((els) => els.filter((e) => e.checked).map((e) => e.parentElement.textContent.trim()))));
+  await shot(page, "36c-editor");
+  await tid(page, "skill-use-in-save").click(); await page.waitForTimeout(2500);
+  console.log(ts(), "ROW AFTER:", clean(await ext.filter({ hasText: "kite-tests" }).first().innerText()));
+  await shot(page, "36d-saved");
+  await browser.close().catch(() => {});
+})().catch((e) => { console.error(ts(), "FAILED:", e.message.split("\n")[0]); process.exit(1); });

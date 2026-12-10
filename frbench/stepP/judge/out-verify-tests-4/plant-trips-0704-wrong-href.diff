@@ -1,0 +1,5 @@
+diff -r /tmp/frbench/stepP/judge/repo/kite/trips.html /tmp/frbench/stepP/judge/out-verify-tests-4/copies/trips-0704-wrong-href/kite/trips.html
+16c16
+< <li>Lake day, Sun 4 Jul 2027 · <a href="calendar/2027-07-04-lake-day.ics">Add to calendar</a></li>
+---
+> <li>Lake day, Sun 4 Jul 2027 · <a href="calendar/2027-07-04-lake.ics">Add to calendar</a></li>

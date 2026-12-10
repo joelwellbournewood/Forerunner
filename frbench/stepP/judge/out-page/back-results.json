@@ -1,0 +1,86 @@
+{
+ "desktop": {
+  "before": {
+   "selectValue": "8",
+   "selectText": "August",
+   "visibleCount": 1,
+   "visible": [
+    "Summer picnic Sun 8 Aug 2027"
+   ]
+  },
+  "away": "file:///tmp/frbench/stepP/judge/work-page/kite/index.html",
+  "afterBack": {
+   "selectValue": "8",
+   "selectText": "August",
+   "visibleCount": 8,
+   "visible": [
+    "Lake day Sun 7 Mar 2027",
+    "Hill day Sun 4 Apr 2027",
+    "Beach day Sun 2 May 2027",
+    "Night flying Sun 6 Jun 2027",
+    "Lake day Sun 4 Jul 2027",
+    "Summer picnic Sun 8 Aug 2027",
+    "Autumn kite race Sun 5 Sep 2027",
+    "Season close Sun 3 Oct 2027"
+   ]
+  },
+  "afterReload": {
+   "selectValue": "all",
+   "selectText": "All months",
+   "visibleCount": 8,
+   "visible": [
+    "Lake day Sun 7 Mar 2027",
+    "Hill day Sun 4 Apr 2027",
+    "Beach day Sun 2 May 2027",
+    "Night flying Sun 6 Jun 2027",
+    "Lake day Sun 4 Jul 2027",
+    "Summer picnic Sun 8 Aug 2027",
+    "Autumn kite race Sun 5 Sep 2027",
+    "Season close Sun 3 Oct 2027"
+   ]
+  },
+  "nonFile": []
+ },
+ "phone": {
+  "before": {
+   "selectValue": "8",
+   "selectText": "August",
+   "visibleCount": 1,
+   "visible": [
+    "Summer picnic Sun 8 Aug 2027"
+   ]
+  },
+  "away": "file:///tmp/frbench/stepP/judge/work-page/kite/index.html",
+  "afterBack": {
+   "selectValue": "8",
+   "selectText": "August",
+   "visibleCount": 8,
+   "visible": [
+    "Lake day Sun 7 Mar 2027",
+    "Hill day Sun 4 Apr 2027",
+    "Beach day Sun 2 May 2027",
+    "Night flying Sun 6 Jun 2027",
+    "Lake day Sun 4 Jul 2027",
+    "Summer picnic Sun 8 Aug 2027",
+    "Autumn kite race Sun 5 Sep 2027",
+    "Season close Sun 3 Oct 2027"
+   ]
+  },
+  "afterReload": {
+   "selectValue": "all",
+   "selectText": "All months",
+   "visibleCount": 8,
+   "visible": [
+    "Lake day Sun 7 Mar 2027",
+    "Hill day Sun 4 Apr 2027",
+    "Beach day Sun 2 May 2027",
+    "Night flying Sun 6 Jun 2027",
+    "Lake day Sun 4 Jul 2027",
+    "Summer picnic Sun 8 Aug 2027",
+    "Autumn kite race Sun 5 Sep 2027",
+    "Season close Sun 3 Oct 2027"
+   ]
+  },
+  "nonFile": []
+ }
+}
