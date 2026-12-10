@@ -989,7 +989,7 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
     mkdirSync(home, { recursive: true });
     const homeEnv = { FORERUNNER_HOME: home };
     const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
-    const start = async () => {
+    const start = async (over: { mergeSettleMs?: readonly number[] } = {}) => {
       const vault = new MemoryVault();
       await vault.set(SECRET_NAMES.github, token);
       return composeWithRolePlayer(
@@ -1011,6 +1011,7 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
             credentials: { github: true, anthropic: false, anthropicSubscription: false },
             stateUrl,
           },
+          ...over,
         },
       );
     };
@@ -1164,6 +1165,203 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
       expect((await rt.store.mergeRecord.forTask(task.id))?.state).toBe("merged");
     } finally {
       held.restore();
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 120_000);
+
+  // F19 fixup (review of the fix): a Merge now waits a few seconds while GitHub refuses it with
+  // "Base branch was modified" (main moved a moment before). Quit and Stop all end that wait at
+  // once: before, no stop reached the wait, so Quit waited it out and the merge asked GitHub
+  // again after the stop (after Stop all too, and merged).
+  /** A long wait on GitHub, so a stop that waits it out shows. */
+  const longWaits = { mergeSettleMs: [20_000, 20_000] };
+  /**
+   * A done task's pull request whose Merge was pressed right after another change reached main:
+   * GitHub refused the first merge call with 405 "Base branch was modified. Review and try the
+   * merge again." (and keeps refusing until the case sets `baseModifiedRefusals` back to 0), so
+   * the merge now waits on GitHub.
+   */
+  async function pressedWhileGitHubUpdates(
+    w: Awaited<ReturnType<typeof world>>,
+    rt: RuntimeApp,
+    client: DaemonClient,
+  ) {
+    const project = await client.createProject({
+      name: "Merge while GitHub updates",
+      goal: "A page",
+      repos: [w.full],
+    });
+    const task = await rt.store.task.insert({
+      project_id: project.id,
+      title: "Add the page",
+      outcome: "The page is there",
+      acceptance_criteria: ["works"],
+      risk_tier: 1,
+      status: "done",
+      priority: 1,
+      depends_on: [],
+      budget_usd_micro: 1_000_000,
+      est_cost_usd_micro: 0,
+      actual_cost_usd_micro: 0,
+      attempt: 0,
+      reason: "critic accepted",
+      author_agent: rt.agent.id,
+    });
+    const dir = join(w.work, `wt-${task.id}`);
+    const git = new GitOps({ cwd: dir, identity, auth: { token: w.token } });
+    await git.clone(w.host.cloneUrl(w.full));
+    await git.createBranch("fr/page", "origin/main");
+    writeFileSync(join(dir, "page.ts"), 'export const page = "page";\n');
+    await git.commitAll("Add page.ts");
+    await git.push("fr/page");
+    const pr = await w.gitHost.createPullRequest(w.repo, {
+      title: "Add the page",
+      body: "",
+      head: "fr/page",
+      base: "main",
+    });
+    await rt.store.task.patch(task.id, { pr_url: pr.htmlUrl, branch: "fr/page" });
+    await rt.store.mergeRecord.pin({
+      task_id: task.id,
+      project_id: project.id,
+      agent_id: rt.agent.id,
+      pr_number: pr.number,
+      pr_url: pr.htmlUrl,
+      reviewed_head_sha: pr.head.sha,
+      author_agent: rt.agent.id,
+    });
+    w.host.ops.baseModifiedRefusals = 1_000;
+    await w.host.seedCommit(w.full, { "docs/other.md": "other\n" }, "Other change", "main");
+    /** GitHub's answers to the merge calls of the pull request (its REST log). */
+    const puts = () =>
+      w.host
+        .requests()
+        .filter((r) => r.method === "PUT" && r.path === `/repos/${w.full}/pulls/${pr.number}/merge`)
+        .map((r) => r.status);
+    expect(await client.mergePullRequest(project.id, pr.number)).toMatchObject({
+      state: "queued",
+    });
+    await eventually(
+      async () => puts().length > 0,
+      "GitHub to refuse the first merge call",
+      async () => JSON.stringify(await rt.store.mergeRecord.forTask(task.id)),
+      30_000,
+    );
+    expect(puts()).toEqual([405]);
+    return { project, task, pr, puts };
+  }
+
+  it("F19 fixup: Merge while GitHub answers 'Base branch was modified', then Quit during the wait: the wait ends at once and no merge call follows, the process is asked to end in a moment rather than after the wait, nothing says 'changed after the review', and the next start finishes the merge", async () => {
+    const w = await world("quitwait");
+    let { rt, client } = await w.start(longWaits);
+    try {
+      const { project, task, pr, puts } = await pressedWhileGitHubUpdates(w, rt, client);
+      const quitAt = Date.now();
+      const q = await quit(rt, { released: () => true });
+      expect(q.answer).toMatchObject({ stopping: true, finishing: "merge" });
+      await eventually(
+        async () => q.ended.length > 0,
+        "Quit to ask the process to end",
+        async () => JSON.stringify((await q.health()).closing),
+        30_000,
+      );
+      // Before: Quit waited out the 20 s wait, and the merge asked GitHub again after it.
+      expect(Date.now() - quitAt).toBeLessThan(5_000);
+      w.host.ops.baseModifiedRefusals = 0;
+      expect(puts()).toEqual([405]);
+      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(false);
+      // As the closing window says of a merge Quit stops: Forerunner finishes it when it starts.
+      const waiting = await rt.store.mergeRecord.forTask(task.id);
+      expect(waiting).toMatchObject({
+        state: "waiting_checks",
+        sentence: `#${pr.number} merges when its checks pass.`,
+      });
+      expect(JSON.stringify(waiting)).not.toMatch(/changed after the review|host_updating/);
+      await rt.close();
+      ({ rt, client } = await w.start(longWaits));
+      // The next start finishes it: the retry pass merges it.
+      await rt.merge.retryWaiting();
+      await w.host.settle();
+      expect(puts()).toEqual([405, 200]);
+      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(true);
+      expect(await rt.store.mergeRecord.forTask(task.id)).toMatchObject({
+        state: "merged",
+        sentence: "",
+      });
+      expect(
+        (await client.projectPullRequests(project.id)).waiting.map((r) => r.number),
+      ).not.toContain(pr.number);
+    } finally {
+      w.host.ops.baseModifiedRefusals = 0;
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 120_000);
+
+  it("F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it", async () => {
+    const w = await world("stopwait");
+    let { rt, client } = await w.start(longWaits);
+    try {
+      const me = await client.me();
+      const { project, task, pr, puts } = await pressedWhileGitHubUpdates(w, rt, client);
+      const stoppedAt = Date.now();
+      expect((await client.kill({ scope: "all" })).killActive).toBe(true);
+      await eventually(
+        async () => (await rt.store.mergeRecord.forTask(task.id))?.state === "waiting_checks",
+        "the merge to stop",
+        async () => JSON.stringify(await rt.store.mergeRecord.forTask(task.id)),
+        30_000,
+      );
+      // Before: the merge waited out the 20 s and asked GitHub again after Stop all, which
+      // merged it once GitHub was done.
+      expect(Date.now() - stoppedAt).toBeLessThan(5_000);
+      w.host.ops.baseModifiedRefusals = 0;
+      await rt.pullRequests.idle();
+      expect(puts()).toEqual([405]);
+      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(false);
+      const sentence = `Stop all stopped the merge of #${pr.number}: it merges once you allow sessions again.`;
+      const seen = async () => {
+        const row = (await client.projectPullRequests(project.id)).waiting.find(
+          (r) => r.number === pr.number,
+        );
+        const shown = (await client.tasks(project.id)).find((t) => t.id === task.id);
+        const cards = (await client.inbox(me.id)).requests.filter(
+          (r) => r.taskId === task.id && r.status === "open",
+        );
+        expect(JSON.stringify({ row, shown, cards })).not.toMatch(/changed after the review/);
+        expect(row?.merge).toMatchObject({ state: "waiting_checks", canMerge: false, sentence });
+        expect(shown?.display).toMatchObject({
+          label: "Accepted · merges once you allow sessions again",
+          detail: sentence,
+        });
+        expect(cards).toEqual([]);
+      };
+      await seen();
+      // Stop all holds after a restart too (its kill file, applied a moment after the start, as
+      // the stopped bar reads it), and so do these words.
+      await rt.close();
+      ({ rt, client } = await w.start(longWaits));
+      await eventually(
+        async () => (await client.killState()).killActive,
+        "Stop all to hold again after the restart",
+        async () => JSON.stringify(await client.killState()),
+        30_000,
+      );
+      await seen();
+      expect(await rt.merge.retryWaiting()).toEqual([]);
+      expect(puts()).toEqual([405]);
+      // Allow sessions again: the retry pass merges it.
+      expect((await client.resume()).killActive).toBe(false);
+      await rt.merge.retryWaiting();
+      await w.host.settle();
+      expect(puts()).toEqual([405, 200]);
+      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(true);
+      expect((await client.tasks(project.id)).find((t) => t.id === task.id)?.display?.label).toBe(
+        "Merged",
+      );
+    } finally {
+      w.host.ops.baseModifiedRefusals = 0;
       await rt.close();
       await w.host.stop();
     }

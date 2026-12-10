@@ -4031,7 +4031,9 @@ this PC through POST /commands/:id/confirm) and its twin in
 
 **What the person reads (merge-in-app).** `taskDisplay()`'s done case reads the task's merge record
 (`TaskDisplayContext.merges`, filled by `loadTaskDisplayContext` for done tasks with a pull
-request): "Merged", "Accepted · merges when its checks pass", "Accepted · merging", "Accepted ·
+request): "Merged", "Accepted · merges when its checks pass" ("Accepted · merges once you allow
+sessions again" for a `waiting_checks` record whose `last_outcome` is `stopped_by_stop_all`, with
+the record's sentence as its detail, F19 fixup), "Accepted · merging", "Accepted ·
 waiting for you to merge" (the record's sentence as its detail where it says more than "press
 Merge"); a record the person's Merge queued behind tasks whose pull requests wait for their checks
 reads "Accepted · merges after #5" with the Overview row's sentence as its detail (`mergesAfterLabel`;
@@ -4112,7 +4114,45 @@ status per context: a failed, cancelled, timed-out or action-required run and a 
 its wall-clock cap; a retry looks once (`checksWaitMs` 0); nothing on the head while the base
 branch reports checks is pending; a host still showing the old head right after the push is
 pending too); `mergeable: false` is a conflict (the files from `GitOps.conflictFiles` when the
-worktree is there).
+worktree is there). **GitHub's refusal of the merge call is checked against the pull request as
+GitHub has it** (F19, 10 Dec 2026): GitHub's `405 Base branch was modified. Review and try the
+merge again.` (main moved a moment before, for example the merge of the pull request before it
+in a chain) and its `409 Head branch was modified` make the step read the pull request and its
+branch head again (`getPullRequest`, `getBranchHead`). A branch at another head than the one
+being merged is `head_moved`, as before; at the same head, GitHub is still working the pull
+request out again, so the same merge, pinned to the same head, is asked again after each of
+`HOST_SETTLE_MS` (1, 2, 4 and 8 s, real time: `MergePrToolDeps.hostSettleMs` and `settleClock`,
+compose's `mergeSettleMs` for tests), and still refused after the last is `host_updating`
+(`hostUpdatingWords` in `loop/merge-mode.ts`: "GitHub was still updating #67 after a change to
+main: press Merge on the Overview in a moment."). In a session, a wait that would end later than
+one poll before the session's deadline is not taken (`MergePrToolDeps.settleUntilMs`, set by
+`ReviewedPrMerge.call` as the checks wait is bounded; F19 fixup), so no merge call or audit row
+comes after the session's time; the merge ends as after the last wait. A pull request merged or closed meanwhile, or reported conflicting, is said as the
+poll says it; a record that moved while it waited is superseded (R-lock). Before, `hostRefused`
+took any refusal matching `/modified|head/` for a head that moved after the review: on the real
+project (#70 merging #66 to #69) #66 merged, then #67, whose GitHub head was the reviewed head,
+read "changed after the review", lost its Merge and got a card, and the chain stopped there.
+F19 fixup (review of the fix): GitHub's `405 Pull Request is not mergeable` goes through the same
+read: `mergeable: false` on the read is a conflict with its files (`conflictOnHost`, "#67
+conflicts with main in src/a.ts: ...", at once, no wait), otherwise the same waits, and still
+refused after them `host_updating` with "GitHub did not merge #67 yet: press Merge on the Overview
+in a moment, or merge it on GitHub." (the words of a `409` at the same head too). Before, it was a
+conflict "with its base" without a read. **Stop all and Quit end the waits** (S.8): after each
+wait the tool asks `ctx.signal.aborted` and `MergePrToolDeps.killed` (in `ReviewedPrMerge.call`:
+its signal aborted, its token revoked, or `stopped(agentId)`), and a stop throws `killed` with
+`details.stopBy` (`stopByOf` of the signal's reason), so no further merge call is made. A merge
+outside a session (the person's Merge, a card's Merge, the retry pass, the resume) makes its own
+`AbortController` and registers it with the kill switch while its tool runs
+(`ReviewedPrMergeDeps.register`, compose wires `kill.register`; unregistered in a `finally`), so
+`stop()` aborts it and a wait ends at once; before, that signal was a fresh one nothing aborted,
+and the person's Merge asked GitHub again after Stop all and merged. `run` puts the record back
+to `waiting_checks`: for Stop all (`stopBy: "stop_all"`) with "Stop all stopped the merge of #67:
+it merges once you allow sessions again." (`stopAllStoppedWords`) and `last_outcome`
+`MERGE_STOPPED_BY_STOP_ALL` (`stopped_by_stop_all`, `loop/merge-mode.ts`), which
+`daemon/task-words.ts` shows as "Accepted · merges once you allow sessions again"; for Quit with
+"#67 merges when its checks pass.". The retry pass waits while the kill switch holds
+(`stopped`) and merges it after "Allow sessions again" or the next start. A stop before the first
+merge call does not stop that call (Quit waits for GitHub's answer, sk-carried-nc).
 
 **What the record says.** Merged: `merged` with `merge_sha`, `method: "merge"`, the approval and
 who gave it (`approved_by`: the merge mode's setting, or the person; no autonomy level merges, P7-13), and every `onMerged` listener is
@@ -4123,6 +4163,22 @@ project event; 'dependent-branches' and 'merged-copy' subscribe, and 'dependent-
 next poll (after `MAX_MERGE_ATTEMPTS` tries, about a day, it goes to the person with one card
 whose sentence says what it waited on: "The checks of #4 have not finished in a day: ..." or,
 for `unreachable`, "GitHub has not answered about #4 for a day: ...").
+GitHub still refusing after the merge's waits (`host_updating`, F19): `left_to_you` with its
+sentence and no card; the Overview still offers Merge (it is not in `NO_CLICK` of
+`daemon/pull-requests.ts`), the Tasks row reads "Accepted · waiting for you to merge" with the
+sentence, the session line is the record's sentence itself (the `pr.left_open` event carries it
+as `sentence`; `leftOpenLine`; F19 fixup: before, the line said "GitHub was still updating it"
+whatever GitHub had said), and the pull requests of a chain
+after it are left with "#68 builds on #67, which is not merged yet: merge #67 first." Tests:
+`dependent-branches-merge.test.ts` ("f19: ...": one refusal after each merge, all three merge in
+order; refusals past every wait, then Merge again once GitHub is done; a real head move still
+`head_moved` at once; the fixup's `409` at the same head and "not mergeable", each once and past
+every wait, a real conflict at the merge call with its file, Stop all during a wait, its rows and
+the merge after "Allow sessions again"; a session merging by itself: its log line is the row's
+sentence, and with little time left no merge call comes after its deadline),
+`event-lines.test.ts`, `real-daemon-merge.test.ts` ("F19: ...", also after the
+daemon starts again) and `apps/ui/test/real-daemon-quit.test.ts` ("F19 fixup: ...": Quit and Stop
+all during a wait, through the real daemon and a restart).
 Anything the person must act on (`checks_failed`, `conflict`, `head_moved`, `blocked_by_rules`,
 `merge_commits_off`, `failed`): `left_to_you` with one sentence and one non-blocking `decision`
 request, filed once per record (`fileLeftOpenRequest`: `why` is 'The critic accepted "<task>",

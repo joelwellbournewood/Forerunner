@@ -385,7 +385,12 @@ it is worked out as GitHub does: after the head or base moved, the first `GET /p
 `mergeable: null` (`unknown`) and starts it, a later read has the value, and a merge always works
 it out first. `PUT /pulls/:n/merge` refuses with `405
 Pull Request is not mergeable` when the PR is closed, merged or conflicting, `409` when `sha`
-does not match the head. `merge` commits the merge-tree result with two parents (`Merge pull
+does not match the head, and, with `host.ops.baseModifiedRefusals = N` (F19), `405 Base branch was
+modified. Review and try the merge again.` for the next N calls after its base moved; with
+`notMergeableRefusals = N`, `405 Pull Request is not mergeable` for the next N calls after its
+base moved although it merges cleanly; with `headModifiedRefusals = N`, `409 Head branch was
+modified. Review and try the merge again.` for the next N merge calls of the host at the pull
+request's own head (F19 fixup). `merge` commits the merge-tree result with two parents (`Merge pull
 request #n from owner/branch`), `squash` with one parent (`title (#n)` plus the body, author =
 PR author), `rebase` cherry-picks each head-only commit through `merge-tree --merge-base` and
 keeps the original author and message. Nothing needs a worktree: commits are built through a
@@ -3610,6 +3615,30 @@ reads after a push to its branch, while the branch ref and a merge pinned to a s
 as GitHub's pull request follows a push a moment late. Off (0) by default; the press's tests in
 `dependent-branches-merge.test.ts` and `real-daemon-merge.test.ts` ("l4-github-merge, run L4") turn
 it on. The bench has no switch for it.
+
+## The fake GitHub's "Base branch was modified" (F19, 10 Dec 2026)
+
+`host.ops.baseModifiedRefusals = N` makes the fake GitHub refuse the next N merge calls of each
+open pull request whose base branch just moved (a push or a merge into it) with `405 Base branch
+was modified. Review and try the merge again.`, while the pull request's head stays where it was,
+as GitHub answers for a moment after another merge into main. A call pinned to a head that is not
+the branch's still gets the `409` first. Off (0) by default; setting it back to 0 means GitHub is
+done (no pull request refuses any more). Tests: `githost.test.ts` (the fake itself),
+`dependent-branches-merge.test.ts` ("f19: Merge on a chain right after main moved") and
+`real-daemon-merge.test.ts` ("F19: Merge on B of a chain ..."). The bench has no switch for it.
+
+GitHub's other answers in that window (F19 fixup, review of the fix): `host.ops.notMergeableRefusals
+= N` makes each open pull request whose base just moved refuse its next N merge calls with `405
+Pull Request is not mergeable` while its reads still say it merges (`PullData.notMergeableFor`);
+`host.ops.headModifiedRefusals = N` makes the host refuse its next N merge calls at the pull
+request's own head with `409 Head branch was modified. Review and try the merge again.` (one count
+for the whole host). Both are checked after the `409` of a head that does not match and after
+`baseModifiedRefusals`; off (0) by default, and 0 again means GitHub is done. Tests:
+`githost.test.ts`, `dependent-branches-merge.test.ts` (in "f19: ...": each refused once, each
+refused past every wait, a real conflict at the merge call said with its files, Stop all during
+a wait)
+and `apps/ui/test/real-daemon-quit.test.ts` ("F19 fixup: ..."): Quit and Stop all during a wait,
+`mergeSettleMs` of 20 s so the stop is what ends the wait.
 
 ## l4-selftasks-chat (run L4, 2026-11-23): fix_tasks in the injection suite
 

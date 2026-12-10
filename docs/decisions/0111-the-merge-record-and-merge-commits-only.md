@@ -615,3 +615,70 @@ Decided, each tested at the boundary the person uses (`dependent-branches-merge.
 
 Left for later: a Close button for a cancelled task's pull request still open on GitHub (the
 owner's answer of 2026-11-18, ADR 0105 point 4) is not built in this round.
+
+## Amendment (2026-12-10, the real project): GitHub's "Base branch was modified" is not a head that moved (F19)
+
+On the real project, Merge on #70 ("Merges #66, #67, #68 and #69 first") merged #66, then
+recorded #67 as changed after the review, with no Merge on the Overview and a card, although
+#67's head on GitHub was the reviewed head and GitHub reported it clean. GitHub had answered the
+merge call with `405 Base branch was modified. Review and try the merge again.`, as it does for a
+moment after another merge into main, and the merge step took every refusal matching
+`/modified|head/` for a head that moved. Decided (point "head_moved" of the Decision is unchanged
+for a head that really moved):
+
+1. **A refusal of the merge call is checked against the pull request as GitHub has it.** After
+   "Base branch was modified" or "Head branch was modified", the step reads the pull request and
+   its branch head again. A branch at another head than the one being merged is `head_moved`,
+   at once, as before. At the same head, the same merge, still pinned to that head and still a
+   merge commit, is asked again after 1, 2, 4 and 8 s (`HOST_SETTLE_MS`, real time, about 15 s
+   in all); a chain goes on with the next pull request once it merges. Nothing else changes in
+   what is merged: no rebase, no force-push, no merge without the pin.
+2. **Still refused after the waits: `host_updating`, the person's Merge.** The record is left to
+   the person with "GitHub was still updating #67 after a change to main: press Merge on the
+   Overview in a moment." (for a "Head branch was modified" at the same head: "GitHub did not
+   merge #67 yet: press Merge on the Overview in a moment, or merge it on GitHub."; both worded
+   so by point 6). It is not something only the person
+   can fix, so no Inbox card is filed and the Overview still offers Merge; the pull requests of
+   the chain after it say they build on one not merged yet, as for any stop in a chain. The
+   record keeps it across a restart (the outcome is free text, no migration).
+3. **Never "changed after the review" for it.** That sentence, its card and the lost Merge stay
+   for a head GitHub really has at another commit (a push after the review, a rebuild's push the
+   review did not read).
+
+Decided in the review of the fix (same day):
+
+4. **"Pull Request is not mergeable" is checked the same way.** GitHub can answer the merge call
+   with `405 Pull Request is not mergeable` in the same moment after main moved, while it works
+   the mergeability out again. The step reads the pull request again: a branch at another head is
+   `head_moved`; GitHub reporting it conflicting (`mergeable: false`) is a conflict, now said with
+   its files as a conflict found before the merge call ("#67 conflicts with main in src/a.ts:
+   resolve the conflict on GitHub, then merge it.", a card, no Merge); otherwise the same merge
+   is asked again after the same waits, and still refused after them it is `host_updating` with
+   "GitHub did not merge #67 yet: press Merge on the Overview in a moment, or merge it on
+   GitHub." (no card, Merge offered). A `409 Head branch was modified` at the same head gets the same words.
+   Before, this refusal was said as a conflict ("#67 conflicts with its base: ...", a card, no
+   Merge) without reading the pull request again.
+5. **Stop all and Quit end those waits.** A merge outside a session (the person's Merge, a
+   card's Merge, the retry pass) is a run of its own that the kill switch holds while its tool
+   runs (S.8): before, its stop signal was never aborted, so after Stop all the merge asked
+   GitHub again and merged. Now a Stop all or Quit during a wait ends it at once, and no further
+   merge call is made. After Stop all the record waits with "Stop all stopped the merge of #67:
+   it merges once you allow sessions again." (outcome `stopped_by_stop_all`); the Tasks row reads
+   "Accepted · merges once you allow sessions again"; the Overview offers no Merge for it, as for
+   any record waiting; once sessions are allowed again, the retry pass merges it. After Quit, Quit
+   ends at once instead of after the waits; the record keeps "#67 merges when its checks pass."
+   and the retry pass of the next start merges it. A stop before the first merge call is
+   unchanged: that call is made, and Quit waits for GitHub's answer (sk-carried-nc).
+6. **The session log and the row say the same words.** The record's sentence and the session
+   log's line of a `host_updating` merge come from one function (`hostUpdatingWords`): the
+   `pr.left_open` event carries the record's sentence and the log says it as it is. Before, the
+   log said "GitHub was still updating it" whatever GitHub had said, while the row said "GitHub
+   did not merge #67 yet ... or merge it on GitHub". Both now say "press Merge on the Overview in
+   a moment" (before: "press Merge again", untrue after a session that merged by itself, where
+   nobody had pressed Merge).
+7. **In a session, the waits end inside the session's time.** As the checks wait, a wait on
+   GitHub never ends later than one poll before the session's deadline: a wait that would is not
+   taken, and the merge ends as after the last wait (`host_updating`, Merge offered). Before, the
+   waits came after the checks wait, so with a short poll the last merge calls and their audit
+   rows came after the session's time was up. A merge outside a session keeps the waits of point
+   1 (its run's own limit is ten minutes).

@@ -89,6 +89,18 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- Merge on a pull request that builds on others no longer stops after the first one with "changed
+  after the review" when nothing changed. Right after one merge into main, GitHub refuses the next
+  for a moment; Forerunner now checks that the pull request is still the reviewed one, waits a few
+  seconds and merges it, and the rest of the chain goes on. If GitHub is still not ready, the
+  pull request says "GitHub was still updating #67 after a change to main: press Merge on the
+  Overview in a moment." and the Overview keeps its Merge button (F19, ADR 0111); the session log
+  says the same words. GitHub's "Pull Request is not
+  mergeable" in that moment is checked the same way: a real conflict is named with its files, and
+  one GitHub has not worked out yet is tried again. Stop all and Quit during those seconds stop
+  the merge before GitHub is asked again: the row says "Stop all stopped the merge of #67: it
+  merges once you allow sessions again.", and Forerunner merges it once sessions are allowed again
+  or the app starts again. In a session, those seconds never run past the session's time.
 - A server a task made that opens its port and then crashes (it fails to read its config, say)
   is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
   server that never listens is no longer sent back for "it stopped before it listened (exit

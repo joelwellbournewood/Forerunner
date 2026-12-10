@@ -7,6 +7,7 @@ import type {
   TaskStatus,
 } from "@forerunner/state";
 import {
+  MERGE_STOPPED_BY_STOP_ALL,
   MERGED_THROUGH,
   type MergeMode,
   mergesAfterLabel,
@@ -772,6 +773,11 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
           // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held the merge.
           if (merge.last_outcome === "rate_limited")
             return display("done", "Accepted · merges once GitHub's limit lifts", "good", {
+              detail,
+            });
+          // F19 fixup: Stop all stopped the merge while it waited on GitHub.
+          if (merge.last_outcome === MERGE_STOPPED_BY_STOP_ALL)
+            return display("done", "Accepted · merges once you allow sessions again", "good", {
               detail,
             });
           return display("done", "Accepted · merges when its checks pass", "good");

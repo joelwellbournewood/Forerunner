@@ -586,7 +586,11 @@ export interface ProjectDocsPort {
  * the branch's rules need what Forerunner cannot give (an approving review, a code owner,
  * signed commits, ...); `merge_commits_off`: the repository or its rules allow no merge commit,
  * the only way Forerunner merges; `unreachable`: the host did not answer, the record waits;
- * `rate_limited` (live-early fixup 2): GitHub's rate limit refused it, the record waits.
+ * `rate_limited` (live-early fixup 2): GitHub's rate limit refused it, the record waits;
+ * `host_updating` (F19): GitHub kept refusing the merge for a few seconds while the pull request
+ * on GitHub was still the reviewed one ("Base branch was modified": main moved a moment before
+ * and GitHub was still working the pull request out again), so it is left to the person's
+ * Merge, which the Overview still offers; never "changed after the review".
  * Every outcome but merged carries the record's sentence for the person.
  */
 export type MergeStatus =
@@ -597,6 +601,7 @@ export type MergeStatus =
   | "checks_pending"
   | "conflict"
   | "head_moved"
+  | "host_updating"
   | "closed"
   | "blocked_by_rules"
   | "merge_commits_off"

@@ -54,6 +54,39 @@ describe("session log lines", () => {
     expect(left("head_moved", "the PR head 1a2b3c4d5e6f is not the reviewed commit 0f9e8d7c")).toBe(
       "Pull request #6 changed after the review, so it waits for you (Inbox).",
     );
+    // F19: GitHub kept refusing the merge while the pull request was still the reviewed one
+    // ("Base branch was modified"): Merge, never "changed after the review", no commit id. F19
+    // fixup: the record's own sentence, which the event carries, so the log and the row agree;
+    // without one, the same words from the reason.
+    expect(
+      describeEvent("pr.left_open", {
+        taskId: "t1",
+        prUrl: "https://github.com/o/sample/pull/6",
+        status: "host_updating",
+        reason:
+          "PR left open for you: the host refused the merge: Head branch was modified. Review and try the merge again. (asked 5 times, the pull request still at 1a2b3c4d5e6f)",
+        sentence:
+          "GitHub did not merge #6 yet: press Merge on the Overview in a moment, or merge it on GitHub.",
+      }),
+    ).toBe(
+      "GitHub did not merge #6 yet: press Merge on the Overview in a moment, or merge it on GitHub.",
+    );
+    expect(
+      left(
+        "host_updating",
+        "the host refused the merge: Base branch was modified. Review and try the merge again. (asked 5 times, the pull request still at 1a2b3c4d5e6f)",
+      ),
+    ).toBe(
+      "GitHub was still updating pull request #6 after a change to its base: press Merge on the Overview in a moment.",
+    );
+    expect(
+      left(
+        "host_updating",
+        "the host refused the merge: Pull Request is not mergeable (asked 5 times, the pull request still at 1a2b3c4d5e6f)",
+      ),
+    ).toBe(
+      "GitHub did not merge pull request #6 yet: press Merge on the Overview in a moment, or merge it on GitHub.",
+    );
     expect(
       left(
         "not_allowed",

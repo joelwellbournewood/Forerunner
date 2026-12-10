@@ -44,6 +44,32 @@ export class RepoOps {
    * default; a test sets it (`host.ops.pullHeadLag = 2`).
    */
   pullHeadLag = 0;
+  /**
+   * F19 (the real project, 10 Dec 2026): GitHub refuses a merge with 405 "Base branch was
+   * modified. Review and try the merge again." for a moment after the pull request's base branch
+   * moved (another pull request merged into main a second before), while it works the pull
+   * request out again; the same merge goes through a moment later. With N > 0, after a push or a
+   * merge moves a branch, each open pull request on that base refuses its next N merge calls so
+   * (a call pinned to a head that is not the branch's still gets the 409 first). Off (0) by
+   * default; a test sets it (`host.ops.baseModifiedRefusals = 1`), and setting it back to 0
+   * means GitHub is done (no pull request refuses any more).
+   */
+  baseModifiedRefusals = 0;
+  /**
+   * F19 fixup (the same window, another of GitHub's answers): with N > 0, after a push or a merge
+   * moves a branch, each open pull request on that base refuses its next N merge calls with 405
+   * "Pull Request is not mergeable" although it merges cleanly (GitHub has not worked its
+   * mergeability out again yet; its reads still say it merges). Off (0) by default; setting it
+   * back to 0 means GitHub is done.
+   */
+  notMergeableRefusals = 0;
+  /**
+   * F19 fixup: with N > 0, GitHub refuses the next N merge calls pinned to the pull request's own
+   * head with 409 "Head branch was modified. Review and try the merge again." (as it may while it
+   * still works out a push to the branch), the branch and the pull request staying at that head.
+   * Counted over every merge call of the host; setting it back to 0 means GitHub is done.
+   */
+  headModifiedRefusals = 0;
   /** The base..head pair each pull request's read already started working out (lazy mode). */
   private readonly lazyStarted = new WeakMap<object, string>();
 
@@ -344,6 +370,10 @@ export class RepoOps {
         );
       } else if (p.baseRef === branch) {
         p.baseSha = deleted ? p.baseSha : after;
+        // F19: GitHub works the pull request out again against the moved base (`baseModifiedRefusals`).
+        if (!deleted && this.baseModifiedRefusals > 0) p.baseModified = this.baseModifiedRefusals;
+        if (!deleted && this.notMergeableRefusals > 0)
+          p.notMergeableFor = this.notMergeableRefusals;
         // Like GitHub: a pull request whose head reached its base by another way (a pull
         // request that carried its commits was merged, a push) is marked merged.
         if (!deleted && p.headSha && (await repo.git.isAncestor(p.headSha, after))) {
@@ -535,6 +565,22 @@ export class RepoOps {
       throw new HttpError(405, "Pull Request is not mergeable");
     await this.computeMergeability(repo, issue, { force: true });
     if (input.sha && input.sha !== p.headSha) {
+      throw new HttpError(409, "Head branch was modified. Review and try the merge again.");
+    }
+    // F19: right after its base moved, GitHub refuses the merge until it worked the pull request
+    // out again (`baseModifiedRefusals`; setting it back to 0 means GitHub is done).
+    if (this.baseModifiedRefusals > 0 && p.baseModified && p.baseModified > 0) {
+      p.baseModified -= 1;
+      throw new HttpError(405, "Base branch was modified. Review and try the merge again.");
+    }
+    // F19 fixup: GitHub's other answers in that window (`notMergeableRefusals`,
+    // `headModifiedRefusals`; set back to 0, GitHub is done).
+    if (this.notMergeableRefusals > 0 && p.notMergeableFor && p.notMergeableFor > 0) {
+      p.notMergeableFor -= 1;
+      throw new HttpError(405, "Pull Request is not mergeable");
+    }
+    if (this.headModifiedRefusals > 0) {
+      this.headModifiedRefusals -= 1;
       throw new HttpError(409, "Head branch was modified. Review and try the merge again.");
     }
     const allowed = {

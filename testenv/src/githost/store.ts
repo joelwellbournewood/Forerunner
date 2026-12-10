@@ -102,6 +102,16 @@ export interface PullData {
    * have the new head, as on GitHub, whose pull request follows a push a moment late.
    */
   shownHead?: { sha: string; reads: number };
+  /**
+   * F19 (`RepoOps.baseModifiedRefusals`): how many more merge calls GitHub refuses with "Base
+   * branch was modified" since the base branch last moved.
+   */
+  baseModified?: number;
+  /**
+   * F19 fixup (`RepoOps.notMergeableRefusals`): how many more merge calls GitHub refuses with
+   * "Pull Request is not mergeable" since the base branch last moved, while it merges cleanly.
+   */
+  notMergeableFor?: number;
   reviews: ReviewRecord[];
   reviewComments: ReviewCommentRecord[];
 }

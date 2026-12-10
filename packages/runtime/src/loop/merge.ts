@@ -13,6 +13,7 @@ import {
   type MergeMethod,
   NEVER_PUSHED,
   ownChangeId,
+  type PullRequestInfo,
   type RepoRef,
   resolveGitToken,
   tryWorktree,
@@ -24,6 +25,7 @@ import {
   join,
   log,
   newId,
+  SystemClock,
   safeSegment,
 } from "@forerunner/platform";
 import type {
@@ -39,12 +41,15 @@ import { z } from "zod";
 import type { ToolExecutionContext, ToolResult, ToolSpec } from "../agent/tools.ts";
 import { SessionBudget } from "../enforcement/budget.ts";
 import { approvalKeyFor, type EnforcementHooks, type RunContext } from "../enforcement/hooks.ts";
+import { stopByOf } from "../enforcement/killswitch.ts";
 import type { AuditPort } from "../enforcement/ports.ts";
 import type { SignedToken, TokenIssuer } from "../enforcement/token.ts";
 import { githubLimitOf, limitClause } from "../github-limit-words.ts";
 import {
   folderWaitOver,
+  hostUpdatingWords,
   MERGE_MODE_WORDS,
+  MERGE_STOPPED_BY_STOP_ALL,
   mergeModeOf,
   OWED_FOLDER_OUTCOMES,
   owedFolderWait,
@@ -80,7 +85,12 @@ import type { MergeOutcome, MergePort, MergeRequest, MergeStatus } from "./ports
  *     again on the new head;
  *   - the host's check runs and commit statuses on the head decide: a failed one refuses, a
  *     running one is waited for (bounded in a session, one look in a retry); none on the head
- *     while the base reports some is pending.
+ *     while the base reports some is pending;
+ *   - GitHub's refusal of the merge call is checked against the pull request as GitHub has it
+ *     (F19): a refusal while its branch is still at the merged head ("Base branch was modified":
+ *     main moved a moment before, GitHub is still working the pull request out again) is waited
+ *     out, a few seconds and a few tries (`HOST_SETTLE_MS`), and never called "changed after
+ *     the review"; only a branch at another head is.
  *
  * A merge that waits keeps its record, so a sleep, a crash or the app closing loses nothing;
  * a merge left to the person always carries one sentence on the record.
@@ -93,6 +103,13 @@ export const DEFAULT_CHECKS_POLL_MS = 30_000;
 const RETRY_TOKEN_MS = 10 * 60_000;
 /** Retries of one record before its checks count as stuck (about a day at a minute's poll). */
 export const MAX_MERGE_ATTEMPTS = 1440;
+/**
+ * F19: the waits before the merge call is made again while GitHub refuses it with the pull
+ * request's branch still at the head being merged (15 s in all, as the watcher's re-reads of a
+ * mergeability GitHub has not worked out yet, W15-07). Live (10 Dec 2026): #67, still at the
+ * reviewed head and clean, merged on GitHub by hand a little later.
+ */
+export const HOST_SETTLE_MS: readonly number[] = [1000, 2000, 4000, 8000];
 
 /** Conclusions that refuse a merge; success, neutral and skipped pass. */
 const FAILED_CONCLUSIONS: ReadonlySet<string> = new Set([
@@ -228,6 +245,31 @@ export interface MergePrToolDeps {
   identity?: GitIdentity;
   checksWaitMs?: number;
   checksPollMs?: number;
+  /**
+   * F19: the waits before the merge call is made again while GitHub refuses it and the pull
+   * request's branch is still at the head being merged (`HOST_SETTLE_MS` by default; `[]` asks
+   * once). Their number is the number of tries after the first.
+   */
+  hostSettleMs?: readonly number[];
+  /**
+   * F19: the clock those waits pass on. Default real time (GitHub works a pull request out again
+   * in real time, whatever the app's clock in a test says), as the watcher's re-reads (W15B-05).
+   */
+  settleClock?: Pick<Clock, "sleep">;
+  /**
+   * F19 fixup (review of the fix): the latest time on `clock` a wait on GitHub may end, so the
+   * merge call after it and its audit row still run on a live token: in a session, one poll before
+   * its deadline, as the checks wait. A wait that would end later is not taken (the merge ends as
+   * after the last wait). Unset: no bound but the waits' own.
+   */
+  settleUntilMs?: number;
+  /**
+   * F19 fixup (review of the fix): true once Stop all or Quit holds this merge (the kill switch
+   * holds its agent, or its token was revoked). Asked after each of those waits, before the
+   * merge call is made again: Stop all holds the merges too (S.8). The tool's `signal` ends a
+   * wait at once; this covers a clock that does not watch it.
+   */
+  killed?: () => boolean;
   /**
    * The branch got a new head (the base merged in, pushed): the record moves to it. False: the
    * record moved meanwhile (a rebuild voided it) or its branch owes a rebuild, so nothing is
@@ -498,32 +540,12 @@ async function mergeChecked(
   const deadline = clock.now() + waitMs;
   for (;;) {
     pr = await host.getPullRequest(ref.repo, ref.number);
-    if (pr.merged || pr.state !== "open")
-      return {
-        status: "closed",
-        message: pr.merged ? "merged meanwhile" : "the pull request was closed meanwhile",
-        ...(pr.merged
-          ? { alreadyMerged: true, ...(pr.mergeCommitSha ? { mergeSha: pr.mergeCommitSha } : {}) }
-          : { sentence: `${name} was closed without merging.` }),
-        updated,
-      };
+    if (pr.merged || pr.state !== "open") return closedMeanwhile(pr, name, updated);
     // The host has not seen the push of the merged-in base yet: like a running check.
     const stale = updated && pr.head.sha === input.head_sha;
     if (!stale && pr.head.sha !== head) return { ...headMoved(name, pr.head.sha, head), updated };
-    if (!stale && pr.mergeable === false) {
-      // The files, when the task folder can tell (the host only says "not mergeable").
-      const files = input.worktree
-        ? await conflictsIn(deps, ref.repo, input.worktree, pr.base.ref)
-        : [];
-      return {
-        status: "conflict",
-        message: `the host reports ${pr.head.ref} conflicts with ${pr.base.ref}${files.length ? ` in ${files.join(", ")}` : ""}`,
-        sentence: `${name} conflicts with ${pr.base.ref}${files.length ? ` in ${listWords(files.slice(0, 3))}` : ""}: resolve the conflict on GitHub, then merge it.`,
-        ...(files.length ? { conflicts: files } : {}),
-        headSha: head,
-        updated,
-      };
-    }
+    if (!stale && pr.mergeable === false)
+      return conflictOnHost(deps, ref.repo, input.worktree, pr, name, head, updated);
     let verdict: ChecksVerdict = {
       state: "pending",
       failed: [],
@@ -561,17 +583,124 @@ async function mergeChecked(
   // (or still owes it) stops the merge here; one that pushes after this look makes GitHub refuse
   // `head`, which the call names.
   if (deps.stillMayMerge && !(await deps.stillMayMerge(head))) return superseded(head, updated);
-  const merged = await host.mergePullRequest(ref.repo, ref.number, { sha: head, method: "merge" });
-  if (merged.merged)
-    return {
-      status: "merged",
-      message: merged.message || "merged",
-      headSha: head,
+  const waits = deps.hostSettleMs ?? HOST_SETTLE_MS;
+  const settleClock = deps.settleClock ?? REAL_TIME;
+  // F19 fixup: the waits so far, counted as well as read off `clock` (whose time a test's clock
+  // may not move while `settleClock` waits), for `settleUntilMs`.
+  const settleFrom = clock.now();
+  let waited = 0;
+  for (let tried = 0; ; tried++) {
+    const merged = await host.mergePullRequest(ref.repo, ref.number, {
+      sha: head,
       method: "merge",
-      ...(merged.sha ? { mergeSha: merged.sha } : {}),
-      updated,
-    };
-  return { ...hostRefused(name, merged.message), headSha: head, updated };
+    });
+    if (merged.merged)
+      return {
+        status: "merged",
+        message: merged.message || "merged",
+        headSha: head,
+        method: "merge",
+        ...(merged.sha ? { mergeSha: merged.sha } : {}),
+        updated,
+      };
+    const refused = hostRefused(name, merged.message, pr.base.ref);
+    // F19: GitHub's "Base branch was modified" (main moved a moment ago, here the merge of the
+    // pull request before this one in the chain), its "Head branch was modified" and its "Pull
+    // Request is not mergeable" (F19 fixup: given in the same window, while GitHub works the
+    // mergeability out again) are checked against the pull request as GitHub has it now: its
+    // branch at another head is a head that moved after the review, and GitHub reporting it
+    // conflicting is a conflict (with its files); otherwise GitHub is still working the pull
+    // request out again, so the same merge is asked again a moment later, a few times. Before
+    // (live, 10 Dec), every such refusal read "#67 changed after the review" (or "conflicts")
+    // and the chain stopped there, while #67 on GitHub was the reviewed head, clean, and merged
+    // on GitHub by hand a little later.
+    if (
+      refused.status !== "head_moved" &&
+      refused.status !== "host_updating" &&
+      refused.status !== "conflict"
+    )
+      return { ...refused, headSha: head, updated };
+    pr = await host.getPullRequest(ref.repo, ref.number);
+    if (pr.merged || pr.state !== "open") return closedMeanwhile(pr, name, updated);
+    // The branch as GitHub has it: its pull request shows a push a moment late (L4-creds-22).
+    const branch = await host.getBranchHead(ref.repo, pr.head.ref).catch(() => null);
+    const stale = updated && pr.head.sha === input.head_sha;
+    const onHost = branch ?? (stale ? head : pr.head.sha);
+    if (onHost !== head) return { ...headMoved(name, onHost, head), updated };
+    if (!stale && pr.mergeable === false)
+      return conflictOnHost(deps, ref.repo, input.worktree, pr, name, head, updated);
+    const wait = waits[tried];
+    // F19 fixup (review of the fix): in a session, a wait never ends past one poll before its
+    // deadline (`settleUntilMs`), as the checks wait: before, the waits came after the checks
+    // wait, so with a short poll the last merge calls and their audit rows came after the session's
+    // time was up.
+    const late =
+      wait !== undefined &&
+      deps.settleUntilMs !== undefined &&
+      Math.max(clock.now(), settleFrom + waited) + wait > deps.settleUntilMs;
+    if (wait === undefined || late)
+      return {
+        status: "host_updating",
+        message: `${refused.message} (asked ${tried + 1} times, the pull request still at ${short(head)})`,
+        sentence: hostUpdatingWords(name, refused.status === "host_updating" ? pr.base.ref : null),
+        headSha: head,
+        updated,
+      };
+    await settleClock.sleep(wait, ctx.signal);
+    waited += wait;
+    // F19 fixup: Stop all and Quit hold the merges too (S.8). A stop during the wait (the
+    // signal ends the wait at once; `killed` covers a clock that does not watch it) ends the
+    // merge here, with no further call to GitHub: the record waits as it was (`run`), and the
+    // retry merges it once work may run again. Before (review of the fix), the person's Merge,
+    // whose signal no stop reached, asked GitHub again after Stop all and merged.
+    if (ctx.signal.aborted || deps.killed?.())
+      throw new ForerunnerError("killed", `the merge of ${name} was stopped while it waited`, {
+        details: { stopBy: stopByOf(ctx.signal.reason) },
+      });
+    // R-lock: the record may have moved while this merge waited.
+    if (deps.stillMayMerge && !(await deps.stillMayMerge(head))) return superseded(head, updated);
+  }
+}
+
+/** F19: real time for the waits on GitHub (`MergePrToolDeps.settleClock`). */
+const REAL_TIME: Pick<Clock, "sleep"> = new SystemClock();
+
+/** The pull request was merged or closed while the merge step looked at it. */
+function closedMeanwhile(
+  pr: Pick<PullRequestInfo, "merged" | "mergeCommitSha">,
+  name: string,
+  updated: boolean,
+): MergePrArtifacts {
+  return {
+    status: "closed",
+    message: pr.merged ? "merged meanwhile" : "the pull request was closed meanwhile",
+    ...(pr.merged
+      ? { alreadyMerged: true, ...(pr.mergeCommitSha ? { mergeSha: pr.mergeCommitSha } : {}) }
+      : { sentence: `${name} was closed without merging.` }),
+    updated,
+  };
+}
+
+/** GitHub reports the pull request does not merge cleanly into its base. */
+async function conflictOnHost(
+  deps: MergePrToolDeps,
+  repo: RepoRef,
+  worktree: string | undefined,
+  pr: Pick<PullRequestInfo, "head" | "base">,
+  name: string,
+  head: string,
+  updated: boolean,
+): Promise<MergePrArtifacts> {
+  // The files, when the task folder can tell (the host only says "not mergeable").
+  const files = worktree ? await conflictsIn(deps, repo, worktree, pr.base.ref) : [];
+  return {
+    status: "conflict",
+    message: `the host reports ${pr.head.ref} conflicts with ${pr.base.ref}${files.length ? ` in ${files.join(", ")}` : ""}`,
+    sentence: `${name} conflicts with ${pr.base.ref}${files.length ? ` in ${listWords(files.slice(0, 3))}` : ""}: resolve the conflict on GitHub, then merge it.`,
+    ...(files.length ? { conflicts: files } : {}),
+    headSha: head,
+    updated,
+  };
 }
 
 /**
@@ -618,9 +747,28 @@ async function conflictsIn(
   }
 }
 
-/** The host's own refusal of the merge, in the record's words. */
-function hostRefused(name: string, message: string): Omit<MergePrArtifacts, "updated"> {
+/**
+ * The host's own refusal of the merge, in the record's words. A refusal that names the head
+ * (`head_moved`), GitHub's "Base branch was modified" (`host_updating`, F19) or its "Pull Request
+ * is not mergeable" (`conflict`, F19 fixup) is only what GitHub said: `mergeChecked` reads the
+ * pull request again before it says any of them.
+ */
+function hostRefused(
+  name: string,
+  message: string,
+  base: string,
+): Omit<MergePrArtifacts, "updated"> {
   const said = message.replace(/^PUT \S+ -> \d+:\s*/, "").trim();
+  // F19: GitHub answers 405 "Base branch was modified. Review and try the merge again." while it
+  // works a pull request out again after its base moved (another merge into main a moment
+  // before). Nothing about the pull request's own head: before, the /modified|head/ below took it
+  // for a head that moved after the review.
+  if (/base branch was modified/i.test(said))
+    return {
+      status: "host_updating",
+      message: `the host refused the merge: ${said}`,
+      sentence: hostUpdatingWords(name, base),
+    };
   if (/merge commits are not allowed/i.test(said))
     return {
       status: "merge_commits_off",
@@ -650,6 +798,16 @@ function hostRefused(name: string, message: string): Omit<MergePrArtifacts, "upd
     message: `the host refused the merge: ${said}`,
     sentence: `GitHub refused to merge ${name}: open it on GitHub and merge it yourself.`,
   };
+}
+
+/**
+ * F19 fixup: the record's sentence when Stop all stopped its merge before GitHub merged it (the
+ * merge waited on GitHub): "Stop all stopped the merge of #67: it merges once you allow sessions
+ * again." The retry pass merges it once the stopped bar's "Allow sessions again" (or "Continue
+ * where it stopped") lifted Stop all.
+ */
+export function stopAllStoppedWords(pr: number): string {
+  return `Stop all stopped the merge of ${prName(pr)}: it merges once you allow sessions again.`;
 }
 
 /**
@@ -891,6 +1049,17 @@ export interface ReviewedPrMergeDeps extends MergePrToolDeps {
   gate?: typeof mayMerge;
   /** True while the kill switch holds this agent's work (Stop all): the retry pass waits. */
   stopped?: (agentId: string) => boolean;
+  /**
+   * F19 fixup: the kill switch's `register` (compose wires `kill.register`). A merge outside a
+   * session registers its own run while its tool runs, so Stop all and Quit abort it: its waits
+   * on GitHub end at once and no further merge call is made. Returns the unregister.
+   */
+  register?: (run: {
+    agentId: string;
+    sessionId: string;
+    controller: AbortController;
+    label: string;
+  }) => () => void;
   /**
    * live-early fixup 2 (W8j-stf-sourcewords): the person's time zone now, for the time GitHub's
    * rate limit lifts in a merge record's sentence.
@@ -1558,6 +1727,11 @@ export class ReviewedPrMerge implements MergePort {
         now?.state === "merging"
           ? mergeLimitedSentence(record.pr_number, e, await this.zone())
           : null;
+      // F19 fixup: Stop all stopped this merge (while it waited on GitHub, above all): the row
+      // says so and when it goes on, rather than "merges when its checks pass" of checks that
+      // passed. A Quit's stop keeps those words: the next start's retry merges it.
+      const stopAll =
+        e instanceof ForerunnerError && e.code === "killed" && e.details.stopBy === "stop_all";
       if (now?.state === "merging")
         await store.mergeRecord
           .move(record.id, "waiting_checks", {
@@ -1565,12 +1739,16 @@ export class ReviewedPrMerge implements MergePort {
               limited ??
               (unreachable
                 ? `GitHub did not answer about ${prName(record.pr_number)}: Forerunner tries the merge again.`
-                : `${prName(record.pr_number)} merges when its checks pass.`),
+                : stopAll
+                  ? stopAllStoppedWords(record.pr_number)
+                  : `${prName(record.pr_number)} merges when its checks pass.`),
             ...(limited
               ? { last_outcome: "rate_limited" }
               : unreachable
                 ? { last_outcome: "unreachable" }
-                : {}),
+                : stopAll
+                  ? { last_outcome: MERGE_STOPPED_BY_STOP_ALL }
+                  : {}),
           })
           .catch(() => undefined);
       throw e;
@@ -1616,9 +1794,19 @@ export class ReviewedPrMerge implements MergePort {
         head === expected
       );
     };
+    // F19 fixup (review of the fix): outside a session (the person's Merge, a card's Merge, the
+    // retry pass, the resume) the merge is a run of its own that Stop all and Quit end (S.8):
+    // its signal is the kill switch's to abort while the tool runs (`register` below), so a wait
+    // on GitHub ends at once, and the tool asks `killed` before it calls GitHub again. In a
+    // session, the session's own stop does it. Before, this signal was never aborted.
+    const own = session ? null : new AbortController();
+    const signal = session?.signal ?? (own as AbortController).signal;
     const tool = mergePrTool({
       ...this.deps,
       checksWaitMs: waitMs,
+      // F19 fixup (review of the fix): the waits on GitHub end inside the session's time too,
+      // one poll before its deadline, as the checks wait (a retry's are bounded by their own).
+      ...(session ? { settleUntilMs: session.budget.limits.deadlineMs - pollMs } : {}),
       onNewHead: async (sha) => {
         if (!(await ours(expected))) return false;
         await store.mergeRecord.move(record.id, "merging", { reviewed_head_sha: sha });
@@ -1626,6 +1814,10 @@ export class ReviewedPrMerge implements MergePort {
         return true;
       },
       stillMayMerge: (head) => ours(head),
+      killed: () =>
+        signal.aborted ||
+        this.deps.tokens.isRevoked(token.claims.id) ||
+        !!this.deps.stopped?.(token.claims.agentId),
     });
     const input: MergePrInput = {
       // First, so the audit row's summary (cut at a few hundred characters) keeps it.
@@ -1636,7 +1828,6 @@ export class ReviewedPrMerge implements MergePort {
       ...(gate.update ? { update: true } : {}),
       ...(record.own_change_id ? { own_change_id: record.own_change_id } : {}),
     };
-    const signal = session?.signal ?? new AbortController().signal;
     const budget =
       session?.budget ??
       new SessionBudget({
@@ -1689,6 +1880,16 @@ export class ReviewedPrMerge implements MergePort {
         updated: false,
       };
     let result: ToolResult;
+    // F19 fixup: the kill switch may end this merge while it runs (`own` above); a kill switch
+    // that already holds its agent ends it at once.
+    const unregister = own
+      ? this.deps.register?.({
+          agentId: token.claims.agentId,
+          sessionId: token.claims.sessionId,
+          controller: own,
+          label: `the merge of ${prName(record.pr_number)}`,
+        })
+      : undefined;
     try {
       result = await tool.execute(admitted.input as MergePrInput, {
         runId: token.claims.runId,
@@ -1703,8 +1904,15 @@ export class ReviewedPrMerge implements MergePort {
       });
     } catch (e) {
       if (e instanceof ForerunnerError && e.code === "killed") throw e;
+      // Whose stop it was (`stopByOf`) goes with it: the record says Stop all's in its words.
       if (signal.aborted)
-        throw new ForerunnerError("killed", `session stopped during the merge: ${errorMessage(e)}`);
+        throw new ForerunnerError(
+          "killed",
+          `session stopped during the merge: ${errorMessage(e)}`,
+          {
+            details: { stopBy: stopByOf(signal.reason) },
+          },
+        );
       const unreachable = e instanceof ForerunnerError && (e.retryable || e.code === "timeout");
       // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit (retryable too) is its
       // own wait, said as GitHub's limit and when it lifts; never "GitHub did not answer".
@@ -1723,6 +1931,8 @@ export class ReviewedPrMerge implements MergePort {
           updated: false,
         } satisfies MergePrArtifacts,
       };
+    } finally {
+      unregister?.();
     }
     // sk-carried-nc (W8j-rvcr-mergequit): GitHub answered, so the record says what it answered
     // (merged, or why not) even when a stop revoked the token while GitHub worked: Quit waits for

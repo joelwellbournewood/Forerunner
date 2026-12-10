@@ -589,6 +589,12 @@ export interface ComposeOptions {
    * failed (`RepositoryUse` `readWaitMs`); default `READ_WAIT_MS`.
    */
   githubReadWaitMs?: number;
+  /**
+   * F19 (tests): the merge's waits while GitHub refuses it with the pull request still at the
+   * head being merged ("Base branch was modified"; `MergePrToolDeps.hostSettleMs`); default
+   * `HOST_SETTLE_MS`, 15 s in all.
+   */
+  mergeSettleMs?: readonly number[];
   /** Injected Headroom port (tests); otherwise the adapter from FORERUNNER_HEADROOM_* (ADR 0003). */
   headroom?: HeadroomPort;
   registryDir?: string;
@@ -3744,6 +3750,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     allowedDomains: [hostOf(config?.githubApiBase ?? "https://api.github.com"), "github.com"],
     // Stop all holds the retries too.
     stopped: (agentId) => kill.isFrozen({ agentId }),
+    // F19 fixup: a merge outside a session is a run Stop all and Quit end (its waits on GitHub
+    // end at once, and no further merge call is made).
+    register: (run) => kill.register(run),
     // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts, in the
     // person's zone, in a merge record's sentence.
     timeZone: zoneNow,
@@ -3755,6 +3764,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ...(env.FORERUNNER_MERGE_CHECKS_POLL_MS?.trim()
       ? { checksPollMs: positiveMs(env.FORERUNNER_MERGE_CHECKS_POLL_MS, 30_000) }
       : {}),
+    ...(opts.mergeSettleMs ? { hostSettleMs: opts.mergeSettleMs } : {}),
   });
   // Every merge the step makes (a session's, a retry's, a resumed one): the project's screens
   // refresh and the daemon log names the record. 'dependent-branches' and 'merged-copy'
