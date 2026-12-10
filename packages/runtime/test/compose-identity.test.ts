@@ -92,6 +92,10 @@ async function compose(
     registryDir: REGISTRY,
     appVersion: "0.1.0-test",
     startServices: false,
+    // Identity never needs a container engine: a fixed detection keeps every compose here off
+    // the machine's `docker info`, which on a CI runner can take the whole probe timeout (15 s)
+    // to answer its first call and push a test past its own limit (CI run 48433975771).
+    sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
     ...opts,
   });
 }
