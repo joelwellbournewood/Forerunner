@@ -1,5 +1,6 @@
+import type { TaskSkillsSeen } from "@forerunner/state";
 import { isSkillName } from "./name.ts";
-import { notOnNowLine } from "./plan.ts";
+import { namedSkillsNow, notOnNowLine } from "./plan.ts";
 import type { RepoSkills, RepoSkillsProject, RepoSkillsView } from "./repo.ts";
 import { readSkill, secretLeftOutLine } from "./skill.ts";
 import { repoSkillChoice, rowUses, type SkillUse, usedInProject, usesCover } from "./uses.ts";
@@ -221,6 +222,15 @@ export class SkillCatalog {
   /** What the last read found for the project, without reading again (the price port). */
   last(projectId: string): SkillEntry[] {
     return this.lastEntries.get(projectId) ?? [];
+  }
+
+  /**
+   * F20 fixup: what the last read found for the project, or null when no read of it has ended
+   * since the daemon started. `last` gives [] for both, which a reader that stores what was on
+   * (a task's `skills_seen`) must not take for "no skill on".
+   */
+  kept(projectId: string): SkillEntry[] | null {
+    return this.lastEntries.get(projectId) ?? null;
   }
 
   /**
@@ -490,7 +500,9 @@ export function resolveRunSkills(
  * A run's set from one read of the project's skills (ADR 0124 amendment "one read per run",
  * W8j-sg-skillreadwait): for a task another specialist now runs than the one it was planned for,
  * the planned specialist's set and then those of its skills on for the one that runs, from the
- * same entries; otherwise `resolveRunSkills` for the one that runs.
+ * same entries; otherwise `resolveRunSkills` for the one that runs. F20: a task's list (`declared`)
+ * gains every skill on now for its planned specialist that was not on when the list was named
+ * (`seen`, `namedSkillsNow`), from the same read.
  */
 export function resolveRunSkillsFor(
   entries: readonly SkillEntry[],
@@ -506,10 +518,21 @@ export function resolveRunSkillsFor(
      * or absent for every skill on, [] for none, a list for those names.
      */
     declared?: readonly string[] | null;
+    /**
+     * F20 (`task.skills_seen`): what was on for the planned specialist when `declared` was named;
+     * a skill on for it now that was not joins the list. Null or absent: the list alone.
+     */
+    seen?: TaskSkillsSeen | null;
   },
 ): RunSkillsResult {
   const ladder = input.planned !== null && input.planned !== input.agent;
-  const named = input.declared ?? null;
+  const plannedFor = ladder ? (input.planned as string) : input.agent;
+  const named = namedSkillsNow(
+    input.declared ?? null,
+    input.seen ?? null,
+    plannedFor,
+    input.projectId ? skillsOnFor(entries, input.projectId, plannedFor) : [],
+  );
   const declared = ladder
     ? (named ??
       resolveRunSkills(entries, {

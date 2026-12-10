@@ -2193,6 +2193,11 @@ then the instructions) and any files beside it.
   a task is split, each part gets the skills the task had, and a part you edit keeps them. A
   skill you switch off after the plan was approved is left out when the task starts, and its
   session log says so: "pdf is not switched on for the writer now, so this run goes without it."
+  A skill you fetch or switch on for a task's specialist after the project manager planned joins
+  that task's next run, when you press Start or Redo: the run's "Skills for this run" line and
+  the drawer's Skills line name it. This includes a skill you add while the plan card waits in
+  the Inbox: the card then names it under the task. A skill the project manager was shown when
+  it planned, and did not give the task, stays out, also after you update it or tick it again.
   A task never gets a skill you did not switch on for its specialist, and fewer skills make its
   estimate a little lower.
 - **The cloud runner.** Tasks your cloud runner runs use no skill yet. Their session log says so

@@ -9,6 +9,8 @@
  * specialist is dropped: on the plan card (with one sentence), again at approval (what is stored
  * is clean), and again when the run starts (a skill switched off since).
  */
+import type { TaskSkillsSeen } from "@forerunner/state";
+import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { specialistLabel } from "./uses.ts";
 
 /** The section's heading, as the model reads it. */
@@ -57,6 +59,95 @@ export function plannedSkills(
   const dropped: string[] = [];
   for (const name of new Set(named)) (onSet.has(name) ? skills : dropped).push(name);
   return { skills, dropped };
+}
+
+/**
+ * F20 (ADR 0124's amendment of 2026-12-10): what a task keeps of what its specialist had on when
+ * its list was named (`task.skills_seen`, migration 0016): the skills the plan saw for it
+ * (`shown`: the planning call's line for it, or what is on when a list is written straight away)
+ * less the names the plan gave (`named`, as planned, before Approve drops a name switched off
+ * since). What is kept is what the plan saw and left out. A name the plan gave is never kept, so
+ * one switched off before Approve and on again later joins: the plan chose it. Written with a
+ * list, null without one (`named` null already gives every skill on, late ones included).
+ */
+export function skillsSeenFor(
+  named: readonly string[] | null | undefined,
+  specialist: string,
+  shown: readonly string[],
+): TaskSkillsSeen | null {
+  if (named === null || named === undefined) return null;
+  const given = new Set(named);
+  return {
+    specialist: canonicalSpecialistName(specialist),
+    on: [...new Set(shown)].filter((name) => !given.has(name)).sort((a, b) => a.localeCompare(b)),
+  };
+}
+
+/**
+ * F20 fixup (ADR 0124's amendment of 2026-12-10): the planning call's lines as the plan card
+ * keeps them (`change_card.skills_shown`): each runnable specialist's registry name to the names
+ * of the skills on for it in the project when the planner was asked, sorted (an empty list for
+ * one with none: the planner saw nothing for it).
+ */
+export function skillsShownCard(lines: readonly SpecialistSkills[]): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const l of lines)
+    out[canonicalSpecialistName(l.specialist)] = [...new Set(l.skills)].sort((a, b) =>
+      a.localeCompare(b),
+    );
+  return out;
+}
+
+/**
+ * F20 fixup: what a plan card kept of what the planner was shown (`skillsShownCard`), read back;
+ * null for a card filed before it was kept, or one that does not hold it in that shape (the
+ * readers then use what is on now, as before).
+ */
+export function skillsShownOf(card: unknown): ReadonlyMap<string, readonly string[]> | null {
+  if (typeof card !== "object" || card === null || Array.isArray(card)) return null;
+  const shown = (card as { skills_shown?: unknown }).skills_shown;
+  if (typeof shown !== "object" || shown === null || Array.isArray(shown)) return null;
+  const out = new Map<string, readonly string[]>();
+  for (const [specialist, names] of Object.entries(shown)) {
+    if (!Array.isArray(names) || !names.every((n) => typeof n === "string")) return null;
+    out.set(canonicalSpecialistName(specialist), names as string[]);
+  }
+  return out;
+}
+
+/** F20 fixup: what the planner was shown for `specialist` (nothing when it had no line). */
+export function shownFor(
+  shown: ReadonlyMap<string, readonly string[]>,
+  specialist: string,
+): readonly string[] {
+  return shown.get(canonicalSpecialistName(specialist)) ?? [];
+}
+
+/**
+ * F20 (ADR 0124's amendment of 2026-12-10): a task's list as its next run reads it. The plan's
+ * names, then every skill on now for the task's specialist (`on`) that the plan did not see and
+ * leave out (`seen.on`, `skillsSeenFor`): fetched, added to the project's repository, switched on
+ * or set to be used by that specialist after the planner was asked, so the plan never had the
+ * choice to leave it out. A skill the plan saw and left out stays out, whatever version it is at
+ * now (a name, not a version, is kept). `named` null stays null (every skill on). A list with no
+ * `seen` (stored before migration 0016), or named for another specialist than `specialist` (an
+ * Edit or a split part moved the task), is the plan's names alone, as before.
+ */
+export function namedSkillsNow(
+  named: readonly string[] | null | undefined,
+  seen: TaskSkillsSeen | null | undefined,
+  specialist: string,
+  on: readonly string[],
+): string[] | null {
+  if (named === null || named === undefined) return null;
+  if (!seen || canonicalSpecialistName(seen.specialist) !== canonicalSpecialistName(specialist))
+    return [...named];
+  const before = new Set(seen.on);
+  const listed = new Set(named);
+  const late = [...new Set(on)]
+    .filter((name) => !before.has(name) && !listed.has(name))
+    .sort((a, b) => a.localeCompare(b));
+  return [...named, ...late];
 }
 
 /**

@@ -280,6 +280,19 @@ before 0015 reads NULL and no day is said for it, never a later write's. Neither
 SQLite, the repository's writes), schema.test.ts and migrations.integration.test.ts (the forward
 step on Postgres, run against a PostgreSQL 16 cluster on 2026-12-07).
 
+## 0016 task-skills-seen (2026-12-10, F20, ADR 0124's amendment of 2026-12-10)
+
+Adds `task.skills_seen` (nullable json: TEXT in SQLite, JSONB in Postgres) at the end of the task
+table: `{ specialist, on }`, the skills on for the task's specialist in its project when its
+`skills` list was stored (an approved plan card, `POST /projects/:id/plan`; a split's parts copy
+it). A skill on now for that specialist that is not in `on` joins the task's runs; one in `on`
+that the list left out stays out. No fill: a task stored before 0016 reads NULL and its list is
+read alone, as before (nothing recorded what was on then). Neither `version` nor `updated_at`
+moves. Tests: packages/state/test/task-skills-seen.test.ts (the v15 to v16 step on SQLite, the
+value read back after the store is opened again), the conformance suite's "F20" case (SQLite and
+FORERUNNER_TEST_PG), schema.test.ts and migrations.integration.test.ts (the v15 to v16 step on
+Postgres, run against a PostgreSQL 16 cluster on 2026-12-10).
+
 ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
 SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
 Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.

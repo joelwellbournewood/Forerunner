@@ -4,7 +4,14 @@ import { specialistsInOrder } from "../helpers/words.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { PERSON_SPECIALIST } from "../session/person-questions.ts";
 import { type ShapedPlan, shapeProjectPlan } from "../session/project-plan.ts";
-import { notOnForTaskLine, taskSkillsNow } from "../skills/plan.ts";
+import {
+  namedSkillsNow,
+  notOnForTaskLine,
+  shownFor,
+  skillsSeenFor,
+  skillsShownOf,
+  taskSkillsNow,
+} from "../skills/plan.ts";
 import { webAccessOf } from "../wiring/web-access.ts";
 import type { CredentialRunsOn, HumanRequestView } from "./api-types.ts";
 import { oversizedPlanNote, reviewMayWaitUnderRow } from "./oversize-words.ts";
@@ -72,7 +79,9 @@ export interface PlanTasksDeps {
         | "budget_usd_micro"
         | "actual_cost_usd_micro"
       > &
-        Partial<Pick<TaskRow, "outcome" | "acceptance_criteria" | "skills" | "project_id">>,
+        Partial<
+          Pick<TaskRow, "outcome" | "acceptance_criteria" | "skills" | "skills_seen" | "project_id">
+        >,
     ): number;
   };
 }
@@ -158,6 +167,13 @@ export async function planTaskViews(
   if (!tasks) return null;
   const figures = firstSessionFigures(row.change_card);
   const shaped = deps.estimate ? shapedByKey(row.change_card, deps.estimate.project) : null;
+  // F20 fixup (ADR 0124's amendment of 2026-12-10): what the planner was shown of each
+  // specialist's skills, as the card kept it. A task's list is read as the approval will store
+  // it: a skill on now for its specialist that the planner was not shown joins it here too. A
+  // card filed before it was kept reads the plan's names alone.
+  const shown = skillsShownOf(row.change_card);
+  const seenOf = (names: readonly string[] | null | undefined, specialist: string) =>
+    shown ? skillsSeenFor(names, specialist, shownFor(shown, specialist)) : null;
   const estimateOf = (key: string | null, person: boolean): number | null => {
     const figure = key !== null ? figures.get(key) : undefined;
     if (figure === undefined) return null;
@@ -178,6 +194,8 @@ export async function planTaskViews(
       // SK-26, SK-27: the listing of the skills the plan names for it (every one on when none),
       // read from the card's project (without it the listing priced nothing: skills-agents).
       skills: t.skills,
+      // F20 fixup: with a skill on since that the planner was not shown, as the run gets it.
+      skills_seen: seenOf(t.skills, t.specialist ?? "coder"),
       ...(row.project_id ? { project_id: row.project_id } : {}),
     });
   };
@@ -208,6 +226,7 @@ export async function planTaskViews(
       outcome: t.outcome,
       acceptance_criteria: t.acceptanceCriteria,
       skills: t.skills,
+      skills_seen: seenOf(t.skills, t.specialist ?? "coder"),
       ...(row.project_id ? { project_id: row.project_id } : {}),
     });
     if (whole < t.budgetUsdMicro) return null;
@@ -230,9 +249,20 @@ export async function planTaskViews(
     // coder's, as the executor runs it); none said for the person's questions or a specialist
     // this install does not have.
     const runsAs = person ? null : (known ?? (named ? null : "coder"));
+    const on =
+      runsAs && row.project_id && deps.skillsOn ? deps.skillsOn(row.project_id, runsAs) : null;
+    // F20 fixup: with each skill on for it now that the planner was not shown.
     const skillsNow =
-      runsAs && row.project_id && deps.skillsOn
-        ? taskSkillsNow(plannedNames(t.skills), deps.skillsOn(row.project_id, runsAs))
+      runsAs && on
+        ? taskSkillsNow(
+            namedSkillsNow(
+              plannedNames(t.skills),
+              seenOf(plannedNames(t.skills), runsAs),
+              runsAs,
+              on,
+            ),
+            on,
+          )
         : null;
     out.push({
       key: str(t.key),

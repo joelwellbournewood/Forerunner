@@ -7889,30 +7889,72 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
   specialist with a skill on, names only. No specialist with one: no section.
 - **The plan's task** (`session/project-plan.ts`): `PlanTask.skills` (absent or null: every
   skill on; []: none; a list; one string is a list of one), `ShapedTask.skills`.
-  `applyProjectPlan(..., { skillsOn })` stores `plannedSkills(task.skills, skillsOn(specialist ??
-  "coder")).skills` in `task.skills`; the intake's approval passes the specialists' skills read
-  at approval, `POST /projects/:id/plan` passes `rt.skills.onFor` after `readForPrice`. Without
-  `skillsOn` the list is stored as planned (the run's start still narrows it).
+  `applyProjectPlan(..., { skillsOn, skillsShown })` stores `plannedSkills(task.skills,
+  skillsOn(specialist ?? "coder")).skills` in `task.skills`; the intake's approval passes the
+  specialists' skills read at approval as `skillsOn` and the card's `skills_shown` as
+  `skillsShown` (below), `POST /projects/:id/plan` passes `rt.skills.onFor` after
+  `readForPrice`. Without `skillsOn` the list is stored as planned (the run's start still
+  narrows it). F20 fixup: neither passes `skillsOn` when the skills cannot be read: the
+  approval's read rejects (`specialistSkillsNow` gives the last read that ended,
+  `SkillCatalog.kept`, and rejects when none has since the daemon started, never "none on"),
+  and `readForPrice` answers false on the same terms.
+- **What the planner was shown** (F20 fixup, ADR 0124 amendment 2026-12-10): `callModel` keeps
+  the `specialistSkills` read it builds the "Skills per specialist" section from and returns it
+  as `skillsShown`; `proposeNow` writes it on the card as `change_card.skills_shown`
+  (`skillsShownCard`: each runnable specialist's registry name to its sorted names, [] for one
+  with none) and passes it to `planFigures`. `applyApproved` reads it back (`skillsShownOf`,
+  null for a card filed before it or of another shape, which then uses the approval-time read).
 - **The plan card** (`daemon/plan-tasks.ts`, `PlanTasksDeps.skillsOn`, the Inbox passes
-  `rt.skills.onFor`): each task view's `skills` (`taskSkillsNow`: the planned names on now, or
-  every one on when it named none, sorted) and `skillsNote` (`notOnForTaskLine` for the dropped
-  names) are set only when there is something to say. The task's figure (`estimate.of`) passes
-  the planned list and the card's `project_id` to `rt.skills.tokens`, so it prices only that
-  listing. Before skills-agents it passed no project, and `skillTokensNow` priced no listing on
-  the card (the Start dialog and the runner did).
-- **The task drawer** (`GET /tasks/:id`, `TaskDetailView.skills`): `taskSkillsNow(task.skills,
-  rt.skills.onFor(project, specialist ?? "coder"))` after `readForPrice`; null for the person's
+  `rt.skills.onFor`): each task view's `skills` (`taskSkillsNow` over `namedSkillsNow(planned,
+  skillsSeenFor(planned, runsAs, shownFor(skills_shown, runsAs)), runsAs, on)`: the planned
+  names on now and each skill on now the planner was not shown, or every one on when it named
+  none, sorted) and `skillsNote` (`notOnForTaskLine` for the dropped names) are set only when
+  there is something to say. The task's figure (`estimate.of`) passes the planned list, the same
+  `skills_seen` and the card's `project_id` to `rt.skills.tokens`, so it prices only that
+  listing. A card with no `skills_shown` reads the planned names alone. Before skills-agents it
+  passed no project, and `skillTokensNow` priced no listing on the card (the Start dialog and the
+  runner did).
+- **What the plan saw and left out** (F20, migration 0016, ADR 0124 amendment 2026-12-10):
+  `applyProjectPlan` stores `task.skills_seen` with a list (`skillsSeenFor(task.skills as planned,
+  specialist, skillsShown?.(specialist) ?? skillsOn(specialist))`: the specialist's registry name
+  and the sorted names the plan saw for it less the names it gave), NULL without a list or
+  without both `skillsShown` and `skillsOn` (the skills could not be read and the card kept
+  nothing). A name the plan gave is never kept, so one dropped at Approve because it was off
+  joins when it is on again. `namedSkillsNow(
+  task.skills, task.skills_seen, specialist, on)` is the list every reader below uses: the
+  plan's names, then each name in `on` (on now for that specialist) that is in neither
+  `seen.on` nor the list, sorted. Null stays null; a list with no `seen` (stored before 0016) or
+  `seen` for another specialist (an Edit or a split part moved it) is the list alone. A skill in
+  `seen.on` the list left out stays out whatever its version.
+- **The task drawer** (`GET /tasks/:id`, `TaskDetailView.skills`): `taskSkillsNow(
+  namedSkillsNow(task.skills, task.skills_seen, runsAs, on), on)` with `on =
+  rt.skills.onFor(project, specialist ?? "coder")` after `readForPrice`; null for the person's
   task or a task with no project.
-- **The run** (`session/executor.ts`): `ExecutorSkillsPort.forRun({ declared: task.skills })`;
-  `resolveRunSkillsFor` drops a declared name not on now with `notOnNowLine` (a ladder retry
-  keeps its own line), and `skillTokensNow` prices `declared` the same way.
+- **The run** (`session/executor.ts`): `ExecutorSkillsPort.forRun({ declared: task.skills,
+  seen: task.skills_seen })`; `resolveRunSkillsFor` reads `namedSkillsNow` for the planned
+  specialist from the same entries (the one read per run), drops a declared name not on now with
+  `notOnNowLine` (a ladder retry keeps its own line), and `skillTokensNow` prices the same list.
+  The critic's review is unchanged: `reviewSkillsFor` lists every skill on for the critic within
+  the session token, so a skill ticked for the critic after the plan is in its review.
 - **Tests**: `test/plan-skills.test.ts` (the exact section, rule and sentences, parse and shape,
   the resolver's `declared`), `test/plan-skills-composed.test.ts` (an on-disk store composed
   twice: the stored lists through `POST /projects/:id/plan`, a person's and chat's task null, the
   drawer, the plan card's figures, a skill switched off since dropped with its log line), and
   `apps/ui/test/real-daemon-skills.test.ts` "skills-agents, SK: the project manager names each
   task's skills" (the bench stand-in names them; the card, the drawer, the briefs and the Run
-  records).
+  records). F20: `test/skills-late-join.test.ts` (an on-disk store composed twice: kite-tests
+  fetched for the tester and the critic after the plan joins the Redo run, its log line, the
+  tester's brief, the critic's review and the drawer, after the restart too; kite-style-notes,
+  on before the plan and left out, stays out after a version update; a task chat adds gets every
+  skill on; and "F20 fixup": each part a split adds, a run the retry ladder hands to the coder,
+  and the Start dialog's figure by exactly the late listing's price, each failing without its
+  part of the fix; "a skills read that fails as the plan is stored": Approve after a restart
+  with the read failing, on a card without `skills_shown` and on one with it, and `POST
+  /projects/:id/plan` the same way, the drawer and the run keeping the plan's list and
+  kite-style-notes out) and the real-daemon cases "F20: a skill fetched after the plan joins the
+  planned task's next run" in `apps/ui/test/real-daemon-skills.test.ts` (with "fetched while
+  the plan card waits": the card, the drawer, the run's line and brief name it, and a skill
+  shown to the planner and left out stays out when ticked again).
 
 ### Small fixes in the daemon (U-077)
 

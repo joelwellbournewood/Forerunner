@@ -305,8 +305,22 @@ export interface TaskRow extends BaseRow {
    * skill on for its specialist, [] for none, a list for those names.
    */
   skills: string[] | null;
+  /**
+   * The skills the plan saw for its specialist and did not name in `skills` (migration 0016,
+   * F20): a skill on now that is not in `on` joins its run. Null with `skills` null, and for a
+   * task stored before.
+   */
+  skills_seen: TaskSkillsSeen | null;
 }
 export type NewTask = New<TaskRow, "project_id" | "title">;
+
+/** `task.skills_seen` (migration 0016): the specialist its list was named for, what it left out. */
+export interface TaskSkillsSeen {
+  /** The registry's name of the specialist ("tester"). */
+  specialist: string;
+  /** The names of the skills the plan saw for it in the project and did not name, sorted. */
+  on: string[];
+}
 
 export interface RunRow extends BaseRow {
   task_id: string | null;

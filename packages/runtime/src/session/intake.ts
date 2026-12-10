@@ -81,7 +81,13 @@ import {
 import { USAGE_LIMIT_CODE } from "../provider/usage-limit.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { SETUP_ASSISTANT_PATH } from "../setup/no-model.ts";
-import { planSkillsSection, type SpecialistSkills } from "../skills/plan.ts";
+import {
+  planSkillsSection,
+  type SpecialistSkills,
+  shownFor,
+  skillsShownCard,
+  skillsShownOf,
+} from "../skills/plan.ts";
 import { preloadSkills } from "../skills/preload.ts";
 import type { SkillEntry } from "../skills/resolve.ts";
 import {
@@ -2027,10 +2033,17 @@ export class IntakeService {
     // given back): read again right before the card is filed, so a removed project gets none.
     refuseRemoved(await store.project.mustGet(project.id));
     // sk-carried-nc (W8j-pm5-phoneplan): the figures the desktop's card shows, kept for the phone.
+    // F20 fixup: what the planner was shown of each specialist's skills; the card names a skill
+    // on since for a task's specialist, and the approval stores only these as left out.
+    const skillsShown = called.skillsShown ? skillsShownCard(called.skillsShown) : null;
     const planFigures = this.deps.planFigures
       ? await this.deps
           .planFigures(
-            { key: intakeKey(project.id), proposal: proposal as unknown as JsonValue },
+            {
+              key: intakeKey(project.id),
+              proposal: proposal as unknown as JsonValue,
+              ...(skillsShown ? { skills_shown: skillsShown } : {}),
+            },
             project,
           )
           .catch(() => null)
@@ -2092,6 +2105,9 @@ export class IntakeService {
         // the project's repository as a pull request" for a plan that writes none).
         ...(planOnly ? { plan_only: true } : { docs_target: repo ? "repository" : "workspace" }),
         ...(planFigures && Object.keys(planFigures).length ? { plan_figures: planFigures } : {}),
+        // F20 fixup (ADR 0124's amendment of 2026-12-10): each specialist's skills as the planning
+        // call listed them, so Approve stores as left out only what the plan saw.
+        ...(skillsShown ? { skills_shown: skillsShown } : {}),
         applied_at: null,
       },
       author_agent: this.deps.agent.id,
@@ -2165,6 +2181,11 @@ export class IntakeService {
         /** 2 when the first reply was refused and the second was taken. */
         calls: number;
         shortened: string[];
+        /**
+         * F20 fixup: each specialist's skills on in the project as the planning call was given
+         * them (its "Skills per specialist" section); null when they were not read.
+         */
+        skillsShown: readonly SpecialistSkills[] | null;
       }
     | {
         /** w8f-journey (W8e-left-42): the person's sentence; no plan was drafted. */
@@ -2252,6 +2273,8 @@ export class IntakeService {
     let nothingNewWords: string | null = null;
     // The first reply, read and shaped, when it was asked for once more only for its size.
     let oversized: IntakeReadReply | null = null;
+    // F20 fixup: what the planner is shown of each specialist's skills, kept on the card.
+    let skillsShown: readonly SpecialistSkills[] | null = null;
     const taken = (read: IntakeReadReply, calls: number, why = "") => {
       if (read.shortened.length)
         this.logger.info("intake: long texts of the plan were shortened to fit", {
@@ -2271,6 +2294,7 @@ export class IntakeService {
         sessionId: session.id,
         calls,
         shortened: read.shortened,
+        skillsShown,
       };
     };
     // TR-7: everything after the session started is inside this try, so whatever throws (the
@@ -2305,10 +2329,12 @@ export class IntakeService {
         ask.planOnly ?? null,
       );
       // skills-agents (SK-26): each specialist's skills on in the project, by name, so the plan
-      // can say which a task gets; no section when no specialist has one.
-      const perSpecialist = planSkillsSection(
-        (await this.deps.specialistSkills?.(project.id).catch(() => [])) ?? [],
-      );
+      // can say which a task gets; no section when no specialist has one. F20 fixup: kept for the
+      // card, so a skill on later (while the card waits, too) is one the plan did not see.
+      skillsShown = this.deps.specialistSkills
+        ? await this.deps.specialistSkills(project.id).catch(() => null)
+        : null;
+      const perSpecialist = planSkillsSection(skillsShown ?? []);
       const messages: ChatMessage[] = [
         {
           role: "user",
@@ -2947,22 +2973,30 @@ export class IntakeService {
     // SK-26, SK-27: a task's planned skills are stored as the skills on now for its specialist
     // allow (the plan card dropped the others when it was shown; one switched off since is
     // dropped here).
-    const on = this.deps.specialistSkills
-      ? new Map(
-          (await this.deps.specialistSkills(project.id).catch(() => [])).map((l) => [
-            l.specialist,
-            l.skills,
-          ]),
-        )
+    // F20 fixup: what the planner was shown, as the card kept it; a skill on now that it was not
+    // shown (fetched while the card waited) is not stored as left out. A card filed before it
+    // was kept stores what is on now as seen, as before.
+    const shown = skillsShownOf(row.change_card);
+    // F20 fixup (its review): a read that fails is not "no skill on", which would store every
+    // list empty and nothing as left out, so every skill on would join later, the ones the plan
+    // left out too. The lists are then stored as planned (a name switched off since is left out
+    // when the run starts, with its line), and what the plan saw only from the card.
+    const lines = this.deps.specialistSkills
+      ? await this.deps.specialistSkills(project.id).catch((e: unknown) => {
+          this.logger.warn("skills not read at Approve: the plan's lists are stored as planned", {
+            requestId: row.id,
+            projectId: project.id,
+            error: errorMessage(e),
+          });
+          return null;
+        })
       : null;
+    const on = lines ? new Map(lines.map((l) => [l.specialist, l.skills])) : null;
     const applied = await store.transaction(async (tx) => {
-      const plan = await applyProjectPlan(
-        tx,
-        project,
-        proposal.plan,
-        author,
-        on ? { skillsOn: (specialist) => on.get(specialist) ?? [] } : {},
-      );
+      const plan = await applyProjectPlan(tx, project, proposal.plan, author, {
+        ...(on ? { skillsOn: (specialist: string) => on.get(specialist) ?? [] } : {}),
+        ...(shown ? { skillsShown: (specialist: string) => shownFor(shown, specialist) } : {}),
+      });
       const items = proposal.firstSession.items.map((item) => {
         const t = named.get(item.key) as PlanTaskNamed;
         const taskId = plan.keyed[item.key] as string;
