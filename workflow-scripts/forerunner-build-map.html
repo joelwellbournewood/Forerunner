@@ -77,7 +77,7 @@ details li{margin:5px 0}
 <div class="wrap">
 <h1>Forerunner: where things stand</h1>
 <p class="lede"><b>The plan is now usability first.</b> Next comes one real project with the real model, then fixes for what it finds plus 15 known items, an independent check and the hand-over, about <b>Tuesday 22 December</b>. Work continues now: you said my weekly allowance is at 78%. I pause at 92% and carry on after the reset on Sunday.</p>
-<p class="stamp">Updated Wednesday 9 December 2026, 23:00 UTC. All times UTC.</p>
+<p class="stamp">Updated Thursday 10 December 2026, 00:45 UTC. All times UTC.</p>
 
 <div class="figs" role="list">
  <div class="fig" role="listitem"><div class="n">about 22 Dec</div><div class="l">hand-over (19 to 29 Dec); the old plan said 5 Jan</div></div>
@@ -95,9 +95,9 @@ details li{margin:5px 0}
   <li class="done"><span class="dot"></span><h3>Steps 1 to 4 <span class="tag t-done">Done</span><span class="when">6 to 8 Dec</span></h3><p>Stop always stops; the fixes from the 6 December real-model check; helpers (a cheaper model doing small jobs for the coder and the researcher) that you can see and switch off.</p></li>
   <li class="done"><span class="dot"></span><h3>What is left, ranked <span class="tag t-done">Done</span><span class="when">9 Dec</span></h3><p>Every open item rated by how much it matters to you. None of the 182 open fixes stops you using the app. See <a href="https://claude.ai/artifact/AjZrzCng2rbsSpy9Vm7w9R">the ranked list</a>.</p></li>
   <li class="stopped"><span class="dot"></span><h3>A01, the rounding work <span class="tag t-stop">Stopped</span><span class="when">9 Dec, 22:47</span></h3><p>It makes every screen show the same figure, cut to whole centimes. All of it rates "does not matter", so I stopped its last round. Its code is kept on its own branch.</p></li>
-  <li class="now"><span class="dot"></span><h3>Saving the new plan <span class="tag t-now">Now</span><span class="when">9 Dec, 23:00</span></h3><p>The plan, with the 7 rough edges you added, goes into the hand-over notes on GitHub once the project's checks pass. The test repository's GitHub token works.</p></li>
-  <li class="next"><span class="dot"></span><h3>1. A01 joins the main code <span class="when">about 4 h · tonight, 9 to 10 Dec</span></h3><p>Only if every test suite passes, then GitHub's checks on Windows and Linux. At the same time I design the real project and put it here before any money is spent.</p></li>
-  <li class="next"><span class="dot"></span><h3>2. A real project, start to finish <span class="when">about 13 h · from 10 Dec</span></h3><p>On the installed Linux app, with the real model and the forerunner-sandbox repository, capped at USD 25: a plan from a brief, a question answered, steering from chat, Stop and Continue, a restart, merging pull requests. I judge the result as you would.</p></li>
+  <li class="done"><span class="dot"></span><h3>The new plan saved <span class="tag t-done">Done</span><span class="when">9 Dec, 23:10</span></h3><p>The plan, with the 7 rough edges you added, is in the hand-over notes on GitHub.</p></li>
+  <li class="now"><span class="dot"></span><h3>1. A01 joins the main code <span class="tag t-now">Now</span><span class="when">about 4 h · started 23:12</span></h3><p>Merged on my machine without conflicts. The test runs found two things A01's unchecked last round broke, both fixed: an email test still expected the old wording of a cost under a centime, and the phone's Remote screen crashed on older Android phones (a text method their built-in browser lacks; a new check now catches this). On the fixed code every suite passed here (00:21), and on GitHub the desktop app (with the Windows and Linux installers) and Android passed. One Windows test failed because Docker on GitHub's machine took 15 seconds to answer, and that test waited on it for no reason. Fixed: the test no longer asks Docker (00:25); on the new GitHub run that Windows job passed. Two jobs are still running (00:45). It joins only if all pass.</p></li>
+  <li class="next"><span class="dot"></span><h3>2. A real project, start to finish <span class="tag t-you">Needs a new GitHub key</span><span class="when">about 13 h · from 10 Dec</span></h3><p>Designed and checked (00:44): the kite club's 2027 season page, with calendar files and tests, built on the installed Linux app with the real model over two days. Expected about USD 6, at most about 11; I stop all spending at USD 12, well under the 25 cap. Every step and every line I will type is on <a href="https://claude.ai/artifact/WDSzf7GzabYrDtg4kjtudp">the real project plan</a>. It cannot start yet: the test repository's GitHub key runs out today at 04:25.</p></li>
   <li class="pause"><span class="dot"></span><h3>Pause at 92% <span class="when">likely during step 2, about 10 to 11 Dec · until Sun 13 Dec, 05:00</span></h3><p>When the allowance reaches 92%, I stop and save. Work restarts by itself on Sunday at 05:10.</p></li>
   <li class="next"><span class="dot"></span><h3>3. Fix what it finds, 8 known fixes and 7 rough edges <span class="when">about 51 h · about 13 to 18 Dec</span></h3><p>The 8: agents skipping skills you switched on; a plan making a task wait for another task's file; paid work marked failed when GitHub limits requests; a skill not reaching the reviewer; Windows repositories with unusual file names; a token sent to the wrong GitHub on company servers; two missing safety tests.</p><p>The 7 rough edges you would notice: the Overview showing a waiting plan twice and a coded folder path; no word after Stop that the finished work was kept; Start sitting silent while GitHub is slow (two items); a Merge lost when you quit right after; an "Answer" button with nothing to answer.</p></li>
   <li class="next"><span class="dot"></span><h3>4. The independent final check <span class="when">about 33 h · about 18 to 21 Dec</span></h3><p>Agents who wrote none of the fixes walk every main use with the real model, including a task budget and the monthly cap stopping work midway. Up to USD 73.</p></li>
@@ -111,7 +111,8 @@ details li{margin:5px 0}
  <div class="box you">
   <h2>What I need from you</h2>
   <ul>
-   <li><b>Nothing urgent.</b> Thank you for the 78% reading. Another one now and then helps: I can only estimate it, and tonight my estimate was 8 points too high.</li>
+   <li><b>Now: a new GitHub key for the test repository.</b> The current one runs out today, 10 Dec at 04:25. A fine-grained token for joelwellbournewood/forerunner-sandbox only: Contents and Pull requests read and write, Metadata read, valid at least 7 days (30 covers the final check). Put it in the cloud environment menu, Edit "Forerunner", as the new value of FORERUNNER_TEST_GITHUB_TOKEN, not in the chat. The real project starts once I can see it.</li>
+   <li><b>Now and then:</b> a reading of my weekly allowance. Thank you for the 78% one; I can only estimate it, and my estimate was 8 points too high.</li>
    <li><b>Optional, before the final check (about 18 Dec):</b> a second GitHub account, for a real two-person check; your Claude login, to check paying through your subscription; and whether the final check may spend up to USD 73 or only USD 45.</li>
    <li><b>About 22 Dec:</b> install the new version and walk the six checklist steps (one needs Docker Desktop).</li>
   </ul>
@@ -125,7 +126,7 @@ details li{margin:5px 0}
  </div>
  <div class="box">
   <h2>Money</h2>
-  <p>Of the USD 100 for real-model checks: USD 1.38 spent (the 6 Dec check), USD 25 for the real project, about USD 73 for the final check. Everything else runs on free stand-ins. The app shows francs; this budget is in dollars because Claude bills in dollars.</p>
+  <p>Of the USD 100 for real-model checks: USD 1.38 spent (the 6 Dec check), up to USD 25 for the real project (expected about 6), about USD 73 for the final check. Everything else runs on free stand-ins. The app shows francs; this budget is in dollars because Claude bills in dollars.</p>
  </div>
 </aside>
 </div>

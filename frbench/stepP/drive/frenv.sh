@@ -1,0 +1,2 @@
+# Allowlist environment for every frp process (never secrets). Source, then: runuser -u frp -- env -i $FRENV <cmd>
+FRENV="PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/frp USER=frp LOGNAME=frp LANG=C.UTF-8 DISPLAY=:99 XDG_RUNTIME_DIR=/run/user/30033 HTTPS_PROXY=$HTTPS_PROXY https_proxy=$https_proxy NO_PROXY=$NO_PROXY no_proxy=$no_proxy GIT_SSL_CAINFO=/etc/ssl/frp-proxy-bundle.crt SSL_CERT_FILE=/etc/ssl/frp-proxy-bundle.crt NODE_EXTRA_CA_CERTS=/etc/ssl/frp-proxy-bundle.crt FORERUNNER_HOME=/home/frp/fr-p"

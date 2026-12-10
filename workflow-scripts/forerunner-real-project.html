@@ -1,0 +1,247 @@
+<title>Real Project Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&family=Source+Code+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: the run sheet for one real project, read by the owner before any money is spent
+   IDEA a run sheet: what happens, in order, with every line I will type printed as it will be typed
+   PICTURE the two days as a route of five legs (setup, day 1, the night, day 2, judging), with money guards beside it
+   COLOUR white ground, near-black ink; blue for what I type, amber for what I need from the owner, green for guards
+   TYPE Source Sans 3; Source Code Pro for typed lines
+   LAYOUT laptop: title and four figures, then route left and guards right; phone: stacked */
+:root{--bg:#fff;--ink:#16181d;--soft:#545a66;--rule:#e2e4e9;--tint:#f5f6f8;--green:#2e7d4f;--blue:#2459a6;--bluet:#eef3fb;--amber:#b86e00;--ambert:#fdf5e8;--grey:#c9ced6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121418;--ink:#eceef2;--soft:#a5abb8;--rule:#2b2f37;--tint:#1a1d23;--green:#5cbf86;--blue:#79a9e6;--bluet:#18212e;--amber:#f0a43a;--ambert:#2a2114;--grey:#4a505c}}
+:root[data-theme="dark"]{--bg:#121418;--ink:#eceef2;--soft:#a5abb8;--rule:#2b2f37;--tint:#1a1d23;--green:#5cbf86;--blue:#79a9e6;--bluet:#18212e;--amber:#f0a43a;--ambert:#2a2114;--grey:#4a505c}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:"Source Sans 3",system-ui,sans-serif;font-size:16px;line-height:1.5;margin:0}
+a{color:var(--blue)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));padding-block:28px 48px}
+h1{font-size:44px;line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:800}
+h2{font-size:24px;line-height:1.2;margin:0 0 10px;font-weight:800}
+h3{font-size:18px;margin:0 0 4px;font-weight:700}
+.lede{font-size:19px;line-height:1.45;margin:0 0 6px;max-width:62em}
+.stamp{color:var(--soft);font-size:14px;margin:0 0 20px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);margin-bottom:30px}
+.fig{padding:14px 16px 14px 0;min-width:0}
+.fig + .fig{padding-left:16px;border-left:1px solid var(--rule)}
+.fig .n{font-size:30px;font-weight:800;line-height:1.1}
+.fig .l{font-size:14px;color:var(--soft);margin-top:4px}
+@media (max-width:820px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(3){padding-left:0;border-left:0}.fig:nth-child(n+3){border-top:1px solid var(--rule)}}
+.need{background:var(--ambert);border-left:4px solid var(--amber);padding:14px 18px;margin:0 0 30px}
+.need h2{color:var(--amber)}
+.need ul{margin:6px 0 0;padding-left:18px}.need li{margin:4px 0}
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px;align-items:start}
+@media (max-width:820px){.main{grid-template-columns:minmax(0,1fr)}}
+.main > *{min-width:0}
+.leg{position:relative;padding:0 0 8px 34px}
+.leg::before{content:"";position:absolute;left:9px;top:24px;bottom:0;width:2px;background:var(--rule)}
+.leg:last-child::before{display:none}
+.leg .dot{position:absolute;left:0;top:4px;width:20px;height:20px;border-radius:50%;border:2px solid var(--blue);background:var(--bg)}
+.leg > h3 .when{font-size:14px;font-weight:600;color:var(--soft);margin-left:8px}
+.steps{list-style:none;margin:6px 0 18px;padding:0}
+.steps li{padding:7px 0;border-top:1px solid var(--rule);min-width:0}
+.steps li:first-child{border-top:0}
+.steps .k{font-weight:700;font-size:14px;color:var(--soft);display:inline-block;min-width:2.2em}
+.steps .c{font-size:13px;color:var(--soft);white-space:nowrap}
+.say{display:block;margin:6px 0 2px;padding:7px 10px;background:var(--bluet);border-left:3px solid var(--blue);font-family:"Source Code Pro",ui-monospace,monospace;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.say .w{display:block;font-family:"Source Sans 3",system-ui,sans-serif;font-size:12px;font-weight:700;color:var(--blue);margin-bottom:2px}
+.box{border-top:2px solid var(--ink);padding-top:10px;margin-bottom:26px}
+.box.g{border-top-color:var(--green)}
+.box ul{margin:6px 0 0;padding-left:18px}.box li{margin:6px 0}
+.box p{margin:6px 0}
+.small{font-size:14px;color:var(--soft)}
+section.band{margin-top:30px;padding-top:18px;border-top:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+@media (max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.two > *{min-width:0}
+.brief{font-size:17px;line-height:1.55;padding:14px 18px;background:var(--bluet);border-left:3px solid var(--blue);margin:8px 0 0}
+details summary{cursor:pointer;font-weight:700;font-size:16px;padding:4px 0}
+details ul{margin:8px 0 0;padding-left:18px}details li{margin:5px 0}
+@media (max-width:620px){h1{font-size:34px}}
+</style>
+<div class="wrap">
+<h1>The real project: the kite club's 2027 season</h1>
+<p class="lede"><b>Waiting for a new GitHub key; nothing spent yet.</b> I will use the installed Linux app the way a club secretary would, over two days, on the forerunner-sandbox repository, with the real Claude model. Then I judge the result as the club would. Every line I will type is on this page, word for word.</p>
+<p class="stamp">Written Thursday 10 December 2026, 00:45 UTC. All times UTC. Lines with &lt;…&gt; get the task's real title, as the app shows it, when I type them.</p>
+
+<div class="figs" role="list">
+ <div class="fig" role="listitem"><div class="n">about USD 6</div><div class="l">expected cost; about USD 11 at worst</div></div>
+ <div class="fig" role="listitem"><div class="n">USD 8 / 12</div><div class="l">I skip optional steps at 8 and stop all spending at 12; your limit is 25</div></div>
+ <div class="fig" role="listitem"><div class="n">CHF 16</div><div class="l">the app's own monthly cap, set first; the project gets CHF 12</div></div>
+ <div class="fig" role="listitem"><div class="n">about 13 h</div><div class="l">of my time over two days and one night; 47 steps</div></div>
+</div>
+
+<div class="need">
+ <h2>What I need from you first</h2>
+ <p style="margin:4px 0">The test repository's GitHub key runs out today, <b>10 December at 04:25 UTC</b>, and the project needs a day and a night. Please make a new <b>fine-grained token</b> on GitHub:</p>
+ <ul>
+  <li><b>Repository access:</b> only joelwellbournewood/forerunner-sandbox.</li>
+  <li><b>Permissions:</b> Contents read and write, Pull requests read and write, Metadata read.</li>
+  <li><b>Expiry:</b> at least 7 days; 30 days also covers the final check.</li>
+  <li><b>Where:</b> the cloud environment menu in the session's title bar, Edit "Forerunner", and replace the value of FORERUNNER_TEST_GITHUB_TOKEN. Not in the chat.</li>
+ </ul>
+ <p class="small" style="margin:8px 0 0">Before starting I read only the key's expiry date, never the key. I start only with more than 24 hours left on it.</p>
+</div>
+
+<div class="main">
+<div>
+ <h2>The run, in order</h2>
+
+ <div class="leg"><span class="dot"></span><h3>Setup <span class="when">steps 1 to 9 · under USD 0.01</span></h3>
+ <ol class="steps">
+  <li><span class="k">1</span>Check that both keys are present, the new GitHub key's expiry date, and that the repository has no open pull requests. Nothing starts with under 24 hours left on the key.</li>
+  <li><span class="k">2</span>Put two things in the repository, as the club would have them: <i>kite/season-2027.txt</i> (the eight club days) and a house-style skill, <i>kite-house-style</i>, that every page must follow.</li>
+  <li><span class="k">3</span>Install the Linux package (version 1.0.4, from the green desktop build) and run its self-test as an ordinary user.</li>
+  <li><span class="k">4</span>Start the installed app with nothing inherited: no Claude key, no GitHub key, checked in its running processes. <b>Docker runs here too</b>, so reviews run in their sandbox as they would on your PC.</li>
+  <li><span class="k">5</span>Open the same screens the window shows in a browser I can type into (the Linux window has no remote typing); the real window is checked with screenshots and clicks.</li>
+  <li><span class="k">6</span>The first-run setup.
+   <span class="say"><span class="w">Your name</span>Sam</span>
+   <span class="say"><span class="w">Agent name</span>Kestrel</span>
+   <span class="say"><span class="w">Time zone</span>Europe/Zurich</span></li>
+  <li><span class="k">7</span>Paste the Claude key and the GitHub key into the setup screens, as a person does; the app checks both. This is the only place the keys go.</li>
+  <li><span class="k">8</span>Finish setup; the app restarts its background service with the keys.</li>
+  <li><span class="k">9</span>Lower the monthly cap in Settings before any work.
+   <span class="say"><span class="w">Monthly cap, CHF</span>16</span></li>
+ </ol></div>
+
+ <div class="leg"><span class="dot"></span><h3>Day 1 <span class="when">steps 10 to 31 · about USD 3</span></h3>
+ <ol class="steps">
+  <li><span class="k">10</span>New project on the repository an earlier install used; press Create, then Take it over.
+   <span class="say"><span class="w">Name</span>Kite club season</span>
+   <span class="say"><span class="w">One line</span>A 2027 season page for the kite club, with calendar files and tests, that opens straight from the folder.</span>
+   <span class="say"><span class="w">Repository</span>https://github.com/joelwellbournewood/forerunner-sandbox</span>
+   The brief, below, goes in with it.</li>
+  <li><span class="k">11</span>Budgets by chat, each with one Yes.
+   <span class="say"><span class="w">Chat</span>set the project budget for Kite club season to 12 francs</span>
+   <span class="say"><span class="w">Chat</span>set the session budget for Kite club season to 3 francs</span></li>
+  <li><span class="k">12</span>Find the house-style skill under Extensions; switch it off and on, and read what it says.</li>
+  <li><span class="k">13</span>Read the plan card: each task, its skills (every page task should name kite-house-style), helpers, total cost, and what each task waits for. <span class="c">USD 0.12</span></li>
+  <li><span class="k">14</span>Ask the stronger model a real design question. <span class="c">USD 0.07</span>
+   <span class="say"><span class="w">Chat</span>use a stronger model: the season page must work when opened by double-clicking the file, with no server. Can it read the club days with fetch() from a file, or with a JavaScript module import, or should the data be a plain script that sets a variable? Compare the three and tell me which one to use.</span></li>
+  <li><span class="k">15</span>Change the plan on its card, with my own words. <span class="c">USD 0.08</span>
+   <span class="say"><span class="w">Change the plan</span>Two changes. Keep the club days in kite/events.js as a plain script that sets window.KITE_CLUB_DAYS and is loaded with a normal script tag, not JSON loaded with fetch and not a module, because the pages must work when opened straight from the folder. And put one .ics file per club day in kite/calendar/, named like 2027-03-07-lake-day.ics, plus kite/calendar/season-2027.ics with all eight club days. Every task that writes or changes a page in kite/ must follow the kite-house-style skill.</span></li>
+  <li><span class="k">16</span>Approve and start. <span class="c">USD 0.30</span></li>
+  <li><span class="k">17</span>Give the season-page task a budget small enough that it pauses in the middle of its work (the pause no real run has reached yet).
+   <span class="say"><span class="w">Task budget, CHF</span>0.24</span></li>
+  <li><span class="k">18</span>Change a waiting task by chat.
+   <span class="say"><span class="w">Chat</span>change "&lt;season page task&gt;": the month filter also needs an "All months" choice, and that is what the page shows first</span></li>
+  <li><span class="k">19</span>Hold a task by chat.
+   <span class="say"><span class="w">Chat</span>put "&lt;README task&gt;" on hold until I have seen the season page</span></li>
+  <li><span class="k">20</span>Answer the app's two questions (on its card, or in chat if it makes none).
+   <span class="say"><span class="w">Leaders' names</span>Yes, first names only, and only for these: Anna leads both Lake days, Marco leads the Hill day and Lea leads Night flying. Show no name for the other club days.</span>
+   <span class="say"><span class="w">Contact email</span>kite-club@example.org</span>
+   <span class="say"><span class="w">Chat, only if no question comes</span>remember that the season page may show first names only: Anna leads both Lake days, Marco leads the Hill day and Lea leads Night flying, and no name for the other club days; questions go to kite-club@example.org</span></li>
+  <li><span class="k">21</span>All day: check each agent actually read the skills its task names (on 6 Dec the coder read 1 of 2).</li>
+  <li><span class="k">22</span>Stop now in the middle of a coding task; read what it says about the work it kept.</li>
+  <li><span class="k">23</span>Start again with a note. <span class="c">USD 0.35</span>
+   <span class="say"><span class="w">Start session note</span>Go on with the calendar files from where you stopped.</span></li>
+  <li><span class="k">24</span>Watch the research task: sources for what Google Calendar and the iPhone need. <span class="c">USD 0.40</span></li>
+  <li><span class="k">25</span>The season page pauses at its budget; read its card ("where I stopped", "left to do"). <span class="c">USD 0.30</span></li>
+  <li><span class="k">26</span>Press Continue (CHF N more) on that card. <span class="c">USD 0.30</span></li>
+  <li><span class="k">27</span>Add a task mid-run, then make it wait for the calendar files.
+   <span class="say"><span class="w">Chat</span>add a task: on kite/trips.html, add an Add to calendar link next to Lake day for both 2027 Lake days, using the files in kite/calendar/</span>
+   <span class="say"><span class="w">Chat</span>make "&lt;the new task&gt;" wait for "&lt;calendar files task&gt;"</span>
+   <span class="say"><span class="w">Task budget, CHF, only for a retry of the pause</span>0.20</span></li>
+  <li><span class="k">28</span>Quit from the tray while the tests task runs ("Quit and stop").</li>
+  <li><span class="k">29</span>Reopen; the stopped session should say "Forerunner was closed" with the work kept; start again. <span class="c">USD 0.30</span></li>
+  <li><span class="k">30</span>Make the tests wait for the season page, and check that a test never runs before the file it needs exists. <span class="c">USD 0.25</span>
+   <span class="say"><span class="w">Chat</span>make "&lt;tests task&gt;" wait for "&lt;season page task&gt;"</span></li>
+  <li><span class="k">31</span>Press Merge on a pull request, then quit within 5 seconds: the merge must either land or be reported truthfully after reopening.</li>
+ </ol></div>
+
+ <div class="leg"><span class="dot"></span><h3>The night <span class="when">the app is closed</span></h3>
+ <ol class="steps"><li><span class="k">·</span>The dashboard gets the money read from the app's own ledger, with the time it was read.</li></ol></div>
+
+ <div class="leg"><span class="dot"></span><h3>Day 2 <span class="when">steps 32 to 42 · about USD 1</span></h3>
+ <ol class="steps">
+  <li><span class="k">32</span>Reopen and look before typing: nothing stale, no plan shown twice, no coded folder path, Start not silent; the Decisions list has yesterday's answers with dates.</li>
+  <li><span class="k">33</span>Ask chat about yesterday by date; the last question is a control (we never discussed a map). <span class="c">USD 0.04</span>
+   <span class="say"><span class="w">Chat</span>What did I decide about showing leaders' names on the season page, and on which day?</span>
+   <span class="say"><span class="w">Chat</span>Which pull requests did we merge &lt;day&gt;, and which are still waiting for me?</span>
+   <span class="say"><span class="w">Chat</span>When did the season page stop at its budget, and what did it say was left to do?</span>
+   <span class="say"><span class="w">Chat</span>What did we decide &lt;day&gt; about how the page loads the club days, and why?</span>
+   <span class="say"><span class="w">Chat</span>Did we ever decide to show the club days on a map?</span>
+   &lt;day&gt; is "yesterday" if day 2 is a new date in Zurich, otherwise the date itself.</li>
+  <li><span class="k">34</span>Ask for longer thinking on the merge order. <span class="c">USD 0.02</span>
+   <span class="say"><span class="w">Chat</span>think it through: the tests and the season page were written by different tasks. Which pull requests waiting for me should I merge first, in which order, and why?</span></li>
+  <li><span class="k">35</span>Merge the season page, which needs the data file merged first ("Merges #N first").</li>
+  <li><span class="k">36</span>Add a second skill, <i>kite-tests</i>, and switch it on for the tester and the critic only.</li>
+  <li><span class="k">37</span>Redo the tests with a note.
+   <span class="say"><span class="w">Redo note</span>Follow the kite-tests skill that is now in the repository: name each test file after the page it checks, start each file with a // Checks: line, and fix today to 2027-03-01 instead of reading the clock.</span></li>
+  <li><span class="k">38</span>Resume the held task by chat.
+   <span class="say"><span class="w">Chat</span>I have seen the season page now, go on with "&lt;README task&gt;"</span>
+   <span class="say"><span class="w">Chat, if the first is not understood</span>resume "&lt;README task&gt;"</span></li>
+  <li><span class="k">39</span>Start a session; check the Redo used the new skill. <span class="c">USD 0.60</span></li>
+  <li><span class="k">40</span>Add a task by chat; it should get the skills switched on for its agent. <span class="c">USD 0.20</span>
+   <span class="say"><span class="w">Chat</span>add a task: rewrite the tests in kite/ so they follow the kite-tests skill</span></li>
+  <li><span class="k">41</span>Merge everything left, including one that waits on another; handle any conflict card. <span class="c">USD 0.10</span></li>
+  <li><span class="k">42</span>Walk every screen and read every figure; the Costs page, the app's own ledger and Settings must agree to the centime.</li>
+ </ol></div>
+
+ <div class="leg"><span class="dot"></span><h3>Judging <span class="when">steps 43 to 47 · no cost</span></h3>
+ <ol class="steps">
+  <li><span class="k">43</span>The tests pass, and catch mistakes I plant (a wrong date, a wrong time).</li>
+  <li><span class="k">44</span>The page works opened by double-click, with no internet, at phone width; facts match the club's file; "Next club day" is right on 1 Mar, 2 Aug and 4 Oct 2027.</li>
+  <li><span class="k">45</span>The calendar files give the right time on a phone, including across the 28 March clock change.</li>
+  <li><span class="k">46</span>Both skills' rules followed; my two answers shown exactly; the research sources open.</li>
+  <li><span class="k">47</span>Notes on what worked and what did not, with screenshots; anything broken goes into step 3 of the plan.</li>
+ </ol></div>
+</div>
+
+<aside>
+ <div class="box g">
+  <h2>Money guards</h2>
+  <ul>
+   <li><b>The app's monthly cap:</b> lowered to CHF 16 (about USD 20) before any work; it stops work at 100%. Raising it needs a paired phone, which does not exist here, so it cannot be raised by accident.</li>
+   <li><b>Project CHF 12, session CHF 3,</b> set by chat.</li>
+   <li><b>No task budget above CHF 0.40.</b></li>
+   <li><b>One "stronger model" ask and one "think it through"</b>; never "use the best model".</li>
+   <li><b>My own stops:</b> at USD 8 I skip optional steps; at USD 12 I press Stop and end all model spending.</li>
+   <li><b>What the dashboard shows:</b> only figures read from the app's ledger, with the time read. If the Costs page and the ledger disagree, I stop and find out why.</li>
+  </ul>
+ </div>
+ <div class="box">
+  <h2>What the check changed</h2>
+  <p>An independent check against the code found 19 problems in the design; all are fixed above. The ones that matter:</p>
+  <ul>
+   <li>The GitHub key runs out today (the design thought January).</li>
+   <li>The planned start would have handed the app both keys in the background. It now starts with nothing inherited, and I check.</li>
+   <li>The season page's budget went up to CHF 0.24, so it pauses mid-work instead of refusing to start.</li>
+   <li>A task added mid-run could start before its "wait for" line is confirmed; I send both lines together and watch.</li>
+   <li>Button names corrected ("Continue", "Preview and apply"); the tray menu opens with a right click.</li>
+   <li>The cost estimate rose from USD 3 to about 6.</li>
+  </ul>
+ </div>
+ <div class="box">
+  <h2>What it does not try</h2>
+  <ul>
+   <li>The monthly cap stopping work midway (needs CHF 13 to 16 of spending): the final check does it with a small cap.</li>
+   <li>Windows: you walk that.</li>
+   <li>The phone app, email, voice, a second person, your Claude subscription.</li>
+   <li>A key running out mid-run: the app gives no warning before a GitHub key expires. I note it as a finding.</li>
+  </ul>
+ </div>
+</aside>
+</div>
+
+<section class="band">
+ <div class="two">
+  <div>
+   <h2>The brief I give it</h2>
+   <p class="brief">For our 2027 season, please make a season page, kite/season.html, from our club days in kite/season-2027.txt. It needs a month filter, a "Next club day" line at the top (after the last club day it should say "The 2027 season is over."), and an Add to calendar file for each club day in kite/calendar/ that works in Google Calendar and on the iPhone: look up what they need and say where you found it. Link the page from kite/index.html and kite/events.html, add a short note to README.md, and add tests that run with node --test. The pages must keep working when opened by double-clicking, with nothing loaded from the internet. Two things I have not decided, so ask me before the page is built: may the page show the first name of the member who leads each club day, and which email address should people write to with questions?</p>
+  </div>
+  <div>
+   <h2>What should land on GitHub</h2>
+   <ul>
+    <li><b>kite/season.html:</b> eight club days, a month filter starting at "All months", a "Next club day" line, and "The 2027 season is over." after 3 October.</li>
+    <li><b>kite/events.js</b> (the club days) and <b>kite/style.css</b> (from the house style).</li>
+    <li><b>kite/calendar/:</b> one calendar file per club day, plus the whole season.</li>
+    <li><b>Links</b> from the home and events pages, and Add to calendar next to Lake day on the trips page.</li>
+    <li><b>Tests</b> that pass with node --test, the old footer test included; a short README note; research notes with sources.</li>
+   </ul>
+   <p class="small">It can be judged without trusting the app: the dates are fixed in the club's file, each calendar time is right or wrong (7 March is winter time, the other seven Sundays summer time), and the page opens from the folder or it does not.</p>
+  </div>
+ </div>
+</section>
+
+<p class="small" style="margin-top:30px">Source: the design made by three independent designers, a judge, and an adversarial check against the code (10 Dec, 00:44 UTC), with my changes: Docker runs here, and Day 2 starts only on a new Zurich date if it can. Back to <a href="https://claude.ai/artifact/RvYzCVB4ueAM6P8B2PeaXY">the dashboard</a>.</p>
+</div>

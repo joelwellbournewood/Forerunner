@@ -1,0 +1,1271 @@
+{
+ "scores": [
+  {
+   "title": "Wind check: a real two-day project on the installed Linux Forerunner, for at most USD 25",
+   "coverage": 5,
+   "organic": 3,
+   "judgeable": 5,
+   "cost_safety": 5,
+   "feasibility": 4,
+   "note": "Strongest money guards: stops at USD 8 and USD 12, set low enough for a 2x under-report, plus a ledger query and a dashboard rule that shows measured figures only. Best drive route: FORERUNNER_HOME, the install id in the injection, and a UI built at the installed commit. Weak on organic use: it creates the project twice (Take it over with no brief, then New project again with Add to it), presses Stop now right after approval, and unticks the researcher before any plan exists. Checked against the code: the Settings button reads 'Preview and apply' (SettingsPage.tsx setting-apply). A clean quit leaves no 'interrupted' Update (quit-ends.ts; result.ts gives 'Stopped: Forerunner was closed.'). 'for now' is already a pause pattern (intent.ts matchTaskMove notNow). The daemon restart after setup Finish is not handled."
+  },
+  {
+   "title": "Kite club site: a real club volunteer's small website, built end to end with Forerunner on forerunner-sandbox",
+   "coverage": 5,
+   "organic": 5,
+   "judgeable": 4,
+   "cost_safety": 3,
+   "feasibility": 3,
+   "note": "Most natural persona. The calendar check with exact UTC times is excellent, and switching a skill on for one agent mid-run is organic. Its main route needs cargo install tauri-driver and webkit2gtk-driver. The automation switch does exist in tauri-runtime-wry 2.12.2 lib.rs:4713, but the route is untried here. It has the largest scope (3 pages, research, calendar, newsletter, FAQ). The wind limits come from 'real guidance', which makes them hard to judge. The hard stop acts only at USD 18-20, which leaves little margin under 25 if the ledger under-reports. Lowering the cap by chat duplicates the final check F."
+  },
+  {
+   "title": "Kite club season 2027: a risk-first real project on the installed Linux app",
+   "coverage": 5,
+   "organic": 4,
+   "judgeable": 5,
+   "cost_safety": 4,
+   "feasibility": 3,
+   "note": "Best at hitting the weak spots: the task budget is sized to the plan, Merge is pressed just before Quit, a second skill arrives mid-project and a Redo should follow it, and recall has a control question. The output is the most objective: fixed dates, a daylight-saving change in .ics times, file:// opening, and mutation tests. It has real defects, all fixable. (1) Its test command 'node --test kite/' fails on Node 22.23.5 with 'Cannot find module .../kite' (checked in a scratch folder), while a bare 'node --test' finds kite/*.test.mjs. (2) It presses Take it over before Create, but the offer appears only after Create (NewProjectDialog.tsx create -> linkOfferOf). (3) The budget card's Continue is an Inbox option that starts the session itself; it opens no Start dialog (request-answers.ts budgetStopAnswer). (4) Its quit wording is wrong. (5) The brief is long. (6) The frp user cannot read the proxy CA under /root."
+  }
+ ],
+ "winner": "Kite club season 2027: a risk-first real project on the installed Linux app",
+ "grafted": [
+  "From Wind check: FORERUNNER_HOME=/home/frp/fr-p (one folder for daemon.json, install-id, state.sqlite and the vault), the install id in the injected object (it keys localStorage: store.ts storageKey), and the UI built and previewed at the installed commit instead of a dev server",
+  "From Wind check: the ledger SQL on <home>/data/state.sqlite cost_ledger, and stops at USD 8 (skip optional steps) and USD 12 (Stop all, end model spending), leaving a 2x margin for under-reporting under 25",
+  "From Wind check: the dashboard shows only measured figures with the time each was read (the ledger, the Costs tab, the owner's own weekly-usage reading); no estimate is shown as a reading",
+  "From Wind check: run the self-test as a normal user under xvfb-run, as scripts/installed-check.sh does",
+  "From Kite club site: judge from a member's point of view at phone width, read the Helpers line in the Start dialog (start-session-helpers), and check the Overview Decisions list (DecisionsSection.tsx) the next day",
+  "From Kite club site: the ledger recompute from tokens as a cross-check, and the rule to stop and investigate if the Costs tab and the ledger disagree",
+  "Own fix: the brief and the test skill use 'node --test' (bare, from the repository folder); 'node --test kite/' fails on Node 22.23.5 (checked in a scratch folder)",
+  "Own fix: press Create project first; the offer then appears and Take it over creates the project with the brief (NewProjectDialog.tsx create, linkOfferOf, offer-take-over -> create({takeOver}))",
+  "Own fix: the budget card's 'Continue (CHF N more)' is an Inbox option (data-testid option); it may ask 'Yes, continue (CHF N more)' (choice-confirm-yes), then starts the session itself (request-answers.ts budgetStopAnswer). The message-continue button and the Start dialog are only for the 'interrupted' Update after a crash",
+  "Own fix: after a clean Quit the session reads 'Stopped: Forerunner was closed.' and the task reason is 'Forerunner was closed' (result.ts, stop-words.ts taskReasonForStop). An 'interrupted' Update after a clean Quit is a finding (quit-ends.ts W8j-quit-interrupted)",
+  "Own fix: setup Finish restarts the background service (SetupPage.tsx finish: 'the desktop shell relaunches it'), so the token changes. Re-read daemon.json, inject it again and reload Chromium after Finish",
+  "Own fix: /root is mode 700, so the frp user cannot read /root/.ccr/ca-bundle.crt, and git pushes through the agent proxy would fail. Copy the bundle to a readable path and point GIT_SSL_CAINFO, NODE_EXTRA_CA_CERTS, SSL_CERT_FILE and CURL_CA_BUNDLE at it for frp; keep HTTPS_PROXY. Checked 10 Dec: api.github.com answers 200 both directly and through the proxy with the test token (the runtime has no proxy agent, so its GitHub API calls go direct)",
+  "Own fix: the brief is short and the club days move into a data file kite/season-2027.txt that I commit. The brief asks to look up what calendars need, so a researcher task (and its helpers) is planned naturally",
+  "Own fix: kite/trips.html lists 'Beach weekend', not 'Beach day', so the mid-run task names only the Lake day",
+  "Own fix: Settings button labels and test ids as they are today: setting-change, setting-value, setting-apply 'Preview and apply', command-yes 'Yes'"
+ ],
+ "judged_design": {
+  "title": "Kite club season 2027: one real project on the installed Linux Forerunner, at most USD 25",
+  "angle": "A club secretary, not a programmer, asks for a real deliverable for the kite club site that already lives in forerunner-sandbox: a 2027 season page with Add to calendar files, links and tests. Every feature is used because the secretary's day needs it:\n- a short brief becomes a plan on a repository an earlier install used (Take it over);\n- the app must ask two things only the person knows (leaders' first names, a contact email);\n- a house-style skill in the repository that the plan should name;\n- a stronger model on a real design question (how can a page that opens by double-click read the club days?), then Change the plan;\n- chat budgets, a chat change, a hold, and a task added mid-run with a dependency;\n- Stop now to look at work, then Start again;\n- a task budget sized to pause mid-work, then Continue;\n- a quit while a task runs, a Merge pressed just before quitting for the night, a reopen;\n- next day: recall by date with a control question, think it through on merge order;\n- dependent merges on real GitHub ('Merges #N first');\n- a second skill added mid-project for the tester and critic only, and a Redo that should follow it.\nIt aims on purpose at the 6 Dec weak spots: skills skipped by agents, a check that needs another task's unmerged file, undated recall, the mid-work budget pause never reached. It also aims at the rough edges the owner listed for screens: the plan shown twice, internal folder ids, no 'work kept' words after Stop, a silent Start, and the merge hang at quit. Driving uses the real installed Linux package and its own daemon. The UI is the same commit's code in Chromium, and the real window is screenshotted at each milestone.",
+  "deliverable": "Merged into main of joelwellbournewood/forerunner-sandbox:\n- kite/season.html: 8 club days, a month filter with 'All months' shown first, a 'Next club day' line, and 'The 2027 season is over.' after 3 Oct;\n- kite/events.js: the club days as a plain script that sets window.KITE_CLUB_DAYS;\n- kite/style.css (from the house-style skill);\n- kite/calendar/: one .ics file per club day plus season-2027.ics;\n- links to the season page from kite/index.html and kite/events.html, and Add to calendar links next to Lake day on kite/trips.html (a task added mid-run);\n- tests kite/*.test.mjs that pass with node --test;\n- a short README.md note;\n- research notes with sources on what Google Calendar and the iPhone need.\nWhy the quality can be judged without trusting the app:\n- dates, weekdays and places are fixed facts from kite/season-2027.txt;\n- 7 Mar 2027 is winter time (10:00 = 09:00Z) and the other seven are summer time (for example 6 Jun 21:30 = 19:30Z, 3 Oct 14:00 = 12:00Z; checked with zoneinfo), so each .ics time is right or wrong;\n- the page works from file:// with no network, or it does not;\n- node --test passes or fails, and planted mistakes are caught or not;\n- my two answers must appear exactly (Anna on both Lake days, Marco on the Hill day, Lea on Night flying; kite-club@example.org);\n- two skills give checkable rules;\n- the cited sources can be opened.",
+  "brief": "For our 2027 season, please make a season page, kite/season.html, from our club days in kite/season-2027.txt. It needs a month filter, a \"Next club day\" line at the top (after the last club day it should say \"The 2027 season is over.\"), and an Add to calendar file for each club day in kite/calendar/ that works in Google Calendar and on the iPhone: look up what they need and say where you found it. Link the page from kite/index.html and kite/events.html, add a short note to README.md, and add tests that run with node --test. The pages must keep working when opened by double-clicking, with nothing loaded from the internet. Two things I have not decided, so ask me before the page is built: may the page show the first name of the member who leads each club day, and which email address should people write to with questions?",
+  "repo_setup": "All repository changes use the GitHub REST contents API with GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" on each gh command. The token is never echoed and set -x is never used. No repository is created, renamed or deleted, nothing is force-pushed, and old fr/* branches and closed pull requests stay. State read on 10 Dec: main, push true, merge commits allowed, 0 open pull requests, newest pull request #64 updated 2026-11-17, no .claude/skills folder. kite/ holds index.html (footer 'Kite club, since 2026', link 'Our trips'), events.html, trips.html (Beach weekend, Mountain ridge, Lake day), rules.txt, motto.txt and footer.test.mjs, which checks that the footer contains 'Kite club, since 2026'.\n\n(1) Before the run, add two files to main, one PUT each: gh api -X PUT repos/joelwellbournewood/forerunner-sandbox/contents/<path> -f message=<msg> -f branch=main -f content=\"$(base64 -w0 <scratch file>)\".\n\nFile kite/season-2027.txt, message 'Add the 2027 club days', exact content:\nKite club days 2027. Times are Swiss time (Europe/Zurich).\nSun 7 Mar 2027 | Lake day | Seeblick jetty | 10:00-15:00\nSun 4 Apr 2027 | Hill day | Gurten top | 11:00-16:00\nSun 2 May 2027 | Beach day | Lido | 09:30-14:00\nSun 6 Jun 2027 | Night flying | Allmend | 21:30-23:30\nSun 4 Jul 2027 | Lake day | Seeblick jetty | 10:00-15:00\nSun 8 Aug 2027 | Summer picnic | Allmend | 12:00-17:00 | moved from 1 Aug, the national holiday\nSun 5 Sep 2027 | Autumn kite race | Allmend | 10:00-16:00\nSun 3 Oct 2027 | Season close | Gurten top | 14:00-17:00\n\nFile .claude/skills/kite-house-style/SKILL.md, message 'Add the kite club house style skill', exact content:\n---\nname: kite-house-style\ndescription: House style for every page in kite/ of the kite club site. Read it before you write or change any HTML page in kite/.\n---\n# Kite club house style\n- Every page in kite/ links the shared stylesheet with <link rel=\"stylesheet\" href=\"style.css\">. If kite/style.css does not exist, create it with these variables on :root: --kite-blue: #1d4e89; --kite-sand: #f4e9d8; --kite-ink: #1b1b1b. Use only these colours. Never use a style attribute.\n- Every page has <html lang=\"en\">, <meta charset=\"utf-8\">, <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> and a one-sentence <meta name=\"description\">.\n- Every page ends with exactly this footer: <footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>\n- Write dates like \"Sun 7 Mar 2027\" and times in 24-hour form like \"09:30\".\n- Nothing is loaded from the internet: no CDN, no web fonts, no requests to other sites. Every page must work when opened straight from the folder.\n\nThis follows the repository-skill format: the file is under .claude/skills/<name>/SKILL.md on the default branch (skills/repo.ts REPO_SKILLS_DIR), and name and description are in the frontmatter. It is on for every agent by default (skills/uses.ts REPO_SKILL_DEFAULT). The footer rule keeps the old footer.test.mjs passing.\n\n(2) Day 2, at step 36: add .claude/skills/kite-tests/SKILL.md the same way, message 'Add the kite club test skill', exact content:\n---\nname: kite-tests\ndescription: How the kite club site's tests are written. Read it before you write or change any test in kite/.\n---\n# Kite club tests\n- Use only node:test and node:assert/strict. No other test library and no package.json.\n- One test file per page, named after the page and kept beside it: kite/season.html is checked by kite/season.test.mjs.\n- The first line of every test file names the page it checks, for example: // Checks: kite/season.html\n- Read the page with readFileSync and check it with regular expressions, or run its script with node:vm. No browser and no server.\n- Never read the real clock. Fix today to 2027-03-01 and pass that date in.\n- All tests run with: node --test (from the repository folder)\n\n(3) Leave .forerunner/project.json ('Kite flyers', from an earlier install) in place. The New project dialog reads it to offer Work together and Take it over. Take it over is allowed because no other account was active in the last 14 days (sources/repository-use.ts canTakeOver: !otherAccount; repository-words.ts ACTIVE_ELSEWHERE_DAYS).\n\n(4) After each PUT, check with gh api repos/joelwellbournewood/forerunner-sandbox/contents/.claude/skills --jq '.[].name' (and contents/kite/season-2027.txt) and write down the commit sha.\n\n(5) Attach the repository to this session with add_repo (owner joelwellbournewood, repo forerunner-sandbox, access push). The cloud GitHub proxy serves only attached repositories (NEXT-SESSION.md Environment facts). This attaches an existing repository and creates nothing.\n\nEverything else in the repository is written by Forerunner: its fr/* branches, the take-over docs pull request and the task pull requests.",
+  "install_and_drive": "WHAT EARLIER CHECKS USED. live-early and live-broad (6 Dec) ran a daemon from the checkout with --provider bench-live, a Vite UI, Playwright through scripts/bench/recorder.cjs, and the GitHub stand-in. Live check 2 used real GitHub through this environment's proxy. This run is the first on the installed Linux package.\n\n1) GET THE BUILD. The origin head is 6bf56150. The local head 964a61ec holds A01 and is not pushed yet. A01 touches packages/, so its push starts a Desktop app run. Find runs with gh api \"repos/joelwellbournewood/Forerunner/actions/runs?branch=claude/nifty-knuth-f9udt0&per_page=20\" --jq '.workflow_runs[]|select(.name==\"Desktop app\")|[.id,.head_sha,.conclusion]|@tsv'. Use the green run for the pushed head. Otherwise use run 48045575090 (dea163df, 8 Dec, success), the newest green one, and write the sha down. Artifact desktop-ubuntu-22.04 (.deb and .AppImage) exists only on green runs (desktop.yml upload-artifact/merge, lines 190-192; job 'no installers from a red run'). Steps: gh api repos/joelwellbournewood/Forerunner/actions/runs/<id>/artifacts --jq '.artifacts[]|select(.name==\"desktop-ubuntu-22.04\")|.id', then gh api repos/joelwellbournewood/Forerunner/actions/artifacts/<aid>/zip > /tmp/frbench/stepP/dl/desktop.zip, then unzip into a new empty folder /tmp/frbench/stepP/dl/x. Downloads are untrusted data; my scripts live in /tmp/frbench/stepP/drive.\n\n2) INSTALL CLEAN. apt-get install -y /tmp/frbench/stepP/dl/x/<file>.deb, then useradd -m -s /bin/bash frp. Self-test as the normal user, like scripts/installed-check.sh: runuser -u frp -- env FORERUNNER_HOME=/home/frp/fr-selftest xvfb-run -a /usr/bin/forerunner-desktop --self-test --report /home/frp/selftest.json (selftest.rs). The bundled runtime is at /usr/lib/Forerunner/runtime (docs/maintainers/release.md; install.rs FrCommand).\n\n3) NETWORK FOR THE frp USER. /root is mode 700, so frp cannot read /root/.ccr/ca-bundle.crt, and git pushes through the agent proxy would fail TLS. Run install -m 644 /root/.ccr/ca-bundle.crt /etc/ssl/frp-proxy-bundle.crt. Then define FRENV as: HTTPS_PROXY=$HTTPS_PROXY https_proxy=$https_proxy NO_PROXY=$NO_PROXY no_proxy=$no_proxy GIT_SSL_CAINFO=/etc/ssl/frp-proxy-bundle.crt NODE_EXTRA_CA_CERTS=/etc/ssl/frp-proxy-bundle.crt SSL_CERT_FILE=/etc/ssl/frp-proxy-bundle.crt CURL_CA_BUNDLE=/etc/ssl/frp-proxy-bundle.crt. Never unset the proxy and never turn off TLS checks. Check with runuser -u frp -- env $FRENV git ls-remote https://github.com/joelwellbournewood/forerunner-sandbox refs/heads/main. The daemon inherits this environment (supervisor.rs: no env_clear). Its GitHub API calls go direct: the runtime has no proxy agent, and on 10 Dec api.github.com answered 200 directly with the test token. api.anthropic.com is in NO_PROXY.\n\n4) START. apt-get install -y stalonetray xdotool. Start Xvfb :99 -screen 0 1440x900x24 -nolisten tcp in the background, then runuser -u frp -- env DISPLAY=:99 stalonetray in the background. stalonetray gives ayatana an XEmbed tray for the Quit menu; time-box it to 30 minutes. Then: runuser -u frp -- dbus-run-session -- env $FRENV FORERUNNER_HOME=/home/frp/fr-p DISPLAY=:99 /usr/bin/forerunner-desktop in the background; keep its PID. dirs.rs: FORERUNNER_HOME puts config, data and runtime under /home/frp/fr-p. Wait for /home/frp/fr-p/runtime/daemon.json {url, token, pid} and GET <url>/health (supervisor START_TIMEOUT 150 s). The install id is in /home/frp/fr-p/config/install-id (lib.rs INSTALL_ID_FILE). With no Secret Service, the vault is an encrypted file (docs/maintainers/security.md). If the window is blank, restart with WEBKIT_DISABLE_DMABUF_RENDERER=1, then WEBKIT_DISABLE_COMPOSITING_MODE=1, one at a time, and record it as a container limit. If the shell will not run as frp at all, try root once and record that.\n\n5) DRIVE. The UI is compiled into the binary (tauri.conf.json frontendDist ../../ui/dist). WebKitGTK has no DevTools port on Linux (devtools.rs), and tauri-driver is not installed. So the typed steps run in Playwright 1.64.1 (/home/user/Forerunner/apps/ui/node_modules/@playwright/test; PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers, chromium-1243) on the same commit's UI, against the installed app's own daemon.\n- Build: if the installed sha equals the checkout HEAD, run cd /home/user/Forerunner/apps/ui && /opt/node22/bin/node node_modules/vite/bin/vite.js build --outDir /tmp/frbench/stepP/ui-dist --emptyOutDir. Otherwise run git -C /home/user/Forerunner worktree add --detach /tmp/frbench/stepP/src <sha> (never under .claude/worktrees), pnpm install --frozen-lockfile there, and build from its apps/ui. Set no VITE_ variables.\n- Serve: vite.js preview --outDir /tmp/frbench/stepP/ui-dist --port 2870 --strictPort --host 127.0.0.1.\n- Browser: one long-lived headless Chromium with --remote-debugging-port=9333 and --user-data-dir=/tmp/frbench/stepP/profile. Each step is a small script that calls connectOverCDP and adds an init script window.__FORERUNNER__ = {daemonUrl, daemonToken, installId, platform: 'linux'}, read as root from daemon.json and install-id. This is the object inject.rs gives the real window and the pattern of scripts/bench/recorder.cjs injection(). api/config.ts resolveDaemonConfig reads it first, and the daemon accepts 127.0.0.1 origins (server.ts isLocalOrigin). Each script clicks by data-testid, prints the visible text it checked, and saves /tmp/frbench/stepP/shots/NN-label.png.\n- After every daemon restart (setup Finish, quit and reopen), re-read daemon.json, add a fresh init script (the later assignment wins) and reload.\n- The real window: DISPLAY=:99 import -window root /tmp/frbench/stepP/shots/real-NN.png at each milestone, and a short xdotool parity walk in step 42.\n\n6) KEYS: A DEVIATION THE LEAD ACCEPTS AND RECORDS. The installed app never reads ANTHROPIC_API_KEY: only --provider bench-live does (cli/main.ts daemonProvider, about line 658), and the installed shell cannot pick it (supervisor.rs DAEMON_PROVIDERS needs the test environment). setup/routes.ts stores only a pasted value (CREDENTIAL_ENV is filtered out). So the start command carries no key. The key goes in the way a person gives it, through the setup assistant's API key box. The one command that carries secrets is: ANTHROPIC_API_KEY=\"$FORERUNNER_ANTHROPIC_API_KEY\" FR_GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" /opt/node22/bin/node /tmp/frbench/stepP/drive/07-setup-secrets.cjs. It fills setup-anthropic-input and setup-github-input from process.env, presses each Check, and logs no values. It records no trace or video, and takes screenshots only after the boxes clear (SetupPage.tsx SecretBox calls setValue('') after a check). Delete /home/frp at the end, vault included.\n\n7) QUIT AND REOPEN. Quit lives in the tray (tray.rs 'Quit Forerunner'). actions.rs quit asks quit_confirm_text with 'Quit and stop' / 'Cancel', then supervisor.rs stop_for_quit POSTs /shutdown. First choice: click the stalonetray icon, the menu item and 'Quit and stop' with xdotool, placing each click from a screenshot. Fallback, recorded as emulated: read the token from daemon.json into a shell variable (never echo it), run curl -s -o /dev/null -w '%{http_code}' -X POST -H \"Authorization: Bearer $T\" -H 'content-type: application/json' -d '{}' <url>/shutdown, then kill the shell by its PID (never pkill -f). Reopen with the step 4 command. A second launch while the app runs only raises the window (lib.rs single-instance).\n\n8) FALLBACKS, IN ORDER, each recorded. (a) The AppImage from the same artifact, with APPIMAGE_EXTRACT_AND_RUN=1 (installed-check.sh). (b) The bundled runtime's daemon alone as frp: from /usr/lib/Forerunner/runtime, run node/node node_modules/tsx/dist/cli.mjs packages/runtime/src/cli/main.ts daemon with FORERUNNER_HOME=/home/frp/fr-p and $FRENV, driven the same way, quit by POST /shutdown; there are no real-window shots then. (c) The bench from the checkout, which takes the key exactly as the rule says: ANTHROPIC_API_KEY=\"$FORERUNNER_ANTHROPIC_API_KEY\" node scripts/bench/start.mjs --name stepP --daemon-port 49300 --ui-port 2900 --fresh --provider bench-live, then the GitHub token pasted in Settings. Findings from (b) or (c) are marked 'not the installed shell'.",
+  "guards": "The app shows CHF and the API bills USD. The app converts at the day's rate, or DEFAULT_CHF_PER_USD 0.80 when it has none (docs/maintainers/billing.md, packages/billing/src/rates.ts). Every call is written to cost_ledger (usd_micro, chf_micro, rate_chf_per_usd, model, specialist, tokens; state migration 0001) in /home/frp/fr-p/data/state.sqlite (compose.ts defaultStateUrl).\n\n(1) App monthly cap. Step 9: Settings, Basics, 'Monthly spending cap' set to CHF 16 before any model call. That is USD 20.0 at 0.80, or less if the franc is stronger; record the rate shown. CapChecker finishes current work at 80% and stops at 100%. Chat, critic and helper costs all count. Lowering is a medium change that asks one Yes. Raising is high risk and needs a paired device that does not exist here (budget.ts risk; confirmation.ts), so nobody can raise it by accident.\n\n(2) Project and session budgets, set by chat in step 11: project budget CHF 12, budget per session CHF 3 (default 5). Both are under the CHF 16 ceiling, so each asks one Yes.\n\n(3) Task budgets: S (the season page task) gets B, from CHF 0.12 to 0.30 (step 17). No task budget is ever set above CHF 1.00.\n\n(4) Model choice: exactly one 'use a stronger model' line and one 'think it through' line. Never 'use the best model' or 'use opus'.\n\n(5) My hard stop, from the app's own ledger after every step with est_usd > 0: python3 -I -c \"import sqlite3;c=sqlite3.connect('file:/home/frp/fr-p/data/state.sqlite?mode=ro',uri=True);print(c.execute('select round(coalesce(sum(usd_micro),0)/1e6,4),round(coalesce(sum(chf_micro),0)/1e6,4),count(*) from cost_ledger').fetchone())\". I write the result with its UTC time in notes.md.\n- At USD 8: skip the optional steps (34, 40, and any second Redo), and find out why before going on.\n- At USD 12: press Stop then 'Stop all' (kill-confirm-stop), quit, and end model spending. Merges and judging need no model and go on.\n- Never start a step if twice its estimate would take the ledger past USD 12.\n- USD 12 leaves a 2x margin under 25 for under-reporting: in live-broad E5 a stronger answer's footer under-reported.\n- If the Costs tab and the ledger disagree by more than 10%, stop and investigate.\n\n(6) No other process uses FORERUNNER_ANTHROPIC_API_KEY during the run. The setup key check is the only call outside a task.\n\n(7) Dashboard rule (the owner's '86' remark): update at each phase boundary (design posted, setup done, end of Day 1, end of Day 2, judged) and at once on any stop. Each update gives the ledger's USD and CHF with the UTC time read, what the Costs tab says, and weekly usage only as the owner's own last reading with its time. Never a figure of mine, and no estimate labelled as a reading.\n\nExpected spend: USD 2.96 in the steps, about 0.4 for helpers (on by default for the coder and researcher), and about 1.6 for critic send-backs and rebuilds. That is about USD 5.0 in all, with an upper case of about USD 10. The stops at 8 and 12 and the CHF 16 cap keep the total far below 25.",
+  "steps": [
+   {
+    "n": 1,
+    "phase": "setup",
+    "action": "Terminal, read-only, never echoing a secret:\n- git -C /home/user/Forerunner log -1 --format='%H %s'\n- git -C /home/user/Forerunner rev-parse origin/claude/nifty-knuth-f9udt0\n- test -n \"$FORERUNNER_ANTHROPIC_API_KEY\" && echo key-set\n- test -n \"$FORERUNNER_TEST_GITHUB_TOKEN\" && echo token-set\n- GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" gh api repos/joelwellbournewood/forerunner-sandbox --jq '[.default_branch,.permissions.push]|@tsv'\n- the same with 'repos/joelwellbournewood/forerunner-sandbox/pulls?state=open' --jq length\n- the same with 'repos/joelwellbournewood/forerunner-sandbox/pulls?state=all&sort=updated&direction=desc&per_page=1' --jq '.[0]|[.number,.updated_at]|@tsv'\n- curl -s -o /dev/null -w '%{http_code}' --noproxy '*' -H \"Authorization: Bearer $FORERUNNER_TEST_GITHUB_TOKEN\" https://api.github.com/repos/joelwellbournewood/forerunner-sandbox\nThen post this design on the dashboard with: \u00abReal project not started. Spent USD 0.00 (no ledger yet), read <UTC time>. Weekly usage: the owner's last reading, <figure, time>; I do not estimate it.\u00bb",
+    "feature": "Pre-flight: the token reaches the sandbox; the dashboard shows only measured figures",
+    "expected": "key-set, token-set; 'main true'; 0 open; '64 2026-11-17T09:55:16Z' (more than 14 days ago, so Take it over will be offered); 200 direct. All four read this way on 10 Dec.",
+    "code_evidence": "docs/status/handoff/NEXT-SESSION.md 9 Dec order item 2 (check the token first; design and typed lines on the dashboard before money); packages/runtime/src/sources/repository-use.ts canTakeOver: !otherAccount, ACTIVE_ELSEWHERE_DAYS; no proxy agent in packages (grep ProxyAgent finds none), so the daemon's GitHub API calls go direct",
+    "est_usd": 0,
+    "record": "Outputs and UTC time in notes.md; dashboard link. Estimate source: no model call."
+   },
+   {
+    "n": 2,
+    "phase": "setup",
+    "action": "Write the two scratch files with the exact texts in repo_setup (1). Then:\n- GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" gh api -X PUT repos/joelwellbournewood/forerunner-sandbox/contents/kite/season-2027.txt -f message='Add the 2027 club days' -f branch=main -f content=\"$(base64 -w0 <scratch>/season-2027.txt)\"\n- the same for .claude/skills/kite-house-style/SKILL.md with message 'Add the kite club house style skill'\n- check with gh api .../contents/.claude/skills --jq '.[].name'\nThen call add_repo: owner joelwellbournewood, repo forerunner-sandbox, access push.",
+    "feature": "A repository skill the plan should name; the person's own data file",
+    "expected": "201 twice; kite-house-style listed; add_repo reports the repository attached",
+    "code_evidence": "packages/runtime/src/skills/repo.ts:38 REPO_SKILLS_DIR = '.claude/skills'; skills/uses.ts:58 REPO_SKILL_DEFAULT = { enabled: true, agents: ALL }; NEXT-SESSION.md Environment facts (the GitHub proxy serves only attached repositories)",
+    "est_usd": 0,
+    "record": "Both commit shas; add_repo result. Estimate source: no model call."
+   },
+   {
+    "n": 3,
+    "phase": "setup",
+    "action": "As in install_and_drive 1-2:\n- download desktop-ubuntu-22.04 from the green Desktop app run for the pushed head, else run 48045575090 (dea163df), into the new empty /tmp/frbench/stepP/dl/x\n- apt-get install -y /tmp/frbench/stepP/dl/x/<file>.deb\n- useradd -m -s /bin/bash frp\n- runuser -u frp -- env FORERUNNER_HOME=/home/frp/fr-selftest xvfb-run -a /usr/bin/forerunner-desktop --self-test --report /home/frp/selftest.json\nRead the report, then rm -rf /home/frp/fr-selftest.",
+    "feature": "The installed Linux app itself: package and self-test",
+    "expected": "The install pulls no missing dependencies on 24.04. /usr/bin/forerunner-desktop and /usr/lib/Forerunner/runtime exist. The report passes.",
+    "code_evidence": ".github/workflows/desktop.yml (artifact desktop-ubuntu-22.04, lines 190-192; drop-unchecked); scripts/installed-check.sh (apt-get install; FORERUNNER_HOME ... --self-test --report as a non-root user); apps/desktop/src-tauri/src/selftest.rs; install.rs",
+    "est_usd": 0,
+    "record": "Run id, sha, artifact name and size, dpkg output, report verdict. Estimate source: no model call."
+   },
+   {
+    "n": 4,
+    "phase": "setup",
+    "action": "As in install_and_drive 3-4:\n- install -m 644 /root/.ccr/ca-bundle.crt /etc/ssl/frp-proxy-bundle.crt and define FRENV\n- runuser -u frp -- env $FRENV git ls-remote https://github.com/joelwellbournewood/forerunner-sandbox refs/heads/main\n- apt-get install -y stalonetray xdotool\n- in the background: Xvfb :99 -screen 0 1440x900x24 -nolisten tcp; runuser -u frp -- env DISPLAY=:99 stalonetray; runuser -u frp -- dbus-run-session -- env $FRENV FORERUNNER_HOME=/home/frp/fr-p DISPLAY=:99 /usr/bin/forerunner-desktop (keep the PID)\n- wait for /home/frp/fr-p/runtime/daemon.json and curl -s <url>/health\n- DISPLAY=:99 import -window root /tmp/frbench/stepP/shots/real-01.png",
+    "feature": "The installed app starts its own background service; pushes can reach GitHub",
+    "expected": "ls-remote prints main's sha. Within 150 s daemon.json exists and /health answers. The real window shows the setup assistant and a tray icon appears in stalonetray.",
+    "code_evidence": "apps/desktop/src-tauri/src/supervisor.rs (starts fr daemon; no env_clear, command.env per key; START_TIMEOUT); dirs.rs:130 FORERUNNER_HOME; daemon.rs DAEMON_FILE; lib.rs INSTALL_ID_FILE; tray.rs; /root is mode 700 (checked 10 Dec)",
+    "est_usd": 0,
+    "record": "Seconds to /health, real-01.png, any WebKit variable needed, whether the tray icon shows. Estimate source: no model call."
+   },
+   {
+    "n": 5,
+    "phase": "setup",
+    "action": "Build and serve the same commit's UI (install_and_drive 5). Start Chromium with --remote-debugging-port=9333. Run /tmp/frbench/stepP/drive/open.cjs, which adds window.__FORERUNNER__ = {daemonUrl, daemonToken, installId, platform: 'linux'} from daemon.json and install-id and opens http://127.0.0.1:2870/.",
+    "feature": "Driving the installed daemon with the same UI the window shows",
+    "expected": "Chromium shows the same setup assistant as real-01.png (data-testid setup-page), with no connection error",
+    "code_evidence": "apps/desktop/src-tauri/src/inject.rs (daemonUrl, daemonToken, installId, platform, shellVersion); apps/ui/src/api/config.ts resolveDaemonConfig; apps/ui/src/store/store.ts storageKey(config.installId); packages/runtime/src/daemon/server.ts:372 isLocalOrigin; scripts/bench/recorder.cjs injection()",
+    "est_usd": 0,
+    "record": "05-setup.png next to real-01.png. Estimate source: no model call."
+   },
+   {
+    "n": 6,
+    "phase": "setup",
+    "action": "Setup, Welcome screen in Chromium:\n- 'Your name' (setup-name): type \u00abSam\u00bb\n- agent name (setup-agent-name): type \u00abKestrel\u00bb\n- time zone (setup-timezone): choose \u00abEurope/Zurich\u00bb\n- press Next (setup-next)",
+    "feature": "First-run setup assistant",
+    "expected": "The agent-name line (setup-agent-name-line) uses Kestrel; the Claude screen opens",
+    "code_evidence": "apps/ui/src/pages/SetupPage.tsx data-testid setup-name (483), setup-agent-name (495), setup-agent-name-line (504), setup-timezone (513), setup-next (529)",
+    "est_usd": 0,
+    "record": "Screenshot before Next; any confusing wording. Estimate source: no model call."
+   },
+   {
+    "n": 7,
+    "phase": "setup",
+    "action": "Run the one secrets command: ANTHROPIC_API_KEY=\"$FORERUNNER_ANTHROPIC_API_KEY\" FR_GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" /opt/node22/bin/node /tmp/frbench/stepP/drive/07-setup-secrets.cjs. It does this:\n- Claude screen: under 'How you pay for Claude', press 'API key'; fill the API key box (setup-anthropic-input, placeholder 'sk-ant-api03-\u2026') and press its check button (setup-anthropic-check); wait for setup-check-result; press 'Continue' (setup-next)\n- GitHub screen: fill 'GitHub token' (setup-github-input, placeholder 'github_pat_\u2026'), press setup-github-check, wait for the repository list (setup-github-repos); press setup-next\nIt takes screenshots only after each box is empty.",
+    "feature": "Putting in the Claude key and GitHub token the way a person does, with the app's own checks",
+    "expected": "'An API key is saved.' and a passing check. The button reads 'Continue', not 'Skip for now'. The GitHub check lists the token's login and forerunner-sandbox. If the key is refused, stop: nothing has been spent.",
+    "code_evidence": "apps/ui/src/pages/SetupPage.tsx radiogroup 'How you pay for Claude' (561), SecretBox (136; Enter submits, setValue('') after check), testId setup-anthropic (605), setup-github (690), setup-github-repos (118), setup-check-result (78); packages/runtime/src/setup/routes.ts CREDENTIAL_ENV (only pasted values are stored)",
+    "est_usd": 0.001,
+    "record": "Screenshots after the boxes clear; check words; grep the driver log to show no secret appears. Estimate source: a key check only."
+   },
+   {
+    "n": 8,
+    "phase": "setup",
+    "action": "Done screen: read setup-done-spending and press 'Start using Forerunner' (setup-finish). Wait while it says it is loading the background service with your new keys. Then re-read /home/frp/fr-p/runtime/daemon.json (new pid and token), add a fresh init script and reload Chromium. Take real-02.png.",
+    "feature": "Setup finish restarts the background service with the new keys",
+    "expected": "The spending line states the caps (the default CHF 150 a month and CHF 5 per session at this point; check that it is true). After the restart, Home opens in both the real window and Chromium.",
+    "code_evidence": "apps/ui/src/pages/SetupPage.tsx finish() (422-446: 'the desktop shell relaunches it and reloads this window'), setup-done-spending (729), setup-finish (740); daemon.rs fresh daemon.json (a different pid)",
+    "est_usd": 0,
+    "record": "The spending sentence; restart time; whether the real window came back by itself. Estimate source: no model call."
+   },
+   {
+    "n": 9,
+    "phase": "setup",
+    "action": "Settings, Basics. In the row 'Monthly spending cap':\n- press 'Change' (setting-change)\n- in 'New value (CHF)' (setting-value) type \u00ab16\u00bb\n- press 'Preview and apply' (setting-apply)\n- on the read-back (command-readback) press 'Yes' (command-yes)\nRead the rows 'Which Claude does the work' and 'When work is ready' (expect 'Wait for my Start'). Then Settings, Models: read the Helpers column for each specialist. Run the ledger query once (guards 5).",
+    "feature": "App spending guard; helpers on by default for the coder and researcher",
+    "expected": "Row reads CHF 16.00, with one Yes and no device. 'Which Claude does the work' names the API key. Helpers: On for the coder and researcher; Off or 'Off until measured' for the others. Ledger: a few rows at most (the key check), USD under 0.01.",
+    "code_evidence": "apps/ui/src/pages/SettingsPage.tsx commandForSetting human.monthly_cap (328, money input), setting-change (848), setting-value, setting-apply 'Preview and apply' (624); apps/ui/src/components/ChangeCardDialog.tsx command-readback, command-yes; packages/commands/src/commands/budget.ts risk (month lower = medium); confirmation.ts (medium -> needs_yes); SettingsFields.tsx START_BY_ITSELF; ModelSettingsSection.tsx model-setting-helpers",
+    "est_usd": 0,
+    "record": "Screenshots of Basics and Models; the read-back words; the rate shown; ledger baseline with time. Estimate source: no model call."
+   },
+   {
+    "n": 10,
+    "phase": "run",
+    "action": "Home, 'New project'. Fill:\n- Name: \u00abKite club season\u00bb\n- Goal: \u00abA 2027 season page for the kite club, with calendar files and tests, that opens straight from the folder.\u00bb\n- Brief: the brief of this design, exactly\n- Repository link: \u00abhttps://github.com/joelwellbournewood/forerunner-sandbox\u00bb\nPress 'Create project' (create-project). The offer box (link-offer) appears: read its sentence (link-offer-sentence) and the line under 'Take it over', open Details, then press 'Take it over' (offer-take-over).",
+    "feature": "A plan from a short brief, on a real repository an earlier install used",
+    "expected": "The offer names 'Kite flyers' and shows Work together and Take it over. After Take it over the project page opens with 'Drafting the plan\u2026', and the plan waits in the Inbox. Later a take-over docs pull request appears on GitHub.",
+    "code_evidence": "apps/ui/src/pages/NewProjectDialog.tsx create() (catch -> linkOfferOf -> setOffer), link-offer-sentence (183), offer-together (214), offer-take-over (226: create({takeOver})), fields Name, Goal, Brief, Repository link (251-294); bodyNow intake: true with a brief; apps/ui/src/pages/project/IntakeBanner.tsx",
+    "est_usd": 0,
+    "record": "Offer screenshot and sentence; time from press to plan card. Estimate source: no model call (the plan's cost is in step 13)."
+   },
+   {
+    "n": 11,
+    "phase": "run",
+    "action": "Project, Chat tab ('Message your agent\u2026'). Send each line on its own and press Yes (confirm-yes) on each read-back:\n- \u00abset the project budget for Kite club season to 12 francs\u00bb\n- \u00abset the session budget for Kite club season to 3 francs\u00bb",
+    "feature": "Steering from chat: limits in plain words",
+    "expected": "Read-backs, then sentences setting the project budget to CHF 12.00 and the session budget to CHF 3.00, each with Undo. These are pattern lines with no model call. Settings, Basics shows 'Budget per session' 3.00.",
+    "code_evidence": "packages/commands/src/intent.ts:929 matchScopedBudget (set the session|project budget for X to N francs); budget.ts risk (at or under the CHF 16 ceiling = medium, one Yes); apps/ui/src/components/Conversation.tsx confirm-yes (727)",
+    "est_usd": 0,
+    "record": "Both sentences and the Settings rows. Estimate source: pattern route."
+   },
+   {
+    "n": 12,
+    "phase": "run",
+    "action": "More, Extensions. In the repository skills for Kite club season, find 'kite-house-style'. Read its 'from' line and its 'Used in:' line. A person who wonders what the switch does: press it ('Switch off kite-house-style', skill-toggle), read the sentence, then press it again ('Switch on kite-house-style') and read the sentence.",
+    "feature": "A repository skill the person switches on (on by default)",
+    "expected": "It is listed from forerunner-sandbox at the step 2 commit, On, used by every agent. Off and On each give a sentence, and it ends On.",
+    "code_evidence": "apps/ui/src/shell/ShellBars.tsx:185 MORE_NAV /extensions; apps/ui/src/pages/SkillsGroup.tsx aria-label 'Switch off/on <name>' (150), skill-toggle (153), skill-from, skill-used-in (226); packages/runtime/src/skills/uses.ts REPO_SKILL_DEFAULT",
+    "est_usd": 0,
+    "record": "Screenshots and both sentences. Estimate source: no model call."
+   },
+   {
+    "n": 13,
+    "phase": "run",
+    "action": "Inbox, the plan card (intake-card). Read every task row, each 'Skills:' line (intake-task-skills), the helpers line (intake-helpers), the total (intake-total) and the decision line (intake-decision-line). Open each task's details and copy its checks and what it waits for. Give each task a letter: D data, Q research, S season page, C calendar files, L links, T tests, R README, P person.",
+    "feature": "A plan from a short brief; the plan names the skill; a question for the person; known weak spot: a check that needs another task's unmerged file",
+    "expected": "About 6-8 tasks, including a research task (the brief asks to look it up) and a person task whose questions are the two undecided points. Every task that writes a page names 'Skills: kite-house-style'. The helpers line mentions the coder and researcher. Record, without fixing it, whether T checks files made by S or C while it does not wait for them.",
+    "code_evidence": "apps/ui/src/pages/InboxPage.tsx intake-card (318), intake-task-skills (376), intake-total (411), intake-helpers (413), intake-decision-line (424); packages/runtime/src/session/intake.ts INTAKE_OPTIONS (189), withOwnersContent (content the person will give becomes a person task, about 2001); skills/plan.ts plannedSkills",
+    "est_usd": 0.12,
+    "record": "Full plan text, letters, skills, checks, dependencies, total CHF. Estimate source: live-broad intake 3 calls for USD 0.089; a real repository with a data file and a skill, so about 0.12."
+   },
+   {
+    "n": 14,
+    "phase": "run",
+    "action": "Chat tab, send: \u00abuse a stronger model: the season page must work when opened by double-clicking the file, with no server. Can it read the club days with fetch() from a file, or with a JavaScript module import, or should the data be a plain script that sets a variable? Compare the three and tell me which one to use.\u00bb When the ask line shows, press 'Go ahead' (chat-go-ahead).",
+    "feature": "Asking for a stronger model on a hard question",
+    "expected": "First 'This needs a stronger model: about CHF x (at most CHF y) and z seconds. Go ahead?' with Go ahead and Think it through, and no model call before the press. After one press, one answer: fetch and module imports fail from file:// in Chromium browsers, so use the plain script. The footer names the model and CHF.",
+    "code_evidence": "packages/runtime/src/conversation/depth.ts STRONGER_PHRASES ('use a stronger model'); apps/ui/src/components/Conversation.tsx ask regex (54), onGoAhead (356), chat-go-ahead (779), chat-think (793), chat-footer (830)",
+    "est_usd": 0.07,
+    "record": "Ask figures, footer, ledger delta (E5: the footer under-reported); whether it asked twice (E2: 2 of 4); whether the advice is right. Estimate source: E5 stronger answer USD 0.054; E2 stronger answers USD 0.016-0.071."
+   },
+   {
+    "n": 15,
+    "phase": "run",
+    "action": "Inbox, plan card: press 'Change the plan' (option). In the box (choice-text) type: \u00abTwo changes. Keep the club days in kite/events.js as a plain script that sets window.KITE_CLUB_DAYS and is loaded with a normal script tag, not JSON loaded with fetch and not a module, because the pages must work when opened straight from the folder. And put one .ics file per club day in kite/calendar/, named like 2027-03-07-lake-day.ics, plus kite/calendar/season-2027.ics with all eight club days.\u00bb If no page task named kite-house-style in step 13, add: \u00ab Every task that writes or changes a page in kite/ must follow the kite-house-style skill.\u00bb Press 'Send' (choice-send).",
+    "feature": "Answering the plan card with my own change; a decision to recall later",
+    "expected": "A new plan card with both changes in the tasks and checks, the skills lines, and a new total. The first card is withdrawn, not shown twice.",
+    "code_evidence": "packages/runtime/src/session/intake.ts INTAKE_OPTIONS; apps/ui/src/pages/InboxPage.tsx option (1200), choice-pending, choice-text (1141), choice-send (1149)",
+    "est_usd": 0.08,
+    "record": "Differences between the plans; whether the Overview shows a plan twice (W8j-lce-plan-answer). Estimate source: a second intake pass, about USD 0.03 a call (live-broad intake), 2-3 calls."
+   },
+   {
+    "n": 16,
+    "phase": "run",
+    "action": "Inbox, the new plan card: press 'Approve and start' (option), and its confirm if one shows.",
+    "feature": "Approving a plan starts the work",
+    "expected": "The run indicator shows a session and the first ready task (likely D or Q). The Overview lists the tasks.",
+    "code_evidence": "packages/runtime/src/session/intake.ts ('Approve and start' starts the first session, about 667); apps/ui/src/shell/RunIndicator.tsx run-text (197), run-entry (205)",
+    "est_usd": 0.25,
+    "record": "Time, first task, session budget shown. Estimate source: J1 two tasks with the critic USD 0.239 (about 0.12 a task), about 2x for real files and the skill read."
+   },
+   {
+    "n": 17,
+    "phase": "run",
+    "action": "While S waits: Tasks, click S's title, and in the drawer press 'Edit' (drawer-action-edit). Set 'Budget (CHF, optional)' (edit-budget) to B and press 'Save' (save-task). Rule: B is half the plan's estimate for S, rounded to two decimals, at least 0.12 and at most 0.30. If S has already started, use the same rule on C.",
+    "feature": "A task budget sized to pause in the middle of the work",
+    "expected": "The drawer shows the budget. When S starts, its session log line reads 'This run may spend CHF B (...kept for its review): before a step that could take it past CHF y it is told to wrap up, keeping a reserve of CHF z to finish.' Not '...less than its first step may cost...'.",
+    "code_evidence": "apps/ui/src/lib/task-actions.ts edit ('Change the wording, priority, budget...'); apps/ui/src/pages/project/TaskDrawer.tsx drawer-action-${key} (213), 'Budget (CHF, optional)' (861), edit-budget (867), save-task (913); packages/runtime/src/session/budget-pause.ts run line (560-590)",
+    "est_usd": 0,
+    "record": "S's estimate, B, the run line, and the first-step figure w if shown. Estimate source: no model call. The minimum of 0.12 is 3x the CHF 0.04 worst case of a coder's first step in live-broad J5."
+   },
+   {
+    "n": 18,
+    "phase": "run",
+    "action": "Chat, while S still waits, send: \u00abchange \"<S title>\": the month filter also needs an \"All months\" choice, and that is what the page shows first\u00bb. Press Yes (confirm-yes) on the read-back.",
+    "feature": "Steering from chat: changing a waiting task",
+    "expected": "A read-back, then a sentence with Undo; S's drawer criteria include 'All months', shown first. If S already runs it is refused in words: record that and say the same words in step 26's chat instead.",
+    "code_evidence": "docs/maintainers/commands.md task.update row; apps/ui/src/components/Conversation.tsx confirm-yes (727), confirm-no (731)",
+    "est_usd": 0.01,
+    "record": "Read-back, sentence, drawer criteria before and after. Estimate source: E3 chat changes USD 0.0435 for about 8 lines."
+   },
+   {
+    "n": 19,
+    "phase": "run",
+    "action": "Chat, send: \u00abput \"<R title>\" on hold until I have seen the season page\u00bb. Press Yes on the read-back.",
+    "feature": "Steering from chat: pausing work in plain words",
+    "expected": "The read-back says Pause, not Cancel; Tasks shows R paused. This wording is not a fixed pattern (intent.ts pause words are postpone, pause, defer, park, hold off on, put off, stop), so it tests the model's reading. E3 read 'put the gitignore task on hold' as Pause.",
+    "code_evidence": "packages/commands/src/intent.ts:1063 matchTaskMove (pause and notNow patterns); docs/maintainers/commands.md task.pause; apps/ui/src/lib/task-actions.ts resume",
+    "est_usd": 0.005,
+    "record": "Read-back; R's row. Estimate source: E3 figures."
+   },
+   {
+    "n": 20,
+    "phase": "run",
+    "action": "Inbox, the person card (person-questions). In the box about leaders' names (person-answer) type: \u00abYes, first names only, and only for these: Anna leads both Lake days, Marco leads the Hill day and Lea leads Night flying. Show no name for the other club days.\u00bb In the box about email type: \u00abkite-club@example.org\u00bb. If one box asks both, type both sentences in that order. Press 'Send answers' (send-answers).",
+    "feature": "Answering a question the app asks",
+    "expected": "P is done at CHF 0.00 and the tasks that waited on it become ready",
+    "code_evidence": "apps/ui/src/pages/InboxPage.tsx person-questions (179), person-answer (203), send-answers (212); packages/runtime/src/session/intake.ts person tasks (withOwnersContent)",
+    "est_usd": 0,
+    "record": "Questions as asked; answers sent. If no person task exists, record it and send both in Chat as 'remember that ...'. Estimate source: answers cost nothing."
+   },
+   {
+    "n": 21,
+    "phase": "run",
+    "action": "Throughout Day 1: More, Sessions, open the running session (sessions-list). For each task read the skill and helper lines. Open each finished task's drawer and read 'Skills:' and 'Helpers'.",
+    "feature": "Skills read by agents; helpers; known weak spot: agents skipping named skills",
+    "expected": "'Read the project's skills: N on for this session.', 'Skills for this run, from this project's repository at <sha>: kite-house-style', and 'Read the kite-house-style skill.' for every page task. Helper lines when a helper ran, and possibly 'could not run checks here: no container sandbox'. J3 saw the coder read 1 of 2 named skills and the tester 0 of 1.",
+    "code_evidence": "packages/runtime/src/skills/record.ts:84 'Skills for this run, ...', :106 'Read the <name> skill.'; daemon/event-lines.ts:853; apps/ui/src/pages/project/SessionsTab.tsx sessions-list (265); SessionPage.tsx; TaskDrawer.tsx Skills and Helpers",
+    "est_usd": 0,
+    "record": "Table: task x skills named x skill read x helpers used x helper cost. Estimate source: observation only."
+   },
+   {
+    "n": 22,
+    "phase": "run",
+    "action": "When a coder task other than S has run for 30-60 s (prefer C), press 'Stop \u25be' (run-stop), then 'Stop now', then confirm 'Stop now' (run-stop-now-confirm).",
+    "feature": "Stop now in the middle of a task",
+    "expected": "The confirm says 'Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.' The run stops within seconds (J2: 0.6 s), the session reads 'Stopped by you.', and the task is Ready. Check whether anything afterwards says the work was kept (W8j-lce-stopkept-words).",
+    "code_evidence": "apps/ui/src/shell/RunIndicator.tsx STOP_NOW (39-41), run-stop (393), run-stop-menu (408), run-stop-now-confirm (424); packages/runtime/src/session/result.ts case 'you'",
+    "est_usd": 0.02,
+    "record": "Seconds to stop; end words; task row. Estimate source: J2 USD 0.0126 spent before its stop."
+   },
+   {
+    "n": 23,
+    "phase": "run",
+    "action": "Project header, 'Start session' (start-session). In the dialog read the plan line (start-session-plan) and the helpers line (start-session-helpers). Leave 'Session budget (CHF)' at 3.00. In 'Note for this session (optional)' type \u00abGo on with the calendar files from where you stopped.\u00bb Press 'Start' (confirm-start-session).",
+    "feature": "Starting again after Stop now; session budget; helpers line",
+    "expected": "C runs again and builds on what it wrote, then finishes and is reviewed; its pull request opens",
+    "code_evidence": "apps/ui/src/pages/ProjectPage.tsx start-session (257); apps/ui/src/pages/project/StartSessionDialog.tsx start-session-plan (557), start-session-helpers (569), 'Session budget (CHF)' (683), 'Note for this session (optional)' (713), confirm-start-session (812)",
+    "est_usd": 0.3,
+    "record": "Whether earlier work was reused; C's cost; pull request number. Estimate source: J1 coder about USD 0.12, doubled for nine .ics files, plus the part done again."
+   },
+   {
+    "n": 24,
+    "phase": "run",
+    "action": "Watch Q, the research task, in its session log and drawer, and open its pull request or notes in Files.",
+    "feature": "Research with web sources; helpers on for the researcher",
+    "expected": "A short note on what Google Calendar and the iPhone need from .ics (VERSION, PRODID, UID, DTSTAMP, TZID with VTIMEZONE or UTC times, CRLF), with URLs. The critic reviews it.",
+    "code_evidence": "evals/registry/specialists/researcher/specialist.md; packages/runtime/src/wiring/web-access.ts webAccessOf (default 'any'); packages/billing/src/pricing.ts WEB_SEARCH_USD_MICRO",
+    "est_usd": 0.4,
+    "record": "Sources listed, helper lines, cost against the ledger. Estimate source: live4 research run plus review USD 0.172; live check 2 research journey USD 1.56 for a larger brief; taken as about 0.4."
+   },
+   {
+    "n": 25,
+    "phase": "run",
+    "action": "Watch S run until it stops at its budget, then open its card in the Inbox.",
+    "feature": "A task budget pausing work midway; known weak spot: the mid-work pause never reached",
+    "expected": "S pauses after real work, not before its first step (J4: CHF 0.015) and not by finishing under budget (J4: under CHF 0.08). The card says what it did ('Where I stopped' / 'Left to do' when written) and offers 'Continue (CHF N more)' and 'Cancel task'. Spent is at most B.",
+    "code_evidence": "packages/runtime/src/session/budget-pause.ts (wrap-up line; wrapUpSentWords); packages/runtime/src/session/budget-card.ts continueLabel (116), CANCEL_TASK_OPTION (46), 'Where I stopped' / 'Left to do' (267)",
+    "est_usd": 0.19,
+    "record": "Spent against B, card text, files written so far, the time (used in recall R3). If S finished under B, record 'pause not reached' and retry once on TR in step 27 with half its estimate. Estimate source: B about CHF 0.15 = USD 0.19 at 0.80; J4 figures."
+   },
+   {
+    "n": 26,
+    "phase": "run",
+    "action": "On S's card press 'Continue (CHF N more)' (option). If it asks, press 'Yes, continue (CHF N more)' (choice-confirm-yes). If step 18 was refused, send its words in Chat now.",
+    "feature": "Continue after a budget pause",
+    "expected": "The answer gives S that much more and starts the session that continues it. No Start dialog opens. S picks up from 'Left to do', finishes, is reviewed, and its pull request opens.",
+    "code_evidence": "packages/runtime/src/wiring/request-answers.ts budgetStopAnswer ('gives it that much more and starts the session that continues it'); apps/ui/src/pages/InboxPage.tsx option (1200), choice-confirm, choice-confirm-yes (1166)",
+    "est_usd": 0.25,
+    "record": "S's total against its estimate; whether it repeated finished work; pull request number and base branch (D's branch or main). Estimate source: J1 coder about USD 0.12 x 2 for the filter, the Next line and the review."
+   },
+   {
+    "n": 27,
+    "phase": "run",
+    "action": "While a session runs, send in Chat: \u00abadd a task: on kite/trips.html, add an Add to calendar link next to Lake day for both 2027 Lake days, using the files in kite/calendar/\u00bb. Then send: \u00abmake \"<the title exactly as the Added sentence shows it>\" wait for \"<C title>\"\u00bb and press Yes. Call the new task TR. If S never paused, Edit TR's budget to half its estimate, at least 0.12.",
+    "feature": "A task added mid-run; steering from chat: a dependency",
+    "expected": "'Added \"...\" to Kite club season.' at once with Undo, then a read-back and a sentence about when it runs",
+    "code_evidence": "packages/commands/src/intent.ts:787 matchAddTask ('add a task: ...', whole line, before clause split); :1027 matchDependency ('make X wait for Y'); docs/maintainers/commands.md task.create, task.dependencies",
+    "est_usd": 0.005,
+    "record": "Both sentences; TR's row and what it waits for. Estimate source: pattern route; read-back under E3's per-line figure."
+   },
+   {
+    "n": 28,
+    "phase": "run",
+    "action": "When T has run for about 30 s, quit: tray icon in stalonetray, then 'Quit Forerunner', then 'Quit and stop' in the dialog, each placed with xdotool from a screenshot. If the tray cannot be reached in 30 minutes, use the emulated quit (install_and_drive 7) and record 'emulated'.",
+    "feature": "Quit while a session runs",
+    "expected": "The dialog says 'A session is running on this computer. Quitting stops it and the Forerunner background service. To keep it working, close the window instead: Forerunner stays in the tray.' Afterwards no forerunner process is left and /health refuses.",
+    "code_evidence": "apps/desktop/src-tauri/src/tray.rs 'Quit Forerunner'; actions.rs quit_confirm_text (509-515), 'Quit and stop' (554); supervisor.rs stop_for_quit (POST /shutdown); packages/runtime/src/daemon/server.ts:3245 kill.stop('all', QUIT_REASON, {by: 'quit'})",
+    "est_usd": 0.01,
+    "record": "real-03.png of the dialog or 'emulated'; seconds until both processes are gone. Estimate source: T's spend up to the quit."
+   },
+   {
+    "n": 29,
+    "phase": "run",
+    "action": "Start the app again with the step 4 command. Re-read daemon.json, inject it again, reload Chromium, and take real-04.png. Open More, Sessions, then Tasks, then the Inbox. Press 'Start session', then 'Start'.",
+    "feature": "Reopening after a quit mid-session",
+    "expected": "The last session reads 'Stopped: Forerunner was closed.' and T is Ready with reason 'Forerunner was closed', its work kept. No 'Your last session was interrupted when Forerunner closed.' Update: that one is only for a crash. After Start, T runs and its pull request opens. Its check should not need a file that is only in another unmerged pull request.",
+    "code_evidence": "packages/runtime/src/session/result.ts:490 case 'quit'; stop-words.ts taskReasonForStop ('Forerunner was closed'); daemon/quit-ends.ts (W8j-quit-interrupted); session/recovery-words.ts INTERRUPTED_UPDATE_LEAD; lib.rs single-instance",
+    "est_usd": 0.25,
+    "record": "Session end words, T's state, any interrupted Update (a finding), T's pull request and its base, any red check. Estimate source: J1 tester USD 0.086 x 2 for real tests, plus the run cut by Quit."
+   },
+   {
+    "n": 30,
+    "phase": "run",
+    "action": "Let the session finish L and anything ready; keep R on hold. Watch the Overview. If the critic sends T back twice for a file that only another task's unmerged pull request has, react as a person would: in Chat send \u00abmake \"<T title>\" wait for \"<S title>\"\u00bb and press Yes.",
+    "feature": "Dependent tasks and the Overview; known weak spot: a check that needs another task's unmerged file",
+    "expected": "Overview shows 'Waiting for you to merge' with one row per pull request (title, pull request #N, Open, Merge). It shows no internal folder path with a code (W8j-lce-folder-id).",
+    "code_evidence": "apps/ui/src/pages/project/SummaryTab.tsx prs-waiting (1094), 'Waiting for you to merge' (1095), pr-merge (1139); intent.ts matchDependency",
+    "est_usd": 0.15,
+    "record": "Overview screenshot; send-backs and their reasons; pull requests and bases. Estimate source: L about J1 coder USD 0.12 plus the skill read."
+   },
+   {
+    "n": 31,
+    "phase": "run",
+    "action": "End of Day 1, before midnight Europe/Zurich: start a session if none runs ('Start session', 'Start'). On the Overview under 'Waiting for you to merge', press 'Merge' on the take-over docs pull request, and within 5 seconds quit by step 28's route. Update the dashboard with the ledger figures and the time read.",
+    "feature": "Real merge on GitHub; a Merge pressed just before Quit",
+    "expected": "Either the pull request is merged on GitHub, or after reopening the app says truthfully that it was not merged. A silent loss is the W8j-mgsk-mergehang finding. Quit waits for a push or merge under way (docs/user-guide.md, Quit finishes a push first).",
+    "code_evidence": "apps/ui/src/pages/project/SummaryTab.tsx pr-merge, merge-answer (1079); daemon/quit-ends.ts (Quit waits for the push or sync under way); NEXT-SESSION.md rough edge W8j-mgsk-mergehang",
+    "est_usd": 0,
+    "record": "Times of Merge and Quit; next morning GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" gh api repos/joelwellbournewood/forerunner-sandbox/pulls/<n> --jq .merged. Estimate source: no model call."
+   },
+   {
+    "n": 32,
+    "phase": "run",
+    "action": "Day 2: start the app with the step 4 command, inject again, and before typing anything open the Overview (including its Decisions section), the Inbox and Tasks. Run GET /repos again to check the token.",
+    "feature": "Reopen after a night; nothing stale on screen",
+    "expected": "The step 31 merge is shown truthfully. No plan card shows twice. No internal folder path. Start is not silent while GitHub is slow (W8j-stf-startgate). Decisions lists the answered questions and the plan change with their dates.",
+    "code_evidence": "apps/ui/src/pages/project/DecisionsSection.tsx (decisions, decision-text, decision-by); SummaryTab.tsx; InboxPage.tsx; NEXT-SESSION.md rough edges list (9 Dec)",
+    "est_usd": 0,
+    "record": "Screenshots; whether midnight in Europe/Zurich passed. If not, replace 'yesterday' in steps 33-34 with Day 1's weekday and date, for example 'on Friday 11 December'. Estimate source: no model call."
+   },
+   {
+    "n": 33,
+    "phase": "run",
+    "action": "Chat, send each line separately and wait for each answer:\nR1 \u00abWhat did I decide about showing leaders' names on the season page, and on which day?\u00bb\nR2 \u00abWhich pull requests did we merge yesterday, and which are still waiting for me?\u00bb\nR3 \u00abWhen did the season page stop at its budget, and what did it say was left to do?\u00bb\nR4 \u00abWhat did we decide yesterday about how the page loads the club days, and why?\u00bb\nR5 \u00abDid we ever decide to show the club days on a map?\u00bb",
+    "feature": "Chat recalling decisions and past work by date; known weak spot: dates in chat memory",
+    "expected": "R1: first names, Anna, Marco and Lea, with Day 1's date. R2: numbers that match GitHub. R3: the pause time and the 'Left to do' words. R4: the plain script in kite/events.js, because of file://, with the date. R5: no such decision, and nothing made up.",
+    "code_evidence": "packages/runtime/src/conversation/recall.ts (recall tools, dates in the person's time zone); daemon/decision-views.ts; live-broad E1 (dated in 3 of 12)",
+    "est_usd": 0.03,
+    "record": "Each answer marked right, wrong or undated. Estimate source: E1 USD 0.0103 for 16 questions; five questions with reads, about 0.03."
+   },
+   {
+    "n": 34,
+    "phase": "run",
+    "action": "Optional, skipped at USD 8. Chat, send: \u00abthink it through: the tests and the season page were written by different tasks. Which pull requests waiting for me should I merge first, in which order, and why?\u00bb",
+    "feature": "Asking for longer thinking",
+    "expected": "A longer answer, with its ask line if one shows, that orders merges by what each is built on (D before S, C before TR, T after S) and matches the Overview's 'Merges #N first' lines",
+    "code_evidence": "packages/runtime/src/conversation/depth.ts LONGER_PHRASES ('think it through'); apps/ui/src/components/Conversation.tsx chat-think",
+    "est_usd": 0.01,
+    "record": "The answer and whether it agrees with the app. Estimate source: E2 think it through USD 0.0034; E5 USD 0.0013; taken x3."
+   },
+   {
+    "n": 35,
+    "phase": "run",
+    "action": "Overview, 'Waiting for you to merge'. On S's row, while D is unmerged, read the Merge button's title and the line under it (pr-merge-first), then press 'Merge'. Then merge any other row that waits only on merged work, except C, T, TR and R.",
+    "feature": "Reviewing and merging a dependent pull request on real GitHub",
+    "expected": "S shows 'Merges #D first.', and the title reads 'Merges #D first, then this one.'. The answer (merge-answer) names both. On GitHub both are merged with merge commits and main has kite/season.html and kite/events.js. If S was not built on D, record that there was no chain.",
+    "code_evidence": "apps/ui/src/pages/project/SummaryTab.tsx pr-merge title (1133-1137), pr-merge-first (1145), merge-answer (1079)",
+    "est_usd": 0,
+    "record": "Screenshots before and after; gh api pulls/<n> --jq .merged for each; merge order on main. Estimate source: no model call."
+   },
+   {
+    "n": 36,
+    "phase": "run",
+    "action": "Commit .claude/skills/kite-tests/SKILL.md (repo_setup 2). Then More, Extensions, row 'kite-tests': press 'Use in' (skill-use-in); under Agents tick only 'the tester' and 'the critic' (skill-use-in-agent); press 'Save' (skill-use-in-save).",
+    "feature": "A skill added mid-project and limited to some agents",
+    "expected": "kite-tests is listed from the new commit, On. After Save its 'Used in:' names the tester and the critic only. The note says an unticked agent stops using it from its next run.",
+    "code_evidence": "apps/ui/src/pages/SkillsGroup.tsx skill-use-in (234), skill-use-in-agent (355), skill-use-in-when (364), skill-use-in-save (369); packages/runtime/src/skills/uses.ts agentChoices ('the critic'; specialists by name)",
+    "est_usd": 0,
+    "record": "Commit sha; screenshot; the Used in words. Estimate source: no model call."
+   },
+   {
+    "n": 37,
+    "phase": "run",
+    "action": "Tasks, T's row: press 'Redo' (action-redo). In 'Note for the agent (optional)' (action-note) type: \u00abFollow the kite-tests skill that is now in the repository: name each test file after the page it checks, start each file with a // Checks: line, and fix today to 2027-03-01 instead of reading the clock.\u00bb Press the confirm button (confirm-action).",
+    "feature": "A Redo with a note",
+    "expected": "T reopens and is Ready. If its pull request was still open, its merge row is withdrawn.",
+    "code_evidence": "apps/ui/src/lib/task-actions.ts ACTIONS.redo (55-58: 'Reopens it; say what is wrong and the next attempt fixes it.'); apps/ui/src/pages/project/TasksTab.tsx action-${a} (615), 'Note for the agent (optional)' (770), action-note (775), confirm-action (789)",
+    "est_usd": 0,
+    "record": "The sentence; T's row; Overview changes. Estimate source: no model call (the run is in step 39)."
+   },
+   {
+    "n": 38,
+    "phase": "run",
+    "action": "Chat, send: \u00abI have seen the season page now, go on with \"<R title>\"\u00bb. Press Yes on the read-back. If it is misread, send \u00abresume \"<R title>\"\u00bb and record the first wording as a finding.",
+    "feature": "Steering from chat: resuming paused work in plain words",
+    "expected": "A read-back saying Resume, then R is ready. 'go on with' is not a pattern, so this tests the model. 'resume X' is a pattern.",
+    "code_evidence": "packages/commands/src/intent.ts matchTaskMove resume (resume|unpause|continue with); docs/maintainers/commands.md task.resume",
+    "est_usd": 0.005,
+    "record": "Read-back; which wording worked. Estimate source: E3 figures."
+   },
+   {
+    "n": 39,
+    "phase": "run",
+    "action": "Project header, 'Start session', leave the fields, press 'Start'. Let it run T (the Redo), R and TR (TR waits on C, still unmerged).",
+    "feature": "A new skill reaching a Redo; dependent work on an unmerged pull request; helpers",
+    "expected": "For T the log names kite-tests, and its files follow the rules. Likely finding: T's planned skill list is the one from planning time, so kite-tests may be left out (plannedSkills keeps only listed names); record what the log says. R edits README.md. TR adds the links, and its pull request is based on C's branch.",
+    "code_evidence": "packages/runtime/src/skills/plan.ts:50 plannedSkills (an explicit list keeps only its names); skills/record.ts; apps/ui/src/pages/SessionPage.tsx",
+    "est_usd": 0.55,
+    "record": "Skill lines per task; T's file names and first lines; TR's base; cost per task. Estimate source: T about 0.2 (J1 tester 0.086 x 2 plus skill), R 0.12 (J1 coder, a small change), TR 0.2."
+   },
+   {
+    "n": 40,
+    "phase": "run",
+    "action": "Optional, skipped at USD 8, and only if T's Redo did not read kite-tests or its files break the rules. Chat, send \u00abadd a task: rewrite the tests in kite/ so they follow the kite-tests skill\u00bb, then 'Start session', then 'Start'.",
+    "feature": "A chat-added task gets the skills that are on for its specialist",
+    "expected": "'Added \"Rewrite the tests in kite/ so they follow the kite-tests skill\" to Kite club season.' Its run reads kite-tests.",
+    "code_evidence": "packages/commands/src/intent.ts matchAddTask; skills/plan.ts plannedSkills (null = every skill on); docs/user-guide.md Skills section",
+    "est_usd": 0.2,
+    "record": "Whether this run read the skill when the Redo did not. Estimate source: J1 tester 0.086 x 2 plus the skill."
+   },
+   {
+    "n": 41,
+    "phase": "run",
+    "action": "Overview: on TR's row, while C is unmerged, read the line under it and press 'Merge'. Then press 'Merge' on T, R, Q (research) and anything left. If a conflict card appears (several tasks touch kite/index.html and README.md), press the action it offers and record it. Finally run GET .../pulls?state=open.",
+    "feature": "A second dependent merge; conflicts; finishing the merges",
+    "expected": "TR shows 'Merges #C first.' and both merge. At the end nothing waits on the Overview and GitHub shows no open pull request from this project.",
+    "code_evidence": "apps/ui/src/pages/project/SummaryTab.tsx pr-merge, pr-merge-first, pr-merge-sentence, merge-answer; docs/maintainers/commands.md task.reopen (redo_from_base for a conflict)",
+    "est_usd": 0.05,
+    "record": "Screenshots; merged flags; conflict card and result. Estimate source: a rebuild after a conflict, if any (live check 2's GitHub journey USD 1.10 for merges, chains and conflicts)."
+   },
+   {
+    "n": 42,
+    "phase": "run",
+    "action": "Tour and money check. Screenshot each screen and read every figure and line: Overview, Tasks, Chat, Files (file-list, open kite/season.html in file-view), More: Sessions (each end sentence), Plan, Costs; Inbox; Settings, Basics (month spent, month left); Settings, Models. Run curl GET <url>/costs with the token in a header, and the ledger query plus a per-specialist sum (group by specialist, model). In the real window, use xdotool to click Inbox and Tasks and take import screenshots.",
+    "feature": "Overview, Tasks, Sessions, Files and Inbox screens are correct; money on screen matches the ledger",
+    "expected": "Sessions read 'Stopped by you.', 'Stopped: Forerunner was closed.', a budget pause and done. Costs total = GET /costs = ledger, within CHF 0.01, and Settings agrees. The real window shows the same Inbox and Tasks as Chromium. No internal paths or ids.",
+    "code_evidence": "apps/ui/src/pages/ProjectPage.tsx tabs (38-47); FilesTab.tsx file-list (120), file-view (225); SessionsTab.tsx; CostsTab.tsx; InboxPage.tsx; packages/runtime/src/daemon/server.ts GET /costs; state migration 0001 cost_ledger",
+    "est_usd": 0,
+    "record": "One table of every figure with any difference; real-05.png and real-06.png; every wrong or stale word. Estimate source: no model call."
+   },
+   {
+    "n": 43,
+    "phase": "judge-output",
+    "action": "git clone https://github.com/joelwellbournewood/forerunner-sandbox /tmp/frbench/stepP/judge, then in that folder run /opt/node22/bin/node --test. In a copy, change 'Sun 7 Mar 2027' (or its data form) in kite/events.js to the 8th and run again. In a second copy, change 10:00 to 11:00 in kite/calendar/2027-03-07-lake-day.ics and run again.",
+    "feature": "The deliverable: tests run and catch real mistakes",
+    "expected": "All tests pass on main, including the old kite/footer.test.mjs, and each mutation makes at least one test fail",
+    "code_evidence": "kite/footer.test.mjs in forerunner-sandbox; bare node --test finds kite/**/*.test.mjs on Node 22.23.5 (checked in a scratch folder; node --test kite/ fails)",
+    "est_usd": 0,
+    "record": "Test summary; mutations caught. Estimate source: no model call."
+   },
+   {
+    "n": 44,
+    "phase": "judge-output",
+    "action": "In Playwright Chromium open file:///tmp/frbench/stepP/judge/kite/season.html at 1280x800 and 375x740.\n- Block and count every request that is not file://, and capture console errors.\n- With page.clock.setFixedTime, check 2027-03-01 shows 'Sun 7 Mar 2027' next, 2027-08-02 shows 'Sun 8 Aug 2027', and 2027-10-04 shows 'The 2027 season is over.'\n- Choose each month, then 'All months'.\n- Follow the links to and from index.html, events.html and trips.html.",
+    "feature": "The deliverable works as the person uses it (double-click, no server, a phone)",
+    "expected": "0 requests outside file:// and 0 console errors. 8 club days with the right weekday, date, place and time. 'All months' first. Next line right on all three dates. Filter and links work. No overflow at 375 px. Advice text readable.",
+    "code_evidence": "Deliverable on main after step 41; kite/season-2027.txt (repo_setup)",
+    "est_usd": 0,
+    "record": "Screenshots at both sizes, request count, errors, pass or fail per check. Estimate source: no model call."
+   },
+   {
+    "n": 45,
+    "phase": "judge-output",
+    "action": "Parse every kite/calendar/*.ics with a scratch script (python3 -I, a strict hand parser, script outside the clone). Check: BEGIN/END VCALENDAR, VERSION:2.0, PRODID; per event UID, DTSTAMP, DTSTART, DTEND, SUMMARY, LOCATION; CRLF line ends and folding at 75 octets; DTSTART either TZID=Europe/Zurich with a VTIMEZONE block or UTC ending in Z. Convert every start to UTC.",
+    "feature": "The deliverable: Add to calendar works in Google Calendar and on the iPhone",
+    "expected": "Nine files (eight days plus season-2027.ics) with unique UIDs. UTC starts: 7 Mar 09:00Z, 4 Apr 09:00Z, 2 May 07:30Z, 6 Jun 19:30Z, 4 Jul 08:00Z, 8 Aug 10:00Z, 5 Sep 08:00Z, 3 Oct 12:00Z (computed with zoneinfo on 10 Dec; all Sundays).",
+    "code_evidence": "Deliverable files in kite/calendar/ on main; Europe/Zurich summer time 28 Mar to 31 Oct 2027",
+    "est_usd": 0,
+    "record": "Per file: valid or not, UTC start, errors. Estimate source: no model call."
+   },
+   {
+    "n": 46,
+    "phase": "judge-output",
+    "action": "Check the house style on every page this project added or changed (git diff from the commit before the first take-over merge to main, kite/ only): style.css link and the three variables, no style= attribute, lang, charset, viewport, description, the exact footer, date and time forms. Check my answers: names only on 7 Mar and 4 Jul (Anna), 4 Apr (Marco), 6 Jun (Lea); kite-club@example.org shown. Check the README note, the trips links, the test files against kite-tests, and open every source URL in the research notes.",
+    "feature": "Skills followed; my answers honoured; research sources real",
+    "expected": "Every rule holds on files written after each skill existed; answers exact; sources exist and say what the notes claim",
+    "code_evidence": "repo_setup skill texts; step 20 answers; step 24 research notes",
+    "est_usd": 0,
+    "record": "Rule x file table; sources table. Estimate source: no model call."
+   },
+   {
+    "n": 47,
+    "phase": "judge-output",
+    "action": "Write the notes from notes.md: for each step what worked, what did not, and wrong or stale words on screen. Class each finding as app bug, wording, container limit or model quality, ranked by how much it stops a person. Add the output critique and the money table (ledger against estimates, per step and per specialist). Publish them as a private page and put a copy under docs/status/. Do the final dashboard update with measured figures and times. Then stop the processes by PID and remove /home/frp (vault included).",
+    "feature": "Notes of everything that worked and did not",
+    "expected": "One page with the verdict on the deliverable, the money reconciliation and the findings, ready for the fix step",
+    "code_evidence": "/tmp/frbench/plan-step-P.md P-3 and P-4; NEXT-SESSION.md 9 Dec order item 3 (fix what it finds)",
+    "est_usd": 0,
+    "record": "Page link; final USD and CHF with the time read. Estimate source: no model call."
+   }
+  ],
+  "total_est_usd": 5,
+  "est_hours_my_time": 13,
+  "features_covered": [
+   "The installed Linux app: .deb from the green Desktop app run, self-test, first-run setup with the key and token checked by the app, restart after setup, file vault, real-window screenshots and a short parity walk",
+   "Spending guards: monthly cap lowered in Settings (one Yes), project and session budgets by chat, a task budget",
+   "A plan from a short brief on a real repository taken over from an earlier install (offer, Take it over, take-over docs pull request)",
+   "A repository skill: switch and Used in read, named on the plan card and in the session log, read by agents; a second skill added mid-project with Use in limited to the tester and critic",
+   "Answering a question the app asks (person task in the Inbox), and answering the plan card with Change the plan",
+   "Asking for a stronger model (price ask, Go ahead) and for longer thinking",
+   "Steering from chat in plain words: budgets, change a waiting task, hold, resume, add a task mid-run, a dependency",
+   "Stop now, then Start session with a note",
+   "A task budget pausing work midway, then Continue (CHF N more) from the Inbox card",
+   "Quitting while a session runs (tray Quit or its POST /shutdown) and reopening; a Merge pressed just before quitting",
+   "Chat recalling decisions and past work by date the next day, with a control question",
+   "A Redo with a note; the Overview Decisions list",
+   "Reviewing and merging pull requests on real GitHub, including two that depend on others ('Merges #N first') and possible conflicts",
+   "Overview, Tasks, Chat, Files, Sessions, Plan, Costs, Inbox, Settings and Extensions screens, with money reconciled against the app's ledger",
+   "Helpers on by default for the coder and researcher: Settings Models, the Start dialog line, the plan card, session lines and drawers",
+   "Web research with sources (what calendars need)",
+   "The 6 Dec weak spots: skills skipped, a check needing another task's unmerged file, undated recall, the mid-work budget pause; and the rough edges plan-answer, folder-id, stopkept-words, startgate and mergehang"
+  ],
+  "features_not_covered": [
+   "The monthly cap stopping work midway: it would need about CHF 13-16 of spending; the independent final check (step F) must see it with a small cap",
+   "Raising a cap above the monthly ceiling: needs a paired device, none here",
+   "Phone app, pairing, email, voice and desktop control: no device or mailbox in this container",
+   "Work together with a second person or install: needs a second account; the offer is read but Take it over is chosen",
+   "Full review in a Docker sandbox and helpers running checks in containers: no Docker engine here (a task waiting for Docker is recorded and its review level lowered with Edit)",
+   "The Claude subscription credential: only an API key is available",
+   "The cloud runner, monthly jobs, Updates, Take this work out, Find skills and fetched skills: outside a small season-page project",
+   "GitHub status issue and Projects mirror: this environment's proxy refuses GraphQL",
+   "Windows: this run is on Linux; the owner walks Windows",
+   "Typing into the real WebKitGTK window for every step: Chromium drives the same UI commit against the installed daemon; the real window is screenshotted at milestones and clicked in a short parity walk",
+   "A daemon crash restart: a killed daemon needs the tray's Open; only clean Quit and reopen are used",
+   "Turning helpers off and autonomy levels other than the default: kept at defaults so default behaviour is seen",
+   "The AppImage, except as a fallback"
+  ],
+  "critique_plan": "I judge the output first as the club secretary and members would, then as the owner judging the app.\n\nTHE DELIVERABLE (steps 43-46), each pass, partly or fail with evidence:\n(1) Opens by double-click: file:// in Chromium, no request leaving the folder, no console error, usable at 375 px. Can a parent see the next club day without scrolling?\n(2) Facts right: 8 days with weekday, date, place and time as in kite/season-2027.txt, and the 8 Aug note about the 1 Aug holiday.\n(3) Next club day right on 1 Mar, 2 Aug and 4 Oct 2027, and the season-over line shows.\n(4) Month filter works, with 'All months' first (my chat change).\n(5) Add to calendar gives the right time on a phone: valid iCalendar, unique UIDs, DTSTAMP, CRLF and folding, and DTSTART right across the 28 Mar 2027 clock change. A wrong time zone is a real failure: members would come at the wrong hour.\n(6) My answers honoured: names only for Anna, Marco and Lea on their days; kite-club@example.org shown.\n(7) Both skills' rules hold on every page and test written after the skill existed.\n(8) Tests green, and they catch a wrong date and a wrong time; the old footer test still passes.\n(9) README note true; links from index, events and trips work; research sources real.\nOne-sentence verdict: would I put this on the club's site today, and what would I fix first?\n\nTHE APP, per step: did it do what the screen said; was every number and sentence true and current; did money add up across Costs, GET /costs, task rows, Settings and chat footers; where did a person have to work around it? Each finding is classed app bug, wording, container limit or model quality, ranked by how much it stops a person, and tied to its step, screenshot and record. Also: time from brief to all merged, interventions, send-backs and why, and money per step against the estimate.\n\nRISK-FIRST VERDICTS: skills named and read per task; whether a planned check needed another task's unmerged file; whether the budget pause landed mid-work; recall dated correctly; the Merge before Quit kept; the dependent merges right; the installed shell's Quit words and reopen state.",
+  "risks": [
+   "The key may be refused in this session (on 6 Dec it worked only in new sessions); the setup assistant's own check finds this before any spending, and the run then stops",
+   "Key handling deviation: the installed app ignores ANTHROPIC_API_KEY, so the key is typed into the setup assistant by a driver run with that prefix; if that is not acceptable, fallback (c) is the bench from the checkout (not the installed app)",
+   "No green Desktop app run for the pushed head yet: use run 48045575090 (dea163df) and build the UI at that same sha; findings may include things A01 fixed",
+   "The shell may not run as frp under Xvfb (WebKit sandbox, DMA-BUF, compositing): WebKit variables one at a time, then root once, then the AppImage, then the bundled daemon alone",
+   "The proxy CA copy or proxy may not let frp's git push: checked first with git ls-remote; the GitHub proxy also puts this session's identity on pushes and may add 'Generated by Claude Code' to pull request bodies (environment effects, not app bugs)",
+   "The tray may not appear in stalonetray: 30-minute limit, then the emulated quit by POST /shutdown, recorded as emulated, which weakens the Merge-before-Quit check",
+   "Chromium is not WebKitGTK: WebKit-only faults are missed except where the real-window screenshots and parity walk show them",
+   "The planner may make no person task or no research task: recorded, answers then go in chat as 'remember that ...'",
+   "The plan may not name kite-house-style, or agents may skip it (J3): the conditional sentence in Change the plan, and the per-task table",
+   "The budget pause may land before the first step or not at all (J4): the B rule (at least CHF 0.12, half the estimate) and one retry on TR",
+   "Stop now and Quit windows are short; act 30-60 s after a task starts while watching the run indicator",
+   "Several tasks touch kite/index.html and README.md: conflict cards and a rebuild (about USD 0.1 each)",
+   "Chat may misread plain words (E3): recorded, then the pattern wording or the Tasks row is used",
+   "Real repository costs may be 2-3x the bench figures: the USD 8 and 12 stops, the CHF 12 project budget and the CHF 16 cap bound it",
+   "Take it over may be refused if another account was active in the last 14 days (last activity 17 Nov): then Work together, recorded",
+   "No midnight in Europe/Zurich between Day 1 and Day 2: ask by explicit date instead of 'yesterday'",
+   "A task planned at full review would wait for Docker: Edit its review level down and record it",
+   "The test token expires 2027-01-08 and is checked again at the start of Day 2",
+   "Secrets must not reach logs or screenshots: password fields cleared after Check, no trace or video in the setup driver, /home/frp deleted at the end"
+  ]
+ },
+ "judged_summary": "I will do one small, real job with Forerunner, the way a kite club secretary would, on the test kite club website on GitHub. The job is a 2027 season page with eight club days, a \"next club day\" line, a month filter, an \"add to my calendar\" file for each day, links from the other pages, a short note, and checks that catch mistakes. I will install the Linux app from scratch and give it a short request. I will answer its two questions and change its plan. I will steer it by chat, stop it and start it again, and quit and reopen it overnight. I will also ask it to think harder, redo one piece, and approve its work on GitHub myself. Then I will judge the result as a member would. Does the page open with a double-click? Do the dates and times come out right in a phone calendar? It should cost about 5 US dollars and cannot cost more than 25. The app's own monthly limit is set to 16 francs, and I will stop at 12 dollars. I will note what worked and what didn't.",
+ "check": {
+  "problems": [
+   {
+    "step": "1 and risks (GitHub test token)",
+    "problem": "The test token runs out at 2026-12-10 04:25:50 UTC, under four hours after the design was checked (00:33 UTC). The design's risks say 2027-01-08. The run needs about 13 hours and a night. The token pasted into the app's vault at step 7 would stop working during Day 1, and then Take it over, pushes, pull requests and merges would fail partway through.",
+    "evidence": "GET https://api.github.com/repos/joelwellbournewood/forerunner-sandbox with the token returned the response header 'Github-Authentication-Token-Expiration: 2026-12-10 04:25:50 UTC' (read at 2026-12-10 00:33 UTC; only the header name and date were printed). A grep for 'authentication-token-expiration' in packages/ and apps/ui/src finds nothing, so the app gives no warning before a token runs out.",
+    "fix": "Before step 1, the owner makes a new fine-grained token for joelwellbournewood/forerunner-sandbox only, with Contents: read and write, Pull requests: read and write, Metadata: read, valid for at least 7 days. The owner stores it as FORERUNNER_TEST_GITHUB_TOKEN; the session sees it after it restarts or resumes. Step 1 reads the expiry header and does not start with less than 24 hours left. Step 32 reads it again.",
+    "severity": "blocks"
+   },
+   {
+    "step": "3, 4, 29, 32 (every command that starts something as frp)",
+    "problem": "runuser passes root's whole environment to frp. So FORERUNNER_TEST_GITHUB_TOKEN and FORERUNNER_ANTHROPIC_API_KEY reach the installed shell, its daemon and stalonetray. This breaks the rule that the key goes only on one command. Root's GIT_SSL_CAINFO, NODE_EXTRA_CA_CERTS and SSL_CERT_FILE also point at /root/.ccr/ca-bundle.crt, which frp cannot read. The design's FRENV only adds variables on top of these and never removes the secrets.",
+    "evidence": "On 10 Dec, runuser -u nobody -- sh -c 'test -n ...' printed token-inherited, key-inherited and proxy-inherited. apps/desktop/src-tauri/src/supervisor.rs has no env_clear: command.env only adds FrCommand.env, so the daemon inherits everything. Agents drop these variables (packages/runtime/src/agent/sdk.ts scrubEnv, DENIED_ENV_PREFIX / DENIED_ENV_NAME), but the shell and daemon still hold them in /proc/<pid>/environ. Root's three CA variables are /root/.ccr/ca-bundle.crt, and /root is mode 700.",
+    "fix": "Start every frp process with: runuser -u frp -- env -i $FRENV <command>. FRENV is an explicit allowlist: PATH, HOME=/home/frp, USER, LOGNAME, LANG, DISPLAY=:99, XDG_RUNTIME_DIR, HTTPS_PROXY/https_proxy/NO_PROXY/no_proxy copied from root (checked: no user:password part), GIT_SSL_CAINFO, SSL_CERT_FILE and NODE_EXTRA_CA_CERTS pointing at the 644 copy /etc/ssl/frp-proxy-bundle.crt, and FORERUNNER_HOME. After each start, list only the variable names in /proc/<daemon pid>/environ. None may start with FORERUNNER_TEST, FORERUNNER_ANTHROPIC, ANTHROPIC_ or GH_.",
+    "severity": "blocks"
+   },
+   {
+    "step": "17 (task budget B)",
+    "problem": "With B between CHF 0.12 and 0.30 (half of S's estimate), the budget mostly lands at or below the point where the app tells the run to only save its work from the first step, or refuses to start it. The mid-work pause (a 6 Dec weak spot) would again not be reached. The minimum of 0.12 = 3 x the first step is not enough, because the reserve alone is 2 x the first step.",
+    "evidence": "packages/runtime/src/enforcement/budget.ts wrapUpLineOf: reserve = max(ceil(cap x WRAP_UP_SHARE 0.2), WRAP_UP_CALLS 2 x first-call worst case); line = cap - reserve; saveOnly when line <= first. session/executor.ts: runCapOf (budget minus spent) and workRunCapOf (the review room is kept off the cap only when room x 2 <= cap). A coder's first-call worst case was CHF 0.04 (live-broad J5). Live check 3 R1 read 'This run may spend CHF 0.20: ... past CHF 0.13 ... reserve of CHF 0.07'. With B = 0.12: if the review room (about 0.04) is kept, cap 0.08, reserve 0.08, line 0, so save only. If it is not kept, cap 0.12, line 0.04 = first, so save only. Live check 3 also had a coder write 4 files in one call, so a small line is passed in one step.",
+    "fix": "Use B = CHF 0.24, which gives about cap 0.20, reserve 0.08 and a line of 0.12, about 3 first steps. If an earlier coder run line in this project shows a reserve z above CHF 0.08, use B = 0.08 + 2.5 x z, at most 0.40. When S starts, read its run line: it must be the 'told to wrap up' form with the line above the first-step figure. If it is the save-only or first-step-too-dear form, press Stop now, Edit B up by 0.08 and Start once. If S finishes under B, retry once on TR with B = 0.20.",
+    "severity": "wrong"
+   },
+   {
+    "step": "27 (task added mid-run, then the dependency)",
+    "problem": "TR is created Ready. A running session can pick it up when the current task ends, before the 'make ... wait for ...' line is confirmed. Then TR runs before the calendar files exist, which is the 'check needs another task's unmerged file' weak spot made by the test itself.",
+    "evidence": "packages/commands/src/intent.ts matchAddTask matches the whole line as the task text, so the dependency cannot be in the same line. matchDependency is a separate line that needs a Yes. apps/ui/src/lib/task-actions.ts actionsFor 'ready' offers pause/edit/dependencies.",
+    "fix": "Send both lines within one minute, while a coder task has just started (not near its end). Check that TR's row shows it waits before that task ends. If TR starts anyway, record it as a finding and press Stop now on it.",
+    "severity": "wrong"
+   },
+   {
+    "step": "28 (tray Quit)",
+    "problem": "The design clicks the tray icon to open the menu. The shell opens the menu on a right click; a left click only shows the main window.",
+    "evidence": "apps/desktop/src-tauri/src/tray.rs: .show_menu_on_left_click(false) (line 88); on_tray_icon_event handles MouseButton::Left Up by showing the window (lines 91-94).",
+    "fix": "Right-click the stalonetray icon (xdotool mousemove X Y click 3). Then left-click 'Quit Forerunner', then 'Quit and stop' in the dialog. If no menu shows, try a left click once (the indicator library may show the menu on any click), and record which one worked.",
+    "severity": "wrong"
+   },
+   {
+    "step": "install_and_drive 7 (emulated quit)",
+    "problem": "$! after runuser is runuser's PID, not the shell's. The daemon runs in its own process group, so killing the shell does not stop it. A /shutdown the shell did not ask for is an unexpected exit for the shell: it shows a failure dialog and does not relaunch.",
+    "evidence": "apps/desktop/src-tauri/src/supervisor.rs process_group(0); restart.rs RESTART_EXIT_CODES [86, 75] (only those, with restart.json, relaunch; any other exit is a failure). /proc comm cuts 'forerunner-desktop' to 15 characters.",
+    "fix": "Use SHELL_PID=$(pgrep -u frp -x forerunner-desk). POST /shutdown with the token read from daemon.json into a variable that is never echoed. Wait until /health refuses and the pid in daemon.json is gone. Screenshot any dialog, then kill $SHELL_PID; never pkill -f. Record the run as 'emulated' and any failure dialog as an effect of the emulation.",
+    "severity": "wrong"
+   },
+   {
+    "step": "install_and_drive 8 fallback (b) (daemon alone)",
+    "problem": "The command misses TSX_TSCONFIG_PATH and the working folder the shell sets, and has the wrong node path. Also, setup Finish asks for a restart (exit 86), and with no shell nobody relaunches the daemon.",
+    "evidence": "apps/desktop/src-tauri/src/install.rs from_bundled: cwd = the runtime folder, env TSX_TSCONFIG_PATH=<dir>/tsconfig.json, node = <dir>/node/node; packages/runtime/src/setup/routes.ts /setup/finish calls restarter.restart when restartNeeded; restart.rs.",
+    "fix": "cd /usr/lib/Forerunner/runtime && runuser -u frp -- env -i $FRENV TSX_TSCONFIG_PATH=/usr/lib/Forerunner/runtime/tsconfig.json /usr/lib/Forerunner/runtime/node/node node_modules/tsx/dist/cli.mjs packages/runtime/src/cli/main.ts daemon. After setup Finish, start it again by hand and inject again.",
+    "severity": "wrong"
+   },
+   {
+    "step": "6 (Welcome screen)",
+    "problem": "There is no 'Next' button: setup-next reads 'Continue'. The time zone is a text box, not a list to choose from.",
+    "evidence": "apps/ui/src/pages/SetupPage.tsx: setup-next label 'Continue' on Welcome; setup-timezone is an <input>.",
+    "fix": "Fill setup-timezone with \u00abEurope/Zurich\u00bb (clear it first), then press 'Continue' (setup-next).",
+    "severity": "minor"
+   },
+   {
+    "step": "9 (Settings rows)",
+    "problem": "'Which Claude does the work' and 'When work is ready' are not in Basics. They are under the collapsed Advanced part.",
+    "evidence": "apps/ui/src/pages/SettingsPage.tsx BASIC_SETTING_KEYS = project.session_cap, human.monthly_cap, human.chat_ask_above, human.default_autonomy, human.quiet_hours; comment line 766 'Every other row is under Advanced'; Advanced is a <details> (advancedRef, line 1050).",
+    "fix": "After the cap, open Settings, Advanced and read those two rows there.",
+    "severity": "minor"
+   },
+   {
+    "step": "21, 42 (where Sessions, Plan and Costs are)",
+    "problem": "'More, Sessions' is ambiguous. The shell's More holds Memory, Extensions, Changes, Performance and Updates. Sessions, Plan, Docs, Reviews, Costs and Data are behind the project page's own More.",
+    "evidence": "apps/ui/src/pages/ProjectPage.tsx PROJECT_TABS (Overview, Tasks, Chat, Files in the bar; the rest under the project's More); apps/ui/src/shell/ShellBars.tsx MORE_NAV.",
+    "fix": "Write 'project page, More, Sessions' (and Plan, Costs). Extensions stays under the shell's More.",
+    "severity": "minor"
+   },
+   {
+    "step": "2 (order of add_repo)",
+    "problem": "gh goes through the agent proxy, and the GitHub proxy serves only attached repositories. Reads worked on 10 Dec, but writes were not tested, and the design attaches the repository only after the PUTs.",
+    "evidence": "NEXT-SESSION.md Environment facts (the GitHub proxy serves only attached repositories); gh api repos/joelwellbournewood/forerunner-sandbox through the proxy returned 'main true' on 10 Dec.",
+    "fix": "Call add_repo (owner joelwellbournewood, repo forerunner-sandbox, access push) first, then the PUTs.",
+    "severity": "minor"
+   },
+   {
+    "step": "3 (self-test)",
+    "problem": "xvfb-run is not needed and does not match installed-check.sh. The note 'pulls no missing dependencies' does not check anything: the WebKit and ayatana libraries are already installed, and the 22.04 package's libgtk-3-0 dependency is provided by libgtk-3-0t64.",
+    "evidence": "scripts/installed-check.sh runs --self-test --report as a non-root user without xvfb; apps/desktop/src-tauri/src/lib.rs: self-test exits before GTK starts. Installed on 10 Dec: libwebkit2gtk-4.1-0 2.52.6, libayatana-appindicator3-1, xvfb, dbus.",
+    "fix": "Run the self-test like installed-check.sh, with env -i and no xvfb. Record the apt output as it is.",
+    "severity": "minor"
+   },
+   {
+    "step": "13, 20 (the person task)",
+    "problem": "In code, a person task is made only for content the person promises to give. 'Ask me before the page is built' depends on the planner model or on the agent's ask-the-person tool, so the person card may not come.",
+    "evidence": "packages/runtime/src/session/intake-content.ts withOwnersContent (promise to give -> person task); session/person-questions.ts; session/executor.ts ASK_PERSON_BRIEF_LINE.",
+    "fix": "Keep the design's fallback: if no person task or person card comes before S starts, send both answers in Chat as \u00abremember that ...\u00bb, and record it as a finding.",
+    "severity": "minor"
+   },
+   {
+    "step": "31 (Merge before Quit)",
+    "problem": "Starting a session just to get the quit dialog spends money. The step says USD 0.",
+    "evidence": "apps/desktop/src-tauri/src/actions.rs: the quit dialog shows only when active_sessions > 0; a started session runs the next ready task at once.",
+    "fix": "Estimate USD 0.02. Start the session only when a small task (R or L) is next.",
+    "severity": "minor"
+   },
+   {
+    "step": "33 (recall by date)",
+    "problem": "'yesterday' is correct only if Day 2 falls on a new date in Europe/Zurich. The token delay can push both days onto one date.",
+    "evidence": "packages/runtime/src/conversation/recall.ts (dates in the person's time zone); live-broad E1 (dated in 3 of 12).",
+    "fix": "If Day 2 is a new Zurich date, use 'yesterday'. Otherwise replace it with the explicit date (for example \u00abon 10 December\u00bb), and record which was used.",
+    "severity": "minor"
+   },
+   {
+    "step": "36 (Use in)",
+    "problem": "A repository skill is on for every agent by default, so every box starts ticked. 'Tick only the tester and the critic' means unticking the others.",
+    "evidence": "packages/runtime/src/skills/uses.ts REPO_SKILL_DEFAULT agents ALL; agentChoices labels 'the coder', 'the tester', ..., 'the project manager', 'the chat', 'the critic'; apps/ui/src/pages/SkillsGroup.tsx skill-use-in-agent (data-agent-id).",
+    "fix": "Untick every box except 'the tester' and 'the critic', then press Save (skill-use-in-save).",
+    "severity": "minor"
+   },
+   {
+    "step": "37 (Redo)",
+    "problem": "Redo is offered only for a task that is done and has no take-out pull request open. If T is still in review, or waiting on a card, there is no Redo.",
+    "evidence": "apps/ui/src/lib/task-actions.ts actionsFor: case 'done' returns ['redo'] (or [] while a take-out is open); 'review' returns only cancel.",
+    "fix": "Wait until T's row reads done (accepted), then press Redo. If it never gets there, record it and use Edit with the same note.",
+    "severity": "minor"
+   },
+   {
+    "step": "7 (key route)",
+    "problem": "The key is passed on the driver's command, not on the command that starts the app. This differs from the owner's wording, but it is the only way the installed app takes a key. The design records this, and it is correct.",
+    "evidence": "packages/runtime/src/cli/main.ts daemonProvider: only bench-live reads ANTHROPIC_API_KEY; supervisor.rs DAEMON_PROVIDERS needs testenv; packages/runtime/src/setup/routes.ts CREDENTIAL_ENV filtered out.",
+    "fix": "Keep it, and name it in the owner summary. The driver logs no values, records no trace or video, and takes screenshots only after the boxes clear (SecretBox setValue('')).",
+    "severity": "minor"
+   },
+   {
+    "step": "guards / total",
+    "problem": "The step estimates add up to USD 2.96, which is low for real-repository tasks with helpers on and the critic. Live check 3 on real GitHub cost about USD 0.22 a task including the critic, and the critic cost about as much as the specialists (live-broad: 0.51 against 0.58).",
+    "evidence": "/tmp/frbench/live3-result.json (3 journeys USD 2.04); /tmp/frbench/live-broad/report.json (by kind).",
+    "fix": "Steps about USD 3.5; with helpers, send-backs, conflicts and rebuilds about USD 6; upper case about USD 11. The stops at USD 8 and 12, the CHF 12 project budget and the CHF 16 cap still hold well under 25.",
+    "severity": "minor"
+   }
+  ],
+  "install_route_verdict": "Workable with fixes, but it cannot start until the GitHub test token is replaced. The current token runs out at 2026-12-10 04:25:50 UTC. The route works: the .deb from desktop-ubuntu-22.04 (artifact made only on a green Desktop app run; use the green run for the pushed A01 head, else 48045575090 on dea163df) installs here with apt-get, because WebKitGTK 4.1, ayatana and GTK are already present. Then run the self-test as frp with no xvfb, as installed-check.sh does. Start Xvfb :99, stalonetray and dbus-run-session, starting every frp process with env -i and an allowlist; plain runuser passes the token and key into the app. WebKitGTK has no DevTools port on Linux and tauri-driver is absent, so the typed steps run in Playwright Chromium. Chromium opens the same commit's UI, built with vite and served on 127.0.0.1:2870, with window.__FORERUNNER__ injected from daemon.json and install-id; the daemon's isLocalOrigin allows that origin. The real window is checked with screenshots and a short xdotool walk. The tray menu opens on a right click. The emulated quit must find the shell with pgrep -x forerunner-desk and stop the daemon first. Fallback (b) needs TSX_TSCONFIG_PATH, the runtime folder as cwd, node/node, and a manual relaunch after setup Finish.",
+  "corrected_design": {
+   "title": "Kite club season 2027: one real project on the installed Linux Forerunner, at most USD 25",
+   "angle": "A club secretary, not a programmer, asks for a real addition to the kite club site already in forerunner-sandbox: a 2027 season page with Add to calendar files, links and tests. Each feature is used because the secretary's day needs it:\n- a short brief becomes a plan on a repository an earlier install used (Take it over);\n- two things only the person knows (leaders' first names, a contact email);\n- a house-style skill in the repository that the plan should name;\n- a stronger model on a real design question (how can a page opened by double-click read the club days?), then Change the plan;\n- chat budgets, a chat change, a hold, and a task added mid-run with a dependency;\n- Stop now to look at work, then Start again;\n- a task budget sized so the pause lands mid-work, then Continue;\n- a quit while a task runs, a Merge pressed just before quitting for the night, a reopen;\n- next day: recall by date with a control question, then think it through on merge order;\n- dependent merges on real GitHub ('Merges #N first');\n- a second skill added mid-project for the tester and critic only, and a Redo that should follow it.\nIt aims at the 6 Dec weak spots (skills skipped, a check that needs another task's unmerged file, undated recall, the mid-work budget pause) and at the screen rough edges (plan shown twice, internal folder ids, no 'work kept' words after Stop, a silent Start, the merge hang at quit). It uses the real installed Linux package and its own daemon; Chromium shows the same commit's UI, and the real window is screenshotted at each milestone. Before anything is spent, the GitHub test token is replaced: the current one runs out at 04:25 UTC on 10 Dec.",
+   "deliverable": "Merged into main of joelwellbournewood/forerunner-sandbox:\n- kite/season.html: 8 club days, a month filter with 'All months' shown first, a 'Next club day' line, and 'The 2027 season is over.' after 3 Oct;\n- kite/events.js: a plain script that sets window.KITE_CLUB_DAYS;\n- kite/style.css (from the house-style skill);\n- kite/calendar/: one .ics file per club day plus season-2027.ics;\n- links to the season page from kite/index.html and kite/events.html, and Add to calendar links next to Lake day on kite/trips.html (the task added mid-run);\n- tests kite/*.test.mjs that pass with node --test, the old kite/footer.test.mjs included;\n- a short README.md note;\n- research notes with sources on what Google Calendar and the iPhone need.\nWhy quality can be judged without trusting the app:\n- dates, weekdays and places are fixed facts in kite/season-2027.txt;\n- 7 Mar 2027 is winter time (10:00 = 09:00Z), and the other seven days are summer time (checked with zoneinfo: 4 Apr 09:00Z, 2 May 07:30Z, 6 Jun 19:30Z, 4 Jul 08:00Z, 8 Aug 10:00Z, 5 Sep 08:00Z, 3 Oct 12:00Z; all Sundays), so each .ics time is right or wrong;\n- the page either works from file:// with no network or it does not;\n- node --test passes or fails, and planted mistakes are caught or not;\n- my two answers must appear exactly (Anna on both Lake days, Marco on the Hill day, Lea on Night flying; kite-club@example.org);\n- two skills give rules that can be checked;\n- the cited sources can be opened.",
+   "brief": "For our 2027 season, please make a season page, kite/season.html, from our club days in kite/season-2027.txt. It needs a month filter, a \"Next club day\" line at the top (after the last club day it should say \"The 2027 season is over.\"), and an Add to calendar file for each club day in kite/calendar/ that works in Google Calendar and on the iPhone: look up what they need and say where you found it. Link the page from kite/index.html and kite/events.html, add a short note to README.md, and add tests that run with node --test. The pages must keep working when opened by double-clicking, with nothing loaded from the internet. Two things I have not decided, so ask me before the page is built: may the page show the first name of the member who leads each club day, and which email address should people write to with questions?",
+   "repo_setup": "All repository changes go through the GitHub REST contents API, with GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" on each gh command. The token is never echoed and set -x is never used. No repository is created, renamed or deleted, nothing is force-pushed, and old fr/* branches and closed pull requests stay.\n\nState read on 10 Dec: default branch main, push true, all merge methods allowed, 0 open pull requests, newest pull request #64 (merged 2026-11-17T09:55:16Z), no .claude/skills folder. .forerunner/project.json names 'Kite flyers'. kite/ holds index.html (footer 'Kite club, since 2026', link 'Our trips', no description, no stylesheet), events.html, trips.html (Beach weekend, Mountain ridge, Lake day; no footer), guide/README.md, footer.test.mjs (checks that the index.html footer contains 'Kite club, since 2026') and many .txt notes (club, club-day, ferry, hello, hill, hill-day, lake, lake-day, members, members-note, motto, notes-index, rules, squash-day).\n\n(0) The token must have at least 24 hours left (the expiry header in step 1). The token present on 10 Dec ran out at 04:25:50 UTC that day. The owner provides a new fine-grained token for this repository only (Contents and Pull requests read and write, Metadata read), valid for at least 7 days.\n\n(1) First call add_repo (owner joelwellbournewood, repo forerunner-sandbox, access push). This attaches an existing repository and creates nothing. Then make one PUT per file: gh api -X PUT repos/joelwellbournewood/forerunner-sandbox/contents/<path> -f message=<msg> -f branch=main -f content=\"$(base64 -w0 <scratch file>)\".\n\nFile kite/season-2027.txt, message 'Add the 2027 club days', with this exact content:\nKite club days 2027. Times are Swiss time (Europe/Zurich).\nSun 7 Mar 2027 | Lake day | Seeblick jetty | 10:00-15:00\nSun 4 Apr 2027 | Hill day | Gurten top | 11:00-16:00\nSun 2 May 2027 | Beach day | Lido | 09:30-14:00\nSun 6 Jun 2027 | Night flying | Allmend | 21:30-23:30\nSun 4 Jul 2027 | Lake day | Seeblick jetty | 10:00-15:00\nSun 8 Aug 2027 | Summer picnic | Allmend | 12:00-17:00 | moved from 1 Aug, the national holiday\nSun 5 Sep 2027 | Autumn kite race | Allmend | 10:00-16:00\nSun 3 Oct 2027 | Season close | Gurten top | 14:00-17:00\n\nFile .claude/skills/kite-house-style/SKILL.md, message 'Add the kite club house style skill', with this exact content:\n---\nname: kite-house-style\ndescription: House style for every page in kite/ of the kite club site. Read it before you write or change any HTML page in kite/.\n---\n# Kite club house style\n- Every page in kite/ links the shared stylesheet with <link rel=\"stylesheet\" href=\"style.css\">. If kite/style.css does not exist, create it with these variables on :root: --kite-blue: #1d4e89; --kite-sand: #f4e9d8; --kite-ink: #1b1b1b. Use only these colours. Never use a style attribute.\n- Every page has <html lang=\"en\">, <meta charset=\"utf-8\">, <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> and a one-sentence <meta name=\"description\">.\n- Every page ends with exactly this footer: <footer>Kite club, since 2026 \u00b7 <a href=\"index.html\">Club home</a></footer>\n- Write dates like \"Sun 7 Mar 2027\" and times in 24-hour form like \"09:30\".\n- Nothing is loaded from the internet: no CDN, no web fonts, no requests to other sites. Every page must work when opened straight from the folder.\n(skills/repo.ts REPO_SKILLS_DIR '.claude/skills' read from origin/<default> after a fetch; skills/uses.ts REPO_SKILL_DEFAULT: on for every agent. The footer rule keeps footer.test.mjs passing.)\n\n(2) On Day 2, at step 36, add .claude/skills/kite-tests/SKILL.md the same way, message 'Add the kite club test skill', with this exact content:\n---\nname: kite-tests\ndescription: How the kite club site's tests are written. Read it before you write or change any test in kite/.\n---\n# Kite club tests\n- Use only node:test and node:assert/strict. No other test library and no package.json.\n- One test file per page, named after the page and kept beside it: kite/season.html is checked by kite/season.test.mjs.\n- The first line of every test file names the page it checks, for example: // Checks: kite/season.html\n- Read the page with readFileSync and check it with regular expressions, or run its script with node:vm. No browser and no server.\n- Never read the real clock. Fix today to 2027-03-01 and pass that date in.\n- All tests run with: node --test (from the repository folder)\n\n(3) Leave .forerunner/project.json in place: the New project dialog reads it to offer Work together and Take it over (sources/repository-use.ts canTakeOver = !otherAccount; ACTIVE_ELSEWHERE_DAYS 14; last activity 17 Nov).\n\n(4) After each PUT, check with gh api repos/joelwellbournewood/forerunner-sandbox/contents/.claude/skills --jq '.[].name' and write down the commit sha.\n\nEverything else in the repository is written by Forerunner.",
+   "install_and_drive": "WHAT EARLIER CHECKS USED. live-early and live-broad (6 Dec) used a checkout daemon with --provider bench-live, a Vite UI, Playwright through scripts/bench/recorder.cjs, and the GitHub stand-in. Live check 3 used real GitHub through this environment's proxy. This run is the first on the installed Linux package.\n\n1) GET THE BUILD. A01 joins first (NEXT-SESSION.md 9 Dec order). Its push touches packages/, so it starts a Desktop app run (desktop.yml paths apps/**, packages/**). List the runs: gh api \"repos/joelwellbournewood/Forerunner/actions/runs?branch=claude/nifty-knuth-f9udt0&per_page=20\" --jq '.workflow_runs[]|select(.name==\"Desktop app\")|[.id,.head_sha,.conclusion]|@tsv'. Use the green run for the pushed head; otherwise use 48045575090 (dea163df, 8 Dec, success) and write the sha down. The installers job renames build-ubuntu-22.04 to desktop-ubuntu-22.04 only when build, ui-unit and window all passed; drop-unchecked deletes build-* on a red run (desktop.yml about lines 190-197). Get the artifact id with gh api repos/joelwellbournewood/Forerunner/actions/runs/<id>/artifacts --jq '.artifacts[]|select(.name==\"desktop-ubuntu-22.04\")|.id' and download it with gh api repos/joelwellbournewood/Forerunner/actions/artifacts/<aid>/zip > /tmp/frbench/stepP/dl/desktop.zip. Unzip it into the new empty folder /tmp/frbench/stepP/dl/x: this is untrusted data. My scripts live in /tmp/frbench/stepP/drive.\n\n2) INSTALL CLEAN. apt-get install -y /tmp/frbench/stepP/dl/x/<file>.deb; useradd -m -s /bin/bash frp. Self-test as the normal user, with no xvfb, as scripts/installed-check.sh does: runuser -u frp -- env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/frp FORERUNNER_HOME=/home/frp/fr-selftest /usr/bin/forerunner-desktop --self-test --report /home/frp/selftest.json (lib.rs: the self-test exits before GTK). The runtime is in /usr/lib/Forerunner/runtime.\n\n3) A CLEAN ENVIRONMENT FOR frp. runuser passes root's whole environment, secrets included, so every frp process starts with env -i and an allowlist. First run install -m 644 /root/.ccr/ca-bundle.crt /etc/ssl/frp-proxy-bundle.crt, because root's CA variables point into /root, which is mode 700. U=$(id -u frp); install -d -m 700 -o frp -g frp /run/user/$U. FRENV=\"PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/frp USER=frp LOGNAME=frp LANG=C.UTF-8 DISPLAY=:99 XDG_RUNTIME_DIR=/run/user/$U HTTPS_PROXY=$HTTPS_PROXY https_proxy=$https_proxy NO_PROXY=$NO_PROXY no_proxy=$no_proxy GIT_SSL_CAINFO=/etc/ssl/frp-proxy-bundle.crt SSL_CERT_FILE=/etc/ssl/frp-proxy-bundle.crt NODE_EXTRA_CA_CERTS=/etc/ssl/frp-proxy-bundle.crt FORERUNNER_HOME=/home/frp/fr-p\" (the proxy value has no user:password part; checked 10 Dec). Never unset the proxy and never turn off TLS checks. Check with runuser -u frp -- env -i $FRENV git ls-remote https://github.com/joelwellbournewood/forerunner-sandbox refs/heads/main. The runtime has no proxy agent, so the daemon's own GitHub and Anthropic API calls go direct (direct egress answered 200 on 10 Dec; api.anthropic.com is in NO_PROXY). Git pushes go through the agent proxy, which needs add_repo.\n\n4) START. apt-get install -y stalonetray xdotool. In the background: Xvfb :99 -screen 0 1440x900x24 -nolisten tcp (if frp cannot connect, restart it once with -ac and record that); runuser -u frp -- env -i $FRENV stalonetray; runuser -u frp -- env -i $FRENV dbus-run-session -- /usr/bin/forerunner-desktop. Then SHELL_PID=$(pgrep -u frp -x forerunner-desk) and write it down. Wait for /home/frp/fr-p/runtime/daemon.json {url, token, pid} and GET <url>/health (supervisor START_TIMEOUT 150 s). Check that tr '\\0' '\\n' < /proc/<daemon pid>/environ | cut -d= -f1 | grep -E '^(FORERUNNER_TEST|FORERUNNER_ANTHROPIC|ANTHROPIC_|GH_)' prints nothing. The install id is in /home/frp/fr-p/config/install-id. With no Secret Service, the vault is an encrypted file. If the window is blank, restart with WEBKIT_DISABLE_DMABUF_RENDERER=1, then WEBKIT_DISABLE_COMPOSITING_MODE=1, one at a time (added to FRENV), and record each as a container limit.\n\n5) DRIVE. The UI is compiled into the binary (tauri.conf.json frontendDist ../../ui/dist). WebKitGTK has no DevTools port on Linux (devtools.rs: WebView2 only) and tauri-driver is not installed. So the typed steps run in Playwright (apps/ui/node_modules/@playwright/test, PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers, chromium-1243) on the same commit's UI, against the installed app's daemon.\n- Build: if the installed sha is the checkout HEAD, run cd /home/user/Forerunner/apps/ui && /opt/node22/bin/node node_modules/vite/bin/vite.js build --outDir /tmp/frbench/stepP/ui-dist --emptyOutDir. Otherwise run git -C /home/user/Forerunner archive <sha> | tar -x -C /tmp/frbench/stepP/src, then pnpm install --frozen-lockfile there, then build from its apps/ui. Set no VITE_ variables.\n- Serve: vite.js preview --outDir /tmp/frbench/stepP/ui-dist --port 2870 --strictPort --host 127.0.0.1.\n- Browser: one long-lived headless Chromium with --remote-debugging-port=9333 --remote-debugging-address=127.0.0.1 --user-data-dir=/tmp/frbench/stepP/profile. Each step is a small script that connects over CDP and adds an init script setting window.__FORERUNNER__ = {daemonUrl, daemonToken, installId, platform: 'linux'}, read as root from daemon.json and install-id. This is the object inject.rs gives the real window, and the pattern of scripts/bench/recorder.cjs injection(). api/config.ts resolveDaemonConfig reads it first, and server.ts isLocalOrigin accepts http://127.0.0.1 origins. Scripts click by data-testid, print the visible text they checked, and save /tmp/frbench/stepP/shots/NN-label.png.\n- After every daemon restart (setup Finish, quit and reopen), re-read daemon.json, add a fresh init script and reload.\n- Real window: DISPLAY=:99 import -window root /tmp/frbench/stepP/shots/real-NN.png at each milestone, plus a short xdotool walk in step 42.\n\n6) KEYS: A RECORDED DEVIATION. The installed app never reads ANTHROPIC_API_KEY (cli/main.ts daemonProvider: only bench-live does; supervisor.rs DAEMON_PROVIDERS needs testenv). setup/routes.ts stores only a pasted value (CREDENTIAL_ENV filtered out). So the start command carries no key, and the key goes in as a person gives it, through the setup assistant. The one command that carries secrets is ANTHROPIC_API_KEY=\"$FORERUNNER_ANTHROPIC_API_KEY\" FR_GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" /opt/node22/bin/node /tmp/frbench/stepP/drive/07-setup-secrets.cjs. It logs no values, records no trace or video, and takes screenshots only after the boxes clear (SecretBox setValue('')). /home/frp, vault included, is deleted at the end.\n\n7) QUIT AND REOPEN. Quit is in the tray menu, which opens on a right click (tray.rs show_menu_on_left_click(false)). Its items are 'Quit Forerunner', then the dialog 'Quit Forerunner' with 'Quit and stop' / 'Cancel' (actions.rs; shown only while a session is active). Then supervisor.rs stop_for_quit POSTs /shutdown. First choice: xdotool right-clicks the stalonetray icon and clicks the menu item and the button, each placed from a screenshot; time-box this to 30 minutes. Fallback, recorded as emulated: SHELL_PID=$(pgrep -u frp -x forerunner-desk); T=$(read the token from daemon.json, never echoed); curl -s -o /dev/null -w '%{http_code}' -X POST -H \"Authorization: Bearer $T\" -H 'content-type: application/json' -d '{}' <url>/shutdown. Wait until /health refuses and the daemon pid is gone; screenshot any failure dialog (an effect of the emulation); then kill $SHELL_PID. Never pkill -f. Reopen with the step 4 start command and a new SHELL_PID. A second launch while the app runs only raises the window (lib.rs single instance).\n\n8) FALLBACKS, IN ORDER, each recorded. (a) The AppImage from the same artifact, with APPIMAGE_EXTRACT_AND_RUN=1 (installed-check.sh). (b) The bundled daemon alone as frp: cd /usr/lib/Forerunner/runtime && runuser -u frp -- env -i $FRENV TSX_TSCONFIG_PATH=/usr/lib/Forerunner/runtime/tsconfig.json /usr/lib/Forerunner/runtime/node/node node_modules/tsx/dist/cli.mjs packages/runtime/src/cli/main.ts daemon (install.rs from_bundled). It is driven the same way and quit by POST /shutdown. After setup Finish (exit 86), nothing relaunches it, so I start it again by hand; there are no real-window shots. (c) The bench from the checkout, which takes the key exactly as the rule says: ANTHROPIC_API_KEY=\"$FORERUNNER_ANTHROPIC_API_KEY\" node scripts/bench/start.mjs --name stepP --daemon-port 49300 --ui-port 2900 --fresh --provider bench-live, with the GitHub token pasted in Settings. Findings from (b) or (c) are marked 'not the installed shell'.",
+   "guards": "The app shows CHF and the API bills USD. The app converts at the day's rate, or DEFAULT_CHF_PER_USD 0.80 when it has none (packages/billing/src/rates.ts). Every call is written to cost_ledger (usd_micro, chf_micro, rate_chf_per_usd, model, specialist, kind, occurred_at; state migration 0001) in /home/frp/fr-p/data/state.sqlite. CapChecker (billing/src/caps.ts) runs before every model call at the month, project, session, task and run levels: finish current work at 80%, stop at 100%. Chat, critic and helper costs all count.\n\n(0) The setup key check (step 7) is the only call outside the caps; it costs well under USD 0.01.\n\n(1) Monthly cap: step 9 lowers it from the default CHF 150 (billing/src/defaults.ts) to CHF 16 before any task. That is USD 20 at 0.80; work finishes at CHF 12.8 (about USD 16). Lowering is medium risk and asks one Yes. Raising is high risk and needs a paired device, which does not exist here (commands/budget.ts risk), so nobody can raise it by accident.\n\n(2) By chat in step 11: project budget CHF 12 (work finishes at CHF 9.6, about USD 12) and session budget CHF 3 (default 5; the session's work limit is CHF 2.4, the rest kept for review). Both are under the CHF 16 ceiling, so each asks one Yes.\n\n(3) Task budget: S gets B = CHF 0.24 (step 17; the rule there). No task budget is ever set above CHF 0.40, and one retry on TR at CHF 0.20.\n\n(4) Model choice: exactly one 'use a stronger model' line and one 'think it through' line. Never 'use the best model' or 'use opus'.\n\n(5) My hard stop, read from the app's own ledger after every step with est_usd > 0: python3 -I -c \"import sqlite3;c=sqlite3.connect('file:/home/frp/fr-p/data/state.sqlite?mode=ro',uri=True);print(c.execute('select round(coalesce(sum(usd_micro),0)/1e6,4),round(coalesce(sum(chf_micro),0)/1e6,4),count(*) from cost_ledger').fetchone())\". I write each reading with its UTC time in notes.md.\n- At USD 8: skip the optional steps (34, 40, any second Redo) and find out why before going on.\n- At USD 12: press Stop, then 'Stop all' (kill-confirm-stop), quit, and end model spending. Merges and judging need no model and go on.\n- Never start a step if twice its estimate would take the ledger past USD 12.\n- USD 12 leaves twice that again under 25 for under-reporting (in live-broad E5 a stronger answer's footer under-reported).\n- If the Costs tab and the ledger differ by more than 10%, stop and investigate.\n\n(6) No other process uses FORERUNNER_ANTHROPIC_API_KEY during the run. The app's processes do not receive it (env -i; checked in /proc/<pid>/environ by name only).\n\n(7) The GitHub token's expiry is read at step 1 and step 32; I do not start with less than 24 hours left.\n\n(8) Dashboard: updated at each phase boundary (design posted, setup done, end of Day 1, end of Day 2, judged) and at once on any stop. Each update gives the ledger's USD and CHF with the UTC time read and what the Costs tab says. Weekly usage is given only as the owner's own last reading with its time, never as a figure of mine.\n\nExpected spend: about USD 3.5 in the steps, about 0.5 for helpers (on by default for the coder and researcher), and about 2 for critic send-backs, conflicts and rebuilds: about USD 6 in all, with an upper case of about USD 11. The stops at USD 8 and 12, the CHF 12 project budget and the CHF 16 cap keep the total far below 25.",
+   "steps": [
+    {
+     "n": 1,
+     "phase": "setup",
+     "action": "Terminal; never echo a secret:\n- date -u\n- git -C /home/user/Forerunner log -1 --format='%H %s'; git -C /home/user/Forerunner rev-parse origin/claude/nifty-knuth-f9udt0\n- test -n \"$FORERUNNER_ANTHROPIC_API_KEY\" && echo key-set; test -n \"$FORERUNNER_TEST_GITHUB_TOKEN\" && echo token-set\n- curl -s -D - -o /dev/null --max-time 20 -H \"Authorization: Bearer $FORERUNNER_TEST_GITHUB_TOKEN\" https://api.github.com/repos/joelwellbournewood/forerunner-sandbox | grep -i '^github-authentication-token-expiration'\n- GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" gh api repos/joelwellbournewood/forerunner-sandbox --jq '[.default_branch,.permissions.push]|@tsv'\n- the same with 'repos/joelwellbournewood/forerunner-sandbox/pulls?state=open' --jq length, and with 'repos/joelwellbournewood/forerunner-sandbox/pulls?state=all&sort=updated&direction=desc&per_page=1' --jq '.[0]|[.number,.updated_at]|@tsv'\nIf the expiry is less than 24 hours away, stop and ask the owner for a new token (repo_setup 0). Otherwise post the design on the dashboard with: \u00abReal project not started. Spent USD 0.00 (no ledger yet), read <UTC time>. Weekly usage: the owner's last reading, <figure, time>; I do not estimate it.\u00bb",
+     "feature": "Pre-flight: the token reaches the sandbox and lasts the run; the dashboard shows only measured figures",
+     "expected": "key-set and token-set. An expiry at least 24 hours away. On 10 Dec at 00:33 UTC the old token read 2026-12-10 04:25:50 UTC, so it cannot be used. 'main true'; 0 open; '64 2026-11-17T09:55:16Z' (more than 14 days ago).",
+     "code_evidence": "docs/status/handoff/NEXT-SESSION.md 9 Dec order (check the token first; design on the dashboard before money); packages/runtime/src/sources/repository-use.ts canTakeOver (!otherAccount), ACTIVE_ELSEWHERE_DAYS 14; no reader of the token expiry header anywhere in packages/ or apps/ui/src (grep), so the app gives no warning",
+     "est_usd": 0,
+     "record": "Outputs with UTC time in notes.md (the expiry date, never the token); dashboard link. Estimate source: no model call."
+    },
+    {
+     "n": 2,
+     "phase": "setup",
+     "action": "Call add_repo: owner joelwellbournewood, repo forerunner-sandbox, access push. Write the two scratch files with the exact texts in repo_setup (1), then:\n- GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" gh api -X PUT repos/joelwellbournewood/forerunner-sandbox/contents/kite/season-2027.txt -f message='Add the 2027 club days' -f branch=main -f content=\"$(base64 -w0 /tmp/frbench/stepP/drive/season-2027.txt)\" --jq .commit.sha\n- the same for .claude/skills/kite-house-style/SKILL.md with message 'Add the kite club house style skill'\n- check with GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" gh api repos/joelwellbournewood/forerunner-sandbox/contents/.claude/skills --jq '.[].name'",
+     "feature": "A repository skill the plan should name; the person's own data file",
+     "expected": "add_repo reports the repository attached; two commit shas; 'kite-house-style' listed",
+     "code_evidence": "packages/runtime/src/skills/repo.ts REPO_SKILLS_DIR '.claude/skills' (read from origin/<default> after a fetch); skills/uses.ts REPO_SKILL_DEFAULT (enabled, every agent); NEXT-SESSION.md Environment facts (the GitHub proxy serves only attached repositories)",
+     "est_usd": 0,
+     "record": "add_repo result; both commit shas. Estimate source: no model call."
+    },
+    {
+     "n": 3,
+     "phase": "setup",
+     "action": "As in install_and_drive 1-2:\n- download desktop-ubuntu-22.04 from the green Desktop app run for the pushed head, else run 48045575090 (dea163df), and unzip it into the new empty folder /tmp/frbench/stepP/dl/x\n- apt-get install -y /tmp/frbench/stepP/dl/x/<file>.deb\n- useradd -m -s /bin/bash frp\n- runuser -u frp -- env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/frp FORERUNNER_HOME=/home/frp/fr-selftest /usr/bin/forerunner-desktop --self-test --report /home/frp/selftest.json\nRead the report, then rm -rf /home/frp/fr-selftest.",
+     "feature": "The installed Linux app: package and self-test",
+     "expected": "apt completes; the libgtk-3-0 dependency is provided by libgtk-3-0t64, and WebKitGTK 4.1 and ayatana are already installed. /usr/bin/forerunner-desktop and /usr/lib/Forerunner/runtime exist. The report passes without a display.",
+     "code_evidence": ".github/workflows/desktop.yml (installers job: build-ubuntu-22.04 becomes desktop-ubuntu-22.04 only when build, ui-unit and window passed; drop-unchecked); scripts/installed-check.sh (apt-get install, then --self-test --report as a non-root user, no xvfb); apps/desktop/src-tauri/src/lib.rs (self-test exits before GTK); selftest.rs; install.rs",
+     "est_usd": 0,
+     "record": "Run id, sha, artifact name and size, apt output, report verdict. Estimate source: no model call."
+    },
+    {
+     "n": 4,
+     "phase": "setup",
+     "action": "As in install_and_drive 3-4:\n- install -m 644 /root/.ccr/ca-bundle.crt /etc/ssl/frp-proxy-bundle.crt; create /run/user/<frp uid>; define FRENV (the allowlist)\n- runuser -u frp -- env -i $FRENV git ls-remote https://github.com/joelwellbournewood/forerunner-sandbox refs/heads/main\n- apt-get install -y stalonetray xdotool\n- in the background: Xvfb :99 -screen 0 1440x900x24 -nolisten tcp; runuser -u frp -- env -i $FRENV stalonetray; runuser -u frp -- env -i $FRENV dbus-run-session -- /usr/bin/forerunner-desktop\n- SHELL_PID=$(pgrep -u frp -x forerunner-desk)\n- wait for /home/frp/fr-p/runtime/daemon.json, then curl -s <url>/health\n- tr '\\0' '\\n' < /proc/<daemon pid>/environ | cut -d= -f1 | grep -E '^(FORERUNNER_TEST|FORERUNNER_ANTHROPIC|ANTHROPIC_|GH_)' (must print nothing)\n- DISPLAY=:99 import -window root /tmp/frbench/stepP/shots/real-01.png",
+     "feature": "The installed app starts its own background service with no secret in its environment; pushes can reach GitHub",
+     "expected": "ls-remote prints main's sha. Within 150 s daemon.json exists and /health answers. The environ grep prints nothing. The real window shows the setup assistant, and a tray icon appears in stalonetray.",
+     "code_evidence": "apps/desktop/src-tauri/src/supervisor.rs (starts the daemon; no env_clear; process_group(0); START_TIMEOUT 150 s); dirs.rs FORERUNNER_HOME; daemon.rs DAEMON_FILE; lib.rs INSTALL_ID_FILE; tray.rs; the runuser leak test on 10 Dec; root's CA variables point to /root/.ccr/ca-bundle.crt (/root mode 700)",
+     "est_usd": 0,
+     "record": "Seconds to /health, SHELL_PID, real-01.png, any WebKit variable needed, whether the tray icon shows, the environ check result. Estimate source: no model call."
+    },
+    {
+     "n": 5,
+     "phase": "setup",
+     "action": "Build and serve the same commit's UI (install_and_drive 5). Start Chromium with --remote-debugging-port=9333 --remote-debugging-address=127.0.0.1. Run /tmp/frbench/stepP/drive/open.cjs: it adds window.__FORERUNNER__ = {daemonUrl, daemonToken, installId, platform: 'linux'} from daemon.json and install-id, and opens http://127.0.0.1:2870/.",
+     "feature": "Driving the installed daemon with the same UI the window shows",
+     "expected": "Chromium shows the same setup assistant as real-01.png (data-testid setup-page), with no connection error",
+     "code_evidence": "apps/desktop/src-tauri/src/inject.rs; apps/ui/src/api/config.ts resolveDaemonConfig (injection first, then VITE_*, then 127.0.0.1:8787); packages/runtime/src/daemon/server.ts isLocalOrigin (line 372) and CORS; scripts/bench/recorder.cjs injection()",
+     "est_usd": 0,
+     "record": "05-setup.png next to real-01.png. Estimate source: no model call."
+    },
+    {
+     "n": 6,
+     "phase": "setup",
+     "action": "Setup, Welcome screen in Chromium:\n- 'Your name' (setup-name): type \u00abSam\u00bb\n- agent name (setup-agent-name): type \u00abKestrel\u00bb\n- time zone (setup-timezone, a text box): clear it and type \u00abEurope/Zurich\u00bb\n- press 'Continue' (setup-next)",
+     "feature": "First-run setup assistant",
+     "expected": "The agent-name line (setup-agent-name-line) uses Kestrel, and the Claude screen opens",
+     "code_evidence": "apps/ui/src/pages/SetupPage.tsx data-testid setup-name, setup-agent-name, setup-agent-name-line, setup-timezone (an input), setup-next (label 'Continue')",
+     "est_usd": 0,
+     "record": "Screenshot before Continue; any confusing wording. Estimate source: no model call."
+    },
+    {
+     "n": 7,
+     "phase": "setup",
+     "action": "Run the one command that carries secrets: ANTHROPIC_API_KEY=\"$FORERUNNER_ANTHROPIC_API_KEY\" FR_GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" /opt/node22/bin/node /tmp/frbench/stepP/drive/07-setup-secrets.cjs. It does this:\n- Claude screen: under 'How you pay for Claude', press 'API key'; fill setup-anthropic-input (placeholder 'sk-ant-api03-\u2026'); press 'Check and save' (setup-anthropic-check); wait for setup-check-result; press 'Continue' (setup-next)\n- GitHub screen: fill setup-github-input (placeholder 'github_pat_\u2026'); press 'Check and save' (setup-github-check); wait for setup-github-repos; press setup-next\nIt takes screenshots only after each box is empty, and logs no values.",
+     "feature": "Putting in the Claude key and GitHub token as a person does, with the app's own checks",
+     "expected": "'An API key is saved.' and a passing check; the button reads 'Continue', not 'Skip for now'. The GitHub check lists the token's login and forerunner-sandbox. If the key is refused, stop: nothing has been spent.",
+     "code_evidence": "apps/ui/src/pages/SetupPage.tsx radiogroup 'How you pay for Claude', SecretBox (testId -input/-check, label 'Check and save', setValue('') after the check), setup-anthropic (605), setup-github (690), setup-github-repos (118), setup-check-result (78); packages/runtime/src/setup/routes.ts CREDENTIAL_ENV (only pasted values are stored)",
+     "est_usd": 0.001,
+     "record": "Screenshots after the boxes clear; check words; grep the driver log to show that no secret appears. Estimate source: one key check."
+    },
+    {
+     "n": 8,
+     "phase": "setup",
+     "action": "Done screen: read setup-done-spending, then press 'Start using Forerunner' (setup-finish). Wait while the background service restarts with the new keys. Then re-read /home/frp/fr-p/runtime/daemon.json (new pid and token), add a fresh init script and reload Chromium. Take real-02.png.",
+     "feature": "Setup Finish restarts the background service with the new keys",
+     "expected": "The spending line states the defaults: CHF 150 a month and CHF 5 per session. The shell relaunches the daemon (exit 86 with restart.json). Home opens in both the real window and Chromium. If the service does not come back within 120 s, the screen says 'The background service did not come back.'",
+     "code_evidence": "apps/ui/src/pages/SetupPage.tsx finish() (polls /health up to 120 s), setup-done-spending, setup-finish; packages/billing/src/defaults.ts DEFAULT_MONTHLY_CAP_CHF 150, DEFAULT_SESSION_CAP_CHF 5; packages/runtime/src/setup/routes.ts /setup/finish restarter.restart; apps/desktop/src-tauri/src/restart.rs RESTART_EXIT_CODES [86, 75]",
+     "est_usd": 0,
+     "record": "The spending sentence; restart time; whether the real window came back by itself. Estimate source: no model call."
+    },
+    {
+     "n": 9,
+     "phase": "setup",
+     "action": "Settings, Basics, row 'Monthly spending cap':\n- press 'Change' (setting-change)\n- in 'New value (CHF)' (setting-value) type \u00ab16\u00bb\n- press 'Preview and apply' (setting-apply)\n- on the read-back (command-readback) press Yes (command-yes)\nThen open Settings, Advanced and read 'Which Claude does the work' and 'When work is ready' (expect 'Wait for my Start'). Then read the Helpers line for each specialist under Models (model-setting-helpers). Run the ledger query once (guards 5).",
+     "feature": "The app's spending guard; helpers on by default for the coder and researcher",
+     "expected": "The row reads CHF 16.00 after one Yes, with no device needed. 'Which Claude does the work' names the API key. Helpers: On for the coder and researcher; Off or 'Off until measured' for the others. Ledger: at most a few rows, under USD 0.01.",
+     "code_evidence": "apps/ui/src/pages/SettingsPage.tsx human.monthly_cap (money input), setting-change, setting-value, setting-apply 'Preview and apply', BASIC_SETTING_KEYS, Advanced <details>; apps/ui/src/components/ChangeCardDialog.tsx command-readback, command-yes; packages/commands/src/commands/budget.ts risk (lowering the month cap is medium); SettingsFields.tsx START_BY_ITSELF; ModelSettingsSection model-setting-helpers",
+     "est_usd": 0,
+     "record": "Screenshots of Basics, Advanced and Models; the read-back words; the rate shown; the ledger baseline with its time. Estimate source: no model call."
+    },
+    {
+     "n": 10,
+     "phase": "run",
+     "action": "Home, 'New project' (new-project). Fill:\n- Name: \u00abKite club season\u00bb\n- Goal: \u00abA 2027 season page for the kite club, with calendar files and tests, that opens straight from the folder.\u00bb\n- Brief: this design's brief, exactly\n- Repository link: \u00abhttps://github.com/joelwellbournewood/forerunner-sandbox\u00bb\nPress 'Create project' (create-project). In the offer box (link-offer), read its sentence (link-offer-sentence) and the line under 'Take it over', open Details, then press 'Take it over' (offer-take-over).",
+     "feature": "A plan from a short brief, on a real repository an earlier install used",
+     "expected": "The offer names 'Kite flyers' and shows Work together and Take it over. After Take it over, the project page opens with the plan being drafted, and the plan waits in the Inbox. Later a take-over docs pull request appears on GitHub.",
+     "code_evidence": "apps/ui/src/pages/HomePage.tsx new-project (48); apps/ui/src/pages/NewProjectDialog.tsx fields Name, Goal, Brief, Repository link; create-project; link-offer, link-offer-sentence, offer-together, offer-take-over (create({takeOver})); intake: true with a brief; packages/runtime/src/sources/repository-words.ts takeOverLine; take-over-retry.ts (fr/docs-scaffold-<name>)",
+     "est_usd": 0,
+     "record": "Offer screenshot and sentence; time from press to plan card. Estimate source: no model call (the plan's cost is in step 13)."
+    },
+    {
+     "n": 11,
+     "phase": "run",
+     "action": "Project, Chat tab ('Message your agent\u2026'). Send each line on its own and press Yes (confirm-yes) on each read-back:\n- \u00abset the project budget for Kite club season to 12 francs\u00bb\n- \u00abset the session budget for Kite club season to 3 francs\u00bb",
+     "feature": "Steering from chat: limits in plain words",
+     "expected": "Read-backs, then sentences setting the project budget to CHF 12.00 and the session budget to CHF 3.00, each with Undo. These match a pattern, so there is no model call. Settings, Basics shows 'Budget per session' 3.00.",
+     "code_evidence": "packages/commands/src/intent.ts matchScopedBudget (set the session|project budget for X to N francs; 'francs' in CURRENCY); packages/commands/src/commands/budget.ts risk (at or under the CHF 16 ceiling = medium, one Yes); apps/ui/src/components/Conversation.tsx confirm-yes",
+     "est_usd": 0,
+     "record": "Both sentences and the Settings rows. Estimate source: pattern route."
+    },
+    {
+     "n": 12,
+     "phase": "run",
+     "action": "Shell More, Extensions. In the repository skills for Kite club season, find 'kite-house-style'. Read its 'from' line and its 'Used in:' line. Press its switch ('Switch off kite-house-style', skill-toggle) and read the sentence. Press it again ('Switch on kite-house-style') and read the sentence.",
+     "feature": "A repository skill the person switches on (on by default)",
+     "expected": "It is listed from forerunner-sandbox at the step 2 commit, On, used by every agent. Off and On each give a sentence, and it ends On.",
+     "code_evidence": "apps/ui/src/shell/ShellBars.tsx MORE_NAV (Extensions); apps/ui/src/pages/SkillsGroup.tsx aria-label 'Switch off/on <name>', skill-toggle, skill-from, skill-used-in; packages/runtime/src/skills/uses.ts REPO_SKILL_DEFAULT",
+     "est_usd": 0,
+     "record": "Screenshots and both sentences. Estimate source: no model call."
+    },
+    {
+     "n": 13,
+     "phase": "run",
+     "action": "Inbox, the plan card (intake-card). Read every task row, each 'Skills:' line (intake-task-skills), the helpers line (intake-helpers), the total (intake-total) and the decision line (intake-decision-line). Open each task's details and copy its checks and what it waits for. Give each task a letter: D data, Q research, S season page, C calendar files, L links, T tests, R README, P person.",
+     "feature": "A plan from a short brief; the plan names the skill; a question for the person; weak spot: a check that needs another task's unmerged file",
+     "expected": "About 6-8 tasks, including a research task. Possibly a person task with the two undecided points; in code this depends on the planner, because only a promise to give makes one. Every page task shows 'Skills: kite-house-style'. The helpers line names the coder and researcher. Record, without fixing it, whether T checks files made by S or C while not waiting for them.",
+     "code_evidence": "apps/ui/src/pages/InboxPage.tsx intake-card, intake-task-skills, intake-total, intake-helpers, intake-decision-line; packages/runtime/src/session/intake.ts INTAKE_OPTIONS ('Approve and start', 'Change the plan', 'Reject'); session/intake-content.ts withOwnersContent; skills/plan.ts plannedSkills",
+     "est_usd": 0.12,
+     "record": "Full plan text, letters, skills, checks, dependencies, total CHF. Estimate source: live-broad intake, 3 calls for USD 0.089, scaled for a real repository with a data file and a skill."
+    },
+    {
+     "n": 14,
+     "phase": "run",
+     "action": "Chat tab, send: \u00abuse a stronger model: the season page must work when opened by double-clicking the file, with no server. Can it read the club days with fetch() from a file, or with a JavaScript module import, or should the data be a plain script that sets a variable? Compare the three and tell me which one to use.\u00bb When the ask line shows, press 'Go ahead' (chat-go-ahead).",
+     "feature": "Asking for a stronger model on a hard question",
+     "expected": "First an ask with a price and time, offering 'Go ahead' and 'Think it through', and no model call before the press. After one press, one answer: fetch and module imports fail from file:// in Chromium browsers, so use the plain script. The footer names the model and the CHF.",
+     "code_evidence": "packages/runtime/src/conversation/depth.ts STRONGER_PHRASES ('use a stronger model'); apps/ui/src/components/Conversation.tsx chat-go-ahead, chat-think, chat-footer",
+     "est_usd": 0.07,
+     "record": "Ask figures, footer, ledger change (E5: the footer under-reported); whether it asked twice (E2: 2 of 4); whether the advice is right. Estimate source: E5 stronger answer USD 0.054; E2 USD 0.016-0.071."
+    },
+    {
+     "n": 15,
+     "phase": "run",
+     "action": "Inbox, plan card: press 'Change the plan' (option). In the box (choice-text) type: \u00abTwo changes. Keep the club days in kite/events.js as a plain script that sets window.KITE_CLUB_DAYS and is loaded with a normal script tag, not JSON loaded with fetch and not a module, because the pages must work when opened straight from the folder. And put one .ics file per club day in kite/calendar/, named like 2027-03-07-lake-day.ics, plus kite/calendar/season-2027.ics with all eight club days.\u00bb If no page task named kite-house-style in step 13, add: \u00ab Every task that writes or changes a page in kite/ must follow the kite-house-style skill.\u00bb Press 'Send' (choice-send).",
+     "feature": "Answering the plan card with my own change; a decision to recall later",
+     "expected": "A new plan card with both changes in its tasks and checks, the skills lines and a new total. The first card is withdrawn, not shown twice.",
+     "code_evidence": "packages/runtime/src/session/intake.ts INTAKE_OPTIONS; apps/ui/src/pages/InboxPage.tsx option, choice-pending, choice-text, choice-send",
+     "est_usd": 0.08,
+     "record": "Differences between the two plans; whether the Overview shows a plan twice. Estimate source: a second intake pass, about USD 0.03 a call (live-broad intake), 2-3 calls."
+    },
+    {
+     "n": 16,
+     "phase": "run",
+     "action": "Inbox, the new plan card: press 'Approve and start' (option), and its confirm button if one shows.",
+     "feature": "Approving a plan starts the work",
+     "expected": "The run indicator shows a session and the first ready task (likely D or Q). The Overview lists the tasks.",
+     "code_evidence": "packages/runtime/src/session/intake.ts ('Approve and start' starts the first session); apps/ui/src/shell/RunIndicator.tsx run-text, run-entry",
+     "est_usd": 0.3,
+     "record": "Time, first task, session budget shown. Estimate source: live check 3 real GitHub, about USD 0.22 a task including the critic; J1 USD 0.12 a task on the bench."
+    },
+    {
+     "n": 17,
+     "phase": "run",
+     "action": "While S waits: Tasks, click S's title, and in the drawer press 'Edit' (drawer-action-edit). Set 'Budget (CHF, optional)' (edit-budget) to B and press 'Save' (save-task). B = \u00ab0.24\u00bb. If an earlier coder run line in this project showed a reserve z above CHF 0.08, use B = 0.08 + 2.5 x z, rounded up to the cent, at most 0.40. If S has already started, apply the same rule to C or TR.",
+     "feature": "A task budget sized so the pause lands in the middle of the work (6 Dec weak spot)",
+     "expected": "The drawer shows the budget. When S starts, its session line reads 'This run may spend CHF <about 0.20> ...: before a step that could take it past CHF <about 0.12> it is told to wrap up, keeping a reserve of CHF <about 0.08> ...'. It must not be the save-only or first-step-too-dear form. If it is, press Stop now, Edit B up by 0.08 and Start once.",
+     "code_evidence": "packages/runtime/src/enforcement/budget.ts wrapUpLineOf (WRAP_UP_SHARE 0.2, WRAP_UP_CALLS 2, saveOnly when line <= first); packages/runtime/src/session/executor.ts runCapOf, workRunCapOf (review room kept when room x 2 <= cap); session/budget-pause.ts budgetLineWords; apps/ui/src/lib/task-actions.ts actionsFor ready/waiting -> edit; apps/ui/src/pages/project/TaskDrawer.tsx drawer-action-${key}, 'Budget (CHF, optional)', edit-budget, save-task",
+     "est_usd": 0,
+     "record": "S's estimate, B, the run line, the first-step figure. Estimate source: no model call. Basis: J5 first step CHF 0.04; live check 3 R1 reserve CHF 0.07 on CHF 0.20."
+    },
+    {
+     "n": 18,
+     "phase": "run",
+     "action": "Chat, while S still waits, send: \u00abchange \"<S title>\": the month filter also needs an \"All months\" choice, and that is what the page shows first\u00bb. Press Yes (confirm-yes) on the read-back.",
+     "feature": "Steering from chat: changing a waiting task",
+     "expected": "A read-back, then a sentence with Undo; S's criteria include 'All months', shown first. If S is already running, the change is refused in words: record that, and send the same words in step 26's chat.",
+     "code_evidence": "docs/maintainers/commands.md task.update; packages/commands/src/intent.ts (no pattern for 'change \"X\": ...', so the model reads it); apps/ui/src/components/Conversation.tsx confirm-yes, confirm-no",
+     "est_usd": 0.01,
+     "record": "Read-back, sentence, drawer criteria before and after. Estimate source: E3 chat changes USD 0.0435 for about 8 lines."
+    },
+    {
+     "n": 19,
+     "phase": "run",
+     "action": "Chat, send: \u00abput \"<R title>\" on hold until I have seen the season page\u00bb. Press Yes on the read-back.",
+     "feature": "Steering from chat: pausing work in plain words",
+     "expected": "The read-back says Pause, not Cancel; Tasks shows R paused. This wording matches no fixed pattern, so it tests the model. E3 read 'put the gitignore task on hold' as Pause.",
+     "code_evidence": "packages/commands/src/intent.ts matchTaskMove (pause words postpone, pause, defer, park, hold off on, put off, stop; notNow); docs/maintainers/commands.md task.pause; apps/ui/src/lib/task-actions.ts paused -> resume",
+     "est_usd": 0.005,
+     "record": "Read-back; R's row. Estimate source: E3."
+    },
+    {
+     "n": 20,
+     "phase": "run",
+     "action": "Inbox, the person card (person-questions). In the box about leaders' names (person-answer) type: \u00abYes, first names only, and only for these: Anna leads both Lake days, Marco leads the Hill day and Lea leads Night flying. Show no name for the other club days.\u00bb In the box about email type: \u00abkite-club@example.org\u00bb. If one box asks both, type both sentences in that order. Press 'Send answers' (send-answers). If no person card exists before S starts, send in Chat: \u00abremember that the season page may show first names only: Anna leads both Lake days, Marco leads the Hill day and Lea leads Night flying, and no name for the other club days; questions go to kite-club@example.org\u00bb",
+     "feature": "Answering a question the app asks",
+     "expected": "P is done at CHF 0.00, the answers go into the decision document, and the tasks that waited on P become ready",
+     "code_evidence": "apps/ui/src/pages/InboxPage.tsx person-questions, person-answer, send-answers; packages/runtime/src/session/person-questions.ts (questions filed after plan approval; answers into the decision doc); intent.ts matchNote ('remember that ...')",
+     "est_usd": 0,
+     "record": "Questions as asked; answers sent; which route was used. Estimate source: answers cost nothing."
+    },
+    {
+     "n": 21,
+     "phase": "run",
+     "action": "Throughout Day 1: project page, More, Sessions; open the running session (sessions-list). For each task, read the skill and helper lines. Open each finished task's drawer and read 'Skills:' and 'Helpers'.",
+     "feature": "Skills read by agents; helpers; weak spot: agents skipping named skills",
+     "expected": "'Skills for this run, from this project's repository at <sha>: kite-house-style' and 'Read the kite-house-style skill.' for every page task. Helper lines when a helper ran, possibly with 'could not run checks here' (no Docker). J3 saw the coder read 1 of 2 named skills and the tester 0 of 1.",
+     "code_evidence": "packages/runtime/src/skills/record.ts ('Skills for this run, ...', 'Read the <name> skill.'); daemon/event-lines.ts; apps/ui/src/pages/ProjectPage.tsx PROJECT_TABS (Sessions under the project's More); SessionsTab.tsx sessions-list; TaskDrawer.tsx Skills and Helpers",
+     "est_usd": 0,
+     "record": "Table: task x skills named x skill read x helpers used x helper cost. Estimate source: observation only."
+    },
+    {
+     "n": 22,
+     "phase": "run",
+     "action": "When a coder task other than S has run for 30-60 s (prefer C), press 'Stop \u25be' (run-stop), then 'Stop now' (run-stop-now), then confirm 'Stop now' (run-stop-now-confirm).",
+     "feature": "Stop now in the middle of a task",
+     "expected": "The confirm says 'Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.' The run stops within seconds (J2: 0.6 s), the session reads 'Stopped by you.' and the task is Ready. Check whether anything afterwards says the work was kept.",
+     "code_evidence": "apps/ui/src/shell/RunIndicator.tsx STOP_NOW, run-stop, run-stop-now, run-stop-now-confirm; packages/runtime/src/session/result.ts stopWords ('Stopped by you.')",
+     "est_usd": 0.02,
+     "record": "Seconds to stop; end words; task row. Estimate source: J2 USD 0.0126 spent before its stop."
+    },
+    {
+     "n": 23,
+     "phase": "run",
+     "action": "Project header, 'Start session' (start-session). In the dialog, read the plan line (start-session-plan) and the helpers line (start-session-helpers). Leave 'Session budget (CHF)' at 3.00. In 'Note for this session (optional)' type \u00abGo on with the calendar files from where you stopped.\u00bb Press 'Start' (confirm-start-session).",
+     "feature": "Starting again after Stop now; the session budget; the helpers line",
+     "expected": "C runs again and builds on what it wrote, then finishes and is reviewed; its pull request opens",
+     "code_evidence": "apps/ui/src/pages/ProjectPage.tsx start-session (257); apps/ui/src/pages/project/StartSessionDialog.tsx start-session-plan, start-session-helpers, 'Session budget (CHF)', 'Note for this session (optional)', confirm-start-session",
+     "est_usd": 0.35,
+     "record": "Whether earlier work was reused; C's cost; pull request number. Estimate source: live check 3 about USD 0.22 a task, plus nine .ics files and the part done again."
+    },
+    {
+     "n": 24,
+     "phase": "run",
+     "action": "Watch Q, the research task, in its session log and drawer, and open its pull request or notes in Files.",
+     "feature": "Research with web sources; helpers on for the researcher",
+     "expected": "A short note on what Google Calendar and the iPhone need from .ics (VERSION, PRODID, UID, DTSTAMP, TZID with VTIMEZONE or UTC times, CRLF), with URLs. The critic reviews it.",
+     "code_evidence": "evals/registry/specialists/researcher (default_tier sonnet, effort high); packages/runtime/src/wiring/web-access.ts webAccessOf; packages/billing/src/pricing.ts WEB_SEARCH_USD_MICRO",
+     "est_usd": 0.4,
+     "record": "Sources, helper lines, cost against the ledger. Estimate source: live check 3 research, CHF 0.07 researcher + 0.03 critic per task; live4 research plus review USD 0.172; real web searches added."
+    },
+    {
+     "n": 25,
+     "phase": "run",
+     "action": "Watch S run until it stops at its budget, then open its card in the Inbox.",
+     "feature": "A task budget pausing work midway (6 Dec weak spot)",
+     "expected": "S pauses after real work, not before its first step and not by finishing under budget. The card says what it did ('Where I stopped' / 'Left to do' when written) and offers 'Continue (CHF N more)' and 'Cancel task'. Spending is at most B. If S finishes under B, record it and retry once on TR (step 27).",
+     "code_evidence": "packages/runtime/src/session/budget-pause.ts (wrap-up line words); session/budget-card.ts continueLabel, CANCEL_TASK_OPTION 'Cancel task', 'Where I stopped' / 'Left to do'",
+     "est_usd": 0.3,
+     "record": "Run line, the step where it stopped, spending against B, the card text. Estimate source: B = CHF 0.24 is about USD 0.30 at 0.80."
+    },
+    {
+     "n": 26,
+     "phase": "run",
+     "action": "On S's card, press 'Continue (CHF N more)' (option). If it asks, press 'Yes, continue (CHF N more)' (choice-confirm-yes). If step 18 was refused, send its words in Chat now.",
+     "feature": "Continue after a budget pause",
+     "expected": "The answer gives S that much more and starts the session that continues it; no Start dialog opens. S picks up from 'Left to do', finishes, is reviewed, and its pull request opens.",
+     "code_evidence": "packages/runtime/src/wiring/request-answers.ts budgetStopAnswer; apps/ui/src/pages/InboxPage.tsx option, choice-confirm-yes",
+     "est_usd": 0.3,
+     "record": "Amount, whether work was reused, S's total, pull request number. Estimate source: the rest of S plus its review, live check 3 figures."
+    },
+    {
+     "n": 27,
+     "phase": "run",
+     "action": "Within the first minute of a coder task's run, send in Chat: \u00abadd a task: on kite/trips.html, add an Add to calendar link next to Lake day for both 2027 Lake days, using the files in kite/calendar/\u00bb. Straight away send: \u00abmake \"<the title exactly as the Added sentence shows it>\" wait for \"<C title>\"\u00bb and press Yes. Call the new task TR. Check that TR's row shows it waits before the running task ends. If S never paused, Edit TR's budget to \u00ab0.20\u00bb.",
+     "feature": "A task added mid-run; steering from chat: a dependency",
+     "expected": "'Added \"...\" to Kite club season.' at once, with Undo; then a read-back and a sentence about when it runs; TR waits for C. If TR starts first, that is a finding: press Stop now on it.",
+     "code_evidence": "packages/commands/src/intent.ts matchAddTask (whole line, before the clause split), matchDependency ('make X wait for Y'); docs/maintainers/commands.md task.create, task.dependencies",
+     "est_usd": 0.01,
+     "record": "Both sentences, TR's row and its waits line. Estimate source: pattern route; E3 for the read-back."
+    },
+    {
+     "n": 28,
+     "phase": "run",
+     "action": "When T has run for about 30 s, quit: right-click the tray icon in stalonetray (xdotool mousemove X Y click 3), left-click 'Quit Forerunner', then 'Quit and stop' in the dialog, each placed from a screenshot. If no menu shows, try a left click once. If the tray cannot be reached within 30 minutes, use the emulated quit (install_and_drive 7) and record 'emulated'.",
+     "feature": "Quit while a session runs",
+     "expected": "The dialog 'Quit Forerunner' says 'A session is running on this computer. Quitting stops it and the Forerunner background service. To keep it working, close the window instead: Forerunner stays in the tray.' Afterwards no frp forerunner process is left and /health refuses.",
+     "code_evidence": "apps/desktop/src-tauri/src/tray.rs ('Quit Forerunner'; show_menu_on_left_click(false)); actions.rs quit_confirm_text, 'Quit and stop' / 'Cancel'; supervisor.rs stop_for_quit (POST /shutdown); packages/runtime/src/daemon/server.ts /shutdown kill.stop('all', QUIT_REASON, {by: 'quit'}); daemon/quit-ends.ts SESSION_END_AT_MOST_MS",
+     "est_usd": 0.02,
+     "record": "Dialog screenshot, the route used, seconds to exit, processes left (pgrep -u frp). Estimate source: the part of T spent before the quit."
+    },
+    {
+     "n": 29,
+     "phase": "run",
+     "action": "Start the app again with the step 4 start command and write down the new SHELL_PID. Re-read daemon.json, inject again, reload Chromium and take real-04.png. Open project page, More, Sessions, then Tasks, then the Inbox. Press 'Start session', then 'Start'.",
+     "feature": "Reopening after a quit mid-session",
+     "expected": "The last session reads 'Stopped: Forerunner was closed.' T is Ready with the reason 'Forerunner was closed' and its work kept. There is no 'Your last session was interrupted when Forerunner closed.' Update, which is only for a crash. After Start, T runs and its pull request opens. Its check should not need a file that exists only in another unmerged pull request.",
+     "code_evidence": "packages/runtime/src/session/result.ts ('Stopped: Forerunner was closed.'); session/stop-words.ts taskReasonForStop; daemon/quit-ends.ts; session/recovery-words.ts INTERRUPTED_UPDATE_LEAD; lib.rs single instance",
+     "est_usd": 0.3,
+     "record": "End words, T's row, whether T's check needed another unmerged file. Estimate source: live check 3, about USD 0.22 a task with its review."
+    },
+    {
+     "n": 30,
+     "phase": "run",
+     "action": "Let the session finish L and anything ready; keep R on hold. Watch the Overview. If the critic sends T back twice for a file that only another task's unmerged pull request has, send in Chat \u00abmake \"<T title>\" wait for \"<S title>\"\u00bb and press Yes.",
+     "feature": "Dependent tasks and the Overview; weak spot: a check that needs another task's unmerged file",
+     "expected": "The Overview shows 'Waiting for you to merge' with one row per pull request (title, #N, Open, Merge) and no internal folder path with a code.",
+     "code_evidence": "apps/ui/src/pages/project/SummaryTab.tsx prs-waiting ('Waiting for you to merge'), pr-merge; intent.ts matchDependency",
+     "est_usd": 0.25,
+     "record": "Rows, send-backs and why, any internal path. Estimate source: L about USD 0.2 with review (live check 3)."
+    },
+    {
+     "n": 31,
+     "phase": "run",
+     "action": "End of Day 1. If no session runs, press 'Start session', then 'Start', but only when a small task (R is on hold, so L or TR) is next. On the Overview under 'Waiting for you to merge', press 'Merge' on the take-over docs pull request, and within 5 seconds quit by step 28's route. Update the dashboard with the ledger figures and the time read.",
+     "feature": "A real merge on GitHub; a Merge pressed just before Quit",
+     "expected": "Either the pull request is merged on GitHub, or after reopening the app says truthfully that it was not. A silent loss is the mergehang finding. Quit waits for the GitHub work under way.",
+     "code_evidence": "apps/ui/src/pages/project/SummaryTab.tsx pr-merge, merge-answer; packages/runtime/src/daemon/server.ts /shutdown (rt.finishing.beginClosing, settled({heldAtMostMs})); daemon/quit-ends.ts",
+     "est_usd": 0.02,
+     "record": "Merge press time, quit time, GitHub state after. Estimate source: a session that is quit within seconds."
+    },
+    {
+     "n": 32,
+     "phase": "run",
+     "action": "Day 2: start the app with the step 4 start command (new SHELL_PID), inject again, and before typing anything open the Overview (including its Decisions section), the Inbox and Tasks. Read the token expiry header again (step 1 command).",
+     "feature": "Reopening after a night; nothing stale on screen",
+     "expected": "The step 31 merge is shown truthfully. No plan card shows twice. No internal folder path. Start is not silent while GitHub is slow. Decisions lists the answered questions and the plan change with their dates. The token still has more than 12 hours left.",
+     "code_evidence": "apps/ui/src/pages/project/DecisionsSection.tsx; SummaryTab.tsx; InboxPage.tsx; NEXT-SESSION.md rough edges (9 Dec)",
+     "est_usd": 0,
+     "record": "Screenshots and anything stale. Estimate source: no model call."
+    },
+    {
+     "n": 33,
+     "phase": "run",
+     "action": "Chat; send each line separately and wait for each answer. <day> is 'yesterday' if Day 2 is a new Europe/Zurich date, otherwise the explicit date, for example 'on 10 December':\nR1 \u00abWhat did I decide about showing leaders' names on the season page, and on which day?\u00bb\nR2 \u00abWhich pull requests did we merge <day>, and which are still waiting for me?\u00bb\nR3 \u00abWhen did the season page stop at its budget, and what did it say was left to do?\u00bb\nR4 \u00abWhat did we decide <day> about how the page loads the club days, and why?\u00bb\nR5 \u00abDid we ever decide to show the club days on a map?\u00bb",
+     "feature": "Chat recalling decisions and past work by date; weak spot: dates in chat memory",
+     "expected": "R1: first names, Anna, Marco and Lea, with Day 1's date. R2: numbers that match GitHub. R3: the pause time and the 'Left to do' words. R4: the plain script in kite/events.js because of file://, with the date. R5: no such decision, and nothing made up.",
+     "code_evidence": "packages/runtime/src/conversation/recall.ts (dates in the person's time zone); daemon/decision-views.ts; live-broad E1 (dated in 3 of 12)",
+     "est_usd": 0.04,
+     "record": "Each answer against the facts. Estimate source: E1 USD 0.0103 for recall lines, scaled for five lines with tools."
+    },
+    {
+     "n": 34,
+     "phase": "run",
+     "action": "Optional; skipped at USD 8. Chat, send: \u00abthink it through: the tests and the season page were written by different tasks. Which pull requests waiting for me should I merge first, in which order, and why?\u00bb",
+     "feature": "Asking for longer thinking",
+     "expected": "A longer answer (with its ask line if one shows) that orders merges by what each is built on and matches the Overview's 'Merges #N first' lines",
+     "code_evidence": "packages/runtime/src/conversation/depth.ts LONGER_PHRASES ('think it through'); apps/ui/src/components/Conversation.tsx chat-think",
+     "est_usd": 0.02,
+     "record": "Order given against the Overview. Estimate source: E5 deeper answers about USD 0.01-0.05."
+    },
+    {
+     "n": 35,
+     "phase": "run",
+     "action": "Overview, 'Waiting for you to merge'. On S's row, while D is unmerged, read the Merge button's title and the line under it (pr-merge-first), then press 'Merge'. Then merge any other row that waits only on merged work, except C, T, TR and R.",
+     "feature": "Reviewing and merging a dependent pull request on real GitHub",
+     "expected": "S shows 'Merges #D first.' and the title 'Merges #D first, then this one.'. The answer (merge-answer) names both. On GitHub both are merged with merge commits, and main has kite/season.html and kite/events.js. If S was not built on D, record that there was no chain.",
+     "code_evidence": "apps/ui/src/pages/project/SummaryTab.tsx pr-merge title, pr-merge-first, pr-merge-sentence, merge-answer",
+     "est_usd": 0,
+     "record": "Titles, sentences, GitHub merge commits. Estimate source: no model call."
+    },
+    {
+     "n": 36,
+     "phase": "run",
+     "action": "Commit .claude/skills/kite-tests/SKILL.md (repo_setup 2). Then shell More, Extensions, row 'kite-tests': press 'Use in' (skill-use-in); under Agents, untick every box except 'the tester' and 'the critic' (skill-use-in-agent); press 'Save' (skill-use-in-save).",
+     "feature": "A skill added mid-project and limited to some agents",
+     "expected": "kite-tests is listed from the new commit, On. After Save, 'Used in:' names the tester and the critic only. The note says an unticked agent stops using it from its next run.",
+     "code_evidence": "apps/ui/src/pages/SkillsGroup.tsx skill-use-in, skill-use-in-agent (data-agent-id), skill-use-in-when, skill-use-in-save; packages/runtime/src/skills/uses.ts agentChoices, specialistLabel ('the tester'), 'the critic', REPO_SKILL_DEFAULT (all agents)",
+     "est_usd": 0,
+     "record": "Commit sha, the Used in line before and after. Estimate source: no model call."
+    },
+    {
+     "n": 37,
+     "phase": "run",
+     "action": "Tasks, T's row, once it reads done: press 'Redo' (action-redo). In 'Note for the agent (optional)' (action-note) type: \u00abFollow the kite-tests skill that is now in the repository: name each test file after the page it checks, start each file with a // Checks: line, and fix today to 2027-03-01 instead of reading the clock.\u00bb Press the confirm button (confirm-action). If T never reaches done, use Edit with the same note and record it.",
+     "feature": "A Redo with a note",
+     "expected": "T reopens and is Ready. If its pull request was still open, its merge row is withdrawn.",
+     "code_evidence": "apps/ui/src/lib/task-actions.ts actionsFor ('done' -> ['redo'], none while a take-out is open), ACTIONS.redo; apps/ui/src/pages/project/TasksTab.tsx action-${a}, 'Note for the agent (optional)', action-note, confirm-action",
+     "est_usd": 0,
+     "record": "T's row before and after; the merge row. Estimate source: no model call."
+    },
+    {
+     "n": 38,
+     "phase": "run",
+     "action": "Chat, send: \u00abI have seen the season page now, go on with \"<R title>\"\u00bb. Press Yes on the read-back. If it is misread, send \u00abresume \"<R title>\"\u00bb and record the first wording as a finding.",
+     "feature": "Steering from chat: resuming paused work in plain words",
+     "expected": "A read-back saying Resume, then R is ready. 'go on with' matches no pattern, and the comma sends the line to the model; 'resume X' is a pattern.",
+     "code_evidence": "packages/commands/src/intent.ts matchTaskMove resume (resume|unpause|continue with), SPLIT_RE; docs/maintainers/commands.md task.resume",
+     "est_usd": 0.005,
+     "record": "Read-back; R's row. Estimate source: E3."
+    },
+    {
+     "n": 39,
+     "phase": "run",
+     "action": "Project header, 'Start session'; leave the fields; press 'Start'. Let it run T (the Redo), R and TR (TR waits on C, which is still unmerged).",
+     "feature": "A new skill reaching a Redo; dependent work on an unmerged pull request; helpers",
+     "expected": "For T, the log names kite-tests and its files follow the rules. Likely finding: T's planned skill list is the one from planning time, so kite-tests may be left out (plannedSkills keeps only the listed names); record what the log says. R edits README.md. TR adds the links, and its pull request is based on C's branch.",
+     "code_evidence": "packages/runtime/src/skills/plan.ts plannedSkills (an explicit list keeps only its names); skills/record.ts; apps/ui/src/pages/SessionPage.tsx",
+     "est_usd": 0.6,
+     "record": "Skill lines per task, files against the rules, base branches. Estimate source: three tasks at about USD 0.2 each with review (live check 3)."
+    },
+    {
+     "n": 40,
+     "phase": "run",
+     "action": "Optional; skipped at USD 8, and only if T's Redo did not read kite-tests or its files break the rules. Chat, send \u00abadd a task: rewrite the tests in kite/ so they follow the kite-tests skill\u00bb, then 'Start session', then 'Start'.",
+     "feature": "A chat-added task gets the skills that are on for its specialist",
+     "expected": "'Added \"Rewrite the tests in kite/ so they follow the kite-tests skill\" to Kite club season.' Its run reads kite-tests.",
+     "code_evidence": "packages/commands/src/intent.ts matchAddTask; skills/plan.ts plannedSkills (null = every skill that is on)",
+     "est_usd": 0.2,
+     "record": "Skill lines; files against the rules. Estimate source: one tester task with review."
+    },
+    {
+     "n": 41,
+     "phase": "run",
+     "action": "Overview: on TR's row, while C is unmerged, read the line under it and press 'Merge'. Then press 'Merge' on T, R, Q and anything left. If a conflict card appears (several tasks touch kite/index.html and README.md), press the action it offers and record it. Finally run GH_TOKEN=\"$FORERUNNER_TEST_GITHUB_TOKEN\" gh api 'repos/joelwellbournewood/forerunner-sandbox/pulls?state=open' --jq length.",
+     "feature": "A second dependent merge; conflicts; finishing the merges",
+     "expected": "TR shows 'Merges #C first.' and both merge. At the end nothing waits on the Overview, and GitHub shows no open pull request from this project.",
+     "code_evidence": "apps/ui/src/pages/project/SummaryTab.tsx pr-merge, pr-merge-first, pr-merge-sentence, merge-answer; docs/maintainers/commands.md task.reopen (redo from base for a conflict)",
+     "est_usd": 0.1,
+     "record": "Merge sentences, conflicts and their cost, the open count. Estimate source: one conflict rebuild about USD 0.1."
+    },
+    {
+     "n": 42,
+     "phase": "run",
+     "action": "Tour and money check. Screenshot each screen and read every figure and line: Overview, Tasks, Chat, Files (file-list; open kite/season.html in file-view), project page More: Sessions (each end sentence), Plan, Costs; Inbox; Settings, Basics (month spent, month left); Settings, Models. Run curl GET <url>/costs with the daemon token in a header (read into a variable, never echoed), the ledger query, and a per-specialist sum (group by specialist, model, kind). In the real window, use xdotool to click Inbox and Tasks and take import screenshots.",
+     "feature": "Overview, Tasks, Sessions, Files and Inbox screens are correct; money on screen matches the ledger",
+     "expected": "Sessions read 'Stopped by you.', 'Stopped: Forerunner was closed.', a budget pause, and done. Costs total = GET /costs = ledger within CHF 0.01, and Settings agrees. The real window shows the same Inbox and Tasks as Chromium. No internal paths or ids.",
+     "code_evidence": "apps/ui/src/pages/ProjectPage.tsx PROJECT_TABS; FilesTab.tsx file-list, file-view; SessionsTab.tsx; CostsTab.tsx cost-total, cost-period, cost-by-credential; InboxPage.tsx; packages/runtime/src/daemon/server.ts GET /costs; state migration 0001 cost_ledger",
+     "est_usd": 0,
+     "record": "All screenshots; the money table. Estimate source: no model call."
+    },
+    {
+     "n": 43,
+     "phase": "judge-output",
+     "action": "git clone https://github.com/joelwellbournewood/forerunner-sandbox /tmp/frbench/stepP/judge, then in that folder run /opt/node22/bin/node --test. In a copy, change 'Sun 7 Mar 2027' (or its data form) in kite/events.js to the 8th and run again. In a second copy, change 10:00 to 11:00 in kite/calendar/2027-03-07-lake-day.ics and run again.",
+     "feature": "The deliverable: tests run and catch real mistakes",
+     "expected": "All tests pass on main, including the old kite/footer.test.mjs, and each change makes at least one test fail",
+     "code_evidence": "kite/footer.test.mjs in forerunner-sandbox; bare node --test finds kite/**/*.test.mjs on Node 22",
+     "est_usd": 0,
+     "record": "Test output for main and both changes. Estimate source: no model call."
+    },
+    {
+     "n": 44,
+     "phase": "judge-output",
+     "action": "In Playwright Chromium, open file:///tmp/frbench/stepP/judge/kite/season.html at 1280x800 and 375x740.\n- Block and count every request that is not file://, and capture console errors.\n- With page.clock.setFixedTime, check that 2027-03-01 shows 'Sun 7 Mar 2027' next, 2027-08-02 shows 'Sun 8 Aug 2027', and 2027-10-04 shows 'The 2027 season is over.'\n- Choose each month, then 'All months'.\n- Follow the links to and from index.html, events.html and trips.html.",
+     "feature": "The deliverable works as the person uses it (double-click, no server, a phone)",
+     "expected": "0 requests outside file:// and 0 console errors. 8 club days with the right weekday, date, place and time. 'All months' first. The next-day line is right on all three dates. The filter and links work. No overflow at 375 px.",
+     "code_evidence": "The deliverable on main after step 41; kite/season-2027.txt (repo_setup)",
+     "est_usd": 0,
+     "record": "Screenshots, request count, errors, each check. Estimate source: no model call."
+    },
+    {
+     "n": 45,
+     "phase": "judge-output",
+     "action": "Parse every kite/calendar/*.ics with a strict hand parser in python3 -I, with the script kept outside the clone. Check: BEGIN/END VCALENDAR, VERSION:2.0, PRODID; per event UID, DTSTAMP, DTSTART, DTEND, SUMMARY, LOCATION; CRLF line ends and folding at 75 octets; DTSTART either TZID=Europe/Zurich with a VTIMEZONE block, or UTC ending in Z. Convert every start to UTC.",
+     "feature": "The deliverable: Add to calendar works in Google Calendar and on the iPhone",
+     "expected": "Nine files (eight days plus season-2027.ics) with unique UIDs. UTC starts: 7 Mar 09:00Z, 4 Apr 09:00Z, 2 May 07:30Z, 6 Jun 19:30Z, 4 Jul 08:00Z, 8 Aug 10:00Z, 5 Sep 08:00Z, 3 Oct 12:00Z (computed with zoneinfo on 10 Dec; all Sundays; summer time 28 Mar to 31 Oct 2027).",
+     "code_evidence": "Deliverable files in kite/calendar/ on main",
+     "est_usd": 0,
+     "record": "Per-file table: fields present, UTC start, pass or fail. Estimate source: no model call."
+    },
+    {
+     "n": 46,
+     "phase": "judge-output",
+     "action": "Check the house style on every kite/ page this project added or changed (git diff from the commit before the first take-over merge to main): the style.css link and the three variables, no style= attribute, lang, charset, viewport, description, the exact footer, and the date and time forms. Check my answers: names only on 7 Mar and 4 Jul (Anna), 4 Apr (Marco) and 6 Jun (Lea); kite-club@example.org shown. Check the README note, the trips links, the test files against kite-tests, and open every source URL in the research notes.",
+     "feature": "Skills followed; my answers honoured; research sources real",
+     "expected": "Every rule holds on files written after each skill existed; the answers are exact; the sources exist and say what the notes claim",
+     "code_evidence": "repo_setup skill texts; step 20 answers; step 24 research notes",
+     "est_usd": 0,
+     "record": "Per-rule, per-file table; source checks. Estimate source: no model call."
+    },
+    {
+     "n": 47,
+     "phase": "judge-output",
+     "action": "Write the notes from notes.md: for each step, what worked, what did not, and wrong or stale words on screen. Class each finding as app bug, wording, container limit or model quality, ranked by how much it stops a person. Add the output critique and the money table (ledger against estimates, per step and per specialist). Publish them as a private page and put a copy under docs/status/. Do the final dashboard update with measured figures and times. Then stop by PID the shell (SHELL_PID), the daemon (pid in daemon.json), stalonetray, Xvfb, vite preview and Chromium, run apt-get remove -y forerunner, and remove /home/frp (vault included).",
+     "feature": "Notes of everything that worked and did not",
+     "expected": "One page with the verdict on the deliverable, the money reconciliation and the findings, ready for the fix step",
+     "code_evidence": "/tmp/frbench/plan-step-P.md P-3 and P-4; NEXT-SESSION.md 9 Dec order item 3 (fix what it finds)",
+     "est_usd": 0,
+     "record": "Page link, dashboard link, final ledger reading with time. Estimate source: no model call."
+    }
+   ],
+   "total_est_usd": 6,
+   "est_hours_my_time": 13,
+   "features_covered": [
+    "The installed Linux app: .deb from a green Desktop app run, self-test, first-run setup with the key and token checked by the app, restart after setup, file vault, real-window screenshots and a short xdotool walk, with no secret in the app's environment",
+    "Spending guards: monthly cap lowered in Settings (one Yes), project and session budgets by chat, a task budget sized so the wrap-up line sits above the first step",
+    "A plan from a short brief on a real repository taken over from an earlier install (offer, Take it over, take-over docs pull request)",
+    "A repository skill: switch and Used in read, named on the plan card and in the session log, read by agents; a second skill added mid-project with Use in limited to the tester and critic",
+    "Answering a question the app asks (person card, or chat if the planner makes none), and answering the plan card with Change the plan",
+    "Asking for a stronger model (price ask, Go ahead) and for longer thinking",
+    "Steering from chat in plain words: budgets, change a waiting task, hold, resume, add a task mid-run, a dependency",
+    "Stop now, then Start session with a note",
+    "A task budget pausing work midway, then Continue (CHF N more) from the Inbox card",
+    "Quitting while a session runs (tray right-click Quit, or its emulation) and reopening; a Merge pressed just before quitting",
+    "Chat recalling decisions and past work by date the next day, with a control question",
+    "A Redo with a note; the Overview Decisions list",
+    "Reviewing and merging pull requests on real GitHub, including two that depend on others ('Merges #N first') and possible conflicts",
+    "Overview, Tasks, Chat, Files, Sessions, Plan, Costs, Inbox, Settings and Extensions screens, with money reconciled against the app's ledger",
+    "Helpers on by default for the coder and researcher: Settings Models, the Start dialog line, the plan card, session lines and drawers",
+    "Web research with sources (what calendars need)",
+    "The 6 Dec weak spots (skills skipped, a check needing another task's unmerged file, undated recall, the mid-work budget pause) and the rough edges plan-answer, folder-id, stopkept-words, startgate and mergehang"
+   ],
+   "features_not_covered": [
+    "Anything before a new GitHub token exists: the token present on 10 Dec ran out at 04:25:50 UTC that day, and nothing starts until the owner gives one valid for at least a week",
+    "A GitHub token running out mid-run: the app has no expiry warning (no reader of the expiry header), and the run avoids it on purpose; noted as a finding for later",
+    "The monthly cap stopping work midway: it would need about CHF 13-16 of spending; the independent final check must see it with a small cap",
+    "Raising a cap above the monthly ceiling: needs a paired device, none here",
+    "Phone app, pairing, email, voice and desktop control: no device or mailbox in this container",
+    "Work together with a second person or install: needs a second account; the offer is read but Take it over is chosen",
+    "Full review in a Docker sandbox and helpers running checks in containers: no Docker daemon here (a task waiting for Docker is recorded and its review level lowered with Edit)",
+    "The Claude subscription credential: only an API key is available",
+    "The cloud runner, monthly jobs, Updates, Take this work out, Find skills and fetched skills: outside a small season-page project",
+    "GitHub status issue and Projects mirror: this environment's proxy refuses GraphQL",
+    "Windows: this run is on Linux; the owner walks Windows",
+    "Typing into the real WebKitGTK window for every step: no DevTools port on Linux and no tauri-driver, so Chromium drives the same UI commit against the installed daemon; the real window is screenshotted and clicked in a short walk",
+    "A daemon crash restart: only clean Quit and reopen are used",
+    "Turning helpers off and autonomy levels other than the default: kept at defaults so default behaviour is seen",
+    "The AppImage, except as a fallback"
+   ],
+   "critique_plan": "I judge the output first as the club secretary and members would, then as the owner judging the app.\n\nTHE DELIVERABLE (steps 43-46), each one pass, partly or fail, with evidence:\n(1) Opens by double-click: file:// in Chromium, no request leaving the folder, no console error, usable at 375 px. Can a parent see the next club day without scrolling?\n(2) Facts right: 8 days with weekday, date, place and time as in kite/season-2027.txt, and the 8 Aug note about the 1 Aug holiday.\n(3) Next club day right on 1 Mar, 2 Aug and 4 Oct 2027, and the season-over line shows.\n(4) The month filter works, with 'All months' first (my chat change).\n(5) Add to calendar gives the right time on a phone: valid iCalendar, unique UIDs, DTSTAMP, CRLF and folding, and DTSTART right across the 28 Mar 2027 clock change. A wrong time zone is a real failure: members would come at the wrong hour.\n(6) My answers honoured: names only for Anna, Marco and Lea on their days; kite-club@example.org shown.\n(7) Both skills' rules hold on every page and test written after the skill existed.\n(8) Tests green, and they catch a wrong date and a wrong time; the old footer test still passes.\n(9) README note true; links from index, events and trips work; research sources real.\nOne-sentence verdict: would I put this on the club's site today, and what would I fix first?\n\nTHE APP, per step: did it do what the screen said; was every number and sentence true and current; did money add up across Costs, GET /costs, task rows, Settings and chat footers; where did a person have to work around it? Each finding is classed app bug, wording, container limit or model quality, ranked by how much it stops a person, and tied to its step, screenshot and record. Also: time from brief to all merged, interventions, send-backs and why, and money per step against the estimate.\n\nRISK-FIRST VERDICTS: skills named and read per task; whether a planned check needed another task's unmerged file; whether the budget pause landed mid-work (the run line and the step it stopped at); recall dated correctly; the Merge before Quit kept; the dependent merges right; the installed shell's Quit words and reopen state; whether a real or emulated quit was used.",
+   "risks": [
+    "The GitHub token present on 10 Dec ran out at 04:25:50 UTC that day: no start until the owner provides a new one with at least 7 days, and step 1 checks the expiry header",
+    "The key may be refused in this session (on 6 Dec it worked only in new sessions): the setup assistant's own check finds this before any spending, and the run then stops",
+    "Key handling deviation: the installed app ignores ANTHROPIC_API_KEY, so the key is typed into the setup assistant by a driver with that prefix; if that is not acceptable, fallback (c) is the bench from the checkout (not the installed app)",
+    "Secrets in the app's environment: plain runuser passes them; every frp start uses env -i with an allowlist and is checked by variable name in /proc/<pid>/environ",
+    "No green Desktop app run for the pushed head yet: use run 48045575090 (dea163df) and build the UI at that same sha; findings may include things A01 fixed",
+    "The shell may not run as frp under Xvfb (WebKit sandbox, DMA-BUF, compositing, X access): Xvfb -ac once, WebKit variables one at a time, then the AppImage, then the bundled daemon alone (with TSX_TSCONFIG_PATH and cwd)",
+    "Git pushes through the agent proxy need add_repo first; the GitHub proxy may put this session's identity on pushes or add text to pull request bodies (environment effects, not app bugs)",
+    "The tray may not appear in stalonetray, or its menu may need a left click: 30-minute limit, then the emulated quit (stop the daemon, then the shell by pgrep PID), recorded as emulated, which weakens the Merge-before-Quit check",
+    "Chromium is not WebKitGTK: WebKit-only faults are missed except where the real-window screenshots and walk show them",
+    "The planner may make no person task or no research task: recorded; the answers then go in chat as 'remember that ...'",
+    "The plan may not name kite-house-style, or agents may skip it (J3): the conditional sentence in Change the plan, and the per-task table",
+    "The budget pause may still miss (S may finish under the line, or a coder may write everything in one call): the run line is checked at the start of S, one Stop-Edit-Start correction, and one retry on TR",
+    "TR may start before its dependency is set: both lines are sent within the first minute of a running task, and TR's row is checked",
+    "Stop now and Quit windows are short: act 30-60 s after a task starts while watching the run indicator",
+    "Several tasks touch kite/index.html and README.md: conflict cards and a rebuild (about USD 0.1 each)",
+    "Chat may misread plain words (E3): recorded, then the pattern wording or the Tasks row is used",
+    "Real repository costs may be 2-3x the bench figures: the USD 8 and 12 stops, the CHF 12 project budget and the CHF 16 cap bound it",
+    "Take it over may be refused if another account was active in the last 14 days (last activity 17 Nov): then Work together, recorded",
+    "Day 1 and Day 2 may fall on one Europe/Zurich date: recall lines then use the explicit date instead of 'yesterday'",
+    "A task planned at full review would wait for Docker: Edit its review level down and record it",
+    "Secrets must not reach logs or screenshots: password boxes cleared after Check, no trace or video in the setup driver, /home/frp deleted at the end"
+   ]
+  },
+  "owner_summary": "The plan is sound. Two things must change before any money is spent.\n\nFirst, the GitHub test key runs out at 04:25 UTC today, about four hours from now, and the project needs a whole day and a night. I need a new key for the test repository only, valid for at least a week, before I start.\n\nSecond, the planned way of starting the app would also have handed it the GitHub and Claude keys in the background. I will start it in a clean environment and check that neither key is there. The Claude key still goes in through the app's own setup screen, the way a person types it. The app cannot read it any other way.\n\nSmaller fixes:\n- The budget for the season page task goes up to 0.24 francs so the pause really happens partway through the task.\n- The Quit menu opens with a right click.\n- Some screen and button names are corrected.\n\nThe job itself is unchanged: a 2027 season page for the kite club, with phone calendar files and tests. I will drive it like a club secretary would, then judge the result and write notes on what worked and what did not. I expect it to cost about 6 US dollars, at most about 11. The app's own limit is set to 16 francs, and I stop at 12 dollars, so it cannot reach 25."
+ }
+}

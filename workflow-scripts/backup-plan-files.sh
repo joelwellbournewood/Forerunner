@@ -16,7 +16,7 @@ PARENT=$(git rev-parse refs/remotes/origin/backup/plan-files)
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/frbench" "$STAGE/workflow-scripts"
-( cd /tmp/frbench && find . \( -type d \( -name node_modules -o -path './pm5-new' -o -path './pm5-old' -o -path './wt-*' -o -path './merge-sk-oldcode' \) -prune \) -o -type f \
+( cd /tmp/frbench && find . \( -type d \( -name node_modules -o -path './pm5-new' -o -path './pm5-old' -o -path './wt-*' -o -path './merge-sk-oldcode' -o -path './stepP/docker' -o -path './stepP/profile' -o -path './stepP/dl' -o -path './stepP/ui-dist' -o -path './stepP/logs' -o -path './real-project' -o -path './slowdocker' \) -prune \) -o -type f \
     ! -path './workflow-scripts/*' ! -name '*.log' ! -name '*.out' ! -name '*.png' ! -name '*.jpg' \
     ! -path '*/screenshots/*' ! -path './bench/*' ! -path './bench-*/*' ! -path '*/node_modules/*' ! -name 'heavy.lock' ! -name 'bench.json' ! -name 'githost.json' ! -name 'results.sarif' \
     ! -path './*/home/*' ! -path './*/browser-profile/*' ! -name 'vault*.key' ! -name 'vault*.json' ! -name '.vault*' \

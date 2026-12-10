@@ -1,0 +1,15 @@
+install exit 0 23:12:08-23:12:09
+check exit 0 23:12:09-23:24:26
+integration exit 0 23:24:26-23:25:07
+e2e exit 1 23:25:07-23:27:22
+injection exit 0 23:27:22-23:27:31
+live exit 0 23:27:31-23:28:05
+restart after container restart 23:29:38
+e2e-again exit 0 23:29:38-23:34:47
+ui exit 0 23:34:47-23:44:31
+approvals exit 0 23:44:31-23:44:38
+playwright exit 0 23:44:38-23:46:14
+cargo-fmt exit 0 23:46:14-23:46:19
+cargo-clippy exit 0 23:46:19-23:48:49
+cargo-test exit 0 23:48:49-23:50:54
+done 23:50:54
