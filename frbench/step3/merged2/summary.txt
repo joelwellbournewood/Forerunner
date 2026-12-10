@@ -1,0 +1,11 @@
+== install start 16:33:19
+== install exit 0 16:33:20
+== check start 16:33:20
+== check exit 0 16:44:37
+== ui start 16:44:37
+== ui exit 0 16:51:41
+== integration start 16:51:41
+== integration exit 0 16:52:18
+== e2e start 16:52:18
+== e2e exit 0 16:54:16
+ALLDONE

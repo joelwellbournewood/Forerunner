@@ -1,0 +1,58 @@
+16:54:59 total=13 pending=12
+16:56:00 total=13 pending=12
+16:57:01 total=13 pending=10
+16:58:01 total=13 pending=9
+16:59:03 total=13 pending=9
+17:00:03 total=13 pending=9
+17:01:04 total=13 pending=9
+17:02:06 total=13 pending=9
+17:03:06 total=13 pending=8
+17:04:07 total=13 pending=8
+17:05:08 total=13 pending=8
+17:06:08 total=13 pending=8
+17:07:10 total=13 pending=8
+17:08:10 total=13 pending=8
+17:09:11 total=13 pending=8
+17:10:13 total=13 pending=8
+17:11:14 total=13 pending=8
+17:12:14 total=13 pending=7
+17:13:15 total=13 pending=6
+17:14:16 total=13 pending=6
+17:15:16 total=13 pending=5
+17:16:17 total=13 pending=5
+17:17:18 total=13 pending=5
+17:18:19 total=14 pending=4
+17:19:19 total=14 pending=3
+17:20:20 total=14 pending=2
+17:21:21 total=14 pending=1
+17:22:21 total=14 pending=1
+17:23:22 total=14 pending=1
+17:24:23 total=14 pending=1
+17:25:23 total=14 pending=1
+17:26:24 total=14 pending=1
+17:27:25 total=14 pending=1
+17:28:26 total=14 pending=1
+17:29:26 total=14 pending=1
+17:30:27 total=14 pending=1
+17:31:28 total=14 pending=1
+17:32:29 total=14 pending=1
+17:33:29 total=14 pending=1
+17:34:30 total=16 pending=0
+17:35:31 total=16 pending=0
+17:36:32 total=16 pending=0
+UI unit tests (ubuntu-22.04): completed/success
+UI unit tests (windows-latest): completed/success
+app tests (ubuntu-latest): completed/success
+check (ubuntu-latest): completed/success
+check (windows-latest): completed/success
+dependency audit: completed/success
+desktop window check (windows-latest): completed/success
+full-review task in the Docker sandbox: completed/success
+gitleaks: completed/success
+installers (every test job passed): completed/success
+no installers from a red run: completed/skipped
+sandbox and runner image: completed/success
+tauri build (ubuntu-22.04): completed/success
+tauri build (windows-latest): completed/success
+unit tests 1 of 2 (windows-latest): completed/success
+unit tests 2 of 2 (windows-latest): completed/success

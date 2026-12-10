@@ -1,0 +1,1797 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 223d23ea..e74d85b0 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -54,8 +54,9 @@ Problems and their status, released or not, are tracked in
+   task; the task drawer says the same on its first line under the header. A skill the plan names
+   that is not switched on for that specialist is left out, and the card says so. Each part of a
+   split task keeps the list, and a skill you switch off before the task starts is left out of its
+-  run. A skill you fetch or switch on for that specialist after the plan joins the task's next
+-  run (Start or Redo), its log line and the drawer; one the plan left out stays out (U-099, ADR
++  run. A skill you fetch or switch on for that specialist after the project manager planned
++  (also while the plan card waits) joins the task's next run (Start or Redo), its log line, the
++  drawer and the card; one the project manager was shown and left out stays out (U-099, ADR
+   0124).
+ - **Find skills** in Extensions → Skills: search the sources you trust (Anthropic's skills to
+   start, or a GitHub repository, a git address or a folder you add) and fetch a skill with one
+diff --git a/apps/ui/test/fake-daemon.ts b/apps/ui/test/fake-daemon.ts
+index 6dd902b8..01b214f5 100644
+--- a/apps/ui/test/fake-daemon.ts
++++ b/apps/ui/test/fake-daemon.ts
+@@ -3943,6 +3943,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+           },
+           cost_usd_micro: 0,
+           ...(planOnly ? { plan_only: true } : { docs_target: docsTarget }),
++          // F20 fixup, as the daemon: each specialist's skills as the planning call listed them
++          // (`skillsShownCard`); the card names a skill on since under a task that lists skills.
++          skills_shown: Object.fromEntries(
++            Object.keys(FAKE_REGISTRY_TOOLS).map((s) => [s, skillsOnNow(id, s)]),
++          ),
+           applied_at: null,
+         },
+         status: "open",
+diff --git a/apps/ui/test/real-daemon-skills.test.ts b/apps/ui/test/real-daemon-skills.test.ts
+index f78bdd66..b11165aa 100644
+--- a/apps/ui/test/real-daemon-skills.test.ts
++++ b/apps/ui/test/real-daemon-skills.test.ts
+@@ -2023,16 +2023,21 @@ describe("F20: a skill fetched after the plan joins the planned task's next run
+ 
+   beforeAll(async () => {
+     dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-late-"));
+-    // The project's repository.
+-    const bare = join(dir, "kite.git");
+-    await run(["git", "init", "--bare", "-b", "main", bare]);
+-    const work = join(dir, "seed-kite");
+-    const seed = new GitOps({ cwd: work, identity: { name: "Seed", email: "seed@example.test" } });
+-    await seed.clone(bare);
+-    writeFileSync(join(work, "README.md"), "# kite\n");
+-    await seed.commitAll("seed");
+-    await seed.push("main");
+-    await host.createRepo({ owner: "o", name: "kite", private: true, cloneUrl: bare });
++    // Each case's project repository (a project claims its repository with a marker).
++    for (const name of ["kite", "kite-window"]) {
++      const bare = join(dir, `${name}.git`);
++      await run(["git", "init", "--bare", "-b", "main", bare]);
++      const work = join(dir, `seed-${name}`);
++      const seed = new GitOps({
++        cwd: work,
++        identity: { name: "Seed", email: "seed@example.test" },
++      });
++      await seed.clone(bare);
++      writeFileSync(join(work, "README.md"), "# kite\n");
++      await seed.commitAll("seed");
++      await seed.push("main");
++      await host.createRepo({ owner: "o", name, private: true, cloneUrl: bare });
++    }
+     // The team's skills, a repository on this computer.
+     skills = join(dir, "kite-skills.git");
+     await run(["git", "init", "--bare", "-b", "main", skills]);
+@@ -2172,4 +2177,145 @@ describe("F20: a skill fetched after the plan joins the planned task's next run
+       await rt.close();
+     }
+   }, 300_000);
++
++  /**
++   * The fixup's case (the review of the F20 fix): what the plan left out is what the planner was
++   * shown, not what is on at Approve. kite-tests, fetched while the plan card waits, was never
++   * shown to the planner: the card names it at once, and the approved task's drawer, its first
++   * run's line and brief have it. kite-style-notes was shown and left out: unticked for the
++   * tester before Approve and ticked again after, it stays out. Before the fixup, kite-tests
++   * counted as left out at Approve (the card, the drawer and the run said kite-house-style alone,
++   * and no Redo could bring it in), and kite-style-notes joined the Redo run.
++   */
++  it("fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again", async () => {
++    const { rt, client, bench, specialistCalls } = await composeWithRolePlayer(
++      { FORERUNNER_BENCH_PLAN_SKILLS: "first" },
++      { gitHost: host },
++    );
++    try {
++      bench.intake = "malformed";
++      const project = await client.createProject({
++        name: "Kite club season",
++        goal: "The season page",
++        repos: ["o/kite-window"],
++        brief:
++          "A web page that lists the club's eight club days of the season, with a README that says how to open it.",
++        intake: true,
++      });
++      await rt.intake.inFlight(project.id)?.catch(() => undefined);
++      bench.intake = "ok";
++      const source = await client.addSkillSource(skills, "skills");
++      const fetch = (folder: string, agents: string[]) =>
++        client.fetchSkill({
++          sourceId: source.id,
++          folder,
++          uses: [{ project: project.id, agents }],
++        });
++      await fetch("kite-house-style", ["tester", "critic"]);
++      const notes = await fetch("kite-style-notes", ["tester"]);
++      await client.retryIntake(project.id);
++      await rt.intake.inFlight(project.id);
++
++      // The plan card waits. The person fetches kite-tests for the tester and the critic, and
++      // unticks the tester from kite-style-notes, before pressing Approve.
++      await fetch("kite-tests", ["tester", "critic"]);
++      const unticked = await client.setSkillUses(notes.key, [{ project: project.id, agents: [] }]);
++      expect(unticked.usedIn).toBe("Kite club season: no agent");
++
++      // The card names kite-tests for the tester's task as soon as it is on.
++      const me = await client.me();
++      const card = (await client.inbox(me.id)).requests.find(
++        (r) => r.projectId === project.id && r.status === "open",
++      );
++      if (!card) throw new Error("no plan card");
++      expect(
++        (card.planTasks ?? []).find((t) => t.key === "check")?.skills,
++        "the plan card",
++      ).toEqual(["kite-house-style", "kite-tests"]);
++      const planning = (await client.sessions({ projectId: project.id })).length;
++      const before = specialistCalls.length;
++      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
++      const tasks = await client.tasks(project.id);
++      const testTask = tasks.find((t) => t.title.startsWith("Check that index.html"));
++      if (!testTask) throw new Error(`no tester task: ${tasks.map((t) => t.title).join(", ")}`);
++      expect((await client.task(testTask.id)).skills, "the drawer after Approve").toEqual([
++        "kite-house-style",
++        "kite-tests",
++      ]);
++      const states = async () =>
++        (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", ");
++      await eventually(
++        async () => {
++          const sessions = await client.sessions({ projectId: project.id });
++          const ended = ["completed", "failed", "stopped", "killed"];
++          return sessions.length > planning && sessions.every((s) => ended.includes(s.status));
++        },
++        "the plan's session to end",
++        states,
++        150_000,
++      );
++      await settleSessions(rt);
++      // The first run of the tester's task: its line names kite-tests, its brief lists it.
++      const firstRun: string[] = [];
++      for (const s of await client.sessions({ projectId: project.id }))
++        for (const e of await client.sessionEvents(s.id))
++          if (e.audience === "person") firstRun.push(e.text);
++      const firstLines = [...new Set(firstRun.filter((l) => l.startsWith("Skills for this run")))];
++      expect(firstLines).toHaveLength(1);
++      expect(firstLines[0]).toMatch(
++        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\.$/,
++      );
++      const brief = told(
++        specialistCalls.slice(before).find((c) => told(c).includes(testTask.title)),
++      );
++      expect(brief).toContain(listed("kite-tests"));
++      expect(brief).not.toContain("kite-style-notes");
++
++      // kite-style-notes ticked for the tester again: the planner saw it and left it out, so the
++      // drawer and the Redo run go without it.
++      const ticked = await client.setSkillUses(notes.key, [
++        { project: project.id, agents: ["tester"] },
++      ]);
++      expect(ticked.usedIn).toBe("Kite club season: the tester (not on the cloud runner yet)");
++      const drawer = await client.task(testTask.id);
++      expect(drawer.skills, "the drawer after the notes are ticked again").toEqual([
++        "kite-house-style",
++        "kite-tests",
++      ]);
++      expect(drawer.task.status).toBe("done");
++      await client.taskAction(testTask.id, {
++        version: drawer.task.version,
++        action: "redo",
++        note: "Once more, with the kite-tests skill.",
++      });
++      const redoBefore = specialistCalls.length;
++      const agentId = (await client.agents())[0]?.id ?? "";
++      const started = await client.startSession({ agentId, projectId: project.id });
++      const sessionId = started.session?.id ?? "";
++      await eventually(
++        async () => (await client.session(sessionId)).status !== "running",
++        "the Redo's session to end",
++        states,
++        90_000,
++      );
++      await settleSessions(rt);
++      const redone = (await client.sessionEvents(sessionId))
++        .filter((e) => e.audience === "person")
++        .map((e) => e.text);
++      const redoLines = [...new Set(redone.filter((l) => l.startsWith("Skills for this run")))];
++      expect(redoLines).toHaveLength(1);
++      expect(redoLines[0]).toMatch(
++        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\.$/,
++      );
++      expect(redone.join("\n")).not.toContain("kite-style-notes");
++      const redoBrief = told(
++        specialistCalls.slice(redoBefore).find((c) => told(c).includes(testTask.title)),
++      );
++      expect(redoBrief).toContain(listed("kite-tests"));
++      expect(redoBrief).not.toContain("kite-style-notes");
++    } finally {
++      await settleSessions(rt);
++      await rt.close();
++    }
++  }, 300_000);
+ });
+diff --git a/docs/decisions/0124-agents-use-skills.md b/docs/decisions/0124-agents-use-skills.md
+index 626b11ec..abc410a9 100644
+--- a/docs/decisions/0124-agents-use-skills.md
++++ b/docs/decisions/0124-agents-use-skills.md
+@@ -449,36 +449,65 @@ from /home/frp/kite-skills at eaebb36: kite-house-style." and the drawer "Skills
+ kite-house-style": the stored list (item 37) left kite-tests out for good, and nothing said so.
+ The plan never had the choice: kite-tests was not on when it named the list.
+ 
+-40. **What was on when the list was named (`task.skills_seen`, migration 0016).** With a stored
+-    list, the task keeps the specialist it was named for and the names of the skills on for that
+-    specialist in the project at that moment: `{ "specialist": "tester", "on": [...] }`. The
+-    moment is when the list is stored: Approve on the plan card (what the card showed the
+-    person) or `POST /projects/:id/plan`. Each part a split adds copies it with the list (item
+-    37). NULL with a NULL list, and for every task stored before 0016.
++40. **What the plan saw and left out (`task.skills_seen`, migration 0016).** With a stored
++    list, the task keeps the specialist it was named for and the names of the skills the plan
++    saw for that specialist and did not give the task: `{ "specialist": "tester", "on": [...] }`.
++    What the plan saw is what the planner was shown, not what is on at Approve: the planning
++    call's "Skills per specialist" lines are kept on the plan card (`change_card.skills_shown`,
++    each runnable specialist's sorted names, an empty list for one with none), and Approve stores
++    `on` from them. A plan written straight away (`POST /projects/:id/plan`) has no card: what is
++    on as it is stored is what it saw. A card filed before the card kept them falls back to what
++    is on at Approve, as the first version of this amendment did. A name the plan gave is never
++    in `on`, so a skill the plan named that was switched off before Approve (dropped from the
++    stored list, item 36) and is switched on again later joins: the plan chose it. Each part a
++    split adds copies `skills_seen` with the list (item 37). NULL with a NULL list, and for every
++    task stored before 0016.
+ 41. **The list a run reads.** The plan's names, then each skill on now for the task's specialist
+     that is not in `on`: fetched, added to the project's repository, switched on, or given that
+-    specialist in Use in since (`namedSkillsNow`). The executor's next run of the task (Start,
+-    or Start after Redo) gets it, its "Skills for this run, ..." line names it, its brief lists
+-    it, the drawer's "Skills:" line shows it (`GET /tasks/:id`), and the Start dialog's figure
+-    prices its listing (`skillTokensNow`). All read the same stored row, so it holds after the
+-    daemon starts again.
+-42. **What stays out.** A skill in `on` that the list left out stays out: the plan saw it and
+-    chose. Its update to a new version keeps its name, so it stays out too (names are kept, not
+-    versions). A named skill switched off or unticked since is still left out with item 36's
+-    line. A late skill switched off or unticked again simply stops joining, as for a task with no
+-    list. A task stored before 0016 reads its list alone, as before: nothing recorded what was on.
+-    A task now named for another specialist than `skills_seen.specialist` (an Edit, or a split
+-    part given another one) reads its list alone too, since `on` was that other specialist's. On
+-    the ladder (item 8's retry to another specialist), the late skills of the planned specialist
+-    join the list and the ladder then keeps only those on for the one that runs, with its line.
++    specialist in Use in after the planner was asked (`namedSkillsNow`), including while the
++    plan card waits in the Inbox. The executor's next run of the task (Start, or Start after
++    Redo) gets it, its "Skills for this run, ..." line names it, its brief lists it, the drawer's
++    "Skills:" line shows it (`GET /tasks/:id`), and the Start dialog's figure prices its listing
++    (`skillTokensNow`). All read the same stored row, so it holds after the daemon starts again.
++    The open plan card reads its tasks the same way from `skills_shown` (`planTaskViews`): a
++    skill fetched while it waits is named under the task at once, and the card's figure prices
++    it.
++42. **What stays out.** A skill in `on` stays out: the plan saw it and chose. Unticking it
++    before Approve and ticking it again later does not change that, and its update to a new
++    version keeps its name, so it stays out too (names are kept, not versions). A named skill
++    switched off or unticked since is still left out with item 36's line. A late skill switched
++    off or unticked again simply stops joining, as for a task with no list. A task stored before
++    0016 reads its list alone, as before: nothing recorded what was on. A task now named for
++    another specialist than `skills_seen.specialist` (an Edit, or a split part given another one)
++    reads its list alone too, since `on` was that other specialist's. On the ladder (item 8's
++    retry to another specialist), the late skills of the planned specialist join the list and the
++    ladder then keeps only those on for the one that runs, with its line.
+ 43. **The critic and tasks with no list.** The critic's review of a task already lists every
+     skill on for the critic in the project (items 25 and 26), so a skill ticked for the critic
+     after the plan is in its review; the boundary test now holds it. A task a person or chat
+     writes has a NULL list and gets every skill on for its specialist, late ones included, as
+     before.
++44. **A read that fails is not "no skill on".** When the project's skills cannot be read as a
++    list is stored (the store's read fails and no earlier read has ended since the daemon
++    started: `SkillCatalog.kept` is null), the list is stored as planned, not emptied, and a name
++    switched off since is left out when the run starts (item 36's line). `on` then comes from
++    the card's `skills_shown` alone; a card without them (filed before they were kept) and
++    `POST /projects/:id/plan` store NULL, so the list is read alone and no skill the plan left
++    out can join. Before, the failed read gave an empty list and an empty `on`, so every skill on
++    for the specialist joined later, the ones the plan left out too. With an earlier read kept,
++    that read is used, as before. The planning call's own read failing gives the planner no
++    "Skills per specialist" section and the card no `skills_shown`.
+ 
+ Alternatives considered for this amendment:
+ 
++- **Take what is on at Approve as what the plan saw** (the first version of this amendment).
++  Rejected by its review: the planner chose from an earlier read, so a skill fetched while the
++  card waited counted as left out, the card did not name it, and no Redo could bring it in (the
++  F20 symptom again); and a skill the planner was shown and left out, unticked before Approve
++  and ticked again later, joined. The card keeps the planning call's lines instead.
++- **Keep them in the proposal (`IntakeProposalBody`).** Rejected: the proposal is the model's
++  reply, checked with a strict schema; what the planner was shown is Forerunner's own record of
++  the call, so it goes on the card beside the proposal, as `plan_figures` does.
+ - **Compare times: a skill fetched after the task was stored joins.** Rejected: a skill found in
+   the project's repository has no time of its own; a change to Use in that does not touch the
+   task's specialist (the critic ticked on a skill the tester already had) would look new; and
+@@ -490,7 +519,3 @@ Alternatives considered for this amendment:
+ - **Keep the list as it is and say a line that the new skill is not used.** Rejected: the person
+   ticked the skill for that specialist in this project; the plan's list was never a choice
+   against it.
+-
+-Open: a skill added between the plan's drafting and Approve is in `on` when the list is stored,
+-so it counts as left out. The plan card does not name it either, so the person approves what
+-they see; the proposal does not keep what was on when the planner wrote it.
+diff --git a/docs/maintainers/apps.md b/docs/maintainers/apps.md
+index ebc955fe..da4ed79c 100644
+--- a/docs/maintainers/apps.md
++++ b/docs/maintainers/apps.md
+@@ -4770,7 +4770,11 @@ task's specialist after the plan is named in it; the route's shape is unchanged,
+ fake's `TaskRow` (`fake-tasks.ts`) carries `skills_seen: null`. Test:
+ `test/real-daemon-skills.test.ts` "F20: a skill fetched after the plan joins the planned task's
+ next run" (the plan card, Approve and start, a fetch with Use in, the drawer, Redo and the
+-session log's "Skills for this run" line).
++session log's "Skills for this run" line; and "fetched while the plan card waits": the card's
++"Skills:" line, the drawer and the first run name the late skill, and one the planner was shown
++and left out, unticked before Approve and ticked again, stays out of the Redo run). The plan
++card's `planTasks[].skills` reads the card's `skills_shown` (the route's shape is unchanged, so
++the fake daemon is too).
+ 
+ ### Find skills, Remove and Skill updates (skills-find, 2026-12-05, ADR 0124 amendment)
+ 
+diff --git a/docs/maintainers/data-model.md b/docs/maintainers/data-model.md
+index d46d69b4..13545443 100644
+--- a/docs/maintainers/data-model.md
++++ b/docs/maintainers/data-model.md
+@@ -996,7 +996,7 @@ Carries the common columns (see Invariants).
+ | `claimed_device` | text | yes |  |  | Device row of the runtime holding the claim, the desktop's or the cloud runner's (migration 0011, W8-own-4, ADR 0123): one person's two runtimes run as one agent, so the holder is `claimed_by` and this; NULL for a claim made with no device or written before 0011. |
+ | `budget_chf_micro` | money | no | `0` |  | The task's budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget of its own. |
+ | `skills` | json | yes |  |  | The skills the project manager named for the task from its specialist's skills on in the project (migration 0014, skills-agents SK-27, ADR 0124's amendment of 2026-12-06): NULL for every skill on for the specialist (a task a person or chat wrote, and every task stored before 0014), [] for none, a list of skill names for those. A run loads only names on for its specialist when it starts. |
+-| `skills_seen` | json | yes |  |  | The skills on for the task's specialist in its project when its `skills` list was named (migration 0016, F20, ADR 0124's amendment of 2026-12-10): `{ specialist, on }`, written with a list (an approved plan, POST /projects/:id/plan; a split's parts copy it), NULL when `skills` is NULL and for every task stored before 0016. A skill on now for that specialist that is not in `on` was added or switched on for it later and joins the task's run; one in `on` the list left out stays out. |
++| `skills_seen` | json | yes |  |  | The skills the plan saw for the task's specialist in its project and did not name in `skills` (migration 0016, F20, ADR 0124's amendment of 2026-12-10): `{ specialist, on }`, written with a list (an approved plan from what the planning call was shown, kept on its card as `skills_shown`; POST /projects/:id/plan from what is on as it is stored; a split's parts copy it), NULL when `skills` is NULL and for every task stored before 0016. A skill on now for that specialist that is not in `on` was added or switched on for it after the planner was asked and joins the task's run; one in `on` stays out. |
+ 
+ Indexes:
+ 
+diff --git a/docs/maintainers/extensions.md b/docs/maintainers/extensions.md
+index 1ec9da17..4a259e2c 100644
+--- a/docs/maintainers/extensions.md
++++ b/docs/maintainers/extensions.md
+@@ -317,7 +317,7 @@ Agents use the skills the person switches on, per project and per agent. The mod
+ | `skill.ts` | The one reader of the Agent Skills folder format: SKILL.md with `name` and `description` frontmatter (read leniently; `allowed-tools`, `model` and every other key grant nothing), caps (`SKILL_CAPS`: SKILL.md 200 KB, folder 10 MB and 300 files, depth 6), links left out, CRLF read as LF, files with a credential shape left out with one sentence (`secret-shapes.ts`, the repository scan's patterns, kept equal by a test). Names Windows cannot hold (SK-14: `windowsCannotName`, `windowsUnsafePaths`: a reserved character, a trailing dot or space, a device name, a path over `SKILL_PATH_CHARS` = 150 characters, two names that differ only in case, or a file and a folder of the same name) are left out with one sentence; `readSkill(folder, name, {absent})` also counts the files a git reader never wrote (below), so the folder on disk and the list of what was left out agree on every platform. `walkOrder` is the reader's order (segment by segment), which the git readers use too. |
+ | `repo.ts` | A project's own skills: `.claude/skills/<name>/` at the default branch's head of this computer's copy (one fetch first, under the docs' copy lock), written once per head under `<cache>/skills/repository/<project>/<commit>/` (three heads kept; from the object store, never a checkout, in the reader's order `walkOrder`, a name Windows cannot hold left out), so a run reads the version it started with; a folder project reads its folder's `.claude/skills` in place. Never a task branch, a fork's pull request or unmerged work. The fetch carries only that project's credential: `RepoCopyPorts.copy` returns the project's own clone address and `fetch(dir, base, clone)` scopes the token to it (skills-find, W8j-skrv-repoauth; before, the first project on a branch of the same name lent its address). One view is kept per project (`memo`, the head it was read at; `forget` drops a project that is gone), reads of one project at once share one fetch, and the last read (commit, time, base, clone address, names) is kept in `<cache>/skills/repository/<project>/.last.json`, so a project whose fetch fails is listed at its last read (`unreachable`, `readAt`). When the repository cannot be read at all (no copy and the git host out of reach, as after a restart with GitHub down), `copy` gets the remembered base and clone address, and `lastKept` lists the last read from the files this computer kept at that commit; a name whose files are not kept is in `missing` (W8j-skrv-restartnone). With nothing kept (no read since the daemon started, none on disk), a read that fails gives an empty view with `cannotRead`, why in Find skills' words (`sourceProblemOf` of the error: "it could not be reached", "it needs a sign-in this computer does not have", "it was not found at that address", "it did not answer in time", "git could not read it"; `REPO_COPY_NOT_MADE`, "this computer could not make a copy of it", when the copy has no `.git`); a fetch that worked on a default branch with no commit yet stays the plain empty view, which the panel reads as "No skills yet" (sk-carried-rest, W8j-wf-firstfail: before, every such failure was that empty view, and the panel said "No skills yet" for a repository it could not read). |
+ | `uses.ts` | Use in: `[{project: id or "all", agents: "all" or [names]}]`; agents are `planning`, `chat`, `critic` and each specialist by name; `usedInLine` / `agentsWords` give the row's words ("Atlas: every agent but the critic"). |
+-| `resolve.ts` | `SkillCatalog`: every skill this Forerunner knows (`all`, `forProject`: each project's repository skills, read now, and the added `skill` rows; `forPrice` the listing a task would carry, for the estimates; `switchedOn`, read at each `use_skill` call). `resolveRunSkills` gives a run's exact set (switched on, a use covering this project and agent, `declared` null for all on and `[]` for none, at most `RUN_SKILLS_CAP` = 20) with one log line for each skill left out; `resolveRunSkillsFor` the set of a run another specialist now runs (the planned specialist's set and then those of its skills on for the one that runs, from the same entries; with `seen`, `task.skills_seen`, a task's list gains each skill on for its planned specialist that was not on when the list was named, through `namedSkillsNow` in `plan.ts`: F20, ADR 0124 amendment 2026-12-10); `sessionSkills` the session token's set (every skill on in the project for any agent). The daemon's `forRun` port (`daemon/compose.ts`) reads the project once (`forProject`, or its last read when that read fails) and calls `resolveRunSkillsFor` for the executor. `all` reads every project at once and waits at most `LIST_WAIT_MS` (3 s): a project still reading is listed at its last read, so `GET /skills` is never held up by one repository: the last read since the daemon started (`RepoSkills.last`, "it cannot be read now" included when that read failed), else, when none has ended yet, the list kept on disk (`RepoSkills.known`, not marked `unreachable`: no read has failed yet) with the project's id in `all`'s `reading`; a name of that kept list whose files are not on this computer is a problem entry with `REPO_SKILL_READING` ("Its files are not on this computer yet; this project's repository is still being read."), never "cannot be read now". The catalog's `readDone` port is called once when such a read ends (fulfilled or failed), and only for a project no read of which had ended, so a repository that is always slow never makes the panel look again and again; the daemon sends `extension.changed` (`type: "skills.read"`, `id: "repo:<projectId>"`) on it, so the panel looks again (W8j-win-skfindred: before, a project whose first read took longer than 3 s was left out of the list with nothing said, and the panel said "No skills yet" until the person opened it again). A project whose last read failed with nothing kept (`RepoSkillsView.cannotRead`) is in `all`'s `unreadable` with that clause, never listed as having no skills; a later read that works lists its skills and takes it out (W8j-wf-firstfail). The daemon's session read (`sessionSkillRead` in `daemon/compose.ts`) counts such a read as failed, so the session log says "Could not read the project's skills now; the session goes on without them.", never "none is on". A repository entry carries `readAt` and `unreachable`; a name in the view's `missing` is a problem entry (`REPO_SKILL_MISSING`: "Its files are not on this computer, and this project's repository cannot be read now."), never on, and `resolveRunSkills` says those names in one line (`repoSkillsMissingLine`: "check-links and release-notes are not in this run: this project's repository cannot be read now, and this computer does not keep their files."). A fetched skill is an added `skill` row too, with its uses in `config.uses`. |
++| `resolve.ts` | `SkillCatalog`: every skill this Forerunner knows (`all`, `forProject`: each project's repository skills, read now, and the added `skill` rows; `forPrice` the listing a task would carry, for the estimates; `last` what the last read found, [] when none; `kept` the same but null when no read of the project has ended since the daemon started, so a reader that stores what was on never takes a failed read for "no skill on" (F20 fixup); `switchedOn`, read at each `use_skill` call). `resolveRunSkills` gives a run's exact set (switched on, a use covering this project and agent, `declared` null for all on and `[]` for none, at most `RUN_SKILLS_CAP` = 20) with one log line for each skill left out; `resolveRunSkillsFor` the set of a run another specialist now runs (the planned specialist's set and then those of its skills on for the one that runs, from the same entries; with `seen`, `task.skills_seen`, a task's list gains each skill on for its planned specialist that was not on when the list was named, through `namedSkillsNow` in `plan.ts`: F20, ADR 0124 amendment 2026-12-10); `sessionSkills` the session token's set (every skill on in the project for any agent). The daemon's `forRun` port (`daemon/compose.ts`) reads the project once (`forProject`, or its last read when that read fails) and calls `resolveRunSkillsFor` for the executor. `all` reads every project at once and waits at most `LIST_WAIT_MS` (3 s): a project still reading is listed at its last read, so `GET /skills` is never held up by one repository: the last read since the daemon started (`RepoSkills.last`, "it cannot be read now" included when that read failed), else, when none has ended yet, the list kept on disk (`RepoSkills.known`, not marked `unreachable`: no read has failed yet) with the project's id in `all`'s `reading`; a name of that kept list whose files are not on this computer is a problem entry with `REPO_SKILL_READING` ("Its files are not on this computer yet; this project's repository is still being read."), never "cannot be read now". The catalog's `readDone` port is called once when such a read ends (fulfilled or failed), and only for a project no read of which had ended, so a repository that is always slow never makes the panel look again and again; the daemon sends `extension.changed` (`type: "skills.read"`, `id: "repo:<projectId>"`) on it, so the panel looks again (W8j-win-skfindred: before, a project whose first read took longer than 3 s was left out of the list with nothing said, and the panel said "No skills yet" until the person opened it again). A project whose last read failed with nothing kept (`RepoSkillsView.cannotRead`) is in `all`'s `unreadable` with that clause, never listed as having no skills; a later read that works lists its skills and takes it out (W8j-wf-firstfail). The daemon's session read (`sessionSkillRead` in `daemon/compose.ts`) counts such a read as failed, so the session log says "Could not read the project's skills now; the session goes on without them.", never "none is on". A repository entry carries `readAt` and `unreachable`; a name in the view's `missing` is a problem entry (`REPO_SKILL_MISSING`: "Its files are not on this computer, and this project's repository cannot be read now."), never on, and `resolveRunSkills` says those names in one line (`repoSkillsMissingLine`: "check-links and release-notes are not in this run: this project's repository cannot be read now, and this computer does not keep their files."). A fetched skill is an added `skill` row too, with its uses in `config.uses`. |
+ | `tool.ts` | `use_skill` (`{name, file?}`; `USE_SKILL_DESCRIPTION` is asserted word for word). `admit` refuses with `skill_not_allowed` a name outside the token's `allowedSkills` ("… is not one of this run's skills") or one switched off since ("… was switched off while this task ran"); `skillRefusalOf` reads a refusal back strictly (one of the two sentences around a name that passes the name rule) for the person's line; `execute` reads only files the reader kept, from `RunSkillBook` (the executor books a run's skills at its start and clears them at its end). The result has no untrusted mark. |
+ | `tokens.ts` | The listing's input tokens for the `skillTokens` estimate port (an empty listing counts 0). |
+ | `record.ts` | The Run row's `skills` artifact (`runSkillsArtifact` / `runSkillsOf`), the session log's lines (`runSkillsLine` says each place once, in the order the skills came: "Skills for this run, from this project's repository at 1a2b3c4: check-links, release-notes; from anthropics/skills at c0ffee1: pdf." (`from this project's folder`, `from <source>, version 1.2.0`, `added here`; skills-find, W8j-skrv-runlinelong: the line no longer repeats the place for each skill), `skillReadLine`: "Read the release-notes skill.", `skillRefusedLine`: "release-notes was switched off while this task ran, so it could not be read."), `isUseSkillToolName` for both drivers' names. |
+diff --git a/docs/maintainers/runtime.md b/docs/maintainers/runtime.md
+index 6903878d..dcdf514b 100644
+--- a/docs/maintainers/runtime.md
++++ b/docs/maintainers/runtime.md
+@@ -7833,21 +7833,38 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
+   specialist with a skill on, names only. No specialist with one: no section.
+ - **The plan's task** (`session/project-plan.ts`): `PlanTask.skills` (absent or null: every
+   skill on; []: none; a list; one string is a list of one), `ShapedTask.skills`.
+-  `applyProjectPlan(..., { skillsOn })` stores `plannedSkills(task.skills, skillsOn(specialist ??
+-  "coder")).skills` in `task.skills`; the intake's approval passes the specialists' skills read
+-  at approval, `POST /projects/:id/plan` passes `rt.skills.onFor` after `readForPrice`. Without
+-  `skillsOn` the list is stored as planned (the run's start still narrows it).
++  `applyProjectPlan(..., { skillsOn, skillsShown })` stores `plannedSkills(task.skills,
++  skillsOn(specialist ?? "coder")).skills` in `task.skills`; the intake's approval passes the
++  specialists' skills read at approval as `skillsOn` and the card's `skills_shown` as
++  `skillsShown` (below), `POST /projects/:id/plan` passes `rt.skills.onFor` after
++  `readForPrice`. Without `skillsOn` the list is stored as planned (the run's start still
++  narrows it). F20 fixup: neither passes `skillsOn` when the skills cannot be read: the
++  approval's read rejects (`specialistSkillsNow` gives the last read that ended,
++  `SkillCatalog.kept`, and rejects when none has since the daemon started, never "none on"),
++  and `readForPrice` answers false on the same terms.
++- **What the planner was shown** (F20 fixup, ADR 0124 amendment 2026-12-10): `callModel` keeps
++  the `specialistSkills` read it builds the "Skills per specialist" section from and returns it
++  as `skillsShown`; `proposeNow` writes it on the card as `change_card.skills_shown`
++  (`skillsShownCard`: each runnable specialist's registry name to its sorted names, [] for one
++  with none) and passes it to `planFigures`. `applyApproved` reads it back (`skillsShownOf`,
++  null for a card filed before it or of another shape, which then uses the approval-time read).
+ - **The plan card** (`daemon/plan-tasks.ts`, `PlanTasksDeps.skillsOn`, the Inbox passes
+-  `rt.skills.onFor`): each task view's `skills` (`taskSkillsNow`: the planned names on now, or
+-  every one on when it named none, sorted) and `skillsNote` (`notOnForTaskLine` for the dropped
+-  names) are set only when there is something to say. The task's figure (`estimate.of`) passes
+-  the planned list and the card's `project_id` to `rt.skills.tokens`, so it prices only that
+-  listing. Before skills-agents it passed no project, and `skillTokensNow` priced no listing on
+-  the card (the Start dialog and the runner did).
+-- **What was on when the list was named** (F20, migration 0016, ADR 0124 amendment
+-  2026-12-10): `applyProjectPlan` stores `task.skills_seen` with a list
+-  (`skillsSeenFor(skills, specialist, skillsOn(specialist))`: the specialist's registry name and
+-  the sorted names on for it then), NULL without a list or without `skillsOn`. `namedSkillsNow(
++  `rt.skills.onFor`): each task view's `skills` (`taskSkillsNow` over `namedSkillsNow(planned,
++  skillsSeenFor(planned, runsAs, shownFor(skills_shown, runsAs)), runsAs, on)`: the planned
++  names on now and each skill on now the planner was not shown, or every one on when it named
++  none, sorted) and `skillsNote` (`notOnForTaskLine` for the dropped names) are set only when
++  there is something to say. The task's figure (`estimate.of`) passes the planned list, the same
++  `skills_seen` and the card's `project_id` to `rt.skills.tokens`, so it prices only that
++  listing. A card with no `skills_shown` reads the planned names alone. Before skills-agents it
++  passed no project, and `skillTokensNow` priced no listing on the card (the Start dialog and the
++  runner did).
++- **What the plan saw and left out** (F20, migration 0016, ADR 0124 amendment 2026-12-10):
++  `applyProjectPlan` stores `task.skills_seen` with a list (`skillsSeenFor(task.skills as planned,
++  specialist, skillsShown?.(specialist) ?? skillsOn(specialist))`: the specialist's registry name
++  and the sorted names the plan saw for it less the names it gave), NULL without a list or
++  without both `skillsShown` and `skillsOn` (the skills could not be read and the card kept
++  nothing). A name the plan gave is never kept, so one dropped at Approve because it was off
++  joins when it is on again. `namedSkillsNow(
+   task.skills, task.skills_seen, specialist, on)` is the list every reader below uses: the
+   plan's names, then each name in `on` (on now for that specialist) that is in neither
+   `seen.on` nor the list, sorted. Null stays null; a list with no `seen` (stored before 0016) or
+@@ -7873,8 +7890,15 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
+   fetched for the tester and the critic after the plan joins the Redo run, its log line, the
+   tester's brief, the critic's review and the drawer, after the restart too; kite-style-notes,
+   on before the plan and left out, stays out after a version update; a task chat adds gets every
+-  skill on) and the real-daemon case "F20: a skill fetched after the plan joins the planned
+-  task's next run" in `apps/ui/test/real-daemon-skills.test.ts`.
++  skill on; and "F20 fixup": each part a split adds, a run the retry ladder hands to the coder,
++  and the Start dialog's figure by exactly the late listing's price, each failing without its
++  part of the fix; "a skills read that fails as the plan is stored": Approve after a restart
++  with the read failing, on a card without `skills_shown` and on one with it, and `POST
++  /projects/:id/plan` the same way, the drawer and the run keeping the plan's list and
++  kite-style-notes out) and the real-daemon cases "F20: a skill fetched after the plan joins the
++  planned task's next run" in `apps/ui/test/real-daemon-skills.test.ts` (with "fetched while
++  the plan card waits": the card, the drawer, the run's line and brief name it, and a skill
++  shown to the planner and left out stays out when ticked again).
+ 
+ ### Small fixes in the daemon (U-077)
+ 
+diff --git a/docs/maintainers/testing.md b/docs/maintainers/testing.md
+index d902483c..fa4cf764 100644
+--- a/docs/maintainers/testing.md
++++ b/docs/maintainers/testing.md
+@@ -4243,11 +4243,11 @@ chat, the phone's Start); the journey shows it in the app.
+   `extensions.test.tsx`'s "Skills group" cases and the real daemon (`real-daemon-skills.test.ts` "a
+   project's repository skills") check the same rules.
+ - **The phase 5 harness** (`tests/e2e/src/gate5-daemon.ts`) assembles its `RuntimeApp` by hand,
+-  so the daemon's new `rt.skills` is in it: `tokens` 0 and `readForPrice` a no-op, as the
+-  scenario world's runner (no skills port) prices a listing, so the plan card and the start line
+-  name one figure; the Skills group's catalog and specialists are `absent`. Without it
+-  `createDaemonApp` failed at the Skills mount and the gate's four tests were skipped
+-  (`phase5-gate.integration.test.ts`).
++  so the daemon's new `rt.skills` is in it: `tokens` 0 and `readForPrice` a no-op that says the
++  skills were read (none is on), as the scenario world's runner (no skills port) prices a
++  listing, so the plan card and the start line name one figure; the Skills group's catalog and
++  specialists are `absent`. Without it `createDaemonApp` failed at the Skills mount and the
++  gate's four tests were skipped (`phase5-gate.integration.test.ts`).
+ 
+ ## A wait for the agent to be free goes on while its work moves (win-stopghost, 2026-12-05)
+ 
+diff --git a/docs/requirements.md b/docs/requirements.md
+index f52f9e70..7422706d 100644
+--- a/docs/requirements.md
++++ b/docs/requirements.md
+@@ -70,7 +70,7 @@ Status is changed only in the PR that merges the behaviour (see "Definition of d
+ | C.5 | PM can propose a new specialist; it goes live only after human approval and passing its eval set. | 3 | done | packages/runtime/test/specialist-approval.test.ts; packages/runtime/test/specialists-cli.test.ts; packages/runtime/test/registry.test.ts; packages/runtime/test/specialist-propose-tool.test.ts; packages/commands/test/specialist.test.ts |
+ | C.6 | Sub-agents can spawn sub-agents, capped by depth (default 2) and by the parent's remaining budget. A sub-agent never holds a skill its parent's token does not hold: a token derived at any depth never gains a skill, and the merge's token carries none. | 1 | done | packages/runtime/test/token.test.ts; packages/runtime/test/executor.test.ts; packages/runtime/test/closeout-executor.test.ts; packages/runtime/test/closeout-sessions.test.ts; packages/runtime/test/skills-run.test.ts |
+ | C.7 | Solo mode: one principal agent, no peer. Paired mode: two or more peers. | 1 | done | packages/runtime/test/session.test.ts; packages/capabilities/test/phase2-gate.integration.test.ts; packages/runtime/test/closeout-sessions.test.ts |
+-| C.8 | Agents use skills as the person decides and declares (the owner's D10, ADR 0124): a skill in a project's repository is on for every agent of that project; trusted skills from elsewhere can be found and added; for each skill the person chooses the agents that use it, per project, and can switch it off; every agent's run lists and reads only the skills switched on for it, on both billing paths, and an agent that starts another gives it only skills it holds itself; a skill grants no tool, path, domain, secret, budget or autonomy. | 6 | in progress | packages/runtime/test/skills-run.test.ts; packages/runtime/test/skills-claude-code.test.ts; packages/runtime/test/skills-module.test.ts; packages/runtime/test/skills-records.test.ts; packages/runtime/test/token.test.ts; apps/ui/test/real-daemon-skills.test.ts; apps/ui/test/two-installs.test.ts; packages/runtime/test/skills-sources.test.ts; packages/runtime/test/skills-copy-in.test.ts; packages/runtime/test/skills-find-repo.test.ts; packages/runtime/test/skills-find-restart.test.ts; packages/capabilities/test/git.test.ts; apps/ui/test/extensions.test.tsx; apps/ui/test/updates.test.tsx; packages/runtime/test/sandbox.integration.test.ts; packages/runtime/test/plan-skills.test.ts; packages/runtime/test/plan-skills-composed.test.ts; packages/runtime/test/skills-agents-paths.test.ts; packages/runtime/test/task-check.test.ts; packages/runtime/test/estimates-skills.test.ts; packages/state/test/task-skills.test.ts; packages/state/test/migrations.integration.test.ts; packages/critic/test/review-skills.test.ts; packages/commands/test/skill-uses-chat.test.ts; apps/ui/test/plan-skills.test.tsx; services/cloud-runner/test/runner.test.ts; evals/test/injection.test.ts (every agent on this computer uses its skills: task runs, chat, planning, the task check and the critic; the project manager names each task's skills and the plan card and the task drawer say them, U-099. Not built yet: skills for task runs on the cloud runner) |
++| C.8 | Agents use skills as the person decides and declares (the owner's D10, ADR 0124): a skill in a project's repository is on for every agent of that project; trusted skills from elsewhere can be found and added; for each skill the person chooses the agents that use it, per project, and can switch it off; every agent's run lists and reads only the skills switched on for it, on both billing paths, and an agent that starts another gives it only skills it holds itself; a skill grants no tool, path, domain, secret, budget or autonomy. | 6 | in progress | packages/runtime/test/skills-run.test.ts; packages/runtime/test/skills-claude-code.test.ts; packages/runtime/test/skills-module.test.ts; packages/runtime/test/skills-records.test.ts; packages/runtime/test/token.test.ts; apps/ui/test/real-daemon-skills.test.ts; apps/ui/test/two-installs.test.ts; packages/runtime/test/skills-sources.test.ts; packages/runtime/test/skills-copy-in.test.ts; packages/runtime/test/skills-find-repo.test.ts; packages/runtime/test/skills-find-restart.test.ts; packages/capabilities/test/git.test.ts; apps/ui/test/extensions.test.tsx; apps/ui/test/updates.test.tsx; packages/runtime/test/sandbox.integration.test.ts; packages/runtime/test/plan-skills.test.ts; packages/runtime/test/plan-skills-composed.test.ts; packages/runtime/test/skills-late-join.test.ts; packages/state/test/task-skills-seen.test.ts; packages/runtime/test/skills-agents-paths.test.ts; packages/runtime/test/task-check.test.ts; packages/runtime/test/estimates-skills.test.ts; packages/state/test/task-skills.test.ts; packages/state/test/migrations.integration.test.ts; packages/critic/test/review-skills.test.ts; packages/commands/test/skill-uses-chat.test.ts; apps/ui/test/plan-skills.test.tsx; services/cloud-runner/test/runner.test.ts; evals/test/injection.test.ts (every agent on this computer uses its skills: task runs, chat, planning, the task check and the critic; the project manager names each task's skills and the plan card and the task drawer say them; a skill added for a task's specialist after the planner was asked joins the task's next run, while one it was shown and left out stays out, U-099. Not built yet: skills for task runs on the cloud runner) |
+ 
+ ## D. Models: selection, configuration, monitoring
+ 
+diff --git a/docs/status/UPDATE-LOG.md b/docs/status/UPDATE-LOG.md
+index 0b071b97..90ceac4e 100644
+--- a/docs/status/UPDATE-LOG.md
++++ b/docs/status/UPDATE-LOG.md
+@@ -118,7 +118,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+ | U-086 | 2026-11-01, owner (test build) | A failed run cannot be looked into in the app: the session's Raw output has only the session's own events, and a run that ended with an empty reply reads "completed". The owner had to export the audit log to see what the coder did. | Each run keeps its steps (model calls with their stop reason, tool calls with allowed or refused, the final reply) under its task; a run that ends with no report and no change says so in words. | open |
+ | U-087 | 2026-11-01, owner (test build) | Every session opens a new docs status pull request (#1, #2, #3 after three sessions), so they pile up. | One standing status pull request that each session updates until it is merged. | open |
+ | U-088 | 2026-11-01, owner (test build) | Firefox blocks the test build's download: "contains malware". | The installer's stop-Forerunner step no longer runs a hidden PowerShell command with `-ExecutionPolicy Bypass` that force-ends processes (a pattern scanners take for malware); the installers are code-signed (the owner's decision: a certificate or a signing service costs money). Until then: check the download's SHA-256 against the artifact's digest on the run page before allowing it. | open |
+-| U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them; nor can you find or fetch a skill from elsewhere, and a plan cannot say which skills a task gets. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Extensions → Skills → **Find skills** searches the sources you trust (Anthropic's skills to start) and fetches a skill with one press into the projects and agents you choose; a run gets a copy of its skills' scripts only where it may run commands, never committed or pushed; **Check for updates** lists a newer version under Skill updates with **Update** (ADR 0124, amendment 2026-12-05). Chat, planning, the task check and the critic use the skills switched on for them. The project manager names which of a specialist's skills each task gets: the plan card says "Skills: notes-style" under the task, the task drawer says it first, a name that is not on for the task's specialist is left out with a sentence that says so, each part of a split keeps the list, and a skill switched off after planning is left out of the run with a line in its log (ADR 0124, amendment 2026-12-06); a skill fetched or switched on for the task's specialist after the plan joins the task's next run, its log line and the drawer, while one the plan left out stays out (amendment 2026-12-10). Task runs on the cloud runner load none yet, and Extensions says so ("not on the cloud runner yet"). The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
++| U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them; nor can you find or fetch a skill from elsewhere, and a plan cannot say which skills a task gets. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Extensions → Skills → **Find skills** searches the sources you trust (Anthropic's skills to start) and fetches a skill with one press into the projects and agents you choose; a run gets a copy of its skills' scripts only where it may run commands, never committed or pushed; **Check for updates** lists a newer version under Skill updates with **Update** (ADR 0124, amendment 2026-12-05). Chat, planning, the task check and the critic use the skills switched on for them. The project manager names which of a specialist's skills each task gets: the plan card says "Skills: notes-style" under the task, the task drawer says it first, a name that is not on for the task's specialist is left out with a sentence that says so, each part of a split keeps the list, and a skill switched off after planning is left out of the run with a line in its log (ADR 0124, amendment 2026-12-06); a skill fetched or switched on for the task's specialist after the project manager planned, also while the plan card waits, joins the task's next run, its log line, the drawer and the card, while one the project manager was shown and left out stays out (amendment 2026-12-10). Task runs on the cloud runner load none yet, and Extensions says so ("not on the cloud runner yet"). The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
+ | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
+ | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
+ 
+@@ -611,15 +611,27 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+     tester's task kite-house-style alone, never reached that task, not even after Redo with a
+     note naming it; the log said "Skills for this run, ...: kite-house-style." and the drawer
+     "Skills: kite-house-style". The stored list (`task.skills`) was fixed at approval. Now a
+-    task keeps, with its list, which skills were on for its specialist when the list was stored
+-    (`task.skills_seen`, migration 0016, ADR 0124's amendment of 2026-12-10): a skill on for it
+-    now that was not on then joins the task's next run, its "Skills for this run" line, its
+-    brief, the Start figure and the drawer's Skills line, after a restart too. A skill that was
+-    on and that the plan left out stays out, also after an update to a newer version. Tests:
++    task keeps, with its list, which skills the project manager was shown for its specialist
++    when it planned and did not give the task (`task.skills_seen`, migration 0016, ADR 0124's
++    amendment of 2026-12-10; the plan card keeps the planning call's lines, `skills_shown`): a
++    skill on for it now that the planner was not shown joins the task's next run, its "Skills for
++    this run" line, its brief, the Start figure, the drawer's Skills line and the open plan
++    card, after a restart too, also when it was fetched while the plan card waited. A skill the
++    planner was shown and left out stays out, also after an update to a newer version or after
++    it is unticked and ticked again. Each part of a split keeps it, and a task the retry ladder
++    hands to another specialist takes the late skills on for that one. When the project's
++    skills cannot be read as the plan is stored (after a restart, with nothing read yet), the
++    plan's lists are kept as planned and a skill the plan left out does not join; before, the
++    failed read counted as "no skill on" and every skill on joined later. Tests:
+     `runtime/test/skills-late-join.test.ts` (failed before: the drawer and the Redo run had
+-    kite-house-style alone), the real-daemon case "F20: a skill fetched after the plan joins the
+-    planned task's next run" in `apps/ui/test/real-daemon-skills.test.ts` (failed before the
+-    same way), `runtime/test/plan-skills.test.ts` "F20" and `state/test/task-skills-seen.test.ts`.
++    kite-house-style alone; its "F20 fixup" case fails without the split's copy, the ladder's
++    read for the planned specialist or the Start figure's read; "a skills read that fails as the
++    plan is stored" failed with kite-style-notes in the drawer), the real-daemon cases "F20: a
++    skill fetched after the plan joins the planned task's next run" in
++    `apps/ui/test/real-daemon-skills.test.ts` (failed before the same way; "fetched while the
++    plan card waits" failed with the card, the drawer and the run naming kite-house-style alone,
++    and with kite-style-notes joining once ticked again), `runtime/test/plan-skills.test.ts`
++    "F20" and `state/test/task-skills-seen.test.ts`.
+ - **Not in this fix:**
+   - Task runs on the cloud runner load no skill (ADR 0124, items 28 and 39): its executor has a
+     skills port that loads none, so the brief says "none", and a run whose specialist has skills
+@@ -778,6 +790,15 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+       in neither, also after a change to its SKILL.md reaches the default branch. Quit and
+       start the app again: the drawer still names the new skill, and the next Redo's log line
+       too.
++  21. A skill added while the plan card waits: make a project on the repository of step 14
++      again with a brief for more writing (the dialog offers **Add to it**). While its plan card
++      waits in the Inbox, fetch a skill the project does not have yet and under **Use in** tick
++      this project with **the writer**. Open the Inbox again: under each writer task that has a
++      "Skills:" line, the line now names the new skill too. If a writer task's line leaves out
++      notes-style or release-notes, untick the writer from that one in Extensions. Press
++      **Approve and start**: that task's drawer and its run's "Skills for this run, ..." line
++      name the new skill. Tick the writer for the skill you unticked again and press **Redo** on
++      the task: the drawer and the next run's line still leave it out.
+ - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+ 
+ ### U-088 Browsers flag the test installer as malware
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index 762bd0ac..a686a886 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -2182,6 +2182,11 @@ then the instructions) and any files beside it.
+   a task is split, each part gets the skills the task had, and a part you edit keeps them. A
+   skill you switch off after the plan was approved is left out when the task starts, and its
+   session log says so: "pdf is not switched on for the writer now, so this run goes without it."
++  A skill you fetch or switch on for a task's specialist after the project manager planned joins
++  that task's next run, when you press Start or Redo: the run's "Skills for this run" line and
++  the drawer's Skills line name it. This includes a skill you add while the plan card waits in
++  the Inbox: the card then names it under the task. A skill the project manager was shown when
++  it planned, and did not give the task, stays out, also after you update it or tick it again.
+   A task never gets a skill you did not switch on for its specialist, and fewer skills make its
+   estimate a little lower.
+ - **The cloud runner.** Tasks your cloud runner runs use no skill yet. Their session log says so
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index cb790128..39a25f48 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -1334,7 +1334,11 @@ export interface RuntimeApp {
+      * within on the plan card and the task drawer.
+      */
+     onFor(projectId: string, specialist: string): string[];
+-    readForPrice(projectId: string): Promise<void>;
++    /**
++     * The project's skills read again for a price; never throws. F20 fixup: false when the read
++     * failed and none is kept since the daemon started (`onFor` then gives nothing).
++     */
++    readForPrice(projectId: string): Promise<boolean>;
+     /** skills-find: the trusted sources, search, Fetch, updates and removal. */
+     library: SkillLibrary;
+     /** skills-find (W8j-skrv-panelcommit): the person's time zone for the panel's words. */
+@@ -3920,10 +3924,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+     ).skills;
+   // skills-agents (SK-26, SK-27): each runnable specialist's skills on in a project now, by name:
+   // the planning call lists them and the approval keeps a task's planned names within them.
++  // F20 fixup: a read that fails gives the last one that ended; with none since the daemon
++  // started it fails too, never "no skill on" (what the approval stores as seen would be false).
+   const specialistSkillsNow = async (projectId: string): Promise<SpecialistSkills[]> => {
+-    const entries = await skillCatalog
+-      .forProject(projectId)
+-      .catch(() => skillCatalog.last(projectId));
++    const entries = await skillCatalog.forProject(projectId).catch((e: unknown) => {
++      const kept = skillCatalog.kept(projectId);
++      if (kept) return kept;
++      throw e;
++    });
+     return registry
+       .runnableSpecialists()
+       .map((d) => ({ specialist: d.name, skills: skillsOnFor(entries, projectId, d.name) }));
+@@ -4021,10 +4029,19 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+     }).skills;
+     return listingTokens(skills) + listingTokens(critic);
+   };
+-  const skillsReadForPrice = async (projectId: string): Promise<void> => {
+-    await skillCatalog.forPrice(projectId).catch((e: unknown) => {
++  /**
++   * The project's skills read for a price (`forPrice`); never throws. F20 fixup: true when they
++   * were read now or an earlier read is kept, false when none was (`onFor` then says none on,
++   * which is not what is on: POST /projects/:id/plan stores no `skills_seen` from it).
++   */
++  const skillsReadForPrice = async (projectId: string): Promise<boolean> => {
++    try {
++      await skillCatalog.forPrice(projectId);
++      return true;
++    } catch (e) {
+       logger.warn("skills not read for a price", { projectId, error: errorMessage(e) });
+-    });
++      return skillCatalog.kept(projectId) !== null;
++    }
+   };
+   // W8-own-4: the device a claim names beside the agent; the desktop's row is known only once
+   // it is registered (below), so the runner reads it at each claim.
+diff --git a/packages/runtime/src/daemon/plan-tasks.ts b/packages/runtime/src/daemon/plan-tasks.ts
+index ee4e1aaf..2eb4d571 100644
+--- a/packages/runtime/src/daemon/plan-tasks.ts
++++ b/packages/runtime/src/daemon/plan-tasks.ts
+@@ -4,7 +4,14 @@ import { specialistsInOrder } from "../helpers/words.ts";
+ import { canonicalSpecialistName } from "../registry/specialist-names.ts";
+ import { PERSON_SPECIALIST } from "../session/person-questions.ts";
+ import { type ShapedPlan, shapeProjectPlan } from "../session/project-plan.ts";
+-import { notOnForTaskLine, taskSkillsNow } from "../skills/plan.ts";
++import {
++  namedSkillsNow,
++  notOnForTaskLine,
++  shownFor,
++  skillsSeenFor,
++  skillsShownOf,
++  taskSkillsNow,
++} from "../skills/plan.ts";
+ import { webAccessOf } from "../wiring/web-access.ts";
+ import type { CredentialRunsOn, HumanRequestView } from "./api-types.ts";
+ import { oversizedPlanNote, reviewMayWaitUnderRow } from "./oversize-words.ts";
+@@ -72,7 +79,9 @@ export interface PlanTasksDeps {
+         | "budget_usd_micro"
+         | "actual_cost_usd_micro"
+       > &
+-        Partial<Pick<TaskRow, "outcome" | "acceptance_criteria" | "skills" | "project_id">>,
++        Partial<
++          Pick<TaskRow, "outcome" | "acceptance_criteria" | "skills" | "skills_seen" | "project_id">
++        >,
+     ): number;
+   };
+ }
+@@ -158,6 +167,13 @@ export async function planTaskViews(
+   if (!tasks) return null;
+   const figures = firstSessionFigures(row.change_card);
+   const shaped = deps.estimate ? shapedByKey(row.change_card, deps.estimate.project) : null;
++  // F20 fixup (ADR 0124's amendment of 2026-12-10): what the planner was shown of each
++  // specialist's skills, as the card kept it. A task's list is read as the approval will store
++  // it: a skill on now for its specialist that the planner was not shown joins it here too. A
++  // card filed before it was kept reads the plan's names alone.
++  const shown = skillsShownOf(row.change_card);
++  const seenOf = (names: readonly string[] | null | undefined, specialist: string) =>
++    shown ? skillsSeenFor(names, specialist, shownFor(shown, specialist)) : null;
+   const estimateOf = (key: string | null, person: boolean): number | null => {
+     const figure = key !== null ? figures.get(key) : undefined;
+     if (figure === undefined) return null;
+@@ -178,6 +194,8 @@ export async function planTaskViews(
+       // SK-26, SK-27: the listing of the skills the plan names for it (every one on when none),
+       // read from the card's project (without it the listing priced nothing: skills-agents).
+       skills: t.skills,
++      // F20 fixup: with a skill on since that the planner was not shown, as the run gets it.
++      skills_seen: seenOf(t.skills, t.specialist ?? "coder"),
+       ...(row.project_id ? { project_id: row.project_id } : {}),
+     });
+   };
+@@ -208,6 +226,7 @@ export async function planTaskViews(
+       outcome: t.outcome,
+       acceptance_criteria: t.acceptanceCriteria,
+       skills: t.skills,
++      skills_seen: seenOf(t.skills, t.specialist ?? "coder"),
+       ...(row.project_id ? { project_id: row.project_id } : {}),
+     });
+     if (whole < t.budgetUsdMicro) return null;
+@@ -230,9 +249,20 @@ export async function planTaskViews(
+     // coder's, as the executor runs it); none said for the person's questions or a specialist
+     // this install does not have.
+     const runsAs = person ? null : (known ?? (named ? null : "coder"));
++    const on =
++      runsAs && row.project_id && deps.skillsOn ? deps.skillsOn(row.project_id, runsAs) : null;
++    // F20 fixup: with each skill on for it now that the planner was not shown.
+     const skillsNow =
+-      runsAs && row.project_id && deps.skillsOn
+-        ? taskSkillsNow(plannedNames(t.skills), deps.skillsOn(row.project_id, runsAs))
++      runsAs && on
++        ? taskSkillsNow(
++            namedSkillsNow(
++              plannedNames(t.skills),
++              seenOf(plannedNames(t.skills), runsAs),
++              runsAs,
++              on,
++            ),
++            on,
++          )
+         : null;
+     out.push({
+       key: str(t.key),
+diff --git a/packages/runtime/src/daemon/server.ts b/packages/runtime/src/daemon/server.ts
+index 738cc1f5..12682b3a 100644
+--- a/packages/runtime/src/daemon/server.ts
++++ b/packages/runtime/src/daemon/server.ts
+@@ -1997,13 +1997,15 @@ export function createDaemonApp(
+     const body = await parse(c, ProjectPlanBody);
+     // skills-agents (SK-26, SK-27): a task's planned skills are kept within those on now for its
+     // specialist, as an approved plan card's are (the project's skills read once if need be).
+-    await rt.skills.readForPrice(project.id);
++    // F20 fixup: when they cannot be read (and none is kept), the lists are stored as written
++    // and nothing as seen: "nothing on" would drop every name and let every skill join later.
++    const read = await rt.skills.readForPrice(project.id);
+     const applied = await applyProjectPlan(
+       rt.store,
+       project,
+       body,
+       { humanId: rt.human.id },
+-      { skillsOn: (specialist) => rt.skills.onFor(project.id, specialist) },
++      read ? { skillsOn: (specialist) => rt.skills.onFor(project.id, specialist) } : {},
+     );
+     rt.events.emit("project", { id: project.id });
+     const view: PlanProjectView = {
+diff --git a/packages/runtime/src/session/intake.ts b/packages/runtime/src/session/intake.ts
+index c36bfeba..0b65b518 100644
+--- a/packages/runtime/src/session/intake.ts
++++ b/packages/runtime/src/session/intake.ts
+@@ -81,7 +81,13 @@ import {
+ import { USAGE_LIMIT_CODE } from "../provider/usage-limit.ts";
+ import { canonicalSpecialistName } from "../registry/specialist-names.ts";
+ import { SETUP_ASSISTANT_PATH } from "../setup/no-model.ts";
+-import { planSkillsSection, type SpecialistSkills } from "../skills/plan.ts";
++import {
++  planSkillsSection,
++  type SpecialistSkills,
++  shownFor,
++  skillsShownCard,
++  skillsShownOf,
++} from "../skills/plan.ts";
+ import { preloadSkills } from "../skills/preload.ts";
+ import type { SkillEntry } from "../skills/resolve.ts";
+ import {
+@@ -2027,10 +2033,17 @@ export class IntakeService {
+     // given back): read again right before the card is filed, so a removed project gets none.
+     refuseRemoved(await store.project.mustGet(project.id));
+     // sk-carried-nc (W8j-pm5-phoneplan): the figures the desktop's card shows, kept for the phone.
++    // F20 fixup: what the planner was shown of each specialist's skills; the card names a skill
++    // on since for a task's specialist, and the approval stores only these as left out.
++    const skillsShown = called.skillsShown ? skillsShownCard(called.skillsShown) : null;
+     const planFigures = this.deps.planFigures
+       ? await this.deps
+           .planFigures(
+-            { key: intakeKey(project.id), proposal: proposal as unknown as JsonValue },
++            {
++              key: intakeKey(project.id),
++              proposal: proposal as unknown as JsonValue,
++              ...(skillsShown ? { skills_shown: skillsShown } : {}),
++            },
+             project,
+           )
+           .catch(() => null)
+@@ -2092,6 +2105,9 @@ export class IntakeService {
+         // the project's repository as a pull request" for a plan that writes none).
+         ...(planOnly ? { plan_only: true } : { docs_target: repo ? "repository" : "workspace" }),
+         ...(planFigures && Object.keys(planFigures).length ? { plan_figures: planFigures } : {}),
++        // F20 fixup (ADR 0124's amendment of 2026-12-10): each specialist's skills as the planning
++        // call listed them, so Approve stores as left out only what the plan saw.
++        ...(skillsShown ? { skills_shown: skillsShown } : {}),
+         applied_at: null,
+       },
+       author_agent: this.deps.agent.id,
+@@ -2165,6 +2181,11 @@ export class IntakeService {
+         /** 2 when the first reply was refused and the second was taken. */
+         calls: number;
+         shortened: string[];
++        /**
++         * F20 fixup: each specialist's skills on in the project as the planning call was given
++         * them (its "Skills per specialist" section); null when they were not read.
++         */
++        skillsShown: readonly SpecialistSkills[] | null;
+       }
+     | {
+         /** w8f-journey (W8e-left-42): the person's sentence; no plan was drafted. */
+@@ -2252,6 +2273,8 @@ export class IntakeService {
+     let nothingNewWords: string | null = null;
+     // The first reply, read and shaped, when it was asked for once more only for its size.
+     let oversized: IntakeReadReply | null = null;
++    // F20 fixup: what the planner is shown of each specialist's skills, kept on the card.
++    let skillsShown: readonly SpecialistSkills[] | null = null;
+     const taken = (read: IntakeReadReply, calls: number, why = "") => {
+       if (read.shortened.length)
+         this.logger.info("intake: long texts of the plan were shortened to fit", {
+@@ -2271,6 +2294,7 @@ export class IntakeService {
+         sessionId: session.id,
+         calls,
+         shortened: read.shortened,
++        skillsShown,
+       };
+     };
+     // TR-7: everything after the session started is inside this try, so whatever throws (the
+@@ -2305,10 +2329,12 @@ export class IntakeService {
+         ask.planOnly ?? null,
+       );
+       // skills-agents (SK-26): each specialist's skills on in the project, by name, so the plan
+-      // can say which a task gets; no section when no specialist has one.
+-      const perSpecialist = planSkillsSection(
+-        (await this.deps.specialistSkills?.(project.id).catch(() => [])) ?? [],
+-      );
++      // can say which a task gets; no section when no specialist has one. F20 fixup: kept for the
++      // card, so a skill on later (while the card waits, too) is one the plan did not see.
++      skillsShown = this.deps.specialistSkills
++        ? await this.deps.specialistSkills(project.id).catch(() => null)
++        : null;
++      const perSpecialist = planSkillsSection(skillsShown ?? []);
+       const messages: ChatMessage[] = [
+         {
+           role: "user",
+@@ -2947,22 +2973,30 @@ export class IntakeService {
+     // SK-26, SK-27: a task's planned skills are stored as the skills on now for its specialist
+     // allow (the plan card dropped the others when it was shown; one switched off since is
+     // dropped here).
+-    const on = this.deps.specialistSkills
+-      ? new Map(
+-          (await this.deps.specialistSkills(project.id).catch(() => [])).map((l) => [
+-            l.specialist,
+-            l.skills,
+-          ]),
+-        )
++    // F20 fixup: what the planner was shown, as the card kept it; a skill on now that it was not
++    // shown (fetched while the card waited) is not stored as left out. A card filed before it
++    // was kept stores what is on now as seen, as before.
++    const shown = skillsShownOf(row.change_card);
++    // F20 fixup (its review): a read that fails is not "no skill on", which would store every
++    // list empty and nothing as left out, so every skill on would join later, the ones the plan
++    // left out too. The lists are then stored as planned (a name switched off since is left out
++    // when the run starts, with its line), and what the plan saw only from the card.
++    const lines = this.deps.specialistSkills
++      ? await this.deps.specialistSkills(project.id).catch((e: unknown) => {
++          this.logger.warn("skills not read at Approve: the plan's lists are stored as planned", {
++            requestId: row.id,
++            projectId: project.id,
++            error: errorMessage(e),
++          });
++          return null;
++        })
+       : null;
++    const on = lines ? new Map(lines.map((l) => [l.specialist, l.skills])) : null;
+     const applied = await store.transaction(async (tx) => {
+-      const plan = await applyProjectPlan(
+-        tx,
+-        project,
+-        proposal.plan,
+-        author,
+-        on ? { skillsOn: (specialist) => on.get(specialist) ?? [] } : {},
+-      );
++      const plan = await applyProjectPlan(tx, project, proposal.plan, author, {
++        ...(on ? { skillsOn: (specialist: string) => on.get(specialist) ?? [] } : {}),
++        ...(shown ? { skillsShown: (specialist: string) => shownFor(shown, specialist) } : {}),
++      });
+       const items = proposal.firstSession.items.map((item) => {
+         const t = named.get(item.key) as PlanTaskNamed;
+         const taskId = plan.keyed[item.key] as string;
+diff --git a/packages/runtime/src/session/project-plan.ts b/packages/runtime/src/session/project-plan.ts
+index 5b9aabd5..56d206b8 100644
+--- a/packages/runtime/src/session/project-plan.ts
++++ b/packages/runtime/src/session/project-plan.ts
+@@ -490,10 +490,20 @@ export async function applyProjectPlan(
+      * skills-agents (SK-26, SK-27): the names of the skills on now for a specialist in the project
+      * (a task with no specialist runs as the coder). A task's planned list keeps only these, so
+      * what is stored is what its run may get; absent, the list is stored as planned. With a list,
+-     * what is on is stored too (`task.skills_seen`, F20): a skill added for the specialist later
+-     * joins the task's runs. Absent, nothing is stored and the list alone is read.
++     * what the plan saw for the specialist and left out is stored too (`task.skills_seen`, F20):
++     * a skill added for the specialist later joins the task's runs. Absent, nothing is stored and
++     * the list alone is read.
+      */
+     skillsOn?: (specialist: string) => readonly string[];
++    /**
++     * F20 fixup: what the planner was shown for a specialist when it named the lists (the plan
++     * card's `skills_shown`, kept from the planning call). A skill on now that it was not shown
++     * (one fetched while the card waited) is not stored as left out, so it joins the task's runs.
++     * It is used with or without `skillsOn` (the skills read at Approve may fail). Absent (a plan
++     * written straight away, or a card filed before it was kept): `skillsOn`, and without that
++     * too nothing is stored as seen.
++     */
++    skillsShown?: (specialist: string) => readonly string[];
+   } = {},
+ ): Promise<AppliedPlan> {
+   const plan = parsePlan(input);
+@@ -606,9 +616,15 @@ export async function applyProjectPlan(
+         attempt: 0,
+         specialist: task.specialist,
+         skills,
+-        // F20: what was on for the specialist when the list was named, so a skill added for it
+-        // later joins its runs and one the list left out stays out (ADR 0124, 2026-12-10).
+-        skills_seen: on ? skillsSeenFor(skills, runsAs, on) : null,
++        // F20: what the plan saw for the specialist when it named the list and left out (what
++        // the planner was shown, else what is on now), so a skill added for it later joins its
++        // runs and one the list left out stays out (ADR 0124, 2026-12-10). Neither known (the
++        // skills could not be read): nothing, and the list is read alone.
++        skills_seen: opts.skillsShown
++          ? skillsSeenFor(task.skills, runsAs, opts.skillsShown(runsAs))
++          : on
++            ? skillsSeenFor(task.skills, runsAs, on)
++            : null,
+         reason: plan.reason,
+         ...authorColumns,
+       });
+diff --git a/packages/runtime/src/skills/plan.ts b/packages/runtime/src/skills/plan.ts
+index 62676dc0..f527de8b 100644
+--- a/packages/runtime/src/skills/plan.ts
++++ b/packages/runtime/src/skills/plan.ts
+@@ -62,31 +62,76 @@ export function plannedSkills(
+ }
+ 
+ /**
+- * F20 (ADR 0124's amendment of 2026-12-10): what a task keeps of what was on for its specialist
+- * when its list was named (`task.skills_seen`, migration 0016): written with a list, null without
+- * one (`named` null already gives every skill on, late ones included).
++ * F20 (ADR 0124's amendment of 2026-12-10): what a task keeps of what its specialist had on when
++ * its list was named (`task.skills_seen`, migration 0016): the skills the plan saw for it
++ * (`shown`: the planning call's line for it, or what is on when a list is written straight away)
++ * less the names the plan gave (`named`, as planned, before Approve drops a name switched off
++ * since). What is kept is what the plan saw and left out. A name the plan gave is never kept, so
++ * one switched off before Approve and on again later joins: the plan chose it. Written with a
++ * list, null without one (`named` null already gives every skill on, late ones included).
+  */
+ export function skillsSeenFor(
+   named: readonly string[] | null | undefined,
+   specialist: string,
+-  on: readonly string[],
++  shown: readonly string[],
+ ): TaskSkillsSeen | null {
+   if (named === null || named === undefined) return null;
++  const given = new Set(named);
+   return {
+     specialist: canonicalSpecialistName(specialist),
+-    on: [...new Set(on)].sort((a, b) => a.localeCompare(b)),
++    on: [...new Set(shown)].filter((name) => !given.has(name)).sort((a, b) => a.localeCompare(b)),
+   };
+ }
+ 
++/**
++ * F20 fixup (ADR 0124's amendment of 2026-12-10): the planning call's lines as the plan card
++ * keeps them (`change_card.skills_shown`): each runnable specialist's registry name to the names
++ * of the skills on for it in the project when the planner was asked, sorted (an empty list for
++ * one with none: the planner saw nothing for it).
++ */
++export function skillsShownCard(lines: readonly SpecialistSkills[]): Record<string, string[]> {
++  const out: Record<string, string[]> = {};
++  for (const l of lines)
++    out[canonicalSpecialistName(l.specialist)] = [...new Set(l.skills)].sort((a, b) =>
++      a.localeCompare(b),
++    );
++  return out;
++}
++
++/**
++ * F20 fixup: what a plan card kept of what the planner was shown (`skillsShownCard`), read back;
++ * null for a card filed before it was kept, or one that does not hold it in that shape (the
++ * readers then use what is on now, as before).
++ */
++export function skillsShownOf(card: unknown): ReadonlyMap<string, readonly string[]> | null {
++  if (typeof card !== "object" || card === null || Array.isArray(card)) return null;
++  const shown = (card as { skills_shown?: unknown }).skills_shown;
++  if (typeof shown !== "object" || shown === null || Array.isArray(shown)) return null;
++  const out = new Map<string, readonly string[]>();
++  for (const [specialist, names] of Object.entries(shown)) {
++    if (!Array.isArray(names) || !names.every((n) => typeof n === "string")) return null;
++    out.set(canonicalSpecialistName(specialist), names as string[]);
++  }
++  return out;
++}
++
++/** F20 fixup: what the planner was shown for `specialist` (nothing when it had no line). */
++export function shownFor(
++  shown: ReadonlyMap<string, readonly string[]>,
++  specialist: string,
++): readonly string[] {
++  return shown.get(canonicalSpecialistName(specialist)) ?? [];
++}
++
+ /**
+  * F20 (ADR 0124's amendment of 2026-12-10): a task's list as its next run reads it. The plan's
+- * names, then every skill on now for the task's specialist (`on`) that was not on for it when the
+- * list was named (`seen.on`): fetched, added to the project's repository, switched on or set to be
+- * used by that specialist since, so the plan never had the choice to leave it out. A skill the
+- * plan saw and left out stays out, whatever version it is at now (a name, not a version, is
+- * kept). `named` null stays null (every skill on). A list with no `seen` (stored before migration
+- * 0016), or named for another specialist than `specialist` (an Edit or a split part moved the
+- * task), is the plan's names alone, as before.
++ * names, then every skill on now for the task's specialist (`on`) that the plan did not see and
++ * leave out (`seen.on`, `skillsSeenFor`): fetched, added to the project's repository, switched on
++ * or set to be used by that specialist after the planner was asked, so the plan never had the
++ * choice to leave it out. A skill the plan saw and left out stays out, whatever version it is at
++ * now (a name, not a version, is kept). `named` null stays null (every skill on). A list with no
++ * `seen` (stored before migration 0016), or named for another specialist than `specialist` (an
++ * Edit or a split part moved the task), is the plan's names alone, as before.
+  */
+ export function namedSkillsNow(
+   named: readonly string[] | null | undefined,
+diff --git a/packages/runtime/src/skills/resolve.ts b/packages/runtime/src/skills/resolve.ts
+index 86b6e843..0f34a43a 100644
+--- a/packages/runtime/src/skills/resolve.ts
++++ b/packages/runtime/src/skills/resolve.ts
+@@ -224,6 +224,15 @@ export class SkillCatalog {
+     return this.lastEntries.get(projectId) ?? [];
+   }
+ 
++  /**
++   * F20 fixup: what the last read found for the project, or null when no read of it has ended
++   * since the daemon started. `last` gives [] for both, which a reader that stores what was on
++   * (a task's `skills_seen`) must not take for "no skill on".
++   */
++  kept(projectId: string): SkillEntry[] | null {
++    return this.lastEntries.get(projectId) ?? null;
++  }
++
+   /**
+    * SK-10: the project's entries for a price (the Start dialog, the plan card, a session's plan):
+    * the person's choices and the fetched rows read now, the repository's skills as its last read
+diff --git a/packages/runtime/test/plan-skills.test.ts b/packages/runtime/test/plan-skills.test.ts
+index 5c083dac..e6e42103 100644
+--- a/packages/runtime/test/plan-skills.test.ts
++++ b/packages/runtime/test/plan-skills.test.ts
+@@ -9,8 +9,11 @@ import {
+   planSkillsSection,
+   resolveRunSkillsFor,
+   type SkillEntry,
++  shownFor,
+   skillsOnFor,
+   skillsSeenFor,
++  skillsShownCard,
++  skillsShownOf,
+   taskSkillsNow,
+ } from "../src/skills/index.ts";
+ 
+@@ -192,19 +195,60 @@ describe("skills-agents, SK-27: a run gets the skills its task names, never one
+ describe("F20: a skill on for the task's specialist after its list was named joins its runs", () => {
+   const seen = { specialist: "writer-marketing", on: ["brand-voice", "release-notes"] };
+ 
+-  it("what is kept with a list: its specialist's name and what was on, sorted once; nothing without a list", () => {
++  it("what is kept with a list: its specialist's name and what the plan saw and left out, sorted once; nothing without a list", () => {
+     expect(skillsSeenFor(null, "writer-marketing", ["release-notes"])).toBeNull();
+     expect(skillsSeenFor(undefined, "writer-marketing", ["release-notes"])).toBeNull();
++    // F20 fixup: the names the plan gave are not kept as left out (the plan chose them).
+     expect(
+       skillsSeenFor(["release-notes"], "writer-marketing", [
+         "release-notes",
+         "brand-voice",
+         "release-notes",
++        "style-guide",
+       ]),
+-    ).toEqual(seen);
++    ).toEqual({ specialist: "writer-marketing", on: ["brand-voice", "style-guide"] });
++    expect(skillsSeenFor([], "writer-marketing", ["release-notes", "brand-voice"])).toEqual(seen);
+     expect(skillsSeenFor([], "tester", [])).toEqual({ specialist: "tester", on: [] });
+   });
+ 
++  it("F20 fixup: a skill the plan named, switched off before Approve and on again later, joins: the plan chose it", () => {
++    // The planner was shown pdf and release-notes and named pdf; pdf was switched off before
++    // Approve, so Approve stores an empty list.
++    const planned = ["pdf"];
++    const stored = plannedSkills(planned, ["release-notes"]).skills;
++    expect(stored).toEqual([]);
++    const kept = skillsSeenFor(planned, "writer-marketing", ["pdf", "release-notes"]);
++    expect(kept).toEqual({ specialist: "writer-marketing", on: ["release-notes"] });
++    // pdf on again: it joins; release-notes, seen and left out, stays out.
++    expect(namedSkillsNow(stored, kept, "writer-marketing", ["pdf", "release-notes"])).toEqual([
++      "pdf",
++    ]);
++  });
++
++  it("F20 fixup: the plan card keeps what the planner was shown per specialist and reads it back", () => {
++    const card = {
++      skills_shown: skillsShownCard([
++        { specialist: "tester", skills: ["kite-style-notes", "kite-house-style"] },
++        { specialist: "coder", skills: [] },
++      ]),
++    };
++    expect(card.skills_shown).toEqual({
++      tester: ["kite-house-style", "kite-style-notes"],
++      coder: [],
++    });
++    const shown = skillsShownOf(JSON.parse(JSON.stringify(card)));
++    if (!shown) throw new Error("nothing read back");
++    expect(shownFor(shown, "tester")).toEqual(["kite-house-style", "kite-style-notes"]);
++    expect(shownFor(shown, "coder")).toEqual([]);
++    // A specialist the planner had no line for was shown nothing.
++    expect(shownFor(shown, "writer-marketing")).toEqual([]);
++    // A card filed before it was kept, or one that holds something else: null (what is on now).
++    expect(skillsShownOf({})).toBeNull();
++    expect(skillsShownOf(null)).toBeNull();
++    expect(skillsShownOf({ skills_shown: ["tester"] })).toBeNull();
++    expect(skillsShownOf({ skills_shown: { tester: [1] } })).toBeNull();
++  });
++
+   it("the list now: the plan's names, then each skill on now that was not on then; one left out stays out", () => {
+     const on = ["brand-voice", "release-notes", "style-guide", "pdf"];
+     expect(namedSkillsNow(["release-notes"], seen, "writer-marketing", on)).toEqual([
+diff --git a/packages/runtime/test/skills-late-join.test.ts b/packages/runtime/test/skills-late-join.test.ts
+index 862f2aae..6c141254 100644
+--- a/packages/runtime/test/skills-late-join.test.ts
++++ b/packages/runtime/test/skills-late-join.test.ts
+@@ -9,7 +9,9 @@ import { benchOptionsFromEnv, createRolePlayer } from "../../../testenv/src/benc
+ import { detectRole } from "../../../testenv/src/bench/roles.ts";
+ import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
+ import { createDaemonApp } from "../src/daemon/server.ts";
++import { skillListingUsdMicro } from "../src/estimates/model.ts";
+ import type { ModelRequest } from "../src/provider/types.ts";
++import { listingTokens } from "../src/skills/tokens.ts";
+ import { removeHomes, settleSessions } from "./helpers.ts";
+ 
+ /**
+@@ -47,6 +49,92 @@ const SKILLS = {
+ } as const;
+ const listed = (name: keyof typeof SKILLS) => `- ${name}: ${SKILLS[name]}`;
+ 
++/**
++ * The runtime composed as `fr daemon --provider bench` composes it, over an on-disk store in
++ * `home`, with the routes the app's screens send (`call`), Start and its log (`start`), and the
++ * specialist's and the critic's calls as the model read them.
++ */
++async function composeOn(home: string, at: string, benchEnv: Record<string, string> = {}) {
++  const clock = new SimulatedClock(at);
++  const provider = createRolePlayer(
++    benchOptionsFromEnv(
++      { FORERUNNER_BENCH_DELAY_MS: "0", ...benchEnv },
++      new ModelCallLog({ file: join(home, `model-calls-${at.slice(0, 13)}.jsonl`) }),
++    ),
++  );
++  const specialistCalls: ModelRequest[] = [];
++  const criticCalls: ModelRequest[] = [];
++  const stream = provider.stream.bind(provider);
++  provider.stream = (r) => {
++    const role = detectRole(r).role;
++    if (role === "specialist")
++      specialistCalls.push({ ...r, messages: structuredClone(r.messages) });
++    if (role === "critic") criticCalls.push({ ...r, messages: structuredClone(r.messages) });
++    return stream(r);
++  };
++  const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
++  mkdirSync(dirs.config, { recursive: true });
++  const rt: RuntimeApp = await composeRuntime({
++    env: { FORERUNNER_HOME: home },
++    dirs,
++    config: null,
++    clock,
++    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
++    vault: new MemoryVault(),
++    provider,
++    registryDir: REGISTRY,
++    identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
++    appVersion: "1.0.4",
++    sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
++    startServices: false,
++  });
++  const { app, token } = createDaemonApp(rt);
++  const call = async (method: string, path: string, body?: unknown) => {
++    const res = await app.request(path, {
++      method,
++      headers: {
++        authorization: `Bearer ${token}`,
++        ...(body !== undefined ? { "content-type": "application/json" } : {}),
++      },
++      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
++    });
++    const text = await res.text();
++    const parsed = text ? (JSON.parse(text) as unknown) : null;
++    expect(res.status, `${method} ${path}: ${text.slice(0, 400)}`).toBeLessThan(300);
++    return parsed as Json & Json[];
++  };
++  /** A session's end, and the person's lines of its log. */
++  const ended = async (sessionId: string) => {
++    const deadline = Date.now() + 60_000;
++    for (;;) {
++      const s = await call("GET", `/sessions/${sessionId}`);
++      if (["completed", "stopped", "failed", "killed"].includes(String(s.status))) break;
++      if (Date.now() > deadline) throw new Error(`the session did not end: ${JSON.stringify(s)}`);
++      await new Promise((r) => setTimeout(r, 25));
++    }
++    await settleSessions(rt);
++    const events = (await call("GET", `/sessions/${sessionId}/events`)) as unknown as {
++      audience: string;
++      text: string;
++    }[];
++    return events.filter((e) => e.audience === "person").map((e) => e.text);
++  };
++  /** Start (the Start dialog's POST /sessions), its end, and the person's lines of its log. */
++  const start = async (projectId: string) => {
++    const started = await call("POST", "/sessions", {
++      agentId: rt.agent.id,
++      projectId,
++      trigger: "manual",
++    });
++    return ended(String((started.session as Json).id));
++  };
++  const close = async () => {
++    await settleSessions(rt);
++    await rt.close();
++  };
++  return { rt, call, start, ended, close, specialistCalls, criticCalls };
++}
++
+ describe("F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out", () => {
+   const homes: string[] = [];
+   let root = "";
+@@ -78,83 +166,7 @@ describe("F20: a skill added after the plan joins the task's next run, the criti
+     rmSync(root, { recursive: true, force: true });
+   });
+ 
+-  const compose = async (at: string) => {
+-    const clock = new SimulatedClock(at);
+-    const provider = createRolePlayer(
+-      benchOptionsFromEnv(
+-        { FORERUNNER_BENCH_DELAY_MS: "0" },
+-        new ModelCallLog({ file: join(home, `model-calls-${at.slice(0, 13)}.jsonl`) }),
+-      ),
+-    );
+-    const specialistCalls: ModelRequest[] = [];
+-    const criticCalls: ModelRequest[] = [];
+-    const stream = provider.stream.bind(provider);
+-    provider.stream = (r) => {
+-      const role = detectRole(r).role;
+-      if (role === "specialist")
+-        specialistCalls.push({ ...r, messages: structuredClone(r.messages) });
+-      if (role === "critic") criticCalls.push({ ...r, messages: structuredClone(r.messages) });
+-      return stream(r);
+-    };
+-    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+-    mkdirSync(dirs.config, { recursive: true });
+-    const rt: RuntimeApp = await composeRuntime({
+-      env: { FORERUNNER_HOME: home },
+-      dirs,
+-      config: null,
+-      clock,
+-      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+-      vault: new MemoryVault(),
+-      provider,
+-      registryDir: REGISTRY,
+-      identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
+-      appVersion: "1.0.4",
+-      sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+-      startServices: false,
+-    });
+-    const { app, token } = createDaemonApp(rt);
+-    const call = async (method: string, path: string, body?: unknown) => {
+-      const res = await app.request(path, {
+-        method,
+-        headers: {
+-          authorization: `Bearer ${token}`,
+-          ...(body !== undefined ? { "content-type": "application/json" } : {}),
+-        },
+-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+-      });
+-      const text = await res.text();
+-      const parsed = text ? (JSON.parse(text) as unknown) : null;
+-      expect(res.status, `${method} ${path}: ${text.slice(0, 400)}`).toBeLessThan(300);
+-      return parsed as Json & Json[];
+-    };
+-    /** Start (the Start dialog's POST /sessions), its end, and the person's lines of its log. */
+-    const start = async (projectId: string) => {
+-      const started = await call("POST", "/sessions", {
+-        agentId: rt.agent.id,
+-        projectId,
+-        trigger: "manual",
+-      });
+-      const sessionId = String((started.session as Json).id);
+-      const deadline = Date.now() + 60_000;
+-      for (;;) {
+-        const s = await call("GET", `/sessions/${sessionId}`);
+-        if (["completed", "stopped", "failed", "killed"].includes(String(s.status))) break;
+-        if (Date.now() > deadline) throw new Error(`the session did not end: ${JSON.stringify(s)}`);
+-        await new Promise((r) => setTimeout(r, 25));
+-      }
+-      await settleSessions(rt);
+-      const events = (await call("GET", `/sessions/${sessionId}/events`)) as unknown as {
+-        audience: string;
+-        text: string;
+-      }[];
+-      return events.filter((e) => e.audience === "person").map((e) => e.text);
+-    };
+-    const close = async () => {
+-      await settleSessions(rt);
+-      await rt.close();
+-    };
+-    return { rt, call, start, close, specialistCalls, criticCalls };
+-  };
++  const compose = (at: string) => composeOn(home, at);
+ 
+   /**
+    * The log's "Skills for this run" lines, each said once: a run the critic sends back runs
+@@ -344,3 +356,463 @@ describe("F20: a skill added after the plan joins the task's next run, the criti
+     }
+   }, 180_000);
+ });
++
++/**
++ * The fixup of the F20 fix (its review): three readers of a task's list the first tests did not
++ * hold, each through the routes the app sends. A part a split adds keeps what the plan saw and
++ * left out with the list (`task.skills_seen`), so a skill fetched later reaches every part, its
++ * drawer and its run's line. A task the retry ladder hands to another specialist takes the late
++ * skills of the specialist it was planned for, kept to those on for the one that runs. And the
++ * Start dialog's figure (GET /projects/:id/start-check) prices the late skill's listing, as the
++ * run gets it.
++ */
++describe("F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure", () => {
++  const homes: string[] = [];
++  let root = "";
++  let bare = "";
++  let home = "";
++
++  beforeAll(() => {
++    root = mkdtempSync(join(tmpdir(), "fr-late-skills-paths-src-"));
++    bare = join(root, "kite-skills.git");
++    git(root, "init", "--bare", "-b", "main", bare);
++    const seed = join(root, "seed");
++    git(root, "clone", bare, seed);
++    for (const [name, description] of Object.entries(SKILLS)) {
++      mkdirSync(join(seed, "skills", name), { recursive: true });
++      writeFileSync(
++        join(seed, "skills", name, "SKILL.md"),
++        `---\nname: ${name}\ndescription: ${description}\n---\nFollow ${name}.\n`,
++      );
++    }
++    git(seed, "add", "-A");
++    git(seed, "commit", "-m", "kite skills");
++    git(seed, "push", "origin", "HEAD:main");
++    home = mkdtempSync(join(tmpdir(), "fr-late-skills-paths-home-"));
++    homes.push(home);
++  });
++  afterAll(() => {
++    removeHomes(homes);
++    rmSync(root, { recursive: true, force: true });
++  });
++
++  const runLines = (lines: readonly string[]) => [
++    ...new Set(lines.filter((l) => l.startsWith("Skills for this run"))),
++  ];
++  const told = (c: ModelRequest | undefined) =>
++    JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
++  const both = (version: string) =>
++    `Skills for this run, from ${bare}, folder skills at ${version}: kite-house-style, kite-tests.`;
++
++  it("a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out", async () => {
++    const rt0 = await composeOn(home, "2026-12-10T08:00:00Z");
++    try {
++      const { rt, call, start } = rt0;
++      const project = async (name: string) =>
++        String((await call("POST", "/projects", { name, goal: "The season page" })).id);
++      const splitP = await project("Kite club season");
++      const ladderP = await project("Kite club trips");
++      const source = await call("POST", "/skills/sources", { address: bare, folder: "skills" });
++      let version = "";
++      const fetch = async (name: string, agents: string[] | "all") => {
++        const view = await call("POST", "/skills/fetch", {
++          sourceId: source.id,
++          folder: name,
++          uses: [splitP, ladderP].map((project) => ({ project, agents })),
++        });
++        version = String(view.version);
++        return view;
++      };
++      // Before the plan: the house style for every agent, the notes for the tester.
++      await fetch("kite-house-style", "all");
++      await fetch("kite-style-notes", ["tester"]);
++      const plan = async (projectId: string, key: string, title: string) => {
++        await call("POST", `/projects/${projectId}/plan`, {
++          tasks: [
++            {
++              key,
++              title,
++              outcome: `${title}: done`,
++              acceptanceCriteria: ["the checks name the eight club days"],
++              specialist: "tester",
++              skills: ["kite-house-style"],
++            },
++          ],
++        });
++        const tasks = (await call("GET", `/projects/${projectId}/tasks`)) as unknown as {
++          id: string;
++          title: string;
++        }[];
++        return tasks.find((t) => t.title === title)?.id ?? "";
++      };
++      const SPLIT = "Write the season page's tests";
++      const LADDER = "Check the trips page's links";
++      const splitTask = await plan(splitP, "tests", SPLIT);
++      const ladderTask = await plan(ladderP, "links", LADDER);
++
++      // The Start dialog's figure for the tester's task, before kite-tests is on.
++      const figure = async (projectId: string, taskId: string) => {
++        const r = (await call("GET", `/projects/${projectId}/start-check`)) as Json;
++        const rows = [
++          ...((r.runnable ?? []) as Json[]),
++          ...((r.overBudget ?? []) as Json[]),
++          ...((r.later ?? []) as Json[]),
++        ];
++        const t = rows.find((x) => x.taskId === taskId);
++        if (!t) throw new Error(`the task is not in the Start dialog: ${JSON.stringify(r)}`);
++        return Number((t.estimate as Json).usdMicro);
++      };
++      const before = await figure(splitP, splitTask);
++
++      // After the plan: kite-tests, for the tester and the coder.
++      await fetch("kite-tests", ["tester", "coder"]);
++      const entries = await rt.skills.catalog.forProject(splitP);
++      const listing = (names: string[]) =>
++        listingTokens(entries.filter((e) => names.includes(e.name)));
++      // The Start dialog's figure grows by the price of the listing kite-tests adds to the run.
++      const after = await figure(splitP, splitTask);
++      expect(after).toBeGreaterThan(before);
++      expect(after - before).toBe(
++        skillListingUsdMicro(listing(["kite-house-style", "kite-tests"])) -
++          skillListingUsdMicro(listing(["kite-house-style"])),
++      );
++
++      // The person splits the tester's task (the read-back and its yes, as the UI sends them).
++      const row = await rt.store.task.mustGet(splitTask);
++      const parts = [SPLIT, "Write the trips page's tests", "Write the calendar's tests"] as const;
++      const asked = await call("POST", "/commands/execute", {
++        commands: [
++          {
++            name: "task.split",
++            params: {
++              task: row.id,
++              parts: [
++                { title: parts[0], acceptance_criteria: row.acceptance_criteria },
++                { title: parts[1], acceptance_criteria: ["the trips page has its test file"] },
++                { title: parts[2], acceptance_criteria: ["the calendar has its test file"] },
++              ],
++              order: "in_turn",
++            },
++          },
++        ],
++        projectId: splitP,
++      });
++      expect(asked, JSON.stringify(asked)).toMatchObject({ status: "pending" });
++      const yes = await call("POST", `/commands/${String(asked.pendingId)}/confirm`, {
++        answer: "yes",
++      });
++      expect(yes, JSON.stringify(yes)).toMatchObject({ status: "done" });
++      const all = (await call("GET", `/projects/${splitP}/tasks`)) as unknown as {
++        id: string;
++        title: string;
++      }[];
++      const partIds = parts.map((t) => all.find((x) => x.title === t)?.id ?? "");
++      expect(partIds.every((id) => id !== "")).toBe(true);
++      // Every part's drawer names kite-tests; the notes the plan left out stay out.
++      for (const [i, id] of partIds.entries())
++        expect((await call("GET", `/tasks/${id}`)).skills, `the drawer of "${parts[i]}"`).toEqual([
++          "kite-house-style",
++          "kite-tests",
++        ]);
++      // Each part's run says one line with both names (a part without kite-tests would add a
++      // second line) and its brief lists kite-tests.
++      const splitBefore = rt0.specialistCalls.length;
++      const ran = await start(splitP);
++      expect(runLines(ran)).toEqual([both(version)]);
++      expect(ran.join("\n")).not.toContain("kite-style-notes");
++      for (const title of parts) {
++        const brief = told(
++          rt0.specialistCalls.slice(splitBefore).find((c) => told(c).includes(title)),
++        );
++        expect(brief, `the brief of "${title}"`).toContain(listed("kite-tests"));
++        expect(brief).not.toContain("kite-style-notes");
++      }
++
++      // The ladder: two attempts by the tester failed, so the next goes to another specialist
++      // (the retry ladder's second rung). kite-tests is on for the tester and the coder.
++      const session = await rt.store.session.insert({
++        agent_id: rt.agent.id,
++        project_id: ladderP,
++        trigger: "manual",
++        status: "completed",
++        runner: "pc",
++      });
++      for (let i = 0; i < 2; i++)
++        await rt.store.run.insert({
++          task_id: ladderTask,
++          session_id: session.id,
++          specialist: "tester",
++          model: "fake-sonnet",
++          provider: "fake",
++          outcome: "failed",
++          author_agent: rt.agent.id,
++        } as never);
++      await rt.store.task.patch(ladderTask, { attempt: 2 });
++      const ladderBefore = rt0.specialistCalls.length;
++      const handed = await start(ladderP);
++      const ranBy = (await rt.store.run.forTask(ladderTask)).map((r) => r.specialist);
++      expect(ranBy, "the ladder hands the task to the coder").toContain("coder");
++      expect(runLines(handed)).toEqual([both(version)]);
++      expect(handed.join("\n")).not.toContain("kite-style-notes");
++      const brief = told(
++        rt0.specialistCalls.slice(ladderBefore).find((c) => told(c).includes(LADDER)),
++      );
++      expect(brief).toContain(listed("kite-house-style"));
++      expect(brief).toContain(listed("kite-tests"));
++    } finally {
++      await rt0.close();
++    }
++  }, 180_000);
++});
++
++/**
++ * The second fixup of the F20 fix (its review's last item): the read of the project's skills
++ * fails as a task's list is stored, after the daemon started again (nothing of an earlier read
++ * kept). That read is what tells which skills the plan saw and left out, so a read that failed
++ * must not count as "no skill on". Before, it did: the stored list lost the plan's names and
++ * kept nothing as left out, so every skill on for the task's specialist joined its run, the ones
++ * the plan left out too (kite-style-notes here). Now the list is stored as planned; what the plan
++ * left out is taken from what the planner was shown when the card kept it, and is not kept at
++ * all when it did not (the list is then read alone, as before F20).
++ */
++describe("F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join", () => {
++  const homes: string[] = [];
++  let root = "";
++  let bare = "";
++  const BRIEF =
++    "A web page that lists the club's eight club days of the season, with a README that says how to open it.";
++
++  beforeAll(() => {
++    root = mkdtempSync(join(tmpdir(), "fr-late-skills-unread-src-"));
++    bare = join(root, "kite-skills.git");
++    git(root, "init", "--bare", "-b", "main", bare);
++    const seed = join(root, "seed");
++    git(root, "clone", bare, seed);
++    for (const [name, description] of Object.entries(SKILLS)) {
++      mkdirSync(join(seed, "skills", name), { recursive: true });
++      writeFileSync(
++        join(seed, "skills", name, "SKILL.md"),
++        `---\nname: ${name}\ndescription: ${description}\n---\nFollow ${name}.\n`,
++      );
++    }
++    git(seed, "add", "-A");
++    git(seed, "commit", "-m", "kite skills");
++    git(seed, "push", "origin", "HEAD:main");
++  });
++  afterAll(() => {
++    removeHomes(homes);
++    rmSync(root, { recursive: true, force: true });
++  });
++
++  const runLines = (lines: readonly string[]) => [
++    ...new Set(lines.filter((l) => l.startsWith("Skills for this run"))),
++  ];
++  const told = (c: ModelRequest | undefined) =>
++    JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
++  const line = (version: string, names: string) =>
++    `Skills for this run, from ${bare}, folder skills at ${version}: ${names}.`;
++
++  /**
++   * The first daemon: the project, the team's skills as a source, kite-house-style fetched for
++   * the tester and the critic and kite-style-notes for the tester, then the plan drafted from
++   * the brief (the stand-in names the first skill of a specialist's line: the house style).
++   */
++  const planned = async (home: string) => {
++    const first = await composeOn(home, "2026-12-10T05:50:00Z", {
++      FORERUNNER_BENCH_PLAN_SKILLS: "first",
++    });
++    try {
++      const { call } = first;
++      const projectId = String(
++        (await call("POST", "/projects", { name: "Kite club season", goal: "The season page" })).id,
++      );
++      const source = await call("POST", "/skills/sources", { address: bare, folder: "skills" });
++      const fetch = async (name: string, agents: string[]) =>
++        call("POST", "/skills/fetch", {
++          sourceId: source.id,
++          folder: name,
++          uses: [{ project: projectId, agents }],
++        });
++      const version = String((await fetch("kite-house-style", ["tester", "critic"])).version);
++      await fetch("kite-style-notes", ["tester"]);
++      const drafted = await call("POST", `/projects/${projectId}/intake`, { brief: BRIEF });
++      const requestId = String(drafted.requestId);
++      const inbox = (await call("GET", "/inbox")) as Json;
++      const card = ((inbox.requests ?? []) as Json[]).find((r) => r.id === requestId);
++      const check = ((card?.planTasks ?? []) as Json[]).find((t) => t.key === "check");
++      expect(check?.skills, "the plan card's tester task").toEqual(["kite-house-style"]);
++      return { projectId, requestId, version, sourceId: String(source.id), first };
++    } catch (e) {
++      await first.close();
++      throw e;
++    }
++  };
++
++  /** Approve and start on the card; the tester's task and the person's lines of the session. */
++  const approvedAndRun = async (
++    second: Awaited<ReturnType<typeof composeOn>>,
++    projectId: string,
++    requestId: string,
++  ) => {
++    const { call, start } = second;
++    const card = await second.rt.store.humanRequest.mustGet(requestId);
++    await call("POST", `/requests/${requestId}/answer`, {
++      version: card.version,
++      answer: "Approve and start",
++    });
++    const tasks = (await call("GET", `/projects/${projectId}/tasks`)) as unknown as {
++      id: string;
++      title: string;
++    }[];
++    const tester = tasks.find((t) => t.title.startsWith("Check that index.html"));
++    if (!tester) throw new Error(`no tester task: ${tasks.map((t) => t.title).join(", ")}`);
++    // The plan's first session (the approval's own start goes through the scheduler, which this
++    // composition does not run; Start starts the same session).
++    return { tester, lines: await start(projectId) };
++  };
++
++  /** The store's read of the project's skills fails once from now (then it reads again). */
++  const failingOnce = (rt: RuntimeApp, method: "forProject" | "forPrice") => {
++    const catalog = rt.skills.catalog;
++    const read = catalog[method].bind(catalog);
++    let failed = 0;
++    catalog[method] = async (projectId: string) => {
++      if (failed < 1) {
++        failed++;
++        throw new Error("SQLITE_BUSY: database is locked");
++      }
++      return read(projectId);
++    };
++    return { failed: () => failed };
++  };
++
++  it("Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out", async () => {
++    const home = mkdtempSync(join(tmpdir(), "fr-late-skills-unread-a-"));
++    homes.push(home);
++    const { projectId, requestId, version, first } = await planned(home);
++    try {
++      // A card the version before this one filed: it kept no `skills_shown`.
++      const card = await first.rt.store.humanRequest.mustGet(requestId);
++      const { skills_shown: shown, ...older } = card.change_card as Json;
++      expect(shown, "the card keeps what the planner was shown").toBeTruthy();
++      await first.rt.store.humanRequest.patch(requestId, { change_card: older as never });
++    } finally {
++      await first.close();
++    }
++    const second = await composeOn(home, "2026-12-10T06:00:00Z", {
++      FORERUNNER_BENCH_PLAN_SKILLS: "first",
++    });
++    try {
++      const read = failingOnce(second.rt, "forProject");
++      const before = second.specialistCalls.length;
++      const { tester, lines } = await approvedAndRun(second, projectId, requestId);
++      expect(read.failed(), "the read at Approve failed").toBe(1);
++      expect((await second.call("GET", `/tasks/${tester.id}`)).skills).toEqual([
++        "kite-house-style",
++      ]);
++      expect(runLines(lines)).toEqual([line(version, "kite-house-style")]);
++      expect(lines.join("\n")).not.toContain("kite-style-notes");
++      const brief = told(
++        second.specialistCalls.slice(before).find((c) => told(c).includes(tester.title)),
++      );
++      expect(brief).toContain(listed("kite-house-style"));
++      expect(brief).not.toContain("kite-style-notes");
++    } finally {
++      await second.close();
++    }
++  }, 180_000);
++
++  it("Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out", async () => {
++    const home = mkdtempSync(join(tmpdir(), "fr-late-skills-unread-b-"));
++    homes.push(home);
++    const { projectId, requestId, version, sourceId, first } = await planned(home);
++    await first.close();
++    const second = await composeOn(home, "2026-12-10T06:00:00Z", {
++      FORERUNNER_BENCH_PLAN_SKILLS: "first",
++    });
++    try {
++      const { call, start } = second;
++      const read = failingOnce(second.rt, "forProject");
++      const { tester, lines } = await approvedAndRun(second, projectId, requestId);
++      expect(read.failed(), "the read at Approve failed").toBe(1);
++      expect((await call("GET", `/tasks/${tester.id}`)).skills).toEqual(["kite-house-style"]);
++      expect(runLines(lines)).toEqual([line(version, "kite-house-style")]);
++      // kite-tests, fetched after the plan for the tester: the drawer and the Redo run have it.
++      await call("POST", "/skills/fetch", {
++        sourceId,
++        folder: "kite-tests",
++        uses: [{ project: projectId, agents: ["tester"] }],
++      });
++      expect((await call("GET", `/tasks/${tester.id}`)).skills).toEqual([
++        "kite-house-style",
++        "kite-tests",
++      ]);
++      const row = await call("GET", `/tasks/${tester.id}`);
++      await call("POST", `/tasks/${tester.id}/action`, {
++        version: (row.task as Json).version,
++        action: "redo",
++        note: "Once more, with the kite-tests skill.",
++      });
++      const redone = await start(projectId);
++      expect(runLines(redone)).toEqual([line(version, "kite-house-style, kite-tests")]);
++      expect(redone.join("\n")).not.toContain("kite-style-notes");
++    } finally {
++      await second.close();
++    }
++  }, 180_000);
++
++  it("POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out", async () => {
++    const home = mkdtempSync(join(tmpdir(), "fr-late-skills-unread-c-"));
++    homes.push(home);
++    const first = await composeOn(home, "2026-12-10T05:50:00Z");
++    let projectId = "";
++    let version = "";
++    try {
++      const { call } = first;
++      projectId = String(
++        (await call("POST", "/projects", { name: "Kite club season", goal: "The season page" })).id,
++      );
++      const source = await call("POST", "/skills/sources", { address: bare, folder: "skills" });
++      const fetch = async (name: string, agents: string[]) =>
++        call("POST", "/skills/fetch", {
++          sourceId: source.id,
++          folder: name,
++          uses: [{ project: projectId, agents }],
++        });
++      version = String((await fetch("kite-house-style", ["tester", "critic"])).version);
++      await fetch("kite-style-notes", ["tester"]);
++    } finally {
++      await first.close();
++    }
++    const second = await composeOn(home, "2026-12-10T06:00:00Z");
++    try {
++      const { call, start } = second;
++      const read = failingOnce(second.rt, "forPrice");
++      const TITLE = "Write the season page's tests";
++      await call("POST", `/projects/${projectId}/plan`, {
++        tasks: [
++          {
++            key: "tests",
++            title: TITLE,
++            outcome: "The season page's checks are written down",
++            acceptanceCriteria: ["the checks name the eight club days"],
++            specialist: "tester",
++            skills: ["kite-house-style"],
++          },
++        ],
++      });
++      expect(read.failed(), "the read as the plan was stored failed").toBe(1);
++      const tasks = (await call("GET", `/projects/${projectId}/tasks`)) as unknown as {
++        id: string;
++        title: string;
++      }[];
++      const taskId = tasks.find((t) => t.title === TITLE)?.id ?? "";
++      expect((await call("GET", `/tasks/${taskId}`)).skills).toEqual(["kite-house-style"]);
++      const ran = await start(projectId);
++      expect(runLines(ran)).toEqual([line(version, "kite-house-style")]);
++      expect(ran.join("\n")).not.toContain("kite-style-notes");
++    } finally {
++      await second.close();
++    }
++  }, 180_000);
++});
+diff --git a/packages/state/src/schema.ts b/packages/state/src/schema.ts
+index 8d48fa74..03569838 100644
+--- a/packages/state/src/schema.ts
++++ b/packages/state/src/schema.ts
+@@ -258,7 +258,7 @@ export const ENTITIES: Record<string, EntityDef> = {
+       ),
+       json(
+         "skills_seen",
+-        "The skills on for the task's specialist in its project when its `skills` list was named (migration 0016, F20, ADR 0124's amendment of 2026-12-10): `{ specialist, on }`, written with a list (an approved plan, POST /projects/:id/plan; a split's parts copy it), NULL when `skills` is NULL and for every task stored before 0016. A skill on now for that specialist that is not in `on` was added or switched on for it later and joins the task's run; one in `on` the list left out stays out.",
++        "The skills the plan saw for the task's specialist in its project and did not name in `skills` (migration 0016, F20, ADR 0124's amendment of 2026-12-10): `{ specialist, on }`, written with a list (an approved plan from what the planning call was shown, kept on its card as `skills_shown`; POST /projects/:id/plan from what is on as it is stored; a split's parts copy it), NULL when `skills` is NULL and for every task stored before 0016. A skill on now for that specialist that is not in `on` was added or switched on for it after the planner was asked and joins the task's run; one in `on` stays out.",
+         { nullable: true },
+       ),
+     ],
+diff --git a/packages/state/src/types.ts b/packages/state/src/types.ts
+index 06bec583..0fc631f9 100644
+--- a/packages/state/src/types.ts
++++ b/packages/state/src/types.ts
+@@ -306,18 +306,19 @@ export interface TaskRow extends BaseRow {
+    */
+   skills: string[] | null;
+   /**
+-   * The skills on for its specialist when `skills` was named (migration 0016, F20): a skill on
+-   * now that is not in `on` joins its run. Null with `skills` null, and for a task stored before.
++   * The skills the plan saw for its specialist and did not name in `skills` (migration 0016,
++   * F20): a skill on now that is not in `on` joins its run. Null with `skills` null, and for a
++   * task stored before.
+    */
+   skills_seen: TaskSkillsSeen | null;
+ }
+ export type NewTask = New<TaskRow, "project_id" | "title">;
+ 
+-/** `task.skills_seen` (migration 0016): the specialist the list was named for and what was on. */
++/** `task.skills_seen` (migration 0016): the specialist its list was named for, what it left out. */
+ export interface TaskSkillsSeen {
+   /** The registry's name of the specialist ("tester"). */
+   specialist: string;
+-  /** The names of the skills on for it in the project then, sorted. */
++  /** The names of the skills the plan saw for it in the project and did not name, sorted. */
+   on: string[];
+ }
+ 
+diff --git a/tests/e2e/src/gate5-daemon.ts b/tests/e2e/src/gate5-daemon.ts
+index b627e9c8..deaad7b7 100644
+--- a/tests/e2e/src/gate5-daemon.ts
++++ b/tests/e2e/src/gate5-daemon.ts
+@@ -347,7 +347,7 @@ export function daemonFor(
+       specialists: absent("rt.skills.specialists"),
+       tokens: () => 0,
+       onFor: () => [],
+-      readForPrice: async () => undefined,
++      readForPrice: async () => true,
+       library: absent("rt.skills.library"),
+       timeZone: absent("rt.skills.timeZone"),
+     },

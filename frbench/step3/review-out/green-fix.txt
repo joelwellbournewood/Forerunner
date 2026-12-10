@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /tmp/frbench/step3/review-wt
+
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  16:35:58
+   Duration  11.31s (transform 4.52s, setup 26ms, import 5.96s, tests 5.17s, environment 0ms)
+

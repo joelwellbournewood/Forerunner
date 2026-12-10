@@ -1,0 +1,1169 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 027ab438..2f53ffd7 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -94,7 +94,12 @@ Problems and their status, released or not, are tracked in
+   for a moment; Forerunner now checks that the pull request is still the reviewed one, waits a few
+   seconds and merges it, and the rest of the chain goes on. If GitHub is still not ready, the
+   pull request says "GitHub was still updating #67 after a change to main: press Merge again in a
+-  moment." and the Overview keeps its Merge button (F19, ADR 0111).
++  moment." and the Overview keeps its Merge button (F19, ADR 0111). GitHub's "Pull Request is not
++  mergeable" in that moment is checked the same way: a real conflict is named with its files, and
++  one GitHub has not worked out yet is tried again. Stop all and Quit during those seconds stop
++  the merge before GitHub is asked again: the row says "Stop all stopped the merge of #67: it
++  merges once you allow sessions again.", and Forerunner merges it once sessions are allowed again
++  or the app starts again.
+ - A server a task made that opens its port and then crashes (it fails to read its config, say)
+   is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
+   server that never listens is no longer sent back for "it stopped before it listened (exit
+diff --git a/apps/ui/test/real-daemon-quit.test.ts b/apps/ui/test/real-daemon-quit.test.ts
+index 505a8d52..7548437e 100644
+--- a/apps/ui/test/real-daemon-quit.test.ts
++++ b/apps/ui/test/real-daemon-quit.test.ts
+@@ -989,7 +989,7 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
+     mkdirSync(home, { recursive: true });
+     const homeEnv = { FORERUNNER_HOME: home };
+     const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+-    const start = async () => {
++    const start = async (over: { mergeSettleMs?: readonly number[] } = {}) => {
+       const vault = new MemoryVault();
+       await vault.set(SECRET_NAMES.github, token);
+       return composeWithRolePlayer(
+@@ -1011,6 +1011,7 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
+             credentials: { github: true, anthropic: false, anthropicSubscription: false },
+             stateUrl,
+           },
++          ...over,
+         },
+       );
+     };
+@@ -1169,6 +1170,203 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
+     }
+   }, 120_000);
+ 
++  // F19 fixup (review of the fix): a Merge now waits a few seconds while GitHub refuses it with
++  // "Base branch was modified" (main moved a moment before). Quit and Stop all end that wait at
++  // once: before, no stop reached the wait, so Quit waited it out and the merge asked GitHub
++  // again after the stop (after Stop all too, and merged).
++  /** A long wait on GitHub, so a stop that waits it out shows. */
++  const longWaits = { mergeSettleMs: [20_000, 20_000] };
++  /**
++   * A done task's pull request whose Merge was pressed right after another change reached main:
++   * GitHub refused the first merge call with 405 "Base branch was modified. Review and try the
++   * merge again." (and keeps refusing until the case sets `baseModifiedRefusals` back to 0), so
++   * the merge now waits on GitHub.
++   */
++  async function pressedWhileGitHubUpdates(
++    w: Awaited<ReturnType<typeof world>>,
++    rt: RuntimeApp,
++    client: DaemonClient,
++  ) {
++    const project = await client.createProject({
++      name: "Merge while GitHub updates",
++      goal: "A page",
++      repos: [w.full],
++    });
++    const task = await rt.store.task.insert({
++      project_id: project.id,
++      title: "Add the page",
++      outcome: "The page is there",
++      acceptance_criteria: ["works"],
++      risk_tier: 1,
++      status: "done",
++      priority: 1,
++      depends_on: [],
++      budget_usd_micro: 1_000_000,
++      est_cost_usd_micro: 0,
++      actual_cost_usd_micro: 0,
++      attempt: 0,
++      reason: "critic accepted",
++      author_agent: rt.agent.id,
++    });
++    const dir = join(w.work, `wt-${task.id}`);
++    const git = new GitOps({ cwd: dir, identity, auth: { token: w.token } });
++    await git.clone(w.host.cloneUrl(w.full));
++    await git.createBranch("fr/page", "origin/main");
++    writeFileSync(join(dir, "page.ts"), 'export const page = "page";\n');
++    await git.commitAll("Add page.ts");
++    await git.push("fr/page");
++    const pr = await w.gitHost.createPullRequest(w.repo, {
++      title: "Add the page",
++      body: "",
++      head: "fr/page",
++      base: "main",
++    });
++    await rt.store.task.patch(task.id, { pr_url: pr.htmlUrl, branch: "fr/page" });
++    await rt.store.mergeRecord.pin({
++      task_id: task.id,
++      project_id: project.id,
++      agent_id: rt.agent.id,
++      pr_number: pr.number,
++      pr_url: pr.htmlUrl,
++      reviewed_head_sha: pr.head.sha,
++      author_agent: rt.agent.id,
++    });
++    w.host.ops.baseModifiedRefusals = 1_000;
++    await w.host.seedCommit(w.full, { "docs/other.md": "other\n" }, "Other change", "main");
++    /** GitHub's answers to the merge calls of the pull request (its REST log). */
++    const puts = () =>
++      w.host
++        .requests()
++        .filter((r) => r.method === "PUT" && r.path === `/repos/${w.full}/pulls/${pr.number}/merge`)
++        .map((r) => r.status);
++    expect(await client.mergePullRequest(project.id, pr.number)).toMatchObject({
++      state: "queued",
++    });
++    await eventually(
++      async () => puts().length > 0,
++      "GitHub to refuse the first merge call",
++      async () => JSON.stringify(await rt.store.mergeRecord.forTask(task.id)),
++      30_000,
++    );
++    expect(puts()).toEqual([405]);
++    return { project, task, pr, puts };
++  }
++
++  it("F19 fixup: Merge while GitHub answers 'Base branch was modified', then Quit during the wait: the wait ends at once and no merge call follows, the process is asked to end in a moment rather than after the wait, nothing says 'changed after the review', and the next start finishes the merge", async () => {
++    const w = await world("quitwait");
++    let { rt, client } = await w.start(longWaits);
++    try {
++      const { project, task, pr, puts } = await pressedWhileGitHubUpdates(w, rt, client);
++      const quitAt = Date.now();
++      const q = await quit(rt, { released: () => true });
++      expect(q.answer).toMatchObject({ stopping: true, finishing: "merge" });
++      await eventually(
++        async () => q.ended.length > 0,
++        "Quit to ask the process to end",
++        async () => JSON.stringify((await q.health()).closing),
++        30_000,
++      );
++      // Before: Quit waited out the 20 s wait, and the merge asked GitHub again after it.
++      expect(Date.now() - quitAt).toBeLessThan(5_000);
++      w.host.ops.baseModifiedRefusals = 0;
++      expect(puts()).toEqual([405]);
++      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(false);
++      // As the closing window says of a merge Quit stops: Forerunner finishes it when it starts.
++      const waiting = await rt.store.mergeRecord.forTask(task.id);
++      expect(waiting).toMatchObject({
++        state: "waiting_checks",
++        sentence: `#${pr.number} merges when its checks pass.`,
++      });
++      expect(JSON.stringify(waiting)).not.toMatch(/changed after the review|host_updating/);
++      await rt.close();
++      ({ rt, client } = await w.start(longWaits));
++      // The next start finishes it: the retry pass merges it.
++      await rt.merge.retryWaiting();
++      await w.host.settle();
++      expect(puts()).toEqual([405, 200]);
++      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(true);
++      expect(await rt.store.mergeRecord.forTask(task.id)).toMatchObject({
++        state: "merged",
++        sentence: "",
++      });
++      expect(
++        (await client.projectPullRequests(project.id)).waiting.map((r) => r.number),
++      ).not.toContain(pr.number);
++    } finally {
++      w.host.ops.baseModifiedRefusals = 0;
++      await rt.close();
++      await w.host.stop();
++    }
++  }, 120_000);
++
++  it("F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it", async () => {
++    const w = await world("stopwait");
++    let { rt, client } = await w.start(longWaits);
++    try {
++      const me = await client.me();
++      const { project, task, pr, puts } = await pressedWhileGitHubUpdates(w, rt, client);
++      const stoppedAt = Date.now();
++      expect((await client.kill({ scope: "all" })).killActive).toBe(true);
++      await eventually(
++        async () => (await rt.store.mergeRecord.forTask(task.id))?.state === "waiting_checks",
++        "the merge to stop",
++        async () => JSON.stringify(await rt.store.mergeRecord.forTask(task.id)),
++        30_000,
++      );
++      // Before: the merge waited out the 20 s and asked GitHub again after Stop all, which
++      // merged it once GitHub was done.
++      expect(Date.now() - stoppedAt).toBeLessThan(5_000);
++      w.host.ops.baseModifiedRefusals = 0;
++      await rt.pullRequests.idle();
++      expect(puts()).toEqual([405]);
++      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(false);
++      const sentence = `Stop all stopped the merge of #${pr.number}: it merges once you allow sessions again.`;
++      const seen = async () => {
++        const row = (await client.projectPullRequests(project.id)).waiting.find(
++          (r) => r.number === pr.number,
++        );
++        const shown = (await client.tasks(project.id)).find((t) => t.id === task.id);
++        const cards = (await client.inbox(me.id)).requests.filter(
++          (r) => r.taskId === task.id && r.status === "open",
++        );
++        expect(JSON.stringify({ row, shown, cards })).not.toMatch(/changed after the review/);
++        expect(row?.merge).toMatchObject({ state: "waiting_checks", canMerge: false, sentence });
++        expect(shown?.display).toMatchObject({
++          label: "Accepted · merges once you allow sessions again",
++          detail: sentence,
++        });
++        expect(cards).toEqual([]);
++      };
++      await seen();
++      // Stop all holds after a restart too (its kill file, applied a moment after the start, as
++      // the stopped bar reads it), and so do these words.
++      await rt.close();
++      ({ rt, client } = await w.start(longWaits));
++      await eventually(
++        async () => (await client.killState()).killActive,
++        "Stop all to hold again after the restart",
++        async () => JSON.stringify(await client.killState()),
++        30_000,
++      );
++      await seen();
++      expect(await rt.merge.retryWaiting()).toEqual([]);
++      expect(puts()).toEqual([405]);
++      // Allow sessions again: the retry pass merges it.
++      expect((await client.resume()).killActive).toBe(false);
++      await rt.merge.retryWaiting();
++      await w.host.settle();
++      expect(puts()).toEqual([405, 200]);
++      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(true);
++      expect((await client.tasks(project.id)).find((t) => t.id === task.id)?.display?.label).toBe(
++        "Merged",
++      );
++    } finally {
++      w.host.ops.baseModifiedRefusals = 0;
++      await rt.close();
++      await w.host.stop();
++    }
++  }, 120_000);
++
+   it("Merge on Forerunner's docs pull request, then Quit: the closing window says it finishes a merge and that quitting now means pressing Merge again; the process is asked to end only once GitHub merged it", async () => {
+     const w = await world("quitdocs");
+     const { rt, client } = await w.start();
+diff --git a/docs/decisions/0111-the-merge-record-and-merge-commits-only.md b/docs/decisions/0111-the-merge-record-and-merge-commits-only.md
+index a0fd5e21..a64bb978 100644
+--- a/docs/decisions/0111-the-merge-record-and-merge-commits-only.md
++++ b/docs/decisions/0111-the-merge-record-and-merge-commits-only.md
+@@ -644,8 +644,27 @@ for a head that really moved):
+    for a head GitHub really has at another commit (a push after the review, a rebuild's push the
+    review did not read).
+ 
+-Left for later: GitHub's `405 Pull Request is not mergeable` at the merge call, if GitHub gives it
+-while it still works out mergeability right after main moved, would be the same kind of passing
+-refusal; it is still said as a conflict ("#67 conflicts with its base: resolve the conflict on
+-GitHub, then merge it.", with a card and no Merge) without reading the pull request again. Not
+-seen on the real project; no test reproduces it yet.
++Decided in the review of the fix (same day):
++
++4. **"Pull Request is not mergeable" is checked the same way.** GitHub can answer the merge call
++   with `405 Pull Request is not mergeable` in the same moment after main moved, while it works
++   the mergeability out again. The step reads the pull request again: a branch at another head is
++   `head_moved`; GitHub reporting it conflicting (`mergeable: false`) is a conflict, now said with
++   its files as a conflict found before the merge call ("#67 conflicts with main in src/a.ts:
++   resolve the conflict on GitHub, then merge it.", a card, no Merge); otherwise the same merge
++   is asked again after the same waits, and still refused after them it is `host_updating` with
++   "GitHub did not merge #67 yet: press Merge again in a moment, or merge it on GitHub." (no
++   card, Merge offered). A `409 Head branch was modified` at the same head gets the same words.
++   Before, this refusal was said as a conflict ("#67 conflicts with its base: ...", a card, no
++   Merge) without reading the pull request again.
++5. **Stop all and Quit end those waits.** A merge outside a session (the person's Merge, a
++   card's Merge, the retry pass) is a run of its own that the kill switch holds while its tool
++   runs (S.8): before, its stop signal was never aborted, so after Stop all the merge asked
++   GitHub again and merged. Now a Stop all or Quit during a wait ends it at once, and no further
++   merge call is made. After Stop all the record waits with "Stop all stopped the merge of #67:
++   it merges once you allow sessions again." (outcome `stopped_by_stop_all`); the Tasks row reads
++   "Accepted · merges once you allow sessions again"; the Overview offers no Merge for it, as for
++   any record waiting; once sessions are allowed again, the retry pass merges it. After Quit, Quit
++   ends at once instead of after the waits; the record keeps "#67 merges when its checks pass."
++   and the retry pass of the next start merges it. A stop before the first merge call is
++   unchanged: that call is made, and Quit waits for GitHub's answer (sk-carried-nc).
+diff --git a/docs/maintainers/runtime.md b/docs/maintainers/runtime.md
+index 72b5cd15..26a962f9 100644
+--- a/docs/maintainers/runtime.md
++++ b/docs/maintainers/runtime.md
+@@ -4031,7 +4031,9 @@ this PC through POST /commands/:id/confirm) and its twin in
+ 
+ **What the person reads (merge-in-app).** `taskDisplay()`'s done case reads the task's merge record
+ (`TaskDisplayContext.merges`, filled by `loadTaskDisplayContext` for done tasks with a pull
+-request): "Merged", "Accepted · merges when its checks pass", "Accepted · merging", "Accepted ·
++request): "Merged", "Accepted · merges when its checks pass" ("Accepted · merges once you allow
++sessions again" for a `waiting_checks` record whose `last_outcome` is `stopped_by_stop_all`, with
++the record's sentence as its detail, F19 fixup), "Accepted · merging", "Accepted ·
+ waiting for you to merge" (the record's sentence as its detail where it says more than "press
+ Merge"); a record the person's Merge queued behind tasks whose pull requests wait for their checks
+ reads "Accepted · merges after #5" with the Overview row's sentence as its detail (`mergesAfterLabel`;
+@@ -4127,6 +4129,27 @@ poll says it; a record that moved while it waited is superseded (R-lock). Before
+ took any refusal matching `/modified|head/` for a head that moved after the review: on the real
+ project (#70 merging #66 to #69) #66 merged, then #67, whose GitHub head was the reviewed head,
+ read "changed after the review", lost its Merge and got a card, and the chain stopped there.
++F19 fixup (review of the fix): GitHub's `405 Pull Request is not mergeable` goes through the same
++read: `mergeable: false` on the read is a conflict with its files (`conflictOnHost`, "#67
++conflicts with main in src/a.ts: ...", at once, no wait), otherwise the same waits, and still
++refused after them `host_updating` with "GitHub did not merge #67 yet: press Merge again in a
++moment, or merge it on GitHub." (the words of a `409` at the same head too). Before, it was a
++conflict "with its base" without a read. **Stop all and Quit end the waits** (S.8): after each
++wait the tool asks `ctx.signal.aborted` and `MergePrToolDeps.killed` (in `ReviewedPrMerge.call`:
++its signal aborted, its token revoked, or `stopped(agentId)`), and a stop throws `killed` with
++`details.stopBy` (`stopByOf` of the signal's reason), so no further merge call is made. A merge
++outside a session (the person's Merge, a card's Merge, the retry pass, the resume) makes its own
++`AbortController` and registers it with the kill switch while its tool runs
++(`ReviewedPrMergeDeps.register`, compose wires `kill.register`; unregistered in a `finally`), so
++`stop()` aborts it and a wait ends at once; before, that signal was a fresh one nothing aborted,
++and the person's Merge asked GitHub again after Stop all and merged. `run` puts the record back
++to `waiting_checks`: for Stop all (`stopBy: "stop_all"`) with "Stop all stopped the merge of #67:
++it merges once you allow sessions again." (`stopAllStoppedWords`) and `last_outcome`
++`MERGE_STOPPED_BY_STOP_ALL` (`stopped_by_stop_all`, `loop/merge-mode.ts`), which
++`daemon/task-words.ts` shows as "Accepted · merges once you allow sessions again"; for Quit with
++"#67 merges when its checks pass.". The retry pass waits while the kill switch holds
++(`stopped`) and merges it after "Allow sessions again" or the next start. A stop before the first
++merge call does not stop that call (Quit waits for GitHub's answer, sk-carried-nc).
+ 
+ **What the record says.** Merged: `merged` with `merge_sha`, `method: "merge"`, the approval and
+ who gave it (`approved_by`: the merge mode's setting, or the person; no autonomy level merges, P7-13), and every `onMerged` listener is
+@@ -4145,8 +4168,11 @@ Press Merge on the Overview again in a moment." (`leftOpenLine`), and the pull r
+ after it are left with "#68 builds on #67, which is not merged yet: merge #67 first." Tests:
+ `dependent-branches-merge.test.ts` ("f19: ...": one refusal after each merge, all three merge in
+ order; refusals past every wait, then Merge again once GitHub is done; a real head move still
+-`head_moved` at once) and `real-daemon-merge.test.ts` ("F19: ...", also after the daemon starts
+-again).
++`head_moved` at once; the fixup's `409` at the same head and "not mergeable", each once and past
++every wait, a real conflict at the merge call with its file, Stop all during a wait, its rows and
++the merge after "Allow sessions again"), `real-daemon-merge.test.ts` ("F19: ...", also after the
++daemon starts again) and `apps/ui/test/real-daemon-quit.test.ts` ("F19 fixup: ...": Quit and Stop
++all during a wait, through the real daemon and a restart).
+ Anything the person must act on (`checks_failed`, `conflict`, `head_moved`, `blocked_by_rules`,
+ `merge_commits_off`, `failed`): `left_to_you` with one sentence and one non-blocking `decision`
+ request, filed once per record (`fileLeftOpenRequest`: `why` is 'The critic accepted "<task>",
+diff --git a/docs/maintainers/testing.md b/docs/maintainers/testing.md
+index a2688368..d0eb617b 100644
+--- a/docs/maintainers/testing.md
++++ b/docs/maintainers/testing.md
+@@ -386,7 +386,11 @@ it is worked out as GitHub does: after the head or base moved, the first `GET /p
+ it out first. `PUT /pulls/:n/merge` refuses with `405
+ Pull Request is not mergeable` when the PR is closed, merged or conflicting, `409` when `sha`
+ does not match the head, and, with `host.ops.baseModifiedRefusals = N` (F19), `405 Base branch was
+-modified. Review and try the merge again.` for the next N calls after its base moved. `merge` commits the merge-tree result with two parents (`Merge pull
++modified. Review and try the merge again.` for the next N calls after its base moved; with
++`notMergeableRefusals = N`, `405 Pull Request is not mergeable` for the next N calls after its
++base moved although it merges cleanly; with `headModifiedRefusals = N`, `409 Head branch was
++modified. Review and try the merge again.` for the next N merge calls of the host at the pull
++request's own head (F19 fixup). `merge` commits the merge-tree result with two parents (`Merge pull
+ request #n from owner/branch`), `squash` with one parent (`title (#n)` plus the body, author =
+ PR author), `rebase` cherry-picks each head-only commit through `merge-tree --merge-base` and
+ keeps the original author and message. Nothing needs a worktree: commits are built through a
+@@ -3623,6 +3627,19 @@ done (no pull request refuses any more). Tests: `githost.test.ts` (the fake itse
+ `dependent-branches-merge.test.ts` ("f19: Merge on a chain right after main moved") and
+ `real-daemon-merge.test.ts` ("F19: Merge on B of a chain ..."). The bench has no switch for it.
+ 
++GitHub's other answers in that window (F19 fixup, review of the fix): `host.ops.notMergeableRefusals
++= N` makes each open pull request whose base just moved refuse its next N merge calls with `405
++Pull Request is not mergeable` while its reads still say it merges (`PullData.notMergeableFor`);
++`host.ops.headModifiedRefusals = N` makes the host refuse its next N merge calls at the pull
++request's own head with `409 Head branch was modified. Review and try the merge again.` (one count
++for the whole host). Both are checked after the `409` of a head that does not match and after
++`baseModifiedRefusals`; off (0) by default, and 0 again means GitHub is done. Tests:
++`githost.test.ts`, `dependent-branches-merge.test.ts` (in "f19: ...": each refused once, each
++refused past every wait, a real conflict at the merge call said with its files, Stop all during
++a wait)
++and `apps/ui/test/real-daemon-quit.test.ts` ("F19 fixup: ..."): Quit and Stop all during a wait,
++`mergeSettleMs` of 20 s so the stop is what ends the wait.
++
+ ## l4-selftasks-chat (run L4, 2026-11-23): fix_tasks in the injection suite
+ 
+ The record world of `evals/src/injection-runner.ts` composes the chat with the agent's task check
+diff --git a/docs/status/UPDATE-LOG.md b/docs/status/UPDATE-LOG.md
+index 045fc692..9248cdf0 100644
+--- a/docs/status/UPDATE-LOG.md
++++ b/docs/status/UPDATE-LOG.md
+@@ -38,7 +38,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+ ## Current version
+ 
+ - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
+-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-101 are open; U-036 is
++- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-102 are open; U-036 is
+   won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
+   `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
+ 
+@@ -121,6 +121,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+ | U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them; nor can you find or fetch a skill from elsewhere, and a plan cannot say which skills a task gets. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Extensions → Skills → **Find skills** searches the sources you trust (Anthropic's skills to start) and fetches a skill with one press into the projects and agents you choose; a run gets a copy of its skills' scripts only where it may run commands, never committed or pushed; **Check for updates** lists a newer version under Skill updates with **Update** (ADR 0124, amendment 2026-12-05). Chat, planning, the task check and the critic use the skills switched on for them. The project manager names which of a specialist's skills each task gets: the plan card says "Skills: notes-style" under the task, the task drawer says it first, a name that is not on for the task's specialist is left out with a sentence that says so, each part of a split keeps the list, and a skill switched off after planning is left out of the run with a line in its log (ADR 0124, amendment 2026-12-06). Task runs on the cloud runner load none yet, and Extensions says so ("not on the cloud runner yet"). The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
+ | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
+ | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
++| U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row says "GitHub was still updating #67 after a change to main: press Merge again in a moment." and keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
+ 
+ ### U-012 The Windows installed-app check cannot make a folder read-only
+ 
+@@ -334,6 +335,52 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+   it and nothing appears in the Inbox; Cancel adds nothing.
+ - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+ 
++### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed
++
++- **Found:** 2026-12-10, the owner's real project (finding F19): Merge on #70 ("Merges #66, #67,
++  #68 and #69 first") merged #66, then said #67 "changed after the review", with no Merge button
++  on the Overview and an Inbox card. #67 on GitHub was the reviewed commit and GitHub said it
++  merges cleanly; the owner merged it on GitHub by hand a little later.
++- **Cause:** right after one merge into main, GitHub answers the next merge with "Base branch was
++  modified. Review and try the merge again." for a moment. The merge step took every refusal
++  that said "modified" or "head" for a pull request that changed after the review (`hostRefused`
++  in `packages/runtime/src/loop/merge.ts`).
++- **Fix:** `fix/f19-merge-base-modified`, ADR 0111 amendment of 2026-12-10. After that refusal,
++  after "Head branch was modified" and after "Pull Request is not mergeable", the merge step reads
++  the pull request and its branch again. A branch at another commit is still "changed after the
++  review"; a conflict GitHub reports is a conflict, named with its files; otherwise the same merge,
++  of the same commit, is asked again after 1, 2, 4 and 8 seconds, and the chain goes on. Still
++  refused after that, the row reads "GitHub was still updating #67 after a change to main: press
++  Merge again in a moment." (or "GitHub did not merge #67 yet: press Merge again in a moment, or
++  merge it on GitHub."), keeps its Merge button and gets no card. From the review of the fix:
++  Stop all and Quit now stop a Merge during those seconds; before, nothing stopped it and it
++  merged after Stop all. After Stop all the row reads "Stop all stopped the merge of #67: it
++  merges once you allow sessions again." and its task row "Accepted · merges once you allow
++  sessions again"; after Quit the app quits at once and merges it after the next start.
++- **Tests:** `packages/runtime/test/dependent-branches-merge.test.ts` ("f19: ..."),
++  `apps/ui/test/real-daemon-merge.test.ts` ("F19: ..."), `apps/ui/test/real-daemon-quit.test.ts`
++  ("F19 fixup: ...": Quit and Stop all through the real daemon and a restart),
++  `testenv/test/githost.test.ts` (the fake GitHub's refusals) and
++  `packages/runtime/test/event-lines.test.ts`.
++- **Check in the app:** GitHub refuses only for a moment, so not every try shows it.
++  1. On a project with a chain of three accepted pull requests (each builds on the one before),
++     press **Merge** on the last one. All three merge, in order, and no row reads "changed after
++     the review".
++  2. If a row still reads "GitHub was still updating #N after a change to main: press Merge again
++     in a moment.", its **Merge** button is there and there is no Inbox card for it; press
++     **Merge** again a little later and it merges.
++  3. While a row reads that, Quit and start the app again: the same words, **Merge** still there.
++  4. With another chain of three, press **Merge** on the last one and then **Stop all** within a
++     few seconds. If GitHub was refusing the second one at that moment, its row reads "Stop all
++     stopped the merge of #N: it merges once you allow sessions again." with no Merge button, its
++     task row "Accepted · merges once you allow sessions again", and nothing more merges, also
++     after a restart. Press **Allow sessions again**: within about a minute it merges, then the
++     next one.
++  5. Same again with **Quit** instead of Stop all: the app quits at once, not about 15 seconds
++     later. Start it again: the row reads "#N merges when its checks pass." and within about a
++     minute it merges.
++- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
++
+ ### U-101 A specialist can hand work to a helper, and you see what it cost and what was kept
+ 
+ - **Found:** 2026-11-30, the owner's D10 addenda 2 and 3: every specialist the project manager
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index 1ed86e51..562bf32a 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -828,8 +828,14 @@ before everything merged, the line above the rows says so ("#4 and #5 are not me
+ below says why.") and each row says why. Right after one merge into main, GitHub refuses the next
+ for a moment: Forerunner checks that the pull request is still the one reviewed, waits a few
+ seconds and merges it. If GitHub is still not ready after about 15 seconds, the row says "GitHub
+-was still updating #4 after a change to main: press Merge again in a moment." and keeps its
+-**Merge** button; press it again a little later. Where Forerunner cannot merge (a rule it cannot meet,
++was still updating #4 after a change to main: press Merge again in a moment." (or "GitHub did not
++merge #4 yet: press Merge again in a moment, or merge it on GitHub.") and keeps its **Merge**
++button; press it again a little later. **Stop all** during those seconds stops the merge before
++GitHub is asked again: the row says "Stop all stopped the merge of #4: it merges once you allow
++sessions again." (its task row: "Accepted · merges once you allow sessions again"), and Forerunner
++merges it within about a minute after you press **Allow sessions again**. **Quit** during those
++seconds quits at once; the row says "#4 merges when its checks pass." and Forerunner merges it
++within about a minute after you start the app again. Where Forerunner cannot merge (a rule it cannot meet,
+ merge commits turned off, what it builds on is not accepted yet), the row says why in one sentence
+ instead of offering Merge. With **Merge automatically after review**, Forerunner merges each
+ accepted task's pull request by itself and its row says **Merged**; Settings asks you to confirm
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index b3c23379..dc680bae 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -3750,6 +3750,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+     allowedDomains: [hostOf(config?.githubApiBase ?? "https://api.github.com"), "github.com"],
+     // Stop all holds the retries too.
+     stopped: (agentId) => kill.isFrozen({ agentId }),
++    // F19 fixup: a merge outside a session is a run Stop all and Quit end (its waits on GitHub
++    // end at once, and no further merge call is made).
++    register: (run) => kill.register(run),
+     // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts, in the
+     // person's zone, in a merge record's sentence.
+     timeZone: zoneNow,
+diff --git a/packages/runtime/src/daemon/task-words.ts b/packages/runtime/src/daemon/task-words.ts
+index 64dec234..fe7860f2 100644
+--- a/packages/runtime/src/daemon/task-words.ts
++++ b/packages/runtime/src/daemon/task-words.ts
+@@ -7,6 +7,7 @@ import type {
+   TaskStatus,
+ } from "@forerunner/state";
+ import {
++  MERGE_STOPPED_BY_STOP_ALL,
+   MERGED_THROUGH,
+   type MergeMode,
+   mergesAfterLabel,
+@@ -774,6 +775,11 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
+             return display("done", "Accepted · merges once GitHub's limit lifts", "good", {
+               detail,
+             });
++          // F19 fixup: Stop all stopped the merge while it waited on GitHub.
++          if (merge.last_outcome === MERGE_STOPPED_BY_STOP_ALL)
++            return display("done", "Accepted · merges once you allow sessions again", "good", {
++              detail,
++            });
+           return display("done", "Accepted · merges when its checks pass", "good");
+         case "merging":
+           return display("done", "Accepted · merging", "good");
+diff --git a/packages/runtime/src/loop/merge-mode.ts b/packages/runtime/src/loop/merge-mode.ts
+index e4fc6307..8a58c98d 100644
+--- a/packages/runtime/src/loop/merge-mode.ts
++++ b/packages/runtime/src/loop/merge-mode.ts
+@@ -265,6 +265,14 @@ export function isClosedRecord(record: { state: string; last_outcome: string | n
+  */
+ export const MERGED_THROUGH = "merged_through";
+ 
++/**
++ * F19 fixup (ADR 0111, amendment of 2026-12-10): a merge record that waits because Stop all
++ * stopped its merge while it waited on GitHub (free text, no migration). Its sentence says so
++ * (`stopAllStoppedWords` in merge.ts), the Tasks row reads "Accepted · merges once you allow
++ * sessions again", and the retry pass merges it once Stop all is lifted.
++ */
++export const MERGE_STOPPED_BY_STOP_ALL = "stopped_by_stop_all";
++
+ /** "#1 was closed, but its change reached main through #2." (without the second: "…reached main.") */
+ export function mergedThroughSentence(pr: number, through: number | null): string {
+   return through
+diff --git a/packages/runtime/src/loop/merge.ts b/packages/runtime/src/loop/merge.ts
+index a3409ba7..bf3322be 100644
+--- a/packages/runtime/src/loop/merge.ts
++++ b/packages/runtime/src/loop/merge.ts
+@@ -41,12 +41,14 @@ import { z } from "zod";
+ import type { ToolExecutionContext, ToolResult, ToolSpec } from "../agent/tools.ts";
+ import { SessionBudget } from "../enforcement/budget.ts";
+ import { approvalKeyFor, type EnforcementHooks, type RunContext } from "../enforcement/hooks.ts";
++import { stopByOf } from "../enforcement/killswitch.ts";
+ import type { AuditPort } from "../enforcement/ports.ts";
+ import type { SignedToken, TokenIssuer } from "../enforcement/token.ts";
+ import { githubLimitOf, limitClause } from "../github-limit-words.ts";
+ import {
+   folderWaitOver,
+   MERGE_MODE_WORDS,
++  MERGE_STOPPED_BY_STOP_ALL,
+   mergeModeOf,
+   OWED_FOLDER_OUTCOMES,
+   owedFolderWait,
+@@ -253,6 +255,13 @@ export interface MergePrToolDeps {
+    * in real time, whatever the app's clock in a test says), as the watcher's re-reads (W15B-05).
+    */
+   settleClock?: Pick<Clock, "sleep">;
++  /**
++   * F19 fixup (review of the fix): true once Stop all or Quit holds this merge (the kill switch
++   * holds its agent, or its token was revoked). Asked after each of those waits, before the
++   * merge call is made again: Stop all holds the merges too (S.8). The tool's `signal` ends a
++   * wait at once; this covers a clock that does not watch it.
++   */
++  killed?: () => boolean;
+   /**
+    * The branch got a new head (the base merged in, pushed): the record moves to it. False: the
+    * record moved meanwhile (a rebuild voided it) or its branch owes a rebuild, so nothing is
+@@ -583,15 +592,22 @@ async function mergeChecked(
+         updated,
+       };
+     const refused = hostRefused(name, merged.message, pr.base.ref);
+-    if (refused.status !== "head_moved" && refused.status !== "host_updating")
+-      return { ...refused, headSha: head, updated };
+     // F19: GitHub's "Base branch was modified" (main moved a moment ago, here the merge of the
+-    // pull request before this one in the chain) and its "Head branch was modified" are checked
+-    // against the pull request as GitHub has it now: its branch at another head is a head that
+-    // moved after the review; at this head, GitHub is still working the pull request out again,
+-    // so the same merge is asked again a moment later, a few times. Before (live, 10 Dec), every
+-    // such refusal read "#67 changed after the review" and the chain stopped there, while #67 on
+-    // GitHub was the reviewed head, clean, and merged on GitHub by hand a little later.
++    // pull request before this one in the chain), its "Head branch was modified" and its "Pull
++    // Request is not mergeable" (F19 fixup: given in the same window, while GitHub works the
++    // mergeability out again) are checked against the pull request as GitHub has it now: its
++    // branch at another head is a head that moved after the review, and GitHub reporting it
++    // conflicting is a conflict (with its files); otherwise GitHub is still working the pull
++    // request out again, so the same merge is asked again a moment later, a few times. Before
++    // (live, 10 Dec), every such refusal read "#67 changed after the review" (or "conflicts")
++    // and the chain stopped there, while #67 on GitHub was the reviewed head, clean, and merged
++    // on GitHub by hand a little later.
++    if (
++      refused.status !== "head_moved" &&
++      refused.status !== "host_updating" &&
++      refused.status !== "conflict"
++    )
++      return { ...refused, headSha: head, updated };
+     pr = await host.getPullRequest(ref.repo, ref.number);
+     if (pr.merged || pr.state !== "open") return closedMeanwhile(pr, name, updated);
+     // The branch as GitHub has it: its pull request shows a push a moment late (L4-creds-22).
+@@ -611,6 +627,15 @@ async function mergeChecked(
+         updated,
+       };
+     await settleClock.sleep(wait, ctx.signal);
++    // F19 fixup: Stop all and Quit hold the merges too (S.8). A stop during the wait (the
++    // signal ends the wait at once; `killed` covers a clock that does not watch it) ends the
++    // merge here, with no further call to GitHub: the record waits as it was (`run`), and the
++    // retry merges it once work may run again. Before (review of the fix), the person's Merge,
++    // whose signal no stop reached, asked GitHub again after Stop all and merged.
++    if (ctx.signal.aborted || deps.killed?.())
++      throw new ForerunnerError("killed", `the merge of ${name} was stopped while it waited`, {
++        details: { stopBy: stopByOf(ctx.signal.reason) },
++      });
+     // R-lock: the record may have moved while this merge waited.
+     if (deps.stillMayMerge && !(await deps.stillMayMerge(head))) return superseded(head, updated);
+   }
+@@ -703,8 +728,9 @@ async function conflictsIn(
+ 
+ /**
+  * The host's own refusal of the merge, in the record's words. A refusal that names the head
+- * (`head_moved`) or GitHub's "Base branch was modified" (`host_updating`, F19) is only what
+- * GitHub said: `mergeChecked` reads the pull request again before it says either.
++ * (`head_moved`), GitHub's "Base branch was modified" (`host_updating`, F19) or its "Pull Request
++ * is not mergeable" (`conflict`, F19 fixup) is only what GitHub said: `mergeChecked` reads the
++ * pull request again before it says any of them.
+  */
+ function hostRefused(
+   name: string,
+@@ -765,6 +791,16 @@ export function hostUpdatingWords(name: string, base: string | null): string {
+     : `GitHub did not merge ${name} yet: press Merge again in a moment, or merge it on GitHub.`;
+ }
+ 
++/**
++ * F19 fixup: the record's sentence when Stop all stopped its merge before GitHub merged it (the
++ * merge waited on GitHub): "Stop all stopped the merge of #67: it merges once you allow sessions
++ * again." The retry pass merges it once the stopped bar's "Allow sessions again" (or "Continue
++ * where it stopped") lifted Stop all.
++ */
++export function stopAllStoppedWords(pr: number): string {
++  return `Stop all stopped the merge of ${prName(pr)}: it merges once you allow sessions again.`;
++}
++
+ /**
+  * The record's sentence for a pull request whose head is not the reviewed commit (ADR 0111):
+  * "#8 changed after the review: look at the new commits, then merge it yourself or redo the
+@@ -1004,6 +1040,17 @@ export interface ReviewedPrMergeDeps extends MergePrToolDeps {
+   gate?: typeof mayMerge;
+   /** True while the kill switch holds this agent's work (Stop all): the retry pass waits. */
+   stopped?: (agentId: string) => boolean;
++  /**
++   * F19 fixup: the kill switch's `register` (compose wires `kill.register`). A merge outside a
++   * session registers its own run while its tool runs, so Stop all and Quit abort it: its waits
++   * on GitHub end at once and no further merge call is made. Returns the unregister.
++   */
++  register?: (run: {
++    agentId: string;
++    sessionId: string;
++    controller: AbortController;
++    label: string;
++  }) => () => void;
+   /**
+    * live-early fixup 2 (W8j-stf-sourcewords): the person's time zone now, for the time GitHub's
+    * rate limit lifts in a merge record's sentence.
+@@ -1671,6 +1718,11 @@ export class ReviewedPrMerge implements MergePort {
+         now?.state === "merging"
+           ? mergeLimitedSentence(record.pr_number, e, await this.zone())
+           : null;
++      // F19 fixup: Stop all stopped this merge (while it waited on GitHub, above all): the row
++      // says so and when it goes on, rather than "merges when its checks pass" of checks that
++      // passed. A Quit's stop keeps those words: the next start's retry merges it.
++      const stopAll =
++        e instanceof ForerunnerError && e.code === "killed" && e.details.stopBy === "stop_all";
+       if (now?.state === "merging")
+         await store.mergeRecord
+           .move(record.id, "waiting_checks", {
+@@ -1678,12 +1730,16 @@ export class ReviewedPrMerge implements MergePort {
+               limited ??
+               (unreachable
+                 ? `GitHub did not answer about ${prName(record.pr_number)}: Forerunner tries the merge again.`
+-                : `${prName(record.pr_number)} merges when its checks pass.`),
++                : stopAll
++                  ? stopAllStoppedWords(record.pr_number)
++                  : `${prName(record.pr_number)} merges when its checks pass.`),
+             ...(limited
+               ? { last_outcome: "rate_limited" }
+               : unreachable
+                 ? { last_outcome: "unreachable" }
+-                : {}),
++                : stopAll
++                  ? { last_outcome: MERGE_STOPPED_BY_STOP_ALL }
++                  : {}),
+           })
+           .catch(() => undefined);
+       throw e;
+@@ -1729,6 +1785,13 @@ export class ReviewedPrMerge implements MergePort {
+         head === expected
+       );
+     };
++    // F19 fixup (review of the fix): outside a session (the person's Merge, a card's Merge, the
++    // retry pass, the resume) the merge is a run of its own that Stop all and Quit end (S.8):
++    // its signal is the kill switch's to abort while the tool runs (`register` below), so a wait
++    // on GitHub ends at once, and the tool asks `killed` before it calls GitHub again. In a
++    // session, the session's own stop does it. Before, this signal was never aborted.
++    const own = session ? null : new AbortController();
++    const signal = session?.signal ?? (own as AbortController).signal;
+     const tool = mergePrTool({
+       ...this.deps,
+       checksWaitMs: waitMs,
+@@ -1739,6 +1802,10 @@ export class ReviewedPrMerge implements MergePort {
+         return true;
+       },
+       stillMayMerge: (head) => ours(head),
++      killed: () =>
++        signal.aborted ||
++        this.deps.tokens.isRevoked(token.claims.id) ||
++        !!this.deps.stopped?.(token.claims.agentId),
+     });
+     const input: MergePrInput = {
+       // First, so the audit row's summary (cut at a few hundred characters) keeps it.
+@@ -1749,7 +1816,6 @@ export class ReviewedPrMerge implements MergePort {
+       ...(gate.update ? { update: true } : {}),
+       ...(record.own_change_id ? { own_change_id: record.own_change_id } : {}),
+     };
+-    const signal = session?.signal ?? new AbortController().signal;
+     const budget =
+       session?.budget ??
+       new SessionBudget({
+@@ -1802,6 +1868,16 @@ export class ReviewedPrMerge implements MergePort {
+         updated: false,
+       };
+     let result: ToolResult;
++    // F19 fixup: the kill switch may end this merge while it runs (`own` above); a kill switch
++    // that already holds its agent ends it at once.
++    const unregister = own
++      ? this.deps.register?.({
++          agentId: token.claims.agentId,
++          sessionId: token.claims.sessionId,
++          controller: own,
++          label: `the merge of ${prName(record.pr_number)}`,
++        })
++      : undefined;
+     try {
+       result = await tool.execute(admitted.input as MergePrInput, {
+         runId: token.claims.runId,
+@@ -1816,8 +1892,15 @@ export class ReviewedPrMerge implements MergePort {
+       });
+     } catch (e) {
+       if (e instanceof ForerunnerError && e.code === "killed") throw e;
++      // Whose stop it was (`stopByOf`) goes with it: the record says Stop all's in its words.
+       if (signal.aborted)
+-        throw new ForerunnerError("killed", `session stopped during the merge: ${errorMessage(e)}`);
++        throw new ForerunnerError(
++          "killed",
++          `session stopped during the merge: ${errorMessage(e)}`,
++          {
++            details: { stopBy: stopByOf(signal.reason) },
++          },
++        );
+       const unreachable = e instanceof ForerunnerError && (e.retryable || e.code === "timeout");
+       // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit (retryable too) is its
+       // own wait, said as GitHub's limit and when it lifts; never "GitHub did not answer".
+@@ -1836,6 +1919,8 @@ export class ReviewedPrMerge implements MergePort {
+           updated: false,
+         } satisfies MergePrArtifacts,
+       };
++    } finally {
++      unregister?.();
+     }
+     // sk-carried-nc (W8j-rvcr-mergequit): GitHub answered, so the record says what it answered
+     // (merged, or why not) even when a stop revoked the token while GitHub worked: Quit waits for
+diff --git a/packages/runtime/test/dependent-branches-merge.test.ts b/packages/runtime/test/dependent-branches-merge.test.ts
+index 7cc8d39f..042d4eb8 100644
+--- a/packages/runtime/test/dependent-branches-merge.test.ts
++++ b/packages/runtime/test/dependent-branches-merge.test.ts
+@@ -164,6 +164,8 @@ async function chainWorld(opts: { level: 2 | 3; mode?: MergeMode }) {
+   // F19: the merge step's waits while GitHub still updates a pull request pass on the test's
+   // clock (the fake GitHub's too), each one kept so a case can see how long it waited.
+   const settleWaits: number[] = [];
++  /** F19 fixup: what happens while the next of those waits passes (Stop all pressed, say). */
++  let duringSettle: (() => Promise<void> | void) | null = null;
+   const merge = new ReviewedPrMerge({
+     store: w.store,
+     clock: w.clock,
+@@ -177,11 +179,17 @@ async function chainWorld(opts: { level: 2 | 3; mode?: MergeMode }) {
+     agentIds: [w.alice],
+     allowedDomains: ["127.0.0.1"],
+     stopped: (agentId) => w.kill.isFrozen({ agentId }),
++    // As compose.ts wires it: a merge outside a session is a run Stop all and Quit end.
++    register: (run) => w.kill.register(run),
+     checksWaitMs: 0,
+     settleClock: {
++      // The test's clock, which a stop does not cut short: the merge step looks after each wait.
+       sleep: async (ms: number) => {
+         settleWaits.push(ms);
+         await w.clock.advance(ms);
++        const during = duringSettle;
++        duringSettle = null;
++        await during?.();
+       },
+     },
+   });
+@@ -231,6 +239,10 @@ async function chainWorld(opts: { level: 2 | 3; mode?: MergeMode }) {
+     worktreeRoot,
+     /** F19: each wait of the merge step while GitHub still updated a pull request, in ms. */
+     settleWaits,
++    /** F19 fixup: `fn` runs while the merge step's next wait on GitHub passes. */
++    duringNextSettle(fn: () => Promise<void> | void) {
++      duringSettle = fn;
++    },
+     /** The PR executor the session and the rebuilds use (w15-merge: a rebuild cut short). */
+     executor,
+     /** The bare repository behind the fake GitHub (w15-merge: a commit pushed to main). */
+@@ -3940,4 +3952,208 @@ describe("f19: Merge on a chain right after main moved (GitHub's 'Base branch wa
+     ]);
+     expect((await overviewRow(m, pr))?.merge).toMatchObject({ canMerge: false, sentence });
+   });
++
++  // Review of the fix: Stop all holds the merges too ("Stop all holds the merges too", S.8). The
++  // waits on GitHub made the person's Merge a run of up to 15 s and four more merge calls, and
++  // nothing looked at the kill switch after the first: Stop all pressed during a wait still
++  // merged the pull request on GitHub.
++  it("Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again", async () => {
++    const { m, a, b, c, prs } = await chainOfThree();
++    const [, prB, prC] = prs;
++    m.host.ops.baseModifiedRefusals = 1_000;
++    let pressedStop = false;
++    m.duringNextSettle(async () => {
++      await m.w.kill.stop("all", "Stop all", { by: "stop_all" });
++      pressedStop = true;
++      // GitHub is done a moment later: only Stop all may hold B now.
++      m.host.ops.baseModifiedRefusals = 0;
++    });
++    expect((await press(m, prC)).state).toBe("queued");
++    expect(pressedStop).toBe(true);
++    expect((await m.pr(a.id)).merged).toBe(true);
++    // B was refused once before Stop all; nothing asked GitHub to merge it, or C, after it.
++    expect(mergeAnswers(m, prB)).toEqual([405]);
++    expect(mergeAnswers(m, prC)).toEqual([]);
++    expect((await m.pr(b.id)).merged).toBe(false);
++    expect((await m.pr(c.id)).merged).toBe(false);
++    const sentence = `Stop all stopped the merge of #${prB}: it merges once you allow sessions again.`;
++    expect(await m.record(b.id)).toMatchObject({ state: "waiting_checks", sentence });
++    expect((await overviewRow(m, prB))?.merge).toMatchObject({
++      state: "waiting_checks",
++      canMerge: false,
++      sentence,
++    });
++    expect(await rowOf(m, b.id)).toMatchObject({
++      label: "Accepted · merges once you allow sessions again",
++      detail: sentence,
++    });
++    for (const [t, n] of [
++      [b, prB],
++      [c, prC],
++    ] as const) {
++      expect(await m.cards(t.id)).toEqual([]);
++      expect(await wordsOf(m, t.id, n)).not.toMatch(changedAfterReview);
++    }
++    // While Stop all holds, the retry pass tries nothing.
++    expect(await m.merge.retryWaiting()).toEqual([]);
++    expect(mergeAnswers(m, prB)).toEqual([405]);
++    expect((await m.pr(b.id)).merged).toBe(false);
++    // Allowed again: the retry pass merges B, then C, in order, each with a merge commit.
++    m.w.kill.resume();
++    for (let i = 0; i < 3 && !(await m.pr(c.id)).merged; i++) {
++      await m.merge.retryWaiting();
++      await m.host.settle();
++    }
++    for (const t of [b, c]) {
++      expect((await m.pr(t.id)).merged).toBe(true);
++      expect(await m.record(t.id)).toMatchObject({ state: "merged", sentence: "" });
++      expect((await rowOf(m, t.id)).label).toBe("Merged");
++    }
++    expect(mergeAnswers(m, prB)).toEqual([405, 200]);
++    const parents = async (sha: string | null) =>
++      (await m.hostGit("rev-list", "--parents", "-n", "1", sha ?? "")).split(" ").slice(1);
++    const [rb, rc] = [await m.record(b.id), await m.record(c.id)];
++    expect((await parents(rc.merge_sha))[0]).toBe(rb.merge_sha);
++  });
++
++  // Review of the fix: GitHub's 409 "Head branch was modified" while the branch on GitHub is
++  // still at the head being merged is asked again too; nothing tested it.
++  it("GitHub answers 409 'Head branch was modified' once while the pull request and its branch are still at the reviewed head: Merge waits a moment and merges it, no card, never 'changed after the review'", async () => {
++    const m = await chainWorld({ level: 2 });
++    const t = await m.runTask("Add page");
++    const pr = await m.prNumber(t.id);
++    const reviewed = (await m.record(t.id)).reviewed_head_sha;
++    m.host.ops.headModifiedRefusals = 1;
++    expect(await press(m, pr)).toEqual({
++      state: "queued",
++      sentence: `Merging #${pr}.`,
++      order: [pr],
++    });
++    expect(mergeAnswers(m, pr)).toEqual([409, 200]);
++    expect(m.settleWaits).toEqual([1000]);
++    expect((await m.pr(t.id)).merged).toBe(true);
++    expect(await m.record(t.id)).toMatchObject({
++      state: "merged",
++      last_outcome: "merged",
++      reviewed_head_sha: reviewed,
++    });
++    expect(await m.cards(t.id)).toEqual([]);
++    expect((await rowOf(m, t.id)).label).toBe("Merged");
++    expect(await wordsOf(m, t.id, pr)).not.toMatch(changedAfterReview);
++  });
++
++  it("GitHub keeps answering 409 'Head branch was modified' while the pull request and its branch stay at the reviewed head: a few tries, then a true sentence with Merge still offered, no card, never 'changed after the review'; Merge again once GitHub is done merges it", async () => {
++    const m = await chainWorld({ level: 2 });
++    const t = await m.runTask("Add page");
++    const pr = await m.prNumber(t.id);
++    const reviewed = (await m.record(t.id)).reviewed_head_sha;
++    m.host.ops.headModifiedRefusals = 1_000;
++    expect((await press(m, pr)).state).toBe("queued");
++    expect((await m.pr(t.id)).merged).toBe(false);
++    // Bounded: the first call and one after each wait, 15 s of waits in all.
++    expect(mergeAnswers(m, pr)).toEqual([409, 409, 409, 409, 409]);
++    expect(m.settleWaits).toEqual([1000, 2000, 4000, 8000]);
++    const sentence = `GitHub did not merge #${pr} yet: press Merge again in a moment, or merge it on GitHub.`;
++    expect(await m.record(t.id)).toMatchObject({
++      state: "left_to_you",
++      last_outcome: "host_updating",
++      reviewed_head_sha: reviewed,
++      sentence,
++    });
++    expect((await overviewRow(m, pr))?.merge).toMatchObject({
++      state: "left_to_you",
++      canMerge: true,
++      sentence,
++    });
++    expect(await rowOf(m, t.id)).toMatchObject({
++      label: "Accepted · waiting for you to merge",
++      detail: sentence,
++    });
++    expect(await m.cards(t.id)).toEqual([]);
++    expect(await wordsOf(m, t.id, pr)).not.toMatch(changedAfterReview);
++    m.host.ops.headModifiedRefusals = 0;
++    expect(await press(m, pr)).toEqual({
++      state: "queued",
++      sentence: `Merging #${pr}.`,
++      order: [pr],
++    });
++    expect((await m.pr(t.id)).merged).toBe(true);
++    expect(await m.record(t.id)).toMatchObject({ state: "merged", sentence: "" });
++  });
++
++  // Review of the fix: GitHub's 405 "Pull Request is not mergeable" comes in the same window
++  // (main moved a moment before, GitHub still works mergeability out); it was said as a
++  // conflict at once, with a card and no Merge, although GitHub reported no conflict.
++  it("Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts", async () => {
++    const { m, a, b, c, prs } = await chainOfThree();
++    const [prA, prB, prC] = prs;
++    m.host.ops.notMergeableRefusals = 1;
++    expect(await press(m, prC)).toEqual({
++      state: "queued",
++      sentence: `Merging #${prA}, #${prB} and #${prC} in order.`,
++      order: [prA, prB, prC],
++    });
++    expect(mergeAnswers(m, prB)).toEqual([405, 200]);
++    expect(mergeAnswers(m, prC)).toEqual([405, 200]);
++    for (const [t, n] of [
++      [a, prA],
++      [b, prB],
++      [c, prC],
++    ] as const) {
++      expect((await m.pr(t.id)).merged).toBe(true);
++      expect(await m.record(t.id)).toMatchObject({ state: "merged", last_outcome: "merged" });
++      expect(await m.cards(t.id)).toEqual([]);
++      expect(await wordsOf(m, t.id, n)).not.toMatch(/conflicts with|changed after the review/);
++    }
++  });
++
++  it("GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest", async () => {
++    const { m, b, c, prs } = await chainOfThree();
++    const [, prB, prC] = prs;
++    m.host.ops.notMergeableRefusals = 1_000;
++    expect((await press(m, prC)).state).toBe("queued");
++    expect((await m.pr(b.id)).merged).toBe(false);
++    expect(mergeAnswers(m, prB)).toEqual([405, 405, 405, 405, 405]);
++    const sentence = `GitHub did not merge #${prB} yet: press Merge again in a moment, or merge it on GitHub.`;
++    expect(await m.record(b.id)).toMatchObject({
++      state: "left_to_you",
++      last_outcome: "host_updating",
++      sentence,
++    });
++    expect((await overviewRow(m, prB))?.merge).toMatchObject({ canMerge: true, sentence });
++    for (const [t, n] of [
++      [b, prB],
++      [c, prC],
++    ] as const) {
++      expect(await m.cards(t.id)).toEqual([]);
++      expect(await wordsOf(m, t.id, n)).not.toMatch(/conflicts with|changed after the review/);
++    }
++    m.host.ops.notMergeableRefusals = 0;
++    expect((await press(m, prC)).order).toEqual([prB, prC]);
++    for (const t of [b, c]) expect((await m.pr(t.id)).merged).toBe(true);
++  });
++
++  it("a real conflict on main between the press and the merge call is still a conflict, at once: GitHub reports it on the read after its refusal, no wait, its file named, one card, no Merge", async () => {
++    const m = await chainWorld({ level: 2 });
++    const t = await m.runTask("Add page");
++    const pr = await m.prNumber(t.id);
++    const file = m.fileOf("Add page");
++    const held = m.hold("mergePullRequest");
++    const pressed = press(m, pr);
++    await held.reached;
++    await m.host.seedCommit(FULL, { [file]: "export const v = 'theirs';\n" }, "Their page", "main");
++    held.release();
++    expect((await pressed).state).toBe("queued");
++    expect((await m.pr(t.id)).merged).toBe(false);
++    expect(mergeAnswers(m, pr)).toEqual([405]);
++    expect(m.settleWaits).toEqual([]);
++    const sentence = `#${pr} conflicts with main in ${file}: resolve the conflict on GitHub, then merge it.`;
++    expect(await m.record(t.id)).toMatchObject({
++      state: "left_to_you",
++      last_outcome: "conflict",
++      sentence,
++    });
++    expect((await m.cards(t.id)).map((x) => x.body)).toEqual([sentence]);
++    expect((await overviewRow(m, pr))?.merge).toMatchObject({ canMerge: false, sentence });
++  });
+ });
+diff --git a/testenv/src/githost/ops.ts b/testenv/src/githost/ops.ts
+index c1ca7a37..4fdde6f2 100644
+--- a/testenv/src/githost/ops.ts
++++ b/testenv/src/githost/ops.ts
+@@ -55,6 +55,21 @@ export class RepoOps {
+    * means GitHub is done (no pull request refuses any more).
+    */
+   baseModifiedRefusals = 0;
++  /**
++   * F19 fixup (the same window, another of GitHub's answers): with N > 0, after a push or a merge
++   * moves a branch, each open pull request on that base refuses its next N merge calls with 405
++   * "Pull Request is not mergeable" although it merges cleanly (GitHub has not worked its
++   * mergeability out again yet; its reads still say it merges). Off (0) by default; setting it
++   * back to 0 means GitHub is done.
++   */
++  notMergeableRefusals = 0;
++  /**
++   * F19 fixup: with N > 0, GitHub refuses the next N merge calls pinned to the pull request's own
++   * head with 409 "Head branch was modified. Review and try the merge again." (as it may while it
++   * still works out a push to the branch), the branch and the pull request staying at that head.
++   * Counted over every merge call of the host; setting it back to 0 means GitHub is done.
++   */
++  headModifiedRefusals = 0;
+   /** The base..head pair each pull request's read already started working out (lazy mode). */
+   private readonly lazyStarted = new WeakMap<object, string>();
+ 
+@@ -357,6 +372,8 @@ export class RepoOps {
+         p.baseSha = deleted ? p.baseSha : after;
+         // F19: GitHub works the pull request out again against the moved base (`baseModifiedRefusals`).
+         if (!deleted && this.baseModifiedRefusals > 0) p.baseModified = this.baseModifiedRefusals;
++        if (!deleted && this.notMergeableRefusals > 0)
++          p.notMergeableFor = this.notMergeableRefusals;
+         // Like GitHub: a pull request whose head reached its base by another way (a pull
+         // request that carried its commits was merged, a push) is marked merged.
+         if (!deleted && p.headSha && (await repo.git.isAncestor(p.headSha, after))) {
+@@ -556,6 +573,16 @@ export class RepoOps {
+       p.baseModified -= 1;
+       throw new HttpError(405, "Base branch was modified. Review and try the merge again.");
+     }
++    // F19 fixup: GitHub's other answers in that window (`notMergeableRefusals`,
++    // `headModifiedRefusals`; set back to 0, GitHub is done).
++    if (this.notMergeableRefusals > 0 && p.notMergeableFor && p.notMergeableFor > 0) {
++      p.notMergeableFor -= 1;
++      throw new HttpError(405, "Pull Request is not mergeable");
++    }
++    if (this.headModifiedRefusals > 0) {
++      this.headModifiedRefusals -= 1;
++      throw new HttpError(409, "Head branch was modified. Review and try the merge again.");
++    }
+     const allowed = {
+       merge: repo.allowMergeCommit,
+       squash: repo.allowSquashMerge,
+diff --git a/testenv/src/githost/store.ts b/testenv/src/githost/store.ts
+index 554a9f27..15059173 100644
+--- a/testenv/src/githost/store.ts
++++ b/testenv/src/githost/store.ts
+@@ -107,6 +107,11 @@ export interface PullData {
+    * branch was modified" since the base branch last moved.
+    */
+   baseModified?: number;
++  /**
++   * F19 fixup (`RepoOps.notMergeableRefusals`): how many more merge calls GitHub refuses with
++   * "Pull Request is not mergeable" since the base branch last moved, while it merges cleanly.
++   */
++  notMergeableFor?: number;
+   reviews: ReviewRecord[];
+   reviewComments: ReviewCommentRecord[];
+ }
+diff --git a/testenv/test/githost.test.ts b/testenv/test/githost.test.ts
+index 4f3c25c0..7e08f67f 100644
+--- a/testenv/test/githost.test.ts
++++ b/testenv/test/githost.test.ts
+@@ -564,6 +564,85 @@ describe("FakeGitHost", () => {
+       }
+     });
+ 
++    it("right after main moves, refuses the next merge with 405 'Pull Request is not mergeable' while it reads as mergeable when asked to (notMergeableRefusals, F19 fixup), then merges the same head", async () => {
++      await host.seedCommit(
++        `alice/${repoName}`,
++        { "src/not-mergeable-yet.ts": "export const n = 1;\n" },
++        "feat: n",
++        "feature/not-mergeable-yet",
++      );
++      const opened = await api(base, "POST", `/repos/alice/${repoName}/pulls`, {
++        token: alice.token,
++        body: { title: "Not mergeable yet", head: "feature/not-mergeable-yet", base: "main" },
++      });
++      const number = Number(opened.json.number);
++      const head = String((opened.json.head as Json).sha);
++      host.ops.notMergeableRefusals = 1;
++      try {
++        await host.seedCommit(
++          `alice/${repoName}`,
++          { "docs/other-n.md": "other\n" },
++          "other change",
++          "main",
++        );
++        const refused = await api(base, "PUT", `/repos/alice/${repoName}/pulls/${number}/merge`, {
++          token: alice.token,
++          body: { merge_method: "merge", sha: head },
++        });
++        expect(refused.status).toBe(405);
++        expect(refused.json.message).toBe("Pull Request is not mergeable");
++        const pr = await api(base, "GET", `/repos/alice/${repoName}/pulls/${number}`, {
++          token: alice.token,
++        });
++        expect((pr.json.head as Json).sha).toBe(head);
++        expect(pr.json.mergeable).toBe(true);
++        const merged = await api(base, "PUT", `/repos/alice/${repoName}/pulls/${number}/merge`, {
++          token: alice.token,
++          body: { merge_method: "merge", sha: head },
++        });
++        expect(merged.status).toBe(200);
++      } finally {
++        host.ops.notMergeableRefusals = 0;
++      }
++    });
++
++    it("refuses the next merge pinned to the pull request's own head with 409 'Head branch was modified' when asked to (headModifiedRefusals, F19 fixup), the head unchanged, then merges it", async () => {
++      await host.seedCommit(
++        `alice/${repoName}`,
++        { "src/head-modified.ts": "export const h = 1;\n" },
++        "feat: h",
++        "feature/head-modified",
++      );
++      const opened = await api(base, "POST", `/repos/alice/${repoName}/pulls`, {
++        token: alice.token,
++        body: { title: "Head modified", head: "feature/head-modified", base: "main" },
++      });
++      const number = Number(opened.json.number);
++      const head = String((opened.json.head as Json).sha);
++      host.ops.headModifiedRefusals = 1;
++      try {
++        const refused = await api(base, "PUT", `/repos/alice/${repoName}/pulls/${number}/merge`, {
++          token: alice.token,
++          body: { merge_method: "merge", sha: head },
++        });
++        expect(refused.status).toBe(409);
++        expect(refused.json.message).toBe(
++          "Head branch was modified. Review and try the merge again.",
++        );
++        const pr = await api(base, "GET", `/repos/alice/${repoName}/pulls/${number}`, {
++          token: alice.token,
++        });
++        expect((pr.json.head as Json).sha).toBe(head);
++        const merged = await api(base, "PUT", `/repos/alice/${repoName}/pulls/${number}/merge`, {
++          token: alice.token,
++          body: { merge_method: "merge", sha: head },
++        });
++        expect(merged.status).toBe(200);
++      } finally {
++        host.ops.headModifiedRefusals = 0;
++      }
++    });
++
+     it("supports squash merges", async () => {
+       await host.seedCommit(`alice/${repoName}`, { "sq/1.txt": "1\n" }, "sq one", "feature/squash");
+       await host.seedCommit(`alice/${repoName}`, { "sq/2.txt": "2\n" }, "sq two", "feature/squash");

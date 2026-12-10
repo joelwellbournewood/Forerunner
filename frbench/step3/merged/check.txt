@@ -1,0 +1,80 @@
+
+> forerunner@1.0.4 check /home/user/Forerunner
+> pnpm lint && pnpm lint:paths && pnpm typecheck && pnpm test && pnpm docs:check && pnpm docs:links && pnpm secrets:scan
+
+
+> forerunner@1.0.4 lint /home/user/Forerunner
+> biome check .
+
+Checked 2231 files in 15s. No fixes applied.
+
+> forerunner@1.0.4 lint:paths /home/user/Forerunner
+> node scripts/check-paths.mjs
+
+check-paths: ok (1894 files).
+
+> forerunner@1.0.4 typecheck /home/user/Forerunner
+> tsc -p tsconfig.node.json --noEmit && pnpm -r --filter "./apps/*" --if-present typecheck
+
+Scope: 4 of 21 workspace projects
+apps/approvals-web typecheck$ tsc -p tsconfig.json --noEmit
+apps/desktop typecheck$ echo 'no TypeScript in the desktop shell; see @forerunner/ui'
+apps/mobile typecheck$ echo 'no TypeScript in the mobile shell; see @forerunner/ui'
+apps/ui typecheck$ tsc -p tsconfig.json --noEmit
+apps/desktop typecheck: no TypeScript in the desktop shell; see @forerunner/ui
+apps/desktop typecheck: Done
+apps/mobile typecheck: no TypeScript in the mobile shell; see @forerunner/ui
+apps/mobile typecheck: Done
+apps/approvals-web typecheck: Done
+apps/ui typecheck: Done
+
+> forerunner@1.0.4 test /home/user/Forerunner
+> vitest run --project unit
+
+
+ RUN  v4.1.12 /home/user/Forerunner
+
+warning: You appear to have cloned an empty repository.
+warning: You appear to have cloned an empty repository.
+(node:22661) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Cloning into '/tmp/frt-tpu5xf/fr-skills-byftFq/seed'...
+warning: You appear to have cloned an empty repository.
+done.
+To /tmp/frt-tpu5xf/fr-skills-byftFq/origin.git
+ * [new branch]      HEAD -> main
+Switched to a new branch 'fr/task-1'
+To /tmp/frt-tpu5xf/fr-skills-byftFq/origin.git
+ * [new branch]      fr/task-1 -> fr/task-1
+Cloning into '/tmp/frt-tpu5xf/fr-skills-byftFq/copy'...
+done.
+Switched to branch 'main'
+To /tmp/frt-tpu5xf/fr-skills-byftFq/origin.git
+   fc5b0fb..c5a3292  HEAD -> main
+From /tmp/frt-tpu5xf/fr-skills-byftFq/origin
+   fc5b0fb..c5a3292  main       -> origin/main
+(node:26731) ExperimentalWarning: something else
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:26731) Warning: plain warning
+
+ Test Files  673 passed (673)
+      Tests  7512 passed | 7 skipped (7519)
+   Start at  15:34:27
+   Duration  698.60s (transform 34.19s, setup 6.01s, import 801.87s, tests 1208.40s, environment 54ms)
+
+
+> forerunner@1.0.4 docs:check /home/user/Forerunner
+> node scripts/docs-check.mjs
+
+docs-check: against origin/claude/nifty-knuth-f9udt0, the branch this work started from.
+docs-check: ok (54 files).
+
+> forerunner@1.0.4 docs:links /home/user/Forerunner
+> node scripts/link-check.mjs
+
+link-check: ok (218 files).
+
+> forerunner@1.0.4 secrets:scan /home/user/Forerunner
+> node scripts/secret-scan.mjs
+
+secret-scan: clean (2639 files).

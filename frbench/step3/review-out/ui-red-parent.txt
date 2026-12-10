@@ -1,0 +1,308 @@
+4:36:44 PM [vite] warning: `esbuild` option was specified by "vite:react-babel" plugin. This option is deprecated, please use `oxc` instead.
+4:36:44 PM [vite] warning: `optimizeDeps.esbuildOptions` option was specified by "vite:react-babel" plugin. This option is deprecated, please use `optimizeDeps.rolldownOptions` instead.
+Both esbuild and oxc options were set. oxc options will be used and esbuild options will be ignored. The following esbuild options were set: `{ jsx: 'automatic', jsxImportSource: undefined }`
+
+ RUN  v4.1.12 /tmp/frbench/step3/review-wt/apps/ui
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:51.814Z INFO  [compose] install identity {"humanId":"019cbd02-c01a-7472-9f21-18c062514a4a","source":"created"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:51.860Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:51.906Z INFO  [compose] runtime composed {"stateUrl":"sqlite::memory:","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"J","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":true,"desktopDevice":"vm","remote":"off"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:51.923Z INFO  [create-project] project docs deferred to the intake {"projectId":"019cbd02-c087-7531-a54e-26c6170e913d"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.043Z WARN  [intake] intake reply refused; asking the model once more {"projectId":"019cbd02-c087-7531-a54e-26c6170e913d","error":"intake: the model's reply is not a JSON object"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.047Z WARN  [intake] automatic intake failed {"projectId":"019cbd02-c087-7531-a54e-26c6170e913d","error":"intake: the model's reply is not a JSON object"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.219Z INFO  [intake] intake proposal filed {"projectId":"019cbd02-c087-7531-a54e-26c6170e913d","requestId":"019cbd02-c1ad-75ad-a483-b9b06a10ed0a","costUsdMicro":3816}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.222Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"019cbd02-c01a-7472-9f21-18c062514a4a","outcome":"failed","reasons":["desktop: no shell connected (OS notifier off)","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.410Z INFO  [intake] intake docs pull request ready {"projectId":"019cbd02-c087-7531-a54e-26c6170e913d","prUrl":"memory://o/kite/pull/1"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.461Z INFO  [intake] intake applied {"requestId":"019cbd02-c1ad-75ad-a483-b9b06a10ed0a","projectId":"019cbd02-c087-7531-a54e-26c6170e913d","milestones":1,"tasks":5,"docs":"repository"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.469Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01f-714d-bacf-951b235e299b","kind":"fake","driver":"loop","agentId":"019cbd02-c01d-73b7-9fc5-e7748074f2b1","runner":"pc"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.647Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01f-714d-bacf-951b235e299b","kind":"fake","driver":"loop","agentId":"019cbd02-c01d-73b7-9fc5-e7748074f2b1","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.675Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c1ff-7371-8f02-89e7e17b73f8","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.681Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-hVp8Vp/worktrees/019cbd02-c1ff-7371-8f02-89e7e17b73f8","network":"none","egressProxyPort":42427}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:52.913Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-c1ff-7371-8f02-89e7e17b73f8","branch":"fr/e17b73f8-create-the-page-skeleton-in-index-html","prUrl":"memory://o/kite/pull/3","buildsOn":[]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:53.049Z INFO  [merge] merge record {"taskId":"019cbd02-c1ff-7371-8f02-89e7e17b73f8","prUrl":"memory://o/kite/pull/3","state":"left_to_you","status":"not_allowed","sentence":"#3 waits for you to merge it: press Merge on the Overview."}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:53.244Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01f-714d-bacf-951b235e299b","kind":"fake","driver":"loop","agentId":"019cbd02-c01d-73b7-9fc5-e7748074f2b1","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:53.268Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c1ff-7372-9ec9-0cd6c5bd789f","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:53.270Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-hVp8Vp/worktrees/019cbd02-c1ff-7372-9ec9-0cd6c5bd789f","network":"none","egressProxyPort":36053}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:53.533Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-c1ff-7372-9ec9-0cd6c5bd789f","branch":"fr/c5bd789f-add-the-page-behaviour-in-script-js","prUrl":"memory://o/kite/pull/4","buildsOn":[3]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:53.694Z INFO  [merge] merge record {"taskId":"019cbd02-c1ff-7372-9ec9-0cd6c5bd789f","prUrl":"memory://o/kite/pull/4","state":"left_to_you","status":"not_allowed","sentence":"#4 waits for you to merge it: press Merge on the Overview."}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:53.818Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01f-714d-bacf-951b235e299b","kind":"fake","driver":"loop","agentId":"019cbd02-c01d-73b7-9fc5-e7748074f2b1","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:53.840Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c1ff-7373-9394-3beb11de5876","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:53.848Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-hVp8Vp/worktrees/019cbd02-c1ff-7373-9394-3beb11de5876","network":"none","egressProxyPort":34583}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:54.104Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-c1ff-7373-9394-3beb11de5876","branch":"fr/11de5876-style-the-page-in-styles-css","prUrl":"memory://o/kite/pull/5","buildsOn":[3]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:54.283Z INFO  [merge] merge record {"taskId":"019cbd02-c1ff-7373-9394-3beb11de5876","prUrl":"memory://o/kite/pull/5","state":"left_to_you","status":"not_allowed","sentence":"#5 waits for you to merge it: press Merge on the Overview."}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:54.476Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01f-714d-bacf-951b235e299b","kind":"fake","driver":"loop","agentId":"019cbd02-c01d-73b7-9fc5-e7748074f2b1","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:54.503Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c200-7215-beb9-01f7250a12df","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:54.505Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-hVp8Vp/worktrees/019cbd02-c200-7215-beb9-01f7250a12df","network":"none","egressProxyPort":39871}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:54.883Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-c200-7215-beb9-01f7250a12df","branch":"fr/250a12df-check-that-index-html-styles-css-and-scr","prUrl":"memory://o/kite/pull/6","buildsOn":[3,4,5]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:55.081Z INFO  [merge] merge record {"taskId":"019cbd02-c200-7215-beb9-01f7250a12df","prUrl":"memory://o/kite/pull/6","state":"left_to_you","status":"not_allowed","sentence":"#6 waits for you to merge it: press Merge on the Overview."}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:55.243Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01f-714d-bacf-951b235e299b","kind":"fake","driver":"loop","agentId":"019cbd02-c01d-73b7-9fc5-e7748074f2b1","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:55.266Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c200-7216-84a1-dbe83f9dcd46","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:55.268Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-hVp8Vp/worktrees/019cbd02-c200-7216-84a1-dbe83f9dcd46","network":"none","egressProxyPort":35129}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:55.601Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-c200-7216-84a1-dbe83f9dcd46","branch":"fr/3f9dcd46-write-the-readme-what-the-page-does-and","prUrl":"memory://o/kite/pull/7","buildsOn":[3,4]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:55.809Z INFO  [merge] merge record {"taskId":"019cbd02-c200-7216-84a1-dbe83f9dcd46","prUrl":"memory://o/kite/pull/7","state":"left_to_you","status":"not_allowed","sentence":"#7 waits for you to merge it: press Merge on the Overview."}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:55.967Z INFO  [project-docs] repository guide checked on the intake's docs pull request {"projectId":"019cbd02-c087-7531-a54e-26c6170e913d","prUrl":"memory://o/kite/pull/1","changed":false}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:56.043Z WARN  [notify] not delivered {"kind":"session_ended","humanId":"019cbd02-c01a-7472-9f21-18c062514a4a","outcome":"failed","reasons":["desktop: no shell connected (OS notifier off)","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:56.089Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01f-714d-bacf-951b235e299b","kind":"fake","driver":"loop","agentId":"019cbd02-c01d-73b7-9fc5-e7748074f2b1","runner":"pc"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:56.095Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01f-714d-bacf-951b235e299b","kind":"fake","driver":"loop","agentId":"019cbd02-c01d-73b7-9fc5-e7748074f2b1","runner":"pc"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:56.445Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-c01f-714d-bacf-951b235e299b","kind":"fake","driver":"loop","agentId":"019cbd02-c01d-73b7-9fc5-e7748074f2b1","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:56.480Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-c200-7215-beb9-01f7250a12df","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:56.482Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-hVp8Vp/worktrees/019cbd02-c200-7215-beb9-01f7250a12df","network":"none","egressProxyPort":44837}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:56.827Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-c200-7215-beb9-01f7250a12df","branch":"fr/250a12df-check-that-index-html-styles-css-and-scr","prUrl":"memory://o/kite/pull/6","buildsOn":[3,4,5]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:57.035Z INFO  [merge] merge record {"taskId":"019cbd02-c200-7215-beb9-01f7250a12df","prUrl":"memory://o/kite/pull/6","state":"left_to_you","status":"not_allowed","sentence":"#6 waits for you to merge it: press Merge on the Overview."}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+2026-12-10T16:36:57.141Z WARN  [notify] not delivered {"kind":"session_ended","humanId":"019cbd02-c01a-7472-9f21-18c062514a4a","outcome":"failed","reasons":["desktop: no shell connected (OS notifier off)","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.182Z INFO  [compose] install identity {"humanId":"019cbd02-d4ea-7272-9f88-128530f3baf9","source":"created"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.213Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.239Z INFO  [compose] runtime composed {"stateUrl":"sqlite::memory:","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"J","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":true,"desktopDevice":"vm","remote":"off"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.242Z INFO  [create-project] project docs deferred to the intake {"projectId":"019cbd02-d4ea-7296-bc53-977b936af104"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.340Z WARN  [intake] intake reply refused; asking the model once more {"projectId":"019cbd02-d4ea-7296-bc53-977b936af104","error":"intake: the model's reply is not a JSON object"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.342Z WARN  [intake] automatic intake failed {"projectId":"019cbd02-d4ea-7296-bc53-977b936af104","error":"intake: the model's reply is not a JSON object"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.481Z INFO  [intake] intake proposal filed {"projectId":"019cbd02-d4ea-7296-bc53-977b936af104","requestId":"019cbd02-d4ea-72a2-b69d-c5f542783c40","costUsdMicro":3818}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.482Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"019cbd02-d4ea-7272-9f88-128530f3baf9","outcome":"failed","reasons":["desktop: no shell connected (OS notifier off)","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.621Z INFO  [intake] intake docs pull request ready {"projectId":"019cbd02-d4ea-7296-bc53-977b936af104","prUrl":"memory://o/kite-window/pull/1"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.663Z INFO  [intake] intake applied {"requestId":"019cbd02-d4ea-72a2-b69d-c5f542783c40","projectId":"019cbd02-d4ea-7296-bc53-977b936af104","milestones":1,"tasks":5,"docs":"repository"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.667Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-d4ea-7276-b291-dd36ff7ab575","kind":"fake","driver":"loop","agentId":"019cbd02-d4ea-7273-bfb2-c546ec076d1f","runner":"pc"}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.811Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-d4ea-7276-b291-dd36ff7ab575","kind":"fake","driver":"loop","agentId":"019cbd02-d4ea-7273-bfb2-c546ec076d1f","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.833Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-d4ea-72aa-8a28-297c3ac50581","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:57.835Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-TqHLOG/worktrees/019cbd02-d4ea-72aa-8a28-297c3ac50581","network":"none","egressProxyPort":35577}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:58.066Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-d4ea-72aa-8a28-297c3ac50581","branch":"fr/3ac50581-create-the-page-skeleton-in-index-html","prUrl":"memory://o/kite-window/pull/3","buildsOn":[]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:58.193Z INFO  [merge] merge record {"taskId":"019cbd02-d4ea-72aa-8a28-297c3ac50581","prUrl":"memory://o/kite-window/pull/3","state":"left_to_you","status":"not_allowed","sentence":"#3 waits for you to merge it: press Merge on the Overview."}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:58.358Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-d4ea-7276-b291-dd36ff7ab575","kind":"fake","driver":"loop","agentId":"019cbd02-d4ea-7273-bfb2-c546ec076d1f","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:58.382Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-d4ea-72ab-9a2e-fd890173c8a2","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:58.384Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-TqHLOG/worktrees/019cbd02-d4ea-72ab-9a2e-fd890173c8a2","network":"none","egressProxyPort":43327}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:58.685Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-d4ea-72ab-9a2e-fd890173c8a2","branch":"fr/0173c8a2-add-the-page-behaviour-in-script-js","prUrl":"memory://o/kite-window/pull/4","buildsOn":[3]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:58.877Z INFO  [merge] merge record {"taskId":"019cbd02-d4ea-72ab-9a2e-fd890173c8a2","prUrl":"memory://o/kite-window/pull/4","state":"left_to_you","status":"not_allowed","sentence":"#4 waits for you to merge it: press Merge on the Overview."}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:59.038Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-d4ea-7276-b291-dd36ff7ab575","kind":"fake","driver":"loop","agentId":"019cbd02-d4ea-7273-bfb2-c546ec076d1f","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:59.064Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-d4ea-72ac-abdf-9f2f2ed07a3a","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:59.066Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-TqHLOG/worktrees/019cbd02-d4ea-72ac-abdf-9f2f2ed07a3a","network":"none","egressProxyPort":39771}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:59.382Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-d4ea-72ac-abdf-9f2f2ed07a3a","branch":"fr/2ed07a3a-style-the-page-in-styles-css","prUrl":"memory://o/kite-window/pull/5","buildsOn":[3]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:59.614Z INFO  [merge] merge record {"taskId":"019cbd02-d4ea-72ac-abdf-9f2f2ed07a3a","prUrl":"memory://o/kite-window/pull/5","state":"left_to_you","status":"not_allowed","sentence":"#5 waits for you to merge it: press Merge on the Overview."}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:59.832Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-d4ea-7276-b291-dd36ff7ab575","kind":"fake","driver":"loop","agentId":"019cbd02-d4ea-7273-bfb2-c546ec076d1f","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:59.862Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-d4ea-72ad-a516-03545b5c271f","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:36:59.864Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-TqHLOG/worktrees/019cbd02-d4ea-72ad-a516-03545b5c271f","network":"none","egressProxyPort":46529}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:37:00.284Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-d4ea-72ad-a516-03545b5c271f","branch":"fr/5b5c271f-check-that-index-html-styles-css-and-scr","prUrl":"memory://o/kite-window/pull/6","buildsOn":[3,4,5]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:37:00.503Z INFO  [merge] merge record {"taskId":"019cbd02-d4ea-72ad-a516-03545b5c271f","prUrl":"memory://o/kite-window/pull/6","state":"left_to_you","status":"not_allowed","sentence":"#6 waits for you to merge it: press Merge on the Overview."}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:37:00.662Z INFO  [billing-pick] billing source picked {"sourceId":"019cbd02-d4ea-7276-b291-dd36ff7ab575","kind":"fake","driver":"loop","agentId":"019cbd02-d4ea-7273-bfb2-c546ec076d1f","runner":"pc"}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:37:00.685Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"019cbd02-d4ea-72ae-aa41-a5b32cc58462","riskTier":1}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:37:00.686Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/fr-ui-real-needs-me-TqHLOG/worktrees/019cbd02-d4ea-72ae-aa41-a5b32cc58462","network":"none","egressProxyPort":33419}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:37:00.973Z INFO  [pr-executor] pull request ready {"taskId":"019cbd02-d4ea-72ae-aa41-a5b32cc58462","branch":"fr/2cc58462-write-the-readme-what-the-page-does-and","prUrl":"memory://o/kite-window/pull/7","buildsOn":[3,4]}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:37:01.140Z INFO  [merge] merge record {"taskId":"019cbd02-d4ea-72ae-aa41-a5b32cc58462","prUrl":"memory://o/kite-window/pull/7","state":"left_to_you","status":"not_allowed","sentence":"#7 waits for you to merge it: press Merge on the Overview."}
+
+stdout | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:37:01.270Z INFO  [project-docs] repository guide checked on the intake's docs pull request {"projectId":"019cbd02-d4ea-7296-bc53-977b936af104","prUrl":"memory://o/kite-window/pull/1","changed":false}
+
+stderr | test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+2026-12-10T16:37:01.310Z WARN  [notify] not delivered {"kind":"session_ended","humanId":"019cbd02-d4ea-7272-9f88-128530f3baf9","outcome":"failed","reasons":["desktop: no shell connected (OS notifier off)","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+ ❯ test/real-daemon-skills.test.ts (23 tests | 2 failed | 21 skipped) 9825ms
+     × fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out 5381ms
+     × fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again 4157ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched for the tester and the critic after the plan: the drawer, the Redo run's brief and log line and the critic's review have kite-tests; kite-style-notes stays out
+AssertionError: expected 'Skills for this run, from /tmp/frbenc…' to match /^Skills for this run, from .*kite-ski…/
+
+- Expected:
+/^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\.$/
+
++ Received:
+"Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/f at 461480d: kite-house-style, kite-tests."
+
+ ❯ test/real-daemon-skills.test.ts:2159:27
+    2157|       const runLines = [...new Set(person.filter((l) => l.startsWith("…
+    2158|       expect(runLines).toHaveLength(1);
+    2159|       expect(runLines[0]).toMatch(
+       |                           ^
+    2160|         // Both fetched at the source's one commit: one place, both na…
+    2161|         /^Skills for this run, from .*kite-skills\.git, folder skills …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/real-daemon-skills.test.ts > F20: a skill fetched after the plan joins the planned task's next run (ADR 0124 amendment 2026-12-10) > fetched while the plan card waits: the card, the drawer, the run's line and brief have kite-tests; kite-style-notes, shown to the planner and left out, stays out when ticked again
+AssertionError: expected 'Skills for this run, from /tmp/frbenc…' to match /^Skills for this run, from .*kite-ski…/
+
+- Expected:
+/^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\.$/
+
++ Received:
+"Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8t8/f at 461480d: kite-house-style, kite-tests."
+
+ ❯ test/real-daemon-skills.test.ts:2265:29
+    2263|       const firstLines = [...new Set(firstRun.filter((l) => l.startsWi…
+    2264|       expect(firstLines).toHaveLength(1);
+    2265|       expect(firstLines[0]).toMatch(
+       |                             ^
+    2266|         /^Skills for this run, from .*kite-skills\.git, folder skills …
+    2267|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 21 skipped (23)
+   Start at  16:36:44
+   Duration  16.48s (transform 4.80s, setup 120ms, import 6.35s, tests 9.83s, environment 0ms)
+

@@ -1,0 +1,63 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7/apps/ui
+
+stdout | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:26:48.098Z INFO  [compose] install identity {"humanId":"019cbd02-c024-714b-ab7e-16f9b8ca074e","source":"created"}
+
+stdout | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:26:48.100Z INFO  [compose] install identity recorded in the settings folder {"humanId":"019cbd02-c024-714b-ab7e-16f9b8ca074e"}
+
+stdout | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:26:48.143Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:26:48.190Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frt-tptx8f/fr-ui-real-w8j-merge-8CFXs5/home/state.sqlite","vault":"memory","provider":"fake","registry":"/home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7/evals/registry","human":"J","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":true,"desktopDevice":"vm","remote":"off"}
+
+stdout | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:26:48.738Z INFO  [project-docs] standard docs scaffolded {"projectId":"019cbd02-c0b8-750b-ba7b-6839d7c8bc37","location":"repo","created":8,"prUrl":"http://127.0.0.1:36789/alice/stopwait/pull/1","firstCommit":false}
+
+stderr | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:26:49.394Z WARN  [killswitch] stopped {"stoppedRuns":0,"killedProcesses":0,"revokedTokens":"[REDACTED]","durationMs":1,"scope":"all","reason":"kill switch from the app","by":"stop_all"}
+2026-12-10T12:26:49.395Z WARN  [browser] revoked {"scope":"all","reason":"kill switch","sessions":0,"browsers":0}
+
+stderr | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:26:49.408Z WARN  [notify] not delivered {"kind":"kill_switch","humanId":"019cbd02-c024-714b-ab7e-16f9b8ca074e","outcome":"failed","reasons":["desktop: no shell connected and notify-send is not on PATH","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stderr | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:26:49.670Z WARN  [killfile] kill request received {"scope":"all","by":"daemon","reason":"kill switch from the app"}
+
+stderr | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:26:49.672Z WARN  [killswitch] stopped {"stoppedRuns":0,"killedProcesses":0,"revokedTokens":"[REDACTED]","durationMs":1,"scope":"all","reason":"daemon: kill switch from the app","by":"stop_all"}
+2026-12-10T12:26:49.672Z WARN  [browser] revoked {"scope":"all","reason":"kill switch","sessions":0,"browsers":0}
+
+stderr | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:26:49.673Z WARN  [notify] not delivered {"kind":"kill_switch","humanId":"019cbd02-c024-714b-ab7e-16f9b8ca074e","outcome":"failed","reasons":["desktop: no shell connected and notify-send is not on PATH","telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+2026-12-10T12:27:29.695Z INFO  [merge] merge record {"taskId":"019cbd02-c2af-71e3-949e-923f1c038e7b","prUrl":"http://127.0.0.1:36789/alice/stopwait/pull/2","state":"merged"}
+2026-12-10T12:27:29.696Z INFO  [compose] pull request merged {"taskId":"019cbd02-c2af-71e3-949e-923f1c038e7b","mergeSha":"fab8c7072095ca9f792947fd0ba735f6cb38b276","method":"merge"}
+
+ ❯ test/real-daemon-quit.test.ts (12 tests | 1 failed | 11 skipped) 41924ms
+     × F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it 41891ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/real-daemon-quit.test.ts > w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > F19 fixup: Merge while GitHub answers 'Base branch was modified', then Stop all during the wait: no merge call follows, the Overview row and the Tasks row say Stop all stopped it and that it merges once sessions are allowed again, also after a restart, nothing is tried while Stop all holds, and Allow sessions again merges it
+Error: timed out waiting for the merge to stop ({"id":"019cbd02-c3a6-7341-8f07-7f298545014a","created_at":"2026-03-05T08:00:00.934Z","updated_at":"2026-03-05T08:00:01.168Z","author_agent":"019cbd02-c027-7700-8957-8600c79d5ad7","author_human":null,"version":3,"task_id":"019cbd02-c2af-71e3-949e-923f1c038e7b","project_id":"019cbd02-c0b8-750b-ba7b-6839d7c8bc37","agent_id":"019cbd02-c027-7700-8957-8600c79d5ad7","pr_number":2,"pr_url":"http://127.0.0.1:36789/alice/stopwait/pull/2","reviewed_head_sha":"03afc6c1c58a00852ab23ee37ba48a1e3e366e13","reviewed_base_sha":null,"own_change_id":null,"state":"merging","approval":"person","approved_by":"019cbd02-c024-714b-ab7e-16f9b8ca074e","merge_sha":null,"method":null,"attempts":1,"sentence":"#2 merges now: you pressed Merge.","last_outcome":null,"take_out_pr_number":null,"take_out_pr_url":null,"take_out_state":null,"rebuild_owed_for":null,"merged_at":null})
+ ❯ eventually test/real-daemon-harness.ts:177:9
+    175|     await new Promise((r) => setTimeout(r, 5));
+    176|   }
+    177|   throw new Error(`timed out waiting for ${what} (${await seen()})`);
+       |         ^
+    178| }
+    179|
+ ❯ test/real-daemon-quit.test.ts:1310:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 skipped (12)
+   Start at  12:26:39
+   Duration  50.72s (transform 6.55s, setup 147ms, import 8.46s, tests 41.92s, environment 0ms)
+

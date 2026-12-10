@@ -1,0 +1,436 @@
+
+ RUN  v4.1.12 /tmp/frbench/step3/review-wt
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.051Z INFO  [compose] install identity {"humanId":"01a25e80-5b40-745d-bc29-d27aacf8f11f","source":"created"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.053Z INFO  [compose] install identity recorded in the settings folder {"humanId":"01a25e80-5b40-745d-bc29-d27aacf8f11f"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.095Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.140Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-home-Ak1Fyz/state.sqlite","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"Ada","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.174Z INFO  [project-docs] standard docs scaffolded {"projectId":"01a25e80-5b40-7480-8029-41274a728041","location":"data_dir","created":9,"prUrl":null,"firstCommit":false}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.273Z INFO  [billing-pick] billing source picked {"sourceId":"01a25e80-5b40-7461-a197-e43c3ab58bc8","kind":"fake","driver":"loop","agentId":"01a25e80-5b40-745e-b920-f341159b5f14","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.279Z INFO  [billing-pick] billing source picked {"sourceId":"01a25e80-5b40-7461-a197-e43c3ab58bc8","kind":"fake","driver":"loop","agentId":"01a25e80-5b40-745e-b920-f341159b5f14","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.306Z INFO  [repo-create] no repository proposed {"projectId":"01a25e80-5b40-7480-8029-41274a728041","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.402Z INFO  [billing-pick] billing source picked {"sourceId":"01a25e80-5b40-7461-a197-e43c3ab58bc8","kind":"fake","driver":"loop","agentId":"01a25e80-5b40-745e-b920-f341159b5f14","runner":"pc"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.412Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a25e80-5b40-7486-92c7-5d7a9b663fb7","riskTier":1}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.419Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-home-Ak1Fyz/data/projects/01a25e80-5b40-7480-8029-41274a728041/workspace","network":"none","egressProxyPort":36903}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+2026-12-10T16:35:49.616Z WARN  [notify] not delivered {"kind":"session_ended","humanId":"01a25e80-5b40-745d-bc29-d27aacf8f11f","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > after the daemon starts again: the drawer still names kite-tests, the next Redo run has it and the notes stay out; a task chat adds gets every skill on for the tester
+2026-12-10T16:35:49.653Z INFO  [compose] install identity {"humanId":"01a25e80-5b40-745d-bc29-d27aacf8f11f","source":"only"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > after the daemon starts again: the drawer still names kite-tests, the next Redo run has it and the notes stay out; a task chat adds gets every skill on for the tester
+2026-12-10T16:35:49.683Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > after the daemon starts again: the drawer still names kite-tests, the next Redo run has it and the notes stay out; a task chat adds gets every skill on for the tester
+2026-12-10T16:35:49.700Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-home-Ak1Fyz/state.sqlite","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"Ada","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:49.806Z INFO  [compose] install identity {"humanId":"01a25ef7-6000-75c6-8827-7f5190a76a72","source":"created"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:49.806Z INFO  [compose] install identity recorded in the settings folder {"humanId":"01a25ef7-6000-75c6-8827-7f5190a76a72"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:49.839Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:49.854Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-paths-home-mrD46U/state.sqlite","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"Ada","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:49.868Z INFO  [project-docs] standard docs scaffolded {"projectId":"01a25ef7-6000-75e9-a0e9-3cf4eac507f1","location":"data_dir","created":9,"prUrl":null,"firstCommit":false}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:49.880Z INFO  [project-docs] standard docs scaffolded {"projectId":"01a25ef7-6000-75ea-843b-4247771f8cd8","location":"data_dir","created":9,"prUrl":null,"firstCommit":false}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:49.948Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-75ca-a094-c466c3da06ea","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-75c7-8568-e85cc81c7325","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:49.958Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-75ca-a094-c466c3da06ea","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-75c7-8568-e85cc81c7325","runner":"pc"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:49.976Z WARN  [notify] not delivered {"kind":"request_opened","humanId":"01a25ef7-6000-75c6-8827-7f5190a76a72","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:49.999Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-75ca-a094-c466c3da06ea","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-75c7-8568-e85cc81c7325","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.003Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-75ca-a094-c466c3da06ea","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-75c7-8568-e85cc81c7325","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.015Z INFO  [repo-create] no repository proposed {"projectId":"01a25ef7-6000-75e9-a0e9-3cf4eac507f1","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.102Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-75ca-a094-c466c3da06ea","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-75c7-8568-e85cc81c7325","runner":"pc"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.108Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a25ef7-6000-75f0-a1fd-64fb85a7cf88","riskTier":1}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.110Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-paths-home-mrD46U/data/projects/01a25ef7-6000-75e9-a0e9-3cf4eac507f1/workspace","network":"none","egressProxyPort":41381}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.256Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-75ca-a094-c466c3da06ea","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-75c7-8568-e85cc81c7325","runner":"pc"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.262Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a25ef7-6000-75f7-94a7-3aeb20693c5c","riskTier":1}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.262Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-paths-home-mrD46U/data/projects/01a25ef7-6000-75e9-a0e9-3cf4eac507f1/workspace","network":"none","egressProxyPort":44863}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.394Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-75ca-a094-c466c3da06ea","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-75c7-8568-e85cc81c7325","runner":"pc"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.400Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a25ef7-6000-75f8-9a77-8e7e07e143c0","riskTier":1}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.400Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-paths-home-mrD46U/data/projects/01a25ef7-6000-75e9-a0e9-3cf4eac507f1/workspace","network":"none","egressProxyPort":40799}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+2026-12-10T16:35:50.524Z WARN  [notify] not delivered {"kind":"session_ended","humanId":"01a25ef7-6000-75c6-8827-7f5190a76a72","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.634Z INFO  [compose] install identity {"humanId":"01a25ef7-6000-7661-ae22-dffa4d86dcaf","source":"created"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.634Z INFO  [compose] install identity recorded in the settings folder {"humanId":"01a25ef7-6000-7661-ae22-dffa4d86dcaf"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.664Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.682Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-a-IU1Sib/state.sqlite","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"Ada","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.698Z INFO  [project-docs] standard docs scaffolded {"projectId":"01a25ef7-6000-7684-8f9b-1bb89f79608e","location":"data_dir","created":9,"prUrl":null,"firstCommit":false}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.767Z INFO  [intake] intake proposal filed {"projectId":"01a25ef7-6000-7684-8f9b-1bb89f79608e","requestId":"01a25ef7-6000-768c-86c5-aeada0a83432","costUsdMicro":3290}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.768Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a25ef7-6000-7661-ae22-dffa4d86dcaf","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.790Z INFO  [compose] install identity {"humanId":"01a25ef7-6000-7661-ae22-dffa4d86dcaf","source":"only"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.817Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.832Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-a-IU1Sib/state.sqlite","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"Ada","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.837Z WARN  [intake] skills not read at Approve: the plan's lists are stored as planned {"requestId":"01a25ef7-6000-768c-86c5-aeada0a83432","projectId":"01a25ef7-6000-7684-8f9b-1bb89f79608e","error":"SQLITE_BUSY: database is locked"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.850Z INFO  [intake] intake applied {"requestId":"01a25ef7-6000-768c-86c5-aeada0a83432","projectId":"01a25ef7-6000-7684-8f9b-1bb89f79608e","milestones":1,"tasks":2,"docs":"workspace"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.856Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-7665-bb50-eb9ff0afbd6d","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-7662-bd0f-f6284acfe167","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.859Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-7665-bb50-eb9ff0afbd6d","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-7662-bd0f-f6284acfe167","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.869Z INFO  [repo-create] no repository proposed {"projectId":"01a25ef7-6000-7684-8f9b-1bb89f79608e","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.944Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-7665-bb50-eb9ff0afbd6d","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-7662-bd0f-f6284acfe167","runner":"pc"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.948Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a25ef7-6000-7690-a5ff-9cbff5b0c4a5","riskTier":1}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:50.949Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-a-IU1Sib/data/projects/01a25ef7-6000-7684-8f9b-1bb89f79608e/workspace","network":"none","egressProxyPort":37959}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:51.115Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-7665-bb50-eb9ff0afbd6d","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-7662-bd0f-f6284acfe167","runner":"pc"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:51.122Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a25ef7-6000-7691-8b7d-8ec9c192a9de","riskTier":1}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:51.123Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-a-IU1Sib/data/projects/01a25ef7-6000-7684-8f9b-1bb89f79608e/workspace","network":"none","egressProxyPort":37337}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+2026-12-10T16:35:51.275Z WARN  [notify] not delivered {"kind":"session_ended","humanId":"01a25ef7-6000-7661-ae22-dffa4d86dcaf","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.322Z INFO  [compose] install identity {"humanId":"01a25ef7-6000-76ed-be9f-a1d7476cc885","source":"created"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.323Z INFO  [compose] install identity recorded in the settings folder {"humanId":"01a25ef7-6000-76ed-be9f-a1d7476cc885"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.353Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.370Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-b-ik6lXs/state.sqlite","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"Ada","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.391Z INFO  [project-docs] standard docs scaffolded {"projectId":"01a25ef7-6000-7710-95b9-5e91f82bd2ac","location":"data_dir","created":9,"prUrl":null,"firstCommit":false}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.453Z INFO  [intake] intake proposal filed {"projectId":"01a25ef7-6000-7710-95b9-5e91f82bd2ac","requestId":"01a25ef7-6000-7718-9efb-60e1fcac3b21","costUsdMicro":3290}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.453Z WARN  [notify] not delivered {"kind":"request_blocking","humanId":"01a25ef7-6000-76ed-be9f-a1d7476cc885","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.478Z INFO  [compose] install identity {"humanId":"01a25ef7-6000-76ed-be9f-a1d7476cc885","source":"only"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.509Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.523Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-b-ik6lXs/state.sqlite","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"Ada","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.528Z WARN  [intake] skills not read at Approve: the plan's lists are stored as planned {"requestId":"01a25ef7-6000-7718-9efb-60e1fcac3b21","projectId":"01a25ef7-6000-7710-95b9-5e91f82bd2ac","error":"SQLITE_BUSY: database is locked"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.539Z INFO  [intake] intake applied {"requestId":"01a25ef7-6000-7718-9efb-60e1fcac3b21","projectId":"01a25ef7-6000-7710-95b9-5e91f82bd2ac","milestones":1,"tasks":2,"docs":"workspace"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.547Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-76f1-933c-28962db2ff74","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-76ee-b317-5df55b933980","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.552Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-76f1-933c-28962db2ff74","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-76ee-b317-5df55b933980","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.572Z INFO  [repo-create] no repository proposed {"projectId":"01a25ef7-6000-7710-95b9-5e91f82bd2ac","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.655Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-76f1-933c-28962db2ff74","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-76ee-b317-5df55b933980","runner":"pc"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.660Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a25ef7-6000-771c-90ad-e65daf79cca7","riskTier":1}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.661Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-b-ik6lXs/data/projects/01a25ef7-6000-7710-95b9-5e91f82bd2ac/workspace","network":"none","egressProxyPort":34249}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.840Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-76f1-933c-28962db2ff74","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-76ee-b317-5df55b933980","runner":"pc"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.848Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a25ef7-6000-771d-9ebe-9db54b9d6b92","riskTier":1}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.850Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-b-ik6lXs/data/projects/01a25ef7-6000-7710-95b9-5e91f82bd2ac/workspace","network":"none","egressProxyPort":46277}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+2026-12-10T16:35:51.994Z WARN  [notify] not delivered {"kind":"session_ended","humanId":"01a25ef7-6000-76ed-be9f-a1d7476cc885","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.035Z INFO  [compose] install identity {"humanId":"01a25ef7-6000-7779-a685-cd2e13ae55ea","source":"created"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.035Z INFO  [compose] install identity recorded in the settings folder {"humanId":"01a25ef7-6000-7779-a685-cd2e13ae55ea"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.067Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.083Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-c-Z2ud0y/state.sqlite","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"Ada","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.094Z INFO  [project-docs] standard docs scaffolded {"projectId":"01a25ef7-6000-779c-a1f2-0b385170b51b","location":"data_dir","created":9,"prUrl":null,"firstCommit":false}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.155Z INFO  [compose] install identity {"humanId":"01a25ef7-6000-7779-a685-cd2e13ae55ea","source":"only"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.184Z INFO  [sandbox:readiness] sandbox readiness {"state":"not_installed","image":"forerunner-runner:local","engine":"none","reason":"test: no engine"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.201Z INFO  [compose] runtime composed {"stateUrl":"sqlite:/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-c-Z2ud0y/state.sqlite","vault":"memory","provider":"fake","registry":"/tmp/frbench/step3/review-wt/evals/registry","human":"Ada","agent":"Alice","critic":"Critic","sandbox":"not_installed (none, forerunner-runner:local)","browser":"static","email":"off","billingSources":["fake"],"planAllowance":"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)","sdkHostCommands":false,"bridgedTools":0,"mirrors":0,"calibration":"monthly","handoverProjects":0,"services":false,"desktopDevice":"none","remote":"off"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.203Z WARN  [compose] skills not read for a price {"projectId":"01a25ef7-6000-779c-a1f2-0b385170b51b","error":"SQLITE_BUSY: database is locked"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.213Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-777d-ae82-bc2b0051a11f","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-777a-9260-e291352bc08e","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.216Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-777d-ae82-bc2b0051a11f","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-777a-9260-e291352bc08e","runner":"pc"}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.233Z INFO  [repo-create] no repository proposed {"projectId":"01a25ef7-6000-779c-a1f2-0b385170b51b","error":"Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again."}
+
+stdout | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.323Z INFO  [billing-pick] billing source picked {"sourceId":"01a25ef7-6000-777d-ae82-bc2b0051a11f","kind":"fake","driver":"loop","agentId":"01a25ef7-6000-777a-9260-e291352bc08e","runner":"pc"}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.330Z WARN  [sandbox] sandbox: process (no container engine): test: no engine {"taskId":"01a25ef7-6000-77a2-9b4f-b286cc1aab75","riskTier":1}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.330Z WARN  [sandbox:process] sandbox: process (no container engine) {"worktree":"/tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-c-Z2ud0y/data/projects/01a25ef7-6000-779c-a1f2-0b385170b51b/workspace","network":"none","egressProxyPort":36299}
+
+stderr | packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+2026-12-10T16:35:52.459Z WARN  [notify] not delivered {"kind":"session_ended","humanId":"01a25ef7-6000-7779-a685-cd2e13ae55ea","outcome":"no_channel","reasons":["telegram: no Telegram chat id","signal: no Signal sender account configured","email: no email sender: enable the agent email capability"]}
+
+ ❯ |unit| packages/runtime/test/skills-late-join.test.ts (6 tests | 6 failed) 3561ms
+     × fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update 625ms
+     × after the daemon starts again: the drawer still names kite-tests, the next Redo run has it and the notes stay out; a task chat adds gets every skill on for the tester 62ms
+     × a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out 754ms
+     × Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out 685ms
+     × Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out 715ms
+     × POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out 467ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > fetched after the plan and ticked for the tester and the critic: the Redo run, the critic's review, the log line and the drawer have it; kite-style-notes, on before the plan and left out, stays out after a version update
+AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+-   "Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-src-UDdYW5/kite-skills.git, folder skills at f705d30: kite-house-style.",
++   "Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/f at f705d30: kite-house-style.",
+  ]
+
+ ❯ packages/runtime/test/skills-late-join.test.ts:235:29
+    233|       expect((await call("GET", `/tasks/${taskId}`)).skills).toEqual([…
+    234|       const ran = await start(projectId);
+    235|       expect(runLines(ran)).toEqual([
+       |                             ^
+    236|         `Skills for this run, ${from(versions["kite-house-style"] ?? "…
+    237|       ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  |unit| packages/runtime/test/skills-late-join.test.ts > F20: a skill added after the plan joins the task's next run, the critic's review and the drawer; one the plan left out stays out > after the daemon starts again: the drawer still names kite-tests, the next Redo run has it and the notes stay out; a task chat adds gets every skill on for the tester
+AssertionError: expected [ 'kite-house-style' ] to deeply equal [ 'kite-house-style', 'kite-tests' ]
+
+- Expected
++ Received
+
+  [
+    "kite-house-style",
+-   "kite-tests",
+  ]
+
+ ❯ packages/runtime/test/skills-late-join.test.ts:302:62
+    300|     try {
+    301|       const { rt, call, start } = second;
+    302|       expect((await call("GET", `/tasks/${taskId}`)).skills).toEqual([
+       |                                                              ^
+    303|         "kite-house-style",
+    304|         "kite-tests",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  |unit| packages/runtime/test/skills-late-join.test.ts > F20 fixup: a late skill reaches every part a split adds, a run the ladder hands on, and the Start dialog's figure > a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out
+AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+-   "Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-paths-src-ttieFl/kite-skills.git, folder skills at 82bdd19: kite-house-style, kite-tests.",
++   "Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/f at 82bdd19: kite-house-style, kite-tests.",
+  ]
+
+ ❯ packages/runtime/test/skills-late-join.test.ts:521:29
+    519|       const splitBefore = rt0.specialistCalls.length;
+    520|       const ran = await start(splitP);
+    521|       expect(runLines(ran)).toEqual([both(version)]);
+       |                             ^
+    522|       expect(ran.join("\n")).not.toContain("kite-style-notes");
+    523|       for (const title of parts) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  |unit| packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card filed before it kept what the planner was shown: the drawer, the run's line and brief have kite-house-style alone; kite-style-notes stays out
+AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+-   "Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-src-uY7vTb/kite-skills.git, folder skills at 524dcd7: kite-house-style.",
++   "Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/f at 524dcd7: kite-house-style.",
+  ]
+
+ ❯ packages/runtime/test/skills-late-join.test.ts:713:31
+    711|         "kite-house-style",
+    712|       ]);
+    713|       expect(runLines(lines)).toEqual([line(version, "kite-house-style…
+       |                               ^
+    714|       expect(lines.join("\n")).not.toContain("kite-style-notes");
+    715|       const brief = told(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  |unit| packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > Approve after a restart while the skills cannot be read, on a card that kept what the planner was shown: the plan's list, and kite-tests fetched later still joins the next run; kite-style-notes stays out
+AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+-   "Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-src-uY7vTb/kite-skills.git, folder skills at 524dcd7: kite-house-style.",
++   "Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/f at 524dcd7: kite-house-style.",
+  ]
+
+ ❯ packages/runtime/test/skills-late-join.test.ts:739:31
+    737|       expect(read.failed(), "the read at Approve failed").toBe(1);
+    738|       expect((await call("GET", `/tasks/${tester.id}`)).skills).toEqua…
+    739|       expect(runLines(lines)).toEqual([line(version, "kite-house-style…
+       |                               ^
+    740|       // kite-tests, fetched after the plan for the tester: the drawer…
+    741|       await call("POST", "/skills/fetch", {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  |unit| packages/runtime/test/skills-late-join.test.ts > F20 fixup: a skills read that fails as the plan is stored lets no skill the plan left out join > POST /projects/:id/plan after a restart while the skills cannot be read for it: the drawer and the run have the plan's list; kite-style-notes stays out
+AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+-   "Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/fr-late-skills-unread-src-uY7vTb/kite-skills.git, folder skills at 524dcd7: kite-house-style.",
++   "Skills for this run, from /tmp/frbench/step3/long-temp-folder-like-windows-appdata-local-temp/frt-tpu8ri/f at 524dcd7: kite-house-style.",
+  ]
+
+ ❯ packages/runtime/test/skills-late-join.test.ts:812:29
+    810|       expect((await call("GET", `/tasks/${taskId}`)).skills).toEqual([…
+    811|       const ran = await start(projectId);
+    812|       expect(runLines(ran)).toEqual([line(version, "kite-house-style")…
+       |                             ^
+    813|       expect(ran.join("\n")).not.toContain("kite-style-notes");
+    814|     } finally {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+   Start at  16:35:42
+   Duration  10.29s (transform 5.03s, setup 33ms, import 6.52s, tests 3.56s, environment 0ms)
+

@@ -1,0 +1,194 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+2026-12-10T12:18:18.431Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-76f3-9da2-b0e974b070b6","branch":"fr/74b070b6-add-page","prUrl":"http://127.0.0.1:33175/alice/app/pull/1","buildsOn":[]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+2026-12-10T12:18:18.526Z INFO  [merge] merge record {"taskId":"01a15889-fa80-76f3-9da2-b0e974b070b6","prUrl":"http://127.0.0.1:33175/alice/app/pull/1","state":"left_to_you","status":"not_allowed","sentence":"#1 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+2026-12-10T12:18:19.043Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-770a-b521-d3003bf04e4a","branch":"fr/3bf04e4a-add-footer","prUrl":"http://127.0.0.1:33175/alice/app/pull/2","buildsOn":[1]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+2026-12-10T12:18:19.288Z INFO  [merge] merge record {"taskId":"01a15889-fa80-770a-b521-d3003bf04e4a","prUrl":"http://127.0.0.1:33175/alice/app/pull/2","state":"left_to_you","status":"not_allowed","sentence":"#2 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+2026-12-10T12:18:19.881Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-7721-81c2-bc5725a4733a","branch":"fr/25a4733a-add-header","prUrl":"http://127.0.0.1:33175/alice/app/pull/3","buildsOn":[1,2]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+2026-12-10T12:18:20.125Z INFO  [merge] merge record {"taskId":"01a15889-fa80-7721-81c2-bc5725a4733a","prUrl":"http://127.0.0.1:33175/alice/app/pull/3","state":"left_to_you","status":"not_allowed","sentence":"#3 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+2026-12-10T12:18:20.664Z INFO  [merge] merge record {"taskId":"01a15889-fa80-76f3-9da2-b0e974b070b6","prUrl":"http://127.0.0.1:33175/alice/app/pull/1","state":"merged"}
+
+stderr | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+2026-12-10T12:18:21.448Z WARN  [killswitch] stopped {"stoppedRuns":0,"killedProcesses":0,"revokedTokens":"[REDACTED]","durationMs":0,"scope":"all","reason":"Stop all","by":"stop_all"}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+2026-12-10T12:18:21.574Z INFO  [merge] merge record {"taskId":"01a15889-fa80-770a-b521-d3003bf04e4a","prUrl":"http://127.0.0.1:33175/alice/app/pull/2","state":"merged"}
+
+stderr | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+2026-12-10T12:18:21.871Z WARN  [pull-requests] merge in the app failed {"projectId":"01a15889-fa80-76f2-ad73-651ec36cae10","error":"run stopped by kill switch"}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts
+2026-12-10T12:18:25.206Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-7775-9f2e-70ce8ed37e5d","branch":"fr/8ed37e5d-add-page","prUrl":"http://127.0.0.1:42687/alice/app/pull/1","buildsOn":[]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts
+2026-12-10T12:18:25.318Z INFO  [merge] merge record {"taskId":"01a15889-fa80-7775-9f2e-70ce8ed37e5d","prUrl":"http://127.0.0.1:42687/alice/app/pull/1","state":"left_to_you","status":"not_allowed","sentence":"#1 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts
+2026-12-10T12:18:25.893Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-778c-aad3-b0cf88477fa8","branch":"fr/88477fa8-add-footer","prUrl":"http://127.0.0.1:42687/alice/app/pull/2","buildsOn":[1]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts
+2026-12-10T12:18:26.127Z INFO  [merge] merge record {"taskId":"01a15889-fa80-778c-aad3-b0cf88477fa8","prUrl":"http://127.0.0.1:42687/alice/app/pull/2","state":"left_to_you","status":"not_allowed","sentence":"#2 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts
+2026-12-10T12:18:26.711Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-77a3-9bd3-ef11ed2c1ce0","branch":"fr/ed2c1ce0-add-header","prUrl":"http://127.0.0.1:42687/alice/app/pull/3","buildsOn":[1,2]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts
+2026-12-10T12:18:26.943Z INFO  [merge] merge record {"taskId":"01a15889-fa80-77a3-9bd3-ef11ed2c1ce0","prUrl":"http://127.0.0.1:42687/alice/app/pull/3","state":"left_to_you","status":"not_allowed","sentence":"#3 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts
+2026-12-10T12:18:27.511Z INFO  [merge] merge record {"taskId":"01a15889-fa80-7775-9f2e-70ce8ed37e5d","prUrl":"http://127.0.0.1:42687/alice/app/pull/1","state":"merged"}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts
+2026-12-10T12:18:28.196Z INFO  [merge] merge record {"taskId":"01a15889-fa80-778c-aad3-b0cf88477fa8","prUrl":"http://127.0.0.1:42687/alice/app/pull/2","state":"left_to_you","status":"conflict","sentence":"#2 conflicts with its base: resolve the conflict on GitHub, then merge it."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest
+2026-12-10T12:18:28.758Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-77c0-b4b5-cffc2df76892","branch":"fr/2df76892-add-page","prUrl":"http://127.0.0.1:42449/alice/app/pull/1","buildsOn":[]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest
+2026-12-10T12:18:28.847Z INFO  [merge] merge record {"taskId":"01a15889-fa80-77c0-b4b5-cffc2df76892","prUrl":"http://127.0.0.1:42449/alice/app/pull/1","state":"left_to_you","status":"not_allowed","sentence":"#1 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest
+2026-12-10T12:18:29.345Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-77d7-807f-670c60f414f2","branch":"fr/60f414f2-add-footer","prUrl":"http://127.0.0.1:42449/alice/app/pull/2","buildsOn":[1]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest
+2026-12-10T12:18:29.564Z INFO  [merge] merge record {"taskId":"01a15889-fa80-77d7-807f-670c60f414f2","prUrl":"http://127.0.0.1:42449/alice/app/pull/2","state":"left_to_you","status":"not_allowed","sentence":"#2 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest
+2026-12-10T12:18:30.129Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-77ee-bc8a-f5327bad4830","branch":"fr/7bad4830-add-header","prUrl":"http://127.0.0.1:42449/alice/app/pull/3","buildsOn":[1,2]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest
+2026-12-10T12:18:30.404Z INFO  [merge] merge record {"taskId":"01a15889-fa80-77ee-bc8a-f5327bad4830","prUrl":"http://127.0.0.1:42449/alice/app/pull/3","state":"left_to_you","status":"not_allowed","sentence":"#3 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest
+2026-12-10T12:18:31.000Z INFO  [merge] merge record {"taskId":"01a15889-fa80-77c0-b4b5-cffc2df76892","prUrl":"http://127.0.0.1:42449/alice/app/pull/1","state":"merged"}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest
+2026-12-10T12:18:31.740Z INFO  [merge] merge record {"taskId":"01a15889-fa80-77d7-807f-670c60f414f2","prUrl":"http://127.0.0.1:42449/alice/app/pull/2","state":"left_to_you","status":"conflict","sentence":"#2 conflicts with its base: resolve the conflict on GitHub, then merge it."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > a real conflict on main between the press and the merge call is still a conflict, at once: GitHub reports it on the read after its refusal, no wait, its file named, one card, no Merge
+2026-12-10T12:18:32.373Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-780b-87fd-6b99b9336cf5","branch":"fr/b9336cf5-add-page","prUrl":"http://127.0.0.1:45931/alice/app/pull/1","buildsOn":[]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > a real conflict on main between the press and the merge call is still a conflict, at once: GitHub reports it on the read after its refusal, no wait, its file named, one card, no Merge
+2026-12-10T12:18:32.473Z INFO  [merge] merge record {"taskId":"01a15889-fa80-780b-87fd-6b99b9336cf5","prUrl":"http://127.0.0.1:45931/alice/app/pull/1","state":"left_to_you","status":"not_allowed","sentence":"#1 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > a real conflict on main between the press and the merge call is still a conflict, at once: GitHub reports it on the read after its refusal, no wait, its file named, one card, no Merge
+2026-12-10T12:18:32.854Z INFO  [merge] merge record {"taskId":"01a15889-fa80-780b-87fd-6b99b9336cf5","prUrl":"http://127.0.0.1:45931/alice/app/pull/1","state":"left_to_you","status":"conflict","sentence":"#1 conflicts with its base: resolve the conflict on GitHub, then merge it."}
+
+ ❯ |unit| packages/runtime/test/dependent-branches-merge.test.ts (94 tests | 4 failed | 85 skipped) 27025ms
+     × Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again 4049ms
+     × Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts 3539ms
+     × GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest 3596ms
+     × a real conflict on main between the press and the merge call is still a conflict, at once: GitHub reports it on the read after its refusal, no wait, its file named, one card, no Merge 1108ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Stop all pressed while the Merge waits for GitHub: no merge call after it, the pull request is not merged and its row says why, nothing is tried while Stop all holds, and the chain merges in order once sessions are allowed again
+AssertionError: expected [ 405, 200 ] to deeply equal [ 405 ]
+
+- Expected
++ Received
+
+  [
+    405,
++   200,
+  ]
+
+ ❯ packages/runtime/test/dependent-branches-merge.test.ts:3975:34
+    3973|     expect((await m.pr(a.id)).merged).toBe(true);
+    3974|     // B was refused once before Stop all; nothing asked GitHub to mer…
+    3975|     expect(mergeAnswers(m, prB)).toEqual([405]);
+       |                                  ^
+    3976|     expect(mergeAnswers(m, prC)).toEqual([]);
+    3977|     expect((await m.pr(b.id)).merged).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |unit| packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > Merge on the last of a chain while GitHub answers each next merge 'Pull Request is not mergeable' for a moment after main moved, though it reports no conflict: all three merge in order, no card, nothing says it conflicts
+AssertionError: expected [ 405 ] to deeply equal [ 405, 200 ]
+
+- Expected
++ Received
+
+  [
+    405,
+-   200,
+  ]
+
+ ❯ packages/runtime/test/dependent-branches-merge.test.ts:4084:34
+    4082|       order: [prA, prB, prC],
+    4083|     });
+    4084|     expect(mergeAnswers(m, prB)).toEqual([405, 200]);
+       |                                  ^
+    4085|     expect(mergeAnswers(m, prC)).toEqual([405, 200]);
+    4086|     for (const [t, n] of [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |unit| packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 'Pull Request is not mergeable' while it reports no conflict: a few tries, then a true sentence with Merge still offered and no card; once GitHub is done, Merge again merges the rest
+AssertionError: expected [ 405 ] to deeply equal [ 405, 405, 405, 405, 405 ]
+
+- Expected
++ Received
+
+  [
+    405,
+-   405,
+-   405,
+-   405,
+-   405,
+  ]
+
+ ❯ packages/runtime/test/dependent-branches-merge.test.ts:4104:34
+    4102|     expect((await press(m, prC)).state).toBe("queued");
+    4103|     expect((await m.pr(b.id)).merged).toBe(false);
+    4104|     expect(mergeAnswers(m, prB)).toEqual([405, 405, 405, 405, 405]);
+       |                                  ^
+    4105|     const sentence = `GitHub did not merge #${prB} yet: press Merge ag…
+    4106|     expect(await m.record(b.id)).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |unit| packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > a real conflict on main between the press and the merge call is still a conflict, at once: GitHub reports it on the read after its refusal, no wait, its file named, one card, no Merge
+AssertionError: expected { …(27) } to match object { state: 'left_to_you', …(2) }
+(24 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "last_outcome": "conflict",
+-   "sentence": "#1 conflicts with main in src/add-page.ts: resolve the conflict on GitHub, then merge it.",
++   "sentence": "#1 conflicts with its base: resolve the conflict on GitHub, then merge it.",
+    "state": "left_to_you",
+  }
+
+ ❯ packages/runtime/test/dependent-branches-merge.test.ts:4139:34
+    4137|     expect(m.settleWaits).toEqual([]);
+    4138|     const sentence = `#${pr} conflicts with main in ${file}: resolve t…
+    4139|     expect(await m.record(t.id)).toMatchObject({
+       |                                  ^
+    4140|       state: "left_to_you",
+    4141|       last_outcome: "conflict",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 5 passed | 85 skipped (94)
+   Start at  12:17:59
+   Duration  33.56s (transform 4.60s, setup 20ms, import 6.35s, tests 27.02s, environment 0ms)
+

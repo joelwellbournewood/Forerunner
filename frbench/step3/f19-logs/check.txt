@@ -1,0 +1,81 @@
+
+> forerunner@1.0.4 check /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+> pnpm lint && pnpm lint:paths && pnpm typecheck && pnpm test && pnpm docs:check && pnpm docs:links && pnpm secrets:scan
+
+
+> forerunner@1.0.4 lint /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+> biome check .
+
+Checked 2228 files in 4s. No fixes applied.
+
+> forerunner@1.0.4 lint:paths /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+> node scripts/check-paths.mjs
+
+check-paths: ok (1891 files).
+
+> forerunner@1.0.4 typecheck /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+> tsc -p tsconfig.node.json --noEmit && pnpm -r --filter "./apps/*" --if-present typecheck
+
+Scope: 4 of 21 workspace projects
+apps/approvals-web typecheck$ tsc -p tsconfig.json --noEmit
+apps/desktop typecheck$ echo 'no TypeScript in the desktop shell; see @forerunner/ui'
+apps/mobile typecheck$ echo 'no TypeScript in the mobile shell; see @forerunner/ui'
+apps/ui typecheck$ tsc -p tsconfig.json --noEmit
+apps/desktop typecheck: no TypeScript in the desktop shell; see @forerunner/ui
+apps/mobile typecheck: no TypeScript in the mobile shell; see @forerunner/ui
+apps/mobile typecheck: Done
+apps/desktop typecheck: Done
+apps/approvals-web typecheck: Done
+apps/ui typecheck: Done
+
+> forerunner@1.0.4 test /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+> vitest run --project unit
+
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+
+(node:12471) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Cloning into '/tmp/frt-tptxmm/fr-skills-UuQC3Q/seed'...
+warning: You appear to have cloned an empty repository.
+done.
+To /tmp/frt-tptxmm/fr-skills-UuQC3Q/origin.git
+ * [new branch]      HEAD -> main
+Switched to a new branch 'fr/task-1'
+To /tmp/frt-tptxmm/fr-skills-UuQC3Q/origin.git
+ * [new branch]      fr/task-1 -> fr/task-1
+Cloning into '/tmp/frt-tptxmm/fr-skills-UuQC3Q/copy'...
+done.
+Switched to branch 'main'
+To /tmp/frt-tptxmm/fr-skills-UuQC3Q/origin.git
+   af24cad..8691966  HEAD -> main
+From /tmp/frt-tptxmm/fr-skills-UuQC3Q/origin
+   af24cad..8691966  main       -> origin/main
+warning: You appear to have cloned an empty repository.
+warning: You appear to have cloned an empty repository.
+(node:17301) ExperimentalWarning: something else
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:17301) Warning: plain warning
+
+ Test Files  671 passed (671)
+      Tests  7493 passed | 7 skipped (7500)
+   Start at  12:35:10
+   Duration  681.46s (transform 35.44s, setup 5.69s, import 790.02s, tests 1167.76s, environment 53ms)
+
+
+> forerunner@1.0.4 docs:check /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+> node scripts/docs-check.mjs
+
+docs-check: against origin/claude/nifty-knuth-f9udt0, the branch this work started from.
+docs-check: ok (15 files).
+
+> forerunner@1.0.4 docs:links /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+> node scripts/link-check.mjs
+
+link-check: ok (218 files).
+
+> forerunner@1.0.4 secrets:scan /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+> node scripts/secret-scan.mjs
+
+secret-scan: clean (2636 files).
+f19w7-exit 0

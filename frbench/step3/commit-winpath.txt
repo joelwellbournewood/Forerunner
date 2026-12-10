@@ -1,0 +1,16 @@
+skills: a long source keeps its end in the run's line (F20 on Windows CI)
+
+The "Skills for this run" line cut a skill's source at 80 characters
+with no mark. On Windows CI the temporary folder path is longer than
+that, so the line read "from C:\Users\...\kite-s at 1376a8f" and the
+new F20 tests failed (6 runtime cases, 2 UI cases; Linux passed because
+/tmp paths are short). One rule now, skillPlaceWords, for the run's line
+and skillWhereWords: a source over 80 characters keeps its last 79
+after an ellipsis, so it still names the repository and the folder.
+
+Red first: a unit case pins the words for the Windows path from the CI
+log; skills-late-join and apps/ui real-daemon-skills (F20) failed here
+the same way with TMPDIR set to a long folder, and pass with the fix.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01RnhAjh3NRzs8pWu1az7fYz

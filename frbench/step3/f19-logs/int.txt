@@ -1,0 +1,14 @@
+
+> forerunner@1.0.4 test:integration /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+> vitest run --project integration
+
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+
+
+ Test Files  5 passed | 8 skipped (13)
+      Tests  30 passed | 97 skipped (127)
+   Start at  13:18:07
+   Duration  32.90s (transform 3.95s, setup 88ms, import 14.06s, tests 17.70s, environment 1ms)
+
+f19w7-exit 0

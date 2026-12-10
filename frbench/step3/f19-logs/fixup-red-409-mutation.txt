@@ -1,0 +1,78 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-7
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub answers 409 'Head branch was modified' once while the pull request and its branch are still at the reviewed head: Merge waits a moment and merges it, no card, never 'changed after the review'
+2026-12-10T12:19:47.455Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-70a4-8359-d1570b3c49e5","branch":"fr/0b3c49e5-add-page","prUrl":"http://127.0.0.1:37781/alice/app/pull/1","buildsOn":[]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub answers 409 'Head branch was modified' once while the pull request and its branch are still at the reviewed head: Merge waits a moment and merges it, no card, never 'changed after the review'
+2026-12-10T12:19:47.581Z INFO  [merge] merge record {"taskId":"01a15889-fa80-70a4-8359-d1570b3c49e5","prUrl":"http://127.0.0.1:37781/alice/app/pull/1","state":"left_to_you","status":"not_allowed","sentence":"#1 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub answers 409 'Head branch was modified' once while the pull request and its branch are still at the reviewed head: Merge waits a moment and merges it, no card, never 'changed after the review'
+2026-12-10T12:19:47.909Z INFO  [merge] merge record {"taskId":"01a15889-fa80-70a4-8359-d1570b3c49e5","prUrl":"http://127.0.0.1:37781/alice/app/pull/1","state":"left_to_you","status":"head_moved","sentence":"#1 changed after the review: look at the new commits, then merge it yourself on GitHub, or redo the task from its row in Tasks."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 409 'Head branch was modified' while the pull request and its branch stay at the reviewed head: a few tries, then a true sentence with Merge still offered, no card, never 'changed after the review'; Merge again once GitHub is done merges it
+2026-12-10T12:19:48.493Z INFO  [pr-executor] pull request ready {"taskId":"01a15889-fa80-70c1-9242-07cab6f6f0fc","branch":"fr/b6f6f0fc-add-page","prUrl":"http://127.0.0.1:44471/alice/app/pull/1","buildsOn":[]}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 409 'Head branch was modified' while the pull request and its branch stay at the reviewed head: a few tries, then a true sentence with Merge still offered, no card, never 'changed after the review'; Merge again once GitHub is done merges it
+2026-12-10T12:19:48.605Z INFO  [merge] merge record {"taskId":"01a15889-fa80-70c1-9242-07cab6f6f0fc","prUrl":"http://127.0.0.1:44471/alice/app/pull/1","state":"left_to_you","status":"not_allowed","sentence":"#1 waits for you to merge it: press Merge on the Overview."}
+
+stdout | packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 409 'Head branch was modified' while the pull request and its branch stay at the reviewed head: a few tries, then a true sentence with Merge still offered, no card, never 'changed after the review'; Merge again once GitHub is done merges it
+2026-12-10T12:19:48.921Z INFO  [merge] merge record {"taskId":"01a15889-fa80-70c1-9242-07cab6f6f0fc","prUrl":"http://127.0.0.1:44471/alice/app/pull/1","state":"left_to_you","status":"head_moved","sentence":"#1 changed after the review: look at the new commits, then merge it yourself on GitHub, or redo the task from its row in Tasks."}
+
+ ❯ |unit| packages/runtime/test/dependent-branches-merge.test.ts (94 tests | 2 failed | 92 skipped) 2204ms
+     × GitHub answers 409 'Head branch was modified' once while the pull request and its branch are still at the reviewed head: Merge waits a moment and merges it, no card, never 'changed after the review' 1157ms
+     × GitHub keeps answering 409 'Head branch was modified' while the pull request and its branch stay at the reviewed head: a few tries, then a true sentence with Merge still offered, no card, never 'changed after the review'; Merge again once GitHub is done merges it 1045ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub answers 409 'Head branch was modified' once while the pull request and its branch are still at the reviewed head: Merge waits a moment and merges it, no card, never 'changed after the review'
+AssertionError: expected [ 409 ] to deeply equal [ 409, 200 ]
+
+- Expected
++ Received
+
+  [
+    409,
+-   200,
+  ]
+
+ ❯ packages/runtime/test/dependent-branches-merge.test.ts:4024:33
+    4022|     m.host.ops.headModifiedRefusals = 1;
+    4023|     expect(await press(m, pr)).toEqual({ state: "queued", sentence: `M…
+    4024|     expect(mergeAnswers(m, pr)).toEqual([409, 200]);
+       |                                 ^
+    4025|     expect(m.settleWaits).toEqual([1000]);
+    4026|     expect((await m.pr(t.id)).merged).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| packages/runtime/test/dependent-branches-merge.test.ts > f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified') > GitHub keeps answering 409 'Head branch was modified' while the pull request and its branch stay at the reviewed head: a few tries, then a true sentence with Merge still offered, no card, never 'changed after the review'; Merge again once GitHub is done merges it
+AssertionError: expected [ 409 ] to deeply equal [ 409, 409, 409, 409, 409 ]
+
+- Expected
++ Received
+
+  [
+    409,
+-   409,
+-   409,
+-   409,
+-   409,
+  ]
+
+ ❯ packages/runtime/test/dependent-branches-merge.test.ts:4046:33
+    4044|     expect((await m.pr(t.id)).merged).toBe(false);
+    4045|     // Bounded: the first call and one after each wait, 15 s of waits …
+    4046|     expect(mergeAnswers(m, pr)).toEqual([409, 409, 409, 409, 409]);
+       |                                 ^
+    4047|     expect(m.settleWaits).toEqual([1000, 2000, 4000, 8000]);
+    4048|     const sentence = `GitHub did not merge #${pr} yet: press Merge aga…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 92 skipped (94)
+   Start at  12:19:39
+   Duration  9.08s (transform 4.96s, setup 25ms, import 6.66s, tests 2.20s, environment 0ms)
+

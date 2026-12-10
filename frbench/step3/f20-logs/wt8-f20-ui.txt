@@ -1,0 +1,8 @@
+
+> @forerunner/ui@1.0.4 test /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-8/apps/ui
+> vitest run --config vitest.config.ts
+
+
+ RUN  v4.1.12 /home/user/Forerunner/.claude/worktrees/wf_c3b53c3d-9d9-8/apps/ui
+
+ ELIFECYCLE  Test failed. See above for more details.

@@ -1,0 +1,13 @@
+merge: F20, a skill added after the plan joins the task's next run
+
+A skill fetched or switched on for a task's specialist after the
+planner was asked (also while the plan card waits) joins the task's
+next Start or Redo; the run's "Skills for this run" line, the drawer,
+the card and the Start figure name and price it. A skill the planner
+was shown and left out stays out. Migration 0016 (task.skills_seen).
+ADR 0124 amended; U-099.
+
+Reviewed by two independent reviewers, fixed up, and rechecked.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01RnhAjh3NRzs8pWu1az7fYz

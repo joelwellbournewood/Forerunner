@@ -2179,3 +2179,95 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Judging steps 43 to 46 running as workflow wf_4c907c6d-16d (task wg94n264e): four judges (tests, page, calendar, style) plus a refuter per defect. Repo copy at /tmp/frbench/stepP/judge/repo; outputs in /tmp/frbench/stepP/judge/out-*.
 - Dashboard v386 at 06:46. Check-in 235 scheduled 07:30 (trig_01UN4zrdDJTFnDzbcRQRLyAq).
 - Next: read the judging result, write step 47 notes, plan page update, backup 205, then step 3 fixes (F8/F7 research, F19, F20 first).
+
+## 10 Dec 07:18 UTC: step 2 done, PAUSED before step 3
+- Judging done 07:13 (wf_4c907c6d-16d; result /tmp/frbench/stepP/judge/result-by-label.json): page and .ics right; tests unreliable (7/200 fail, planted .ics time never caught); index/events break house style; F24 reviewer accepted these.
+- Status note pushed: claude/nifty-knuth-f9udt0 at 2f0d6900 (NEXT-SESSION.md "Status at 2026-12-10 07:16 UTC"). Backup 205 = 1994f72b.
+- Dashboard v389 (07:15) and plan page v5 (07:15) show step 2 done and the pause; owner asked for an allowance reading.
+- Sunday trigger trig_01GnAhYWATv5jJdcTKsdAUdy updated to start step 3 (F8/F7, F19, F20, F24 first). Check-in 235 deleted (nothing runs while paused).
+- The installed app, Xvfb, Chromium and dockerd are still up but idle (no session running; no spending).
+
+## 10 Dec 10:26 UTC: owner reading 84% (10:23); step 3 started in pieces
+- Container restarted during the pause (uptime 0 at 10:23); /tmp and /home/frp kept; the bench app is not running (not needed for step 3).
+- F19 cause (likely): merge.ts hostRefused maps GitHub's 405 "Base branch was modified" to head_moved (/modified|head/). The #67 task folder was at the reviewed 1052a81 with no base merge in its reflog, so the refusal came from the merge call.
+- Workflow wf_c3b53c3d-9d9 (task wcnvd80ou): F19 on fix/f19-merge-base-modified, F20 on fix/f20-late-skills; red-first, two reviewers each, one fixup round. Then I merge both, run every suite once, push, read CI.
+- Forecast: about 7 h of work, about 5 points; stop before 92%. Dashboard v390 (10:24).
+
+## 11:19 UTC, check-in 236
+- Workflow wf_c3b53c3d-9d9 still running (both implementers in their suites). F19: 2 commits (7e441dcb fix, 72620004 docs/ADR 0111). F20: changes not yet committed (resolve.ts, executor.ts, project-plan.ts, plan.ts, compose.ts, server.ts, migrations doc, ADR 0124, UI test).
+- Container uptime 55 min (restarted at ~10:23, before the workflow started at 10:26), so the workflow is alive.
+- Check-in 237 scheduled 12:05 (trig_01EsDkTvCeCJgKP2xGDSNN5M).
+
+## 12:06 UTC, check-in 237
+- F19 impl done (72620004); F20 impl done (3c6640e1). Both red-first per their reports.
+- review:f19:behaviour → fix_needed: Stop all does not stop a person's Merge during the new host-settle waits (ctx.signal is a fresh AbortController outside a session). Nits: 405 "not mergeable" still → conflict without re-read; watcher retry pass can be held up to 15 s; waits not bounded by session deadline; pre-existing "builds on #67" on unrelated later records.
+- review:f20:behaviour → fix_needed: skill fetched between plan drafting and Approve is stored in skills_seen.on and never joins. Nits: tasks stored before migration 0016 (owner's real project) keep the old silent behaviour, no line; .catch(()=>[]) at Approve → false joins; null-specialist drawer vs run; late-joined skill unticked → disappears silently; two-place run line not tested.
+- Rules reviewers running (f19 since 11:43, f20 since 12:03); then one fixup + recheck each.
+- Nits are not passed to the fixups: triage them after the workflow (pre-0016 line and the .catch false join look worth doing).
+- Dashboard v391 at 12:05.
+
+## 12:58 UTC, check-in 238
+- Rules reviews both fix_needed. F19: (1) 409 at the same head → host_updating path untested (mutation survived); (2) no U-entry / "Check in the app" steps; (3) 405 "Pull Request is not mergeable" at the reviewed head still → conflict without re-read (same class as F19). F20: (1) user guide not updated; (2) no failing-without tests for split copy, ladder path (resolve.ts plannedFor) and Start figure (compose.ts skillTokensNow).
+- Fixups running: fixup:f19 (a851a8ad, since 12:09), fixup:f20 (adf83df5, since 12:16). They get all must-fix items from both reviewers.
+- Correction: tasks stored before migration 0016 exist only on my bench (migration 0014 is in no tagged release; last tag v1.0.4 of 30 Oct). The kite club project ran on my bench, not the owner's machine, so the "pre-0016 tasks keep the old behaviour" nit affects no released user. No line needed; say so in ADR/UPDATE-LOG at most.
+- Nits to triage after: F19 session line vs record sentence for host_updating differ; host_updating not retried in automatic mode; watcher poll can be held ~15 s; Quit section of runtime.md; waits not bounded by session deadline. F20: .catch(()=>[]) at Approve → false joins; skillsOnFor drops unreadable repo skills; null-specialist drawer vs run.
+
+## 13:25-13:31 UTC, container restart and recovery
+- The container restarted at about 13:25 (uptime 0). Workflow wf_c3b53c3d-9d9 died while both fixups were in final validation, uncommitted.
+  - F19 fixup had passed pnpm check (7493 tests), UI (2410) and integration (30 run, 97 skipped); e2e was running.
+  - F20 fixup had passed pnpm check (7494); UI was running.
+- Saved both as patches (apply cleanly): /tmp/frbench/step3/f19-fixup-wip.patch (on 72620004), f20-fixup-wip.patch (on 3c6640e1), with draft commit messages and logs. Removed the two locked fixup worktrees (-7, -8) after checking only modified files were in them.
+- First resume (wug3xp4kz) re-ran the F20 reviews live (the positional cache broke at the changed f19 fixup prompt), so I stopped it after 1 minute and removed its f19 worktree (-5, identical to the saved patch).
+- New continuation workflow wf_5f8966f0-0ea (task w98ekpfp1), script /tmp/frbench/step3/step3-fixups.js: reuses the impl results and all 7 review must-fix items from the journal; per fix: a fixup that starts from the saved patch (verify red-first itself, finish, every suite under the lock, signed commit) then an independent recheck. Three small extra items added from the nits: F19 session line = record sentence for host_updating; F19 settle waits bounded by the session deadline; F20 no skills_seen when the Approve-time read fails.
+
+## 13:44 UTC, check-in 239
+- wf_5f8966f0-0ea running: fixup:f19 (a4567467) verified WIP items 1-4 red-first, now on item 5 (same words); fixup:f20 (a57a0ec2) verified WIP red-first, now on item 4 (no skills_seen on a failed read). Both uncommitted so far. Rechecks follow.
+- Check-in 240 next.
+
+## 14:35 UTC, check-in 240
+- wf_5f8966f0-0ea still in its fixups, both in final validation, uncommitted. fixup:f19: e2e done, re-running pnpm check after a last change (Stop all words in the run catch block). fixup:f20: pnpm check and UI (166 files, 2409 tests) green, integration running.
+- Insurance against another restart: fresh patches saved, /tmp/frbench/step3/f19-fixup-wip2.patch and f20-fixup-wip2.patch (on 72620004 / 3c6640e1).
+
+## 15:21 UTC, check-in 241
+- Fixups committed (signed): fix/f19-merge-base-modified 9a4bb592 (U-102; Stop all/Quit end the waits; 409 and "not mergeable" at the reviewed head waited out; log says the row's words; settle bounded by session time), fix/f20-late-skills c08ba129 (skills_seen = what the planner was shown; split/ladder/Start figure tested; no skills_seen on a failed read; user guide, requirements C.8, U-099 step 21).
+- Both fixups ran pnpm check, UI, integration (Postgres/Docker files skipped) and e2e green on their branch.
+- Words changed: "press Merge on the Overview in a moment" (not "again"). Open: after Quit during a wait the record reads "#N merges when its checks pass." (existing wording).
+- Rechecks running: recheck:f19 (a851ac4f), recheck:f20 (a8e19848).
+- Trial merge of both branches onto 2f0d6900: no conflicts.
+- Nits set aside (low impact, per the usability-first rule): host_updating not retried in automatic mode; watcher poll held ~15 s; skillsOnFor drops unreadable repo skills; null-specialist drawer vs run; late-joined skill unticked disappears silently; two-place run line test. New finding to log: F25, after a chain stops at #N, every later record says "#M builds on #N, which is not merged yet" even when it does not build on #N (pre-existing, merge.ts mergeApproved).
+
+## 15:57 UTC, F19 and F20 joined and pushed
+- Rechecks both accept (15:31). Merged into claude/nifty-knuth-f9udt0: 2e790b34 (F19), e7468447 (F20), signed, trailers. Backup ref claude/nifty-knuth-f9udt0-backup/f19-f20 = e7468447 (pushed 15:4x, before suites, at the stop hook's request; CI ignores backup refs).
+- Every suite on the merged tree under heavy.lock (15:32-15:57): install ok; pnpm check exit 0 (7512 passed, 7 skipped; docs-check ok, link-check ok 218, secret-scan clean 2639); UI 166 files, 2412 tests; integration 30 passed, 99 skipped (Postgres/Docker); e2e 28 passed, 1 skipped.
+- Pushed claude/nifty-knuth-f9udt0 = e7468447 at 15:57 (fast-forward from 2f0d6900). CI started: 13 check runs (Windows and Linux). Android not needed (no app source change; apps/ui test files only). Watcher bt... b9zq6s8nn.
+- Do not push the status commit until CI on e7468447 finishes (desktop.yml concurrency would cancel its run).
+- Recheck nits set aside: F19 fallback words when an event has no sentence ("its base" vs "main"); a branch-protection "head branch is not up to date" refusal also waits 15 s then says "GitHub did not merge #N yet" (check what GitHub sends for strict protection); Stop all counts a waiting merge as a run; F20 plan card figure for a late skill has no failing-without test; double-failure fallback.
+- Usage: no reading since 84% at 10:23. Estimate about 88-89% at 16:00 (5.5 h at about 0.7/h plus a heavy piece). Asked the owner for a reading; without one, stop after this push.
+
+## 16:29-16:33 UTC, CI on e7468447: two Windows jobs red
+- CI on e7468447 (16:29): 14 green, 2 red, both Windows: "unit tests 1 of 2 (windows-latest)" (6 failures, all packages/runtime/test/skills-late-join.test.ts) and "UI unit tests (windows-latest)" (2 F20 cases in apps/ui/test/real-daemon-skills.test.ts). check (windows), unit 2 of 2 (windows), desktop window check and both tauri builds green; Linux all green. Logs: /tmp/frbench/step3/ci/.
+- Cause: packages/runtime/src/skills/record.ts cut a skill's source at 80 characters with no mark; Windows temp paths are longer, so the line read "from C:\Users\RUNNER~1\...\kite-s at 1376a8f". The "after the daemon starts again" failure is a cascade of the first case.
+- Reproduced on Linux with TMPDIR set to a 67-character folder: the same 6 runtime failures, and the 2 UI failures.
+- Fix d54587d2 (signed): skillPlaceWords keeps the last 79 characters after "…" for a source over 80, used by the run line and skillWhereWords; a literal unit case pins the CI path's words; the late-join expectations go through the same rule; CHANGELOG and extensions.md. Red/green shown for the unit case, the late-join file and the UI F20 cases.
+- Running: every suite on d54587d2 (b6kbjqsd0, /tmp/frbench/step3/merged2) and one independent reviewer. Then push, CI again.
+
+## 16:44 UTC, reviewer on d54587d2
+- Independent reviewer (a57d60be) accepts d54587d2: diagnosis right for all 8 failures (7 direct, "after the daemon starts again" a cascade); red/green reproduced (unit case byte-for-byte CI's line on the parent; late-join 6/6 red with long TMPDIR on parent, 6/6 green on fix; UI F20 2 red / 2 green); no other Windows path risk (F19 tests all ran on Windows at e7468447: dependent-branches-merge 97, real-daemon-quit 12, real-daemon-merge 31); no other skill-source cut.
+- Should-fix (rule-backed, docs only): CHANGELOG entries name their U-entry (U-099 for F20 and the Windows fix, U-102 for F19). Nits taken: quote of the old line, extensions.md test list, U-099 Tests note. Prepared in /tmp/frbench/step3/docfix/apply.py; applied after pnpm check passes its docs step (not to edit files under a running check), committed as a docs follow-up (no force-push of the backup ref).
+- Nits set aside: slice(-79) could split a surrogate pair (emoji folder name); bench journey skills.cjs:666 expects the uncut path (fails only for a bench path over 80 characters); testing.md path-budget note.
+
+## 16:52 UTC, check-in 243
+- No owner message since the 84% reading at 10:23. The check-in's own text is from before the CI failure; the plan now runs on d54587d2 plus the docs follow-up 0959a3ce (signed; on the backup ref f19-f20; worktree /tmp/frbench/step3/docfix-wt).
+- Suites on d54587d2: pnpm check exit 0 (7513 passed, 7 skipped; docs ok, links ok 218, secrets clean 2639); UI 166 files, 2412 tests; integration exit 0 (16:52:18); e2e running.
+- 0959a3ce (docs only) ran docs-check ok (5 files), link-check ok (218), secret-scan clean (2639) in its worktree.
+- Check-in 244 scheduled at 17:43 (trig_01NGXzHgYKUKthWicg7h3NT1).
+
+## 16:55 UTC, Windows fix pushed
+- Every suite on d54587d2 under heavy.lock (16:33-16:54): install ok; pnpm check exit 0 (7513 passed, 7 skipped; docs ok, links ok 218, secrets clean 2639); UI 166 files, 2412 tests; integration 30 passed, 99 skipped (Postgres/Docker); e2e 28 passed, 1 skipped.
+- claude/nifty-knuth-f9udt0 fast-forwarded e7468447 -> 0959a3ce (d54587d2 fix + 0959a3ce docs, both signed), pushed 16:54:27. 13 check runs started (Windows and Linux). Watcher b77frb8xe (/tmp/frbench/step3/ci/watch.sh; log watch-0959a3ce.txt).
+- No other push until it finishes (desktop.yml concurrency).
+
+## 17:37 UTC, CI green; stopped for the weekly reset
+- CI on 0959a3ce: all 16 check runs done at 17:34 (15 success; "no installers from a red run" skipped as designed); installers built (Desktop app run 48598603980). Android not needed (no app source change).
+- Status commit f77957fd (signed): NEXT-SESSION.md section "Status at 2026-12-10 17:36 UTC"; docs-check ok, link-check ok 218, secret-scan clean 2639. Pushed 17:37:04.
+- Stop: no owner reading since 84% at 10:23; estimate about 89-90%. The Sunday task (trig_01GnAhYWATv5jJdcTKsdAUdy) resumes at 05:10 on 13 Dec with F8/F7 next.

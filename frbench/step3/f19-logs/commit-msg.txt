@@ -1,0 +1,26 @@
+fix(merge): F19 fixup: Stop all and Quit end the waits on GitHub; re-read "not mergeable"
+
+Review of the F19 fix:
+
+- Stop all now stops a person's Merge while it waits on GitHub. Outside a
+  session the merge's stop signal was a fresh AbortController that nothing
+  aborted, so after Stop all the merge asked GitHub again and merged. The
+  merge now registers its own run with the kill switch while its tool runs
+  (ReviewedPrMergeDeps.register, compose wires kill.register), and the tool
+  asks `killed` after each wait. After Stop all the record waits with
+  "Stop all stopped the merge of #N: it merges once you allow sessions
+  again." and the Tasks row reads "Accepted · merges once you allow sessions
+  again"; the retry pass merges it once sessions are allowed again. Quit
+  ends at once instead of after the waits; the next start merges it.
+- GitHub's 405 "Pull Request is not mergeable" at the reviewed head goes
+  through the same re-read: a conflict GitHub reports is a conflict, now
+  named with its files; otherwise the same waits, then "GitHub did not merge
+  #N yet: press Merge again in a moment, or merge it on GitHub."
+- Tests for 409 "Head branch was modified" at the same head, refused once
+  and refused past every wait (seen red by mutation).
+- Fake GitHub: notMergeableRefusals and headModifiedRefusals.
+- U-102 with its Check in the app steps; ADR 0111 amendment points 4 and 5;
+  runtime.md, testing.md, the user guide and the CHANGELOG.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01RnhAjh3NRzs8pWu1az7fYz
