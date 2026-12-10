@@ -2011,7 +2011,7 @@ describe("l3-merge, run L3", () => {
       await w.host.settle();
       expect((await w.github.getPullRequest(w.REPO, prA)).merged).toBe(true);
       expect((await w.github.getPullRequest(w.REPO, prB)).merged).toBe(false);
-      const sentence = `GitHub was still updating #${prB} after a change to main: press Merge again in a moment.`;
+      const sentence = `GitHub was still updating #${prB} after a change to main: press Merge on the Overview in a moment.`;
       // What the person reads, before and after the daemon starts again.
       const seen = async () => {
         const row = (await client.projectPullRequests(project.id)).waiting.find(

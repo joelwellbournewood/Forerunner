@@ -7146,6 +7146,9 @@ export class SessionRunner {
       prUrl: outcome.prUrl,
       status: outcome.status,
       reason: outcome.reason,
+      // F19 fixup: the merge record's sentence, so the session log's line can say the row's own
+      // words (`leftOpenLine`).
+      ...(outcome.sentence ? { sentence: outcome.sentence } : {}),
       ...(outcome.mergeSha ? { mergeSha: outcome.mergeSha } : {}),
       ...(outcome.rebased ? { rebased: true } : {}),
       ...(outcome.humanRequestId

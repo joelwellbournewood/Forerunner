@@ -107,6 +107,11 @@ export interface PullData {
    * branch was modified" since the base branch last moved.
    */
   baseModified?: number;
+  /**
+   * F19 fixup (`RepoOps.notMergeableRefusals`): how many more merge calls GitHub refuses with
+   * "Pull Request is not mergeable" since the base branch last moved, while it merges cleanly.
+   */
+  notMergeableFor?: number;
   reviews: ReviewRecord[];
   reviewComments: ReviewCommentRecord[];
 }

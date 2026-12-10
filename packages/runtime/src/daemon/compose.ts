@@ -3750,6 +3750,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     allowedDomains: [hostOf(config?.githubApiBase ?? "https://api.github.com"), "github.com"],
     // Stop all holds the retries too.
     stopped: (agentId) => kill.isFrozen({ agentId }),
+    // F19 fixup: a merge outside a session is a run Stop all and Quit end (its waits on GitHub
+    // end at once, and no further merge call is made).
+    register: (run) => kill.register(run),
     // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts, in the
     // person's zone, in a merge record's sentence.
     timeZone: zoneNow,

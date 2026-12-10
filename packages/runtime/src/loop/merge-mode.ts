@@ -265,6 +265,29 @@ export function isClosedRecord(record: { state: string; last_outcome: string | n
  */
 export const MERGED_THROUGH = "merged_through";
 
+/**
+ * F19 fixup (ADR 0111, amendment of 2026-12-10): a merge record that waits because Stop all
+ * stopped its merge while it waited on GitHub (free text, no migration). Its sentence says so
+ * (`stopAllStoppedWords` in merge.ts), the Tasks row reads "Accepted · merges once you allow
+ * sessions again", and the retry pass merges it once Stop all is lifted.
+ */
+export const MERGE_STOPPED_BY_STOP_ALL = "stopped_by_stop_all";
+
+/**
+ * F19: the words for a pull request GitHub kept refusing to merge for a few seconds while it was
+ * still the reviewed one (`host_updating`): "GitHub was still updating #67 after a change to
+ * main: press Merge on the Overview in a moment." when GitHub said its base was modified (`base`),
+ * else "GitHub did not merge #67 yet: press Merge on the Overview in a moment, or merge it on
+ * GitHub." The merge record's sentence and the session log's line both come from here (F19
+ * fixup: before, the log said "GitHub was still updating it" whatever GitHub had said, and both
+ * said "press Merge again" after a session that merged by itself, where nobody had pressed it).
+ */
+export function hostUpdatingWords(name: string, base: string | null): string {
+  return base
+    ? `GitHub was still updating ${name} after a change to ${base}: press Merge on the Overview in a moment.`
+    : `GitHub did not merge ${name} yet: press Merge on the Overview in a moment, or merge it on GitHub.`;
+}
+
 /** "#1 was closed, but its change reached main through #2." (without the second: "…reached main.") */
 export function mergedThroughSentence(pr: number, through: number | null): string {
   return through

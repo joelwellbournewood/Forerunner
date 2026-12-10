@@ -38,7 +38,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-101 are open; U-036 is
+- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-102 are open; U-036 is
   won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
   `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
 
@@ -121,6 +121,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them; nor can you find or fetch a skill from elsewhere, and a plan cannot say which skills a task gets. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Extensions → Skills → **Find skills** searches the sources you trust (Anthropic's skills to start) and fetches a skill with one press into the projects and agents you choose; a run gets a copy of its skills' scripts only where it may run commands, never committed or pushed; **Check for updates** lists a newer version under Skill updates with **Update** (ADR 0124, amendment 2026-12-05). Chat, planning, the task check and the critic use the skills switched on for them. The project manager names which of a specialist's skills each task gets: the plan card says "Skills: notes-style" under the task, the task drawer says it first, a name that is not on for the task's specialist is left out with a sentence that says so, each part of a split keeps the list, and a skill switched off after planning is left out of the run with a line in its log (ADR 0124, amendment 2026-12-06). Task runs on the cloud runner load none yet, and Extensions says so ("not on the cloud runner yet"). The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -332,6 +333,59 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   registry, routes, UI, `real-daemon.test.ts`, Playwright.
 - **Check in the app:** Extensions → Add an entry → its permissions are shown; Confirm enables
   it and nothing appears in the Inbox; Cancel adds nothing.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed
+
+- **Found:** 2026-12-10, the owner's real project (finding F19): Merge on #70 ("Merges #66, #67,
+  #68 and #69 first") merged #66, then said #67 "changed after the review", with no Merge button
+  on the Overview and an Inbox card. #67 on GitHub was the reviewed commit and GitHub said it
+  merges cleanly; the owner merged it on GitHub by hand a little later.
+- **Cause:** right after one merge into main, GitHub answers the next merge with "Base branch was
+  modified. Review and try the merge again." for a moment. The merge step took every refusal
+  that said "modified" or "head" for a pull request that changed after the review (`hostRefused`
+  in `packages/runtime/src/loop/merge.ts`).
+- **Fix:** `fix/f19-merge-base-modified`, ADR 0111 amendment of 2026-12-10. After that refusal,
+  after "Head branch was modified" and after "Pull Request is not mergeable", the merge step reads
+  the pull request and its branch again. A branch at another commit is still "changed after the
+  review"; a conflict GitHub reports is a conflict, named with its files; otherwise the same merge,
+  of the same commit, is asked again after 1, 2, 4 and 8 seconds, and the chain goes on. Still
+  refused after that, the row reads "GitHub was still updating #67 after a change to main: press
+  Merge on the Overview in a moment." (or "GitHub did not merge #67 yet: press Merge on the
+  Overview in a moment, or merge it on GitHub."), keeps its Merge button and gets no card. From
+  the review of the fix: Stop all and Quit now stop a Merge during those seconds; before, nothing
+  stopped it and it merged after Stop all. After Stop all the row reads "Stop all stopped the
+  merge of #67: it merges once you allow sessions again." and its task row "Accepted · merges once
+  you allow sessions again"; after Quit the app quits at once and merges it after the next start.
+  A session that merges by itself says the row's own words in its log (before, the log said
+  "GitHub was still updating it" whatever GitHub had said, and both said "press Merge again",
+  although nobody had pressed it), and in a session those seconds end inside the session's time.
+- **Tests:** `packages/runtime/test/dependent-branches-merge.test.ts` ("f19: ...", with a session
+  that merges by itself: its log line is the row's words, and no merge call after its deadline),
+  `apps/ui/test/real-daemon-merge.test.ts` ("F19: ..."), `apps/ui/test/real-daemon-quit.test.ts`
+  ("F19 fixup: ...": Quit and Stop all through the real daemon and a restart),
+  `testenv/test/githost.test.ts` (the fake GitHub's refusals) and
+  `packages/runtime/test/event-lines.test.ts`.
+- **Check in the app:** GitHub refuses only for a moment, so not every try shows it.
+  1. On a project with a chain of three accepted pull requests (each builds on the one before),
+     press **Merge** on the last one. All three merge, in order, and no row reads "changed after
+     the review".
+  2. If a row still reads "GitHub was still updating #N after a change to main: press Merge on
+     the Overview in a moment.", its **Merge** button is there and there is no Inbox card for it;
+     press **Merge** again a little later and it merges.
+  3. While a row reads that, Quit and start the app again: the same words, **Merge** still there.
+  4. With another chain of three, press **Merge** on the last one and then **Stop all** within a
+     few seconds. If GitHub was refusing the second one at that moment, its row reads "Stop all
+     stopped the merge of #N: it merges once you allow sessions again." with no Merge button, its
+     task row "Accepted · merges once you allow sessions again", and nothing more merges, also
+     after a restart. Press **Allow sessions again**: within about a minute it merges, then the
+     next one.
+  5. Same again with **Quit** instead of Stop all: the app quits at once, not about 15 seconds
+     later. Start it again: the row reads "#N merges when its checks pass." and within about a
+     minute it merges.
+  6. On a project set to **Merge automatically after review**, if a merge ends with "GitHub was
+     still updating #N ..." or "GitHub did not merge #N yet ...", the session's log says the
+     same words as the pull request's row on the Overview.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-101 A specialist can hand work to a helper, and you see what it cost and what was kept

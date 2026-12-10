@@ -564,6 +564,85 @@ describe("FakeGitHost", () => {
       }
     });
 
+    it("right after main moves, refuses the next merge with 405 'Pull Request is not mergeable' while it reads as mergeable when asked to (notMergeableRefusals, F19 fixup), then merges the same head", async () => {
+      await host.seedCommit(
+        `alice/${repoName}`,
+        { "src/not-mergeable-yet.ts": "export const n = 1;\n" },
+        "feat: n",
+        "feature/not-mergeable-yet",
+      );
+      const opened = await api(base, "POST", `/repos/alice/${repoName}/pulls`, {
+        token: alice.token,
+        body: { title: "Not mergeable yet", head: "feature/not-mergeable-yet", base: "main" },
+      });
+      const number = Number(opened.json.number);
+      const head = String((opened.json.head as Json).sha);
+      host.ops.notMergeableRefusals = 1;
+      try {
+        await host.seedCommit(
+          `alice/${repoName}`,
+          { "docs/other-n.md": "other\n" },
+          "other change",
+          "main",
+        );
+        const refused = await api(base, "PUT", `/repos/alice/${repoName}/pulls/${number}/merge`, {
+          token: alice.token,
+          body: { merge_method: "merge", sha: head },
+        });
+        expect(refused.status).toBe(405);
+        expect(refused.json.message).toBe("Pull Request is not mergeable");
+        const pr = await api(base, "GET", `/repos/alice/${repoName}/pulls/${number}`, {
+          token: alice.token,
+        });
+        expect((pr.json.head as Json).sha).toBe(head);
+        expect(pr.json.mergeable).toBe(true);
+        const merged = await api(base, "PUT", `/repos/alice/${repoName}/pulls/${number}/merge`, {
+          token: alice.token,
+          body: { merge_method: "merge", sha: head },
+        });
+        expect(merged.status).toBe(200);
+      } finally {
+        host.ops.notMergeableRefusals = 0;
+      }
+    });
+
+    it("refuses the next merge pinned to the pull request's own head with 409 'Head branch was modified' when asked to (headModifiedRefusals, F19 fixup), the head unchanged, then merges it", async () => {
+      await host.seedCommit(
+        `alice/${repoName}`,
+        { "src/head-modified.ts": "export const h = 1;\n" },
+        "feat: h",
+        "feature/head-modified",
+      );
+      const opened = await api(base, "POST", `/repos/alice/${repoName}/pulls`, {
+        token: alice.token,
+        body: { title: "Head modified", head: "feature/head-modified", base: "main" },
+      });
+      const number = Number(opened.json.number);
+      const head = String((opened.json.head as Json).sha);
+      host.ops.headModifiedRefusals = 1;
+      try {
+        const refused = await api(base, "PUT", `/repos/alice/${repoName}/pulls/${number}/merge`, {
+          token: alice.token,
+          body: { merge_method: "merge", sha: head },
+        });
+        expect(refused.status).toBe(409);
+        expect(refused.json.message).toBe(
+          "Head branch was modified. Review and try the merge again.",
+        );
+        const pr = await api(base, "GET", `/repos/alice/${repoName}/pulls/${number}`, {
+          token: alice.token,
+        });
+        expect((pr.json.head as Json).sha).toBe(head);
+        const merged = await api(base, "PUT", `/repos/alice/${repoName}/pulls/${number}/merge`, {
+          token: alice.token,
+          body: { merge_method: "merge", sha: head },
+        });
+        expect(merged.status).toBe(200);
+      } finally {
+        host.ops.headModifiedRefusals = 0;
+      }
+    });
+
     it("supports squash merges", async () => {
       await host.seedCommit(`alice/${repoName}`, { "sq/1.txt": "1\n" }, "sq one", "feature/squash");
       await host.seedCommit(`alice/${repoName}`, { "sq/2.txt": "2\n" }, "sq two", "feature/squash");

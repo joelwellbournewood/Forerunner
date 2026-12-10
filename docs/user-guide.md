@@ -828,8 +828,15 @@ before everything merged, the line above the rows says so ("#4 and #5 are not me
 below says why.") and each row says why. Right after one merge into main, GitHub refuses the next
 for a moment: Forerunner checks that the pull request is still the one reviewed, waits a few
 seconds and merges it. If GitHub is still not ready after about 15 seconds, the row says "GitHub
-was still updating #4 after a change to main: press Merge again in a moment." and keeps its
-**Merge** button; press it again a little later. Where Forerunner cannot merge (a rule it cannot meet,
+was still updating #4 after a change to main: press Merge on the Overview in a moment." (or
+"GitHub did not merge #4 yet: press Merge on the Overview in a moment, or merge it on GitHub.")
+and keeps its **Merge** button; press it again a little later. A session that merges by itself
+says the same words in its log when this happens. **Stop all** during those seconds stops the merge before
+GitHub is asked again: the row says "Stop all stopped the merge of #4: it merges once you allow
+sessions again." (its task row: "Accepted · merges once you allow sessions again"), and Forerunner
+merges it within about a minute after you press **Allow sessions again**. **Quit** during those
+seconds quits at once; the row says "#4 merges when its checks pass." and Forerunner merges it
+within about a minute after you start the app again. Where Forerunner cannot merge (a rule it cannot meet,
 merge commits turned off, what it builds on is not accepted yet), the row says why in one sentence
 instead of offering Merge. With **Merge automatically after review**, Forerunner merges each
 accepted task's pull request by itself and its row says **Merged**; Settings asks you to confirm

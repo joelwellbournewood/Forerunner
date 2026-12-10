@@ -17,6 +17,7 @@ import {
   HELPER_STARTED_EVENT,
   HELPER_USED_EVENT,
 } from "../helpers/tools.ts";
+import { hostUpdatingWords } from "../loop/merge-mode.ts";
 import { CREDENTIAL_WAIT_STOP, HANDOVER_CLAUDE_STOP } from "../session/credential-wait.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "../session/money-words.ts";
 import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "../session/preparing-events.ts";
@@ -615,9 +616,16 @@ export function leftOpenWords(reason: string): string {
  * worded from the step's status (the event carries no sentence, and its reason has commit ids):
  * what happens next, and where the person acts when they must (a card in the Inbox, or Merge on
  * the Overview). Before, "Pull request #3 waits for you to merge it: a check is still running:
- * ci/test." stayed on the session page after the retry merged it by itself.
+ * ci/test." stayed on the session page after the retry merged it by itself. `sentence`: the merge
+ * record's own sentence, which the event carries (F19 fixup), said as it is where the line must
+ * agree with the row (`host_updating`).
  */
-export function leftOpenLine(prWords: string, status: string, reason: string): string {
+export function leftOpenLine(
+  prWords: string,
+  status: string,
+  reason: string,
+  sentence = "",
+): string {
   const pr = prWords || "the pull request";
   const PR = capital(pr);
   switch (status) {
@@ -637,8 +645,13 @@ export function leftOpenLine(prWords: string, status: string, reason: string): s
     case "head_moved":
       return `${PR} changed after the review, so it waits for you (Inbox).`;
     // F19: GitHub kept refusing the merge while the pull request was still the reviewed one.
+    // F19 fixup: the row's own words (`hostUpdatingWords`, which the record's sentence comes
+    // from too); an event without them gets the same words from GitHub's refusal in its reason.
     case "host_updating":
-      return `${PR} is not merged yet: GitHub was still updating it. Press Merge on the Overview again in a moment.`;
+      return (
+        sentence.trim() ||
+        hostUpdatingWords(pr, /base branch was modified/i.test(reason) ? "its base" : null)
+      );
     case "conflict":
       return `${PR} conflicts with main, so it waits for you (Inbox).`;
     case "checks_failed":
@@ -836,7 +849,7 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
       return `Merged ${prNumberWords(s("prUrl")) || "the reviewed pull request"}.`;
     // merge-in-app: worded from the merge step's status (`leftOpenLine`).
     case "pr.left_open":
-      return leftOpenLine(prNumberWords(s("prUrl")), s("status"), s("reason"));
+      return leftOpenLine(prNumberWords(s("prUrl")), s("status"), s("reason"), s("sentence"));
     case "pr.merge_failed":
       return `${s("warning") || "The merge step failed; the pull request stays open."}`;
     case "context.headroom_unavailable":
