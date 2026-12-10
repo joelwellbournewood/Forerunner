@@ -685,7 +685,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     `apps/ui/test/real-daemon-skills.test.ts` (failed before the same way; "fetched while the
     plan card waits" failed with the card, the drawer and the run naming kite-house-style alone,
     and with kite-style-notes joining once ticked again), `runtime/test/plan-skills.test.ts`
-    "F20" and `state/test/task-skills-seen.test.ts`.
+    "F20" and `state/test/task-skills-seen.test.ts`. On Windows CI the run's line cut the
+    folder's long path at 80 characters with no mark (it ended "\\kite-s at 1376a8f"), so the
+    repository fell out of the line; a source over 80 characters now keeps its end after "…"
+    (`skillPlaceWords`, `runtime/src/skills/record.ts`), and the case "a place longer than 80
+    characters keeps its end" in `runtime/test/skills-find-restart.test.ts` pins the words
+    (failed before with the line CI printed).
 - **Not in this fix:**
   - Task runs on the cloud runner load no skill (ADR 0124, items 28 and 39): its executor has a
     skills port that loads none, so the brief says "none", and a run whose specialist has skills

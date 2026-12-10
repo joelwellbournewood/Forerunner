@@ -93,17 +93,18 @@ Problems and their status, released or not, are tracked in
 ### Fixed
 
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
-  no mark ("from C:\\Users\\…\\kite-s at 1376a8f"). A source over 80 characters now keeps its end
-  after "…", so a long Windows folder path still names the repository and the folder (F20).
+  no mark (on Windows it ended "\\kite-s at 1376a8f"). A source over 80 characters now keeps its
+  end after "…", so a long Windows folder path still names the repository and the folder
+  (U-099, F20).
 - Merge on a pull request that builds on others no longer stops after the first one with "changed
   after the review" when nothing changed. Right after one merge into main, GitHub refuses the next
   for a moment; Forerunner now checks that the pull request is still the reviewed one, waits a few
   seconds and merges it, and the rest of the chain goes on. If GitHub is still not ready, the
   pull request says "GitHub was still updating #67 after a change to main: press Merge on the
-  Overview in a moment." and the Overview keeps its Merge button (F19, ADR 0111); the session log
-  says the same words. GitHub's "Pull Request is not
-  mergeable" in that moment is checked the same way: a real conflict is named with its files, and
-  one GitHub has not worked out yet is tried again. Stop all and Quit during those seconds stop
+  Overview in a moment." and the Overview keeps its Merge button (U-102, F19, ADR 0111); the
+  session log says the same words. GitHub's "Pull Request is not mergeable" in that moment is
+  checked the same way: a real conflict is named with its files, and one GitHub has not worked
+  out yet is tried again. Stop all and Quit during those seconds stop
   the merge before GitHub is asked again: the row says "Stop all stopped the merge of #67: it
   merges once you allow sessions again.", and Forerunner merges it once sessions are allowed again
   or the app starts again. In a session, those seconds never run past the session's time.
