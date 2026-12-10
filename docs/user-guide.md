@@ -825,7 +825,11 @@ once they pass, also after a restart (the Inbox's Updates then say 'Merged #4: "
 and a notification tells you); one that builds on it says "#5 merges after #4, once #4's
 checks pass." (its task row: "Accepted · merges after #4") and follows it. When a Merge stops
 before everything merged, the line above the rows says so ("#4 and #5 are not merged yet: each row
-below says why.") and each row says why. Where Forerunner cannot merge (a rule it cannot meet,
+below says why.") and each row says why. Right after one merge into main, GitHub refuses the next
+for a moment: Forerunner checks that the pull request is still the one reviewed, waits a few
+seconds and merges it. If GitHub is still not ready after about 15 seconds, the row says "GitHub
+was still updating #4 after a change to main: press Merge again in a moment." and keeps its
+**Merge** button; press it again a little later. Where Forerunner cannot merge (a rule it cannot meet,
 merge commits turned off, what it builds on is not accepted yet), the row says why in one sentence
 instead of offering Merge. With **Merge automatically after review**, Forerunner merges each
 accepted task's pull request by itself and its row says **Merged**; Settings asks you to confirm

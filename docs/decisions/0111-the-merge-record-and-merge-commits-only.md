@@ -615,3 +615,37 @@ Decided, each tested at the boundary the person uses (`dependent-branches-merge.
 
 Left for later: a Close button for a cancelled task's pull request still open on GitHub (the
 owner's answer of 2026-11-18, ADR 0105 point 4) is not built in this round.
+
+## Amendment (2026-12-10, the real project): GitHub's "Base branch was modified" is not a head that moved (F19)
+
+On the real project, Merge on #70 ("Merges #66, #67, #68 and #69 first") merged #66, then
+recorded #67 as changed after the review, with no Merge on the Overview and a card, although
+#67's head on GitHub was the reviewed head and GitHub reported it clean. GitHub had answered the
+merge call with `405 Base branch was modified. Review and try the merge again.`, as it does for a
+moment after another merge into main, and the merge step took every refusal matching
+`/modified|head/` for a head that moved. Decided (point "head_moved" of the Decision is unchanged
+for a head that really moved):
+
+1. **A refusal of the merge call is checked against the pull request as GitHub has it.** After
+   "Base branch was modified" or "Head branch was modified", the step reads the pull request and
+   its branch head again. A branch at another head than the one being merged is `head_moved`,
+   at once, as before. At the same head, the same merge, still pinned to that head and still a
+   merge commit, is asked again after 1, 2, 4 and 8 s (`HOST_SETTLE_MS`, real time, about 15 s
+   in all); a chain goes on with the next pull request once it merges. Nothing else changes in
+   what is merged: no rebase, no force-push, no merge without the pin.
+2. **Still refused after the waits: `host_updating`, the person's Merge.** The record is left to
+   the person with "GitHub was still updating #67 after a change to main: press Merge again in a
+   moment." (for a "Head branch was modified" at the same head: "GitHub did not merge #67 yet:
+   press Merge again in a moment, or merge it on GitHub."). It is not something only the person
+   can fix, so no Inbox card is filed and the Overview still offers Merge; the pull requests of
+   the chain after it say they build on one not merged yet, as for any stop in a chain. The
+   record keeps it across a restart (the outcome is free text, no migration).
+3. **Never "changed after the review" for it.** That sentence, its card and the lost Merge stay
+   for a head GitHub really has at another commit (a push after the review, a rebuild's push the
+   review did not read).
+
+Left for later: GitHub's `405 Pull Request is not mergeable` at the merge call, if GitHub gives it
+while it still works out mergeability right after main moved, would be the same kind of passing
+refusal; it is still said as a conflict ("#67 conflicts with its base: resolve the conflict on
+GitHub, then merge it.", with a card and no Merge) without reading the pull request again. Not
+seen on the real project; no test reproduces it yet.
