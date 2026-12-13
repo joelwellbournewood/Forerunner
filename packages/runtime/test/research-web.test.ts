@@ -19,6 +19,7 @@ import {
   REFUSED_PAGE_ACTION,
   retryConstraints,
   WEB_RULE_WINS_LINE,
+  WEB_WRITE_AS_YOU_GO_LINE,
   webRuleRefuses,
 } from "../src/session/executor.ts";
 import { stepLine } from "../src/session/runner.ts";
@@ -51,12 +52,22 @@ const PAGE = `<!doctype html><html><head><title>Static site generators compared<
 <p>Hugo builds a 10,000-page site in about 2 seconds.</p>
 <p>Eleventy needs Node.js 18 or newer.</p></main></body></html>`;
 
+/** A long plain-text specification (F8): 4,000 numbered lines of 10 characters, 40,000 in all. */
+const SPEC = Array.from({ length: 4_000 }, (_, i) => `line ${String(i).padStart(4, "0")}\n`).join(
+  "",
+);
+
 let server: http.Server;
 let pageUrl = "";
 const hits: string[] = [];
 beforeAll(async () => {
   server = http.createServer((req, res) => {
     hits.push(`${req.method} ${req.url}`);
+    if (req.url === "/spec.txt") {
+      res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+      res.end(SPEC);
+      return;
+    }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(PAGE);
   });
@@ -541,5 +552,82 @@ describe("w15-review, wave 15", () => {
     expect(String(other.provider.calls[0]?.messages[0]?.content)).toContain(
       "Today's date is 2026-11-10 (UTC).",
     );
+  });
+});
+
+/**
+ * F8 (the owner's real project, 10 Dec 2026): on an API key a long page went through two more
+ * cuts after the reader's: the compressor kept its head and tail and dropped the middle, and the
+ * loop capped it again, so the note at the top ("only the first 2048 KiB ... were read") was
+ * wrong twice. Now the reader cuts a page into parts, says where, and nothing after it cuts again.
+ */
+describe("F8: a long page reaches the researcher in parts, under a note nothing contradicts", () => {
+  const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  /** The tool_result text of the step-th call's last message (the reply to the step before). */
+  function resultAt(provider: ScriptedProvider, call: number): string {
+    const content = provider.calls[call]?.messages.at(-1)?.content;
+    const blocks = Array.isArray(content) ? content : [];
+    return blocks
+      .filter((b) => (b as { type: string }).type === "tool_result")
+      .map((b) => String((b as { content: unknown }).content))
+      .join("\n");
+  }
+
+  it("each part arrives whole with its true note, the next part follows on, and a 50,000-character read is not cut again", async () => {
+    const specUrl = pageUrl.replace("/ssg.html", "/spec.txt");
+    const w = await world({
+      specialist: "researcher",
+      replies: [
+        { tools: [{ name: WEB_FETCH_TOOL, input: { url: specUrl } }] },
+        { tools: [{ name: WEB_FETCH_TOOL, input: { url: specUrl, offset: 12_000 } }] },
+        { tools: [{ name: WEB_FETCH_TOOL, input: { url: specUrl, maxChars: 50_000 } }] },
+        { text: "Done." },
+      ],
+    });
+    expect(w.result.outcome).toBe("done");
+    // The brief says to write the answer file early and grow it: a stopped run leaves part of it.
+    const brief = w.provider.calls[0]?.messages[0]?.content as string;
+    expect(brief).toContain(WEB_WRITE_AS_YOU_GO_LINE);
+    expect(brief).toContain(
+      "Write the file this task delivers early, after the first few sources, and add to it as you read: if this run is stopped, the next one goes on from it. That file is the work, not a scratch note.",
+    );
+    const first = resultAt(w.provider, 1);
+    expect(first).toContain("[Cut at 12,000 of 40,000 characters: read on with offset 12000.]");
+    // The whole part, its last line included: nothing cut its middle or its end.
+    expect(first).toContain("line 0000\n");
+    expect(first).toContain("line 0600\n");
+    expect(first).toContain("line 1199");
+    expect(first).not.toContain("line 1200");
+    expect(first).not.toMatch(/omitted|\[truncated/);
+    const second = resultAt(w.provider, 2);
+    expect(second).toContain("[Characters 12,000 to 24,000 of 40,000: read on with offset 24000.]");
+    expect(second).toContain("line 1200\n");
+    expect(second).toContain("line 2399");
+    expect(second).not.toMatch(/omitted|\[truncated/);
+    // The whole page in one read: the lines already sent are referenced, never lost (ADR 0003's
+    // lossless fold), and the rest arrives whole to its last line.
+    const whole = resultAt(w.provider, 3);
+    expect(whole).not.toContain("[Cut");
+    expect(whole).toMatch(/\[same as tool result #1 lines /);
+    expect(whole).toContain("line 2400\n");
+    expect(whole).toContain("line 3999");
+    expect(whole).not.toMatch(/omitted|\[truncated/);
+    // The critic gets each part it read, the second named by where it starts; the Run row keeps
+    // where each read started.
+    const files = webSourceEvidence(w.result.webSources).inputFiles;
+    expect(files.map((f) => f.path)).toEqual([
+      expect.stringMatching(new RegExp(`^web page ${escaped(specUrl)} \\(read `)),
+      expect.stringMatching(
+        new RegExp(`^web page ${escaped(specUrl)}, from character 12,000 \\(read `),
+      ),
+    ]);
+    expect(files[1]?.content).toContain("line 1200\n");
+    expect(w.runs[0]?.artifacts).toContainEqual({
+      webSources: [
+        { url: specUrl, status: 200 },
+        { url: specUrl, status: 200, offset: 12_000 },
+        { url: specUrl, status: 200 },
+      ],
+    });
   });
 });

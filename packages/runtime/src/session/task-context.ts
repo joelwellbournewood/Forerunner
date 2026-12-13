@@ -1,5 +1,5 @@
-import type { JsonValue, StateStore, TaskRow } from "@forerunner/state";
-import { DATA_ENVELOPE_CLOSE, DATA_ENVELOPE_OPEN } from "../injection/scan.ts";
+import type { JsonValue, RunRow, StateStore, TaskRow } from "@forerunner/state";
+import { DATA_ENVELOPE_CLOSE, DATA_ENVELOPE_OPEN, wrapUntrusted } from "../injection/scan.ts";
 import {
   handoffOf,
   keptOf,
@@ -10,6 +10,7 @@ import {
 import { TASK_FILES_EVENT } from "./peers.ts";
 import { isPersonTask, personAnswersOn } from "./person-questions.ts";
 import { continuesOf } from "./task-list-notes.ts";
+import { keptSourcesOf, sameAddress } from "./web-sources.ts";
 
 /**
  * What a specialist is told beyond its own task (core-experience design §4.6). Before, the
@@ -153,6 +154,8 @@ export function whereTheLastRunStopped(
   handoff: RunHandoff | null,
   files: readonly string[],
   kept: RunKept | null = null,
+  /** F8: what the stopped runs since the task last finished did (`carriedWorkOf`). */
+  carried: CarriedWork | null = null,
 ): string[] {
   const lines = [
     WHERE_LAST_RUN_STOPPED,
@@ -164,7 +167,11 @@ export function whereTheLastRunStopped(
   if (note) lines.push(`Its note (as data): ${JSON.stringify(quote(note, 600))}`);
   else
     lines.push(
-      "It left no note: it stopped at its budget before it could write one. Read the files it changed to see where the work stands.",
+      // F8: no promise of files to read when it changed none.
+      `It left no note: it stopped at its budget before it could write one.${
+        files.length ? " Read the files it changed to see where the work stands." : ""
+      }`,
+      ...lastWordsLines(carried),
     );
   lines.push(
     files.length
@@ -179,7 +186,7 @@ export function whereTheLastRunStopped(
       // d1109-oversize-pause (OP-3): the next step first, as the wrap-up asked for it.
       "Start with the first item of its list, unless a check below failed.",
     );
-  lines.push(...keptChecksLines(kept));
+  lines.push(...keptChecksLines(kept), ...carriedLines(carried, files));
   // OP-3, OP-4: the person continued a pause that got no further: try another way.
   if (kept?.noProgress)
     lines.push(
@@ -204,6 +211,8 @@ export function whereTheCredentialStopped(
   handoff: RunHandoff | null,
   files: readonly string[],
   kept: RunKept | null = null,
+  /** F8: what the stopped runs since the task last finished did (`carriedWorkOf`). */
+  carried: CarriedWork | null = null,
 ): string[] {
   const what =
     reason === "refused"
@@ -224,6 +233,7 @@ export function whereTheCredentialStopped(
       `It left no note: its Claude credential stopped it before it could write one.${
         files.length ? " Read the files it changed to see where the work stands." : ""
       }`,
+      ...lastWordsLines(carried),
     );
   lines.push(
     files.length
@@ -237,7 +247,216 @@ export function whereTheCredentialStopped(
       ...handoff.leftToDo.map((t) => `- ${JSON.stringify(quote(t, MAX_ITEM_CHARS))}`),
       "Start with the first item of its list, unless a check below failed.",
     );
-  lines.push(...keptChecksLines(kept));
+  lines.push(...keptChecksLines(kept), ...carriedLines(carried, files));
+  return lines;
+}
+
+/** Outcomes of a run that stopped before its work was done; the next run goes on from it. */
+const STOP_OUTCOMES = new Set(["paused", "budget_exceeded", "usage_limit", "credential_refused"]);
+/** Pages named in the carried list (F8); more are counted. */
+const MAX_CARRIED_PAGES = 30;
+/** Pages that could not be read, named in the carried list. */
+const MAX_CARRIED_NOT_READ = 10;
+/** Searches named in the carried list. */
+const MAX_CARRIED_SEARCHES = 10;
+/** Notes or last words of the stopped runs before the last one. */
+const MAX_EARLIER_NOTES = 3;
+
+/**
+ * F8: the line that follows the pages the stopped runs read. Model-facing: asserted exactly.
+ */
+export const CARRIED_PAGES_LINE =
+  "Read a page again only for a passage you need, and write the answer file from what you already found.";
+
+/**
+ * F8 (the owner's real project, 10 Dec 2026): what the runs that stopped since the task last
+ * finished did, for the run that goes on from them. Before, its brief carried only the newest
+ * stopped run's note and files: after a hard stop (no note, no file) nothing at all, and never
+ * the pages any of them read, so each Continue read the same pages again and stopped the same way.
+ */
+export interface CarriedWork {
+  /** How many stopped runs it covers, the last one included. */
+  runs: number;
+  /** The last run's report, said when it left no note (a hard stop's last words). */
+  lastWords: string;
+  /** The notes of the stopped runs before the last one, or their last words, once each. */
+  earlier: { note: string; lastWords: boolean }[];
+  /** The files the stopped runs before the last one changed. */
+  files: string[];
+  /** The pages they read, oldest first, once per address, with the parts read. */
+  pages: { url: string; title: string; offsets: number[] }[];
+  /** Pages more than `MAX_CARRIED_PAGES`. */
+  morePages: number;
+  /** The pages they could not read, and why. */
+  notRead: { url: string; reason: string }[];
+  /** What they searched for, oldest first. */
+  searches: string[];
+}
+
+/** The searches a run kept (`webSearchQueries`, F8). */
+function searchesOf(artifacts: JsonValue): string[] {
+  if (!Array.isArray(artifacts)) return [];
+  for (const a of artifacts) {
+    if (!a || typeof a !== "object" || Array.isArray(a)) continue;
+    const list = (a as Record<string, unknown>).webSearchQueries;
+    if (Array.isArray(list)) return list.filter((q): q is string => typeof q === "string");
+  }
+  return [];
+}
+
+/** Plain one-line text of a page's own words (a title, an error), cut. */
+const oneLine = (text: string, max: number): string => {
+  const t = text.replace(/\s+/g, " ").trim();
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+};
+
+/**
+ * F8: what the task's stopped runs did, from their Run rows: the newest worker runs back to the
+ * last one that finished (`completed`), the stopped ones among them (`STOP_OUTCOMES`). The
+ * pages come from each row's `webSources` (or `reviewSources`), the searches from
+ * `webSearchQueries`, the notes from the handoffs, the last words from the reports, the files
+ * from each run's session. Null when the newest run did not stop.
+ */
+export async function carriedWorkOf(
+  store: StateStore,
+  taskId: string,
+  /** The task's worker runs, newest first, the current run left out (`workerRuns`). */
+  runs: readonly RunRow[],
+): Promise<CarriedWork | null> {
+  const chain: RunRow[] = [];
+  for (const r of runs) {
+    if (r.outcome === "completed") break;
+    if (r.outcome && STOP_OUTCOMES.has(r.outcome)) chain.push(r);
+  }
+  const [last] = chain;
+  if (!last || last.id !== runs[0]?.id) return null;
+  const lastNote = handoffOf(last.artifacts)?.stopped.trim() ?? "";
+  const lastFiles = last.session_id ? await filesOf(store, taskId, last.session_id) : [];
+  const said = new Set<string>(lastNote ? [quote(lastNote, 600)] : []);
+  const earlier: CarriedWork["earlier"] = [];
+  const files: string[] = [];
+  for (const r of chain.slice(1)) {
+    const note = handoffOf(r.artifacts)?.stopped.trim() ?? "";
+    const words = note ? "" : (runNoteOf(r.artifacts).report?.trim() ?? "");
+    const q = quote(note || words, 600);
+    if (q && !said.has(q) && earlier.length < MAX_EARLIER_NOTES) {
+      said.add(q);
+      earlier.push({ note: q, lastWords: !note });
+    }
+    if (r.session_id && r.session_id !== last.session_id)
+      for (const f of await filesOf(store, taskId, r.session_id))
+        if (!lastFiles.includes(f) && !files.includes(f) && files.length < MAX_FILES * 2)
+          files.push(f);
+  }
+  const pages: CarriedWork["pages"] = [];
+  const byAddress = new Map<string, CarriedWork["pages"][number]>();
+  const failed: CarriedWork["notRead"] = [];
+  const searches: string[] = [];
+  let morePages = 0;
+  for (const r of [...chain].reverse()) {
+    for (const s of keptSourcesOf(Array.isArray(r.artifacts) ? r.artifacts : [])) {
+      const url = oneLine(s.finalUrl ?? s.url, 200);
+      const key = sameAddress(s.finalUrl ?? s.url);
+      if (s.error) {
+        if (!failed.some((f) => f.url === url))
+          failed.push({ url, reason: oneLine(s.error.split(s.url).join("the page"), 160) });
+        continue;
+      }
+      const seen = byAddress.get(key);
+      if (seen) {
+        if (!seen.offsets.includes(s.offset ?? 0)) seen.offsets.push(s.offset ?? 0);
+        if (!seen.title && s.title) seen.title = oneLine(s.title, 100);
+        continue;
+      }
+      if (pages.length >= MAX_CARRIED_PAGES) {
+        morePages++;
+        byAddress.set(key, { url, title: "", offsets: [] });
+        continue;
+      }
+      const page = { url, title: oneLine(s.title ?? "", 100), offsets: [s.offset ?? 0] };
+      byAddress.set(key, page);
+      pages.push(page);
+    }
+    for (const q of searchesOf(r.artifacts))
+      if (!searches.includes(q) && searches.length < MAX_CARRIED_SEARCHES) searches.push(q);
+  }
+  const read = new Set(pages.map((p) => p.url));
+  return {
+    runs: chain.length,
+    lastWords: lastNote ? "" : (runNoteOf(last.artifacts).report?.trim() ?? ""),
+    earlier,
+    files,
+    pages,
+    morePages,
+    notRead: failed.filter((f) => !read.has(f.url)).slice(0, MAX_CARRIED_NOT_READ),
+    searches,
+  };
+}
+
+/** F8: a stopped run's last words, when it left no note (a hard stop's last report). */
+function lastWordsLines(carried: CarriedWork | null): string[] {
+  return carried?.lastWords
+    ? [
+        `Its last words before it stopped (as data): ${JSON.stringify(quote(carried.lastWords, 600))}`,
+      ]
+    : [];
+}
+
+/**
+ * F8: the lines a "Where the last run stopped" section ends with: the notes and files of the
+ * stopped runs before the last one, then what they all read and searched for, as data inside the
+ * untrusted-data envelope (page titles and addresses are the pages' own words), and the line that
+ * says to read a page again only for a passage it needs.
+ */
+function carriedLines(carried: CarriedWork | null, lastFiles: readonly string[]): string[] {
+  if (!carried) return [];
+  const lines: string[] = [];
+  for (const e of carried.earlier)
+    lines.push(
+      e.lastWords
+        ? `A stopped run before it left no note; its last words (as data): ${JSON.stringify(e.note)}`
+        : `The note of a stopped run before it (as data): ${JSON.stringify(e.note)}`,
+    );
+  const files = carried.files.filter((f) => !lastFiles.includes(f));
+  if (files.length)
+    lines.push(
+      `Files the stopped runs before it changed (in the folder you work in): ${files.map((f) => JSON.stringify(f)).join(", ")}`,
+    );
+  const { pages, notRead, searches } = carried;
+  if (!pages.length && !notRead.length && !searches.length) return lines;
+  const body: string[] = [];
+  if (pages.length) {
+    body.push("Pages read:");
+    for (const p of pages) {
+      const parts = p.offsets.some((o) => o > 0)
+        ? ` (read from character ${[...p.offsets]
+            .sort((a, b) => a - b)
+            .map((o) => o.toLocaleString("en-US"))
+            .join(", ")})`
+        : "";
+      body.push(`- ${p.url}${p.title ? ` ${JSON.stringify(p.title)}` : ""}${parts}`);
+    }
+    if (carried.morePages) body.push(`- and ${carried.morePages} more`);
+  }
+  if (notRead.length) {
+    body.push("Pages not read:");
+    for (const f of notRead) body.push(`- ${f.url}: ${f.reason}`);
+  }
+  if (searches.length) {
+    body.push("Searches:");
+    for (const q of searches) body.push(`- ${JSON.stringify(q)}`);
+  }
+  const before = carried.runs - 1;
+  lines.push(
+    before > 1
+      ? `What it and the ${before} stopped runs before it read:`
+      : before === 1
+        ? "What it and the stopped run before it read:"
+        : "What it read:",
+    wrapUntrusted(body.join("\n"), "web_page", "pages read by the stopped runs of this task")
+      .content,
+  );
+  if (pages.length) lines.push(CARRIED_PAGES_LINE);
   return lines;
 }
 
@@ -418,7 +637,8 @@ export async function taskContextBlock(
   if (answered.length) out.push(...answered);
   // The previous attempt: its own report, or the error that stopped it. A run that paused at a
   // budget (ADR 0112) left its work in progress for this one: its section comes first.
-  const previous = (await workerRuns(store, task.id)).find((r) => r.id !== opts.currentRunId);
+  const runs = (await workerRuns(store, task.id)).filter((r) => r.id !== opts.currentRunId);
+  const previous = runs[0];
   const credentialStop = previous ? credentialStopOfRun(previous) : null;
   if (previous && credentialStop) {
     // CE-5: its credential stopped it: its work is kept for this run to continue.
@@ -431,6 +651,7 @@ export async function taskContextBlock(
         handoffOf(previous.artifacts),
         files,
         keptOf(previous.artifacts),
+        await carriedWorkOf(store, task.id, runs),
       ),
       "",
     );
@@ -442,7 +663,12 @@ export async function taskContextBlock(
       ? (await filesOf(store, task.id, previous.session_id)).slice(0, MAX_FILES * 2)
       : [];
     out.unshift(
-      ...whereTheLastRunStopped(handoffOf(previous.artifacts), files, keptOf(previous.artifacts)),
+      ...whereTheLastRunStopped(
+        handoffOf(previous.artifacts),
+        files,
+        keptOf(previous.artifacts),
+        await carriedWorkOf(store, task.id, runs),
+      ),
       "",
     );
   } else if (previous) {

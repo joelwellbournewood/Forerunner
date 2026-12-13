@@ -777,7 +777,9 @@ byte-identical: the critic, evals and the model watch use it.
 
 **Per project (`settings.context`, section 4 of the ADR).** `contextSettingsFrom(project.settings)`
 reads `{ compression: "off" | "native" | "headroom" (default "native"), maxToolResultTokens,
-toolProfiles }` with the defaults in code; malformed input falls back to the defaults. `off`
+toolProfiles }` with the defaults in code (`read_file` and `cc:Read` up to 16,000 tokens,
+`git_diff` and `diff` without dedup, `web_fetch` never truncated: F8, "Web research");
+malformed input falls back to the defaults. `off`
 disables every transform except the cache layout; `headroom` means native plus the proxy when it
 is available, never silently off.
 
@@ -2779,8 +2781,26 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
 - *The next brief (`task-context.ts`).* When the task's previous work run is `paused` or
   `budget_exceeded`, the block starts with `whereTheLastRunStopped` ("## Where the last run
   stopped": its work so far is in the folder, continue from it; its note, the files it changed
-  from the run's `task.files` event, its to-do list, all JSON-quoted; no note: says so). The
+  from the run's `task.files` event, its to-do list, all JSON-quoted; no note: says so, and
+  promises files to read only when it changed some). The
   runner emits `task.files` for a paused run: `PrTaskExecutor` returns its `changedFiles`.
+  F8 (the owner's real project, 10 Dec 2026; U-103): the section also carries what every
+  stopped run since the task last finished did (`carriedWorkOf`, `CarriedWork`): the newest
+  worker runs back to the last `completed` one, the stopped ones among them (`paused`,
+  `budget_exceeded`, `usage_limit`, `credential_refused`), read from their Run rows only, so a
+  restart changes nothing. A run with no note gives its last words instead ("Its last words
+  before it stopped (as data): ...", the report, at most 600 characters); the runs before it
+  give their notes or last words (once each, at most three) and the files they changed; then,
+  inside the untrusted-data envelope (`wrapUntrusted(..., "web_page", "pages read by the stopped
+  runs of this task")`), the pages they read in reading order, once per address with their title
+  and the parts read ("read from character 0, 12,000"; at most `MAX_CARRIED_PAGES` 30, the rest
+  counted), the pages not read and why (at most 10), the searches (`webSearchQueries`, at most
+  10), and `CARRIED_PAGES_LINE` ("Read a page again only for a passage you need, and write the
+  answer file from what you already found."). The same lines follow `whereTheCredentialStopped`.
+  Before, the brief carried only the newest stopped run's note and files: after a hard stop
+  nothing, and never a page, so each Continue read the same pages again. Tests:
+  `continue-carries.test.ts` (two paused runs, a restart, Continue with a note; a hard stop; a
+  Redo resets the list), `where-last-run-stopped.test.ts` (the lines from stored rows).
 - *Cancel words (`daemon/cancel-words.ts`).* `cancelWorkKind` and `cancelWorkLine` (the dialog
   and the read-back, at most 100 characters after "Drops it.", W6-7) and `cancelledWorkWords`
   (the line after the action): a run or review stopped and its changes removed, a pull request
@@ -7340,13 +7360,24 @@ what the task drawer reads) and, for a later review, `{ reviewSources: [...] }`
 (`reviewSourcesArtifact`: the same pages with their text, at most `MAX_SOURCES` with text; never
 served to a screen; W15-26). The critic port (`loop/critic.ts`) turns them into the review's
 evidence with `webSourceEvidence`: each page read as an input file `web page <address>` (data, up
-to `MAX_SOURCES` 12 pages), each page not read as an artifact line `web page not read: <address>
+to `MAX_SOURCES` 12 pages; a part of a long page read from an `offset` is its own file, `web page
+<address>, from character 12,000`, F8), each page not read as an artifact line `web page not read: <address>
 (<words>)`. The pages the task's other work runs read come after the run's own
 (`sourcesOfTask`, `keptSourcesOf`): an input file `web page <address> (read by an earlier run of
 this task)`, or, for a row that kept the address only (written before), an "Evidence not
 available" entry "an earlier run of this task read it; its text was not kept for this review", so
 the review of a run continued after a pause that read nothing is never told its evidence is
 complete without them (live check 2, research F6; `review-sources.test.ts`). The session log's step line is "read the web page <host><path>" (`stepLine`).
+F8: the Run row also keeps the run's searches, `{ webSearchQueries: [...] }` (at most 20, each
+at most 200 characters, redacted; from the loop's `web_search` events and the Agent SDK's
+`WebSearch` calls), for the brief of a run that goes on from it (`carriedWorkOf`), and the
+`offset` of a part read past a page's start. A run that reads pages and writes a file is told
+`WEB_WRITE_AS_YOU_GO_LINE` ("Write the file this task delivers early, after the first few
+sources, and add to it as you read: ..."): a stopped run leaves part of its file for the next.
+The loop's compressor leaves a `web_fetch` result whole (`DEFAULT_CONTEXT_SETTINGS.toolProfiles`
+`web_fetch: { skip: ["truncate"] }`): the page reader returns a long page in parts under a note
+saying where each was cut (`capabilities.md`), and a second cut in the middle would make that
+note false; the lossless steps (repeated lines, a part already sent) still apply.
 Tests: `research-web.test.ts` (the researcher and the science-evaluator keep their tasks on the
 loop driver, the page read through the real tool from a loopback fixture through the loopback
 seam, the loopback refused in words without it even with `127.0.0.1` on the old site list, the

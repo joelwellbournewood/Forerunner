@@ -56,8 +56,20 @@ export const WEB_FETCH_TOOL_NAME = "web_fetch";
 export const WEB_MAX_REDIRECTS = 5;
 export const DEFAULT_WEB_MAX_BYTES = 2 * 1024 * 1024;
 export const DEFAULT_WEB_TIMEOUT_MS = 30_000;
-/** The visible text a call returns by default; the model may ask for less or more (up to 60 000). */
-export const DEFAULT_WEB_MAX_CHARS = 30_000;
+/**
+ * The text one call returns by default: a long page comes in parts of this many characters,
+ * each with a note saying where it was cut and the offset that reads on (F8). About 3,000
+ * tokens, under the loop's per-result cap, so on an API key no later step cuts the part again.
+ */
+export const DEFAULT_WEB_MAX_CHARS = 12_000;
+/**
+ * The most text one call returns when the model asks (`maxChars`): with the header, the note
+ * and an HTML page's headings and links, the answer stays under the loop's 60,000-character cap
+ * on a tool result, so that cap never cuts a part the note calls whole.
+ */
+export const WEB_MAX_CHARS = 50_000;
+/** The answer's text (header and note aside) is kept under this; a longer HTML part is shortened. */
+const WEB_MAX_ANSWER_CHARS = 55_000;
 
 /** How the tool resolves a host name: all addresses, as `dns.lookup(host, { all: true })`. */
 export type WebResolve = (host: string) => Promise<LookupAddress[]>;
@@ -105,7 +117,16 @@ export interface WebPageRead {
   contentType: string;
   title: string;
   text: string;
+  /** Not the whole page: more text follows this part, or the page was over the byte limit. */
   truncated: boolean;
+  /** Where this part starts in the page's text, in characters (F8). */
+  offset: number;
+  /** The characters of the page's text in this part. */
+  partChars: number;
+  /** The length of the page's text in characters, of what the reader took (see `byteCut`). */
+  totalChars: number;
+  /** The page was larger than the reader's byte limit: its text past `totalChars` cannot be read. */
+  byteCut: boolean;
 }
 
 const TEXT_TYPES =
@@ -334,6 +355,8 @@ export async function readWebPage(
     maxBytes?: number;
     timeoutMs?: number;
     maxChars?: number;
+    /** Where the text starts, in characters (F8: a long page read in parts). */
+    offset?: number;
     resolve?: WebResolve;
     isPublic?: (address: string) => boolean;
     /** This computer names a proxy (`proxySetIn`): a failed connection says so. */
@@ -406,27 +429,46 @@ export async function readWebPage(
       );
     const body = decode(res.body, res.contentType);
     const maxChars = opts.maxChars ?? DEFAULT_WEB_MAX_CHARS;
+    const offset = Math.max(0, Math.floor(opts.offset ?? 0));
     if (/html/.test(type)) {
-      const x = extractFromHtml(body, { url: finalUrl, maxChars, maxLinks: 40 });
+      const extract = (chars: number) =>
+        extractFromHtml(body, { url: finalUrl, maxChars: chars, maxLinks: 40, offset });
+      let x = extract(maxChars);
+      let text = renderExtract(x);
+      // Headings and links come with the first part: where they would push the answer past
+      // the loop's cap, the part is shortened so that no cap cuts what the note calls read.
+      const over = text.length - WEB_MAX_ANSWER_CHARS;
+      if (over > 0 && x.text.length > 500) {
+        x = extract(Math.max(500, x.text.length - over));
+        text = renderExtract(x);
+      }
       return {
         url: raw,
         finalUrl,
         status: res.status,
         contentType: type,
         title: x.title,
-        text: renderExtract(x),
+        text,
         truncated: res.truncated || x.truncated,
+        offset,
+        partChars: x.text.length,
+        totalChars: x.textChars,
+        byteCut: res.truncated,
       };
     }
-    const cut = body.length > maxChars;
+    const part = body.slice(offset, offset + maxChars);
     return {
       url: raw,
       finalUrl,
       status: res.status,
       contentType: type,
       title: "",
-      text: cut ? body.slice(0, maxChars) : body,
-      truncated: res.truncated || cut,
+      text: part,
+      truncated: res.truncated || body.length > offset + maxChars,
+      offset,
+      partChars: part.length,
+      totalChars: body.length,
+      byteCut: res.truncated,
     };
   }
 }
@@ -446,25 +488,65 @@ export function renderWebPage(
   readAt?: string,
 ): string {
   const head = `${page.finalUrl} (HTTP ${page.status}${page.title ? `, ${JSON.stringify(page.title)}` : ""})${page.finalUrl !== page.url ? `, redirected from ${page.url}` : ""}${readAt ? `, read ${readAtWords(readAt)}` : ""}`;
-  const cut = page.truncated
-    ? `\n[The page was cut: only the first ${Math.round(maxBytes / 1024)} KiB or the requested characters were read.]`
-    : "";
-  return `${head}${cut}\n\n${page.text}`;
+  const note = cutNote(page, maxBytes);
+  return `${head}${note ? `\n${note}` : ""}\n\n${page.text}`;
+}
+
+const chars = (n: number): string => n.toLocaleString("en-US");
+
+/**
+ * The note at the top of a page that is not read whole (F8): where this part starts and ends,
+ * how long the page's text is, and the offset that reads on, or that the rest is past the
+ * reader's byte limit. Empty for a whole page. Before F8 it said "only the first 2048 KiB or the
+ * requested characters were read" whichever had cut it, and nothing could read further.
+ */
+export function cutNote(page: WebPageRead, maxBytes = DEFAULT_WEB_MAX_BYTES): string {
+  const { offset, totalChars: total, byteCut } = page;
+  const end = offset + page.partChars;
+  const more = end < total;
+  if (offset === 0 && !more && !byteCut) return "";
+  const limit = `the page is larger than the ${Math.round(maxBytes / 1024)} KiB this reader takes`;
+  if (offset > 0 && offset >= total)
+    return byteCut
+      ? `[Offset ${offset} is past what this reader can take: ${limit}, and only its first ${chars(total)} characters can be read.]`
+      : `[Offset ${offset} is past the end of the page: it has ${chars(total)} characters.]`;
+  const where =
+    offset === 0
+      ? `Cut at ${chars(end)}${byteCut ? "" : ` of ${chars(total)}`} characters`
+      : `Characters ${chars(offset)} to ${chars(end)}${byteCut ? "" : ` of ${chars(total)}`}`;
+  if (more) {
+    const tail = byteCut
+      ? ` The ${limit.slice(4)}: only its first ${chars(total)} characters can be read.`
+      : "";
+    return `[${where}: read on with offset ${end}.${tail}]`;
+  }
+  return byteCut
+    ? `[${where}: ${limit}, so the rest cannot be read.]`
+    : `[${where}: the end of the page.]`;
 }
 
 /** The `web_fetch` tool spec (see the module comment). */
-export function webFetchTool(opts: WebFetchOptions): ToolSpec<{ url: string; maxChars?: number }> {
+export function webFetchTool(
+  opts: WebFetchOptions,
+): ToolSpec<{ url: string; maxChars?: number; offset?: number }> {
   const maxBytes = opts.maxBytes ?? DEFAULT_WEB_MAX_BYTES;
   return {
     name: WEB_FETCH_TOOL_NAME,
-    description:
-      "Read one public web page by its full address (http or https) and get its text. A GET without credentials; pages on this computer or the local network are never read, and the project may limit which websites research reads. Cite every page you use by its address.",
+    description: `Read one public web page by its full address (http or https) and get its text. A GET without credentials; pages on this computer or the local network are never read, and the project may limit which websites research reads. A long page comes in parts of ${chars(DEFAULT_WEB_MAX_CHARS)} characters (ask for up to ${chars(WEB_MAX_CHARS)} with maxChars): the note at its top says where it was cut, and offset reads on from there. Cite every page you use by its address.`,
     schema: z.object({
       url: z
         .string()
         .min(1)
         .max(WEB_MAX_URL_CHARS + 100),
-      maxChars: z.number().int().min(500).max(60_000).optional(),
+      maxChars: z.number().int().min(500).max(WEB_MAX_CHARS).optional(),
+      offset: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe(
+          "The character of the page's text to start from, as the note on a cut page says.",
+        ),
     }),
     actionClass: "read",
     risk: "low",
@@ -480,6 +562,7 @@ export function webFetchTool(opts: WebFetchOptions): ToolSpec<{ url: string; max
           maxBytes,
           ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
           ...(input.maxChars !== undefined ? { maxChars: input.maxChars } : {}),
+          ...(input.offset !== undefined ? { offset: input.offset } : {}),
           ...(opts.resolve ? { resolve: opts.resolve } : {}),
           ...(opts.isPublic ? { isPublic: opts.isPublic } : {}),
           proxied: proxySetIn(opts.env ?? process.env),
@@ -497,6 +580,8 @@ export function webFetchTool(opts: WebFetchOptions): ToolSpec<{ url: string; max
             contentType: page.contentType,
             chars: page.text.length,
             truncated: page.truncated,
+            offset: page.offset,
+            totalChars: page.totalChars,
           },
         };
       } catch (e) {

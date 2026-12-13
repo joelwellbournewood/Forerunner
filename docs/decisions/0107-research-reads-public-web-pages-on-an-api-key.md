@@ -470,3 +470,34 @@ websites" with nothing on the list (the rule fails closed: research reads no web
 'Reads no website: this project's "only these websites" list is empty. Add websites in Settings,
 or Change the plan.' under the task. With a website on the list, or for a specialist that reads no
 web pages, there is no note. The rule itself is unchanged: an empty list still reads nothing.
+
+## Amendment 2026-12-13 (F8: a long page is read in parts, under a true note)
+
+The owner's real project (10 Dec 2026, U-103): a research task read a long specification from its
+start only, under the note "[The page was cut: only the first 2048 KiB or the requested characters
+were read.]" when 30,000 characters had cut it, and nothing could read further, so each run read
+the same start again. On an API key the page then went through two more cuts: the loop's
+compressor kept the head and tail of any result over 4,000 tokens and dropped the middle, and the
+loop's 60,000-character cap could cut it again.
+
+1. **The note says what happened.** `cutNote` names where the part starts and ends, the length of
+   the page's text and the offset that reads on: "[Cut at 12,000 of 372,000 characters: read on
+   with offset 12000.]", "[Characters 12,000 to 24,000 of 372,000: read on with offset 24000.]",
+   "[... the end of the page.]", "[Offset N is past the end of the page: it has M characters.]".
+   The byte limit is named only when it made the cut, and then no length it does not know.
+2. **`offset` reads on.** `web_fetch` takes `offset` (characters of the page's text, default 0).
+   A part after the first leaves out the headings, links and forms the first part listed. The
+   critic gets each part as its own input file ("web page <address>, from character 12,000"), and
+   the Run row keeps the `offset` of each read.
+3. **Smaller parts by default, and no second cut.** A call returns 12,000 characters by default
+   (was 30,000; about 3,000 tokens, under the compressor's per-result cap, so on an API key a part
+   costs about what the compressor let through before, and on a subscription less) and at most
+   50,000 when the model asks (was 60,000), so the answer stays under the loop's cap; an HTML part
+   whose headings and links would push it past 55,000 characters is shortened. The compressor's
+   profile for `web_fetch` skips its truncation (`skip: ["truncate"]`): the reader has already cut
+   the page and said where. The lossless steps still apply (a part already sent is referenced).
+4. **The file grows during the run.** A run that reads pages and writes a file is told to write
+   it early and add to it as it reads (`WEB_WRITE_AS_YOU_GO_LINE`); the researcher's own
+   instructions (1.3.0) say the same, and to read a long page in parts only where the question
+   needs it. A stopped run then leaves part of the answer for the next one; that file is the
+   work, not a scratch note, and the rule against scratch notes is unchanged.

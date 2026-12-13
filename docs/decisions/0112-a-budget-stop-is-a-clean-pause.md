@@ -723,3 +723,26 @@ w8-l4-leftovers (L4i-left-31: one state, one wording) the line is `reviewPausedW
 CHF 0.01.', as the task's row and the session's status say. The rule is unchanged: the task waits
 at that limit, no try is counted, and the critic reviews it once when it goes on. The user guide
 and `docs/maintainers/runtime.md` quote the line as it reads (w8-journey, W8b-left-42).
+
+## Amendment 2026-12-13 (F8: Continue carries what every stopped run did)
+
+The owner's real project (10 Dec 2026, U-103): a research task read about 20 pages, stopped at its
+budget with nothing written, and Continue started a run that read the same pages again and stopped
+the same way. The brief of the run that went on carried only the newest stopped run's note and
+files: after a hard stop (no note, no file) nothing at all, never the pages any run had read, and
+nothing of the runs before it.
+
+"## Where the last run stopped" (and its credential sibling, ADR 0120) now carries what every run
+that stopped since the task last finished did, read from their Run rows only (a restart changes
+nothing): the newest worker runs back to the last one that completed, the stopped ones among them.
+A run that left no note gives its last words instead (its report, at most 600 characters, as
+data), and "Read the files it changed" is said only when it changed some. The runs before it give
+their notes or last words (once each, at most three) and the files they changed. Then, inside the
+untrusted-data envelope, the pages they read (once per address, with the title and the parts read;
+at most 30, the rest counted), the pages they could not read and why, and their searches (each Run
+row now keeps them, `webSearchQueries`), followed by one line: "Read a page again only for a
+passage you need, and write the answer file from what you already found." A run that finished the
+task starts the list again.
+
+Unchanged: the wrap-up line, the reserve, when a run pauses, the card and its Continue, and the
+note the person types with it (it still reaches the brief as the queued note that names the task).

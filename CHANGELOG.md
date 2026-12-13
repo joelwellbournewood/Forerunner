@@ -92,6 +92,15 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- Continue on a research task that paused at its budget no longer starts over. The run that goes
+  on is told the pages every paused run since the task last finished read (address and title),
+  the pages they could not read, their searches, their notes, the last words of a run that
+  stopped before it could write a note, and the files they changed; it reads a page again only
+  for a passage it needs. A researcher writes its answer file early and adds to it while it
+  reads, so a run that is stopped leaves part of the answer. A long web page is read in parts:
+  the note at its top says where it was cut and how long the page is ("Cut at 12,000 of 372,000
+  characters: read on with offset 12000."), where before it said "only the first 2048 KiB" when
+  far less had been read (U-103, F8, ADR 0112 and ADR 0107).
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
   no mark (on Windows it ended "\\kite-s at 1376a8f"). A source over 80 characters now keeps its
   end after "…", so a long Windows folder path still names the repository and the folder

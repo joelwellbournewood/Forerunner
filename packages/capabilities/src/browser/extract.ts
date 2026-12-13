@@ -85,8 +85,12 @@ export interface RawExtract {
 
 export interface PageExtract extends RawExtract {
   url?: string;
-  /** Visible text was cut at `maxChars`. */
+  /** Visible text was cut at `maxChars` (after `offset`): more of it follows. */
   truncated: boolean;
+  /** Where `text` starts in the page's visible text (characters; 0 unless `offset` was asked). */
+  offset: number;
+  /** The length of the page's whole visible text in characters, before any cut. */
+  textChars: number;
   /** Injection scan of the visible content. */
   report: InjectionReport;
   /** Injection scan of the hidden content, null when there is none. */
@@ -101,6 +105,11 @@ export interface ExtractOptions {
   url?: string;
   /** Cap on the visible text. Default 60 000 characters. */
   maxChars?: number;
+  /**
+   * Where the visible text starts, in characters (F8: a long page read in parts). After the
+   * start the headings, links and forms are left out: the first part listed them.
+   */
+  offset?: number;
   maxLinks?: number;
   maxHidden?: number;
 }
@@ -554,13 +563,29 @@ export function buildExtract(raw: RawExtract, opts: ExtractOptions = {}): PageEx
   const maxChars = opts.maxChars ?? DEFAULT_MAX_CHARS;
   const maxLinks = opts.maxLinks ?? DEFAULT_MAX_LINKS;
   const maxHidden = opts.maxHidden ?? DEFAULT_MAX_HIDDEN;
-  const truncated = raw.text.length > maxChars;
-  const text = truncated ? raw.text.slice(0, maxChars) : raw.text;
-  const links = raw.links.slice(0, maxLinks);
+  const offset = Math.max(0, Math.floor(opts.offset ?? 0));
+  const truncated = raw.text.length > offset + maxChars;
+  const text = raw.text.slice(offset, offset + maxChars);
+  const later = offset > 0;
+  const links = later ? [] : raw.links.slice(0, maxLinks);
+  const headings = later ? [] : raw.headings;
+  const forms = later ? [] : raw.forms;
   const hidden = raw.hidden
     .map((h) => ({ ...h, text: h.text.slice(0, MAX_HIDDEN_CHARS) }))
     .slice(0, maxHidden);
-  const visibleBody = renderVisible({ ...raw, text, links, hidden, truncated, url: opts.url });
+  const textChars = raw.text.length;
+  const visibleBody = renderVisible({
+    ...raw,
+    text,
+    links,
+    headings,
+    forms,
+    hidden,
+    truncated,
+    offset,
+    textChars,
+    url: opts.url,
+  });
   const hiddenBody = hidden.length ? renderHidden(hidden, raw.hidden.length) : "";
   const report = scanForInjection(visibleBody, "web_page");
   const hiddenReport = hidden.length ? scanForInjection(hiddenBody, "web_page") : null;
@@ -575,8 +600,12 @@ export function buildExtract(raw: RawExtract, opts: ExtractOptions = {}): PageEx
     url: opts.url,
     text,
     links,
+    headings,
+    forms,
     hidden,
     truncated,
+    offset,
+    textChars,
     report,
     hiddenReport,
     suspicious: report.suspicious || (hiddenReport?.suspicious ?? false),
