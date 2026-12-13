@@ -1,4 +1,10 @@
 import { type BillingSource, type BillingSourceKind, nextMonthStartIso } from "@forerunner/billing";
+import {
+  type FolderWrites,
+  folderWritesFiles,
+  folderWritesSummary,
+  wroteAny,
+} from "@forerunner/critic";
 import { isAbsolute } from "@forerunner/platform";
 import type {
   EventRow,
@@ -377,7 +383,7 @@ export async function monthStopOf(
 
 /** The `verification` record a review keeps in its evidence (ADR 0104), or null. */
 export function verificationIn(evidence: readonly JsonValue[] | null | undefined): {
-  checks: { name: string; passed: boolean; output: string }[];
+  checks: { name: string; passed: boolean; output: string; wrote?: FolderWrites }[];
   tried: {
     kind: "page" | "command" | "server";
     what: string;
@@ -398,11 +404,15 @@ export function verificationIn(evidence: readonly JsonValue[] | null | undefined
         : [];
     const str = (x: unknown) => (typeof x === "string" ? x : "");
     return {
-      checks: list(v.checks).map((c) => ({
-        name: str(c.name),
-        passed: c.passed === true,
-        output: str(c.output),
-      })),
+      checks: list(v.checks).map((c) => {
+        const wrote = writesIn(c.wrote);
+        return {
+          name: str(c.name),
+          passed: c.passed === true,
+          output: str(c.output),
+          ...(wrote ? { wrote } : {}),
+        };
+      }),
       tried: list(v.tried).map((t) => ({
         // ADR 0110: a try kept before it had no kind; those were pages.
         kind: t.kind === "command" || t.kind === "server" ? t.kind : ("page" as const),
@@ -418,6 +428,24 @@ export function verificationIn(evidence: readonly JsonValue[] | null | undefined
     };
   }
   return null;
+}
+
+/** The files a check's run wrote (U-104), as the record keeps them, or undefined. */
+function writesIn(x: unknown): FolderWrites | undefined {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return undefined;
+  const w = x as Record<string, unknown>;
+  const files = (y: unknown) =>
+    Array.isArray(y) ? y.filter((f): f is string => typeof f === "string") : [];
+  const out: FolderWrites = {
+    changed: files(w.changed),
+    sameContent: files(w.sameContent),
+    created: files(w.created),
+  };
+  for (const k of ["deleted", "notPutBack", "leftInPlace"] as const) {
+    const list = files(w[k]);
+    if (list.length) out[k] = list;
+  }
+  return wroteAny(out) ? out : undefined;
 }
 
 /**
@@ -440,7 +468,14 @@ function reviewEvidence(review: Pick<ReviewRow, "evidence">): TaskReviewEvidence
   const v = verificationIn(review.evidence);
   if (!v) return undefined;
   return {
-    checks: v.checks.map((c) => ({ ...c, output: c.output.slice(0, 2000) })),
+    checks: v.checks.map(({ wrote, ...c }) => ({
+      ...c,
+      output: c.output.slice(0, 2000),
+      // U-104: the files the check's run wrote in the project, every one, with what became of it.
+      ...(wrote
+        ? { wrote: { summary: folderWritesSummary(wrote), files: folderWritesFiles(wrote) } }
+        : {}),
+    })),
     tried: v.tried,
     notChecked: v.notChecked,
   };

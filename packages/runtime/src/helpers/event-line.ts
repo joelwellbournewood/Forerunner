@@ -1,3 +1,4 @@
+import { formatChf } from "@forerunner/billing";
 import { moneyWords } from "../session/money-words.ts";
 import {
   askerWords,
@@ -61,6 +62,17 @@ export function capWords(capUsdMicro: number, chfOf: ChfOf): string {
   return moneyWords(chfOf(cap), cap);
 }
 
+/**
+ * The cap of the limit that stopped a helper, in CHF words: the CHF it kept at the day's rate
+ * when it stopped (U-104's suite run: the USD read back at the session's booked rate, a hair
+ * under the day's, cut the person's CHF 0.01 to "less than CHF 0.01"); an event or row written
+ * before it kept one reads its USD as before; null without a figure.
+ */
+export function limitWordsOf(usdMicro: number, chfMicro: number, chfOf: ChfOf): string | null {
+  if (chfMicro > 0) return moneyWords(formatChf(chfMicro), chfMicro);
+  return usdMicro > 0 ? moneyWords(chfOf(usdMicro), usdMicro) : null;
+}
+
 /** The line of a helper event (`helper.started`, `.finished`, `.used`, `.refused`); else null. */
 export function helperEventLine(type: string, p: Payload, chfOf: ChfOf): string | null {
   const n = (k: string) => num(p, k);
@@ -80,6 +92,7 @@ export function helperEventLine(type: string, p: Payload, chfOf: ChfOf): string 
       const cost = n("costUsdMicro");
       // fixup2 of helpers-visible (item C): the stopping limit's cap, said as its CHF figure.
       const limit = n("stoppedByCapUsdMicro");
+      const limitChf = n("stoppedByCapChfMicro");
       const commands =
         p.commands && typeof p.commands === "object" ? (p.commands as Payload) : null;
       return helperFinishedLine({
@@ -89,7 +102,7 @@ export function helperEventLine(type: string, p: Payload, chfOf: ChfOf): string 
         // A01 (helper cap figure, SK-hv-16's money half): cut to whole centimes, and under a
         // centime "less than CHF 0.01", never a figure above the cap.
         cap: capWords(n("capUsdMicro"), chfOf),
-        limit: limit > 0 ? moneyWords(chfOf(limit), limit) : null,
+        limit: limitWordsOf(limit, limitChf, chfOf),
         durationMs: typeof p.durationMs === "number" ? p.durationMs : null,
         spent: cost > 0 ? moneyWords(chfOf(cost), cost) : null,
         addedLines: n("addedLines"),

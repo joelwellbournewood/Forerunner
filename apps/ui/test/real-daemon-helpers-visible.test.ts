@@ -626,9 +626,11 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
   // end does. The person lowers the month's cap in Settings while the helper's first call is
   // answered (it was admitted under the old cap); a minute later (the caps are read once a
   // minute, `DynamicCaps`) the helper's next call meets the new one.
-  it("a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once", async () => {
+  it("a helper stopped by this month's cap: its line and the drawer name the cap with its CHF, as Settings shows it; each CHF once; the same after a restart", async () => {
     const clock = new SteppedClock("2026-03-05T08:00:00Z");
-    const w = await world({}, undefined, clock);
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-helpers-cap-"));
+    homes.push(home);
+    const w = await world({}, home, clock);
     const { projectId } = await project(w);
     // A first task this month, with its helper, so the month has booked more than CHF 0.01.
     await w.client.createTask(projectId, {
@@ -692,7 +694,22 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     expect(drawer.helpers?.map((h) => h.ended)).toEqual([
       `Stopped at this month's cap of ${capWords}`,
     ]);
-  }, 120_000);
+
+    // The daemon starts again on the same home (U-104 part A's suite run: the cap's CHF is kept
+    // with the helper's line and its result, so the restart reads the same figure, never the
+    // USD read back at the session's booked rate).
+    await settleSessions(w.rt);
+    await w.rt.close();
+    rt = undefined;
+    const restarted = await world({}, home, clock);
+    const line = (await restarted.client.sessionEvents(sessionId)).find(
+      (e) => e.type === "helper.finished",
+    );
+    expect(line?.text).toBe(end?.text);
+    expect((await restarted.client.task(created.id)).helpers?.map((h) => h.ended)).toEqual([
+      `Stopped at this month's cap of ${capWords}`,
+    ]);
+  }, 180_000);
 
   // A01 (W8j-lce-budgetround, ADR 0008 amendment of 2026-12-09): a CHF budget the person types
   // has at most two decimals, and the route refuses CHF 0.012 in words; a case at CHF 0.012 keeps

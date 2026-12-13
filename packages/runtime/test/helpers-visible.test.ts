@@ -4,7 +4,7 @@ import { formatChf } from "@forerunner/billing";
 import { join } from "@forerunner/platform";
 import { afterEach, describe, expect, it } from "vitest";
 import { eventAudience, PERSON_EVENT_TYPES } from "../src/daemon/event-audience.ts";
-import { helperEventLine } from "../src/daemon/event-lines.ts";
+import { chfOf, helperEventLine } from "../src/daemon/event-lines.ts";
 import { describeEvent } from "../src/daemon/views.ts";
 import { helperEntry } from "../src/helpers/entry.ts";
 import {
@@ -348,6 +348,62 @@ describe("helpers-visible: a helper's lines (HL-11)", () => {
         ).ended,
       ).toBe(`Stopped at ${words}`);
     }
+  });
+
+  // U-104 part A's suite run found it: the session log and the drawer read a session's money at
+  // the rate it was booked at (its ledger's CHF over its USD, each entry rounded), a hair under
+  // the day's rate. The month's cap the person set at CHF 0.01 (USD 0.0125 at 0.8), read back at
+  // 0.7996, came to CHF 0.009995 and was cut to "less than CHF 0.01" while Settings said CHF
+  // 0.01. The helper keeps the limit's CHF as it measured it, at the day's rate, as the session's
+  // end keeps its stop's (`stopCapChfMicro`), and every reader says that figure.
+  it("a limit of the person's that stopped a helper reads as Settings shows it, at any booked rate", () => {
+    const booked = 0.7996;
+    const atBooked = (usdMicro: number) => chfOf(usdMicro, booked);
+    expect(atBooked(12_500)).toBe("CHF 0.00");
+    const p = {
+      specialist: "coder-helper",
+      ended: "stopped_at_cap",
+      stoppedBy: "month",
+      stoppedByCapUsdMicro: 12_500,
+      stoppedByCapChfMicro: 10_000,
+      costUsdMicro: 1_020,
+      capUsdMicro: 748_432,
+      durationMs: 14,
+      addedLines: 0,
+      answerLines: 1,
+    };
+    const want =
+      "The coder's helper stopped at this month's cap of CHF 0.01 after less than a minute for less than CHF 0.01; its partial answer went back to the coder.";
+    expect(helperEventLine(HELPER_FINISHED_EVENT, p, atBooked)).toBe(want);
+    expect(describeEvent(HELPER_FINISHED_EVENT, p, booked)).toBe(want);
+    expect(
+      helperEntry(
+        {
+          id: "run-1-h1",
+          specialist: "coder-helper",
+          model: "claude-haiku-4-5",
+          duration_ms: 14,
+          outcome: "completed",
+          cost_usd_micro: 1_020,
+          artifacts: [
+            { helper_brief: { goal: "Draft tests", capUsdMicro: 748_432 } },
+            {
+              helper_result: {
+                ended: "stopped_at_cap",
+                stoppedBy: "month",
+                stoppedByCapUsdMicro: 12_500,
+                stoppedByCapChfMicro: 10_000,
+                addedLines: 0,
+                answerLines: 1,
+              },
+            },
+          ],
+        },
+        "completed",
+        { usdMicro: 1_020, chfMicro: 816 },
+        atBooked,
+      ).ended,
+    ).toBe("Stopped at this month's cap of CHF 0.01");
   });
 });
 

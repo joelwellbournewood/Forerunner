@@ -3,15 +3,18 @@ import { DEPS_BASE_REF, guideChangeLine, snapshotRef } from "@forerunner/capabil
 import {
   applyVerdict,
   type CheckCommand,
+  type CheckResultEvidence,
   type CheckRunner,
   type CriticDeps,
   type CriticPromptSource,
   CriticService,
   DEFAULT_WORK_TIER,
   escalationCeiling,
+  type FolderWrites,
   type FollowupDecision,
   type MeasuredFinding,
   measuredFindingOf,
+  ProcessCheckRunner,
   quotedWords,
   RETRY_CARD_OPTIONS,
   type ReviewEvidence,
@@ -19,11 +22,13 @@ import {
   type ReviewOutput,
   type ReviewSkills,
   type ReviewTier,
+  reportOnlyCheck,
   retryCardWords,
   saidByName,
   signoffCard,
   type TriedEvidence,
   triedTimes,
+  writerOf,
 } from "@forerunner/critic";
 import { checkDocDrift } from "@forerunner/memory";
 import {
@@ -73,6 +78,7 @@ import { runSkillsArtifact } from "../skills/record.ts";
 import type { SkillEntry } from "../skills/resolve.ts";
 import { listingTokens } from "../skills/tokens.ts";
 import type { RunSkillBook } from "../skills/tool.ts";
+import { FolderWatch, type Released } from "./folder-watch.ts";
 import {
   type CriticPort,
   type LessonCandidate,
@@ -102,7 +108,7 @@ import {
 } from "./project-checks.ts";
 import { MAX_PAGES_TRIED, pagesToTry, type TryItPort } from "./try-it.ts";
 import { planTries, TRY_FOLDER, type TryPlan } from "./try-plan.ts";
-import { holdFolder, runTries } from "./try-run.ts";
+import { runTries } from "./try-run.ts";
 import { outcomeCriterion, reviewFloorOf, reviewTierOf, signoffReasonOf } from "./verification.ts";
 
 /**
@@ -510,7 +516,10 @@ export class CriticLoop implements CriticPort {
     // ADR 0104: the project's build, lint and tests always run for a code task, besides the
     // commands the project's settings name (`codeTaskChecks`, shared with the kept-work check).
     const root = worktree && existsSync(worktree) ? worktree : undefined;
-    const code = isCodeChange(changedFiles) || measured.some((m) => m.kind === "check");
+    // U-104: so is a check that wrote into the project's files, so a retry that changed no
+    // file still shows whether its run writes nothing now.
+    const code =
+      isCodeChange(changedFiles) || measured.some((m) => m.kind === "check" || m.kind === "wrote");
     const list = await codeTaskChecks({
       settings,
       root,
@@ -733,6 +742,8 @@ export class CriticLoop implements CriticPort {
       }
     }
     let output: ReviewOutput;
+    // U-104: one watch of the task's folder for the review's checks (the copies are kept once).
+    const watch = root ? new FolderWatch(root, this.deps.run ?? runProcess) : undefined;
     try {
       if (root) {
         const held = lease;
@@ -757,7 +768,7 @@ export class CriticLoop implements CriticPort {
         // on this computer (a person's PATH may have none), with the image's `node` in a container.
         const node = held && held.sandbox.kind !== "process" ? "node" : process.execPath;
         for (const m of markers) {
-          const r = await runMarkerCheck(m, exec, root, { node });
+          const r = await runMarkerCheck(m, exec, root, { node, watch });
           if ("notRun" in r) evidence.notChecked?.push(r.notRun);
           else evidence.checkResults = [...(evidence.checkResults ?? []), r.result];
         }
@@ -768,6 +779,7 @@ export class CriticLoop implements CriticPort {
             // The runner image has `node`; the process sandbox starts the daemon's own Node.
             node: held.sandbox.kind === "process" ? process.execPath : "node",
             ...(req.signal ? { signal: req.signal } : {}),
+            ...(watch ? { watch } : {}),
           });
           if (ran.tried.length) evidence.tried = [...(evidence.tried ?? []), ...ran.tried];
           evidence.notChecked?.push(...ran.notTried);
@@ -778,11 +790,16 @@ export class CriticLoop implements CriticPort {
       // helpers-visible (HL-16): what the task's specialist asked its helpers, and which hunks
       // of its diff match their drafts; never a draft.
       const reviewHelpers = await this.reviewHelpersFor(task.id, evidence.diff ?? "");
+      // U-104: the configured checks and the project's scripts are watched as the marker
+      // checks are, in the sandbox or (a world with no sandbox port) on this computer.
+      const inner = lease
+        ? sandboxCheckRunner(lease.sandbox)
+        : (this.deps.checkRunner ?? new ProcessCheckRunner());
       const review = (budgetUsdMicro = req.budgetUsdMicro) =>
-        (lease
+        (lease || watch
           ? new CriticService({
               ...this.serviceDeps(sessionContext?.pipeline),
-              checkRunner: sandboxCheckRunner(lease.sandbox),
+              checkRunner: watch ? watchedCheckRunner(inner, watch) : inner,
             })
           : criticService
         ).review(
@@ -1391,15 +1408,26 @@ type ExecFn = (
 ) => Promise<RunResult>;
 
 type MarkerOutcome =
-  | { result: { name: string; passed: boolean; output: string; required: boolean } }
+  | {
+      result: {
+        name: string;
+        passed: boolean;
+        output: string;
+        required: boolean;
+        /** U-104: what the run wrote in the project's files (the toolchain's left out). */
+        wrote?: FolderWrites;
+      };
+    }
   | { notRun: string };
 
 /**
  * One marker check (C-3): the first candidate whose probe starts runs (pytest, else unittest);
  * none starting is "not run, because <tool> is not installed where the checks run"; a run that
  * could not get its dependencies, or found no tests, is not run either. Never a failed review.
- * The folder stays as the work left it (`holdFolder`): what the run wrote is removed again, a
- * go.mod or Cargo.lock it rewrote is put back, and the check's output says so. `node`: the Node
+ * The folder stays as the work left it (`FolderWatch`, U-104): a file of the work the run
+ * changed is put back, a file it made is removed again (never one the look before the run could
+ * not see), and the check's output says so, every file named or counted; the result carries the
+ * files (`wrote`) for the critic's finding and the person's record. `node`: the Node
  * a "node" command runs with (L3-research-4: the process sandbox starts the daemon's own Node,
  * as a try does, since a person's computer may have none on its PATH; the runner image has
  * `node`). The check's output names the command as a person types it ("node --test wc.test.js"),
@@ -1409,11 +1437,11 @@ export async function runMarkerCheck(
   m: MarkerCheck,
   exec: ExecFn,
   root: string,
-  opts: { node?: string } = {},
+  opts: { node?: string; watch?: FolderWatch } = {},
 ): Promise<MarkerOutcome> {
-  const restore = holdFolder(root);
+  const held = await (opts.watch ?? new FolderWatch(root)).hold({ subject: "the test run" });
   let out: MarkerOutcome;
-  let note: string | null = null;
+  let released: Released = { note: null };
   const node = opts.node;
   const run: ExecFn = node
     ? (argv, o) => exec(argv[0] === "node" ? [node, ...argv.slice(1)] : argv, o)
@@ -1421,12 +1449,43 @@ export async function runMarkerCheck(
   try {
     out = await markerCheckIn(m, run, root);
   } finally {
-    note = restore();
+    released = await held.release();
   }
-  if (note && "result" in out)
-    out.result.output = `${out.result.output}
-${note}`;
+  if ("result" in out) {
+    if (released.note) out.result.output = `${out.result.output}\n${released.note}`;
+    if (released.wrote) out.result.wrote = released.wrote;
+  }
   return out;
+}
+
+/**
+ * A check runner that watches the task's folder around each check (U-104 part A, F24): the
+ * project's configured checks and its package.json scripts run in the same folder as the
+ * marker checks and can write into it as a test does. What the run wrote is measured, the work
+ * put back, and the check's result carries the files (`wrote`) and a note in its output. A
+ * build, lint or typecheck script's new files are left in place (its output); the finding it
+ * gets is low, never blocking (`checkWritesFindings`).
+ */
+export function watchedCheckRunner(inner: CheckRunner, watch: FolderWatch): CheckRunner {
+  return {
+    async run(cmd, opts) {
+      const held = await watch.hold({
+        subject: writerOf(cmd.name),
+        removeCreated: !reportOnlyCheck(cmd.name),
+      });
+      let r: CheckResultEvidence | undefined;
+      try {
+        r = await inner.run(cmd, opts);
+      } finally {
+        const released = await held.release();
+        if (r) {
+          if (released.note) r.output = `${r.output}\n${released.note}`;
+          if (released.wrote) r.wrote = released.wrote;
+        }
+      }
+      return r;
+    },
+  };
 }
 
 async function markerCheckIn(m: MarkerCheck, exec: ExecFn, root: string): Promise<MarkerOutcome> {

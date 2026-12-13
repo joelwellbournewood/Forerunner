@@ -545,7 +545,24 @@ export type TaskCheck = z.infer<typeof TaskCheck>;
  * screenshots (read with `GET /tasks/:id/evidence?file=`), and what could not be run and why.
  */
 export const TaskReviewEvidence = z.object({
-  checks: z.array(z.object({ name: z.string(), passed: z.boolean(), output: z.string() })),
+  checks: z.array(
+    z.object({
+      name: z.string(),
+      passed: z.boolean(),
+      output: z.string(),
+      /**
+       * U-104 (F24): the files of the project the check's run wrote, every one, with what became
+       * of it ("content changed, put back as it was", "rewritten with the same content", "new,
+       * removed again"), and a sentence that counts them. Absent when it wrote none.
+       */
+      wrote: z
+        .object({
+          summary: z.string(),
+          files: z.array(z.object({ path: z.string(), what: z.string() })),
+        })
+        .optional(),
+    }),
+  ),
   tried: z.array(
     z.object({
       /**

@@ -11,7 +11,13 @@ import type { TriedEvidence, VerificationRecord } from "./types.ts";
  */
 export type MeasuredFinding =
   | { kind: "check"; name: string }
-  | { kind: "tried"; target: string; problem: string };
+  | { kind: "tried"; target: string; problem: string }
+  /**
+   * U-104 (F24): a check whose run wrote into the project's files, blamed on this task
+   * (`checkWritesFindings`, medium). Resolved only by a run of the check that wrote nothing. Its
+   * low forms (not caused by this task, a build or lint step) are notes the verdict decides.
+   */
+  | { kind: "wrote"; name: string };
 
 /** The words a try's finding ends with when the task's files do not run on the page (ADR 0104). */
 export const NOT_CAUSED_BY_TASK = " (not caused by this task)";
@@ -43,6 +49,8 @@ export function triedProblems(output: string): string[] {
 export function measuredFindingOf(description: string): MeasuredFinding | null {
   const check = /^Check failed: (.+)$/.exec(description);
   if (check?.[1]) return { kind: "check", name: check[1] };
+  const wrote = /^The check "(.+)" writes into the project's files$/.exec(description);
+  if (wrote?.[1]) return { kind: "wrote", name: wrote[1] };
   const tried = /^Tried (.+?): (.+)$/.exec(description);
   if (tried?.[1] && tried[2]) {
     const problem = tried[2].endsWith(NOT_CAUSED_BY_TASK)
@@ -55,7 +63,8 @@ export function measuredFindingOf(description: string): MeasuredFinding | null {
 
 /**
  * Whether this review's own measurements resolve a measured finding: true when the check ran
- * again and passed, or the page was tried again without that problem; false when it was not
+ * again and passed, the check that wrote into the project ran again and wrote nothing, or the
+ * page was tried again without that problem; false when it was not
  * measured again or failed again (the finding stays open); null for a finding nothing measured,
  * which the verdict decides as before.
  */
@@ -69,6 +78,17 @@ export function resolvedByRerun(
   if (m.kind === "check") {
     const runs = verification.checks.filter((c) => c.name === m.name);
     return runs.length > 0 && runs.every((c) => c.passed);
+  }
+  if (m.kind === "wrote") {
+    const runs = verification.checks.filter((c) => c.name === m.name);
+    return (
+      runs.length > 0 &&
+      runs.every(
+        (c) =>
+          !c.wrote ||
+          !(c.wrote.changed.length || c.wrote.sameContent.length || c.wrote.created.length),
+      )
+    );
   }
   const tries = verification.tried.filter((t) => t.target === m.target);
   return (

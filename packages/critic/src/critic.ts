@@ -44,6 +44,7 @@ import type {
   RiskLevel,
   StateStore,
 } from "@forerunner/state";
+import { checkWritesFindings, wroteAny } from "./check-writes.ts";
 import { cachesFinding, cachesInChange } from "./command-caches.ts";
 import { docDriftFor } from "./docs-drift.ts";
 import { type RenderOptions, renderEvidence, subjectLabel } from "./evidence.ts";
@@ -70,6 +71,7 @@ import {
   type EscalationGrounds,
   maxSeverity,
   type RuledVerdict,
+  severityIndex,
 } from "./rules.ts";
 import {
   confidenceOf,
@@ -964,12 +966,18 @@ export class CriticService {
     const e = input.evidence;
     const findings: ReviewFinding[] = [];
     const evidence: string[] = [];
-    const seen = new Set<string>();
+    // One finding per fingerprint, and the more severe one stays (U-104): the model's findings
+    // come first, and a model that writes the code's own finding down lower ("minor" for a check
+    // that failed or a test run that wrote into the project) never downgrades it.
     const add = (f: Omit<ReviewFinding, "fingerprint">) => {
       const fp = fingerprintOf(f.description);
-      if (fp && seen.has(fp)) return;
-      seen.add(fp);
-      findings.push({ ...f, fingerprint: fp });
+      const at = fp ? findings.findIndex((x) => x.fingerprint === fp) : -1;
+      if (at < 0) {
+        findings.push({ ...f, fingerprint: fp });
+        return;
+      }
+      if (severityIndex(f.severity) > severityIndex((findings[at] as ReviewFinding).severity))
+        findings[at] = { ...f, fingerprint: fp };
     };
 
     let grade = 0;
@@ -1028,6 +1036,10 @@ export class CriticService {
     for (const r of e.checkResults ?? []) {
       if (!r.passed) add(findingForFailedCheck(r));
     }
+    // U-104 (F24): so does a test run that writes into the project's files, when this task's
+    // change adds or edits a test or one of the files written (medium); otherwise it is told
+    // (low). The runtime measured the files and put the work back; the model is not asked.
+    for (const f of checkWritesFindings(e)) add(f);
     // So does a try that a person would be stopped by at once (ADR 0104): the page did not open
     // or threw an error. A smaller problem (a linked file that did not load) is a low finding
     // the critic weighs against the brief.
@@ -1516,7 +1528,8 @@ export type { RuleAdjustment };
 
 /**
  * What the person sees of the check (ADR 0104): the checks the runtime ran (their output cut
- * short) and what it tried, with the screenshots it stored.
+ * short, the files their run wrote in the project whole) and what it tried, with the
+ * screenshots it stored.
  */
 export function verificationOf(e: ReviewEvidence): VerificationRecord {
   return {
@@ -1525,6 +1538,8 @@ export function verificationOf(e: ReviewEvidence): VerificationRecord {
       passed: c.passed,
       required: c.required !== false,
       output: stripAnsi(c.output).slice(0, 2000),
+      // U-104: the files the run wrote, whole (the output above is cut).
+      ...(wroteAny(c.wrote) ? { wrote: structuredClone(c.wrote) } : {}),
     })),
     tried: (e.tried ?? []).map((t) => ({ ...t, output: stripAnsi(t.output).slice(0, 2000) })),
     notChecked: [...(e.notChecked ?? [])],

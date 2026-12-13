@@ -152,3 +152,23 @@ deep-review timeout (10 min by default). Second review of this follow-up: 84, ac
 - *Sizing the cap in the critic.* The critic would have to count input tokens exactly as the
   loop does (system, transcript, tool definitions). The loop already has these numbers and the
   budget, so the sizing is a loop option (`maxTokensCeiling`) that any run can use.
+
+## Amendment 2026-12-13 (U-104 part A, F24: a test run that writes into the project)
+
+Besides a failed required check, the code makes one more finding whatever the model said: a
+check whose run wrote into the project's files (measured by the runtime, ADR 0104's amendment
+of this date). It is **medium**, so it blocks an accept, when the check runs tests and the task's
+own change adds or edits a test file or one of the files written: a test that writes into the
+project races the tests that read those files and hides a wrong committed value behind what it
+generates; the required action says to write to a temporary folder and compare with the
+committed file. Otherwise it is **low**: worded "(not caused by this task)" when the task changed
+no test and none of the files, and never blocking for a build, lint or typecheck script. In the
+owner's kite club project the runtime's note of it was filed as a note four times and the work
+accepted with grades 80 to 93.
+
+The review keeps one finding per fingerprint, and of two with the same fingerprint the **more
+severe** stays. The model's findings are added first and the code's after them; before, the
+second of two was dropped, so a model that wrote the code's own finding down as "minor" (a
+check that failed, a test run that wrote into the project) made it low and the review accepted
+(the fixup's probe: "accept", the point stored as accepted as it is). A model's finding of the
+same words at a higher severity still stays as the model gave it.

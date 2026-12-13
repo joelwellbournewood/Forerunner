@@ -3004,6 +3004,7 @@ export class LoopTaskExecutor implements TaskExecutor {
               ceiling,
             )
           )?.usdMicro,
+        chfPerUsd: () => this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
         ...(sandbox
           ? {
               openLease: async (dir: string, timeoutMs: number, signal: AbortSignal) => {

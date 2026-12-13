@@ -177,3 +177,42 @@ agentic way".
   would not meet, and file requests cannot be confined as simply as a loopback server's.
 - **Let the try reach the network:** a person's browser would, but the review's token allows no
   domain; requests to other sites are reported as blocked and the critic is told so.
+
+## Amendment 2026-12-13 (U-104 part A, F24: checks that write into the project)
+
+In the owner's kite club project (10 Dec 2026) the generator's test rewrote kite/events.js and
+nine calendar files while another test read them: about 1 run in 30 failed, and a wrong time
+planted in a committed file was overwritten by every run and never caught. The runtime noticed
+only for marker checks, in a note of at most five names with no count (events.js was always the
+cut tenth), compared size and time only, and left the regenerated files in the folder, where the
+critic then read the generator's output. Its old look at the folder also deleted a person's file
+once a check's deletion pulled the 5001st file into the look after the run.
+
+1. Every check of a review (the marker checks, the configured checks and the package.json
+   scripts) and the kept-work check run inside one watch of the task's folder (`FolderWatch`).
+   Running the checks never changes or loses the work: a file whose content the run changed or
+   deleted is put back from a copy kept before the run (byte for byte; up to 1 MiB a file, 64 MiB
+   a review), a same-content rewrite is told apart, new files are removed only when proven new
+   (git-ignored paths left out; a build, lint or typecheck script's output left in place), and a
+   file the look before the run could not see (past 5000 files, deeper than six folders, a dot
+   path) is never removed. Git is used only to list the ignored paths, at most two calls a check.
+2. The check's result carries the files (`wrote`), the verification record keeps them whole
+   beside the cut output, and the drawer's "See what was checked" lists every file with what
+   became of it.
+3. The finding is the code's (ADR 0028's amendment of this date): medium when the check runs
+   tests and the task's change adds or edits a test or one of the files written, else low. It is
+   a measured finding (point 9): only a later run of that check that writes nothing resolves it,
+   and while it is open every review runs the checks, as for a failed check.
+4. The watch never follows a link (the fixup of the same date). A check is the agent's code: in
+   the container it runs confined, but the watch puts the work back on the person's computer, so
+   a link the check makes must never choose what the watch deletes or writes. The looks before
+   and after the run take no link for a file and walk into no linked folder (a link "loop -> ."
+   had the watch take every file of the work for a new one and delete it); a new file is removed
+   only when it is a file of its own in a folder of the project; a file or a folder of the work
+   the run replaced with a link loses the link (never what it points at) and the work is written
+   back in its place, never through the link (a link to a file outside had the watch write the
+   work's bytes there). On Windows a junction counts as a link.
+5. "The project has more than 5000 files, so the review did not look for new files the run
+   made; any are left in place" is said only with a check whose run wrote into the files the
+   review watched. Said under every check of a large project, it told the person and the critic
+   of new files no run had written.

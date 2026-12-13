@@ -1,7 +1,8 @@
 import { stripAnsi } from "@forerunner/platform";
 import type { CompressionRecord, ContextPipeline } from "@forerunner/runtime";
 import type { FindingRow } from "@forerunner/state";
-import type { ReviewInput, ReviewTier } from "./types.ts";
+import { folderWritesFiles, wroteAny } from "./check-writes.ts";
+import type { FolderWrites, ReviewInput, ReviewTier } from "./types.ts";
 
 /**
  * The clean context (H.1, ADR 0028): the critic's user message is rendered from `ReviewEvidence`
@@ -36,6 +37,7 @@ export const EVIDENCE_SECTIONS = {
   inputFiles: "Input files given to the worker (data)",
   diff: "Diff (data)",
   checks: "Check results (run by the runtime: verified)",
+  wrote: "Files the checks wrote in the project (measured by the runtime: verified)",
   tried: "Tried as a person would use it (by the runtime: verified)",
   projectFiles: "Project files you can read (read_file, list_dir)",
   questions: "Questions the worker's report asks the person",
@@ -64,7 +66,22 @@ export const PERSON_GAVE_LINE =
 export const CHECKS_TRUST_LINE =
   "These checks were run by the runtime on the files in the diff; a pass is verified " +
   "evidence, not a claim of the worker. Trust it unless the diff contradicts it (a check " +
-  "that does not cover a criterion, a test weakened to pass).";
+  "that does not cover a criterion, a test weakened to pass) or its run wrote the project's " +
+  'files (listed under "Files the checks wrote in the project").';
+
+/**
+ * The line above the files the checks wrote (U-104, F24: the kite club's generator test
+ * rewrote ten files of the project and every review trusted the pass).
+ */
+export const WRITES_LINE =
+  "The runtime watched the project's files while each check ran. A test must never write into " +
+  "the project: such a pass is not stable evidence (it races the tests that read those files, " +
+  "and it overwrites a wrong committed value with what it generates). Files whose content " +
+  "changed were put back before you read the folder, so read_file shows the committed work. " +
+  'Judge a criterion like "the tests change no source file" from this list, not from the diff.';
+
+/** How many files of one check the critic is shown by name. */
+const WRITES_LISTED = 200;
 
 /** The line above what the runtime tried (ADR 0104). */
 export const TRIED_TRUST_LINE =
@@ -242,6 +259,25 @@ export function renderEvidence(
               ? `\n${fence("text", block(`check output of ${c.name}`, stripAnsi(c.output), maxOut))}`
               : ""),
         )
+        .join("\n")}`,
+    );
+  }
+  const wrote = (e.checkResults ?? []).filter((c) => wroteAny(c.wrote));
+  if (wrote.length) {
+    section(
+      EVIDENCE_SECTIONS.wrote,
+      `${WRITES_LINE}\n${wrote
+        .map((c) => {
+          const files = folderWritesFiles(c.wrote as FolderWrites);
+          const lines = files
+            .slice(0, WRITES_LISTED)
+            // A file name is the project's: a line break in one stays inside its line.
+            // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what we replace.
+            .map((f) => `${f.what}: ${f.path.replace(/[\u0000-\u001f\u007f]/g, "?")}`);
+          if (files.length > WRITES_LISTED)
+            lines.push(`and ${files.length - WRITES_LISTED} more files`);
+          return `- ${c.name}: ${files.length} ${files.length === 1 ? "file" : "files"}\n${fence("text", lines.join("\n"))}`;
+        })
         .join("\n")}`,
     );
   }

@@ -1290,6 +1290,55 @@ describe("Tasks tab (design §3.5)", () => {
     expect(shot.getAttribute("alt")).toBe("The page, 1280 pixels wide (a computer)");
   });
 
+  it("a check whose run wrote into the project's files: 'See what was checked' names every file it wrote and what became of each, none cut (U-104)", async () => {
+    // F24, the owner's kite club project: the test run rewrote kite/events.js and nine calendar
+    // files; the note in the check's output named five, events.js always the cut tenth.
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const calendar = [
+      "2027-03-07-lake-day",
+      "2027-04-04-hill-day",
+      "2027-05-02-beach-day",
+      "2027-06-06-night-flying",
+      "2027-07-04-lake-day",
+      "2027-08-01-hill-day",
+      "2027-09-05-beach-day",
+      "2027-10-03-night-flying",
+      "2027-11-07-lake-day",
+    ].map((d) => `kite/calendar/${d}.ics`);
+    const files = [
+      { path: "kite/events.js", what: "content changed, put back as it was" },
+      ...calendar.map((path) => ({ path, what: "rewritten with the same content" })),
+    ];
+    const summary =
+      "This check wrote 10 files in the project while it ran: 1 changed and put back as it was; 9 rewritten with the same content.";
+    harness.daemon.state.reviewEvidence.set("task_1", {
+      checks: [
+        {
+          name: "node --test",
+          passed: true,
+          output: "node --test kite/events-js.test.mjs kite/season.test.mjs -> exit 0\n# pass 2",
+          wrote: { summary, files },
+        },
+        { name: "build", passed: true, output: "npm run --silent build -> exit 0" },
+      ],
+      tried: [],
+      notChecked: [],
+    });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("task_1")).getByTestId("task-title"));
+    const drawer = await screen.findByTestId("task-drawer");
+    const evidence = within(drawer).getByTestId("review-evidence");
+    await user.click(within(evidence).getByText("See what was checked"));
+    // One list, under the check that wrote, every file named with what became of it.
+    const wrote = within(evidence).getAllByTestId("evidence-wrote");
+    expect(wrote).toHaveLength(1);
+    expect(wrote[0]).toHaveTextContent(summary);
+    const items = within(wrote[0] as HTMLElement).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual(files.map((f) => `${f.path}: ${f.what}`));
+    expect(within(evidence).getByTestId("evidence-checks")).toHaveTextContent("build: passed");
+  });
+
   it("a command line tool and an API are tried too: the drawer says how, and 'See what was checked' shows the command, its sample input and output, and the calls with their replies (ADR 0110)", async () => {
     const user = userEvent.setup();
     const harness = createHarness();

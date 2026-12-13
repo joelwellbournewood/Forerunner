@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { rmSync, statSync } from "node:fs";
 import type { TriedEvidence } from "@forerunner/critic";
 import { errorMessage, ForerunnerError, join, stripAnsi } from "@forerunner/platform";
 import type { Sandbox } from "../sandbox/types.ts";
+import { FolderWatch } from "./folder-watch.ts";
 import { type CommandTry, type ServerTry, TRY_FOLDER, type TryPlan } from "./try-plan.ts";
 
 /**
@@ -22,6 +23,8 @@ export interface TryRunContext {
    */
   node: string;
   signal?: AbortSignal;
+  /** The review's watch of the folder (U-104), so the copies of its files are kept once. */
+  watch?: FolderWatch;
 }
 
 export interface TryRunOutcome {
@@ -70,7 +73,10 @@ export function whereWords(sandbox: Sandbox): string {
 export async function runTries(plan: TryPlan, ctx: TryRunContext): Promise<TryRunOutcome> {
   const out: TryRunOutcome = { tried: [], notTried: [] };
   if (!plan.commands.length && !plan.servers.length) return out;
-  const before = snapshot(ctx.root);
+  // U-104: what the tried work writes in the task's folder is measured and put back, as for a
+  // check: a file it changed is restored, a file it made is removed (never one the first look
+  // could not see).
+  const held = await (ctx.watch ?? new FolderWatch(ctx.root)).hold({ subject: "the try" });
   try {
     for (const c of plan.commands) {
       stopIfAborted(ctx.signal);
@@ -90,19 +96,9 @@ export async function runTries(plan: TryPlan, ctx: TryRunContext): Promise<TryRu
     // The try's own files go, and so do files the tried work wrote while it was tried: they are
     // the try's output, not the task's work, and the next task must not build on them.
     rmSync(join(ctx.root, TRY_FOLDER), { recursive: true, force: true });
-    const left = leftBehind(ctx.root, before);
-    if (left.created.length || left.changed.length) {
-      const last = out.tried.at(-1);
-      const note = [
-        ...(left.created.length
-          ? [`the try wrote ${left.created.slice(0, 5).join(", ")}; removed again`]
-          : []),
-        ...(left.changed.length
-          ? [`the try changed ${left.changed.slice(0, 5).join(", ")} in the task's folder`]
-          : []),
-      ].join("\n");
-      if (last) last.output = `${last.output}\n${note}`;
-    }
+    const { note } = await held.release();
+    const last = out.tried.at(-1);
+    if (note && last) last.output = `${last.output}\n${note}`;
   }
   return out;
 }
@@ -480,105 +476,6 @@ function exists(p: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** The task folder's files with their size and time, to tell what a try left behind. */
-function snapshot(root: string): Map<string, string> {
-  const out = new Map<string, string>();
-  const walk = (dir: string, prefix: string, depth: number) => {
-    let entries: string[];
-    try {
-      entries = readdirSync(dir);
-    } catch {
-      return;
-    }
-    for (const e of entries) {
-      if (out.size >= 5000) return;
-      // Dot folders (.git, .venv, the try's own), dependencies and caches are not the work.
-      if (e === "node_modules" || e === "__pycache__" || e.startsWith(".")) continue;
-      const p = join(dir, e);
-      let st: ReturnType<typeof statSync>;
-      try {
-        st = statSync(p);
-      } catch {
-        continue;
-      }
-      if (st.isDirectory()) {
-        if (depth < 6) walk(p, `${prefix}${e}/`, depth + 1);
-      } else out.set(`${prefix}${e}`, `${st.size}:${st.mtimeMs}`);
-    }
-  };
-  walk(root, "", 0);
-  return out;
-}
-
-function leftBehind(
-  root: string,
-  before: Map<string, string>,
-): { created: string[]; changed: string[] } {
-  const after = snapshot(root);
-  const created: string[] = [];
-  const changed: string[] = [];
-  for (const [f, sig] of after) {
-    const was = before.get(f);
-    if (was === undefined) {
-      created.push(f);
-      try {
-        rmSync(join(root, ...f.split("/")), { force: true });
-      } catch {
-        // a file the sandbox's user owns: named, not removed
-      }
-    } else if (was !== sig) changed.push(f);
-  }
-  return { created, changed };
-}
-
-/** What a test run may rewrite in the person's folder and is put back as it was. */
-const KEPT_AS_IT_WAS = ["go.mod", "go.sum", "Cargo.lock", "Cargo.toml"];
-
-/**
- * Keeps the task's folder as the work left it while the review runs the project's tests in it
- * (C-3): `cargo test` writes Cargo.lock, `go test` can rewrite go.mod and go.sum, a test can
- * write its output next to it. The returned function removes what was created meanwhile, puts
- * back the files above as they were, and says in a line what it did, for the check's output.
- */
-export function holdFolder(root: string): () => string | null {
-  const before = snapshot(root);
-  const kept = new Map<string, string | null>();
-  for (const f of KEPT_AS_IT_WAS) {
-    try {
-      kept.set(f, readFileSync(join(root, f), "utf8"));
-    } catch {
-      kept.set(f, null);
-    }
-  }
-  return () => {
-    const left = leftBehind(root, before);
-    const putBack: string[] = [];
-    for (const [f, text] of kept) {
-      if (text === null || !left.changed.includes(f)) continue;
-      try {
-        if (readFileSync(join(root, f), "utf8") !== text) {
-          writeFileSync(join(root, f), text);
-          putBack.push(f);
-        }
-      } catch {
-        // unreadable now: named as changed below
-      }
-    }
-    // A kept file that was there is put back or has its content still (only its time moved).
-    const changed = left.changed.filter((f) => typeof kept.get(f) !== "string");
-    const lines = [
-      ...(left.created.length
-        ? [`the test run wrote ${left.created.slice(0, 5).join(", ")}; removed again`]
-        : []),
-      ...(putBack.length ? [`the test run changed ${putBack.join(", ")}; put back as it was`] : []),
-      ...(changed.length
-        ? [`the test run changed ${changed.slice(0, 5).join(", ")} in the task's folder`]
-        : []),
-    ];
-    return lines.length ? lines.join("\n") : null;
-  };
 }
 
 /** The line the guard reports the server's end on, in its standard error. */

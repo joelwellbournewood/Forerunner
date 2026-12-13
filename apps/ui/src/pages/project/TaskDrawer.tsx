@@ -630,8 +630,9 @@ function triedLine(tried: readonly Pick<TaskReviewEvidence["tried"][number], "ki
 
 /**
  * What was run and tried for the review (ADR 0104), one click away: the project's checks with
- * the end of their output, each page tried with what a person would meet and its screenshots,
- * and what could not be run and why. Screenshots load when the evidence is opened.
+ * the end of their output and, for a check whose run wrote into the project's files, every file
+ * with what became of it (U-104), each page tried with what a person would meet and its
+ * screenshots, and what could not be run and why. Screenshots load when the evidence is opened.
  */
 function ReviewEvidence({ taskId, evidence }: { taskId: string; evidence: TaskReviewEvidence }) {
   const [open, setOpen] = useState(false);
@@ -656,6 +657,18 @@ function ReviewEvidence({ taskId, evidence }: { taskId: string; evidence: TaskRe
                 <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded bg-neutral-100 p-1 text-xs dark:bg-neutral-800">
                   {c.output}
                 </pre>
+              ) : null}
+              {c.wrote ? (
+                <div className="mt-1 text-xs" data-testid="evidence-wrote">
+                  <p>{c.wrote.summary}</p>
+                  <ul className="max-h-40 list-disc overflow-auto pl-5">
+                    {c.wrote.files.map((f) => (
+                      <li key={f.path}>
+                        {f.path}: {f.what}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ) : null}
             </div>
           ))}
