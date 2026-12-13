@@ -324,6 +324,7 @@ export async function runStartupChecklist(input: ChecklistInput): Promise<StateB
         kind: q.kind,
         text: q.text,
         priority: q.priority,
+        byPerson: q.author_human != null,
       })),
       count: queueCount,
     },

@@ -90,10 +90,18 @@ export interface StateBrief {
   /**
    * The project's queued next-session items by priority (spec J.2). `id` and `version` are
    * for the runner, which consumes exactly these once the brief is written; the renderer
-   * prints kind, priority and text only.
+   * prints kind, priority and text only. `byPerson`: the person wrote it (F24 part B
+   * follow-up (c)), so a task's brief says whose each note is.
    */
   queue: {
-    items: { id: string; version: number; kind: string; text: string; priority: number }[];
+    items: {
+      id: string;
+      version: number;
+      kind: string;
+      text: string;
+      priority: number;
+      byPerson: boolean;
+    }[];
     count: number;
   };
   warnings: string[];

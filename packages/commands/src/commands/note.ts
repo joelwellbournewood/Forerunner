@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
 import type { CommandDef } from "../types.ts";
-import { asObject, authorOf, quote, resolveProject } from "./shared.ts";
+import { asObject, authorOf, notesPersons, quote, resolveProject } from "./shared.ts";
 
 /** note.add (spec J next-session queue): a note, idea or correction for the next session. */
 const params = z.object({
@@ -52,7 +52,15 @@ export const noteAdd: CommandDef<NoteAddParams> = {
       text: p.text,
       priority: p.priority,
       transcript: ctx.source === "voice" ? ctx.wordsUsed : null,
-      ...authorOf(ctx),
+      // F24 part B follow-up (b): the person's own words the chat's model passed are the
+      // person's note (the rule task moves use, `notesPersons`), so a note about a task reaches
+      // its review; one the model made up stays the agent's, as the intake's notes are.
+      ...(notesPersons(ctx, p.text)
+        ? {
+            author_human: ctx.actor.kind === "human" ? ctx.actor.id : ctx.humanId,
+            author_agent: null,
+          }
+        : authorOf(ctx)),
     });
     return {
       before: { queue_item_id: null },

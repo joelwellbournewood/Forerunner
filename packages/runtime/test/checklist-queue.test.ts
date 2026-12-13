@@ -36,16 +36,18 @@ describe("startup checklist: next-session queue", () => {
   afterEach(() => w.store.close());
 
   it("lists queued items by priority with id and version; consumed and dismissed items are out", async () => {
-    const enqueue = (text: string, priority: number) =>
+    const enqueue = (text: string, priority: number, author_human?: string) =>
       w.store.queue.enqueue({
         project_id: w.project,
         human_id: w.human,
         kind: "note",
         text,
         priority,
+        ...(author_human ? { author_human } : {}),
       });
     const low = await enqueue("low priority note", 1);
-    const high = await enqueue("high priority note", 9);
+    // F24 part B follow-up (c): the item the person wrote says so; the others have no author.
+    const high = await enqueue("high priority note", 9, w.human);
     const consumed = await enqueue("already consumed", 8);
     await w.store.queue.consume(consumed.id, consumed.version, w.session);
     const dismissed = await enqueue("dismissed by the human", 7);
@@ -63,9 +65,30 @@ describe("startup checklist: next-session queue", () => {
     });
     expect(brief.queue.count).toBe(3);
     expect(brief.queue.items).toEqual([
-      { id: high.id, version: 1, kind: "note", text: "high priority note", priority: 9 },
-      { id: edited.id, version: 2, kind: "note", text: "edited once (v2)", priority: 5 },
-      { id: low.id, version: 1, kind: "note", text: "low priority note", priority: 1 },
+      {
+        id: high.id,
+        version: 1,
+        kind: "note",
+        text: "high priority note",
+        priority: 9,
+        byPerson: true,
+      },
+      {
+        id: edited.id,
+        version: 2,
+        kind: "note",
+        text: "edited once (v2)",
+        priority: 5,
+        byPerson: false,
+      },
+      {
+        id: low.id,
+        version: 1,
+        kind: "note",
+        text: "low priority note",
+        priority: 1,
+        byPerson: false,
+      },
     ]);
     const text = renderStateBrief(brief);
     expect(text).toContain("## Next-session queue (3)");

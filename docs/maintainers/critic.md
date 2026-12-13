@@ -433,7 +433,13 @@ worker alone never reached a review, nor one switched on after the session start
   chat note, from the runtime's `personContextOf`: only items the person wrote, never the
   intake's "Project brief:" note, runtime.md) and says an ask there that this task covers is
   checked like a criterion and comes before the plan's wording, and one that belongs to another
-  task is not this task's.
+  task is not this task's. Part B follow-up: a chat note reached it only by the chat's patterns
+  ("note: ..."); one the chat's model passed with `note_add` was stored as the agent's, so a
+  person's "Please keep in mind for "X": ..." never reached the review. `note.add` now stores
+  the person as its author when `notesPersons` holds (its words are in the person's own line,
+  commands.md), as task moves did; one the model wrote in its own words stays the agent's and
+  out of the review. The words of an unmet entry for one of the critic's own skills are pinned
+  in `review-skills.test.ts` ("part B follow-up (a)").
 - critic.md 1.6.0: the two new sections and the person's notes among the data; step 3 says a
   criterion, or an ask of the person's this task covers, that the worker did not do or calls
   unverified, and that nothing in the request verifies, is not met; the new step 4 puts the

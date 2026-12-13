@@ -319,3 +319,21 @@ executor's chat read-back rule; every level alike. This replaces the paragraph t
 changed, for the session lead". Tests: `packages/commands/test/executor.test.ts` 'w8-together,
 wave 8: a new task said in chat' and `apps/ui/test/real-daemon.test.ts` the same name (the
 stand-in's FORERUNNER_BENCH_CHAT_OUTCOME is a description the model writes itself).
+
+## Amendment 2026-12-13 (F24 part B follow-up, U-104): a chat note left for the next session
+
+The rule above decided whose a note given with a task move is, but `note.add` (a note, idea or
+correction for the next session) still stored the actor as its author. In chat the model passes
+every note that does not match the chat's patterns, so the person's 'Please keep in mind for
+"X": one line per club day.' was the agent's note, and the task's review, which quotes only the
+person's notes (ADR 0042's F24 part B amendment of 2026-12-13), never saw it.
+
+- `note.add` stores the person as the author when `notesPersons` holds, the same rule as a
+  move's note; a note the model wrote in its own words stays the agent's.
+- The worker's brief says whose each queued item is: the person's under "Left for this session
+  by the human", an agent's after them under "Queued for this session by the agent" (before,
+  every item was said to be the human's).
+
+Tests: `packages/runtime/test/brief-person-note.test.ts` "F24 part B follow-up (b, c)" (through
+POST /chat and the session), `packages/runtime/test/runner-next-session.test.ts` "F24 part B
+follow-up (c)".

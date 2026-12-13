@@ -336,6 +336,7 @@ describe("what a specialist is told (design §4.6)", () => {
           kind: "note",
           text: taskNoteText(task, "Use the colours of the logo"),
           priority: 0,
+          byPerson: true,
         },
       ],
     });

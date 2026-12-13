@@ -1234,7 +1234,10 @@ l4-money-pause, run L4 (2026-11-22, L4-money-109): `SETTING_SPECS.session_reserv
   not, no, never, nor, without, don't, won't, nicht, kein, nie, ohne, ...). Clauses end at
   `. ; ! ? : ,` and line breaks. task.ts `ownNote` is it; `noteClause`, `noteGoes(ctx, note)`,
   `queueNote`'s author (`author_human` = the person) and `moveSentence`'s `notedByAgent` use it;
-  request.ts `askOf` leaves the person's own note out of the read-back.
+  request.ts `askOf` leaves the person's own note out of the read-back. F24 part B follow-up
+  (ADR 0119 amendment 2026-12-13): `note.add` stores its author by the same rule (before,
+  `authorOf`, so the chat model's `note_add` with the person's own words was the agent's and
+  never reached the task's review, which quotes only notes with `author_human`).
 - **The redirect** (`moveAsCardAnswer`): every move said in chat on a task whose card offers it
   is the card's answer, the person's own note included (it goes with an option whose card words
   say `input: "note"`); a person's note on an option that takes none keeps the move (`null`),

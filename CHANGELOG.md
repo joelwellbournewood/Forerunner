@@ -157,6 +157,11 @@ Problems and their status, released or not, are tracked in
   stays open until a run writes nothing, also when the critic writes it down in its own words. A
   "Does not follow the skill" point is fixed once a later review marks that skill followed. And
   a skill's answer no longer counts as one of the task's criteria (U-104, ADR 0028).
+- A note you give in chat in your own words about a task, such as 'Please keep in mind for
+  "X": one line per club day.', now reaches that task's review as an ask to check; before, it
+  was kept as Forerunner's note and the review never saw it. A note the chat wrote in its own
+  words still does not. The worker is no longer told that notes Forerunner queued were left by
+  you: they come under their own heading (U-104, part B, ADR 0119).
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
   no mark (on Windows it ended "\\kite-s at 1376a8f"). A source over 80 characters now keeps its
   end after "…", so a long Windows folder path still names the repository and the folder

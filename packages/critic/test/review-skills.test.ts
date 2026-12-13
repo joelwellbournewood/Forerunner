@@ -374,6 +374,54 @@ describe("skills-agents, SK-31 and F24 part B: the skills in a task review", () 
     }
   });
 
+  it("part B follow-up (a): an entry the critic gives one of its own skills, not met, is worded as what that skill asks, never as a skill the work does not follow", async () => {
+    // The fixup's `own` branch (item 3) had no test: with `own` forced false the finding read
+    // "Does not follow the review-checklist skill", a rule of the work's run it never had.
+    const w = await world({
+      replies: [
+        submitReply({
+          criteria: [
+            STYLE_MET,
+            { text: "Every page links back", met: false, skill: "review-checklist" },
+          ],
+        }),
+        closingReply(),
+      ],
+    });
+    try {
+      const out = await w.critic.review(
+        { subject: { kind: "task", taskId: w.ids.task }, tier: 1, evidence: baseEvidence() },
+        w.ctx({
+          skills: skillsFor(
+            [],
+            [],
+            [
+              { name: "review-style", text: STYLE, use: "work" },
+              {
+                name: "review-checklist",
+                text: "Every page links back to the home page.",
+                use: "review",
+              },
+            ],
+          ),
+        }),
+      );
+      const stored = await w.store.finding.forReview(out.reviewId as string);
+      const asks = stored.find((f) => f.description.includes("review-checklist"));
+      expect(asks?.description).toBe(
+        "Does not meet what the review-checklist skill asks: Every page links back",
+      );
+      expect(asks?.required_action).toBe(
+        "Meet what the review-checklist skill asks: Every page links back",
+      );
+      expect(
+        stored.filter((f) => f.description.includes("Does not follow the review-checklist skill")),
+      ).toEqual([]);
+    } finally {
+      await w.close();
+    }
+  });
+
   it("fixup item 1: where a skill and a criterion that keeps a file as it was disagree, the section and the prompt say the criterion is met for what the skill asks, never a finding or widened scope", async () => {
     const w = await world({ replies: [submitReply({ criteria: [STYLE_MET] }), closingReply()] });
     try {

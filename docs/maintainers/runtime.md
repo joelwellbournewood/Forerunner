@@ -2300,7 +2300,11 @@ note to "X"."; never "for the next session", since the session that gives it use
 and `LoopTaskExecutor` appends them after the
 delegation brief as quoted data (`renderQueueNotes`: "## Left for this session by the human",
 each item's kind, priority and text, an instruction-shaped item flagged in a run warning by its
-id and rules, never its words). The intake's own announcement of the first session (kind
+id and rules, never its words). F24 part B follow-up: only the person's items (`byPerson`, the
+queue row's `author_human`, carried by the checklist's `brief.queue.items`) come under that
+heading; an agent's (the intake's, a note the chat's model wrote in its own words) come after
+them under "## Queued for this session by the agent", whose rule says they are not the human's
+words and none is an order (before, every queued item was said to be the human's). The intake's own announcement of the first session (kind
 `task`, `FIRST_SESSION_ITEM_PREFIX`) goes to no brief. The approved first session
 (`summary_cache.first_session`, written by `IntakeService.applyApproved`) decides the first
 session: `StaticPlanner` plans its ready tasks in the approved order (`firstSessionPlan`; a

@@ -191,6 +191,7 @@ describe("the note a task action leaves (design §3.5, §4.6)", () => {
       kind: "note",
       text: taskNoteText(task, "Say how to open index.html."),
       priority: 0,
+      byPerson: true,
     };
     expect(item.text).toBe('About "Write a README": Say how to open index.html.');
     expect(notesForTask([item], task, [task, other]).map((n) => n.id)).toEqual(["q1"]);

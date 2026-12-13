@@ -20,6 +20,11 @@ import { createDaemonApp } from "../src/daemon/server.ts";
  */
 const REGISTRY = join(process.cwd(), "evals", "registry");
 type Json = Record<string, unknown>;
+/** F24 part B follow-up (b): the task, the person's chat line about it, and the two notes. */
+const CHAT_TASK = "Write the club-day list as clubs/days.txt";
+const CHAT_LINE = `Please keep in mind for "${CHAT_TASK}": one line per club day.`;
+const CHAT_NOTE = `"${CHAT_TASK}": one line per club day.`;
+const MADE_UP_NOTE = `"${CHAT_TASK}": sort the days by weekday name.`;
 
 describe("l3-small, run L3: the brief carries what the person typed, never a button's label (L3-github-4)", () => {
   const clock = new SimulatedClock("2026-11-15T06:00:00Z");
@@ -35,8 +40,23 @@ describe("l3-small, run L3: the brief carries what the person typed, never a but
       (req.tools ?? []).some((t) => t.name === "submit_review");
     const answered = (req: ModelRequest) =>
       JSON.stringify(req.messages.at(-1)?.content ?? "").includes("tool_result");
+    // F24 part B follow-up (b): the chat's model, on the person's line that keeps a note in
+    // mind for a task, adds the person's words as a note, then one it made up itself.
+    const chatting = (req: ModelRequest) =>
+      (req.tools ?? []).some((t) => t.name === "note_add") &&
+      JSON.stringify(req.messages).includes("Please keep in mind for");
     provider = new FakeProvider({
       replies: [
+        toolReply("note_add", { text: CHAT_NOTE, kind: "note", project: "Club notes" }, undefined, {
+          when: (r) => chatting(r) && !answered(r),
+          times: 1,
+        }),
+        toolReply(
+          "note_add",
+          { text: MADE_UP_NOTE, kind: "note", project: "Club notes" },
+          undefined,
+          { when: (r) => chatting(r) && answered(r), times: 1 },
+        ),
         toolReply(
           "submit_review",
           {
@@ -250,5 +270,55 @@ describe("l3-small, run L3: the brief carries what the person typed, never a but
       "The person's notes for this task (asks to check where this task covers them):",
     );
     expect(gave).toContain(`- note: ${JSON.stringify(own)}`);
+  });
+  it("F24 part B follow-up (b, c): a note the person gives in chat about a task reaches that task's review and comes under what the human left in the worker's brief; a note the chat's model made up does neither", async () => {
+    const p = await project("Club notes");
+    const t = await taskIn(p.id, CHAT_TASK, "ready");
+    // The person's own line in chat; it is no "note ..." command, so the chat's model answers
+    // and passes the note with its note_add tool (and then one it made up).
+    const chat = await send("POST", "/chat", {
+      humanId: rt.human.id,
+      agentId: rt.agent.id,
+      text: CHAT_LINE,
+    });
+    expect(chat.pendingConfirmation ?? null, "a note is added at once").toBeNull();
+    const queued = await rt.store.queue.pending(p.id);
+    expect(queued.map((q) => q.text).sort()).toEqual([CHAT_NOTE, MADE_UP_NOTE].sort());
+    const before = provider.calls.length;
+    const [brief] = await briefsFor(p.id, t.title);
+    expect(brief, "the task ran").toBeDefined();
+    // (c) The worker's brief says whose each note is: the person's words under what the human
+    // left, the model's own under the agent's heading, never as the human's.
+    const block = (heading: string) => {
+      const at = brief?.indexOf(heading) ?? -1;
+      if (at < 0) return "";
+      const rest = brief?.slice(at + heading.length) ?? "";
+      const end = rest.indexOf("\n## ");
+      return end < 0 ? rest : rest.slice(0, end);
+    };
+    const human = block("## Left for this session by the human");
+    expect(human).toContain(`- note (priority 3): ${JSON.stringify(CHAT_NOTE)}`);
+    expect(human).not.toContain("sort the days by weekday name");
+    const agent = block("## Queued for this session by the agent");
+    expect(agent).toContain(`- note (priority 3): ${JSON.stringify(MADE_UP_NOTE)}`);
+    expect(agent).not.toContain("one line per club day");
+    const review = provider.calls
+      .slice(before)
+      .find(
+        (c) =>
+          (c.request.tools ?? []).some((x) => x.name === "submit_review") &&
+          JSON.stringify(c.request.messages).includes(t.id),
+      );
+    expect(review, "the task was reviewed").toBeDefined();
+    const sent = String(review?.request.messages[0]?.content ?? "");
+    expect(sent, "the person gave a note for this task").toContain("## What the person gave");
+    const gave = sent.slice(
+      sent.indexOf("## What the person gave"),
+      sent.indexOf("## Acceptance criteria"),
+    );
+    // The person's own words, which the model passed: an ask the review checks.
+    expect(gave).toContain(`- note: ${JSON.stringify(CHAT_NOTE)}`);
+    // Words the person never said are the agent's: never under what the person gave.
+    expect(sent).not.toContain("sort the days by weekday name");
   });
 });
