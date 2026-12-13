@@ -2520,4 +2520,93 @@ describe("l4-github-merge, run L4", () => {
       rmSync(w.work, { recursive: true, force: true });
     }
   }, 240_000);
+
+  it("U-105 (F15): Forerunner's docs pull request merged with the app's Merge is in what the chat is told: waiting before, merged with its day right after and after the daemon starts again; the header stops counting it at once; the task's pull request still waits", async () => {
+    // The owner's run of 10 Dec 2026: the docs pull request #65 was merged with the app's Merge,
+    // and two minutes later the chat said "Nothing has been merged yet today": its facts named
+    // only the tasks' pull requests (from their merge records); the docs one has none.
+    const w = await repoWorld("u105docs");
+    let { rt, client, chatCalls } = await w.compose();
+    try {
+      const me = await client.me();
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's season pages",
+        repos: ["alice/u105docs"],
+      });
+      const t = await client.createTask(project.id, {
+        title: "Write kite/season.txt with the club days",
+        outcome: "kite/season.txt lists the club days",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await runSession(client, project.id);
+      const taskPr = (await rt.store.task.mustGet(t.id)).pr_url ?? "";
+      expect(taskPr).toMatch(/\/pull\/\d+$/);
+      const docs = (await client.projectPullRequests(project.id)).waiting.find(
+        (r) => r.kind === "docs",
+      );
+      expect(docs?.merge?.canMerge).toBe(true);
+      const docsUrl = docs?.url ?? "";
+      const header = async () => (await client.project(project.id)).statusLine?.text ?? "";
+      expect(await header()).toContain("1 pull request and the docs one wait for you to merge");
+      const say = (text: string) =>
+        client.chat({
+          humanId: me.id,
+          agentId,
+          projectId: project.id,
+          projectTab: true,
+          text,
+          source: "text",
+        });
+      const told = () =>
+        JSON.stringify(chatCalls.at(-1)?.messages ?? []) + (chatCalls.at(-1)?.system ?? "");
+      const ASK = "Which pull requests did we merge earlier today, and which are still waiting?";
+      await say(ASK);
+      // Before: the header counted the docs pull request and the chat's facts never named it.
+      expect(told()).toContain(
+        `Waiting for your Merge (the project's docs, no task): \\"The project's standard docs\\" ${docsUrl}: press Merge on the Overview.`,
+      );
+      expect(told()).toContain(
+        `Waiting for your Merge: \\"Write kite/season.txt with the club days\\"`,
+      );
+      // The person merges it with the app's Merge.
+      expect((await client.mergePullRequest(project.id, docs?.number ?? 0)).state).toBe("queued");
+      await rt.pullRequests.idle();
+      expect((await w.github.getPullRequest(w.REPO, docs?.number ?? 0)).merged).toBe(true);
+      // The header, read with no new listing: the docs one no longer waits.
+      expect(await header()).toContain("1 pull request waits for you to merge");
+      expect(await header()).not.toContain("docs");
+      const merged = `Merged (the project's docs, no task): \\"The project's standard docs\\" ${docsUrl}, merged 5 Mar`;
+      await say(ASK);
+      // Before: nothing in the facts said it was merged ("Nothing has been merged yet today").
+      expect(told()).toContain(merged);
+      expect(told()).not.toContain(`Waiting for your Merge (the project's docs`);
+      expect(told()).toContain(
+        `Waiting for your Merge: \\"Write kite/season.txt with the club days\\"`,
+      );
+      // The files lookup (files_list), written by the app, says it too.
+      const toolSaid = () =>
+        JSON.stringify(
+          (chatCalls.at(-1)?.messages ?? []).filter(
+            (m) => m.role === "user" && typeof m.content !== "string",
+          ),
+        );
+      await say("tool: files_list {}");
+      expect(toolSaid()).toContain("record:files");
+      expect(toolSaid()).toContain(merged);
+      // The daemon starts again on the same home: still told, with no listing first.
+      await rt.close();
+      ({ rt, client, chatCalls } = await w.compose());
+      await say(ASK);
+      expect(told()).toContain(merged);
+      expect(told()).not.toContain(`Waiting for your Merge (the project's docs`);
+      expect(await header()).not.toContain("docs");
+    } finally {
+      await rt.close();
+      await w.host.stop();
+      rmSync(w.work, { recursive: true, force: true });
+    }
+  }, 240_000);
 });

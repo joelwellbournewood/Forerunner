@@ -247,6 +247,57 @@ export function fixTasksAskOf(text: string): FixTasksAsk | null {
   return null;
 }
 
+/** U-105 (F13): the words that ask to go on with something. */
+const GO_ON_RE =
+  /^(?<before>.*?)(?:^|[,;.!:]\s*|\s+(?:and|so|then)\s+)(?:(?:please|now|so|then|ok|okay)\s+)*(?:go\s+on|carry\s+on|keep\s+going|continue|proceed|resume|unpause|pick\s+up)(?:\s+(?:with|on|working\s+on))?\s+(?<rest>.+)$/i;
+/** A clause that only tells (what the person did or saw), never asks for a change. */
+const TELLS_RE =
+  /^(?:i|i['’](?:ve|m|d)|we|we['’](?:ve|re)|it|it['’]s|that|that['’]s|this|the|my|our|thanks|thank\s+you|got\s+it|done|seen|checked|looks|fine|good|great|perfect|nice)\b/i;
+/** Words that ask for more than going on: such a line is the chat model's. */
+const ASKS_MORE_RE =
+  /\b(?:but|should|must|need|needs|have\s+to|has\s+to|please|can|could|would|will|instead|also|first|before|after|change|add|remove|delete|set|make|cancel|stop|pause|don['’]?t|do\s+not|not\s+yet)\b/i;
+/** What may stand after the task in such a line. */
+const GO_ON_TAIL_RE = /\s+(?:now|then|please|again|for\s+me|thanks|thank\s+you|as\s+planned)$/i;
+
+/**
+ * U-105 (F13): the task a line asks to go on with ("go on with "X"", "carry on with the README
+ * task", "continue with X"), after clauses that only tell ("I have seen the season page now, go
+ * on with "X""), read without a model call; null for any other line: a question, a line that
+ * asks for anything more, or text carrying the data envelope. Only the task's name as said
+ * (quotes, "the" and "task" dropped); the conversation agent reads back a Resume when it names
+ * one task the person paused. Live (10 Dec 2026) such a line went to the chat model, which asked
+ * in words instead of calling the resume, and the person got "Nothing changed ...".
+ */
+export function goOnTaskOf(text: string): string | null {
+  if (text.includes(DATA_ENVELOPE_OPEN) || text.includes(DATA_ENVELOPE_CLOSE)) return null;
+  const line = text
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[.!]+$/, "");
+  if (!line || line.length > 500 || line.includes("?")) return null;
+  const m = GO_ON_RE.exec(line);
+  if (!m?.groups) return null;
+  const before = (m.groups.before ?? "").split(SPLIT_RE).map(clean).filter(Boolean);
+  if (before.some((c) => !FILLER_RE.test(c) && (!TELLS_RE.test(c) || ASKS_MORE_RE.test(c))))
+    return null;
+  let rest = (m.groups.rest ?? "").trim();
+  // A title in double quotes ends at the next double quote; in single ones, at the last (a
+  // title may hold an apostrophe: 'go on with 'Write the club's page'').
+  const quoted = /^["“]([^"”]+)["”](.*)$/.exec(rest) ?? /^['‘](.+)['’](.*)$/.exec(rest);
+  let tail = quoted ? (quoted[2] ?? "") : "";
+  if (!quoted) {
+    while (GO_ON_TAIL_RE.test(rest)) rest = rest.replace(GO_ON_TAIL_RE, "");
+    // Unquoted, the task's name is the rest: one that goes on ("..., and add ...") is no name.
+    if (/[,;:]|\b(?:and|then|but|also|so)\b/i.test(rest) || ASKS_MORE_RE.test(rest)) return null;
+    return taskName(rest);
+  }
+  tail = ` ${tail.trim()}`;
+  while (GO_ON_TAIL_RE.test(tail)) tail = tail.replace(GO_ON_TAIL_RE, "");
+  if (tail.replace(/[\s.!]+/g, "")) return null;
+  const name = (quoted[1] ?? "").trim();
+  return name.length >= 2 ? name : null;
+}
+
 /** The project a "fix the tasks of X" line names, undefined for none; null for a task's name. */
 function projectNameOf(raw: string | undefined): string | null | undefined {
   const name = (raw ?? "")

@@ -106,3 +106,16 @@ The change log gains the source `session`, and `CommandContext.planFix` (`{ leve
   orphan sweep closes only cards nothing can arm again and says why truthfully: "Its card closed
   after 10 minutes without your yes" for one whose ten minutes passed while Forerunner was closed,
   else "Its card could not be opened again after Forerunner restarted".
+
+## Amendment 2026-12-13 (the real project, U-105): an edit's read-back says the words it changes
+
+On the owner's real project (10 Dec 2026) a chat edit read back 'Change "Build the season page":
+the criteria?' and, after the yes, 'Changed "Build the season page": the criteria.': the person
+could not see what was added or dropped (the change log shows the edit changed only the
+outcome, which lost the calendar links, the email and the leaders). Decided: `task.update`'s
+read-back, its done sentence and its card's new value quote the new outcome ('what done looks
+like to "…"', cut at a word at 120 characters with "…") and say each criterion added ('a new
+criterion "…"'), changed in place ('the criterion "<old>" to "<new>"'), or removed ('the
+criterion "…" removed'); more than one is counted with at most two quoted ('3 new criteria:
+"…", "…" and 1 more'), and a new order alone is "the order of the criteria". The confirmation
+rules are unchanged.

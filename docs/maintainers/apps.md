@@ -4914,3 +4914,27 @@ and finishes now has USD 0.045 (at USD 0.04 its coder heard the wrap-up before i
 17,235 spent and a step of 8,280 pass the line at 23,440, below the old one at 25,708), and in
 `two-installs-feed-tail.test.ts` Ada's long guide pauses after 5 parts, not 6 (21,297 spent and
 a step of 8,274 pass the line at 28,452, below the old one at 30,482).
+
+## What the chat says about merges, a paused task and a changed criterion (U-105, 2026-12-13, [ADR 0114](../decisions/0114-chat-answers-from-now-looks-up-and-thinks-longer.md), [ADR 0030](../decisions/0030-command-registry-confirmation-and-undo.md))
+
+No screen changed: the chat page already hides Make this a task and the zero estimate under a
+reply that carries a read-back, so the daemon's new Resume read-back for 'go on with "X"' on a
+task the person paused (runtime.md, "A paused task gone on with") shows as the question with
+Yes and No. The fake daemon says what the daemon says now:
+- **POST /chat:** 'go on with "X"', 'carry on with "X"' or 'continue with "X"' at the end of a
+  line, on a task of the conversation's project that is Paused by you (`needs_human`) with that
+  title, answers `Resume "X"? It is ready again. It runs at your next Start.` as the read-back
+  (`commands: ["task.resume"]`, a zero estimate). The Yes makes the task Ready, drops it from
+  `pausedByPerson`, writes the change row and answers `"X" is ready again. It runs at your next
+  Start.` with its Undo (`pendingConfirmation.resumeTaskId`). It reads only a quoted title; the
+  daemon also reads unquoted words and the clauses before (`goOnTaskOf`).
+- **PUT /tasks/:id:** the done line quotes what changed, as the daemon's task.update does
+  (`fakeSaidQuote`, `fakeCriteriaWords`): 'what done looks like to "…"', 'a new criterion "…"',
+  'the criterion "<old>" to "<new>"', 'the criterion "…" removed', '3 new criteria: "…", "…" and
+  1 more', "the order of the criteria". Before, it said "what done looks like" and "the
+  criteria", as the daemon did.
+The chat's facts about the docs pull requests (F15) are on no screen; the header's docs count
+already drops at once in the fake daemon after Merge (its row turns `merging`), as the daemon's
+now does. Tests: `test/chat.test.tsx` "U-105 (F13)" (the question with Yes and no Make this a
+task, then Yes and the row Ready); `test/real-daemon-tasks.test.ts` "U-105 (F13)" and "U-105
+(F6)", and `test/real-daemon-merge.test.ts` "U-105 (F15)" through the composed daemon.

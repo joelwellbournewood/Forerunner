@@ -3843,6 +3843,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     timeZone: zoneNow,
     // fixup-w8-feed-tail (W8d-left-8): the header's docs count survives a restart.
     projectsRoot: dataAssets.projectsRoot,
+    // U-105 (F15): when a docs or take-out pull request merged as it is merged (the chat says it).
+    now: () => clock.nowIso(),
     // L4-github-124 (a): a pull request the pressed chain builds on, read closed at the press,
     // is settled there (its row reads closed at once), as the watcher's report settles it.
     // Its cards closing tell the Inbox (`cardsClosed`); the project's screens read again here.
@@ -7391,6 +7393,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     sessionDevice: () => claimHolder.deviceId,
     // w8i-words-nc (W8h-st2-grouped): chat reads gone kept work as the screens do.
     keptWorkSweep: (projectId) => forgetGoneKeptWork(projectId),
+    // U-105 (F15): the docs pull requests the header counts and the merges as it is done with
+    // the app's Merge (no merge record keeps those), from what the Overview's listing kept.
+    docsPullRequests: (projectId) => pullRequests.docsFacts(projectId),
     // L-17: which done tasks' pull requests are still open on the host, asked only when the
     // chat's files_list is called (d1109-chat-guard: no turn waits on GitHub; the facts read the
     // app's merge records).

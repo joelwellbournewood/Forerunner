@@ -383,3 +383,31 @@ centime.
   changed, the yes asks again only if the floor, in whole centimes, is above the line. An offer
   stored before the price was kept is judged on the floor (without its own turn), as before.
 
+
+## Amendment 2026-12-13 (the real project, U-105): every merge the app knows of, and a paused task gone on with
+
+On the owner's real project (10 Dec 2026) the docs pull request #65 was merged with Merge on the
+Overview, and two minutes later the chat said "Nothing has been merged yet today". The facts'
+merges came only from the tasks' merge records (the first part of this ADR), and a docs pull
+request has no task and no record (ADR 0111): it merges as it is. While it waited, the header
+said "1 pull request and the docs one wait for you to merge" and the facts named no such pull
+request. In the same run, "I have seen the season page now, go on with "Add a short note ..."",
+said of a task the person had paused, went to the model, which asked in words; the claim guard
+then replied "Nothing changed, and nothing waits for your yes. ..." with only "Make this a task"
+under it. Decided:
+
+1. **The facts name what the header counts.** `# Your files` and files_list name the docs pull
+   requests the last listing offered with Merge ("Waiting for your Merge (the project's docs, no
+   task): ...") and the pull requests merged as they are with the app's Merge, docs and take-outs,
+   with the day each merged in the person's zone ("Merged (the project's docs, no task): ...,
+   merged 10 Dec"). Both come from what the daemon keeps beside the header's docs count
+   (`docs-waiting.json`), never a GitHub read in the turn (point "the waiting merges from the
+   app's own records" holds). A merge outside the app (on GitHub) of a docs pull request is not
+   one the app knows of: the next listing drops it from the waiting ones, as before.
+2. **"Go on with X" on a paused task is read back without the model.** When the parser finds no
+   command and the line asks to go on, carry on or continue with a task, after clauses that only
+   tell something (never a question, never a line that asks for more), and the words name
+   exactly one task the person paused (waiting for them with no card of its own), the turn reads
+   back `task.resume` as 'resume "X"' does: 'Resume "X"? It is ready again. It runs at your next
+   Start.' with Yes and Undo, and no model call. Any other line, a ready task, or words that name
+   none or two such tasks go to the model as before. The model's own resume call is unchanged.

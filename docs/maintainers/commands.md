@@ -1515,3 +1515,34 @@ long undone ones, and asserts the whole sentence: the names cut at 60 characters
 after those tasks are done, <when>." With the quiet-hours clause in `afterDependenciesLine`
 reworded ("after your quiet hours"), the new quiet-hours case fails and W8f-left-28's still
 passes.
+
+## U-105 (2026-12-13): a paused task gone on with, and the words an edit changes
+
+**`goOnTaskOf(text)` (`src/intent.ts`, F13).** Reads "go on / carry on / continue / keep going /
+proceed / resume / unpause / pick up [with | on | working on] X", at the start of the line or
+after a clause that tells something ("I have seen the season page now, go on with "X"", "ok, I
+checked it. Continue with the short note task now"), and returns X: a title in double quotes or
+single quotes as written, else the words with "the", "task" and a trailing "now", "please",
+"again" or "thanks" dropped. Null for a question, a line in the data envelope, a line over 500 characters, a clause
+before the verb that asks for something ("change the title, go on with ..."), a tail after X
+that is not a filler ("... and also add a line to it", "... and then the README") and a name
+with a comma, "and", "then", "but" or "also" in it. It is not a parser pattern: `IntentParser`
+is unchanged, and the conversation agent reads it only after the parser found no command, and
+acts only when X names exactly one task the person paused (runtime.md, "A paused task gone on
+with"). Live (10 Dec 2026) such a line went to the model, which asked in words; the reply was
+"Nothing changed, and nothing waits for your yes." with only "Make this a task" under it.
+
+**task.update's words (`editWords`, `criteriaWords`, `saidQuote` in `src/commands/task.ts`,
+F6).** The read-back, the done sentence and the change card's new value quote what changed: 'what
+done looks like to "<the new words>"' (cut at a word at 120 characters with "…"), 'a new criterion
+"…"', 'the criterion "<old>" to "<new>"' (one removed and one added: the old cut at 60, the new
+at 100), 'the criterion "…" removed', '3 new criteria: "…", "…" and 1 more', '2 criteria removed:
+"…" and "…"', and "the order of the criteria" when only the order moved. A quoted text's own
+double quotes read as single ones and its end mark is dropped. Before, every outcome change read
+"what done looks like" and every criteria change "the criteria" (live, 10 Dec 2026: 'Change
+"Build the season page": the criteria?' and the same words after the yes), so the person said yes
+without seeing what was added or dropped. The real run's change_log shows that edit sent only the
+outcome (the calendar links, the email and the leaders left out of it); the "All months"
+criterion was in the plan already. Tests: `apps/ui/test/real-daemon-tasks.test.ts` "U-105: what
+the chat says about a paused task and a changed criterion (F13, F6)" (each form, the read-back
+and the done sentence, through the real daemon's chat route and `PUT /tasks/:id`).

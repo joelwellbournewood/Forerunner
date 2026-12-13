@@ -92,6 +92,19 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- The chat now knows about a docs pull request merged with Merge on the Overview. Before, it
+  said "Nothing has been merged yet today" two minutes after such a merge, and while the docs
+  pull request waited it did not know about it, though the header said "and the docs one". The
+  header also stops counting a docs pull request as soon as Merge merges it (U-105, F15,
+  ADR 0114 and ADR 0111).
+- "Go on with "X"" (or carry on, continue) said in chat about a task you paused now asks
+  'Resume "X"? It is ready again. It runs at your next Start.' with Yes, as 'resume "X"' does.
+  Before, the chat answered "Nothing changed, and nothing waits for your yes." with only Make
+  this a task under it (U-105, F13, ADR 0114).
+- A chat change to a task's criteria or what done looks like now says the words it changes
+  ('a new criterion "…"', 'the criterion "…" to "…"', 'the criterion "…" removed', 'what done
+  looks like to "…"'), in the question and after the yes. Before, it said only "the criteria"
+  (U-105, F6, ADR 0030).
 - Continue on a research task that paused at its budget no longer starts over. The run that goes
   on is told the pages every paused run since the task last finished read (address and title),
   the pages they could not read, their searches, their notes, the last words of a run that

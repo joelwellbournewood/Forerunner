@@ -11528,3 +11528,183 @@ describe("w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with qu
       }
     }, 120_000);
 });
+
+describe("U-105: what the chat says about a paused task and a changed criterion (F13, F6)", () => {
+  // The owner's run of 10 Dec 2026, read through the UI's own client against the real daemon on
+  // the bench's stand-in (a "tool: <name> {json}" line is what the chat model calls).
+  async function world() {
+    const w = await composeWithRolePlayer({});
+    const me = await w.client.me();
+    const agentId = (await w.client.agents())[0]?.id ?? "";
+    const project = await w.client.createProject({
+      name: "Kite club",
+      goal: "The club's season pages",
+    });
+    const chat = (text: string) =>
+      w.client.chat({
+        humanId: me.id,
+        agentId,
+        projectId: project.id,
+        projectTab: true,
+        text,
+        source: "text",
+      });
+    return { ...w, me, agentId, project, chat };
+  }
+
+  it("U-105 (F13): 'I have seen the season page now, go on with \"X\"' on a task the person paused reads back Resume with Yes and Undo, with no model call; the same words on a task that is not paused go to the model", async () => {
+    const a = await world();
+    try {
+      const TITLE = "Add a short note on the season page to README.md";
+      const t = await a.client.createTask(a.project.id, {
+        title: TITLE,
+        outcome: "README.md has a short note on the season page",
+        acceptanceCriteria: [],
+        riskTier: 1,
+        priority: "normal",
+        status: "ready",
+      });
+      const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
+      const paused = await a.client.taskAction(t.id, {
+        version: row?.version ?? 0,
+        action: "pause",
+      });
+      expect(paused.display?.label).toBe("Paused by you");
+      const calls = a.chatCalls.length;
+      const READBACK = `Resume "${TITLE}"? It is ready again. It runs at your next Start.`;
+      const asked = await a.chat(`I have seen the season page now, go on with "${TITLE}"`);
+      // Before: the line went to the model, which asked in words, and the app answered "Nothing
+      // changed, and nothing waits for your yes. ..." with only "Make this a task".
+      expect(asked.pendingConfirmation?.readback, asked.reply).toBe(READBACK);
+      expect(asked.reply).toBe(READBACK);
+      expect(a.chatCalls.length).toBe(calls);
+      // The conversation keeps the read-back on the turn (the screen shows Yes and No there, and
+      // no "Make this a task").
+      const turn = (await a.client.conversation(a.project.id)).turns.at(-1);
+      expect(turn?.reply?.readback).toBe(READBACK);
+      const yes = await a.chat("yes");
+      expect(yes.actions.map((x) => x.kind)).toEqual(["task.resume"]);
+      expect(yes.actions[0]?.undoToken).toBeTruthy();
+      expect((await a.client.tasks(a.project.id)).find((x) => x.id === t.id)?.display?.label).toBe(
+        "Ready",
+      );
+      // Other ways to say it, on the same task paused again (each No keeps it paused).
+      const now = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
+      await a.client.taskAction(t.id, { version: now?.version ?? 0, action: "pause" });
+      for (const line of [
+        `carry on with "${TITLE}"`,
+        `ok, I checked it. Continue with the short note task now`,
+      ]) {
+        const before = a.chatCalls.length;
+        const again = await a.chat(line);
+        expect(again.pendingConfirmation?.readback, line).toBe(READBACK);
+        expect(a.chatCalls.length, line).toBe(before);
+        expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
+      }
+      // The same words on a task that is not paused: no read-back, the model answers as before.
+      const other = await a.client.createTask(a.project.id, {
+        title: "Write the season page",
+        outcome: "kite/season.html lists the club days",
+        acceptanceCriteria: [],
+        riskTier: 1,
+        priority: "normal",
+        status: "ready",
+      });
+      const before = a.chatCalls.length;
+      const ready = await a.chat(`I have seen it now, go on with "${other.title}"`);
+      expect(ready.pendingConfirmation).toBeFalsy();
+      expect(a.chatCalls.length).toBeGreaterThan(before);
+      // A line that asks for more than going on is the model's, paused task or not.
+      const more = a.chatCalls.length;
+      const asks = await a.chat(
+        `go on with "${TITLE}" and also add a line about the club days to it`,
+      );
+      expect(asks.pendingConfirmation?.readback ?? "").not.toBe(READBACK);
+      expect(a.chatCalls.length).toBeGreaterThan(more);
+    } finally {
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("U-105 (F6): a change of criteria or of what done looks like is read back and confirmed with the words: a new criterion quoted, a changed one from and to, a removed one named, several counted, a long one cut with '…'; the drawer's Edit says the same", async () => {
+    const a = await world();
+    try {
+      const S = "Build the season page";
+      const DAYS = "kite/season.html lists the eight club days";
+      const FILTER = "A labelled month filter lists March to October";
+      const t = await a.client.createTask(a.project.id, {
+        title: S,
+        outcome: "kite/season.html lists the club days with a month filter",
+        acceptanceCriteria: [DAYS, FILTER],
+        riskTier: 1,
+        priority: "normal",
+        status: "ready",
+      });
+      const update = (input: Record<string, unknown>) =>
+        a.chat(`tool: task_update ${JSON.stringify({ task: S, ...input })}`);
+      const ALL =
+        'The month filter also has an "All months" choice, shown first and selected when the page opens';
+      const ALL_SAID =
+        "\"The month filter also has an 'All months' choice, shown first and selected when the page opens\"";
+      // One criterion added: before, 'Change "Build the season page": the criteria?' and
+      // 'Changed "Build the season page": the criteria.'
+      const added = await update({ acceptance_criteria: [DAYS, FILTER, ALL] });
+      expect(added.pendingConfirmation?.readback).toBe(
+        `Change "${S}": a new criterion ${ALL_SAID}?`,
+      );
+      expect((await a.chat("yes")).reply).toBe(`Changed "${S}": a new criterion ${ALL_SAID}.`);
+      // One changed in place: from and to.
+      const NEW_FILTER = "A labelled month filter lists All months, then March to October";
+      const changed = await update({ acceptance_criteria: [DAYS, NEW_FILTER, ALL] });
+      expect(changed.pendingConfirmation?.readback).toBe(
+        `Change "${S}": the criterion "${FILTER}" to "${NEW_FILTER}"?`,
+      );
+      expect((await a.chat("yes")).reply).toBe(
+        `Changed "${S}": the criterion "${FILTER}" to "${NEW_FILTER}".`,
+      );
+      // One removed: named.
+      const removed = await update({ acceptance_criteria: [NEW_FILTER, ALL] });
+      expect(removed.pendingConfirmation?.readback).toBe(
+        `Change "${S}": the criterion "${DAYS}" removed?`,
+      );
+      expect((await a.chat("yes")).reply).toBe(`Changed "${S}": the criterion "${DAYS}" removed.`);
+      // What done looks like, the live model's long words (F6): quoted, cut at a word.
+      const OUTCOME =
+        'Build kite/season.html with a month filter that has an "All months" choice, shown first and selected when the page opens, plus a Next club day line.';
+      const OUTCOME_SAID =
+        "\"Build kite/season.html with a month filter that has an 'All months' choice, shown first and selected when the page…\"";
+      const outcome = await update({ outcome: OUTCOME });
+      expect(outcome.pendingConfirmation?.readback).toBe(
+        `Change "${S}": what done looks like to ${OUTCOME_SAID}?`,
+      );
+      expect((await a.chat("yes")).reply).toBe(
+        `Changed "${S}": what done looks like to ${OUTCOME_SAID}.`,
+      );
+      // Three added: counted, two quoted.
+      const three = await update({
+        acceptance_criteria: [
+          NEW_FILTER,
+          ALL,
+          "Each club day has an Add to calendar link",
+          "The contact email is on the page",
+          "Leaders are named by first name only",
+        ],
+      });
+      expect(three.pendingConfirmation?.readback).toBe(
+        `Change "${S}": 3 new criteria: "Each club day has an Add to calendar link", "The contact email is on the page" and 1 more?`,
+      );
+      expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
+      // The drawer's Edit (PUT /tasks/:id) says the same words in its line.
+      const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
+      const edited = await a.client.updateTask(t.id, {
+        version: row?.version ?? 0,
+        acceptanceCriteria: [NEW_FILTER, ALL, "Each club day has an Add to calendar link"],
+      });
+      expect(edited.change?.sentence).toBe(
+        `Changed "${S}": a new criterion "Each club day has an Add to calendar link".`,
+      );
+    } finally {
+      await a.rt.close();
+    }
+  }, 60_000);
+});

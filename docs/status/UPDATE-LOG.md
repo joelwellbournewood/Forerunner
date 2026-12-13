@@ -38,7 +38,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-104 are open; U-036 is
+- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-105 are open; U-036 is
   won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
   `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
 
@@ -124,6 +124,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-103 | 2026-12-10, the owner's real project (F8/F7, task Q) | A researcher with a CHF 0.48 budget read about 20 pages, then "stopped at its budget ... after spending CHF 0.36", and the Inbox said "It stopped before it wrote anything."; Continue started a run that read the same pages again and stopped the same way. A long page was read from its start only, under a note that said "only the first 2048 KiB" were read when far less had been. | Every step is priced as it will be billed: the step that stops offering web search is priced with nothing cached, at the size it will have then, and usually comes before the wrap-up (after a step that reads more than any before it, such as the first, it can be the wrap-up itself, still priced in full); the money kept to finish grows with what the run has read, also after a slow step, so the run is told to wrap up while it can still write (one step that reads several times more than all before it, on a small budget, can still stop it at its budget). Web search on an API key needs a budget of about CHF 0.47 for a research task that writes a file. The run that goes on is told what every paused run since the task last finished did: the pages it read (address and title), the pages it could not read, its searches, its note or, after a hard stop, its last words, and the files it changed; it reads a page again only for a passage it needs. The researcher writes its answer file early and adds to it while it reads. A long page comes in parts, each with a note saying where it was cut and how to read on (ADR 0112 and ADR 0107, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill, with grades 80 to 93: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed) and a wrong time planted in a committed file was overwritten by every run; pages broke the house-style skill; tests broke the kite-tests skill the person's Redo note asked for; research whose main ask was only marked unverified passed. And every accepted task read "Reviewed", although the critic had written down points such as "no Apple source for opening an .ics file on an iPhone" or "the page was not tried in a browser", and an earlier serious finding written down again on the accept was stored as fixed. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted, and a link a check makes is never followed. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote. Part B: the reviewer gets the text of each skill the task's run had, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too, and its own skills guide the review. Your notes for the task, typed with a button or given in chat in your own words, and the note you type in Start for the session the work was done in, reach it as asks to check. Your skills and notes come before the plan's wording, so a task no longer goes back and forth between the two. Part C: the row says "Accepted, with 2 points from the critic" and the drawer lists the points (at most three, then "and N more in the review"); notes are not counted; an accept that writes an earlier serious finding down again does not mark it fixed; the drawer says only what the work was read against (ADR 0104, 0028, 0042 and 0124, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-105 | 2026-12-10, the owner's real project (F15, F13, F6) | Two minutes after you merged the docs pull request with Merge, the chat said "Nothing has been merged yet today", and while it waited the chat did not know it, though the header said "and the docs one". 'I have seen the season page now, go on with "<a task you paused>"' got "Nothing changed, and nothing waits for your yes." with only Make this a task under it. A chat change to a task's criteria read 'Change "Build the season page": the criteria?' and, after Yes, the same words, so you could not see what was added or dropped. | The chat is told about the docs pull request that waits and every pull request merged as it is with Merge (docs and take-outs), with the day it merged, from what the header reads; the header stops counting a docs pull request as soon as Merge merges it. "Go on with X" (carry on, continue) on a task you paused asks 'Resume "X"? It is ready again. It runs at your next Start.' with Yes and Undo, with no model call. A change's question and its done line quote the new outcome and each criterion added, changed or removed (ADR 0114, 0111 and 0030, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -720,6 +721,107 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       accepts. Quit Forerunner while the critic reviews, open it again and press Start with
       another note: the review of that work still holds it to the motto line, not to the new
       note.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-105 What the chat says about merges, a paused task and a changed criterion
+
+- **Found:** 2026-12-10, the owner's real project (findings F15, F13 and F6).
+  - F15: the docs pull request #65 was merged with Merge on the Overview at 06:16; at 06:18 the
+    chat said "Nothing has been merged yet today". Before the merge, the header said "1 pull
+    request and the docs one wait for you to merge" and the chat did not know of a docs pull
+    request.
+  - F13: on "Add a short note on the season page to README.md", which the person had paused, 'I
+    have seen the season page now, go on with "Add a short note ..."' got "Nothing changed, and
+    nothing waits for your yes. If you want a change, say what you want done." with only Make
+    this a task under it.
+  - F6: an edit of "Build the season page" in chat read back 'Change "Build the season page":
+    the criteria?' and, after Yes, 'Changed "Build the season page": the criteria.'.
+- **Cause:**
+  - F15: the chat's facts (`# Your files`, `repositoryFacts` in
+    `packages/runtime/src/conversation/project-facts.ts`) named only the merges of the tasks'
+    merge records. A docs pull request has no task and merges as it is (`mergeAsIs`), which
+    writes no record, so the facts never named it, waiting or merged. The header read the docs
+    pull requests from the Overview's last listing (`docs-waiting.json`), and kept counting a
+    merged one until the Overview listed again.
+  - F13: no pattern of the chat's parser reads "go on with X", and the line begins with a
+    statement, so it went to the model. The model asked in words ("Shall I resume it?") and did
+    not call the resume, and the claim guard replaced its reply with the true line for an ask in
+    words. The reply had no read-back, so the screen showed Make this a task under it.
+  - F6: task.update's words (`editWords` in `packages/commands/src/commands/task.ts`) said only
+    "what done looks like" and "the criteria", whatever changed. The real run's change log shows
+    that this edit sent only a new outcome: the model's outcome left out the calendar links, the
+    contact email and the leaders, which nobody could see in the read-back. The "All months"
+    criterion was already in the plan's criteria, so the note that the stored criteria "did gain
+    the new one" was wrong: the edit did not add a criterion.
+- **Fix:** `fix/step3-chat`.
+  - F15: when Merge merges a docs or take-out pull request, the daemon keeps it (number, address,
+    title, when) beside the header's docs count, with the docs pull requests the last listing
+    offered by name, and takes it out of the waiting ones at once
+    (`ProjectPullRequests.docsFacts`, `keepMergedAsIs`). The facts and files_list name them:
+    'Waiting for your Merge (the project's docs, no task): "The project's standard docs" <address>:
+    press Merge on the Overview.' and 'Merged (the project's docs, no task): "The project's
+    standard docs" <address>, merged 10 Dec' (a take-out reads "Merged (takes a task's work out of
+    main): ..."). No GitHub read is added to a turn. ADR 0114 and ADR 0111, amendments of
+    2026-12-13.
+  - F13: after the parser finds nothing, a line that asks to go on, carry on or continue with a
+    task, after clauses that only tell something, is read in code (`goOnTaskOf`). When its words
+    name exactly one task you paused, the turn reads back the resume: 'Resume "X"? It is ready
+    again. It runs at your next Start.' with Yes, No and, after Yes, Undo. No model call is made.
+    A question, a line that asks for more ('... and also add a line about the club days to it'),
+    a ready task, or words that name no paused task or two go to the model as before. ADR 0114,
+    amendment of 2026-12-13.
+  - F6: the question, the done line and the change card quote what changed: 'what done looks
+    like to "…"' (cut at a word with "…" past 120 characters), 'a new criterion "…"', 'the
+    criterion "<old>" to "<new>"', 'the criterion "…" removed', '3 new criteria: "…", "…" and 1
+    more', and "the order of the criteria" when only the order moved. The drawer's Edit (Save)
+    says the same in its line. ADR 0030, amendment of 2026-12-13.
+- **Tests:** each failed before its fix.
+  - F15: `apps/ui/test/real-daemon-merge.test.ts` "U-105 (F15)". Through the composed daemon with
+    the fake GitHub: before the merge, the chat's facts name the docs pull request that waits
+    beside the header's "and the docs one". After Merge, the header says "1 pull request waits
+    for you to merge" and the facts say the docs pull request was merged on that day. files_list
+    says the same, and so do the header and the facts after a restart.
+  - F13: `apps/ui/test/real-daemon-tasks.test.ts` "U-105 (F13)": the live line, "carry on with",
+    and an unquoted "Continue with the short note task now" each read back the resume with no
+    model call. Yes resumes the task with Undo; the same words on a ready task, and a line that
+    asks for more, go to the model. `apps/ui/test/chat.test.tsx` "U-105 (F13)": the screen
+    shows the question with Yes and no Make this a task. `packages/commands/test/intent.test.ts`
+    "U-105 (F13)": the lines `goOnTaskOf` reads and those it leaves to the model.
+  - F6: `apps/ui/test/real-daemon-tasks.test.ts` "U-105 (F6)": each form through the real
+    daemon's chat route (question and done line) and the drawer's `PUT /tasks/:id`.
+- **Check in the app:**
+  1. Open a project with a repository whose docs pull request waits: the Overview lists "The
+     project's standard docs" with Merge, and the Done header ends "and the docs one wait for
+     you to merge" (or "The docs pull request waits for you to merge.").
+  2. In Chat, ask "Which pull requests wait for me to merge?". The reply names the docs pull
+     request.
+  3. Press **Merge** on the docs pull request on the Overview. The header no longer names the
+     docs pull request.
+  4. In Chat, ask "What was merged today?". The reply names the docs pull request as merged
+     today.
+  5. Quit Forerunner from the tray and open it again. Ask the same question: the same answer, and
+     the header still does not name the docs pull request.
+  6. On the Tasks tab, press **Pause** on a ready task.
+  7. In Chat, type: I have looked at it now, go on with "<the task's title>". The reply is
+     'Resume "<the task's title>"? It is ready again. It runs at your next Start.' with Yes and
+     No, and no Make this a task under it.
+  8. Press **Yes**. The reply says the task is ready again, with Undo, and the task's row on the
+     Tasks tab reads Ready.
+  9. Pause the task again and type: carry on with the <a few words of its title> task. The same
+     question comes. Press **No**: "Cancelled; nothing was changed.", and the task stays Paused
+     by you.
+  10. Type the line of step 7 with the title of a ready task. The chat answers in words; no
+      Resume question comes.
+  11. In Chat, ask to add a criterion to a task, for example: Add to "<a task's title>" the
+      criterion: the month filter has an All months choice, shown first. The question names the
+      new criterion in quotes, 'Change "<title>": a new criterion "…"?'. Press **Yes**: the done
+      line names it in the same words.
+  12. Ask to remove one of the task's criteria. The question ends 'the criterion "…" removed?'.
+      Press **No**.
+  13. Ask to change what done looks like for the task. The question quotes the new words after
+      "what done looks like to"; long words end with "…".
+  14. Open the task's drawer, press **Edit**, add a line under the criteria and press **Save**.
+      The line under the list reads 'Changed "<title>": a new criterion "<your line>".'
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

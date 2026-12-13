@@ -991,6 +991,17 @@ export interface RepositoryFacts {
    * none (facts built before this field).
    */
   cancelled?: TaskPullRequest[];
+  /**
+   * U-105 (F15): Forerunner's docs pull requests the header counts as waiting for Merge (the
+   * Overview's last listing, `ProjectPullRequests.docsFacts`): they have no task and no merge
+   * record. Absent: none known.
+   */
+  docsWaiting?: (TaskPullRequest & { number: number })[];
+  /**
+   * U-105 (F15): pull requests merged as they are with the app's Merge (the project's docs, a
+   * take-out), with when: no merge record keeps them. Absent: none known.
+   */
+  mergedAsIs?: (TaskPullRequest & { number: number; kind: "docs" | "take_out"; at: string })[];
 }
 
 /** "#4" for a pull request in a sentence. */
@@ -1145,6 +1156,45 @@ export function prList(prs: readonly TaskPullRequest[]): string {
 }
 
 /**
+ * U-105 (F15): the lines that name the pull requests no task and no merge record speaks for: the
+ * docs ones the header counts as waiting for Merge ("and the docs one"), and those merged as they
+ * are with the app's Merge (the project's docs, a take-out), each with the day it merged in the
+ * person's zone. `# Your files` and files_list both say them. Live (10 Dec 2026) the docs pull
+ * request #65 was merged with Merge, and two minutes later the chat said "Nothing has been merged
+ * yet today": no fact named it.
+ */
+export function docsLines(
+  repository: Pick<RepositoryFacts, "docsWaiting" | "mergedAsIs">,
+  timeZone = "UTC",
+): { waiting: string[]; merged: string[] } {
+  const mergedUrls = new Set((repository.mergedAsIs ?? []).map((m) => m.url));
+  const docsWaiting = (repository.docsWaiting ?? []).filter((d) => !mergedUrls.has(d.url));
+  const waiting = docsWaiting.length
+    ? [
+        `Waiting for your Merge (the project's docs, no task): ${prList(docsWaiting)}: press Merge on the Overview.`,
+      ]
+    : [];
+  const merged: string[] = [];
+  const asIs = (repository.mergedAsIs ?? []).slice(-10);
+  for (const [kind, what] of [
+    ["docs", "the project's docs, no task"],
+    ["take_out", "takes a task's work out of main"],
+  ] as const) {
+    const these = asIs.filter((m) => m.kind === kind);
+    if (these.length)
+      merged.push(
+        `Merged (${what}): ${these
+          .map((m) => {
+            const day = factDay(m.at, timeZone);
+            return `"${m.title}" ${m.url}${day ? `, merged ${day}` : ""}`;
+          })
+          .join("; ")}`,
+      );
+  }
+  return { waiting, merged };
+}
+
+/**
  * `# Your files`: where the project's files are. A folder project: its folder. A repository
  * project (ADR 0106): the repository, this computer's copy of the default branch, then where
  * each done task's merge stands from the app's merge records (d1109-chat-guard): the merges that
@@ -1154,7 +1204,11 @@ export function prList(prs: readonly TaskPullRequest[]): string {
  * d1109-chat-guard it told the model "the person merges it on GitHub", while Merge is in the
  * app (D3-8).
  */
-export function filesBlock(folder: string | null, repository?: RepositoryFacts | null): string {
+export function filesBlock(
+  folder: string | null,
+  repository?: RepositoryFacts | null,
+  timeZone = "UTC",
+): string {
   if (!repository) return folder ? `# Your files\nThe project's folder: ${folder}` : "";
   const lines = [
     "# Your files",
@@ -1169,7 +1223,11 @@ export function filesBlock(folder: string | null, repository?: RepositoryFacts |
     lines.push(`Merging by itself: "${p.title}": ${p.sentence}`);
   if (repository.merging.length > 10)
     lines.push(`And ${repository.merging.length - 10} more merging by themselves.`);
+  const docs = docsLines(repository, timeZone);
+  // U-105 (F15): the docs pull requests the header counts ("and the docs one") before the merges.
+  lines.push(...docs.waiting);
   if (repository.merged.length) lines.push(`Merged: ${prList(repository.merged)}`);
+  lines.push(...docs.merged);
   // L4e-left-6: closed on GitHub, its change on main all the same through another's merge.
   for (const p of (repository.mergedThrough ?? []).slice(0, 10))
     lines.push(

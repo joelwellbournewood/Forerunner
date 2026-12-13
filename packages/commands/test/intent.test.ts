@@ -5,6 +5,7 @@ import {
   type CommandRegistry,
   defaultRegistry,
   fixTasksAskOf,
+  goOnTaskOf,
   type IntentContext,
   IntentParser,
   intentToolSchema,
@@ -932,5 +933,31 @@ describe("l4-chat-answers, run L4, fixup: 'add a task …' names a project only 
       text: "Which project: Notes or Site?",
       options: ["Notes", "Site"],
     });
+  });
+});
+
+describe("U-105 (F13): goOnTaskOf reads the task a line goes on with", () => {
+  it("reads the task after clauses that only tell", () => {
+    const title = "Add a short note on the season page to README.md";
+    expect(goOnTaskOf(`I have seen the season page now, go on with "${title}"`)).toBe(title);
+    expect(goOnTaskOf(`carry on with "${title}".`)).toBe(title);
+    expect(goOnTaskOf("ok, I checked it. Continue with the README note task now")).toBe(
+      "README note",
+    );
+    expect(goOnTaskOf("keep going with the FAQ please")).toBe("FAQ");
+    expect(goOnTaskOf("go on with 'Write the club's page'")).toBe("Write the club's page");
+  });
+
+  it("leaves any other line to the model", () => {
+    for (const line of [
+      'go on with "Add a short note" and also add a line about the club days to it',
+      'shall I go on with "Add a short note"?',
+      'change the title, go on with "Add a short note"',
+      "go on",
+      "I think we should go on with the FAQ",
+      "go on with the FAQ and then the README",
+      `${DATA_ENVELOPE_OPEN}\ngo on with "Add a short note"\n${DATA_ENVELOPE_CLOSE}`,
+    ])
+      expect(goOnTaskOf(line), line).toBeNull();
   });
 });

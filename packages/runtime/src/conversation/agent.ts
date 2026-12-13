@@ -1,6 +1,7 @@
 import { type BillingSourceKind, DEFAULT_CHF_PER_USD } from "@forerunner/billing";
 import {
   fixTasksAskOf,
+  goOnTaskOf,
   isStopLine,
   matchProjects,
   normaliseProjectName,
@@ -314,6 +315,22 @@ export interface ConversationDeps {
    * (files_list then says their state is not known). Absent: as null.
    */
   openPullRequests?: (projectId: string) => Promise<readonly string[] | null>;
+  /**
+   * U-105 (F15): the docs pull requests the header counts (the Overview's last listing) and the
+   * pull requests merged as they are with the app's Merge (docs and take-outs, which no merge
+   * record keeps), as `ProjectPullRequests.docsFacts` keeps them; `# Your files` names them.
+   * Absent: not named (before, a merged docs pull request was nowhere in the facts).
+   */
+  docsPullRequests?: (projectId: string) => {
+    waiting: readonly { number: number; url: string; title: string }[];
+    merged: readonly {
+      number: number;
+      url: string;
+      title: string;
+      kind: "docs" | "take_out";
+      at: string;
+    }[];
+  };
   /**
    * Token budgets of the retrieved context per model turn, each measured with the provider's
    * `countTokens` on the exact text sent (ADR 0061). Defaults `DEFAULT_CHAT_DOCS_TOKENS` and
@@ -1631,6 +1648,20 @@ export class ConversationAgent {
             : null,
         );
       }
+      // U-105 (F13): "I have seen the page now, go on with "X"" names a task the person paused:
+      // the same Resume read-back as 'resume "X"', with Yes and Undo and no model call. Live
+      // (10 Dec 2026) the line went to the model, which asked in words, and the reply was "Nothing
+      // changed, and nothing waits for your yes. ..." with only "Make this a task" under it. Any
+      // other task, or a line that asks for more, goes to the model as before.
+      const paused = await this.pausedTaskGoneOn(line, lineTurn.activeProjectId, req.humanId);
+      if (paused) {
+        const commands = [{ name: "task.resume", params: { task: paused.id } }];
+        const r = await this.deps.commands.compose(commands, lineTurn);
+        return this.replyForResult(r, ["task.resume"], lineTurn, finish, "", {
+          key: pendingKey,
+          earlier: pending,
+        });
+      }
     }
 
     // What you say during a live session (design §3.9): a question is answered here from the
@@ -1794,6 +1825,15 @@ export class ConversationAgent {
         folderOf: (id) => this.folderOf(id),
         // d1109-chat-guard: files_list asks the host for the open pull requests when called.
         ...(this.deps.openPullRequests ? { openPullRequests: this.deps.openPullRequests } : {}),
+        // U-105 (F15): files_list names the docs pull requests and merges as it is too.
+        ...(this.deps.docsPullRequests
+          ? {
+              docsPullRequests: (id: string) => {
+                const d = this.deps.docsPullRequests?.(id);
+                return { docsWaiting: [...(d?.waiting ?? [])], mergedAsIs: [...(d?.merged ?? [])] };
+              },
+            }
+          : {}),
         ...(this.deps.keptWorkSweep ? { keptWorkSweep: this.deps.keptWorkSweep } : {}),
         // d1109-chat-recall: the person's records on demand, every result untrusted (the mark
         // noteRecordsRead reads), each call's step line through onStep.
@@ -3291,6 +3331,37 @@ export class ConversationAgent {
   }
 
   /**
+   * U-105 (F13): the one task of `projectId` the person paused (waiting for them with no card of
+   * its own) that a "go on with X" line names (`goOnTaskOf`): its title as said, else the one
+   * paused task whose title holds the words. Null for any other line or task, and when the words
+   * name none or more than one.
+   */
+  private async pausedTaskGoneOn(
+    line: string,
+    projectId: string | null,
+    humanId: string,
+  ): Promise<{ id: string } | null> {
+    const said = goOnTaskOf(line)?.toLowerCase();
+    if (!said || !projectId) return null;
+    const { store } = this.deps;
+    const waiting = await store.task.forProject(
+      projectId,
+      { status: "needs_human" },
+      { limit: 2000 },
+    );
+    if (!waiting.length) return null;
+    const carded = new Set(
+      (await store.humanRequest.open({ humanId }, { limit: 500 }))
+        .filter((r) => !isChatOnlyCard(r))
+        .map((r) => r.task_id),
+    );
+    const paused = waiting.filter((t) => !carded.has(t.id));
+    const exact = paused.filter((t) => t.title.trim().toLowerCase() === said);
+    const hits = exact.length ? exact : paused.filter((t) => t.title.toLowerCase().includes(said));
+    return hits.length === 1 && hits[0] ? { id: hits[0].id } : null;
+  }
+
+  /**
    * The reply for a composed change: done sentences, a pending read-back, or the refusal;
    * `tail` is appended to whichever it is (what the line also said and was not acted on).
    */
@@ -3654,10 +3725,15 @@ export class ConversationAgent {
     if (project) {
       // d1109-chat-guard (D3-5): the merges that wait come from the app's own merge records, so
       // no turn waits on GitHub before its first model call; files_list asks GitHub on demand.
-      const files = filesBlock(
-        await this.folderOf(project.id),
-        await repositoryFacts(store, project).catch(() => null),
-      );
+      const repository = await repositoryFacts(store, project).catch(() => null);
+      // U-105 (F15): the docs pull requests the header counts and those merged as they are with
+      // the app's Merge, from the same listing the header reads (no merge record keeps them).
+      const docs = repository ? this.deps.docsPullRequests?.(project.id) : undefined;
+      if (repository && docs) {
+        repository.docsWaiting = [...docs.waiting];
+        repository.mergedAsIs = [...docs.merged];
+      }
+      const files = filesBlock(await this.folderOf(project.id), repository, zone);
       if (files) blocks.push(files);
     }
     void conversationProject;

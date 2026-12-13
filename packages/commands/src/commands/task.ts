@@ -2234,12 +2234,76 @@ function comparedFields(fields: Record<string, JsonValue>): Record<string, JsonV
   return rest;
 }
 
-/** What an edit changed, in words: "review level to Light review, priority to High". */
-async function editWords(ctx: CommandContext, patch: EditPatch): Promise<string> {
+/** U-105 (F6): the longest new outcome and new criterion an edit's words quote. */
+const EDIT_OUTCOME_MAX = 120;
+const EDIT_CRITERION_MAX = 100;
+/** The criterion a change replaces, quoted shorter beside its new words. */
+const EDIT_OLD_CRITERION_MAX = 60;
+
+/**
+ * Words a person wrote, quoted in an edit's line (U-105, F6): whitespace folded, its own double
+ * quotes single and its end mark dropped, so the sentence around it closes the quote; whole when
+ * it fits in `max`, else cut at a word with "…" (as the task check's lines, `quoteOf`).
+ */
+function saidQuote(text: string, max: number): string {
+  const t = text
+    .replace(/\s+/g, " ")
+    .replace(/\s+([:;,.])/g, "$1")
+    .trim()
+    .replace(/"/g, "'")
+    .replace(/[.;:,!]+$/, "");
+  if (t.length <= max) return `"${t}"`;
+  const cut = t.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `"${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s.;:,]+$/, "")}…"`;
+}
+
+/** Up to two quoted criteria, then "and N more": the count is said, never every one. */
+function criteriaList(items: readonly string[]): string {
+  const said = items.slice(0, 2).map((c) => saidQuote(c, EDIT_CRITERION_MAX));
+  if (items.length > 2) return `${said.join(", ")} and ${items.length - 2} more`;
+  return said.join(" and ");
+}
+
+/**
+ * What an edit does to the criteria, in words (U-105, F6): each one added quoted, one changed in
+ * place from and to, each one removed named, several counted, and a new order said as such.
+ * Before, every change read "the criteria" (live, 10 Dec 2026: 'Change "Build the season
+ * page": the criteria?'), so the person said yes without seeing what was added or dropped.
+ */
+function criteriaWords(before: readonly string[], after: readonly string[]): string[] {
+  const was = before.map((c) => c.trim()).filter(Boolean);
+  const added = after.filter((c) => !was.includes(c));
+  const removed = was.filter((c) => !after.includes(c));
+  if (!added.length && !removed.length) return ["the order of the criteria"];
+  if (added.length === 1 && removed.length === 1)
+    return [
+      `the criterion ${saidQuote(removed[0] ?? "", EDIT_OLD_CRITERION_MAX)} to ${saidQuote(added[0] ?? "", EDIT_CRITERION_MAX)}`,
+    ];
+  const parts: string[] = [];
+  if (added.length === 1) parts.push(`a new criterion ${criteriaList(added)}`);
+  else if (added.length > 1) parts.push(`${added.length} new criteria: ${criteriaList(added)}`);
+  if (removed.length === 1) parts.push(`the criterion ${criteriaList(removed)} removed`);
+  else if (removed.length > 1)
+    parts.push(`${removed.length} criteria removed: ${criteriaList(removed)}`);
+  return parts;
+}
+
+/**
+ * What an edit changed, in words: "review level to Light review, priority to High"; a new
+ * outcome and the criteria with their words (U-105, F6), from `task` as it was.
+ */
+async function editWords(
+  ctx: CommandContext,
+  patch: EditPatch,
+  task: Pick<TaskRow, "acceptance_criteria">,
+): Promise<string> {
   const parts: string[] = [];
   if (patch.title !== undefined) parts.push(`the title to ${quote(patch.title)}`);
-  if (patch.outcome !== undefined) parts.push("what done looks like");
-  if (patch.acceptance_criteria !== undefined) parts.push("the criteria");
+  if (patch.outcome !== undefined)
+    parts.push(`what done looks like to ${saidQuote(patch.outcome, EDIT_OUTCOME_MAX)}`);
+  if (patch.acceptance_criteria !== undefined)
+    parts.push(...criteriaWords(task.acceptance_criteria, patch.acceptance_criteria));
   if (patch.priority !== undefined)
     parts.push(`priority to ${PRIORITY_LABELS[priorityLevel(patch.priority)]}`);
   if (patch.risk_tier !== undefined)
@@ -2283,15 +2347,15 @@ export const taskUpdate: CommandDef<TaskUpdateParams> = {
       command: "task.update",
       what: `the task ${quote(task.title)}`,
       oldValue: "as it is",
-      newValue: (await editWords(ctx, patch)) || "unchanged",
+      newValue: (await editWords(ctx, patch, task)) || "unchanged",
       scope: "project",
       risk: "low",
-      sentence: `Changed ${quote(task.title)}: ${(await editWords(ctx, patch)) || "nothing"}.`,
+      sentence: `Changed ${quote(task.title)}: ${(await editWords(ctx, patch, task)) || "nothing"}.`,
       reversible: true,
       projectId: project.id,
       projectName: project.name,
       usesActiveProject: !params.project && !(await ctx.store.task.get(params.task)),
-      ask: `Change ${quote(task.title)}: ${(await editWords(ctx, patch)) || "nothing"}?${noFile}${noteClause(ctx, params.note)}`,
+      ask: `Change ${quote(task.title)}: ${(await editWords(ctx, patch, task)) || "nothing"}?${noFile}${noteClause(ctx, params.note)}`,
     });
   },
   async run(params, ctx) {
@@ -2314,7 +2378,7 @@ export const taskUpdate: CommandDef<TaskUpdateParams> = {
         { details: { taskId: task.id, reason: "running", ...(kept ? { noteId: kept } : {}) } },
       );
     }
-    const words = await editWords(ctx, patch);
+    const words = await editWords(ctx, patch, task);
     const updated = fields.length
       ? await ctx.store.task.edit(
           task.id,
