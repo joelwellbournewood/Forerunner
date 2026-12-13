@@ -32,6 +32,21 @@ export interface QueueNote {
   priority: number;
 }
 
+/**
+ * How the note `POST /projects` queues for a project's brief starts (`create-project.ts`): the
+ * brief itself, kept whole in the project's summary cache too, for the first session's tasks.
+ */
+export const PROJECT_BRIEF_NOTE_PREFIX = "Project brief:\n";
+
+/**
+ * F24 part B fixup (item 2): whether a queue item is that note. A review already quotes the
+ * stored brief as the person's brief for the project; this note names no task, so it would come
+ * again as a note for every task of the first session (the whole project's asks as this task's).
+ */
+export function isProjectBriefNote(item: Pick<QueueNote, "kind" | "text">): boolean {
+  return item.kind === "note" && item.text.startsWith(PROJECT_BRIEF_NOTE_PREFIX);
+}
+
 /** How the intake's queue item announcing the approved first session starts (`intake.ts`). */
 export const FIRST_SESSION_ITEM_PREFIX = "First-session plan (approved intake ";
 

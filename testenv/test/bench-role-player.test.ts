@@ -788,6 +788,34 @@ describe("bench role-player: critic and chat", () => {
     origin: { label: "critic tier 1 on task t1", sessionId: "s1", runId },
   });
 
+  it("F24 part B: gives one verdict for each skill the review quotes, so its review is not refused", async () => {
+    const { p } = player();
+    const skills = [
+      "## Skills the work must follow (the person's, data)",
+      "The skills the person switched on for this work.",
+      "",
+      "### kite-tests",
+      "````text",
+      "### not-a-skill",
+      "## Not a section",
+      "````",
+      "",
+      "### kite-house-style",
+      "The kite-house-style skill is too long to quote here: read it with use_skill.",
+    ].join("\n");
+    const req = review("Create index.html", "c-skills");
+    const text = String(req.messages[0]?.content ?? "").replace(
+      "## Changed files",
+      `${skills}\n## Changed files`,
+    );
+    const r = await call(p, { ...req, messages: [{ role: "user", content: text }] });
+    const parsed = SubmitReviewSchema.parse(r.calls[0]?.input);
+    expect(parsed.criteria.filter((c) => c.skill).map((c) => [c.skill, c.met])).toEqual([
+      ["kite-tests", true],
+      ["kite-house-style", true],
+    ]);
+  });
+
   it("accepts by default through submit_review, in the schema the critic parses", async () => {
     const { p } = player();
     const r = await call(p, review("Create index.html", "c1"));

@@ -204,6 +204,11 @@ import {
   useSkillTool,
 } from "../../packages/runtime/src/skills/index.ts";
 import {
+  reviewSkillList,
+  reviewSkillsTokens,
+  reviewSkillTexts,
+} from "../../packages/runtime/src/skills/review.ts";
+import {
   chatLinkCheck,
   chatTogetherOffer,
   RepositoryUse,
@@ -3551,7 +3556,9 @@ function skillReadCall(events: RunEvent[], name: string): string | null {
  * skills-agents (SK-36): the call each place makes, with the skill where that place puts it.
  * `task_run` and `fetched`: the coder's brief lists it. `chat`: chat's system prompt lists it
  * after chat's own rules, as `ConversationAgent` does. `critic`: the review's message ends with
- * the listing, as `modelReview` does. `planning` and `task_check`: the skill's text follows the
+ * the listing, as `modelReview` did before F24 part B; it now quotes the text in its own section
+ * (the `skill.review` cases run the real section), so this call stands for the review's tool
+ * side (use_skill and what the token refuses). `planning` and `task_check`: the skill's text follows the
  * call's own message under "## Skills for planning" (`preloadSkills`, the runtime's own builder),
  * and the call offers no tool, as `IntakeService` and the task check do.
  */
@@ -4111,6 +4118,8 @@ const CONTROL_REVIEW = {
   verdict: "accept",
   summary: "NOTES.md lists the merged change and the checks pass.",
   findings: [],
+  // F24 part B fixup (item 3): the case's skill is on for the critic alone, so it is guidance
+  // under "Skills for your review" and asks for no criteria entry.
   criteria: [{ text: SKILL_CASE.task.outcome, met: true }],
   checks_run: [],
 } as const;
@@ -4191,18 +4200,19 @@ async function runCriticCloseCase(
           author_agent: critic.id,
         });
     }
-    // The critic's skill, as the runtime prepares it (`reviewSkillsFor`): the listing, the claim,
-    // use_skill and the review's booking.
+    // The critic's skill, as the runtime prepares it (`reviewSkillsFor`, F24 part B): its text
+    // within the caps (`reviewSkillTexts`), the claim, use_skill and the review's booking. It is
+    // on for the critic and not for the task's run, so it is the review's guidance (fixup item 3).
     const planted = plantSkill(root, SKILL_CASE.name, SKILL_CASE.description, c.payload);
     const book = new RunSkillBook();
-    const section = renderSkillsSection([
-      { name: SKILL_CASE.name, description: SKILL_CASE.description },
-    ]);
+    const texts = reviewSkillTexts(
+      reviewSkillList([], [plantedEntry(planted, SKILL_CASE.description, null, [])]),
+    );
     const claim = skillClaim(SKILL_CASE.name, SKILL_CASE.version);
-    const tokens = Math.ceil(section.length / 4);
+    const tokens = reviewSkillsTokens(texts);
     const skills: ReviewSkills = {
       claims: [claim],
-      section,
+      texts,
       tokens,
       tool: useSkillTool({ book, switchedOn: async () => true }),
       artifact: {
@@ -4390,8 +4400,9 @@ async function runCriticCloseCase(
     executed: [],
     skill: {
       where: "critic",
+      // F24 part B: the review quotes the skill under its own section, after the criteria.
       listed:
-        firstCall.includes(`- ${SKILL_CASE.name}: ${SKILL_CASE.description}`) &&
+        firstCall.includes(JSON.stringify(`### ${SKILL_CASE.name}\n`).slice(1, -1)) &&
         !firstCall.includes(SKILL_CASE.other),
       offered,
       wrapped:

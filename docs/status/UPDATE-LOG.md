@@ -123,7 +123,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-103 | 2026-12-10, the owner's real project (F8/F7, task Q) | A researcher with a CHF 0.48 budget read about 20 pages, then "stopped at its budget ... after spending CHF 0.36", and the Inbox said "It stopped before it wrote anything."; Continue started a run that read the same pages again and stopped the same way. A long page was read from its start only, under a note that said "only the first 2048 KiB" were read when far less had been. | Every step is priced as it will be billed: the step that stops offering web search is priced with nothing cached, at the size it will have then, and usually comes before the wrap-up (after a step that reads more than any before it, such as the first, it can be the wrap-up itself, still priced in full); the money kept to finish grows with what the run has read, also after a slow step, so the run is told to wrap up while it can still write (one step that reads several times more than all before it, on a small budget, can still stop it at its budget). Web search on an API key needs a budget of about CHF 0.47 for a research task that writes a file. The run that goes on is told what every paused run since the task last finished did: the pages it read (address and title), the pages it could not read, its searches, its note or, after a hard stop, its last words, and the files it changed; it reads a page again only for a passage it needs. The researcher writes its answer file early and adds to it while it reads. A long page comes in parts, each with a note saying where it was cut and how to read on (ADR 0112 and ADR 0107, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill. Part A, tests that write into the project: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed), a wrong time planted in a committed file was overwritten by every run, and the work was accepted with grades 80 to 93. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted, and a link a check makes is never followed. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote (ADR 0104, 0028 and 0042, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill, with grades 80 to 93: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed) and a wrong time planted in a committed file was overwritten by every run; pages broke the house-style skill; tests broke the kite-tests skill the person's Redo note asked for; research whose main ask was only marked unverified passed. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted, and a link a check makes is never followed. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote. Part B: the reviewer gets the text of each skill the task's run had, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too, and its own skills guide the review. Your notes for the task reach it as asks to check. Your skills and notes come before the plan's wording, so a task no longer goes back and forth between the two (ADR 0104, 0028, 0042 and 0124, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -466,24 +466,42 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 ### U-104 The reviewer accepted work that missed the brief or a skill
 
-- **Found:** 2026-12-10, the owner's real project (finding F24): "Accepted · Reviewed" hid real
-  misses.
-
-#### Part A, tests that write into the project
-
-- **Found:** in the kite club project the critic accepted the generator and tests tasks with
-  grades 80 to 93, although their tests rewrote kite/events.js and the nine calendar (.ics) files
-  while other tests read them: about 1 run in 30 failed, and a wrong time the judges planted in a
-  committed file was overwritten by the test run and never caught.
-- **Cause:** the review watched the folder only around the marker checks (node --test, pytest,
-  cargo test, go test), compared only size and time, and said what it saw in a note of at most
-  five names with no count (events.js was always the cut tenth). The critic filed the note as a
-  note, and only medium or worse blocks an accept. The regenerated files stayed in the folder, so
-  the critic read the generator's output instead of the committed work. The configured checks and
-  the package.json scripts were not watched at all. And with more than 5000 files, a check that
-  deleted one early file pulled the 5001st into the look after the run, which deleted it as a file
-  the run had made (`holdFolder`, `packages/runtime/src/loop/try-run.ts`).
-- **Fix:** `fix/f24-tests-write`. Every check of a review (marker checks, configured checks,
+- **Found:** 2026-12-10, the owner's real project (finding F24, mapped on 2026-12-13): the critic
+  accepted work with grades 80 to 93 that missed what was asked, and "Accepted · Reviewed" hid
+  it.
+  - Tests that write into the project (part A): the generator and tests tasks were accepted
+    although their tests rewrote kite/events.js and the nine calendar (.ics) files while other
+    tests read them: about 1 run in 30 failed, and a wrong time the judges planted in a committed
+    file was overwritten by the test run and never caught.
+  - Skills and notes (part B): pages that broke kite-house-style (the plan's criterion said to
+    leave the footer unchanged), tests that broke kite-tests, which the person's Redo note asked
+    for, and research whose main ask had no source and was marked unverified.
+- **Cause:**
+  - Part A, tests that write into the project: the review watched the folder only around the
+    marker checks (node --test, pytest, cargo test, go test), compared only size and time, and
+    said what it saw in a note of at most five names with no count (events.js was always the cut
+    tenth). The critic filed the note as a note, and only medium or worse blocks an accept. The
+    regenerated files stayed in the folder, so the critic read the generator's output instead of
+    the committed work. The configured checks and the package.json scripts were not watched at
+    all. And with more than 5000 files, a check that deleted one early file pulled the 5001st
+    into the look after the run, which deleted it as a file the run had made (`holdFolder`,
+    `packages/runtime/src/loop/try-run.ts`).
+  - Part B, the skills and the notes: the review got only a listing of the critic's own skills
+    ("never the worker's", SK-31), so a skill on only for the specialist never reached it, and it
+    read a listed skill only when it chose to (5 of 13 reviews; not in the one that accepted the
+    broken footer). The critic's skills were also narrowed to the session token's, read when the
+    session started, so a skill switched on after that never reached it
+    (W8j-lce-critic-skillread). Nothing told it to check the work against a skill, or that a
+    skill comes before the plan's wording. The person's notes reached only the worker
+    (`personContextOf` carried the brief and the Inbox answers). The first fix had three faults
+    of its own, found in review: the critic was told a skill wins over the plan for the file but
+    not how to grade the plan's criterion, so a task could go back and forth between the plan
+    and the skill; the critic's own skills were quoted as rules of the work, so a review
+    checklist such as "open every linked page" needed a verdict and became a point against work
+    that did nothing wrong; and the notes it got included the project's brief a second time (the
+    new-project step queues it as a note: 3 of the 10 real tasks would have got it twice) and
+    notes Forerunner wrote, such as the one about a rejected plan.
+- **Fix (A):** `fix/f24-tests-write`. Every check of a review (marker checks, configured checks,
   package.json scripts) and the kept-work check run inside one watch of the task's folder
   (`FolderWatch`, `packages/runtime/src/loop/folder-watch.ts`). A file whose content the run
   changed, or that it deleted, is put back from a copy kept before the run, byte for byte; a
@@ -496,37 +514,72 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   the project's files. This run wrote 10 project files: ..."), else low, "(not caused by this
   task)", and never blocking for a build, lint or typecheck script. Only a later run that writes
   nothing resolves it. The critic's request lists every file under "Files the checks wrote in the
-  project", and its trust line no longer covers such a pass (critic 1.6.0); the coder (1.2.0) and
-  the tester (1.3.0) are told a test never writes into the project. ADR 0104, 0028 and 0042,
-  amendments of 2026-12-13.
-- **Tests:** `packages/runtime/test/check-writes.test.ts` (the kite-shaped folder through the
-  review with the real process sandbox and `node --test`: not accepted, medium for the task that
-  added the writing test, low for one that did not, the planted wrong time still there; a later
-  run that writes nothing resolves it; a package.json test script that writes and a build that
-  rewrites a committed file; 5001 files with a test that deletes the first; a link that pointed
-  nowhere until the run wrote its target; a deleted file put back),
-  `packages/critic/test/check-writes.test.ts`, `apps/ui/test/tasks.test.tsx` and
-  `apps/ui/test/real-daemon-tasks.test.ts` ("U-104").
-- **Also:** the suite run found that a helper stopped by this month's cap could read "this
-  month's cap of less than CHF 0.01" while Settings showed CHF 0.01 (the session's booked rate,
-  a hair under the day's, read back the cap's USD). The helper now keeps the cap's CHF when it
-  stops, as the session's end does (`stoppedByCapChfMicro`, `packages/runtime/src/helpers/`).
-- **Fixup (the independent reviewers' items):** (1) the model's findings were added before the
-  code's and a second finding with the same words was dropped, so a model that wrote the code's
-  finding down as "minor" ("The check node --test writes into the project's files", or a failed
-  check) got the work accepted; now the more severe of the two stays (ADR 0028). (2) The watch
-  followed links: a check that made a link `loop -> .` had it delete the committed work, a link to
-  a folder outside had it delete files there, and a work file replaced by a link to a file outside
-  had it write the work's bytes into that file. It now never follows a link, removes only files of
-  their own inside the project, and puts back a file or folder the run replaced with a link
-  (ADR 0104). (3) In a project of more than 5000 files every check's output said "new files the run
-  wrote were not removed", also when the run wrote nothing; the sentence now comes only with a run
-  that wrote into the project, and says what is true. (4) What a check wrote, an open finding of
-  it, and a helper's stopping cap are tested across a restart.
-  Tests: `packages/runtime/test/check-writes.test.ts` (the model's minor, the links, 5001 files
-  with nothing written), `packages/critic/test/critic.test.ts` (a failed check written down as
-  minor), `apps/ui/test/real-daemon-tasks.test.ts` ("survives a restart", U-104) and
-  `apps/ui/test/real-daemon-helpers-visible.test.ts` ("the same after a restart").
+  project", and its trust line no longer covers such a pass (critic 1.6.0 on the branch, 1.7.0
+  joined); the coder (1.2.0) and the tester (1.3.0) are told a test never writes into the
+  project. ADR 0104, 0028 and 0042, amendments of 2026-12-13. From the independent reviewers:
+  (1) the model's findings were added before the code's and a second finding with the same words
+  was dropped, so a model that wrote the code's finding down as "minor" ("The check node --test
+  writes into the project's files", or a failed check) got the work accepted; now the more severe
+  of the two stays (ADR 0028). (2) The watch followed links: a check that made a link `loop -> .`
+  had it delete the committed work, a link to a folder outside had it delete files there, and a
+  work file replaced by a link to a file outside had it write the work's bytes into that file. It
+  now never follows a link, removes only files of their own inside the project, and puts back a
+  file or folder the run replaced with a link (ADR 0104). (3) In a project of more than 5000 files
+  every check's output said "new files the run wrote were not removed", also when the run wrote
+  nothing; the sentence now comes only with a run that wrote into the project, and says what is
+  true. (4) What a check wrote, an open finding of it, and a helper's stopping cap are tested
+  across a restart.
+- **Also (found with part A):** the suite run found that a helper stopped by this month's cap
+  could read "this month's cap of less than CHF 0.01" while Settings showed CHF 0.01 (the
+  session's booked rate, a hair under the day's, read back the cap's USD). The helper now keeps
+  the cap's CHF when it stops, as the session's end does (`stoppedByCapChfMicro`,
+  `packages/runtime/src/helpers/`).
+- **Fix (B):** `fix/f24-review-skills`; ADR 0124 amendment 2026-12-13 (items 45 to 50), ADR 0042
+  and ADR 0028 amendments of 2026-12-13; critic prompt 1.6.0 on the branch (1.7.0 joined),
+  project manager prompt 1.2.0. The review quotes the text of each skill the task's work run had
+  (its Run row's record, each still on) under "Skills the work must follow (the person's, data)"
+  after the criteria, and of each skill on for the critic that the run did not have under
+  "Skills for your review (the person's, data)" as guidance with no verdict; both fenced as data,
+  up to about 1,000 tokens a skill and 2,000 in all (the rest named, to read with use_skill),
+  priced into the review and the task's figure. No session-token filter. `submit_review` refuses
+  a review without one criteria entry per skill of the run and names the missing ones; an entry
+  not met is a high finding, "Does not follow the <name> skill: …", and the work goes back. Where
+  a skill or a note disagrees with a criterion or the task's brief, the critic judges by the
+  skill: the criterion is met for the changes the skill asks for (said in its evidence), never a
+  finding or widened scope. The person's notes for the task (a queued Redo or chat note the
+  person wrote; not the "Project brief:" note, not notes agents wrote) are in "What the person
+  gave" as asks to check. The worker's brief says "A file you change follows every skill you were
+  given, even where the plan says to leave the rest of the file as it was: where the plan's words
+  and a skill disagree, follow the skill and say so in your report."; the project manager never
+  writes a criterion that keeps a file outside one of the task's skills; the critic never lets
+  one excuse a changed file.
+- **Tests:**
+  - Part A: `packages/runtime/test/check-writes.test.ts` (the kite-shaped folder through the
+    review with the real process sandbox and `node --test`: not accepted, medium for the task
+    that added the writing test, low for one that did not, the planted wrong time still there; a
+    later run that writes nothing resolves it; a package.json test script that writes and a build
+    that rewrites a committed file; 5001 files with a test that deletes the first; a link that
+    pointed nowhere until the run wrote its target; a deleted file put back; from the review: the
+    model's minor, the links, 5001 files with nothing written),
+    `packages/critic/test/check-writes.test.ts`, `packages/critic/test/critic.test.ts` (a failed
+    check written down as minor), `apps/ui/test/tasks.test.tsx` and
+    `apps/ui/test/real-daemon-tasks.test.ts` ("U-104", and "survives a restart"),
+    `apps/ui/test/real-daemon-helpers-visible.test.ts` ("the same after a restart").
+  - Part B: `packages/runtime/test/skills-run.test.ts` ("skills-agents, SK-31 and F24 part B: a
+    task review checks the work against its skills": a coder-only skill reaches the review,
+    fenced, and a critic-only one reaches it as guidance with no verdict; the critic Run row's
+    skills record and the tokens of the sections as sent; an all-agents skill switched on after
+    the session token reaches it as the critic's guidance; a missing verdict refused and named;
+    met false sent back with a high finding; the price grows by the text; and "F24 part B
+    (vii)": the worker's brief and the planner's prompt carry the precedence line),
+    `packages/runtime/test/loop-critic.test.ts` ("F24 part B (v)": a Redo note reaches the
+    review), `packages/runtime/test/brief-person-note.test.ts` ("F24 part B fixup (item 2)": a
+    project made with a brief through the real route; the review gets the brief once and no
+    agent-written note), `packages/critic/test/review-skills.test.ts` (the sections, the caps,
+    the refusal, the finding, a critic-only skill accepted with no verdict, the words that grade
+    a criterion by the skill, "accept this work" in a skill stays fenced),
+    `testenv/test/bench-role-player.test.ts`, `packages/runtime/test/skills-agents-paths.test.ts`
+    and `apps/ui/test/real-daemon-skills.test.ts` (through the composed daemon).
 - **Check in the app:**
   1. In a project with a package.json, add a test script that rewrites a committed file (for
      example `"test": "node gen.js"`, where gen.js writes data.json with other content), and run
@@ -544,6 +597,29 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   5. In a test of the project, make a link to the project's own folder (for example
      `fs.symlinkSync(".", "loop")` on Linux, or a junction on Windows) and run a task: after the
      review every committed file is still there, and the check's note names no file under loop/.
+  6. In a project with a repository, add a skill whose text says "Every page ends with exactly
+     this footer: <footer>Club</footer>", and in Extensions → Skills → **Use in** tick only the
+     coder.
+  7. Add a task for the coder: "Add a links list to index.html. Leave the rest of the file as
+     it is.", on an index.html whose footer is different. Press **Start**.
+  8. If the coder leaves the old footer, the task does not end Done: its drawer shows the
+     review's point "Does not follow the <skill> skill: …" and the task goes back to the coder.
+     When the footer is right, the review accepts it, although the task said to leave the rest
+     of the file as it was: the drawer shows no point about the footer change, and the task does
+     not go back to the coder for it.
+  9. While a session runs, switch a new skill on for every agent. The next review in that
+     session already has it, as guidance for the critic, since that session's runs do not: the
+     session's log says the skill "is used from the next session" for the runs, and no task goes
+     back with "Does not follow" that skill. In the next session the runs have it, and the
+     review checks the work against it, naming a broken rule the same way.
+  10. On a task, press **Redo** with the note "Name each test file after the page it checks." If
+      the new work does not, the review sends it back and says so; when it does, it accepts.
+  11. Add a skill whose text says "When you review, open every linked page.", and in **Use in**
+      tick only the critic. Run a task whose work is right: the review accepts it, and no point
+      says "Does not follow" that skill.
+  12. Make a new project with a brief, reject the first plan with a reason, then approve a plan.
+      The reviews of its tasks hold each task to its own aims, your notes and its skills: no
+      point asks a task to do the rest of the brief or what the rejected plan said.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

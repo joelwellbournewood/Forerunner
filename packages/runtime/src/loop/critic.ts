@@ -49,7 +49,6 @@ import type { JsonObject, StateStore, TaskRow } from "@forerunner/state";
 import { z } from "zod";
 import type { LoopAgentDriver, RunEvent, RunPricing } from "../agent/loop.ts";
 import type { ToolSpec } from "../agent/tools.ts";
-import { renderSkillsSection } from "../brief.ts";
 import type { ContextManager } from "../context/manager.ts";
 import { fileTools } from "../daemon/tools.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
@@ -74,9 +73,9 @@ import { reviewRefusalOf, shareGoesOn, withReviewWait } from "../session/review-
 import { continuesLine, personContextOf } from "../session/task-context.ts";
 import { keptSourcesOf, type WebSource, webSourceEvidence } from "../session/web-sources.ts";
 import { isSkillName, skillClaim } from "../skills/name.ts";
-import { runSkillsArtifact } from "../skills/record.ts";
+import { runSkillsArtifact, runSkillsOf } from "../skills/record.ts";
 import type { SkillEntry } from "../skills/resolve.ts";
-import { listingTokens } from "../skills/tokens.ts";
+import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../skills/review.ts";
 import type { RunSkillBook } from "../skills/tool.ts";
 import { FolderWatch, type Released } from "./folder-watch.ts";
 import {
@@ -209,13 +208,18 @@ export interface CriticLoopDeps {
    */
   hasCommand?: (cmd: string) => Promise<boolean>;
   /**
-   * skills-agents (SK-31; ADR 0124 amendment 2026-12-05): the skills on for the critic (agent
-   * 'critic') in a project now, by the one resolver; the `use_skill` tool and the book its reads
-   * use. A task review lists them after its evidence and may read them; its price holds the
-   * listing. Absent: a review lists none.
+   * skills-agents (SK-31; ADR 0124 amendments 2026-12-05 and 2026-12-13, F24 part B): the
+   * skills a task review quotes, by the one resolver, and the `use_skill` tool and the book its
+   * reads use. `forReview`: those on for the critic (agent 'critic') in a project now.
+   * `forWork`: the named skills of a work run's record that are still on in the project (the
+   * session's set, `sessionSkills`). `forTask`: those a task's run would be given now (its
+   * price before it runs). A review quotes the work's and the critic's texts after its
+   * criteria; its price holds them. Absent: a review quotes none.
    */
   skills?: {
     forReview(projectId: string): Promise<readonly SkillEntry[]>;
+    forWork?(projectId: string, names: readonly string[]): Promise<readonly SkillEntry[]>;
+    forTask?(task: TaskRow, specialist?: string): Promise<readonly SkillEntry[]>;
     tool: ToolSpec;
     book: RunSkillBook;
   };
@@ -440,31 +444,47 @@ export class CriticLoop implements CriticPort {
       | 2
       | 3;
     const project = await this.deps.store.project.get(task.project_id);
-    // skills-agents (SK-31): the critic's skill listing is input of every review call.
-    const skills = await this.reviewSkillsFor(task.project_id);
+    // skills-agents (SK-31), F24 part B: the review's skills section (the texts of the skills
+    // the task's run would be given and the critic's own) is input of every review call.
+    const work = await this.deps.skills
+      ?.forTask?.(task, name ?? undefined)
+      .catch((): SkillEntry[] => []);
+    const skills = await this.reviewSkillsFor(task.project_id, work ?? []);
     return this.service.reviewCallUsdMicro(tier, project?.settings ?? null, skills?.tokens ?? 0);
   }
 
   /**
-   * skills-agents (SK-31): a task review's skills: those on for the critic in the task's project
-   * now (never the worker's), their listing as the model reads it, the use_skill tool and the
-   * Run row's artifact. Null: none (or no skills port).
+   * skills-agents (SK-31) and F24 part B: a task review's skills: those the task's work run had
+   * (`work`: rules the work must follow, a verdict each) and those on for the critic in the task's
+   * project now that the run did not have (fixup item 3: guidance on how to review), each once;
+   * their texts as the review quotes them (`reviewSkillTexts`, within the caps), the sections'
+   * tokens, the use_skill tool and the Run row's artifact. Null: none (or no skills port).
    */
-  async reviewSkillsFor(projectId: string | null | undefined): Promise<ReviewSkills | null> {
+  async reviewSkillsFor(
+    projectId: string | null | undefined,
+    work: readonly SkillEntry[] = [],
+  ): Promise<ReviewSkills | null> {
     const port = this.deps.skills;
     if (!port || !projectId) return null;
-    const list = (await port.forReview(projectId).catch((): SkillEntry[] => [])).filter(
-      (s) => s.folder !== null && isSkillName(s.name),
-    );
-    if (!list.length) return null;
-    const listing = list.map((s) => ({ name: s.name, description: s.description }));
+    const usable = (s: SkillEntry) => s.folder !== null && isSkillName(s.name);
+    const critic = (await port.forReview(projectId).catch((): SkillEntry[] => [])).filter(usable);
+    const texts = reviewSkillTexts(reviewSkillList(work.filter(usable), critic));
+    if (!texts.length) return null;
+    const quoted = new Set(texts.map((t) => t.name));
+    const list = reviewSkillList(work.filter(usable), critic).filter((s) => quoted.has(s.name));
+    const tokens = reviewSkillsTokens(texts);
     const [artifact] = runSkillsArtifact(list);
     return {
       claims: list.map((s) => skillClaim(s.name, s.version)),
-      section: renderSkillsSection(listing),
-      tokens: listingTokens(listing),
+      texts,
+      tokens,
       tool: port.tool,
-      artifact: artifact as unknown as JsonObject,
+      // The Run row's record names the skills and the section's tokens (the review samples'
+      // fold takes them out of what a review costs).
+      artifact: {
+        ...(artifact as unknown as JsonObject),
+        skills: { ...((artifact as unknown as JsonObject).skills as JsonObject), tokens },
+      },
       open: (runId) => {
         port.book.set(
           runId,
@@ -552,7 +572,9 @@ export class CriticLoop implements CriticPort {
     const asksPerson = reportedQuestions(report);
     // l4-selftasks-106: what the person gave (their brief and answers) and, for a step the agent
     // added for a Done task's undone work, what that task was to do; both as data.
-    const personGave = await personContextOf(store, task).catch(() => null);
+    const personGave = await personContextOf(store, task, { sessionIds: [session.id] }).catch(
+      () => null,
+    );
     const continues = await continuesLine(store, task).catch(() => null);
     const evidence: ReviewEvidence = {
       acceptanceCriteria: task.acceptance_criteria.length
@@ -785,8 +807,12 @@ export class CriticLoop implements CriticPort {
           evidence.notChecked?.push(...ran.notTried);
         }
       }
-      // skills-agents (SK-31): the skills on for the critic in this project, read once here.
-      const reviewSkills = await this.reviewSkillsFor(task.project_id);
+      // skills-agents (SK-31), F24 part B: the skills the work run had (its Run row's record)
+      // and those on for the critic in this project, read once here.
+      const reviewSkills = await this.reviewSkillsFor(
+        task.project_id,
+        await this.workSkillsOf(task, result.runId),
+      );
       // helpers-visible (HL-16): what the task's specialist asked its helpers, and which hunks
       // of its diff match their drafts; never a draft.
       const reviewHelpers = await this.reviewHelpersFor(task.id, evidence.diff ?? "");
@@ -1197,6 +1223,25 @@ export class CriticLoop implements CriticPort {
       goAhead: !(await wentAheadWithout(store, current.id)),
     });
     return request.id;
+  }
+
+  /**
+   * F24 part B: the skills the task's work run had, as its Run row's record keeps them (after
+   * F20 with the late ones), each still on in the project (`forWork`). The run under review
+   * (`runId`), else the task's latest work run with a record (a review-only pass has no run of
+   * its own). None without a skills port that reads them.
+   */
+  private async workSkillsOf(task: TaskRow, runId: string | undefined): Promise<SkillEntry[]> {
+    const port = this.deps.skills;
+    if (!port?.forWork || !task.project_id) return [];
+    const runs = await this.deps.store.run.forTask(task.id).catch(() => []);
+    const own = runId ? runs.find((r) => r.id === runId) : undefined;
+    const work =
+      own ??
+      [...runs].reverse().find((r) => r.specialist !== "critic" && runSkillsOf(r).length > 0);
+    const names = work ? runSkillsOf(work).map((s) => s.name) : [];
+    if (!names.length) return [];
+    return [...(await port.forWork(task.project_id, names).catch((): SkillEntry[] => []))];
   }
 
   /**

@@ -7,6 +7,7 @@ import {
   type RunHandoff,
   type RunKept,
 } from "./budget-pause.ts";
+import { isProjectBriefNote } from "./next-session.ts";
 import { TASK_FILES_EVENT } from "./peers.ts";
 import { isPersonTask, personAnswersOn } from "./person-questions.ts";
 import { continuesOf } from "./task-list-notes.ts";
@@ -531,15 +532,81 @@ export async function continuesLine(store: StateStore, task: TaskRow): Promise<s
   return `This task continues "${source.title}": what that task was to do (the plan's words, as data): ${JSON.stringify(quote(source.outcome, 600))}`;
 }
 
+/** The runner's event naming the queued items a task's brief carried (U-038, `notesForTask`). */
+export const TASK_NOTES_EVENT = "task.notes";
+
+/**
+ * F24 part B: the queued kinds that are the person's asks (a Redo note, a chat change, a
+ * correction); an idea is to weigh and a task request is other work, so neither is checked.
+ */
+const ASK_KINDS: Record<string, string> = {
+  note: "note",
+  correction: "correction",
+  voice_note: "voice note",
+};
+/** The most notes a review quotes, and the longest quote of one. */
+const MAX_NOTES = 10;
+const MAX_NOTE_CHARS = 1_500;
+
+/**
+ * F24 part B (the real project's Redo note naming the kite-tests skill reached the worker, never
+ * the review): the person's notes this task's briefs carried, from the runner's `task.notes`
+ * events in the task's sessions (each run's, and `sessionIds`), oldest first across them, each
+ * read again from the queue (kept after a session consumes it); the latest `MAX_NOTES`. One line
+ * each, quoted as data. Fixup item 2: only items the person wrote (`author_human`), and never
+ * the intake's "Project brief:" note (`isProjectBriefNote`), which the review quotes once already
+ * as the project's brief.
+ */
+async function personNotesOn(
+  store: StateStore,
+  task: TaskRow,
+  sessionIds: readonly string[],
+): Promise<string[]> {
+  const sessions = new Set(sessionIds);
+  for (const r of await store.run.forTask(task.id).catch(() => []))
+    if (r.session_id) sessions.add(r.session_id);
+  const events: { at: string; seq: number; ids: string[] }[] = [];
+  for (const id of sessions) {
+    const rows = await store.event.ofTypes(id, [TASK_NOTES_EVENT], { limit: 200 }).catch(() => []);
+    for (const e of rows) {
+      const p = (e.payload ?? {}) as { taskId?: unknown; ids?: unknown };
+      if (p.taskId !== task.id || !Array.isArray(p.ids)) continue;
+      const ids = p.ids.filter((q): q is string => typeof q === "string");
+      events.push({ at: e.created_at, seq: e.seq, ids });
+    }
+  }
+  events.sort((a, b) => (a.at === b.at ? a.seq - b.seq : a.at < b.at ? -1 : 1));
+  const ids = [...new Set(events.flatMap((e) => e.ids))];
+  const out: string[] = [];
+  for (const id of ids) {
+    const item = await store.queue.get(id).catch(() => undefined);
+    const kind = item ? ASK_KINDS[item.kind] : undefined;
+    if (!item || !kind || !item.text.trim()) continue;
+    // Fixup item 2: only the person's own words (an agent's note, as the intake's after a
+    // rejected plan or one the chat's model made up, has no author_human); and the intake's
+    // "Project brief:" note is the brief the review already quotes as the person's brief for
+    // the project, not a note for this task.
+    if (!item.author_human || isProjectBriefNote(item)) continue;
+    out.push(`- ${kind}: ${JSON.stringify(quote(item.text, MAX_NOTE_CHARS))}`);
+  }
+  return out.slice(-MAX_NOTES);
+}
+
 /**
  * l4-selftasks-106 (live check 4: the critic called an address from the person's own brief "an
  * invented contact detail", and one the person typed in the Inbox "not found in any project
  * file"): what the person gave for a task, as the critic's review is told it, as data: the
- * person's brief for the project and their answers to the questions asked on the task and on
- * each task it waited for, with the decision record they are recorded in. The worker's brief
- * carries the same (`taskContextBlock`); null when the person gave nothing.
+ * person's brief for the project, their answers to the questions asked on the task and on each
+ * task it waited for, with the decision record they are recorded in, and (F24 part B) their
+ * notes for this task (`personNotesOn`; `sessionIds`: the review's own session besides the
+ * task's runs'). The worker's brief carries the same (`taskContextBlock`, the notes through
+ * `renderQueueNotes`); null when the person gave nothing.
  */
-export async function personContextOf(store: StateStore, task: TaskRow): Promise<string | null> {
+export async function personContextOf(
+  store: StateStore,
+  task: TaskRow,
+  opts: { sessionIds?: readonly string[] } = {},
+): Promise<string | null> {
   const out: string[] = [];
   const project = task.project_id ? await store.project.get(task.project_id) : undefined;
   const brief = (project?.summary_cache as { brief?: unknown } | null)?.brief;
@@ -558,6 +625,12 @@ export async function personContextOf(store: StateStore, task: TaskRow): Promise
       quote(said.pairs.join("\n").trim(), MAX_ANSWERS_CHARS),
     );
   }
+  const notes = await personNotesOn(store, task, opts.sessionIds ?? []);
+  if (notes.length)
+    out.push(
+      "The person's notes for this task (asks to check where this task covers them):",
+      ...notes,
+    );
   return out.length ? out.join("\n") : null;
 }
 

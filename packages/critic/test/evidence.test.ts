@@ -128,7 +128,10 @@ describe("renderEvidence: what the critic is given (ADR 0042)", () => {
     );
     // W15-25: the prompt names the site rule's section and says a refusal under it is right.
     expect(prompt).toContain(EVIDENCE_SECTIONS.webRule);
-    expect(CRITIC_PROMPT.promptVersion).toMatch(/^critic@1\.6\.0\+[0-9a-f]{8}$/);
+    // F24 part B: the prompt names the skills section. 1.7.0 is the joined F24 prompt: part A's
+    // files the checks wrote and part B's skills, notes and skills-first step (each part had 1.6.0).
+    expect(prompt).toContain(EVIDENCE_SECTIONS.skills);
+    expect(CRITIC_PROMPT.promptVersion).toMatch(/^critic@1\.7\.0\+[0-9a-f]{8}$/);
   });
 });
 

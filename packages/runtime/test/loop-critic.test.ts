@@ -833,4 +833,57 @@ describe("l4-selftasks-check, run L4: the critic is told what the person gave (L
     );
     await w.close();
   });
+
+  it("F24 part B (v): a note the person queued about the task (a Redo note) reaches its review in what the person gave, as an ask to check; a note about another task does not", async () => {
+    const w = await loopWorld({
+      replies: [closingReply(), submitReply({ grade: 91 }, { times: Number.POSITIVE_INFINITY })],
+    });
+    const tests = await w.addTask("Write the kite page tests", { risk_tier: 1 });
+    const club = await w.addTask("Write the club page", { risk_tier: 1 });
+    const note = (text: string) =>
+      w.store.queue.enqueue({
+        project_id: w.project,
+        human_id: w.human,
+        kind: "note",
+        text,
+        priority: 1,
+        status: "queued",
+        author_human: w.human,
+      } as never);
+    await note(
+      'About "Write the kite page tests": Follow the kite-tests skill I added: start each file with a // Checks: line.',
+    );
+    await note('About "Write the club page": use the club colours.');
+    await w.start(w.runner(doneExecutor(w)));
+    const reviewOf = (taskId: string) => {
+      const call = w.provider.calls.find(
+        (c) =>
+          c.request.tools?.some((t) => t.name === SUBMIT_REVIEW_TOOL) &&
+          JSON.stringify(c.request.messages).includes(taskId),
+      );
+      return { call, sent: String(call?.request.messages[0]?.content ?? "") };
+    };
+    const { call, sent } = reviewOf(tests.id);
+    const gave = sent.slice(
+      sent.indexOf(`## ${EVIDENCE_SECTIONS.personGave}`),
+      sent.indexOf("## Acceptance criteria"),
+    );
+    expect(gave).toContain(PERSON_GAVE_LINE);
+    expect(gave).toContain(
+      "The person's notes for this task (asks to check where this task covers them):",
+    );
+    expect(gave).toContain(
+      '- note: "About \\"Write the kite page tests\\": Follow the kite-tests skill I added: start each file with a // Checks: line."',
+    );
+    expect(gave).not.toContain("club colours");
+    expect(reviewOf(club.id).sent).toContain("club colours");
+    // The critic's prompt: an ask this task covers that is not shown done is not met; one that
+    // belongs to other work is not this task's.
+    const system = (call?.request.system ?? "").replace(/\s+/g, " ");
+    expect(system).toContain(
+      "A criterion, or an ask of the person's this task covers, that the worker did not do or calls unverified, and that nothing in the request verifies, is not met.",
+    );
+    expect(system).toContain("an ask there for another task is not this task's");
+    await w.close();
+  });
 });

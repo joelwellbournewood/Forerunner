@@ -2,6 +2,7 @@ import { type Clock, errorMessage, ForerunnerError, log } from "@forerunner/plat
 import type { JsonValue, ProjectRow, StateStore } from "@forerunner/state";
 import type { z } from "zod";
 import type { ProjectDocsPort } from "../loop/ports.ts";
+import { PROJECT_BRIEF_NOTE_PREFIX } from "../session/next-session.ts";
 import type { LinkCheck, RepositoryUse } from "../sources/repository-use.ts";
 import { TOGETHER_KEY, TOOK_OVER_KEY, togetherOf } from "../sources/repository-words.ts";
 import type { CreateProjectBody } from "./api-types.ts";
@@ -181,7 +182,7 @@ async function afterInsert(
       project_id: p.id,
       human_id: deps.human.id,
       kind: "note",
-      text: `Project brief:\n${body.brief}`,
+      text: `${PROJECT_BRIEF_NOTE_PREFIX}${body.brief}`,
       priority: 5,
       status: "queued",
       author_human: deps.human.id,

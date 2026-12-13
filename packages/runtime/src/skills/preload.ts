@@ -37,8 +37,12 @@ export interface PreloadedSkills {
   over: string[];
 }
 
-/** Reads a skill's SKILL.md as the run's use_skill would (line endings made \n). */
-function skillText(entry: SkillEntry): string | null {
+/**
+ * Reads a skill's SKILL.md as the run's use_skill would (line endings made \n); null for one
+ * with no folder, a file that cannot be read or one that is not text. The task review quotes
+ * skills the same way (F24 part B, `skills/review.ts`).
+ */
+export function skillText(entry: Pick<SkillEntry, "folder">): string | null {
   if (!entry.folder) return null;
   try {
     const bytes = readFileSync(join(entry.folder, SKILL_FILE));

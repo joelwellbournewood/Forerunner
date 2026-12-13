@@ -326,6 +326,36 @@ export function removeHomes(homes: string[]): void {
 }
 
 /**
+ * F24 part B: the skills a review request quotes under "Skills the work must follow" (each a
+ * `### name` line outside the fences of their texts), so a scripted review gives each its
+ * verdict as submit_review requires.
+ */
+export function skillsUnderReview(req: ModelRequest): string[] {
+  const first = req.messages[0]?.content;
+  const text = typeof first === "string" ? first : JSON.stringify(first ?? "");
+  const lines = text.split("\n");
+  const at = lines.findIndex((l) => l.startsWith("## Skills the work must follow"));
+  if (at < 0) return [];
+  const names: string[] = [];
+  let open = 0;
+  for (const line of lines.slice(at + 1)) {
+    const run = /^(`{3,})/.exec(line)?.[1];
+    if (open > 0) {
+      if (run && run.length >= open && line.trim() === run) open = 0;
+      continue;
+    }
+    if (run) {
+      open = run.length;
+      continue;
+    }
+    if (line.startsWith("## ")) break;
+    const name = /^### (\S+)$/.exec(line)?.[1];
+    if (name) names.push(name);
+  }
+  return names;
+}
+
+/**
  * A provider that accepts every critic review and hands every other call to `inner` (ADR 0104:
  * the critic reviews every task, tier 0 included). For composed-runtime tests whose subject is
  * not the review: their tasks are done after an accept, as a person's would be, and `inner`
@@ -365,6 +395,12 @@ export class AcceptingCriticProvider implements ModelProvider {
     if (answered) {
       yield { type: "text_delta", text: "Recorded." };
     } else {
+      // F24 part B: one verdict for each skill the review quotes, met.
+      const skillVerdicts = skillsUnderReview(req).map((skill) => ({
+        text: `Follows the ${skill} skill`,
+        met: true,
+        skill,
+      }));
       const input =
         this.verdicts++ < this.sendBack
           ? {
@@ -379,7 +415,7 @@ export class AcceptingCriticProvider implements ModelProvider {
                   required_action: "Do the rest of the brief.",
                 },
               ],
-              criteria: [],
+              criteria: skillVerdicts,
               checks_run: [],
             }
           : {
@@ -388,7 +424,7 @@ export class AcceptingCriticProvider implements ModelProvider {
               verdict: "accept",
               summary: "The work matches the brief.",
               findings: [],
-              criteria: [],
+              criteria: skillVerdicts,
               checks_run: [],
             };
       yield { type: "tool_use_start", id: `tu_review_${this.reviews.length}`, name: SUBMIT_REVIEW };

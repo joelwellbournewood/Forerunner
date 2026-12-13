@@ -79,6 +79,11 @@ export const SubmitCriterionSchema = z.object({
   text: z.string().min(1),
   met: z.boolean(),
   evidence: z.string().optional(),
+  /**
+   * F24 part B: the skill this entry judges, by its name in the review's skills section. Every
+   * skill there needs one such entry (`missingSkillVerdicts`); one not met is a high finding.
+   */
+  skill: z.string().optional(),
 });
 
 export const SubmitReviewSchema = z.object({
@@ -110,14 +115,34 @@ export function severityOf(word: SeverityWord): Severity {
 }
 
 export const SUBMIT_REVIEW_DESCRIPTION =
-  "Submit the review. Call it exactly once with the grade (0-100), your confidence as the word " +
+  "Submit the review. Call it once with the grade (0-100), your confidence as the word " +
   "high, medium or low (a number 0-1 is also accepted), the verdict (accept, revise, escalate, " +
   "human), a one-paragraph summary, every finding with its severity, each acceptance criterion " +
-  "with met true/false and the evidence, doc_drift, the checks you ran, the ids of earlier " +
+  "with met true/false and the evidence, one criteria entry for each skill in the skills " +
+  'section with "skill" set to its name, doc_drift, the checks you ran, the ids of earlier ' +
   "findings now resolved, and for an escalate verdict the escalation reason " +
   "(unverified_finding, evidence_missing or limit) with the finding, the item listed under " +
   "'Evidence not available' or the limit it names; an escalate without one is recorded as the " +
-  "verdict the findings justify.";
+  "verdict the findings justify. If it is refused, fix what the refusal names and call it again.";
+
+/**
+ * F24 part B: the skills of a review's skills section that a submission gives no verdict for
+ * (no `criteria` entry whose `skill` names it, case aside), in the section's order.
+ */
+export function missingSkillVerdicts(
+  review: Pick<SubmitReview, "criteria">,
+  skills: readonly string[],
+): string[] {
+  const judged = new Set(
+    review.criteria.map((c) => c.skill?.trim().toLowerCase()).filter((n): n is string => !!n),
+  );
+  return skills.filter((name) => !judged.has(name.toLowerCase()));
+}
+
+/** What submit_review answers a review that leaves out a skill's verdict (the model reads it). */
+export function missingSkillsRefusal(missing: readonly string[]): string {
+  return `Not recorded: give each skill one criteria entry with "skill" set to its name. Missing: ${missing.join(", ")}. Call submit_review again with the whole review.`;
+}
 
 /**
  * Fallback for a model that answers in text as the prompt describes ("a single JSON object

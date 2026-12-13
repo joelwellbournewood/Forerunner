@@ -243,10 +243,10 @@ describe("U-104: what the critic is told", () => {
     );
   });
 
-  it("the registry prompt names the section and no longer trusts such a pass (critic 1.6.0)", () => {
+  it("the registry prompt names the section and no longer trusts such a pass (critic 1.6.0, joined with part B's lines in 1.7.0)", () => {
     expect(CRITIC_PROMPT.prompt).toContain("Files the checks wrote in the project");
     expect(CRITIC_PROMPT.prompt).toContain("or its run wrote the project's files");
-    expect(CRITIC_PROMPT.promptVersion).toMatch(/^critic@1\.6\.0\+/);
+    expect(CRITIC_PROMPT.promptVersion).toMatch(/^critic@1\.7\.0\+/);
   });
 
   it("no check wrote: no section", () => {

@@ -3687,6 +3687,21 @@ fixup-l4-selftasks-chat (L4-selftasks-121; C2-left-14, C4-left-4, C3-left-10) ad
   "changed no file" as a failure and meets that criterion by a report that says something.
   Before, every reviewer run went back and the ladder gave the task to the data-analyst.
   Tests: testenv/test/bench-role-player.test.ts.
+- F24 part B (U-104): a task review quotes the skills the work must follow and `submit_review`
+  refuses a review without one criteria entry per skill. The stand-in critic
+  (`role-player.ts` `reviewedSkills`, read from the "Skills the work must follow" section,
+  outside the fences) and the runtime tests' `AcceptingCriticProvider` (`skillsUnderReview` in
+  `packages/runtime/test/helpers.ts`) give each quoted skill a met entry, so a composed test
+  whose subject is not the review is not sent back for a missing verdict. Tests:
+  testenv/test/bench-role-player.test.ts "F24 part B", packages/runtime/test/skills-records.test.ts.
+  Part B fixup: a skill on only for the critic is quoted under "Skills for your review" and needs
+  no entry (both readers stop at the next `## ` heading, so they never read it), and the review
+  is told to judge by a skill where a criterion keeps a file as it was. Tests:
+  packages/critic/test/review-skills.test.ts "fixup item 1" and "fixup item 3";
+  packages/runtime/test/skills-run.test.ts (i) pins the critic Run row's whole skills artifact
+  and the section tokens as sent; packages/runtime/test/brief-person-note.test.ts "F24 part B
+  fixup (item 2)" makes a project with a brief through `POST /projects` and checks the review
+  gets the brief once and no agent-written note.
 - `pnpm docs:check` in a worktree (no origin/main) says "nothing was checked: origin/main is
   not in this checkout ... pnpm docs:check --base <branch>, or set DOCS_CHECK_BASE." instead of
   git's own error, and still exits 0. Test: scripts/docs-check.test.ts.

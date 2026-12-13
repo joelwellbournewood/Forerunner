@@ -7,6 +7,7 @@ import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { SKILLS_ARTIFACT_KEY, skillListingUsdMicro } from "../src/estimates/model.ts";
 import { listingTokens } from "../src/skills/index.ts";
+import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../src/skills/review.ts";
 import {
   AcceptingCriticProvider,
   removeHomes,
@@ -156,7 +157,11 @@ describe("skills-run, wave 8: a run's skills on its Run row, in the session log 
     await toggle("a", false);
     await toggle("b", false);
     const without = await figure();
-    expect(withSkills - without).toBe(skillListingUsdMicro(tokens));
+    // F24 part B: and the review of its work quotes a's and b's text (no skill is on for the
+    // critic here), priced the same way.
+    const quotedTokens = reviewSkillsTokens(reviewSkillTexts(reviewSkillList(ab, [])));
+    expect(quotedTokens).toBeGreaterThan(0);
+    expect(withSkills - without).toBe(skillListingUsdMicro(tokens + quotedTokens));
     // The writer's c is not the coder's: switching it off changes nothing.
     await toggle("a", true);
     await toggle("b", true);
@@ -177,7 +182,8 @@ describe("skills-run, wave 8: a run's skills on its Run row, in the session log 
       grant,
     });
     await settleSessions(first.rt);
-    expect((await first.rt.store.task.mustGet(task.id)).status).toBe("done");
+    const doneRow = await first.rt.store.task.mustGet(task.id);
+    expect(doneRow.status, doneRow.reason ?? "").toBe("done");
     const events = await first.rt.store.event.list(result.sessionId, 0, 1000);
     const started = events.find(
       (e) => e.type === "task.started" && (e.payload as { taskId?: string }).taskId === task.id,
