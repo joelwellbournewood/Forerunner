@@ -258,12 +258,10 @@ and the high was stored as fixed; the runner wrote a lesson saying so.
    carries them. (iii) Part B's entries for skills are not criteria: "every criterion met"
    counts only the entries without `skill` against the task's criteria, and a skill's entry
    never marks a criterion met, even in the same words; before, one criterion and one skill's
-   entry read as two of two criteria met and closed the other criterion's finding. (iv) A
-   prompt a few characters longer moves the session's booked rate (its ledger's CHF over USD,
-   each row rounded to the micro-CHF) a hair either side of 0.8, so the real-daemon case
-   "d1109-oversize-start" reads its CHF figure from that session's own ledger instead of a
-   typed CHF 1.27 or 1.28 (on the joined tree 16,911 micro-CHF over 21,138 micro-USD, 0.80003,
-   CHF 1.28). Tests: `packages/critic/test/f24-join.test.ts`, and
+   entry read as two of two criteria met and closed the other criterion's finding. (iv) The
+   joined prompt is longer, so a session's booked rate can move a hair either side of 0.8; the
+   real-daemon case "d1109-oversize-start" now reads its CHF figure from the session's ledger
+   (its comment says why). Tests: `packages/critic/test/f24-join.test.ts`, and
    `apps/ui/test/real-daemon-tasks.test.ts` "F24 join".
 
 **Consequences.** No schema change. A carried finding is found by reading the task's reviews

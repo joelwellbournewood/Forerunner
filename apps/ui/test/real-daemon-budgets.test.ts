@@ -1222,8 +1222,9 @@ describe("l4-money-pause, run L4", () => {
         // U-104 part A: critic.md 1.6.0 says how to read the files the checks wrote, and the coder
         // is told a test never writes into the project: a few more input tokens (1449% to 1450% on
         // its own). The F24 join: critic.md 1.7.0 is part B's text with part A's Check results
-        // bullet, 24 tokens more than part B's in each review, and the coder 1.2.0's line is in
-        // each coder call (1453% before).
+        // bullet, 24 tokens more than part B's in each review, the coder 1.2.0's line is in each
+        // coder call, and part C's sentence in the submit_review description (an earlier finding
+        // written down again is not fixed) is in each review (1453% before).
         "Session review: planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1454%, with one task tried twice (grade 85, 1 finding).",
       );
       // The project's reviews: the session check is a review with no task, and its verdict is

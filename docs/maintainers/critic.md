@@ -476,7 +476,7 @@ worker alone never reached a review, nor one switched on after the session start
 
 **The joined prompt, critic 1.7.0** (the F24 join of parts A, B and C, 2026-12-13). Parts A
 and B each set critic.md to 1.6.0 on their own branch, and neither was released; the join keeps
-every line of both and is 1.7.0. Part B's text is the base (its shortened bullets, its steps 2 to
+every rule of both and is 1.7.0. Part B's text is the base (its shortened bullets, its steps 2 to
 8), with part A's "Check results" bullet word for word. Both branches were at the loader's 120
 lines, and A's bullet is one line longer than the one it replaces, so the JSON example's
 `findings` entry now sits on one line: no rule and no instruction changed for that line. Part C

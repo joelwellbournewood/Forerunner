@@ -471,8 +471,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   it.
   - Tests that write into the project (part A): the generator and tests tasks were accepted
     although their tests rewrote kite/events.js and the nine calendar (.ics) files while other
-    tests read them: about 1 run in 30 failed, and a wrong time the judges planted in a committed
-    file was overwritten by the test run and never caught.
+    tests read them: about 1 run in 30 failed, and a wrong time planted in a committed file (to test the
+    tests) was overwritten by the test run and never caught.
   - Skills and notes (part B): pages that broke kite-house-style (the plan's criterion said to
     leave the footer unchanged), tests that broke kite-tests, which the person's Redo note asked
     for, and research whose main ask had no source and was marked unverified.

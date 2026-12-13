@@ -3245,7 +3245,7 @@ modules); no later describe there reads it.
 | `real-daemon-core.test.ts` | every screen's read call in the shape the screen parses, GET /health, the setup assistant's profile, your agent's name, Settings → Sandbox (Docker), Claude credentials (no key, keys and the subscription, limits, the chooser, research on the web), your own devices and records (another computer, refused settings keys and starts, a project this computer does not have) and the words routes and commands say | 48 | 190 | 74 |
 | `real-daemon-sessions.test.ts` | sessions (Start, Stop, Stop all, Cancel, the Sessions list, the session page, continuations and what a session that ended says) | 29 | 74 | 36 |
 | `real-daemon-quit.test.ts` | Quit and the service stopping (what Quit waits for and says, a push or a sync it cuts short, the daemon starting again) | 6 | 10 | 19 |
-| `real-daemon-tasks.test.ts` | tasks and chat (the Tasks tab, the task drawer, checks, dependencies, briefs and plans, the Inbox's cards and answers, the conversation) | 48 | 171 | 76 |
+| `real-daemon-tasks.test.ts` | tasks and chat (the Tasks tab, the task drawer, checks, dependencies, briefs and plans, the Inbox's cards and answers, the conversation) | 50 | 177 | 76 |
 | `real-daemon-start-check.test.ts` | the money a start needs (the start check, the estimates and the plan card's figure, the start line, the month's cap before a start) | 18 | 33 | 25 |
 | `real-daemon-budgets.test.ts` | budgets and caps (a pause at a budget, the month's cap, the CHF the person sets at the day's rate, what was spent) | 28 | 58 | 29 |
 | `real-daemon-merge.test.ts` | Merge in the app (the press, its refusals, a pull request closed or merged on GitHub before it) | 8 | 30 | 78 |
