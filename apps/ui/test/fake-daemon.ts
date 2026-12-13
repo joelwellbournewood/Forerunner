@@ -848,7 +848,9 @@ export interface FakeDaemonState {
    * with an accepted review says "Reviewed and tried" when something was tried. A test seeds it.
    * As the daemon (ADR 0110), each try says what kind it was: a page opened, a command run with
    * sample input, or a server started and called (`kind`); a command or a server has no
-   * screenshot.
+   * screenshot. As the daemon (U-104), a check whose run wrote into the project's files carries
+   * `wrote`: a sentence that counts them and every file with what became of it; passed through
+   * as seeded.
    */
   reviewEvidence: Map<string, TaskReviewEvidence>;
   /** Screenshots `GET /tasks/:id/evidence?file=` serves, by `<task id>/<file>`, base64. */

@@ -47,9 +47,12 @@ const SPECIALISTS = [
   "tester",
   "writer-marketing",
 ];
-/** The versions the Helpers section bumped (HL-14): each file's prompt_version changes with it. */
+/**
+ * The versions the Helpers section bumped (HL-14): each file's prompt_version changes with it.
+ * U-104 (F24) bumped the coder and the tester again (a test never writes into the project).
+ */
 const VERSIONS: Record<string, string> = {
-  coder: "1.1.0",
+  coder: "1.2.0",
   "data-analyst": "1.2.0",
   designer: "1.2.0",
   "migration-specialist": "1.1.0",
@@ -57,7 +60,7 @@ const VERSIONS: Record<string, string> = {
   researcher: "1.2.0",
   reviewer: "1.2.0",
   "science-evaluator": "1.2.0",
-  tester: "1.2.0",
+  tester: "1.3.0",
   "writer-marketing": "1.2.0",
 };
 

@@ -1,6 +1,5 @@
 import type { TaskDetailView } from "../daemon/api-types.ts";
-import { moneyWords } from "../session/money-words.ts";
-import { type ChfOf, capWords } from "./event-line.ts";
+import { type ChfOf, capWords, limitWordsOf } from "./event-line.ts";
 import { askerWords, clauseOf, helperCapWords, modelName } from "./lines.ts";
 
 /**
@@ -54,7 +53,11 @@ export function helperEntry(
   const asker = askerWords(r.specialist);
   const capChf = capWords(numOf(brief, "capUsdMicro"), chfOf);
   // fixup2 of helpers-visible (item C): the stopping limit's cap, as its log line says it.
-  const limit = numOf(result, "stoppedByCapUsdMicro");
+  const limit = limitWordsOf(
+    numOf(result, "stoppedByCapUsdMicro"),
+    numOf(result, "stoppedByCapChfMicro"),
+    chfOf,
+  );
   const endedRaw = strOf(result, "ended");
   const ended =
     r.outcome === "running" && !result
@@ -65,7 +68,7 @@ export function helperEntry(
           ? `Stopped at ${helperCapWords(
               (strOf(result, "stoppedBy") || null) as Parameters<typeof helperCapWords>[0],
               capChf,
-              limit > 0 ? moneyWords(chfOf(limit), limit) : null,
+              limit,
             )}`
           : endedRaw === "stopped"
             ? "Stopped"

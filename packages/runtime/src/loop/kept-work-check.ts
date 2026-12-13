@@ -11,7 +11,14 @@ import type { JsonObject, StateStore, TaskRow } from "@forerunner/state";
 import type { KeptCheck } from "../session/budget-pause.ts";
 import type { RunSandboxPort } from "../session/executor.ts";
 import type { KeptWorkCheckPort } from "../session/runner.ts";
-import { codeTaskChecks, runMarkerCheck, sandboxCheckRunner, startsIn } from "./critic.ts";
+import {
+  codeTaskChecks,
+  runMarkerCheck,
+  sandboxCheckRunner,
+  startsIn,
+  watchedCheckRunner,
+} from "./critic.ts";
+import { FolderWatch } from "./folder-watch.ts";
 import { PROJECT_CHECK_TIMEOUT_MS } from "./project-checks.ts";
 
 /**
@@ -92,7 +99,9 @@ export function keptWorkChecker(deps: KeptWorkCheckDeps): KeptWorkCheckPort {
       // The project's scripts need npm where they run; without it they are not run.
       if (list.ownChecks.length && !(await startsIn(lease.sandbox, ["npm", "--version"])))
         checks = checks.filter((c) => !list.ownChecks.includes(c));
-      const runner = sandboxCheckRunner(lease.sandbox);
+      // U-104: the kept work stays as the paused run left it while its checks run.
+      const watch = new FolderWatch(root);
+      const runner = watchedCheckRunner(sandboxCheckRunner(lease.sandbox), watch);
       for (const c of checks) {
         if (signal.aborted) throw new Error("stopped");
         const left = deadline - clock.monotonic();
@@ -118,7 +127,7 @@ export function keptWorkChecker(deps: KeptWorkCheckDeps): KeptWorkCheckPort {
               signal,
             }),
           root,
-          { node },
+          { node, watch },
         );
         if ("result" in r)
           out.push({

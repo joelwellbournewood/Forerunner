@@ -92,6 +92,16 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- Running the project's checks during a review no longer changes or loses your work, and a test
+  that writes into the project is no longer accepted. A file a check changed or deleted is put
+  back as it was, so the reviewer reads what you committed (in a real project a test regenerated
+  ten files and hid a wrong time); a file the review could not see before the check is never
+  deleted (with more than 5000 files one could be). A test run that writes into the project now
+  sends the work back when the task added or edited the test or one of those files, with "write
+  to a temporary folder and compare with the committed file"; otherwise it is told, not blamed.
+  "See what was checked" lists every file a check wrote and what became of it (U-104, F24).
+- A helper stopped at this month's cap names the cap as Settings shows it: a cap of CHF 0.01 could
+  read "less than CHF 0.01" in the session log and the task drawer (found with U-104).
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
   no mark (on Windows it ended "\\kite-s at 1376a8f"). A source over 80 characters now keeps its
   end after "…", so a long Windows folder path still names the repository and the folder

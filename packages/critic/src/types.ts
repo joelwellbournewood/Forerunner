@@ -28,6 +28,32 @@ export interface CheckResultEvidence {
   output: string;
   /** A failed required check blocks accept at every tier. Default true. */
   required?: boolean;
+  /**
+   * U-104 (F24): the files of the project this check's run wrote, as the runtime measured them
+   * (`holdFolder`). Absent when nothing was written or the run was not watched.
+   */
+  wrote?: FolderWrites;
+}
+
+/**
+ * The files of the project a check's run wrote (U-104, F24): measured by the runtime around the
+ * run, the toolchain's own files (go.mod, Cargo.lock) and git-ignored paths left out. Paths are
+ * relative to the task's folder, forward slashes, sorted. The optional lists are absent when
+ * empty.
+ */
+export interface FolderWrites {
+  /** Files of the work whose content the run changed, deleted ones included. */
+  changed: string[];
+  /** Files of the work the run wrote again with the same bytes. */
+  sameContent: string[];
+  /** New files (git-ignored ones left out). */
+  created: string[];
+  /** Of `changed`, the ones the run deleted. */
+  deleted?: string[];
+  /** Of `changed`, the ones that could not be put back as they were. */
+  notPutBack?: string[];
+  /** Of `created`, the ones left in place (a build's output, or not proven new). */
+  leftInPlace?: string[];
 }
 
 /** A file the worker was given (a fixture, a source document), rendered to the critic in full up to the cap. */
@@ -93,7 +119,14 @@ export interface TriedEvidence {
  * drawer shows them one click from "Reviewed" / "Reviewed and tried".
  */
 export interface VerificationRecord {
-  checks: { name: string; passed: boolean; required: boolean; output: string }[];
+  checks: {
+    name: string;
+    passed: boolean;
+    required: boolean;
+    output: string;
+    /** U-104: what the check's run wrote in the project, kept whole (the output is cut). */
+    wrote?: FolderWrites;
+  }[];
   tried: TriedEvidence[];
   /** What the runtime could not run or try, and why, in words (`ReviewEvidence.notChecked`). */
   notChecked: string[];

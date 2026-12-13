@@ -177,3 +177,29 @@ agentic way".
   would not meet, and file requests cannot be confined as simply as a loopback server's.
 - **Let the try reach the network:** a person's browser would, but the review's token allows no
   domain; requests to other sites are reported as blocked and the critic is told so.
+
+## Amendment 2026-12-13 (U-104 part A, F24: checks that write into the project)
+
+In the owner's kite club project (10 Dec 2026) the generator's test rewrote kite/events.js and
+nine calendar files while another test read them: about 1 run in 30 failed, and a wrong time
+planted in a committed file was overwritten by every run and never caught. The runtime noticed
+only for marker checks, in a note of at most five names with no count (events.js was always the
+cut tenth), compared size and time only, and left the regenerated files in the folder, where the
+critic then read the generator's output. Its old look at the folder also deleted a person's file
+once a check's deletion pulled the 5001st file into the look after the run.
+
+1. Every check of a review (the marker checks, the configured checks and the package.json
+   scripts) and the kept-work check run inside one watch of the task's folder (`FolderWatch`).
+   Running the checks never changes or loses the work: a file whose content the run changed or
+   deleted is put back from a copy kept before the run (byte for byte; up to 1 MiB a file, 64 MiB
+   a review), a same-content rewrite is told apart, new files are removed only when proven new
+   (git-ignored paths left out; a build, lint or typecheck script's output left in place), and a
+   file the look before the run could not see (past 5000 files, deeper than six folders, a dot
+   path) is never removed. Git is used only to list the ignored paths, at most two calls a check.
+2. The check's result carries the files (`wrote`), the verification record keeps them whole
+   beside the cut output, and the drawer's "See what was checked" lists every file with what
+   became of it.
+3. The finding is the code's (ADR 0028's amendment of this date): medium when the check runs
+   tests and the task's change adds or edits a test or one of the files written, else low. It is
+   a measured finding (point 9): only a later run of that check that writes nothing resolves it,
+   and while it is open every review runs the checks, as for a failed check.

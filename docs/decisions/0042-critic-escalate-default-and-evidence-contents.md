@@ -128,3 +128,14 @@ found in any project file", while the closing section said every section above w
 detail found there, or in a decision record it names, comes from the person and is never a
 finding for being invented, missing or a placeholder. The live calibration subset is re-run on
 1.4.0 in phase F.
+
+## Amendment 2026-12-13 (U-104 part A, F24; critic 1.6.0)
+
+The evidence of a task review gains "Files the checks wrote in the project (measured by the
+runtime: verified)" after the check results: every file of each check whose run wrote into the
+project, with what became of it, under a line that says a test must never write into the project,
+that such a pass is not stable evidence, that the changed files were put back (so the files the
+critic reads are the committed work), and that a criterion like "the tests change no source
+file" is judged from this list, not from the diff. `CHECKS_TRUST_LINE` no longer asks the critic
+to trust a pass whose run wrote the project's files. The live calibration with the real model is
+due at the independent final check of F24.

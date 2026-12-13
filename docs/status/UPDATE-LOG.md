@@ -38,7 +38,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-102 are open; U-036 is
+- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-102 and U-104 are open; U-036 is
   won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
   `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
 
@@ -122,6 +122,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill. Part A, tests that write into the project: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed), a wrong time planted in a committed file was overwritten by every run, and the work was accepted with grades 80 to 93. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote (ADR 0104, 0028 and 0042, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -333,6 +334,67 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   registry, routes, UI, `real-daemon.test.ts`, Playwright.
 - **Check in the app:** Extensions → Add an entry → its permissions are shown; Confirm enables
   it and nothing appears in the Inbox; Cancel adds nothing.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-104 The reviewer accepted work that missed the brief or a skill
+
+- **Found:** 2026-12-10, the owner's real project (finding F24): "Accepted · Reviewed" hid real
+  misses.
+
+#### Part A, tests that write into the project
+
+- **Found:** in the kite club project the critic accepted the generator and tests tasks with
+  grades 80 to 93, although their tests rewrote kite/events.js and the nine calendar (.ics) files
+  while other tests read them: about 1 run in 30 failed, and a wrong time the judges planted in a
+  committed file was overwritten by the test run and never caught.
+- **Cause:** the review watched the folder only around the marker checks (node --test, pytest,
+  cargo test, go test), compared only size and time, and said what it saw in a note of at most
+  five names with no count (events.js was always the cut tenth). The critic filed the note as a
+  note, and only medium or worse blocks an accept. The regenerated files stayed in the folder, so
+  the critic read the generator's output instead of the committed work. The configured checks and
+  the package.json scripts were not watched at all. And with more than 5000 files, a check that
+  deleted one early file pulled the 5001st into the look after the run, which deleted it as a file
+  the run had made (`holdFolder`, `packages/runtime/src/loop/try-run.ts`).
+- **Fix:** `fix/f24-tests-write`. Every check of a review (marker checks, configured checks,
+  package.json scripts) and the kept-work check run inside one watch of the task's folder
+  (`FolderWatch`, `packages/runtime/src/loop/folder-watch.ts`). A file whose content the run
+  changed, or that it deleted, is put back from a copy kept before the run, byte for byte; a
+  same-content rewrite is told apart (git is used only to leave out ignored paths); new files are
+  removed only when proven new, a build's are left in place, and a file the look before the run
+  could not see is never removed. The check's result carries the files; the critic makes the
+  finding in code (`checkWritesFindings`, `packages/critic/src/check-writes.ts`): medium when the
+  task's change adds or edits a test or one of the files written ("Make the tests write what they
+  generate to a temporary folder and compare it with the committed file; a test never writes into
+  the project's files. This run wrote 10 project files: ..."), else low, "(not caused by this
+  task)", and never blocking for a build, lint or typecheck script. Only a later run that writes
+  nothing resolves it. The critic's request lists every file under "Files the checks wrote in the
+  project", and its trust line no longer covers such a pass (critic 1.6.0); the coder (1.2.0) and
+  the tester (1.3.0) are told a test never writes into the project. ADR 0104, 0028 and 0042,
+  amendments of 2026-12-13.
+- **Tests:** `packages/runtime/test/check-writes.test.ts` (the kite-shaped folder through the
+  review with the real process sandbox and `node --test`: not accepted, medium for the task that
+  added the writing test, low for one that did not, the planted wrong time still there; a later
+  run that writes nothing resolves it; a package.json test script that writes and a build that
+  rewrites a committed file; 5001 files with a test that deletes the first; a link that pointed
+  nowhere until the run wrote its target; a deleted file put back),
+  `packages/critic/test/check-writes.test.ts`, `apps/ui/test/tasks.test.tsx` and
+  `apps/ui/test/real-daemon-tasks.test.ts` ("U-104").
+- **Also:** the suite run found that a helper stopped by this month's cap could read "this
+  month's cap of less than CHF 0.01" while Settings showed CHF 0.01 (the session's booked rate,
+  a hair under the day's, read back the cap's USD). The helper now keeps the cap's CHF when it
+  stops, as the session's end does (`stoppedByCapChfMicro`, `packages/runtime/src/helpers/`).
+- **Check in the app:**
+  1. In a project with a package.json, add a test script that rewrites a committed file (for
+     example `"test": "node gen.js"`, where gen.js writes data.json with other content), and run
+     a task that changes another file. When it is done, open its drawer and **See what was
+     checked**: under the test check it reads "This check wrote 1 file in the project while it
+     ran: 1 changed and put back as it was." and "data.json: content changed, put back as it
+     was". data.json in the folder is as you committed it.
+  2. Run a task that edits data.json or adds a test: it is sent back, and its open finding reads
+     'The check "test" writes into the project's files' with "write what they generate to a
+     temporary folder" in what to do.
+  3. Change gen.js to write into a temporary folder and run the task again: the finding is
+     resolved and the task can be accepted.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

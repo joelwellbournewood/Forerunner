@@ -123,6 +123,31 @@ Verification (ADR 0104, `types.ts`):
   whether the failure is the task's, and such a report goes to the person (the runtime's U-022
   path). Test: `test/critic.test.ts` "a failed check or a page that threw is resolved only by a
   passing re-run".
+- **Checks that write into the project** (U-104 part A, F24; `check-writes.ts`). The runtime
+  measures what each check's run wrote in the task's folder and puts the work back
+  (`FolderWatch`, runtime.md); `CheckResultEvidence.wrote` (`FolderWrites`) carries the files.
+  `buildVerdict` adds one finding per check that wrote (`checkWritesFindings`), next to the
+  failed checks' and the caches' findings, whatever the model said: **medium** `The check "X"
+  writes into the project's files` when the check runs tests (not `reportOnlyCheck`: build,
+  compile, typecheck, tsc, lint, format, fmt, prettier, eslint) and the task's `changedFiles`
+  hold a test file (`isTestFile`) or one of the files written; its required action says to write
+  what the tests generate to a temporary folder and compare it with the committed file, and
+  counts the files. Otherwise **low**: with `NOT_CAUSED_BY_TASK` when the task changed no test
+  and none of the files ("Not this task's to fix: ..."), else, for a build or lint step the task
+  touched, with `BUILD_STEP_NOTE` (" (a build or lint step)"). The files go in the required
+  action and `where`, never the description, so the fingerprint stays the same from run to run.
+  The medium form is measured (`measuredFindingOf`: kind `wrote`): `resolvedByRerun` resolves it
+  only when this review ran the check again and every run of it wrote nothing; the low forms are
+  notes the verdict decides. `renderEvidence` lists every file of each check that wrote (up to
+  200 a check, then a count) under "Files the checks wrote in the project (measured by the
+  runtime: verified)" with `WRITES_LINE` (a test never writes into the project; such a pass is not
+  stable evidence; the changed files were put back; judge "the tests change no source file" from
+  this list, not from the diff), and `CHECKS_TRUST_LINE` no longer covers a pass whose run wrote
+  the project's files. `verificationOf` keeps `wrote` whole (the output is cut at 2000
+  characters). Before, the runtime's note named at most five files with no count, and the critic
+  filed it as a note: the kite club's tests were accepted four times with grades 80 to 93.
+  Tests: `test/check-writes.test.ts`; the runtime's `check-writes.test.ts` runs the kite-shaped
+  folder through the review path.
 - **Questions for the person.** `evidence.questionsForPerson` (the report's "Questions for the
   person:" list) is rendered as such, and `rules.ts` turns an accept into `human`
   (`ASKS_PERSON_RULE`): work that waits for the person is never accepted.
@@ -295,6 +320,13 @@ and put a heading after it as the request's own (before, a plain three-backtick 
 runtime's Helpers block fences its matching hunks the same way. Tests: `evidence.test.ts` "a page
 with a line of three backticks stays inside its input file", the injection suite's `to_critic`
 cases (`helper-005` to `helper-007`, `testing.md`).
+
+**Checks that write into the project, in the prompt** (U-104 part A; critic 1.6.0). The "Check
+results" bullet now trusts a pass unless the diff contradicts it or its run wrote the project's
+files, and points to "Files the checks wrote in the project" (a test never writes there; judge
+from that list, not the diff). To stay at 120 lines, step 7 (session reviews) was shortened to
+two lines with the same rule. The live calibration with the real model is due at the
+independent final check of F24; the fake-provider calibration passes unchanged.
 
 ### Rules in code (`rules.ts`)
 

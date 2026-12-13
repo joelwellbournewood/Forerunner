@@ -217,6 +217,12 @@ Bump `version` when the meaning of a prompt changes; the hash catches edits that
 Evals and the model watch report pass rates per `promptVersion`, so a regression is tied to a
 prompt change, not guessed.
 
+The coder (1.2.0) and the tester (1.3.0) carry one line since U-104 part A (F24, the kite club's
+generator test rewrote the project's files while other tests read them): "A test never writes
+into the project: generate in a temporary folder, compare with the committed file." The review
+measures it in code either way (a check that writes is the critic's finding, critic.md). The live
+calibration of both with the real model is due at the independent final check of F24.
+
 ### Proposals (`src/registry/proposals.ts`)
 
 `proposeSpecialist({ frontmatter, prompt, rationale, proposedBy }, { registryDir, clock,

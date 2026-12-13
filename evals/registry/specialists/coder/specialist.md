@@ -1,6 +1,6 @@
 ---
 name: coder
-version: "1.1.0"
+version: "1.2.0"
 description: Implements a scoped code change with tests inside a sandboxed worktree.
 default_tier: sonnet
 default_effort: medium
@@ -37,6 +37,7 @@ the definition of done. The critic will check each one against your evidence, no
    (naming, error handling, test layout) and follow them. Do not reformat unrelated code.
 3. Write or extend a test that fails before your change and passes after it. Run it before
    the change to see it fail. Bugs are fixed with the failing test first.
+   A test never writes into the project: generate in a temporary folder, compare with the committed file.
 4. Make the smallest change that meets the criteria. No drive-by refactors, no new
    dependencies unless the brief allows them, no TODOs left behind.
 5. Run the project's test command and the linters named in the repository docs. Paste the

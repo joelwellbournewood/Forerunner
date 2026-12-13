@@ -3387,10 +3387,35 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   listened are `notTried` lines, and so is what goes wrong with a server nobody asked to run
   (`ServerTry.expected` false: no start command and no route of it in the brief, criteria or
   README; "… the brief says nothing about running it, so this is not held against the task"). `.forerunner-try/` is removed after the tries and again after the
-  review (a cargo build folder); files the tried work wrote are removed and named in the output.
-  A marker check runs inside `holdFolder` (`try-run.ts`): what the test run wrote is removed,
-  go.mod, go.sum, Cargo.toml and Cargo.lock are put back as they were, and the check's output
-  says so ("the test run wrote Cargo.lock; removed again").
+  review (a cargo build folder); what the tried work wrote is measured and put back as for a
+  check (below) and named in the output ("the try wrote out.txt; removed again").
+  **Checks never change the work (U-104 part A, F24).** Every check of a review runs inside one
+  `FolderWatch` of the task's folder (`folder-watch.ts`): the marker checks (`runMarkerCheck`),
+  and the configured checks and package.json scripts through `watchedCheckRunner` around
+  `sandboxCheckRunner` (or the `ProcessCheckRunner` of a world with no sandbox port); the
+  kept-work check does the same. Before each check the watch looks at the folder (sorted, at
+  most `WATCHED_FILES` = 5000 files, six folders deep, dot paths, node_modules, __pycache__ and
+  git-ignored paths left out: one `git ls-files -z --others --ignored --exclude-standard
+  --directory` when the folder has a `.git`) and keeps a copy of each file of up to 1 MiB (64
+  MiB a review, the copies shared across the review's checks). After it, a file whose size or
+  time moved is compared byte for byte: the same bytes is a same-content rewrite (git status
+  cannot tell those, so git is used only for the ignored paths); other bytes, or a deleted
+  file, are put back from the copy (a file the container's user owns is unlinked and written
+  again), so the critic reads the committed work, never the run's output (the kite club's test
+  overwrote a planted wrong time on every run). New files are removed only when proven new:
+  `git check-ignore -z --stdin` leaves out the ignored ones (a second git call, only when there
+  are new files), a build, lint or typecheck script's are left in place, and when the first
+  look stopped at 5000 files nothing is removed (the old look deleted a person's file once a
+  check's deletion pulled the 5001st into the look after the run), nor is a path the first look
+  met but could not take in (a link whose target did not exist yet, an unreadable file). A file
+  the run replaced with a folder is told and left. The result is
+  `CheckResultEvidence.wrote` (`FolderWrites`: changed, sameContent, created, and deleted,
+  notPutBack, leftInPlace when not empty; go.mod, go.sum, Cargo.toml and Cargo.lock at the root
+  are put back but left out of the lists) and a note in the check's output that names every file
+  or counts them ("the test run rewrote 9 project files with the same content: ... and 3 more";
+  `folderWritesLines`, critic package). The critic turns it into a finding (critic.md) and the
+  daemon shows it in the drawer (`reviewEvidence`'s `wrote`). A measured `wrote` finding still
+  open makes the next review run the checks (`code`), as a failed check does.
 - **Questions for the person.** A report with a "Questions for the person:" list is never
   accepted (the critic package's `ASKS_PERSON_RULE`); the loop files the report's questions as
   one card (`askPersonInstead`), quoting the specialist's own words (`quotedWords`), and the
@@ -15434,6 +15459,15 @@ a limit of the person's names that limit with its CHF figure, on every reader" (
 `describeEvent`, the drawer) and `real-daemon-helpers-visible.test.ts` "a helper stopped by this
 month's cap" (the month's cap lowered in Settings while the helper's first call is answered; the
 line and the drawer say the CHF that `GET /me` shows).
+U-104 part A's suite run: the log and the drawer read a session's money at its booked rate (its
+ledger's CHF over its USD, each entry rounded), a hair under the day's, so the person's CHF 0.01
+(USD 0.0125 at 0.8) read back as CHF 0.00999 and was cut to "less than CHF 0.01". The helper now
+keeps the cap's CHF at the day's rate when it stops (`stoppedByCapChfMicro`, from the executor's
+`chfPerUsd` port, on the step, the `helper.finished` payload and the `helper_result` artifact),
+as the session's end keeps `stopCapChfMicro`, and `limitWordsOf` (`helpers/event-line.ts`) says
+that figure on every reader; an event or row without it reads its USD as before. Test:
+`helpers-visible.test.ts` "a limit of the person's that stopped a helper reads as Settings shows
+it, at any booked rate".
 
 **The used measure (HL-12).** `helpers/used.ts` runs once the asker's run ended:
 `addedLinesOf` reads the patch's added lines per file (`normalizeLine`: whitespace at the edges

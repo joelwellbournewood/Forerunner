@@ -678,6 +678,64 @@ describe("the UI client against the real daemon: a retry that changes no file is
       'Make the check "test" pass; if it failed before this task, say so and why under "Questions for the person:"',
     );
   }, 90_000);
+
+  it("a project test that rewrites a file of the project: the drawer's evidence names the file and what became of it, the critic is told, and a task that did not cause it is still accepted (U-104)", async () => {
+    // F24, the owner's kite club project: the test run rewrote ten files of the project; the
+    // review noticed in a sentence that named five, and the drawer showed nothing of it.
+    const project = await client.createProject({ name: "Data lib", goal: "A tiny data library" });
+    const folder = (await client.projectFiles(project.id)).folder ?? "";
+    expect(folder).not.toBe("");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "package.json"),
+      JSON.stringify({ name: "data-lib", private: true, scripts: { test: "node gen.js" } }),
+    );
+    writeFileSync(join(folder, "data.json"), '{ "version": 1 }\n');
+    writeFileSync(
+      join(folder, "gen.js"),
+      [
+        'const fs = require("fs");',
+        'fs.writeFileSync("data.json", \'{ "version": 2 }\\n\');',
+        "console.log('ok 1 - data regenerated');",
+        "",
+      ].join("\n"),
+    );
+    const clamp = await client.createTask(project.id, {
+      title: "Add clamp in src/clamp.js",
+      outcome: "src/clamp.js exports clamp(x, lo, hi)",
+      acceptanceCriteria: ["clamp(5, 0, 3) is 3"],
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const before = criticCalls.length;
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const started = await client.startSession({ agentId, projectId: project.id });
+    const sessionId = started.session?.id ?? "";
+    expect(sessionId).not.toBe("");
+    await eventually(
+      async () => (await client.session(sessionId)).status !== "running",
+      "the session to end",
+      async () => (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+      60_000,
+    );
+    const detail = await client.task(clamp.id);
+    const test = detail.review?.evidence?.checks.find((c) => c.name === "test");
+    expect(test, JSON.stringify(detail.review?.evidence)).toMatchObject({ passed: true });
+    // What the drawer's "See what was checked" shows: the file, by name, and what became of it.
+    expect(test?.wrote).toEqual({
+      summary:
+        "This check wrote 1 file in the project while it ran: 1 changed and put back as it was.",
+      files: [{ path: "data.json", what: "content changed, put back as it was" }],
+    });
+    // The critic was told in a section of its own.
+    const told = criticCalls
+      .slice(before)
+      .filter((c) => JSON.stringify(c.messages).includes("Add clamp in src/clamp.js"));
+    expect(told.length).toBeGreaterThan(0);
+    expect(JSON.stringify(told[0]?.messages)).toContain("Files the checks wrote in the project");
+    // The task changed no test and not data.json: told, never blocking.
+    expect((await client.tasks(project.id)).find((t) => t.id === clamp.id)?.status).toBe("done");
+  }, 90_000);
 });
 
 describe("the UI client against the real daemon: what was checked survives a restart (ADR 0104)", () => {

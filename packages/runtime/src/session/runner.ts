@@ -3915,6 +3915,10 @@ export class SessionRunner {
                   ...(step.stoppedByCapUsdMicro !== null
                     ? { stoppedByCapUsdMicro: step.stoppedByCapUsdMicro }
                     : {}),
+                  // Its CHF at the day's rate, as the person set it (the line says this one).
+                  ...(typeof step.stoppedByCapChfMicro === "number"
+                    ? { stoppedByCapChfMicro: step.stoppedByCapChfMicro }
+                    : {}),
                   ...(step.noChecks ? { noChecks: step.noChecks } : {}),
                   capUsdMicro: step.capUsdMicro,
                   durationMs: step.durationMs,

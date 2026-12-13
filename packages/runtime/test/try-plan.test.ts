@@ -372,7 +372,10 @@ describe("the project's tests whatever the language (C-3)", () => {
     expect(ran).toMatchObject({ result: { name: "cargo test", passed: true } });
     const output = "result" in ran ? ran.result.output : "";
     expect(output).toContain("the test run wrote Cargo.lock; removed again");
-    expect(output).toContain("the test run changed go.mod; put back as it was");
+    // U-104: the note says whether the content changed (before: "changed go.mod").
+    expect(output).toContain("the test run changed the content of go.mod; put back as it was");
+    // The toolchain's own files are put back and told, never the run's finding.
+    expect("result" in ran ? ran.result.wrote : "no result").toBeUndefined();
   });
 
   it("test files no check runs are told", () => {
