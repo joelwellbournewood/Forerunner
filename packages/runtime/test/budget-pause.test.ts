@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
+import { DEFAULT_CHF_PER_USD, formatChf, usdToChfMicro } from "@forerunner/billing";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import {
   FakeProvider,
@@ -10,7 +11,6 @@ import {
   textReply,
   toolReply,
 } from "@forerunner/testenv";
-import { DEFAULT_CHF_PER_USD, formatChf, usdToChfMicro } from "@forerunner/billing";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cutOffNote, WRAP_UP_MARK, wrapUpText } from "../src/agent/loop.ts";
@@ -18,11 +18,7 @@ import { lastSessionBlock, workingNowBlock } from "../src/conversation/project-f
 import { composeRuntime, type DynamicCaps, type RuntimeApp } from "../src/daemon/compose.ts";
 import { requestWords } from "../src/daemon/request-words.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
-import {
-  type RunWrapUpLine,
-  SessionBudget,
-  wrapUpLineOf,
-} from "../src/enforcement/budget.ts";
+import { type RunWrapUpLine, SessionBudget, wrapUpLineOf } from "../src/enforcement/budget.ts";
 import { projectWorkspaceDir } from "../src/loop/docs.ts";
 import type { ChatMessage, ModelRequest } from "../src/provider/types.ts";
 import { wakeBudgetWaits } from "../src/session/budget-card.ts";
@@ -3833,7 +3829,10 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
           const k = SEARCH_PLAN[offeredBefore] ?? 2;
           return {
             text: "Searching, then reading what it found.",
-            searches: Array.from({ length: k }, (_, i) => ({ query: `ics file ${i}`, results: [] })),
+            searches: Array.from({ length: k }, (_, i) => ({
+              query: `ics file ${i}`,
+              results: [],
+            })),
             get toolCalls() {
               return reads(4);
             },
@@ -3845,7 +3844,11 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
       {
         when: isResearcher,
         get reply() {
-          return { text: "Reading more pages.", toolCalls: reads(4), usage: { output_tokens: 300 } };
+          return {
+            text: "Reading more pages.",
+            toolCalls: reads(4),
+            usage: { output_tokens: 300 },
+          };
         },
         times: Number.POSITIVE_INFINITY,
       },
@@ -3907,7 +3910,10 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
       (await (
         await req("/projects", {
           method: "POST",
-          body: JSON.stringify({ name: "Calendar notes", goal: "A calendar file the iPhone reads" }),
+          body: JSON.stringify({
+            name: "Calendar notes",
+            goal: "A calendar file the iPhone reads",
+          }),
         })
       ).json()) as Json
     ).id as string;

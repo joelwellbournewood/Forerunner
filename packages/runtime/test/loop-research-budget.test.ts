@@ -121,7 +121,11 @@ async function qRun(opts: { finishStep: boolean }) {
     },
     {
       get reply() {
-        return { text: "Reading more pages.", toolCalls: readCalls(4), usage: { output_tokens: 300 } };
+        return {
+          text: "Reading more pages.",
+          toolCalls: readCalls(4),
+          usage: { output_tokens: 300 },
+        };
       },
       times: Number.POSITIVE_INFINITY,
     },
@@ -223,24 +227,25 @@ describe("F7: a research run whose context grew still has the money to wrap up a
   it.each([
     { finishStep: true, name: "finishes the step it was on, then writes" },
     { finishStep: false, name: "writes at once" },
-  ])("task Q's shape, the researcher $name: every price honest, the file written within the cap", async ({
-    finishStep,
-  }) => {
-    const { res, rows, written, spent, events } = await qRun({ finishStep });
-    // The run searched and read pages before it wrapped up, as task Q did.
-    expect(rows[0]?.search).toBe(true);
-    expect(Math.max(...rows.map((r) => r.pages))).toBeGreaterThanOrEqual(8);
-    // Every call's price is honest: none was billed more than the worst case it was checked at,
-    // the call that drops the search offer (and voids the cached conversation) included.
-    const under = rows.filter((r) => r.bill > r.estimate);
-    expect(under, JSON.stringify(rows)).toEqual([]);
-    // The call that drops the search offer is never the wrap-up.
-    const drop = rows.findIndex((r, i) => i > 0 && !r.search && rows[i - 1]?.search);
-    if (drop >= 0) expect(rows[drop]?.wrapUp, JSON.stringify(rows)).toBe(false);
-    // The wrap-up came early enough: the run wrote its file and finished, within its cap.
-    expect(events.some((e) => e.type === "wrap_up_sent")).toBe(true);
-    expect(res.outcome, JSON.stringify({ error: res.error, rows })).toBe("completed");
-    expect(written).toEqual([FILE]);
-    expect(spent).toBeLessThanOrEqual(RUN_CAP);
-  });
+  ])(
+    "task Q's shape, the researcher $name: every price honest, the file written within the cap",
+    async ({ finishStep }) => {
+      const { res, rows, written, spent, events } = await qRun({ finishStep });
+      // The run searched and read pages before it wrapped up, as task Q did.
+      expect(rows[0]?.search).toBe(true);
+      expect(Math.max(...rows.map((r) => r.pages))).toBeGreaterThanOrEqual(8);
+      // Every call's price is honest: none was billed more than the worst case it was checked at,
+      // the call that drops the search offer (and voids the cached conversation) included.
+      const under = rows.filter((r) => r.bill > r.estimate);
+      expect(under, JSON.stringify(rows)).toEqual([]);
+      // The call that drops the search offer is never the wrap-up.
+      const drop = rows.findIndex((r, i) => i > 0 && !r.search && rows[i - 1]?.search);
+      if (drop >= 0) expect(rows[drop]?.wrapUp, JSON.stringify(rows)).toBe(false);
+      // The wrap-up came early enough: the run wrote its file and finished, within its cap.
+      expect(events.some((e) => e.type === "wrap_up_sent")).toBe(true);
+      expect(res.outcome, JSON.stringify({ error: res.error, rows })).toBe("completed");
+      expect(written).toEqual([FILE]);
+      expect(spent).toBeLessThanOrEqual(RUN_CAP);
+    },
+  );
 });

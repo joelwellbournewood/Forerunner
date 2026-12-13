@@ -269,7 +269,10 @@ describe("session budget", () => {
     b.record("r1", 540_000);
     // Steps of 150 000 now: the reserve is 300 000, the line 700 000. 540 000 + 150 000 holds.
     expect(b.precheck("r1", 1_000_000, 150_000, "work")).toEqual({ decision: "allow" });
-    expect(b.wrapUpLineNow("r1")).toMatchObject({ reserveUsdMicro: 300_000, lineUsdMicro: 700_000 });
+    expect(b.wrapUpLineNow("r1")).toMatchObject({
+      reserveUsdMicro: 300_000,
+      lineUsdMicro: 700_000,
+    });
     // The start line stays what the run said at its start.
     expect(b.wrapUpLineOf("r1")?.lineUsdMicro).toBe(800_000);
     b.record("r1", 20_000);

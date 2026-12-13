@@ -696,12 +696,12 @@ describe("w15-run, wave 15: the web search offer is fixed for the run, so the ca
       (e): e is Extract<RunEvent, { type: "model_call_start" }> => e.type === "model_call_start",
     );
     expect(ends.length).toBe(calls.length);
-    ends.forEach((e, i) =>
+    for (const [i, e] of ends.entries()) {
       expect(
         e.costUsdMicro,
         `call ${i + 1}${i === firstGone ? " (the drop)" : ""}: billed ${e.costUsdMicro}, checked at ${starts[i]?.estimateUsdMicro}`,
-      ).toBeLessThanOrEqual(starts[i]?.estimateUsdMicro ?? 0),
-    );
+      ).toBeLessThanOrEqual(starts[i]?.estimateUsdMicro ?? 0);
+    }
     for (let i = 1; i < ends.length; i++) {
       if (i === firstGone) {
         expect(ends[i]?.usage.cache_read_input_tokens ?? 0).toBeLessThan(

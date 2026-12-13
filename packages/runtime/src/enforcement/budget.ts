@@ -78,7 +78,11 @@ export function wrapUpLineOf(capUsdMicro: number, firstCallUsdMicro: number): Ru
  */
 export function lineAtStep(line: RunWrapUpLine, stepUsdMicro: number): RunWrapUpLine {
   const reserve = Math.max(line.reserveUsdMicro, WRAP_UP_CALLS * Math.max(0, stepUsdMicro));
-  return { ...line, reserveUsdMicro: reserve, lineUsdMicro: Math.max(0, line.capUsdMicro - reserve) };
+  return {
+    ...line,
+    reserveUsdMicro: reserve,
+    lineUsdMicro: Math.max(0, line.capUsdMicro - reserve),
+  };
 }
 
 /**
@@ -313,8 +317,7 @@ export class SessionBudget {
     if (line) line.stepUsdMicro = stepEstimateUsdMicro;
     const now = line ? lineAtStep(line, stepEstimateUsdMicro) : undefined;
     const pastLine = !!now && runSpent + lineEstimateUsdMicro > now.lineUsdMicro;
-    const wrap =
-      !!line && !line.saveOnly && !line.wrapped && (pastLine || this.wrapNow.has(runId));
+    const wrap = !!line && !line.saveOnly && !line.wrapped && (pastLine || this.wrapNow.has(runId));
     if (wrap && line) {
       line.wrapped = true;
       // l4-chat-depth (L4-chat-206): why the wrap-up came, its line or Answer now.
