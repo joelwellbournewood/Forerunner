@@ -1900,24 +1900,36 @@ drafted doc is written only where no file exists (`kept` otherwise) and `scaffol
 the standard docs the model left out. **A standard doc a planned task writes is left to that
 task** (F18, U-107): on the pull request path only (not the first commit of an empty repository,
 not the workspace), `writeDocsAsPullRequest` reads the project's tasks (written before the docs)
-and `docsTasksWrite` names the standard docs (the guide aside) that one of them, cancelled ones
-aside, writes on its own branch: those its specialist's instructions name (`SPECIALIST_DOCS`:
-the tester's rule 8, docs/testing.md; pinned against `evals/registry/specialists/*/specialist.md`
-by `intake-docs-no-conflict.test.ts`) and those its title, outcome or criteria name by path ("Add
-a short note to README.md"; a longer path such as kite/README.md does not count). `writeDocSet`
-neither drafts nor scaffolds them (`scaffoldDocs`' `skip`), and the pull request body says
-"Left to the tasks that write them: docs/testing.md" (the stored outcome is unchanged). Task
-branches start from the default branch (`PrTaskExecutor`), never from this pull request, so
+and `docsOpenTasksWrite` (`loop/task-docs.ts`) names the standard docs (the guide aside) that one
+of them writes on its own branch (`docsTasksWrite`): those its specialist's instructions name
+(`SPECIALIST_DOCS`: the tester's rule 8, docs/testing.md; pinned against
+`evals/registry/specialists/*/specialist.md` by `intake-docs-no-conflict.test.ts`) and those its
+title, outcome or criteria name by path ("Add a short note to README.md"; a longer path such as
+kite/README.md does not count). A task counts unless it is cancelled, done with no pull request,
+or merged (its merge record `merged` for its pull request, also when merged on GitHub).
+`writeDocSet` neither drafts nor scaffolds them (`scaffoldDocs`' `skip`), and the pull request body says
+"Left to the tasks that write them: docs/testing.md" (the stored outcome is unchanged). The
+scaffold's own docs pull request (`ProjectDocs.scaffoldOnBranch`) passes the same list as
+`skip` and names those still missing on the pull request the same way (F18 fixup): the guide
+refresh at each session's end (`refreshGuide`) comes there whenever the plan's docs pull request
+is not open, and before, with no docs/testing.md on main, once the person merged the plan's docs
+pull request a changed guide fact (a test script on main) opened a scaffold docs pull request
+adding docs/testing.md from the template while the tester's pull request was open, and merging
+it first made the same conflict. A tests task merged without the doc no longer counts, so the
+next scaffold adds the template. Task branches start from the default branch
+(`PrTaskExecutor`), never from these pull requests, so
 before, on the real project (10 Dec), docs pull request #65 drafted docs/testing.md over main's
 placeholder, the tester's #74 rewrote the same placeholder, and once the person merged #65, #74
 "conflicts with main in docs/testing.md". Leaving the doc out holds whether the person merges
-the docs pull request first, last or never; building the tasks on the docs branch was not chosen
-(their pull requests would carry the docs, and a closed docs pull request would still reach
-main), nor merging the docs first (a choice the person keeps). Not covered, and left to the
-conflict card and Redo: a task added after the approval, a task that changes another doc
-in passing (a coder updating docs/architecture.md after the critic's drift note), and the
-creation-time scaffold pull request (`ProjectDocs`, made before any task exists). A pull request
-that fails falls back to the workspace
+Forerunner's docs pull requests first, last or never; building the tasks on the docs branch was
+not chosen (their pull requests would carry the docs, and a closed docs pull request would still
+reach main), nor merging the docs first (a choice the person keeps). Not covered, and left to the
+conflict card and Redo: a docs pull request opened before the task that writes the doc existed
+and still open (the plan's, for a task added after the approval; the creation-time scaffold's of
+a project made without a brief, or the one after a rejected plan, for a task added later: an
+open scaffold pull request is updated in place and keeps the files it added), and a task that
+changes another doc in passing (a coder updating docs/architecture.md after the critic's drift
+note). A pull request that fails falls back to the workspace
 with `repo_error` on the card, and a docs failure after the rows is recorded on the card
 (`docs.error`) and logged. Reject writes a queue note only (the mark and the note one write).
 An answer by anyone but the request's human is refused (`wrong_human`), as are an unreadable
@@ -11391,7 +11403,9 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   session's end (`SessionRunner`): the recorded `summary_cache.docs.guide_key` equal to the
   facts' key reads nothing; the copy already current records the key; an open intake docs pull
   request of the project waits; else the scaffold runs on the project's own branch (one docs
-  pull request, its open one updated), and the key it went out with is recorded.
+  pull request, its open one updated), and the key it went out with is recorded. The scaffold
+  adds no template for a standard doc an open task writes (`docsOpenTasksWrite`, F18 fixup,
+  U-107), so the guide's pull request never adds a file a task's pull request adds.
 - **Docs tab** (`daemon/docs-routes.ts`): rows are `STANDARD_DOCS` then the app's status
   (`DOC_ROWS`), titled "Guide" and "Guide for Claude Code" for the two files; a together
   project's guide rows say whose they are (`togetherDocNote`) also when the copy has them.

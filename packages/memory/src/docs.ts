@@ -228,8 +228,8 @@ async function readOrNull(p: string): Promise<string | null> {
  * written only with its facts (`project.guide`): a caller that has none (an older one) leaves
  * the guide out. And Forerunner's untouched `docs/status.md` template is taken out (W8-guide-2);
  * a `docs/status.md` anyone wrote or changed stays. F18: a templated doc named in `opts.skip`
- * (repo-relative, as `docFile` names it) is not written: the plan's docs pull request leaves a
- * doc that a planned task writes to that task (the guide is never skipped).
+ * (repo-relative, as `docFile` names it) is not written: Forerunner's docs pull requests leave
+ * a doc that an open task writes to that task (the guide is never skipped).
  */
 export async function scaffoldDocs(
   repoDir: string,

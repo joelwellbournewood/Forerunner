@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { requestView } from "../src/daemon/views.ts";
-import { docsTasksWrite, SPECIALIST_DOCS } from "../src/session/intake.ts";
+import { docsTasksWrite, SPECIALIST_DOCS } from "../src/loop/task-docs.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import { ScriptedProvider, type ScriptReply } from "./helpers.ts";
 
@@ -22,7 +22,9 @@ import { ScriptedProvider, type ScriptReply } from "./helpers.ts";
  * from main before #65 was merged. Once the person merged #65, #74 conflicted with main in
  * docs/testing.md: the app had made the conflict itself. The docs pull request now leaves a
  * standard doc that a planned task writes to that task, so the two never touch the same file,
- * whether the docs pull request is merged first, last or never.
+ * whether the docs pull request is merged first, last or never. So does the scaffold's docs pull
+ * request that the guide refresh at a session's end opens (the fix's review found it adding
+ * docs/testing.md from the template while the tester's pull request was open).
  */
 const identity = { name: "Alice (Forerunner)", email: "alice@example.test" };
 const REPO = { owner: "alice", name: "app" };
@@ -201,7 +203,7 @@ async function world(o: { mainHasPlaceholder: boolean; draftsTesting: boolean })
      * (the command under Commands, what the tests cover under Layers), the pull request, the
      * task accepted with its merge record (ADR 0111).
      */
-    async testsTaskDone() {
+    async testsTaskDone(t: { writesTesting?: boolean } = {}) {
       const task = (await rt.store.task.list({ project_id: project.id } as never)).find(
         (t) => t.title === TESTS_TITLE,
       );
@@ -218,14 +220,15 @@ async function world(o: { mainHasPlaceholder: boolean; draftsTesting: boolean })
       const layers = "## Layers\n\nUnit: kite/test/data.test.js checks the nine lines.";
       await mkdir(join(wt, "docs"), { recursive: true });
       await mkdir(join(wt, "kite", "test"), { recursive: true });
-      writeFileSync(
-        testing,
-        was
-          ? was
-              .replace("## Commands\n\nTo be written.", commands)
-              .replace("## Layers\n\nUnit, integration, end to end: to be written.", layers)
-          : `# Testing\n\n${commands}\n\n${layers}\n`,
-      );
+      if (t.writesTesting !== false)
+        writeFileSync(
+          testing,
+          was
+            ? was
+                .replace("## Commands\n\nTo be written.", commands)
+                .replace("## Layers\n\nUnit, integration, end to end: to be written.", layers)
+            : `# Testing\n\n${commands}\n\n${layers}\n`,
+        );
       writeFileSync(join(wt, "kite", "test", "data.test.js"), "// nine lines\n");
       await git.commitAll("Add node --test tests for the season data");
       await git.push(branch);
@@ -265,6 +268,25 @@ async function world(o: { mainHasPlaceholder: boolean; draftsTesting: boolean })
     async row(n: number) {
       const view = await rt.pullRequests.view(await rt.store.project.mustGet(project.id));
       return view.waiting.find((r) => r.number === n);
+    },
+    /**
+     * A guide fact changes on main (someone adds a test script to package.json), and a session
+     * ends: its status write refreshes this computer's copy, then the guide is refreshed
+     * (runner.ts, `docs.refreshGuide`), which opens Forerunner's scaffold docs pull request.
+     */
+    async testScriptOnMainThenSessionEnd() {
+      await host.seedCommit(
+        FULL,
+        {
+          "package.json": `${JSON.stringify({ name: "app", scripts: { test: "node --test" } })}\n`,
+        },
+        "Add a test script",
+      );
+      const now = await rt.store.project.mustGet(project.id);
+      await rt.docs.refreshCopy(now);
+      const out = await rt.docs.refreshGuide(await rt.store.project.mustGet(project.id));
+      await host.settle();
+      return out;
     },
   };
 }
@@ -324,6 +346,51 @@ describe("F18: the plan's docs pull request never conflicts with a task of the s
     const record = await w.rt.store.mergeRecord.forTask(task.id);
     expect(record?.sentence ?? "").not.toMatch(/conflict/);
     expect(record).toMatchObject({ state: "merged" });
+  });
+
+  it("main without docs/testing.md: the guide refresh at a session's end, after the docs pull request merged, opens a docs pull request that does not add docs/testing.md either, so merging it first still leaves the tests task's pull request with no conflict", async () => {
+    const w = await world({ mainHasPlaceholder: false, draftsTesting: false });
+    const docsPr = await w.approve();
+    const { task, pr } = await w.testsTaskDone();
+    expect((await w.press(docsPr.number)).state).toBe("queued");
+    expect((await w.github.getPullRequest(REPO, docsPr.number)).merged).toBe(true);
+    // A guide fact changed (the test command): the session's end opens the scaffold's own docs
+    // pull request for the guide.
+    const refreshed = await w.testScriptOnMainThenSessionEnd();
+    expect(refreshed.changed).toBe(true);
+    const open = await w.github.listPullRequests(REPO, { state: "open" });
+    const scaffold = open.find((p) => p.number !== pr.number);
+    if (!scaffold) throw new Error("the guide refresh opened no docs pull request");
+    expect(refreshed.prUrl).toBe(scaffold.htmlUrl);
+    const files = await w.prFiles(scaffold.number);
+    expect(files).toContain("AGENTS.md");
+    expect(files).not.toContain("docs/testing.md");
+    expect(scaffold.body).toContain("Left to the tasks that write them: docs/testing.md");
+    // The person merges Forerunner's docs first, as the Overview invites, then the tests task's.
+    expect((await w.press(scaffold.number)).state).toBe("queued");
+    expect((await w.github.getPullRequest(REPO, scaffold.number)).merged).toBe(true);
+    const pressed = await w.press(pr.number);
+    expect(pressed.sentence).not.toMatch(/conflict/);
+    expect(pressed.state).toBe("queued");
+    const record = await w.rt.store.mergeRecord.forTask(task.id);
+    expect(record?.sentence ?? "").not.toMatch(/conflict/);
+    expect(record).toMatchObject({ state: "merged" });
+  });
+
+  it("a tests task merged without writing docs/testing.md leaves it to nobody: the next guide refresh adds it from the template", async () => {
+    const w = await world({ mainHasPlaceholder: false, draftsTesting: false });
+    const docsPr = await w.approve();
+    const { task, pr } = await w.testsTaskDone({ writesTesting: false });
+    expect((await w.press(docsPr.number)).state).toBe("queued");
+    expect((await w.press(pr.number)).state).toBe("queued");
+    expect(await w.rt.store.mergeRecord.forTask(task.id)).toMatchObject({ state: "merged" });
+    expect(await w.github.getFile(REPO, "docs/testing.md", "main")).toBeNull();
+    const refreshed = await w.testScriptOnMainThenSessionEnd();
+    const open = await w.github.listPullRequests(REPO, { state: "open" });
+    expect(open).toHaveLength(1);
+    expect(refreshed.prUrl).toBe(open[0]?.htmlUrl);
+    expect(await w.prFiles(open[0]?.number ?? 0)).toContain("docs/testing.md");
+    expect(open[0]?.body).not.toContain("Left to the tasks");
   });
 });
 

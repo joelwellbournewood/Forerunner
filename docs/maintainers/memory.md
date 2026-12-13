@@ -316,9 +316,9 @@ the source the consolidation rule above recognises.
 with frontmatter `maintained-by: forerunner` and a `read_if` line, never touching an existing
 file (the directory entry maps to `docs/decisions/README.md`, whose template names decision
 files by day). `skip` (repo-relative paths, as `docFile` names them; F18, U-107) leaves those
-templated docs out: the intake's docs pull request passes the docs a planned task writes on its
-own branch (`docsTasksWrite` in the runtime), so the two never add the same file; the guide is
-never skipped. The guide's two files are written only with `guide` (`GuideFacts`): `AGENTS.md`
+templated docs out: Forerunner's docs pull requests (the plan's and the scaffold's) pass the docs
+an open task writes on its own branch (`docsOpenTasksWrite` in the runtime's `loop/task-docs.ts`),
+so the two never add the same file; the guide is never skipped. The guide's two files are written only with `guide` (`GuideFacts`): `AGENTS.md`
 gets Forerunner's part appended to a person's file or replaced in place (`applyGuide`, between
 `GUIDE_START` and `GUIDE_END`), `CLAUDE.md` gets `@AGENTS.md` once (`applyGuideImport`); the
 result names them in `updated`. Forerunner's untouched status template (`STATUS_TEMPLATE`, compared

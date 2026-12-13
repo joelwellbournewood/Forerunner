@@ -37,7 +37,6 @@ import type {
   JsonValue,
   ProjectRow,
   StateStore,
-  TaskRow,
 } from "@forerunner/state";
 import { z } from "zod";
 import {
@@ -60,6 +59,7 @@ import {
   type MergedWork,
   planOnlyGitHubLines,
 } from "../loop/status-read.ts";
+import { docsOpenTasksWrite } from "../loop/task-docs.ts";
 import {
   capEffort,
   DEFAULT_CEILING,
@@ -3336,9 +3336,8 @@ export class IntakeService {
     // F18: the plan's tasks branch from the default branch, not from this pull request: a
     // standard doc one of them writes is left to it, so the two never change the same file
     // (the person may merge this pull request before the tasks, after them, or never).
-    const tasks = await this.deps.store.task.list({ project_id: project.id } as never);
     const { left, ...r } = await writeDocSet(dir, docs, project, info.defaultBranch, {
-      leaveOut: docsTasksWrite(tasks),
+      leaveOut: await docsOpenTasksWrite(this.deps.store, project.id),
     });
     const commit = await git.commitAll(
       `docs: project doc set from the brief\n\nDrafted by Forerunner from the project's brief: ${docSetWords(r)}.`,
@@ -3455,9 +3454,10 @@ export function docSetWords(r: {
  * `renderStandardDoc` for that path), which the draft replaces; a file anyone edited stays.
  * Paths are the allowlisted repo-relative posix paths of the proposal. The install marker
  * (`.forerunner/project.json`, spec A.4) goes beside the set as the creation-time scaffold
- * writes it, never over another project's. F18: a doc in `leaveOut` (one a planned task
- * writes, `docsTasksWrite`) is neither drafted nor scaffolded; `left` lists those the set would
- * have written (drafted, or missing and so from the template).
+ * writes it, never over another project's. F18: a doc in `leaveOut` (one an open task of the
+ * project writes, `docsOpenTasksWrite` in `loop/task-docs.ts`) is neither drafted nor
+ * scaffolded; `left` lists those the set would have written (drafted, or missing and so from
+ * the template).
  */
 async function writeDocSet(
   dir: string,
@@ -3525,42 +3525,6 @@ async function writeDocSet(
     { replace: tookOverOf(project)?.projects ?? [] },
   );
   return { written, kept, scaffolded: scaffold.created, marker, left: left.sort() };
-}
-
-/**
- * F18: the standard docs a specialist's own instructions tell it to write (its `specialist.md`
- * in the registry; `intake-docs-no-conflict.test.ts` pins this against those files): the
- * tester writes the test command in docs/testing.md (rule 8).
- */
-export const SPECIALIST_DOCS: Readonly<Record<string, readonly string[]>> = {
-  tester: ["docs/testing.md"],
-};
-
-/**
- * F18: the standard docs (the guide aside) that the project's tasks, cancelled ones aside,
- * write on their own branches: those their specialist's instructions name (`SPECIALIST_DOCS`)
- * and those a task's title, outcome or acceptance criteria name by path ("Add a short note to
- * README.md"). The plan's docs pull request leaves these out (`writeDocSet`).
- */
-export function docsTasksWrite(
-  tasks: readonly Pick<
-    TaskRow,
-    "title" | "outcome" | "acceptance_criteria" | "specialist" | "status"
-  >[],
-): string[] {
-  const files = STANDARD_DOCS.filter((d) => !isGuideDoc(d)).map((d) => docFile(d));
-  const out = new Set<string>();
-  for (const task of tasks) {
-    if (task.status === "cancelled") continue;
-    for (const rel of SPECIALIST_DOCS[task.specialist ?? ""] ?? []) out.add(rel);
-    const text = [task.title, task.outcome, ...(task.acceptance_criteria ?? [])].join("\n");
-    for (const rel of files) {
-      // The path itself, not a longer one ("kite/README.md" does not name README.md).
-      const path = rel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`(^|[^\\w./-])${path}($|[^\\w/-])`).test(text)) out.add(rel);
-    }
-  }
-  return [...out].sort();
 }
 
 /** True when the file at `abs` is exactly what the creation-time scaffold wrote for `rel`. */

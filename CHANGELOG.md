@@ -188,7 +188,9 @@ Problems and their status, released or not, are tracked in
   the docs, the tests task's pull request read "conflicts with main in docs/testing.md". A doc
   that a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as
   README.md) is now left to that task, and the docs pull request says so: "Left to the tasks that
-  write them: docs/testing.md". Both merge in either order (U-107, F18, ADR 0058).
+  write them: docs/testing.md". The docs pull request Forerunner opens later for the repository
+  guide does not add that doc either while the task's pull request is open. They merge in either
+  order (U-107, F18, ADR 0058).
 - When Merge on a pull request stops at one it builds on, only the pull requests that build on
   that one say "#68 builds on #67, which is not merged yet: merge #67 first.". Another pull
   request of the same press that does not build on it keeps its plain Merge on the Overview and

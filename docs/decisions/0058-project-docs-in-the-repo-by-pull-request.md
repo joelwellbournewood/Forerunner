@@ -169,13 +169,27 @@ itself. Decided:
    docs/testing.md) or one the task's title, outcome or acceptance criteria name by path. It is
    neither drafted over nor added from the template; the pull request says "Left to the tasks
    that write them: <paths>". The task writes it, and its review reads it.
-2. It holds whether the person merges the docs pull request before the tasks, after them, or
-   never. Only the pull request path does this: the first commit of an empty repository comes
-   before every task branch, and a folder project has no branches.
-3. Not chosen: building the tasks on the docs branch (each task's pull request would carry the
+2. **The scaffold's docs pull request leaves the same docs out** (amended in the fixup the same
+   day): `ProjectDocs.scaffoldOnBranch`, which the guide refresh at each session's end uses
+   whenever the plan's docs pull request is not open (and a take-over, a rejected plan and Try
+   again use too), adds no template for a doc that an open task of the project writes, and says
+   "Left to the tasks that write them: <paths>" for those still missing. Every task counts
+   except a cancelled one, one done with no pull request, and one whose pull request is merged
+   (its merge record merged for that pull request, by Forerunner or on GitHub); the plan's docs
+   pull request uses the same list. Found by the fix's review: with no docs/testing.md on main,
+   the plan's docs pull request left the file out, but once the person merged it, the next guide
+   refresh (a test script added to main changes the guide) opened a scaffold docs pull request
+   that added docs/testing.md from the template while the tester's pull request was open, and
+   merging it first made the same conflict. A tests task merged without writing the doc leaves
+   it to the next scaffold.
+3. It holds whether the person merges Forerunner's docs pull requests before the tasks, after
+   them, or never. Only the pull request paths do this: the first commit of an empty repository
+   comes before every task branch, and a folder project has no branches.
+4. Not chosen: building the tasks on the docs branch (each task's pull request would carry the
    docs, so merging a task would merge docs the person was told to merge when they like, and a
    closed docs pull request would still reach main), and merging the docs pull request first by
    itself (the choice stays the person's).
-4. Left to the conflict card and its Redo, as before: a task added after the approval, a task
-   that changes another doc in passing, and the creation-time scaffold pull request, made before
-   any task exists.
+5. Left to the conflict card and its Redo, as before: a docs pull request opened before the task
+   that writes the doc existed and still open (the plan's, when a task is added after the
+   approval; the creation-time scaffold's of a project made without a brief, or the one after a
+   rejected plan, when a task is added later), and a task that changes another doc in passing.

@@ -124,7 +124,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-103 | 2026-12-10, the owner's real project (F8/F7, task Q) | A researcher with a CHF 0.48 budget read about 20 pages, then "stopped at its budget ... after spending CHF 0.36", and the Inbox said "It stopped before it wrote anything."; Continue started a run that read the same pages again and stopped the same way. A long page was read from its start only, under a note that said "only the first 2048 KiB" were read when far less had been. | Every step is priced as it will be billed: the step that stops offering web search is priced with nothing cached, at the size it will have then, and usually comes before the wrap-up (after a step that reads more than any before it, such as the first, it can be the wrap-up itself, still priced in full); the money kept to finish grows with what the run has read, also after a slow step, so the run is told to wrap up while it can still write (one step that reads several times more than all before it, on a small budget, can still stop it at its budget). Web search on an API key needs a budget of about CHF 0.47 for a research task that writes a file. The run that goes on is told what every paused run since the task last finished did: the pages it read (address and title), the pages it could not read, its searches, its note or, after a hard stop, its last words, and the files it changed; it reads a page again only for a passage it needs. The researcher writes its answer file early and adds to it while it reads. A long page comes in parts, each with a note saying where it was cut and how to read on (ADR 0112 and ADR 0107, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill, with grades 80 to 93: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed) and a wrong time planted in a committed file was overwritten by every run; pages broke the house-style skill; tests broke the kite-tests skill the person's Redo note asked for; research whose main ask was only marked unverified passed. And every accepted task read "Reviewed", although the critic had written down points such as "no Apple source for opening an .ics file on an iPhone" or "the page was not tried in a browser", and an earlier serious finding written down again on the accept was stored as fixed. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted, and a link a check makes is never followed. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote. Part B: the reviewer gets the text of each skill the task's run had, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too, and its own skills guide the review. Your notes for the task, typed with a button or given in chat in your own words, and the note you type in Start for the session the work was done in, reach it as asks to check. Your skills and notes come before the plan's wording, so a task no longer goes back and forth between the two. Part C: the row says "Accepted, with 2 points from the critic" and the drawer lists the points (at most three, then "and N more in the review"); notes are not counted; an accept that writes an earlier serious finding down again does not mark it fixed; the drawer says only what the work was read against (ADR 0104, 0028, 0042 and 0124, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-107 | 2026-12-10, the owner's real project (F18, F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), so the two merge in either order. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 and ADR 0111, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-107 | 2026-12-10, the owner's real project (F18, F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open, so they merge in either order. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 and ADR 0111, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -354,7 +354,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   - F18: every task branch starts from the default branch (`PrTaskExecutor`), never from the
     docs pull request, and the docs pull request (`writeDocsAsPullRequest` in
     `packages/runtime/src/session/intake.ts`) drafted or scaffolded every standard doc,
-    docs/testing.md included, whatever the plan's tasks would write.
+    docs/testing.md included, whatever the plan's tasks would write. The docs pull request for
+    the repository guide (`ProjectDocs.scaffoldOnBranch` in `packages/runtime/src/loop/docs.ts`,
+    from the guide refresh at a session's end) added every missing standard doc from its
+    template the same way.
   - F25: `mergeApproved` in `packages/runtime/src/loop/merge.ts` gave the builds-on sentence to
     every record after the one that stopped, without looking at what each one builds on.
 - **Fix:** `fix/step3-merging`, ADR 0058 and ADR 0111 amendments of 2026-12-13.
@@ -362,9 +365,14 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     specialist's instructions name (the tester: docs/testing.md) or one its title, outcome or
     criteria name by path (such as "Add a short note on the season page to README.md"). It does
     not draft over it or add it from the template, and its description says "Left to the tasks
-    that write them: docs/testing.md". This holds whether the docs are merged first, last or
-    never. A task added after the approval, or a task that changes another doc in passing, can
-    still conflict; the conflict card and Redo handle that, as before.
+    that write them: docs/testing.md". The docs pull request Forerunner opens at a session's end
+    when the repository guide changes (a test script added to main, say) does not add it from
+    the template either while that task's pull request is not merged, and says so the same way;
+    the review of the fix found that it did, with no docs/testing.md on main, once the plan's
+    docs were merged. This holds whether the docs are merged first, last or never. A tests task merged without the doc
+    leaves it to the next docs pull request. A docs pull request opened before the task existed
+    and still open (for a task added after the approval), or a task that changes another doc in
+    passing, can still conflict; the conflict card and Redo handle that, as before.
   - F25: only a pull request whose task builds on the stopped one, directly or through another
     not merged yet, reads "builds on". Any other waits for your Merge like any accepted pull
     request: the Overview shows its Merge with no sentence, and its Merge merges it on its own.
@@ -375,8 +383,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 - **Tests:**
   - `packages/runtime/test/intake-docs-no-conflict.test.ts` (F18, through the real daemon and
     the fake GitHub: the docs merged first, then the tests task, with no conflict; the tests task
-    first, then the docs; main with no docs/testing.md; and which docs each specialist and task
-    write).
+    first, then the docs; main with no docs/testing.md; main with no docs/testing.md and the
+    guide refreshed at a session's end after the docs merged, its docs pull request merged first;
+    a tests task merged without the doc, which the next refresh adds; and which docs each
+    specialist and task write).
   - `packages/runtime/test/dependent-branches-merge.test.ts` ("a chain that stops at one pull
     request says 'builds on' only of those that build on it ...", F25).
 - **Check in the app:**
@@ -389,7 +399,15 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      reads "conflicts with main".
   3. On another project, do the same, but merge the tests task's pull request first and the
      docs pull request after it: both merge.
-  4. On a project with tasks A, B built on A, C built on A, and D built on B and C (all
+  4. On a repository with no docs/testing.md on main, create a project with a brief whose plan
+     has a tests task, and approve the plan. Once the tests task's pull request is open, merge
+     the docs pull request on the Overview, then add a "test" script to package.json on main on
+     GitHub and start a short session. If the Overview then lists a new Forerunner docs pull
+     request, open it on GitHub: it changes AGENTS.md, does not add docs/testing.md, and its
+     description says "Left to the tasks that write them: docs/testing.md". Merge it,
+     then press **Merge** on the tests task's pull request: it merges, and no row reads
+     "conflicts with main".
+  5. On a project with tasks A, B built on A, C built on A, and D built on B and C (all
      accepted), press **Merge** on D. If the chain stops at B (for example "GitHub was still
      updating #B ..."), D's row reads "#D builds on #B, which is not merged yet: merge #B
      first.", while C's row has its **Merge** button with no sentence. Press **Merge** on C: it

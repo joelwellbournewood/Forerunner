@@ -78,6 +78,7 @@ import type {
   SessionStatusOutcome,
   SessionStatusUpdate,
 } from "./ports.ts";
+import { docsOpenTasksWrite } from "./task-docs.ts";
 
 /**
  * The PM keeps the standard project doc set current (spec G.5; ADR 0058). The eight docs
@@ -1131,14 +1132,25 @@ export class ProjectDocs implements ProjectDocsPort {
     // what changed in it.
     const guideBefore = readGuidePart(dir);
     // W8-guide-1: the guide rendered from its facts (this copy's checks, the default branch).
-    const res = await scaffoldDocs(dir, {
-      ...info,
-      guide: guideFactsOf(project, {
-        statusIssue: this.statusIssueState,
-        dir,
-        defaultBranch: target.base,
-      }),
-    });
+    // F18 (U-107): a standard doc an open task writes on its own branch (made from the default
+    // branch) is left to that task, as in the plan's docs pull request: adding it here too (the
+    // guide refresh at a session's end comes here once the plan's docs are merged) would make
+    // the two add the same file, and whichever merged second would conflict.
+    const tasksWrite = await docsOpenTasksWrite(this.deps.store, project.id);
+    const res = await scaffoldDocs(
+      dir,
+      {
+        ...info,
+        guide: guideFactsOf(project, {
+          statusIssue: this.statusIssueState,
+          dir,
+          defaultBranch: target.base,
+        }),
+      },
+      { skip: tasksWrite },
+    );
+    // Said on the pull request as the plan's says it: a missing doc left to a task.
+    const left = tasksWrite.filter((rel) => !existsSync(join(dir, fromPosix(rel))));
     const marker = await this.mark(project, dir);
     const written = [
       ...res.created,
@@ -1169,7 +1181,9 @@ export class ProjectDocs implements ProjectDocsPort {
           marker.status === "created" || marker.status === "replaced" ? marker.path : null,
         guideChanges: guideChangedLines(guideBefore, readGuidePart(dir)),
       });
-      const notes = `${markerNote}${guideWords(res, removed)}`;
+      const notes = `${markerNote}${guideWords(res, removed)}${
+        left.length ? `\n\nLeft to the tasks that write them: ${left.join(", ")}` : ""
+      }`;
       await git.commitAll(`${words.title}\n\n${words.list}`);
       // D-L4-24: a branch this project owns that GitHub already has (a merged or closed pull
       // request's, or the open one rebuilt) is replaced with a lease on the head just fetched;
