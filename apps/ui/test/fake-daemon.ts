@@ -831,7 +831,14 @@ export interface FakeDaemonState {
     report?: string;
     fullReport?: string;
     files?: string[];
-    webSources?: { url: string; title: string | null; refused: string | null; byHelper?: true }[];
+    webSources?: {
+      url: string;
+      title: string | null;
+      refused: string | null;
+      byHelper?: true;
+      /** F8: where a part of a long page started, in characters, when not at its start. */
+      offset?: number;
+    }[];
     stoppedBecause?: string;
     /** C5-left-1, CS-6: a run the policy moved to another credential (the daemon's words). */
     switchLine?: string;

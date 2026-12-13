@@ -38,7 +38,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-102 are open; U-036 is
+- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-103 are open; U-036 is
   won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
   `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
 
@@ -122,6 +122,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-103 | 2026-12-10, the owner's real project (F8) | A research task read about 20 pages, stopped at its budget with nothing written, and Continue started a run that read the same pages again and stopped the same way. A long page was read from its start only, under a note that said "only the first 2048 KiB" were read when far less had been. | The run that goes on is told what every paused run since the task last finished did: the pages it read (address and title), the pages it could not read, its searches, its note or, after a hard stop, its last words, and the files it changed; it reads a page again only for a passage it needs. The researcher writes its answer file early and adds to it while it reads. A long page comes in parts, each with a note saying where it was cut and how to read on (ADR 0112 and ADR 0107, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -333,6 +334,63 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   registry, routes, UI, `real-daemon.test.ts`, Playwright.
 - **Check in the app:** Extensions → Add an entry → its permissions are shown; Confirm enables
   it and nothing appears in the Inbox; Cancel adds nothing.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-103 Continue on a paused research task read the same pages again
+
+- **Found:** 2026-12-10, the owner's real project (finding F8): a research task read about 20
+  pages and stopped at its budget with no answer file; Continue (with a note) started a run that
+  read the same pages again and stopped the same way, three times. A long specification
+  (RFC 5545) was read from its start each time, under "[The page was cut: only the first 2048 KiB
+  or the requested characters were read.]", when 30,000 characters had cut it.
+- **Cause:** the brief of the run that goes on (`whereTheLastRunStopped` in
+  `packages/runtime/src/session/task-context.ts`) carried only the newest stopped run's note and
+  files: after a hard stop, no note and no file, so nothing, and never the pages any run had read
+  (each Run row keeps them as `webSources`, for the drawer and the critic only), nor anything of
+  the runs before it. The researcher's instructions said to read every source before answering,
+  so a stopped run had written nothing. The page reader's note
+  (`packages/capabilities/src/web/fetch.ts`, `renderWebPage`) named the byte limit whichever
+  limit had cut, gave no length and no way to read on; on an API key the loop's compressor then
+  cut the middle of the page again.
+- **Fix:** `fix/f8-continue-carries`. "Where the last run stopped" now lists, from the stored
+  Run rows, what every run that stopped since the task last finished did: its pages (once each,
+  with title and the parts read), the pages it could not read, its searches (now kept on the Run
+  row), its note or its last words, and the files it changed, with "Read a page again only for a
+  passage you need, and write the answer file from what you already found."; a run that finished
+  the task starts the list again. A run that reads pages and writes a file is told to write it
+  early and add to it; the researcher's instructions (1.3.0) say the same. `web_fetch` reads a
+  long page in parts of 12,000 characters (up to 15,000 when asked) with a true note ("[Cut at
+  12,000 of 372,000 characters: read on with offset 12000.]") and an `offset` to read on; a part
+  stays within what one tool result could cost before (4,000 tokens), so the compressor never
+  cuts it. The session log names a later part by where it starts ("read the web page
+  www.rfc-editor.org/rfc/rfc5545.txt from character 12,000"), and the task's drawer says
+  "in 2 parts, from character 0 and 12,000", so going on through a page does not look like
+  reading it again. ADR 0112, ADR 0107 and ADR 0003, amendments of 2026-12-13. From the review of
+  the fix: the first version let one read be 50,000 characters, about three times what one tool
+  result could cost before, and showed a later part like a second read of the page.
+  The wrap-up line and the reserve are another fix (the same finding's faults (a) and (b)).
+- **Tests:** `packages/runtime/test/continue-carries.test.ts` (two paused runs, a restart and
+  Continue with a note: the first run's search and the second run's two parts of a long page in
+  the session log, the drawer route and the next brief; a hard stop; a Redo starts the list
+  again), `packages/runtime/test/where-last-run-stopped.test.ts` ("F8: ..."),
+  `packages/runtime/test/task-usage-limit.test.ts` ("F8: ...": a subscription run's search
+  reaches the brief of the key's run), `packages/capabilities/test/web-fetch.test.ts` ("F8:
+  ..."), `packages/runtime/test/research-web.test.ts` ("F8: ..." and "a later part of a long page
+  names where it starts"), `apps/ui/test/real-daemon-tasks.test.ts` ("F8: ..."),
+  `apps/ui/test/tasks.test.tsx` ("F8: ..."), `registry.test.ts` ("F8: ...").
+- **Check in the app:**
+  1. On a project, add a research task with a small budget (CHF 0.30) whose brief needs several
+     web pages, and start a session. When its Inbox card says it paused, the session log lists
+     the pages it read ("read the web page ...").
+  2. Open the task's folder: the answer file is there with what was found so far.
+  3. Press **Continue** on the card. In the session log, the new run reads few or none of the
+     pages the first run read, and the answer file grows.
+  4. If it pauses again, quit and start the app, then press **Continue** with a note: again the
+     next run reads few of the pages already read, and it follows your note.
+  5. On a task whose source is a long specification, the session log may list the same page
+     more than once: a further part reads "read the web page www.rfc-editor.org/rfc/rfc5545.txt
+     from character 12,000", not the plain line again, and the task's drawer lists the page once
+     with "in 2 parts, from character 0 and 12,000".
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

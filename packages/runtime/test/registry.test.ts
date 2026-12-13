@@ -994,3 +994,20 @@ describe("w15-review, wave 15", () => {
     );
   });
 });
+
+describe("F8: the researcher's answer file grows during the run", () => {
+  it("it writes the answer file early, adds to it as it reads, and reads a long page in parts", () => {
+    // The owner's real project (10 Dec 2026): three runs read pages and stopped at the budget
+    // with no answer file, so each Continue started over. The file is the work, not a note.
+    const prompt = loadRegistry(REGISTRY).specialist("researcher").prompt;
+    expect(prompt).toContain(
+      "Write the answer file early, after the first few sources, and add to it as you read",
+    );
+    expect(prompt).toContain(
+      "That file is the work, not a scratch note: if your run is stopped, the next run goes on from it.",
+    );
+    expect(prompt).toContain("A long page comes in parts: read on with `offset`");
+    // The rule it replaces asked for every source before any answer.
+    expect(prompt).not.toContain("Read every source named in the brief before answering.");
+  });
+});

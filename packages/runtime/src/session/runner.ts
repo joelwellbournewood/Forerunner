@@ -1360,6 +1360,25 @@ function webPageName(url: string): string {
 }
 
 /**
+ * Where a part of a long page starts, for a step line (review of F8): " from character 12,000"
+ * when the call read on from an `offset`, nothing for the page's start. Without it a later part
+ * read the same as reading the page again from its start.
+ */
+function webPartWords(input: unknown): string {
+  const offset =
+    input && typeof input === "object" ? (input as Record<string, unknown>).offset : undefined;
+  return typeof offset === "number" && Number.isInteger(offset) && offset > 0
+    ? ` from character ${offset.toLocaleString("en-US")}`
+    : "";
+}
+
+/** A web_fetch step's page in words: "the web page <host><path>[ from character N]". */
+function webPageWords(step: Extract<TaskStep, { kind: "tool" }>, cut: (s: string) => string) {
+  const url = inputField(step.input, "url");
+  return url ? `the web page ${cut(webPageName(url))}${webPartWords(step.input)}` : "a web page";
+}
+
+/**
  * skills-run fixup (SK-2): what a use_skill call tried to read, in words ("the release-notes
  * skill", "templates/notes.md of the release-notes skill", or "a skill" when its name fails the
  * name rule or the call came without its input). Never the tool's name (before: "use skill").
@@ -1387,10 +1406,7 @@ function refusedWhat(name: string, step: Extract<TaskStep, { kind: "tool" }>, pa
     const cmd = inputField(step.input, "command", "argv", "cmd");
     return `run ${cut(cmd || "a command")}`;
   }
-  if (name === "web_fetch" || name === "webfetch") {
-    const url = inputField(step.input, "url");
-    return url ? `read the web page ${cut(webPageName(url))}` : "read a web page";
-  }
+  if (name === "web_fetch" || name === "webfetch") return `read ${webPageWords(step, cut)}`;
   return `use ${name.replace(/_/g, " ")}`;
 }
 
@@ -1483,10 +1499,8 @@ export function stepLine(step: Extract<TaskStep, { kind: "tool" }>): string {
     const query = inputField(step.input, "query");
     return query ? `searched the web for ${cut(query)}${failed}` : `searched the web${failed}`;
   }
-  if (name === "web_fetch" || name === "webfetch") {
-    const url = inputField(step.input, "url");
-    return url ? `read the web page ${cut(webPageName(url))}${failed}` : `read a web page${failed}`;
-  }
+  if (name === "web_fetch" || name === "webfetch")
+    return `read ${webPageWords(step, cut)}${failed}`;
   return `used ${name.replace(/_/g, " ")}${failed}`;
 }
 

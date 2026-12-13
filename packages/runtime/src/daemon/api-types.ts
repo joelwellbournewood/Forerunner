@@ -725,6 +725,12 @@ export const TaskDetailView = z.object({
             refused: z.string().nullable(),
             /** helpers-visible (HL-16): read by the run's helper, shown "(read by its helper)". */
             byHelper: z.literal(true).optional(),
+            /**
+             * F8: a part of a long page read from this character on (absent: from its start).
+             * The drawer lists the page once with where its parts started ("from character
+             * 12,000"), so a run that read on is not taken for one that read it again.
+             */
+            offset: z.number().int().positive().optional(),
           }),
         )
         .optional(),

@@ -432,6 +432,14 @@ get `ask_helper` by default.
   `answer.md`" beside a brief naming `mdn-css-2026.md` left a stray `answer.md`). The researcher,
   data analyst, designer and science evaluator say so (1.1.0); `test/registry.test.ts`
   'w15-review, wave 15' fails on any prompt line "Write `<file>.md`".
+- A specialist whose work is a file it builds from sources writes that file early and adds to
+  it as it reads, so a run stopped at its budget leaves part of the work for the next one (F8,
+  U-103: three research runs read pages and stopped with nothing written). The researcher says
+  so (1.3.0: "Write the answer file early, after the first few sources, and add to it as you
+  read", "That file is the work, not a scratch note"), and reads a long page in parts with
+  `offset` only where the question needs it; `test/registry.test.ts` "F8: ..." checks these
+  phrases. The executor adds the same rule to the brief of every run that reads web pages and
+  writes a file (`WEB_WRITE_AS_YOU_GO_LINE`, `runtime.md` "Web research").
 - No timestamps, ids or hashes in a prompt (they break prompt caching; `assertStablePrefix`
   rejects them). Today's date goes in the brief (the user message), never the prompt (W15-31).
 - The critic prompt stays independent: it never sees the worker's reasoning, never edits,

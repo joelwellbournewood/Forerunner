@@ -1767,7 +1767,11 @@ the same lines, you get the usual conflict card), and its brief starts with "Whe
 stopped": the run's note, the files it changed and its to-do list, with its first item as the
 next step, and whether the project's checks passed on that work (the end of a failed check's
 output is quoted to it as data). A run that stopped before it could write a note says so and
-lists the files. When Forerunner tells a run to wrap up, it asks it to finish the step it is on,
+lists the files. The brief also says what every paused run since the task last finished did: the
+web pages it read and could not read, its searches, its note (or, when it left none, the last
+thing it said) and the files it changed, so a research task that goes on reads a page again only
+for a passage it needs. A researcher writes its answer file early and adds to it while it reads,
+so a run that is stopped leaves part of the answer. When Forerunner tells a run to wrap up, it asks it to finish the step it is on,
 leave the files building and working, and undo or keep out of use a change it cannot finish. **Cancel** on a paused task sets its work aside
 and names the tasks that will be stuck ("Drops it. Its work so far is set aside unless a later
 task built on it; Undo brings it back."); in a project's folder that another task has built on
@@ -1794,7 +1798,9 @@ task**. Nothing waits silently with only a "Resume" that would run into the same
 
 Research reads the web on both credentials, the API key and a Claude subscription, with
 Forerunner's own page reader: the researcher and the science evaluator read web pages by their
-address, with a GET and no passwords or cookies, at most 2 MB per page. Whatever a project says,
+address, with a GET and no passwords or cookies, at most 2 MB per page. A long page is read in
+parts of about 12,000 characters: each part says where it was cut and how long the page is, and
+the agent reads on from there only when it needs to. Whatever a project says,
 research never reads this computer (Forerunner itself included) or your home or office network.
 
 **Web pages research may read** is one setting per project (Settings, per project; the project's

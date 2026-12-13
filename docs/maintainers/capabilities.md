@@ -916,17 +916,39 @@ unless `FORERUNNER_WEB_FETCH=off`.
   br decompressed) up to `maxBytes` (2 MiB) within `timeoutMs` (30 s) and the run's signal;
   charset from the header. HTML through the browser's `extractFromHtml`/`renderExtract` (40
   links at most); text, JSON, XML, CSV, YAML, markdown as they are; other types `not_supported`.
-  The visible text is cut at `maxChars` (default 30,000, the model may ask 500 to 60,000).
+  A long page is read in parts (F8): the text from `offset` (default 0, characters of the
+  page's text: an HTML page's visible text, a text page's body), at most `maxChars` of it
+  (`DEFAULT_WEB_MAX_CHARS` 12,000, about 3,000 tokens; the model may ask 500 to `WEB_MAX_CHARS`
+  15,000, and a larger `maxChars` is refused by the schema; the description names `offset`, not
+  `maxChars`). A part after the first leaves out the headings, links and forms the first part
+  listed. An HTML part whose title, headings, links or hidden passages would push the answer
+  past 15,000 characters is shortened. So one result, with its header, its note and the
+  runtime's data envelope, stays within 4,000 tokens, what the loop's compressor let one tool
+  result reach before F8 (ADR 0003, amendment 2026-12-13): every part arrives whole and one read
+  costs no more than it could before. F8's review: the first version allowed 50,000 characters,
+  about 12,500 tokens a call, sent again on every later call of the run.
 - **Errors in words.** A refusal by the rules is `domain_not_allowed` "Refused: <why>." and
   an audit row (`allowed: false`, `deniedReason`); an error status, a non-text page, too many
   redirects, a host not found, a timeout are `unavailable` / `not_supported` with one
   sentence. The loop driver returns the message to the model as `ERROR: ...`.
-- **The result.** `renderWebPage`: the final address, status and title, "redirected from" and
-  the cut note when they apply, the read time ("read 2026-11-09 04:24 UTC", `readAtWords`,
-  W15-31: a brief that asks for access dates is answered from the page), then the text;
+- **The result.** `renderWebPage`: the final address, status and title, "redirected from" when
+  it applies, the read time ("read 2026-11-09 04:24 UTC", `readAtWords`, W15-31: a brief that
+  asks for access dates is answered from the page), the cut note on its own line, then the text;
   `untrusted: { source: "web_page", origin }`; `artifacts` with `readAt` (ISO), the address,
-  final address, status, title, type, characters, `truncated`
+  final address, status, title, type, characters, `truncated`, `offset`, `totalChars`
   (the executor's source log reads them, `runtime.md` "Web research").
+- **The cut note (`cutNote`, F8).** Where the part starts and ends, the length of the page's
+  text, and the offset that reads on: "[Cut at 12,000 of 372,000 characters: read on with
+  offset 12000.]", "[Characters 12,000 to 24,000 of 372,000: read on with offset 24000.]",
+  "[Characters 360,000 to 372,000 of 372,000: the end of the page.]", "[Offset 400000 is past
+  the end of the page: it has 372,000 characters.]". Over the byte limit it says so and gives
+  no length it does not know: "[Cut at 1,000 characters: the page is larger than the 1 KiB this
+  reader takes, so the rest cannot be read.]". No note for a whole page. Before F8 it said
+  "only the first 2048 KiB or the requested characters were read" whichever had cut the page,
+  and nothing could read past the cut. The loop's compressor keeps its default profile for
+  `web_fetch`; a part is under its 4,000-token cap, so its truncation does not cut it and no
+  later cut contradicts the note (`runtime.md`, "Web research"). Tests:
+  `test/web-fetch.test.ts` "F8: ...".
 
 Not here: web search (Anthropic's server tool on an API key, Claude Code's WebSearch on a
 subscription: `runtime.md` "Web research"), reading through a proxy (only the sentence above),

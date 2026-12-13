@@ -655,15 +655,26 @@ export function reviewStopWords(
   }
 }
 
+/** One page a run read or could not read, as the task drawer lists it (`runWebSources`). */
+type DrawerWebSource = {
+  url: string;
+  title: string | null;
+  refused: string | null;
+  byHelper?: true;
+  /** F8: the character a part of a long page was read from, when not its start. */
+  offset?: number;
+};
+
 /**
  * The web pages a run read and those it could not read (ADR 0107, C-72), from its Run row's
- * `webSources` artifact (`webSourceArtifact`): the address it asked for, the page's title, and
- * why one was not read, in words. Nothing of the page's text.
+ * `webSources` artifact (`webSourceArtifact`): the address it asked for, the page's title, why
+ * one was not read, in words, and where a part of a long page started (F8). Nothing of the
+ * page's text.
  */
 export function runWebSources(
   artifacts: readonly JsonValue[] | null | undefined,
-): { url: string; title: string | null; refused: string | null; byHelper?: true }[] {
-  const out: { url: string; title: string | null; refused: string | null; byHelper?: true }[] = [];
+): DrawerWebSource[] {
+  const out: DrawerWebSource[] = [];
   for (const a of artifacts ?? []) {
     if (!a || typeof a !== "object" || Array.isArray(a)) continue;
     const list = (a as { webSources?: unknown }).webSources;
@@ -682,6 +693,10 @@ export function runWebSources(
             : null,
         // helpers-visible (HL-16): a page its helper read, said "(read by its helper)".
         ...(o.via === "helper" ? { byHelper: true as const } : {}),
+        // F8: a later part of a long page ("from character 12,000" in the drawer).
+        ...(typeof o.offset === "number" && Number.isInteger(o.offset) && o.offset > 0 && !o.error
+          ? { offset: o.offset }
+          : {}),
       });
     }
   }

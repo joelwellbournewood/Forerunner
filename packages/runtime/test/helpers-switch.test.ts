@@ -47,14 +47,17 @@ const SPECIALISTS = [
   "tester",
   "writer-marketing",
 ];
-/** The versions the Helpers section bumped (HL-14): each file's prompt_version changes with it. */
+/**
+ * The versions the Helpers section bumped (HL-14): each file's prompt_version changes with it.
+ * The researcher's is 1.3.0 since F8 (its answer file grows during the run).
+ */
 const VERSIONS: Record<string, string> = {
   coder: "1.1.0",
   "data-analyst": "1.2.0",
   designer: "1.2.0",
   "migration-specialist": "1.1.0",
   "ops-deploy": "1.1.0",
-  researcher: "1.2.0",
+  researcher: "1.3.0",
   reviewer: "1.2.0",
   "science-evaluator": "1.2.0",
   tester: "1.2.0",

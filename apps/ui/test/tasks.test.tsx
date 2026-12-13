@@ -1910,6 +1910,38 @@ describe("w15-review, wave 15", () => {
       "Read: Pages (https://pages.cloudflare.com/)",
     ]);
   });
+
+  /**
+   * Review of F8: a long page is read in parts, and the drawer listed it as "Read: RFC 5545
+   * (...)" whichever part a run read, so a run that went on with part 3 looked like one that
+   * read the page again from its start.
+   */
+  it("F8: a page read in parts says where they started, so going on is not taken for reading it again", async () => {
+    const harness = createHarness();
+    const rfc = "https://www.rfc-editor.org/rfc/rfc5545.txt";
+    const work = harness.daemon.state.runs.find((r) => r.taskId === "task_2");
+    if (work)
+      work.webSources = [
+        { url: rfc, title: "RFC 5545", refused: null },
+        { url: rfc, title: "RFC 5545", refused: null, offset: 24_000 },
+        { url: "https://example.org/b", title: "Page B", refused: null, offset: 12_000 },
+        { url: rfc, title: "RFC 5545", refused: null, offset: 12_000 },
+        { url: rfc, title: "RFC 5545", refused: null, offset: 12_000 },
+        { url: "https://example.org/a", title: "Page A", refused: null },
+      ];
+    renderApp("/projects/proj_atlas/tasks?task=task_2", harness);
+    const drawer = await screen.findByTestId("task-drawer");
+    const web = await within(await workRunOf(drawer)).findByTestId("drawer-web");
+    expect(
+      within(web)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "Read: RFC 5545 (https://www.rfc-editor.org/rfc/rfc5545.txt) in 3 parts, from character 0, 12,000 and 24,000",
+      "Read: Page B (https://example.org/b) from character 12,000",
+      "Read: Page A (https://example.org/a)",
+    ]);
+  });
 });
 
 /**

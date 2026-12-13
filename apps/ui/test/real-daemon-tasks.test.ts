@@ -52,6 +52,7 @@ import { readSseStream } from "../src/api/sse.ts";
 import { taskStepsFromLog } from "../src/lib/session-steps.ts";
 import { actionExplain, reviewLevelName, reviewLevelValue } from "../src/lib/task-actions.ts";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
+import { webPartsWords, webSourcesOnce } from "../src/pages/project/TaskDrawer.tsx";
 import {
   composeWithRolePlayer,
   DefinitionReader,
@@ -3418,7 +3419,12 @@ describe("polish-words, wave 13: Cancel on a ready task holding its work so far 
 
 describe("w15-run, wave 15", () => {
   /** A daemon on the fake provider (one micro-USD a token), its client, and its model calls. */
-  async function world(replies: ScriptedReply[], name: string) {
+  async function world(
+    replies: ScriptedReply[],
+    name: string,
+    /** More of the daemon's composition (F8: the page reader's loopback seam). */
+    over: Partial<ComposeOptions> = {},
+  ) {
     const home = mkdtempSync(join(tmpdir(), `fr-ui-real-w15run-${name}-`));
     const clock = new SimulatedClock("2026-11-09T09:00:00Z");
     const fake = new FakeProvider({ clock, latency: "none", onNoMatch: "echo", replies });
@@ -3441,6 +3447,7 @@ describe("w15-run, wave 15", () => {
       appVersion: "0.0.0-ui-contract",
       sandboxDetection: NO_ENGINE,
       startServices: false,
+      ...over,
     };
     const open = async () => {
       const rt = await composeRuntime(options);
@@ -3506,6 +3513,85 @@ describe("w15-run, wave 15", () => {
     (r.system ?? "").includes(`You are the ${role} specialist`);
   const heardWrapUp = (r: ModelRequest) =>
     JSON.stringify(r.messages.at(-1) ?? "").includes(WRAP_UP_MARK);
+
+  /**
+   * Review of F8: a long page is read in parts (`offset`), and a later part read "read the web
+   * page <address>" in the session log and the same "Read: ..." row in the drawer as reading it
+   * again from its start, so the person could not tell a run that goes on from one that starts
+   * over (U-103, "Check in the app").
+   */
+  it("F8: GET /tasks/:id and the session log: a long page read in parts says where each later part started", async () => {
+    // A plain-text specification of 20,000 characters: two parts of at most 12,000.
+    const spec = Array.from(
+      { length: 2_000 },
+      (_, i) => `line ${String(i).padStart(4, "0")}\n`,
+    ).join("");
+    const pages = createServer((_q, res) => {
+      res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+      res.end(spec);
+    });
+    await new Promise<void>((r) => pages.listen(0, "127.0.0.1", () => r()));
+    const host = `127.0.0.1:${(pages.address() as AddressInfo).port}`;
+    const url = `http://${host}/rfc5545.txt`;
+    const researcher = isRole("researcher");
+    const w = await world(
+      [
+        ...accepts,
+        toolReply("web_fetch", { url }, "Reading the specification.", { when: researcher }),
+        toolReply("web_fetch", { url, offset: 12_000 }, "Reading on.", { when: researcher }),
+        toolReply(
+          "write_file",
+          { path: "calendar.md", content: "# Calendar files\n\n- A UID on every VEVENT.\n" },
+          "Writing calendar.md.",
+          { when: researcher },
+        ),
+        textReply("Wrote calendar.md from the specification.\n\nLeft to do: nothing", {
+          when: researcher,
+          times: Number.POSITIVE_INFINITY,
+        }),
+      ],
+      "parts",
+      // The page server is on this computer: the page reader's development seam, as the bench.
+      { webReadLoopback: true },
+    );
+    const { rt, client } = await w.open();
+    try {
+      const project = await client.createProject({ name: "Calendar", goal: "Calendar files" });
+      const created = await client.createTask(project.id, {
+        title: "Find what a calendar file needs",
+        outcome: `calendar.md says what a calendar file needs, citing ${url}`,
+        acceptanceCriteria: ["calendar.md names the page it read"],
+        priority: "medium",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 2_000_000,
+        specialist: "researcher",
+        riskTier: 1,
+      });
+      const sessionId = await sessionOn(client, project.id);
+      // The session log: the first part as before, the second part named by where it starts.
+      const steps = (await client.sessionEvents(sessionId))
+        .filter((e) => e.type === "task.step")
+        .map((e) => (e.payload as { text?: string }).text ?? "");
+      expect(steps).toContain(`read the web page ${host}/rfc5545.txt`);
+      expect(steps).toContain(`read the web page ${host}/rfc5545.txt from character 12,000`);
+      // The drawer: the run's two reads of the page, the second with where it started, listed as
+      // one row that says it was read in two parts.
+      const run = (await client.task(created.id)).runs.find((r) => r.kind === "work");
+      expect(run?.webSources).toEqual([
+        { url, title: null, refused: null },
+        { url, title: null, refused: null, offset: 12_000 },
+      ]);
+      expect(
+        webSourcesOnce(run?.webSources ?? []).map((s) => `${s.url}${webPartsWords(s.parts)}`),
+      ).toEqual([`${url} in 2 parts, from character 0 and 12,000`]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      pages.closeAllConnections();
+      await new Promise<void>((r) => pages.close(() => r()));
+    }
+  }, 120_000);
 
   // d1116-budget-all (BA-4): each work run keeps room in its task's budget for its review (CHF
   // 0.04 here), so the budget that leaves the run the CHF 0.15 this scenario needs is CHF 0.19

@@ -26,6 +26,8 @@ export interface WebSource {
   error?: string;
   /** When it was read (ISO), as the page reader said (W15-31). */
   readAt?: string;
+  /** Where the part read starts in the page's text, in characters, when not at the start (F8). */
+  offset?: number;
   /**
    * helpers-visible (HL-16, ADR 0125): read by the run's helper in its own run, not by the
    * specialist; the critic and the task drawer say "(read by its helper)".
@@ -42,6 +44,9 @@ export const MAX_SOURCE_CHARS = 8_000;
 export const MAX_SOURCES = 12;
 
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+/** A part's start (F8): a positive whole number of characters, else none (the page's start). */
+const offsetOf = (v: unknown): number | undefined =>
+  typeof v === "number" && Number.isInteger(v) && v > 0 ? v : undefined;
 
 /**
  * `tools` with its `web_fetch` (if any) wrapped so every call is appended to `log`: the page's
@@ -74,6 +79,7 @@ export function withWebSourceLog(
           ...(str(a.finalUrl) ? { finalUrl: str(a.finalUrl) } : {}),
           ...(typeof a.status === "number" ? { status: a.status } : {}),
           ...(str(a.title) ? { title: str(a.title) } : {}),
+          ...(offsetOf(a.offset) ? { offset: offsetOf(a.offset) } : {}),
           ...(r.isError
             ? { error: redact(r.content).slice(0, 300) }
             : { text: redact(r.content).slice(0, MAX_SOURCE_CHARS) }),
@@ -105,6 +111,7 @@ export function webSourceArtifact(log: readonly WebSource[]): JsonObject {
               ...(s.finalUrl && s.finalUrl !== s.url ? { finalUrl: s.finalUrl } : {}),
               ...(s.status !== undefined ? { status: s.status } : {}),
               ...(s.title ? { title: s.title } : {}),
+              ...(s.offset ? { offset: s.offset } : {}),
               ...(s.via ? { via: s.via } : {}),
             },
     ),
@@ -131,6 +138,7 @@ export function reviewSourcesArtifact(log: readonly WebSource[]): JsonObject {
         ...(s.title ? { title: s.title } : {}),
         ...(s.error ? { error: s.error } : {}),
         ...(s.readAt ? { readAt: s.readAt } : {}),
+        ...(s.offset ? { offset: s.offset } : {}),
         ...(s.via ? { via: s.via } : {}),
         ...(keepText ? { text: (s.text ?? "").slice(0, MAX_SOURCE_CHARS) } : {}),
       };
@@ -166,6 +174,7 @@ export function keptSourcesOf(artifacts: readonly unknown[] | null | undefined):
       ...(str(o.title) ? { title: str(o.title) } : {}),
       ...(str(o.error) ? { error: str(o.error) } : {}),
       ...(str(o.readAt) ? { readAt: str(o.readAt) } : {}),
+      ...(offsetOf(o.offset) ? { offset: offsetOf(o.offset) } : {}),
       ...(o.via === "helper" ? { via: "helper" as const } : {}),
       ...(typeof o.text === "string" ? { text: o.text } : {}),
     });
@@ -202,7 +211,7 @@ export function searchSeenOf(results: readonly WebSearchHit[]): SearchSeen[] {
 }
 
 /** An address as the evidence compares them: no fragment, no trailing slash, host in lower case. */
-function sameAddress(url: string): string {
+export function sameAddress(url: string): string {
   try {
     const u = new URL(url);
     u.hash = "";
@@ -260,17 +269,22 @@ export function webSourceEvidence(
     const where = s.finalUrl ?? s.url;
     opened.add(sameAddress(s.url));
     opened.add(sameAddress(where));
-    if (seen.has(sameAddress(where))) continue;
-    seen.add(sameAddress(where));
+    // F8: a long page read in parts is one input file per part, each named by where it starts.
+    const part = s.offset ? `, from character ${s.offset.toLocaleString("en-US")}` : "";
+    const key = `${sameAddress(where)}${s.offset ? ` @${s.offset}` : ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     if (before && s.text === undefined) {
       unavailable.push({
-        name: `web page ${where}`,
+        name: `web page ${where}${part}`,
         reason: "an earlier run of this task read it; its text was not kept for this review",
       });
       continue;
     }
     if (inputFiles.length >= MAX_SOURCES) {
-      artifacts.push(`web page read (text not included, over ${MAX_SOURCES} pages): ${where}`);
+      artifacts.push(
+        `web page read (text not included, over ${MAX_SOURCES} pages): ${where}${part}`,
+      );
       continue;
     }
     // W15-31: when the page was read, so a cited access date can be checked.
@@ -280,7 +294,7 @@ export function webSourceEvidence(
     const when = s.via ? `${READ_BY_HELPER}${at ? ` ${at}` : ""}` : at ? `read ${at}` : "";
     const how = [when, before ? "by an earlier run of this task" : ""].filter(Boolean).join(" ");
     inputFiles.push({
-      path: `web page ${where}${how ? ` (${how})` : ""}`,
+      path: `web page ${where}${part}${how ? ` (${how})` : ""}`,
       content: s.text ?? "",
     });
   }
