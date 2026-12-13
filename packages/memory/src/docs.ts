@@ -227,12 +227,19 @@ async function readOrNull(p: string): Promise<string | null> {
  * and a `CLAUDE.md` without the import gets `@AGENTS.md` as its first line, once. The guide is
  * written only with its facts (`project.guide`): a caller that has none (an older one) leaves
  * the guide out. And Forerunner's untouched `docs/status.md` template is taken out (W8-guide-2);
- * a `docs/status.md` anyone wrote or changed stays.
+ * a `docs/status.md` anyone wrote or changed stays. F18: a templated doc named in `opts.skip`
+ * (repo-relative, as `docFile` names it) is not written: the plan's docs pull request leaves a
+ * doc that a planned task writes to that task (the guide is never skipped).
  */
-export async function scaffoldDocs(repoDir: string, project: ProjectInfo): Promise<ScaffoldResult> {
+export async function scaffoldDocs(
+  repoDir: string,
+  project: ProjectInfo,
+  opts: { skip?: readonly string[] } = {},
+): Promise<ScaffoldResult> {
   const out: ScaffoldResult = { created: [], existing: [], updated: [], removed: [] };
   for (const doc of STANDARD_DOCS) {
     const rel = docFile(doc);
+    if (!isGuideDoc(doc) && opts.skip?.includes(rel)) continue;
     const abs = join(repoDir, fromPosix(rel));
     if (isGuideDoc(doc)) {
       if (!project.guide) continue;

@@ -37,6 +37,7 @@ import type {
   JsonValue,
   ProjectRow,
   StateStore,
+  TaskRow,
 } from "@forerunner/state";
 import { z } from "zod";
 import {
@@ -3262,7 +3263,7 @@ export class IntakeService {
     docs: Record<string, string>,
   ): Promise<Extract<IntakeDocsOutcome, { target: "workspace" }>> {
     const dir = this.workspaceDir(project.id);
-    const r = await writeDocSet(dir, docs, project, null);
+    const { left: _left, ...r } = await writeDocSet(dir, docs, project, null);
     return { target: "workspace", dir, ...r };
   }
 
@@ -3296,7 +3297,7 @@ export class IntakeService {
     // An empty repository (just created on GitHub): the approved doc set is its first commit
     // on the default branch, with nothing to review it against (ADR 0106). Before, the branch
     // below failed ("'origin/main' is not a commit") and the docs went to a folder nobody read.
-    let first: Awaited<ReturnType<typeof writeDocSet>> | null = null;
+    let first: Omit<Awaited<ReturnType<typeof writeDocSet>>, "left"> | null = null;
     await ensureBaseBranch({
       git,
       cloneUrl: info.cloneUrl,
@@ -3306,11 +3307,17 @@ export class IntakeService {
       ...(auth ? { auth } : {}),
       ...(this.deps.identity ? { identity: this.deps.identity } : {}),
       first: async (scratch) => {
-        first = await writeDocSet(scratch, docs, project, info.defaultBranch);
+        const { left: _left, ...set } = await writeDocSet(
+          scratch,
+          docs,
+          project,
+          info.defaultBranch,
+        );
+        first = set;
         return "docs: start the repository with the project's doc set\n\nThe repository was empty; Forerunner made this first commit from the approved plan so the project's work has a branch to start from.";
       },
     });
-    const firstSet = first as Awaited<ReturnType<typeof writeDocSet>> | null;
+    const firstSet = first as Omit<Awaited<ReturnType<typeof writeDocSet>>, "left"> | null;
     if (firstSet)
       return {
         target: "repository",
@@ -3326,7 +3333,13 @@ export class IntakeService {
     // brief: ...") is gone with the branch that wrote it.
     const branch = await this.intakeBranchFor(host, repo, git, project);
     await git.createBranch(branch, `origin/${info.defaultBranch}`);
-    const r = await writeDocSet(dir, docs, project, info.defaultBranch);
+    // F18: the plan's tasks branch from the default branch, not from this pull request: a
+    // standard doc one of them writes is left to it, so the two never change the same file
+    // (the person may merge this pull request before the tasks, after them, or never).
+    const tasks = await this.deps.store.task.list({ project_id: project.id } as never);
+    const { left, ...r } = await writeDocSet(dir, docs, project, info.defaultBranch, {
+      leaveOut: docsTasksWrite(tasks),
+    });
     const commit = await git.commitAll(
       `docs: project doc set from the brief\n\nDrafted by Forerunner from the project's brief: ${docSetWords(r)}.`,
     );
@@ -3352,6 +3365,8 @@ export class IntakeService {
           ? `\nThe repository guide, from the project's facts: ${guideFiles.join(", ")}`
           : ""
       }\nKept as they were: ${r.kept.join(", ") || "none"}${
+        left.length ? `\nLeft to the tasks that write them: ${left.join(", ")}` : ""
+      }${
         // d1109-onerepo-link: a take-over's docs pull request says whose the repository is now.
         r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, name)}` : ""
       }\n\nOpened by Forerunner.\n\n${
@@ -3440,7 +3455,9 @@ export function docSetWords(r: {
  * `renderStandardDoc` for that path), which the draft replaces; a file anyone edited stays.
  * Paths are the allowlisted repo-relative posix paths of the proposal. The install marker
  * (`.forerunner/project.json`, spec A.4) goes beside the set as the creation-time scaffold
- * writes it, never over another project's.
+ * writes it, never over another project's. F18: a doc in `leaveOut` (one a planned task
+ * writes, `docsTasksWrite`) is neither drafted nor scaffolded; `left` lists those the set would
+ * have written (drafted, or missing and so from the template).
  */
 async function writeDocSet(
   dir: string,
@@ -3448,22 +3465,31 @@ async function writeDocSet(
   project: Pick<ProjectRow, "id" | "name" | "goal" | "repos" | "settings">,
   // W8-guide-1: the repository's default branch for the guide's facts; null for a folder.
   defaultBranch: string | null,
+  opts: { leaveOut?: readonly string[] } = {},
 ): Promise<{
   written: string[];
   kept: string[];
   scaffolded: string[];
   marker: InstallMarkerWrite;
+  left: string[];
 }> {
   const written: string[] = [];
   const kept: string[] = [];
+  const leaveOut = opts.leaveOut ?? [];
+  const left: string[] = [];
   const info = { name: project.name, goal: project.goal, repos: project.repos };
   for (const rel of Object.keys(docs).sort()) {
     if (!allowedDocPath(rel)) {
       throw new ForerunnerError("validation", `intake: doc path not allowed: ${rel}`);
     }
     const abs = join(dir, fromPosix(rel));
-    if (existsSync(abs) && !(await isScaffoldPlaceholder(rel, abs, info))) {
+    const placeholder = existsSync(abs) && (await isScaffoldPlaceholder(rel, abs, info));
+    if (existsSync(abs) && !placeholder) {
       kept.push(rel);
+      continue;
+    }
+    if (leaveOut.includes(rel)) {
+      left.push(rel);
       continue;
     }
     await mkdir(join(dir, fromPosix(rel.slice(0, rel.lastIndexOf("/") + 1) || ".")), {
@@ -3483,10 +3509,14 @@ async function writeDocSet(
   // W8-guide-1, -2: the guide from its facts (only the Forerunner that made the project writes
   // a doc set at all: a project worked on together gets the plan-only form, OR-15), and
   // Forerunner's untouched status template taken out.
-  const scaffold = await scaffoldDocs(dir, {
-    ...info,
-    guide: guideFactsOf(project, { dir, defaultBranch }),
-  });
+  for (const rel of leaveOut)
+    if (!left.includes(rel) && !kept.includes(rel) && !existsSync(join(dir, fromPosix(rel))))
+      left.push(rel);
+  const scaffold = await scaffoldDocs(
+    dir,
+    { ...info, guide: guideFactsOf(project, { dir, defaultBranch }) },
+    { skip: leaveOut },
+  );
   // d1109-onerepo-link (ADR 0058 amended): a take-over replaces the marker of exactly the
   // projects it took the repository over from; any other project's is kept.
   const marker = await writeInstallMarker(
@@ -3494,7 +3524,43 @@ async function writeDocSet(
     { project: project.id, name: project.name },
     { replace: tookOverOf(project)?.projects ?? [] },
   );
-  return { written, kept, scaffolded: scaffold.created, marker };
+  return { written, kept, scaffolded: scaffold.created, marker, left: left.sort() };
+}
+
+/**
+ * F18: the standard docs a specialist's own instructions tell it to write (its `specialist.md`
+ * in the registry; `intake-docs-no-conflict.test.ts` pins this against those files): the
+ * tester writes the test command in docs/testing.md (rule 8).
+ */
+export const SPECIALIST_DOCS: Readonly<Record<string, readonly string[]>> = {
+  tester: ["docs/testing.md"],
+};
+
+/**
+ * F18: the standard docs (the guide aside) that the project's tasks, cancelled ones aside,
+ * write on their own branches: those their specialist's instructions name (`SPECIALIST_DOCS`)
+ * and those a task's title, outcome or acceptance criteria name by path ("Add a short note to
+ * README.md"). The plan's docs pull request leaves these out (`writeDocSet`).
+ */
+export function docsTasksWrite(
+  tasks: readonly Pick<
+    TaskRow,
+    "title" | "outcome" | "acceptance_criteria" | "specialist" | "status"
+  >[],
+): string[] {
+  const files = STANDARD_DOCS.filter((d) => !isGuideDoc(d)).map((d) => docFile(d));
+  const out = new Set<string>();
+  for (const task of tasks) {
+    if (task.status === "cancelled") continue;
+    for (const rel of SPECIALIST_DOCS[task.specialist ?? ""] ?? []) out.add(rel);
+    const text = [task.title, task.outcome, ...(task.acceptance_criteria ?? [])].join("\n");
+    for (const rel of files) {
+      // The path itself, not a longer one ("kite/README.md" does not name README.md).
+      const path = rel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (new RegExp(`(^|[^\\w./-])${path}($|[^\\w/-])`).test(text)) out.add(rel);
+    }
+  }
+  return [...out].sort();
 }
 
 /** True when the file at `abs` is exactly what the creation-time scaffold wrote for `rel`. */
