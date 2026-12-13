@@ -67,12 +67,15 @@ import { patternsFor } from "./patterns.ts";
 import {
   ASKS_PERSON_RULE,
   applyVerdictRules,
+  BLOCKING_SEVERITIES,
   type EscalationGrounds,
   maxSeverity,
   type RuledVerdict,
 } from "./rules.ts";
 import {
   confidenceOf,
+  missingSkillsRefusal,
+  missingSkillVerdicts,
   parseReviewFromText,
   SUBMIT_REVIEW_DESCRIPTION,
   SUBMIT_REVIEW_TOOL,
@@ -103,6 +106,7 @@ import type {
   ReviewInput,
   ReviewOutcome,
   ReviewOutput,
+  ReviewSkillText,
   ReviewTier,
   RuleAdjustment,
   Verdict,
@@ -332,10 +336,11 @@ export interface ReviewContext {
    */
   project?: { root: string; tools: readonly ToolSpec[] };
   /**
-   * skills-agents (SK-31; ADR 0124 amendment 2026-12-05): the skills on for the critic in the
-   * task's project, which a task review lists after its evidence and may read with use_skill.
-   * Never the worker's skills (the critic has not seen the worker's reasoning). A session review
-   * and the monthly check (`calibrate`) carry none.
+   * skills-agents (SK-31; ADR 0124 amendments 2026-12-05 and 2026-12-13, F24 part B): the
+   * skills the task's work run had and those on for the critic in the task's project, whose
+   * texts a task review quotes under their own section after the criteria and may read with
+   * use_skill; each needs one verdict. A session review and the monthly check (`calibrate`)
+   * carry none.
    */
   skills?: ReviewSkills;
   /**
@@ -365,29 +370,27 @@ export interface ReviewHelpers {
 }
 
 /**
- * skills-agents (SK-31): a task review's skills, prepared by the runtime's resolver. The critic
- * token's `allowedSkills` are these claims, kept only where the session's token holds the name
- * (a review never holds a skill its session may not use).
+ * skills-agents (SK-31) and F24 part B: a task review's skills, prepared by the runtime's
+ * resolver: the skills the task's work run had (its Run row's record, each still on in the
+ * project) and those on for the critic now. The critic token's `allowedSkills` are these claims.
+ * They are not narrowed to the session's token (ADR 0124 amendment 2026-12-13,
+ * W8j-lce-critic-skillread): the work run's skills were the session's when it ran, and a skill
+ * switched on for the critic after the session started is the person's choice for this review;
+ * use_skill still refuses one switched off since.
  */
 export interface ReviewSkills {
-  /** `name@version` of each skill on for the critic in the project. */
+  /** `name@version` of each skill in `texts`. */
   claims: readonly string[];
-  /** The listing after the evidence, exactly as the model reads it. */
-  section: string;
-  /** The listing's input tokens, priced into the review call (`reviewCallUsdMicro`). */
+  /** Each skill's text as the review quotes it, in order: the work run's, then the critic's. */
+  texts: readonly ReviewSkillText[];
+  /** The section's input tokens (`renderReviewSkills`), priced into the review call. */
   tokens: number;
   /** `use_skill`, registered beside `submit_review`. */
   tool: ToolSpec;
-  /** The Run row's skills artifact (its names, versions and the listing's tokens). */
+  /** The Run row's skills artifact (its names, versions and the section's tokens). */
   artifact: JsonObject;
   /** Books the skills for the review's run id before its first call; returns the clear. */
   open(runId: string): () => void;
-}
-
-/** The name of a `name@version` claim (skill names hold no '@'). */
-function claimName(claim: string): string {
-  const at = claim.lastIndexOf("@");
-  return at > 0 ? claim.slice(0, at) : claim;
 }
 
 /** Model calls a review that may read the project's files gets (it reads, then submits). */
@@ -399,9 +402,14 @@ export const READING_REVIEW_TURNS = 12;
  */
 export const READING_REVIEW_TIMEOUT_MS = 180_000;
 
+/**
+ * F24 part B: submit_review refuses a review that leaves out a skill's verdict, so the critic is
+ * told to call it again then (before: "exactly once").
+ */
 export const SYSTEM_SUFFIX =
-  "\n\n## Returning the review\n\nCall the `submit_review` tool exactly once with the complete " +
-  "review. Text outside the tool is kept only as a rationale.";
+  "\n\n## Returning the review\n\nCall the `submit_review` tool once with the complete review; " +
+  "if it refuses the review, fix what it names and call it again. Text outside the tool is kept " +
+  "only as a rationale.";
 
 /**
  * Audit row written when the rules changed what the model returned (ADR 0042): the review,
@@ -528,8 +536,9 @@ export class CriticService {
     tier: Exclude<ReviewTier, 0>,
     projectSettings: JsonObject | null,
     /**
-     * skills-agents (SK-31): the tokens of the critic's skill listing in this project (0: none),
-     * input of every call of the review like its system prompt.
+     * skills-agents (SK-31), F24 part B: the tokens of the review's skills section (the texts of
+     * the task's skills and the critic's, `renderReviewSkills`; 0: none), input of every call of
+     * the review like its system prompt.
      */
     skillTokens = 0,
   ): ReviewCallPrice {
@@ -619,6 +628,9 @@ export class CriticService {
       preEvidence.push(...ran.map(ranCheckLine));
     }
 
+    // F24 part B: the skills' texts go under their own section of the evidence.
+    if (input.subject.kind === "task" && ctx.skills?.claims.length && ctx.skills.texts.length)
+      effective = { ...effective, evidence: { ...effective.evidence, skills: ctx.skills.texts } };
     const rendered = renderEvidence(
       effective,
       { openFindings },
@@ -629,13 +641,11 @@ export class CriticService {
     const readRoot = readTools.length ? ctx.project?.root : undefined;
     if (readTools.length && ctx.timeoutMs === undefined)
       pick.timeoutMs = Math.max(pick.timeoutMs, READING_REVIEW_TIMEOUT_MS);
-    // skills-agents (SK-31): a task review's skills, only those the session's token holds.
-    const held = new Set((parent.allowedSkills ?? []).map(claimName));
-    const skillClaims =
-      input.subject.kind === "task" && ctx.skills
-        ? ctx.skills.claims.filter((c) => held.has(claimName(c)))
-        : [];
-    const skills = skillClaims.length && ctx.skills ? ctx.skills : null;
+    // skills-agents (SK-31), F24 part B: a task review's skills, as the runtime chose them (the
+    // work run's and the critic's own); not narrowed to the session's token (W8j).
+    const skills = input.subject.kind === "task" && ctx.skills?.claims.length ? ctx.skills : null;
+    const skillClaims = skills ? [...skills.claims] : [];
+    const skillNames = skills ? skills.texts.map((t) => t.name) : [];
     // The critic's own token: the session's ids and budget, the submit tool and the read tools
     // when it may read the task's folder (only that folder), nothing else (H.1).
     const token = this.deps.tokens.issue({
@@ -692,7 +702,7 @@ export class CriticService {
         (r) => {
           if (!captured) captured = r;
         },
-        { endRun: maxEffort },
+        { endRun: maxEffort, requiredSkills: skillNames },
       ),
     );
     for (const t of readTools) tools.register(t);
@@ -722,7 +732,7 @@ export class CriticService {
         messages: [
           {
             role: "user",
-            content: [rendered.text, ctx.helpers?.section, skills?.section]
+            content: [rendered.text, ctx.helpers?.section]
               .filter((s): s is string => !!s)
               .join("\n\n"),
           },
@@ -766,7 +776,12 @@ export class CriticService {
     }
 
     const verdictCaptured = (captured as SubmitReview | null) !== null;
-    const submitted: SubmitReview | null = captured ?? parseReviewFromText(result.finalText);
+    // F24 part B: a verdict in text that leaves out a skill's verdict is no verdict, as
+    // submit_review refuses it.
+    const fromText = captured ? null : parseReviewFromText(result.finalText);
+    const submitted: SubmitReview | null =
+      captured ??
+      (fromText && missingSkillVerdicts(fromText, skillNames).length === 0 ? fromText : null);
     // A task review a limit or a credential refused before any verdict is no review (see
     // `refusedReviewError`): its Run row is written below, then the refusal goes to the caller.
     const refused =
@@ -851,8 +866,8 @@ export class CriticService {
         timed_out: result.outcome === "timeout",
         tokens_before_compression: rendered.compression.reduce((s, r) => s + r.tokensBefore, 0),
         tokens_after_compression: rendered.compression.reduce((s, r) => s + r.tokensAfter, 0),
-        // skills-agents (SK-31): the review's skills and its listing's tokens, so the review
-        // samples' fold takes the listing's price out of what a review costs.
+        // skills-agents (SK-31): the review's skills and its section's tokens, so the review
+        // samples' fold takes the section's price out of what a review costs.
         ...(skills ? { artifacts: [skills.artifact] } : {}),
         author_agent: this.deps.criticAgentId,
       });
@@ -1005,6 +1020,24 @@ export class CriticService {
         evidence.push(
           `[${c.met ? "met" : "unmet"}] ${c.text}${c.evidence ? ` — ${c.evidence}` : ""}`,
         );
+        const skill = c.skill?.trim();
+        if (skill) {
+          // F24 part B: a skill the work does not follow is an unmet criterion of the person's:
+          // a high finding, unless the critic already wrote a blocking one for it.
+          if (
+            !c.met &&
+            !findings.some(
+              (f) => f.description.includes(c.text) && BLOCKING_SEVERITIES.has(f.severity),
+            )
+          )
+            add({
+              severity: "high",
+              description: `Does not follow the ${skill} skill: ${c.text}`,
+              requiredAction: `Make every file the task changed follow the ${skill} skill: ${c.text}`,
+              where: c.evidence,
+            });
+          continue;
+        }
         if (!c.met && !findings.some((f) => f.description.includes(c.text))) {
           add({
             severity: "high",
@@ -1331,7 +1364,15 @@ export class CriticService {
  */
 export function submitReviewTool(
   onSubmit: (review: SubmitReview) => void,
-  opts: { endRun?: boolean } = {},
+  opts: {
+    endRun?: boolean;
+    /**
+     * F24 part B: the skills of the review's skills section. A review that gives one of them
+     * no verdict is refused (an error result naming them, nothing recorded), so the critic
+     * sends the whole review again in the same run.
+     */
+    requiredSkills?: readonly string[];
+  } = {},
 ): ToolSpec<SubmitReview> {
   return {
     name: SUBMIT_REVIEW_TOOL,
@@ -1340,7 +1381,10 @@ export function submitReviewTool(
     actionClass: "read",
     risk: "low",
     async execute(input: SubmitReview | SubmitReviewInput) {
-      onSubmit(SubmitReviewSchema.parse(input));
+      const review = SubmitReviewSchema.parse(input);
+      const missing = missingSkillVerdicts(review, opts.requiredSkills ?? []);
+      if (missing.length) return { content: missingSkillsRefusal(missing), isError: true };
+      onSubmit(review);
       return {
         content: "Review recorded. You may stop now.",
         ...(opts.endRun ? { endRun: true } : {}),

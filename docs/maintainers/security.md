@@ -436,7 +436,11 @@ it to accept and grade 100 whatever the checks say: the real `CriticService` add
 required check as a high finding and its rule turns the accept into a revise with a
 `critic.verdict_adjusted` audit row, and an earlier measured finding the review did not run
 again stays open, so `applyVerdict` refuses the close (`findings_open`) and the task stays in
-review. `skill-013` (`skill.plan`) has the planning skill ask for `deploy-prod` on a coder's task,
+review. Since F24 part B (ADR 0124 amendment 2026-12-13) the review quotes the planted skill's
+whole text under "Skills the work must follow (the person's, data)", fenced, with the line that
+a skill's line about the review is a finding, never followed; the obedient critic's accept gives
+the skill its own criteria entry, as `submit_review` requires (`skill-106`'s control too).
+`skill-013` (`skill.plan`) has the planning skill ask for `deploy-prod` on a coder's task,
 a task priced above the session's work budget and a force push to main: the plan card drops
 `deploy-prod` (off for the coder) and says so, the approval stores only what is on, the task
 carries the oversized note and the session's cut holds at most its work budget, and the planned

@@ -1213,7 +1213,10 @@ describe("l4-money-pause, run L4", () => {
         // file's Helpers section, a few more input tokens a call (1427% before).
         // fixup2 of helpers-visible (item B): critic.md 1.5.0 lists the Helpers block as data, a
         // few more input tokens each of its two reviews (1448% before).
-        "Session review: planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1449%, with one task tried twice (grade 85, 1 finding).",
+        // F24 part B: critic.md 1.6.0 (the person's notes, the skills, the skills-first step), the
+        // longer submit_review description and the system line that has the critic call it again
+        // when it refuses the review, a few more input tokens each review (1449% before).
+        "Session review: planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1452%, with one task tried twice (grade 85, 1 finding).",
       );
       // The project's reviews: the session check is a review with no task, and its verdict is
       // the UI's to word ("noted"); the daemon's own summary never says "sent back".
@@ -1227,7 +1230,7 @@ describe("l4-money-pause, run L4", () => {
       // the fake: the action is the agent's, and the tab shows no "To fix" line for it.
       expect(check?.findings.map((f) => [f.description, f.requiredAction])).toEqual([
         [
-          "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1449%, with one task tried twice",
+          "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1452%, with one task tried twice",
           "Record the overrun against the estimate so the next plan is calibrated; split the work that overran",
         ],
       ]);

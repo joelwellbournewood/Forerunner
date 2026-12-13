@@ -152,3 +152,14 @@ deep-review timeout (10 min by default). Second review of this follow-up: 84, ac
 - *Sizing the cap in the critic.* The critic would have to count input tokens exactly as the
   loop does (system, transcript, tool definitions). The loop already has these numbers and the
   budget, so the sizing is a loop option (`maxTokensCeiling`) that any run can use.
+
+## Amendment 2026-12-13 (F24 part B, U-104): a skill the work breaks sends it back
+
+Item 2 stands with one more rule in code. A task review that quotes skills (ADR 0124 amendment
+2026-12-13) needs one criteria entry per skill, with `skill` set to its name: `submit_review`
+refuses a review that leaves one out and names the missing skills, nothing is recorded, and the
+critic answers again in the same run (a verdict in text that leaves one out is no verdict). An
+entry not met becomes a high finding before the rules run, "Does not follow the <name> skill:
+<entry>", unless the critic already wrote a blocking finding for it, so the review never accepts
+work that breaks a skill the person switched on for it. A skill is judged whole, never split by
+bullet line.

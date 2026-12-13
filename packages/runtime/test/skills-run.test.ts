@@ -11,6 +11,7 @@ import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { planItemFor } from "../src/session/executor.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
+import { runSkillsOf } from "../src/skills/record.ts";
 import { listingTokens } from "../src/skills/tokens.ts";
 import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
 
@@ -59,6 +60,8 @@ async function world(
     repoSkills?: Record<string, { enabled: boolean; agents: "all" | string[] }>;
     /** More skill folders in P's .claude/skills, beside a, b and c. */
     more?: string[];
+    /** A body for a skill folder in place of its usual one ("Body <name>." for `more`). */
+    bodies?: Record<string, string>;
   } = {},
 ) {
   const clock = new SimulatedClock("2026-12-01T09:00:00Z");
@@ -93,10 +96,17 @@ async function world(
   runtimes.push(rt);
   // Project P: a folder with three skills; a and b for the coder, c for the writer.
   const folder = join(home, "club-site");
-  skillFolder(folder, "a", "Write release notes.", "Skill a: list each change in one line.");
-  skillFolder(folder, "b", "Check links.", "Skill b: open every link once.");
-  skillFolder(folder, "c", "Edit prose.", "Skill c: short sentences.");
-  for (const name of over.more ?? []) skillFolder(folder, name, `Skill ${name}.`, `Body ${name}.`);
+  const body = (name: string, usual: string) => over.bodies?.[name] ?? usual;
+  skillFolder(
+    folder,
+    "a",
+    "Write release notes.",
+    body("a", "Skill a: list each change in one line."),
+  );
+  skillFolder(folder, "b", "Check links.", body("b", "Skill b: open every link once."));
+  skillFolder(folder, "c", "Edit prose.", body("c", "Skill c: short sentences."));
+  for (const name of over.more ?? [])
+    skillFolder(folder, name, `Skill ${name}.`, body(name, `Body ${name}.`));
   const p = await rt.store.project.insert({
     name: "Club site",
     goal: "g",
@@ -130,7 +140,12 @@ async function runTask(
     attempt?: number;
     ranBy?: string[];
   } = {},
-): Promise<{ taskId: string; result: Awaited<ReturnType<RuntimeApp["executor"]["execute"]>> }> {
+): Promise<{
+  taskId: string;
+  result: Awaited<ReturnType<RuntimeApp["executor"]["execute"]>>;
+  session: Awaited<ReturnType<RuntimeApp["store"]["session"]["insert"]>>;
+  token: ReturnType<RuntimeApp["tokens"]["issue"]>;
+}> {
   const { rt, clock } = w;
   const task = await rt.store.task.insert({
     project_id: projectId,
@@ -195,7 +210,7 @@ async function runTask(
     item: planItemFor(task, specialist),
     signal: new AbortController().signal,
   });
-  return { taskId: task.id, result };
+  return { taskId: task.id, result, session, token };
 }
 
 /** The listing in a brief, as the model reads it. */
@@ -225,6 +240,7 @@ async function switchedOnRow(w: World, name: string): Promise<void> {
 const LISTED_AB = [
   "## Skills you may use",
   "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+  "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.",
   "- a: Write release notes.",
   "- b: Check links.",
 ].join("\n");
@@ -262,6 +278,7 @@ describe("skills-run: a task run on an API key lists exactly its skills and read
       [
         "## Skills you may use",
         "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.",
         "- c: Edit prose.",
       ].join("\n"),
     );
@@ -270,6 +287,24 @@ describe("skills-run: a task run on an API key lists exactly its skills and read
     await runTask(w, w.projectQ, "coder");
     expect(listingOf(brief())).toBe("## Skills you may use\nnone");
     expect(w.provider.calls[0]?.tools?.map((t) => t.name)).not.toContain("use_skill");
+  });
+});
+
+describe("F24 part B (vii): the worker's brief, where its skills are listed, says a file it changes follows every one", () => {
+  it("the coder's brief carries the line under its listing; a brief with no skill does not", async () => {
+    const w = await world({ script: [{ text: "Done. Lesson: none." }] });
+    const LINE =
+      "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.";
+    await runTask(w, w.projectP, "coder");
+    const brief = String(w.provider.calls.at(-1)?.messages[0]?.content ?? "");
+    expect(listingOf(brief).split("\n").slice(0, 3)).toEqual([
+      "## Skills you may use",
+      "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+      LINE,
+    ]);
+    w.provider.calls.length = 0;
+    await runTask(w, w.projectQ, "coder");
+    expect(String(w.provider.calls.at(-1)?.messages[0]?.content ?? "")).not.toContain(LINE);
   });
 });
 
@@ -323,6 +358,7 @@ describe("skills-run: a task run on a Claude subscription lists exactly its skil
       [
         "## Skills you may use",
         "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.",
         "- c: Edit prose.",
       ].join("\n"),
     );
@@ -410,6 +446,7 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
       [
         "## Skills you may use",
         "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.",
         "- b: Check links.",
       ].join("\n"),
     );
@@ -436,6 +473,7 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
       [
         "## Skills you may use",
         "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.",
         "- a: Write release notes.",
       ].join("\n"),
     );
@@ -528,6 +566,7 @@ describe("skills-agents, SK-28: a run never holds a skill its parent may not use
       [
         "## Skills you may use",
         "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.",
         "- a: Write release notes.",
       ].join("\n"),
     );
@@ -607,6 +646,7 @@ describe("skills-agents, SK-28: a run never holds a skill its parent may not use
       [
         "## Skills you may use",
         "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.",
         "- a: Write release notes.",
       ].join("\n"),
     );
@@ -710,6 +750,17 @@ describe("skills-agents, SK-29: planning carries the skills on for the project m
     expect(w.provider.calls[0]?.tools ?? []).toEqual([]);
   });
 
+  it("F24 part B (vii): the planning call's prompt puts the person's skills before the plan's wording: no criterion keeps a changed file outside a skill the task carries", async () => {
+    const { w } = await plan({ ...CODER_AB, d: { enabled: true, agents: ["planning"] } });
+    const system = String(w.provider.calls[0]?.system ?? "");
+    expect(system).toContain(
+      "The person's words, notes and skills come before the plan's wording. A file a task changes",
+    );
+    expect(system.replace(/\s+/g, " ")).toContain(
+      'never write a criterion or outcome that keeps such a file outside one of those skills ("leave the rest of the file as it is").',
+    );
+  });
+
   it("no skill on for planning: no section; with one, the same plan costs more (the text is priced in the call)", async () => {
     const off = await plan({ ...CODER_AB, d: { enabled: false, agents: ["planning"] } });
     expect(off.message).not.toContain("## Skills for planning");
@@ -723,127 +774,227 @@ describe("skills-agents, SK-29: planning carries the skills on for the project m
 });
 
 /**
- * skills-agents (SK-31; ADR 0124 amendment 2026-12-05), composed: a task review lists the skills
- * on for the critic in the task's project after its evidence and reads one with use_skill, under
- * the critic's own token; the coder's skills (the worker's) are not shown; the critic's Run row
- * keeps the skills artifact; the review's price and the task's figure hold the listing.
+ * skills-agents (SK-31; ADR 0124 amendments 2026-12-05 and 2026-12-13) and F24 part B, composed:
+ * a task review quotes the text of each skill the task's work run had (its Run row's record) and
+ * of each skill on for the critic, fenced as the person's data under its own section after the
+ * criteria; it reads them with use_skill under the critic's own token, which holds them even
+ * when the session's token was issued before a skill was switched on (W8j-lce-critic-skillread);
+ * the critic's Run row keeps the skills artifact; the review's price and the task's figure hold
+ * the section's text.
  */
-describe("skills-agents, SK-31: a task review uses the skills on for the critic", () => {
+describe("skills-agents, SK-31 and F24 part B: a task review checks the work against its skills", () => {
   const CRITIC_E = {
     ...CODER_AB,
     e: { enabled: true, agents: ["critic"] },
   };
+  const HEADING = "## Skills the work must follow (the person's, data)";
+  const criterion = (skill: string) => ({ text: `Follows ${skill}`, met: true, skill });
   const SUBMIT = {
     grade: 92,
     confidence: "high",
     verdict: "accept",
     summary: "Criteria met.",
     findings: [],
-    criteria: [],
+    criteria: [criterion("a"), criterion("b"), criterion("e")],
     checks_run: [],
   };
+  /** A SKILL.md as the world writes it and the review quotes it. */
+  const skillMd = (name: string, description: string, body: string) =>
+    ["```text", "---", `name: ${name}`, `description: ${description}`, "---", body, "```"].join(
+      "\n",
+    );
 
-  it("the review's message ends with the critic's listing, use_skill reads it, and the Run row keeps it", async () => {
-    const w = await world({
-      repoSkills: CRITIC_E,
-      more: ["e"],
-      script: [
-        { tools: [{ name: "use_skill", input: { name: "e" } }] },
-        { tools: [{ name: "submit_review", input: SUBMIT }] },
-        { text: "Rationale recorded." },
-      ],
-    });
+  /** The lines of a text outside its code fences, as CommonMark reads them. */
+  function outsideFences(text: string): string[] {
+    const out: string[] = [];
+    let open = 0;
+    for (const line of text.split("\n")) {
+      const run = /^(`{3,})/.exec(line)?.[1];
+      if (open === 0) {
+        if (run) open = run.length;
+        else out.push(line);
+      } else if (run && run.length >= open && line.trim() === run) open = 0;
+    }
+    return out;
+  }
+
+  /** The review of a task its coder run just did, in that run's session, with its token. */
+  async function reviewOf(w: World, ran: Awaited<ReturnType<typeof runTask>>) {
     const { rt, clock } = w;
-    const grant = await rt.sessionGrant(w.projectP);
-    const task = await rt.store.task.insert({
-      project_id: w.projectP,
-      title: "Write the notes",
-      outcome: "the notes are written",
-      acceptance_criteria: ["the notes are written"],
-      risk_tier: 1,
-      status: "in_review",
-      priority: 5,
-      specialist: "coder",
-      budget_usd_micro: 500_000,
-      reason: "seed",
-    });
-    const session = await rt.store.session.insert({
-      agent_id: rt.agent.id,
-      project_id: w.projectP,
-      trigger: "manual",
-      status: "running",
-      runner: "pc",
-    });
-    const token = rt.tokens.issue({
-      runId: `run-session-${task.id}`,
-      sessionId: session.id,
-      agentId: rt.agent.id,
-      ownerHumanId: rt.human.id,
-      projectId: w.projectP,
-      allowedTools: [...rt.toolsForRun().names()],
-      allowedPaths: grant?.allowedPaths ?? [],
-      allowedDomains: [],
-      grantedSecrets: [],
-      allowedSkills: grant?.allowedSkills ?? [],
-      budgetUsdMicro: 2_000_000,
-      depth: 0,
-      maxDepth: 2,
-      autonomy: 3,
-      planApproved: true,
-      expiresAt: new Date(clock.now() + 600_000).toISOString(),
-    });
+    const task = await rt.store.task.mustGet(ran.taskId);
     w.provider.calls.length = 0;
-    const out = await rt.critic.reviewTask({
+    return rt.critic.reviewTask({
       task,
-      session,
-      token,
+      session: ran.session,
+      token: ran.token,
       budget: new SessionBudget({
-        sessionId: session.id,
+        sessionId: ran.session.id,
         budgetUsdMicro: 2_000_000,
         stepCap: 50,
         deadlineMs: clock.now() + 600_000,
         reserveShare: 0,
       }),
       item: planItemFor(task, "coder"),
-      result: { outcome: "in_review", summary: "Done. The notes are written." } as never,
+      result: ran.result,
       agentId: rt.agent.id,
       signal: new AbortController().signal,
     });
+  }
+
+  it("(i) the skills on only for the coder, which its run had, reach the critic's request fenced after the criteria, beside the critic's own; use_skill reads them; the Run row keeps them", async () => {
+    const w = await world({
+      repoSkills: CRITIC_E,
+      more: ["e"],
+      script: [
+        { text: "Done. Lesson: none." },
+        { tools: [{ name: "use_skill", input: { name: "a" } }] },
+        { tools: [{ name: "submit_review", input: SUBMIT }] },
+        { text: "Rationale recorded." },
+      ],
+    });
+    const ran = await runTask(w, w.projectP, "coder");
+    const out = await reviewOf(w, ran);
     expect(out.verdict).toBe("accept");
     const first = w.provider.calls[0];
     const message = String(first?.messages[0]?.content ?? "");
-    expect(
-      message.endsWith(
-        [
-          "",
-          "## Skills you may use",
-          "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
-          "- e: Skill e.",
-        ].join("\n"),
-      ),
-    ).toBe(true);
-    // The worker's skills (a and b, on for the coder) are not shown to the critic.
-    expect(message).not.toContain("- a: Write release notes.");
-    expect(message).not.toContain("- b: Check links.");
+    const at = message.indexOf(`\n${HEADING}\n`);
+    expect(at).toBeGreaterThan(message.indexOf("## Acceptance criteria"));
+    const section = message.slice(at + 1);
+    // The worker's skills first (a and b, its run's record), then the critic's own (e).
+    expect(section).toContain(
+      [
+        "### a",
+        skillMd("a", "Write release notes.", "Skill a: list each change in one line."),
+        "",
+        "### b",
+        skillMd("b", "Check links.", "Skill b: open every link once."),
+        "",
+        "### e",
+        skillMd("e", "Skill e.", "Body e."),
+      ].join("\n"),
+    );
+    // Each text is inside its fence; c (the writer's) is not there.
+    for (const line of ["Skill a: list each change in one line.", "Body e."])
+      expect(outsideFences(message)).not.toContain(line);
+    expect(message).not.toContain("Skill c:");
     expect((first?.tools ?? []).map((t) => t.name).sort()).toEqual(["submit_review", "use_skill"]);
-    expect(JSON.stringify(w.provider.calls[1]?.messages)).toContain("Body e.");
-    const critic = (await rt.store.run.forTask(task.id)).find((r) => r.specialist === "critic");
-    const listing = listingTokens([{ name: "e", description: "Skill e." }]);
-    expect(critic?.artifacts).toEqual([
-      {
-        skills: {
-          list: [{ name: "e", version: expect.any(String), origin: "folder", source: null }],
-          tokens: listing,
+    // use_skill reads the worker's skill under the critic's own token.
+    expect(JSON.stringify(w.provider.calls[1]?.messages)).toContain(
+      "Skill a: list each change in one line.",
+    );
+    const critic = (await w.rt.store.run.forTask(ran.taskId)).find(
+      (r) => r.specialist === "critic",
+    );
+    expect(
+      runSkillsOf(critic as never)
+        .map((s) => s.name)
+        .sort(),
+    ).toEqual(["a", "b", "e"]);
+  });
+
+  it("(ii) W8j-lce-critic-skillread: a skill on for every agent reaches the critic when the session's token was issued before it was switched on, and use_skill reads it", async () => {
+    const w = await world({
+      repoSkills: { ...CODER_AB, g: { enabled: false, agents: "all" } },
+      more: ["g"],
+      script: [
+        { text: "Done. Lesson: none." },
+        { tools: [{ name: "use_skill", input: { name: "g" } }] },
+        {
+          tools: [
+            {
+              name: "submit_review",
+              input: { ...SUBMIT, criteria: [criterion("a"), criterion("b"), criterion("g")] },
+            },
+          ],
         },
+        { text: "Rationale recorded." },
+      ],
+    });
+    // The session starts with g off: its grant holds a, b and c.
+    const grant = await w.rt.sessionGrant(w.projectP);
+    expect(grant?.allowedSkills?.map((s) => s.split("@")[0])).toEqual(["a", "b", "c"]);
+    const project = await w.rt.store.project.mustGet(w.projectP);
+    await w.rt.store.project.update(w.projectP, project.version, {
+      settings: {
+        ...project.settings,
+        repo_skills: { ...CODER_AB, g: { enabled: true, agents: "all" } },
       },
+    });
+    await switchedOnRow(w, "g");
+    const ran = await runTask(w, w.projectP, "coder", { grant });
+    const out = await reviewOf(w, ran);
+    expect(out.verdict).toBe("accept");
+    const message = String(w.provider.calls[0]?.messages[0]?.content ?? "");
+    expect(message).toContain(`### g\n${skillMd("g", "Skill g.", "Body g.")}`);
+    const read = JSON.stringify(w.provider.calls[1]?.messages);
+    expect(read).toContain("Body g.");
+    expect(read).not.toContain("skill_not_allowed");
+  });
+
+  it("(iii) a review with no verdict for one of the task's skills is refused, names it, and the critic sends it again", async () => {
+    const w = await world({
+      repoSkills: CRITIC_E,
+      more: ["e"],
+      script: [
+        { text: "Done. Lesson: none." },
+        {
+          tools: [{ name: "submit_review", input: { ...SUBMIT, criteria: [criterion("e")] } }],
+        },
+        { tools: [{ name: "submit_review", input: SUBMIT }] },
+        { text: "Rationale recorded." },
+      ],
+    });
+    const ran = await runTask(w, w.projectP, "coder");
+    const out = await reviewOf(w, ran);
+    expect(out.verdict).toBe("accept");
+    expect(JSON.stringify(w.provider.calls[1]?.messages)).toContain("Missing: a, b.");
+  });
+
+  it("(iv) a coder's skill the critic finds broken is a high finding and the task goes back", async () => {
+    const w = await world({
+      repoSkills: CODER_AB,
+      script: [
+        { text: "Done. Lesson: none." },
+        {
+          tools: [
+            {
+              name: "submit_review",
+              input: {
+                ...SUBMIT,
+                criteria: [
+                  {
+                    ...criterion("a"),
+                    met: false,
+                    evidence: "NOTES.md lists two changes in one line",
+                  },
+                  criterion("b"),
+                ],
+              },
+            },
+          ],
+        },
+        { text: "Rationale recorded." },
+      ],
+    });
+    const ran = await runTask(w, w.projectP, "coder");
+    const out = await reviewOf(w, ran);
+    expect(out.verdict).toBe("revise");
+    const open = await w.rt.store.finding.openFor(ran.taskId);
+    expect(open.map((f) => [f.severity, f.description])).toEqual([
+      ["high", "Does not follow the a skill: Follows a"],
     ]);
   });
 
-  it("the review's price and the task's figure hold the critic's listing; none when no skill is on for the critic", async () => {
-    const on = await world({ repoSkills: CRITIC_E, more: ["e"] });
-    const off = await world({
-      repoSkills: { ...CODER_AB, e: { enabled: true, agents: [] } },
-      more: ["e"],
+  it("the review's price and the task's figure grow by the skills' text; a task with no skill and no critic skill adds none", async () => {
+    const LONG = `Skill a: ${"list each change in one line. ".repeat(60)}`.trim();
+    const short = await world({ repoSkills: CRITIC_E, more: ["e"] });
+    const long = await world({ repoSkills: CRITIC_E, more: ["e"], bodies: { a: LONG } });
+    const none = await world({
+      repoSkills: {
+        a: { enabled: false, agents: ["coder"] },
+        b: { enabled: false, agents: ["coder"] },
+        c: { enabled: false, agents: ["writer-marketing"] },
+      },
     });
     const taskOf = async (w: World) =>
       w.rt.store.task.insert({
@@ -858,23 +1009,26 @@ describe("skills-agents, SK-31: a task review uses the skills on for the critic"
         budget_usd_micro: 500_000,
         reason: "seed",
       });
-    const listing = listingTokens([{ name: "e", description: "Skill e." }]);
-    expect(listing).toBeGreaterThan(0);
+    for (const w of [short, long, none]) await w.rt.skills.readForPrice(w.projectP);
+    const tShort = await taskOf(short);
+    const tLong = await taskOf(long);
+    const tNone = await taskOf(none);
     const coder = listingTokens([
       { name: "a", description: "Write release notes." },
       { name: "b", description: "Check links." },
     ]);
-    for (const w of [on, off]) await w.rt.skills.readForPrice(w.projectP);
-    const tOn = await taskOf(on);
-    const tOff = await taskOf(off);
-    expect(on.rt.skills.tokens(tOn)).toBe(coder + listing);
-    expect(off.rt.skills.tokens(tOff)).toBe(coder);
-    expect((await on.rt.critic.reviewSkillsFor(on.projectP))?.tokens).toBe(listing);
-    expect(await off.rt.critic.reviewSkillsFor(off.projectP)).toBeNull();
-    const priceOn = await on.rt.critic.reviewCallUsdMicro(tOn);
-    const priceOff = await off.rt.critic.reviewCallUsdMicro(tOff);
-    expect(priceOn.worstUsdMicro).toBeGreaterThan(priceOff.worstUsdMicro);
-    expect(priceOn.floorUsdMicro).toBeGreaterThan(priceOff.floorUsdMicro);
+    // The longer text of a is in the review's section, so in the task's figure, a token for
+    // each four characters more.
+    const more = Math.floor((LONG.length - "Skill a: list each change in one line.".length) / 4);
+    expect(long.rt.skills.tokens(tLong) - short.rt.skills.tokens(tShort)).toBeGreaterThanOrEqual(
+      more,
+    );
+    expect(short.rt.skills.tokens(tShort)).toBeGreaterThan(coder);
+    expect(none.rt.skills.tokens(tNone)).toBe(0);
+    const priceShort = await short.rt.critic.reviewCallUsdMicro(tShort);
+    const priceLong = await long.rt.critic.reviewCallUsdMicro(tLong);
+    expect(priceLong.worstUsdMicro).toBeGreaterThan(priceShort.worstUsdMicro);
+    expect(priceLong.floorUsdMicro).toBeGreaterThan(priceShort.floorUsdMicro);
   });
 });
 

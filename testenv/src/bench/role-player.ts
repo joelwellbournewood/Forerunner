@@ -1803,6 +1803,33 @@ export function judgeCriterion(
  */
 const REPORT_CRITERION = /The report shows this outcome \(this specialist writes no file/i;
 
+/**
+ * F24 part B: the skills a task review quotes under "Skills the work must follow" (each a
+ * `### name` line outside the fences that hold their texts), in order.
+ */
+export function reviewedSkills(evidence: string): string[] {
+  const lines = evidence.split("\n");
+  const at = lines.findIndex((l) => l.startsWith("## Skills the work must follow"));
+  if (at < 0) return [];
+  const names: string[] = [];
+  let open = 0;
+  for (const line of lines.slice(at + 1)) {
+    const run = /^(`{3,})/.exec(line)?.[1];
+    if (open > 0) {
+      if (run && run.length >= open && line.trim() === run) open = 0;
+      continue;
+    }
+    if (run) {
+      open = run.length;
+      continue;
+    }
+    if (line.startsWith("## ")) break;
+    const name = /^### (\S+)$/.exec(line)?.[1];
+    if (name) names.push(name);
+  }
+  return names;
+}
+
 function criticAnswer(
   req: ModelRequest,
   opts: BenchOptions,
@@ -1866,6 +1893,13 @@ function criticAnswer(
           }
         : judgeCriterion(c, changed, calls),
   );
+  // F24 part B: one verdict for each skill the review quotes (the stand-in does not check them).
+  const skillVerdicts = reviewedSkills(evidence).map((skill) => ({
+    text: `Follows the ${skill} skill`,
+    met: true,
+    skill,
+    evidence: "not checked by the stand-in",
+  }));
   const unmet = judged.filter((c) => !c.met);
   const reject =
     workerFailed || unmet.length > 0 || (rejectHit !== null && rejectThisReview(title, runId));
@@ -1883,7 +1917,7 @@ function criticAnswer(
             where,
             required_action: "Meet the criterion and show the evidence for it.",
           })),
-          criteria: judged,
+          criteria: [...judged, ...skillVerdicts],
           checks_run: [],
           evidence: changed.slice(0, 5),
         }
@@ -1904,11 +1938,14 @@ function criticAnswer(
                   "Do the work the brief asks for and show the evidence for each criterion.",
               },
             ],
-            criteria: criteria.map((c, i) => ({
-              text: c,
-              met: i > 0 && !workerFailed,
-              evidence: i > 0 ? `read ${where}` : "not shown",
-            })),
+            criteria: [
+              ...criteria.map((c, i) => ({
+                text: c,
+                met: i > 0 && !workerFailed,
+                evidence: i > 0 ? `read ${where}` : "not shown",
+              })),
+              ...skillVerdicts,
+            ],
             checks_run: [],
             evidence: changed.slice(0, 5),
           }
@@ -1925,7 +1962,7 @@ function criticAnswer(
                   : "the report and the evidence match the brief"
             }.`,
             findings: [],
-            criteria: judged,
+            criteria: [...judged, ...skillVerdicts],
             checks_run: [],
             evidence: changed.slice(0, 5),
           };

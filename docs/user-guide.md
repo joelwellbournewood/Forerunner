@@ -2177,13 +2177,27 @@ then the instructions) and any files beside it.
   switch on while a session runs is used from the next session; the session log says so. **Use
   in** and the switch are kept by your Forerunner: on a project you share, they change only your
   own tasks.
-- **How each agent uses them.** A task's specialist, the critic reviewing a task's work, and the
-  chat each get the list of skills on for them and read one when the work needs it; in the chat
-  the step line says "Read the release-notes skill…". A chat outside any project uses only the
-  skills used in all projects. The project manager's planning, and its check of each task before
-  the task starts, are single calls that cannot read a skill on the way, so the text of the
-  skills on for the project manager goes into the call itself, up to about 6,000 tokens; a skill
-  past that is left out of the call.
+- **How each agent uses them.** A task's specialist and the chat each get the list of skills on
+  for them and read one when the work needs it; in the chat the step line says "Read the
+  release-notes skill…". A chat outside any project uses only the skills used in all projects.
+  The project manager's planning, and its check of each task before the task starts, are single
+  calls that cannot read a skill on the way, so the text of the skills on for the project manager
+  goes into the call itself, up to about 6,000 tokens; a skill past that is left out of the call.
+- **What the reviewer checks (2026-12-13).** When the critic reviews a task's work, it gets the
+  text of each skill the task's run had and of each skill on for the critic, and checks every
+  file the task changed against each one. It answers for each skill on its own, and work that
+  does not follow one goes back with the skill named: "Does not follow the release-notes skill:
+  …". A long skill is named instead of quoted (up to about 1,000 tokens each and 2,000 in all),
+  and the critic reads it itself. A skill you switch on for the critic is in its next review,
+  even in the same session; a skill switched off since the run is not checked. Your notes for
+  the task, such as a Redo note, reach the review too: an ask in them that the task covers is
+  checked like the task's own aims, and one left undone or only marked unverified is not met. An
+  ask that belongs to another task does not hold this one back.
+- **Your skills come before the plan's wording.** A file a task changes follows every skill the
+  task has, even where the plan says to leave the rest of the file as it was: the specialist is
+  told so, the project manager does not plan otherwise, and the critic checks it. To keep one
+  file as it is, say so in the skill itself, or untick the skill for that specialist in Use in.
+  This is a default, written down in decision 0124 so it can be changed.
 - **Which skills each task gets.** When the project manager plans, it is told which skills are on
   for each specialist, and it can give a task only some of them, or none. The plan card says it
   under each task: "Skills: release-notes"; nothing when the task gets none. A name that is not on
@@ -2231,9 +2245,10 @@ then the instructions) and any files beside it.
   which. An agent reads only the skills on for it here: never one Claude Code finds by itself on
   this computer or in your Claude account.
 - **Money.** A task's list of skills is part of its estimate and of the Start dialog's figure,
-  and so is the critic's list for the review of its work. Reading a skill is part of the task's
-  own budget; there is no extra charge. Skills on for planning make each plan a little dearer,
-  since their text is part of every planning call and every check of a task's plan.
+  and so is the skills' text the critic gets for the review of its work. Reading a skill is part
+  of the task's own budget; there is no extra charge. Skills on for planning make each plan a
+  little dearer, since their text is part of every planning call and every check of a task's
+  plan.
 - **A skill with a name a skill cannot have.** If a skill's name was changed on this computer to
   one a skill cannot have, its tasks do not start, and the task and its Inbox card say which and
   what to do: "This task did not start: the skill "Bad_Name" has a name a skill cannot have

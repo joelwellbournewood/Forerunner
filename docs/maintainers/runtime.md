@@ -7718,7 +7718,11 @@ it as `## Skills you may use` (`renderSkillsSection`: the use_skill line and one
 description` line each, a description on one line and cut at 1,024 characters, or "none"), and
 `validateBrief` refuses a name that fails the skill name rule. Every other reader of the brief
 schema (the evals' `toDelegationBrief`, the eval runner, the critic's calibration) passes
-`skills: []`.
+`skills: []`. F24 part B (ADR 0124 amendment 2026-12-13, item 50): a task's brief
+(`renderSkillsSection(skills, { work: true })`) adds `SKILLS_PRECEDENCE_LINE` after the
+use_skill line, "A file you change follows every skill you were given, even where the plan says
+to leave the rest of the file as it was."; chat's and a helper's listings do not, and
+`listingTokens` counts the line in the task's figure.
 
 **What else a task's brief carries (`src/session/task-context.ts`, design §4.6).** After the
 delegation brief, `LoopTaskExecutor` adds `taskContextBlock`, read from the store when the run
@@ -7843,13 +7847,24 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
   line is "Read the release-notes skill…" (`recall-steps.ts`, `stepLine`; a name that fails the
   name rule reads "Reading a skill…"). The subscription path is `provider/claude-code.ts`, which
   serves the same tool through the in-process server.
-- **The critic** (`loop/critic.ts`, `CriticLoopDeps.skills {forReview, tool, book}`):
-  `reviewSkillsFor(task)` (public; `null` with no port, no project or an empty set) prepares
-  `ReviewSkills` for `@forerunner/critic` (see critic.md "Skills and the critic"); the critic
-  token's `allowedSkills` is the set filtered by the session token. `reviewCallUsdMicro(tier,
-  settings, skillTokens)` adds the listing to the review's price; `estimates/model.ts`
-  `RunTally.reviewSkills` takes it out of the review samples; compose's `skillTokensNow` adds
-  the critic's listing to a task's figure.
+- **The critic** (`loop/critic.ts`, `CriticLoopDeps.skills {forReview, forWork?, forTask?,
+  tool, book}`): `reviewSkillsFor(projectId, work)` (public; `null` with no port, no project or
+  no quotable skill) prepares `ReviewSkills` for `@forerunner/critic` (see critic.md "Skills and
+  the critic"). F24 part B (ADR 0124 amendment 2026-12-13): `work` is the task's work run's
+  skills (`workSkillsOf`: the run under review, else the latest non-critic run with a record;
+  its `runSkillsOf` names, each still on in the project through `forWork`, compose's
+  `sessionSkills` read now), joined with `forReview`'s (agent `critic`) by
+  `skills/review.ts` `reviewSkillList` (work first, each part by name, each once).
+  `reviewSkillTexts` reads each `SKILL.md` with the preload's `skillText` (now exported), leaves
+  out one that cannot be read, and gives text null to a block over `REVIEW_SKILL_TOKEN_CAP`
+  (1,000 tokens) or past `REVIEW_SKILLS_TOKEN_CAP` (2,000 in all); `reviewSkillsTokens` counts
+  the section as `renderReviewSkills` renders it (`githubSectionsTokens`). The critic token's
+  `allowedSkills` is every quoted skill's claim, no longer filtered by the session token
+  (W8j-lce-critic-skillread). `reviewCallUsdMicro(tier, settings, skillTokens)` adds the
+  section to the review's price (before the run, `forTask` gives the skills the task's run would
+  be given, compose's `taskSkillsNow`); the critic's Run row records the section's tokens so
+  `estimates/model.ts` `RunTally.reviewSkills` takes them out of the review samples; compose's
+  `skillTokensNow` is the run's listing plus the review's section.
 - **Planning and the task check** (`session/intake.ts`, `session/task-check.ts`,
   `planningSkills(projectId)`): `skills/preload.ts` `preloadSkills` builds "## Skills for
   planning" (`PRELOAD_INTRO`, each `SKILL.md` under "### <name>", sorted, up to
@@ -9289,7 +9304,16 @@ hiding what it left out. What changed, item by item:
   `summary_cache.task_check_continues`); its brief (`taskContextBlock`) and its review
   (`loop/critic.ts`) carry `continuesLine`. The critic's review request carries `personGave`
   (`personContextOf`: the brief and the answers on the task and on what it waited for, with their
-  decision record) as data; see critic.md.
+  decision record) as data; see critic.md. F24 part B: `personContextOf(store, task,
+  { sessionIds })` adds the person's notes for the task (`personNotesOn`: the `task.notes`
+  events naming it in its runs' sessions and the given ones, oldest first across them, each
+  queue item of kind note, correction or voice note read with `queue.get`, the latest 10, each
+  cut at 1,500 characters) under "The person's notes for this task (asks to check where this task covers
+  them):", one `- note: "<text>"` line each; the review passes its session, so a Redo note
+  queued for it reaches the review. The project manager's prompt (1.2.0) adds a delegation rule:
+  the person's words, notes and skills come before the plan's wording, so no criterion keeps a
+  file a task changes outside one of the task's skills. Live calibration of 1.2.0 with the real
+  model is due at the independent final check.
 
 Tests: `session-task-list.test.ts` and `chat-fix-tasks.test.ts` (describes "l4-selftasks-check,
 run L4"), `session.test.tsx` and real-daemon-tasks.test.ts' describe "l4-selftasks-check, run L4",

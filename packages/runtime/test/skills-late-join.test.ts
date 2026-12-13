@@ -12,6 +12,7 @@ import { createDaemonApp } from "../src/daemon/server.ts";
 import { skillListingUsdMicro } from "../src/estimates/model.ts";
 import type { ModelRequest } from "../src/provider/types.ts";
 import { skillPlaceWords } from "../src/skills/record.ts";
+import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../src/skills/review.ts";
 import { listingTokens } from "../src/skills/tokens.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
 
@@ -23,7 +24,7 @@ import { removeHomes, settleSessions } from "./helpers.ts";
  * naming it. The run said "Skills for this run, ...: kite-house-style." and nothing more, the
  * tester's brief never listed kite-tests, and the drawer said "Skills: kite-house-style". The
  * critic's review lists every skill on for the critic, so it had kite-tests before the fix too;
- * its check here guards that.
+ * its check here guards that (since F24 part B the review quotes the run's skills and its own).
  *
  * The whole runtime is composed as `fr daemon --provider bench` composes it, over an on-disk
  * store, twice on one home. Every step is the route the app's screens send: the person adds the
@@ -49,6 +50,14 @@ const SKILLS = {
   "kite-tests": "Write each page's tests beside it as <page>.test.mjs with node:assert/strict.",
 } as const;
 const listed = (name: keyof typeof SKILLS) => `- ${name}: ${SKILLS[name]}`;
+/**
+ * F24 part B: the review quotes a skill's SKILL.md under its name, fenced, as the request
+ * carries it (JSON-escaped, as `told` reads a call).
+ */
+const quoted = (name: keyof typeof SKILLS) =>
+  JSON.stringify(
+    `### ${name}\n\`\`\`text\n---\nname: ${name}\ndescription: ${SKILLS[name]}\n---\n`,
+  ).slice(1, -1);
 
 /**
  * The runtime composed as `fr daemon --provider bench` composes it, over an on-disk store in
@@ -288,9 +297,10 @@ describe("F20: a skill added after the plan joins the task's next run, the criti
       expect(brief).toContain(listed("kite-house-style"));
       expect(brief).toContain(listed("kite-tests"));
       expect(brief).not.toContain("kite-style-notes");
-      // The critic's review of the redone work lists kite-tests (ticked for the critic).
+      // The critic's review of the redone work quotes kite-tests (the run's, and ticked for the
+      // critic; F24 part B: its text, not a listing).
       const review = skillsPart(first.criticCalls.slice(reviewsBefore), TITLE);
-      expect(review).toContain(listed("kite-tests"));
+      expect(review).toContain(quoted("kite-tests"));
       expect(review).not.toContain("kite-style-notes");
     } finally {
       await first.close();
@@ -319,7 +329,16 @@ describe("F20: a skill added after the plan joins the task's next run, the criti
       const brief = skillsPart(second.specialistCalls, TITLE);
       expect(brief).toContain(listed("kite-tests"));
       expect(brief).not.toContain("kite-style-notes");
-      expect(skillsPart(second.criticCalls, TITLE)).toContain(listed("kite-tests"));
+      const review = skillsPart(second.criticCalls, TITLE);
+      expect(review).toContain(quoted("kite-tests"));
+      // F24 part B: both Redo notes reach the review as the person's asks, oldest first, the
+      // first one's session before this one's.
+      const first = review.indexOf(
+        "Follow the kite-tests skill I added: one test file beside each page.",
+      );
+      const again = review.indexOf("Once more, with the kite-tests skill.");
+      expect(first, "the first Redo note in the review").toBeGreaterThan(-1);
+      expect(again, "the second Redo note in the review").toBeGreaterThan(first);
 
       // A task chat adds names no skills: every skill on for its specialist, the late one too.
       if (!rt.conversation) throw new Error("no conversation agent");
@@ -471,12 +490,27 @@ describe("F20 fixup: a late skill reaches every part a split adds, a run the lad
       const entries = await rt.skills.catalog.forProject(splitP);
       const listing = (names: string[]) =>
         listingTokens(entries.filter((e) => names.includes(e.name)));
-      // The Start dialog's figure grows by the price of the listing kite-tests adds to the run.
+      // F24 part B: the review quotes the run's skills and the critic's own (the house style).
+      const quotedTokens = (names: string[]) =>
+        reviewSkillsTokens(
+          reviewSkillTexts(
+            reviewSkillList(
+              entries.filter((e) => names.includes(e.name)),
+              entries.filter((e) => e.name === "kite-house-style"),
+            ),
+          ),
+        );
+      const skillTokens = (names: string[]) => listing(names) + quotedTokens(names);
+      // The Start dialog's figure grows by the price of the listing kite-tests adds to the run
+      // and of its text in the review.
       const after = await figure(splitP, splitTask);
       expect(after).toBeGreaterThan(before);
+      expect(quotedTokens(["kite-house-style", "kite-tests"])).toBeGreaterThan(
+        quotedTokens(["kite-house-style"]),
+      );
       expect(after - before).toBe(
-        skillListingUsdMicro(listing(["kite-house-style", "kite-tests"])) -
-          skillListingUsdMicro(listing(["kite-house-style"])),
+        skillListingUsdMicro(skillTokens(["kite-house-style", "kite-tests"])) -
+          skillListingUsdMicro(skillTokens(["kite-house-style"])),
       );
 
       // The person splits the tester's task (the read-back and its yes, as the UI sends them).

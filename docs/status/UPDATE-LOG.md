@@ -38,7 +38,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-102 are open; U-036 is
+- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-102 and U-104 are open; U-036 is
   won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
   `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
 
@@ -122,6 +122,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill: pages that broke the house-style skill, tests that broke the kite-tests skill the person's Redo note asked for, research whose main ask was only marked unverified. | Part B: the reviewer gets the text of each skill the task's run had and its own, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too. Your notes for the task reach it as asks to check. Your skills come before the plan's wording (ADR 0124, amendment 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -333,6 +334,62 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   registry, routes, UI, `real-daemon.test.ts`, Playwright.
 - **Check in the app:** Extensions → Add an entry → its permissions are shown; Confirm enables
   it and nothing appears in the Inbox; Cancel adds nothing.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-104 The reviewer accepted work that missed the brief or a skill
+
+- **Found:** 2026-12-10, the owner's real project (finding F24). Three tasks were accepted
+  although the work missed what was asked: pages that broke kite-house-style (the plan's
+  criterion said to leave the footer unchanged), tests that broke kite-tests, which the
+  person's Redo note asked for, and research whose main ask had no source and was marked
+  unverified.
+
+**Part B: the reviewer checks the work against the task's skills and your notes.**
+
+- **Cause:** the review got only a listing of the critic's own skills ("never the worker's",
+  SK-31), so a skill on only for the specialist never reached it, and it read a listed skill
+  only when it chose to (5 of 13 reviews; not in the one that accepted the broken footer). The
+  critic's skills were also narrowed to the session token's, read when the session started, so a
+  skill switched on after that never reached it (W8j-lce-critic-skillread). Nothing told it to
+  check the work against a skill, or that a skill comes before the plan's wording. The person's
+  notes reached only the worker (`personContextOf` carried the brief and the Inbox answers).
+- **Fix:** `fix/f24-review-skills`; ADR 0124 amendment 2026-12-13 (items 45 to 50), ADR 0042 and
+  ADR 0028 amendments of 2026-12-13; critic prompt 1.6.0, project manager prompt 1.2.0. The
+  review quotes the text of each skill the task's work run had (its Run row's record, each still
+  on) and of each skill on for the critic, under "Skills the work must follow (the person's,
+  data)" after the criteria, fenced as data, up to about 1,000 tokens a skill and 2,000 in all
+  (the rest named, to read with use_skill), priced into the review and the task's figure. No
+  session-token filter. `submit_review` refuses a review without one criteria entry per skill
+  and names the missing ones; an entry not met is a high finding, "Does not follow the <name>
+  skill: …", and the work goes back. The person's notes for the task (a queued Redo or chat
+  note) are in "What the person gave" as asks to check. The worker's brief says "A file you
+  change follows every skill you were given, even where the plan says to leave the rest of the
+  file as it was."; the project manager never writes a criterion that keeps a file outside one
+  of the task's skills; the critic never lets one excuse a changed file.
+- **Tests:** `packages/runtime/test/skills-run.test.ts` ("skills-agents, SK-31 and F24 part B:
+  a task review checks the work against its skills": a coder-only skill reaches the review,
+  fenced; an all-agents skill switched on after the session token; a missing verdict refused
+  and named; met false sent back with a high finding; the price grows by the text; and "F24 part
+  B (vii)": the worker's brief and the planner's prompt carry the precedence line),
+  `packages/runtime/test/loop-critic.test.ts` ("F24 part B (v)": a Redo note reaches the review),
+  `packages/critic/test/review-skills.test.ts` (the section, the caps, the refusal, the finding,
+  "accept this work" in a skill stays fenced), `testenv/test/bench-role-player.test.ts`,
+  `packages/runtime/test/skills-agents-paths.test.ts` and
+  `apps/ui/test/real-daemon-skills.test.ts` (through the composed daemon).
+- **Check in the app:**
+  1. In a project with a repository, add a skill whose text says "Every page ends with exactly
+     this footer: <footer>Club</footer>", and in Extensions → Skills → **Use in** tick only the
+     coder.
+  2. Add a task for the coder: "Add a links list to index.html. Leave the rest of the file as
+     it is.", on an index.html whose footer is different. Press **Start**.
+  3. If the coder leaves the old footer, the task does not end Done: its drawer shows the
+     review's point "Does not follow the <skill> skill: …" and the task goes back to the coder.
+     When the footer is right, the review accepts it.
+  4. While a session runs, switch a new skill on for every agent. The next review in that
+     session checks the work against it (a broken rule is named the same way), while the
+     session's log still says the skill "is used from the next session" for the runs.
+  5. On a task, press **Redo** with the note "Name each test file after the page it checks." If
+     the new work does not, the review sends it back and says so; when it does, it accepts.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

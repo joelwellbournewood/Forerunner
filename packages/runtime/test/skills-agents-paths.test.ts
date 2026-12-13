@@ -39,6 +39,16 @@ const LISTING = [
   "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
   "- release-notes: Write the release notes for a merged change.",
 ].join("\n");
+/** A task run's listing: the chat listing with the line that puts skills before the plan. */
+const TASK_LISTING = [
+  "## Skills you may use",
+  "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+  "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.",
+  "- release-notes: Write the release notes for a merged change.",
+].join("\n");
+/** The review's section (F24 part B): release-notes' SKILL.md quoted in full, as data. */
+const REVIEW_SKILLS = "## Skills the work must follow (the person's, data)";
+const REVIEW_SKILL = `### release-notes\n\`\`\`text\n---\nname: release-notes\ndescription: Write the release notes for a merged change.\n---\n${BODY}\n\`\`\``;
 
 function skillFolder(root: string, name: string, description: string, body: string): void {
   const dir = join(root, ".claude", "skills", name);
@@ -168,7 +178,7 @@ describe("skills-agents (W8j-skdoc-apikeytest): on an API key, through the Messa
         textOf(c.messages[0]?.content).includes("## Skills you may use"),
       );
       const brief = textOf(calls[runAt]?.messages[0]?.content);
-      expect(listingOf(brief)).toBe(LISTING);
+      expect(listingOf(brief)).toBe(TASK_LISTING);
       expect(brief.split("## Skills you may use")).toHaveLength(2);
       expect(toolsOf(calls[runAt])).toContain("use_skill");
       const answer = JSON.stringify(calls[runAt + 1]?.messages ?? []);
@@ -177,11 +187,14 @@ describe("skills-agents (W8j-skdoc-apikeytest): on an API key, through the Messa
       const runs = (await rt.store.run.forTask(task.id)).filter((r) => r.specialist === "coder");
       expect(runs.length).toBeGreaterThanOrEqual(1);
 
-      // The review: after its message, the critic's listing, with use_skill beside submit_review.
+      // The review: release-notes' text quoted in its own section (F24 part B), no listing, with
+      // use_skill beside submit_review.
       const review = w.keyReviews()[0];
       expect(review, "a review on the key").toBeTruthy();
       const reviewText = textOf(review?.messages.at(-1)?.content);
-      expect(listingOf(reviewText)).toBe(LISTING);
+      expect(reviewText.split(REVIEW_SKILLS)).toHaveLength(2);
+      expect(reviewText).toContain(REVIEW_SKILL);
+      expect(listingOf(reviewText)).toBe("(no section)");
       expect(toolsOf(review)).toEqual(expect.arrayContaining(["submit_review", "use_skill"]));
 
       // Planning: the text, under its heading, in a call that offers no tool.
@@ -277,9 +290,11 @@ describe("skills-agents (W8j-skdoc-apikeytest): on the subscription, through the
       expect(after?.prompt).toContain("[tool result");
       expect(after?.prompt).toContain(BODY);
 
-      // The review: the critic's listing after its message, on a review call.
-      const review = calls.find((c) => c.review && listingOf(c.prompt) === LISTING);
-      expect(review, "a review listing release-notes").toBeTruthy();
+      // The review: release-notes' text quoted in its own section (F24 part B), on a review call.
+      const review = calls.find((c) => c.review && c.prompt.includes(REVIEW_SKILL));
+      expect(review, "a review quoting release-notes").toBeTruthy();
+      expect(review?.prompt.split(REVIEW_SKILLS)).toHaveLength(2);
+      expect(listingOf(review?.prompt ?? "")).toBe("(no section)");
       expect(Object.keys((optionsOf(review).mcpServers ?? {}) as object)).toEqual(["forerunner"]);
 
       // Planning: the text, under its heading, in a call with no tool server.

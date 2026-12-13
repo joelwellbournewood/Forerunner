@@ -411,6 +411,7 @@ import {
   resolveRunSkillsFor,
   SkillCatalog,
   SkillCopies,
+  type SkillEntry,
   SkillLibrary,
   SkillSources,
   SourceReader,
@@ -421,6 +422,7 @@ import {
   USE_SKILL_TOOL,
   useSkillTool,
 } from "../skills/index.ts";
+import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../skills/review.ts";
 import { SourceDiscovery } from "../sources/discovery.ts";
 import { repoHostsFor } from "../sources/locators.ts";
 import { chatLinkCheck, chatTogetherOffer, RepositoryUse } from "../sources/repository-use.ts";
@@ -3201,6 +3203,22 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
                 await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
                 { projectId, agent: AGENT_CRITIC, agentLabel: "the critic", declared: null },
               ).skills,
+            // F24 part B: the work run's skills (its record's names), each still on in the
+            // project (the session's set), and those a task's run would be given now.
+            forWork: async (projectId: string, names: readonly string[]) =>
+              sessionSkills(
+                await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
+                projectId,
+              ).filter((s) => names.includes(s.name)),
+            forTask: async (task: TaskRow, specialist?: string) =>
+              task.project_id
+                ? taskSkillsNow(
+                    { ...task, specialist: specialist || task.specialist },
+                    await skillCatalog
+                      .forProject(task.project_id)
+                      .catch(() => skillCatalog.last(task.project_id as string)),
+                  )
+                : [],
             tool: tools.get(USE_SKILL_TOOL) as ToolSpec,
             book: skillBook,
           },
@@ -4005,20 +4023,25 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * price; 0 for a task with no skill (its 'none' every sample paid for). The readers read the
    * project again first (`skillsReadForPrice`).
    */
-  const skillTokensNow = (task: {
+  type TaskSkillsInput = {
     project_id: string | null;
     specialist: string | null;
     skills?: readonly string[] | null;
     skills_seen?: TaskSkillsSeen | null;
-  }): number => {
-    if (!task.project_id) return 0;
+  };
+  /**
+   * The skills a task's run would be given now (`entries`: the project's catalog, its last read
+   * by default): those the plan named for it (all on for its specialist when it named none);
+   * F20: with every skill on for it that was not on when the list was named.
+   */
+  const taskSkillsNow = (
+    task: TaskSkillsInput,
+    entries: readonly SkillEntry[] = task.project_id ? skillCatalog.last(task.project_id) : [],
+  ): SkillEntry[] => {
+    if (!task.project_id) return [];
     // The specialist the plan names for it (a task with none is the coder's, as planned).
     const agent = canonicalSpecialistName(task.specialist ?? "coder");
-    const entries = skillCatalog.last(task.project_id);
-    // skills-agents (SK-26, SK-27): the listing of the skills the plan named for the task (all
-    // on for its specialist when it named none), as its run would be given; F20: with every
-    // skill on for it that was not on when the list was named.
-    const { skills } = resolveRunSkills(entries, {
+    return resolveRunSkills(entries, {
       projectId: task.project_id,
       agent,
       agentLabel: agent,
@@ -4028,16 +4051,24 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         agent,
         skillsOnFor(entries, task.project_id, agent),
       ),
-    });
-    // skills-agents (SK-31): the critic's listing in its review, input of the review's calls,
-    // in the task's figure the same way (the review samples' fold takes it out).
+    }).skills;
+  };
+  const skillTokensNow = (task: TaskSkillsInput): number => {
+    if (!task.project_id) return 0;
+    // skills-agents (SK-26, SK-27): the listing of the skills its run would be given.
+    const skills = taskSkillsNow(task);
+    // skills-agents (SK-31), F24 part B: the review's skills section (the texts of the task's
+    // skills and the critic's own), input of the review's calls, in the task's figure the same
+    // way (the review samples' fold takes it out).
     const critic = resolveRunSkills(skillCatalog.last(task.project_id), {
       projectId: task.project_id,
       agent: AGENT_CRITIC,
       agentLabel: "the critic",
       declared: null,
     }).skills;
-    return listingTokens(skills) + listingTokens(critic);
+    return (
+      listingTokens(skills) + reviewSkillsTokens(reviewSkillTexts(reviewSkillList(skills, critic)))
+    );
   };
   /**
    * The project's skills read for a price (`forPrice`); never throws. F20 fixup: true when they

@@ -62,6 +62,7 @@ describe("skills-run, SK: the brief's skills (SK-3)", () => {
       [
         "## Skills you may use",
         "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.",
         "- release-notes: Write the release notes from the merged PRs.",
         "- pdf: Fill and read PDF forms.",
       ].join("\n"),

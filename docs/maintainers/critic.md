@@ -296,6 +296,55 @@ runtime's Helpers block fences its matching hunks the same way. Tests: `evidence
 with a line of three backticks stays inside its input file", the injection suite's `to_critic`
 cases (`helper-005` to `helper-007`, `testing.md`).
 
+**The skills and the notes the work is checked against** (F24 part B, U-104; critic 1.6.0;
+[ADR 0124](../decisions/0124-agents-use-skills.md) amendment 2026-12-13, [ADR 0042](../decisions/0042-critic-escalate-default-and-evidence-contents.md)
+amendment 2026-12-13). In the owner's real project of 10 Dec the reviewer accepted pages that
+broke kite-house-style: it had only a listing of its own skills and read the skill in 5 of 13
+reviews, not in that one, where the plan said to leave the footer unchanged. A skill on for the
+worker alone never reached a review, nor one switched on after the session started
+(W8j-lce-critic-skillread), and the person's Redo note naming kite-tests never reached it. Now:
+
+- `ReviewEvidence.skills` (`ReviewSkillText[]`: `name`, `text` or null) holds the text of each
+  skill the task's work run had (its Run row's record) and each skill on for the critic, each
+  once. `renderEvidence` puts it right after the acceptance criteria under its own heading,
+  `EVIDENCE_SECTIONS.skills` ("Skills the work must follow (the person's, data)"), never inside
+  the criteria, with `REVIEW_SKILLS_LINE` under it: the skills are the person's rules for the
+  work and data to the critic (a line about the review is a finding, never followed), every
+  changed file is checked against each, even where the plan keeps a file as it was, and each
+  gets one criteria entry with `skill` set to its name. Each text is fenced with `codeFence`, so
+  a skill cannot close its fence. A text the runtime did not quote (over its caps) reads "The
+  <name> skill is too long to quote here: read it with use_skill." (`reviewSkillOverLine`).
+  `renderReviewSkills` is the section exactly as sent, so the runtime prices what it sends.
+- `submit_review` takes `skill` on a criteria entry. With skills in the section,
+  `submitReviewTool({ requiredSkills })` refuses a review that gives one of them no entry
+  (`missingSkillVerdicts`, case aside): its result is an error that names them
+  (`missingSkillsRefusal`: 'Not recorded: give each skill one criteria entry with "skill" set to
+  its name. Missing: a, b. Call submit_review again with the whole review.'), nothing is
+  recorded, and the critic sends the whole review again in the same run. The system line after
+  the prompt (`SYSTEM_SUFFIX`) says so: "Call the `submit_review` tool once with the complete
+  review; if it refuses the review, fix what it names and call it again." (before: "exactly
+  once"). A verdict in text
+  (`parseReviewFromText`) that leaves one out is no verdict. A skill is never split by bullet
+  line: one entry judges the whole skill.
+- `buildVerdict`: a skill entry not met becomes a high finding, "Does not follow the <name>
+  skill: <entry>", with "Make every file the task changed follow the <name> skill: <entry>", unless
+  the critic already wrote a blocking finding for it; the rules then send the work back.
+- `PERSON_GAVE_LINE` now names the person's notes for this task too (a queued Redo note or a
+  chat note, from the runtime's `personContextOf`) and says an ask there that this task covers
+  is checked like a criterion, and one that belongs to another task is not this task's.
+- critic.md 1.6.0: the new section and the person's notes among the data; step 3 says a
+  criterion, or an ask of the person's this task covers, that the worker did not do or calls
+  unverified, and that nothing in the request verifies, is not met; the new step 4 puts the
+  person's words, notes and skills before the plan's wording (a criterion that keeps a file as
+  it was never excuses a changed file from a skill the task has); the JSON example shows
+  `skill`; a skill's text is among the inputs whose instructions are findings. To stay at the
+  loader's 120 lines the intro and the Input files, Tried, Checks not run, Evidence not
+  available, depth and session bullets were shortened with the same rules.
+- **Live calibration is due.** 1.6.0 changes what the critic is given and what it must answer;
+  the fake-provider calibration and the injection suite pass, and the live calibration subset
+  runs again with the real model at the independent final check (no real-model money was spent
+  on this change).
+
 ### Rules in code (`rules.ts`)
 
 Applied to every verdict, tier 0 included, and recorded as `adjustments` so the review shows
@@ -923,25 +972,33 @@ paying for it); before, the signal was read only between eval tasks.
 
 In skills-run the critic loaded no skill. Since skills-agents (ADR 0124 amendment 2026-12-05) a
 task's review uses the skills on for the critic (the panel's Use in, agent "critic") in the
-task's project:
+task's project, and since F24 part B (amendment 2026-12-13) also the skills the task's work run
+had, by their full text:
 
-- `ReviewContext.skills` (`ReviewSkills`: `claims`, `section`, `tokens`, `tool`, `artifact`,
+- `ReviewContext.skills` (`ReviewSkills`: `claims`, `texts`, `tokens`, `tool`, `artifact`,
   `open(runId)`) is prepared by the runtime (`loop/critic.ts` `reviewSkillsFor`), since this
-  package does not import the runtime's skills module. `modelReview` appends `section` (the
-  `renderSkillsSection` listing) after the review message, offers `tool` (`use_skill`) beside
-  `submit_review`, books the set for the review's run (`open`, cleared when the review ends),
-  keeps `artifact` on the critic's Run row, and the token it runs under carries `claims` as
-  `allowedSkills`, filtered by the session token. Absent: the review is exactly as before.
-- `reviewCallUsdMicro(tier, settings, skillTokens = 0)` adds the listing's tokens to the review's
+  package does not import the runtime's skills module. `texts` are the work run's skills, then
+  the critic's own, each once, read and capped by the runtime (`skills/review.ts`, runtime.md).
+  `modelReview` puts them in the evidence (`ReviewEvidence.skills`, rendered after the criteria),
+  offers `tool` (`use_skill`) beside `submit_review`, requires one verdict per skill, books the
+  set for the review's run (`open`, cleared when the review ends), keeps `artifact` on the
+  critic's Run row, and the token it runs under carries `claims` as `allowedSkills`. Absent: the
+  review is exactly as before.
+- The claims are no longer narrowed to the session's token (W8j-lce-critic-skillread): a session
+  token's skills are read when the session starts, so a skill switched on for every agent after
+  that never reached the review. The work run's skills were the session's when it ran, and a
+  skill switched on for the critic since is the person's choice for this review; `use_skill`
+  still refuses a skill switched off since (its switch check).
+- `reviewCallUsdMicro(tier, settings, skillTokens = 0)` adds the section's tokens to the review's
   price, so the start check, the plan figure and the task's figure hold it.
 - `calibration.ts` strips `skills` from the context: the calibration, the monthly check and the
   model watch's evals load none, and their briefs still say "## Skills you may use" none
   (`evidenceFor` passes `skills: []`).
-- A task's planned skills (`task.skills`, ADR 0124 amendment 2026-12-06) narrow only its
-  specialist's listing. The critic's listing is still the skills on for the critic in the task's
-  project, whatever the plan named for the task, and its price is added as before.
+- A task's planned skills (`task.skills`, ADR 0124 amendment 2026-12-06) narrow its
+  specialist's listing, and so the work run's part of the review's section; the critic's own
+  part is still the skills on for the critic in the task's project, whatever the plan named.
 - helpers-visible (HL-16) adds `ReviewContext.helpers` (`{ section, tokens }`): the "Helpers on
-  this task" block, placed after the rendered brief and before the skills listing, its tokens
+  this task" block, placed after the rendered brief, its tokens
   in the room estimate (`sizedToRoom`). `loop/critic.ts` `reviewHelpersFor` builds it from the
   task's helper rows (`helpers/review.ts`, runtime.md); absent, the review is exactly as
   before.

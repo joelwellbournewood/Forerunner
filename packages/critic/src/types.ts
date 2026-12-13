@@ -99,6 +99,16 @@ export interface VerificationRecord {
   notChecked: string[];
 }
 
+/**
+ * F24 part B: one skill as a task review quotes it: its name and its SKILL.md as the planning
+ * preload reads it, or null when the text is over what a review carries (the critic reads it
+ * with use_skill).
+ */
+export interface ReviewSkillText {
+  name: string;
+  text: string | null;
+}
+
 export interface ReviewEvidence {
   /** Unified diff of the change under review. */
   diff?: string;
@@ -128,6 +138,15 @@ export interface ReviewEvidence {
    * comes from the person; the review never calls it invented, missing or a placeholder.
    */
   personGave?: string;
+  /**
+   * F24 part B (ADR 0124 amendment 2026-12-13): the skills the work must follow, quoted as the
+   * person chose them: the skills the task's work run had (its Run row's record) and those on
+   * for the critic, in that order. Rendered under their own section after the acceptance
+   * criteria, each text in a fence it cannot close; every skill here needs one verdict
+   * (`criteria` with `skill`), or `submit_review` refuses. Set by the critic from
+   * `ReviewContext.skills` for a task review; absent otherwise.
+   */
+  skills?: readonly ReviewSkillText[];
   /**
    * The project's rule on which websites research may read, as the worker's brief said it
    * (W15-25): the rule the work ran under. A page it refuses was rightly not read.

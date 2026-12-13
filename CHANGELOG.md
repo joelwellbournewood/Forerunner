@@ -92,6 +92,14 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- The reviewer now checks a task's work against the skills the task had, not only its own
+  skills' names: it gets each skill's text and answers for each one, and work that does not
+  follow a skill goes back with the skill named ("Does not follow the release-notes skill: …").
+  A skill on only for the specialist, or switched on after the session started, reaches the
+  review too. Your notes for the task, such as a Redo note, reach the review as asks to check,
+  and an ask left undone or only marked unverified is not met. Your skills come before the
+  plan's wording: a file a task changes follows every skill the task has, even where the plan
+  says to leave the rest of the file as it was (U-104, part B, ADR 0124).
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
   no mark (on Windows it ended "\\kite-s at 1376a8f"). A source over 80 characters now keeps its
   end after "…", so a long Windows folder path still names the repository and the folder

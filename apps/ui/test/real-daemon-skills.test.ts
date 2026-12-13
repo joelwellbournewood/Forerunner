@@ -1600,8 +1600,10 @@ describe("skills-agents, SK: every agent the Used in line names loads the skill 
       expect(toolNames(coder)).toContain("use_skill");
       const review = criticCalls[0];
       expect(review, "the critic reviewed the task").toBeDefined();
-      expect(told(review)).toContain("## Skills you may use");
-      expect(told(review).split(LISTED)).toHaveLength(2);
+      // F24 part B: the review quotes release-notes in full in its own section, not a listing.
+      expect(told(review)).toContain("## Skills the work must follow (the person's, data)");
+      expect(told(review).split("### release-notes\\n```text\\n")).toHaveLength(2);
+      expect(told(review)).not.toContain("## Skills you may use");
       expect(toolNames(review)).toEqual(expect.arrayContaining(["submit_review", "use_skill"]));
 
       // The chat, in the project's Chat tab.
@@ -2170,7 +2172,11 @@ describe("F20: a skill fetched after the plan joins the planned task's next run 
       const review = told(
         criticCalls.slice(reviewsBefore).find((c) => told(c).includes(testTask.title)),
       );
-      expect(review).toContain(listed("kite-tests"));
+      // F24 part B: the review quotes kite-tests in full in its own section (the work run had it
+      // and so does the critic), not the critic's listing.
+      expect(review).toContain("## Skills the work must follow (the person's, data)");
+      expect(review.split("### kite-tests\\n```text\\n")).toHaveLength(2);
+      expect(review).toContain(`description: ${SKILL_TEXT["kite-tests"]}`);
       expect(review).not.toContain("kite-style-notes");
     } finally {
       await settleSessions(rt);
