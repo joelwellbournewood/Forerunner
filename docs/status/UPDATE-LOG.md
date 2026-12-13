@@ -38,7 +38,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-102 are open; U-036 is
+- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-103 are open; U-036 is
   won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
   `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
 
@@ -122,6 +122,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-103 | 2026-12-10, the owner's real project (F8/F7, task Q) | A researcher with a CHF 0.48 budget read about 20 pages, then "stopped at its budget ... after spending CHF 0.36", and the Inbox said "It stopped before it wrote anything."; Continue did the same again. | Every step is priced as it will be billed: the step that stops offering web search is priced with nothing cached and comes early, never at the wrap-up; the money kept to finish grows with what the run has read, so the run is told to wrap up while it can still write. | open |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -333,6 +334,58 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   registry, routes, UI, `real-daemon.test.ts`, Playwright.
 - **Check in the app:** Extensions → Add an entry → its permissions are shown; Confirm enables
   it and nothing appears in the Inbox; Cancel adds nothing.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-103 A research task stopped at its budget before it wrote anything
+
+- **Found:** 2026-12-10, the owner's real project (findings F8 and F7, task Q): a researcher
+  with a CHF 0.48 budget (CHF 0.11 kept for its review, so CHF 0.36 for the run) read about 20
+  pages. Its session log said it "stopped at its budget ... after spending CHF 0.36", the Inbox
+  card said "It stopped before it wrote anything.", and Continue did the same again.
+- **Cause:** two faults in how a run prices its next step.
+  - When the run stops offering web search (it does that once, to keep money for the rest),
+    the prompt cache no longer matches, so that call reads nothing from the cache and writes the
+    whole context again. The loop still priced it as cached (`packages/runtime/src/agent/loop.ts`).
+    In task Q that call was the wrap-up: 77,312 tokens written, USD 0.2030, against a worst case
+    of about a third of that.
+  - The money kept to finish was fixed at the run's first call (the larger of a fifth of the run's
+    cap and two first calls, `SessionBudget.precheck` in
+    `packages/runtime/src/enforcement/budget.ts`). With 77k tokens of context one step costs far
+    more than the first did, so the wrap-up came with too little left to write.
+- **Fix:** `fix/f7-honest-steps`, ADR 0112 and ADR 0107 amendments of 2026-12-13.
+  - A call whose tools differ from the call that wrote the cache is priced with nothing cached,
+    in the checks before it and in the output limit it gets.
+  - The run stops offering web search early: while two steps at today's size, the call that
+    drops the offer priced with nothing cached, and the searches' worst case still fit below the
+    line. So the drop never falls on the wrap-up or on the last call the run can pay for.
+  - The run is told to wrap up when its spend and its next step could pass its cap less the
+    larger of the first call's reserve and two steps at today's size. The session log's first
+    line for the run says it keeps "at least" its first reserve; the wrap-up line names the line
+    that applied and, when that reserve is larger, how much it keeps: "Told the researcher to
+    wrap up: it spent CHF 0.16 of CHF 0.37, and its next step could take it past CHF 0.21,
+    keeping CHF 0.15 to finish."
+  - Continue starting from nothing (F8 parts c and d) is a separate fix.
+- **Tests:** `packages/runtime/test/budget-pause.test.ts` ("F7: a researcher whose context grew
+  wraps up in time and writes its file": task Q's shape through the composed runtime, with the
+  prompt-cache and web-search stand-ins and the person's words), `loop-research-budget.test.ts`
+  (the same through the loop alone, with and without the run's last step),
+  `loop-web-search.test.ts` (no call costs more than its worst case, the drop call included),
+  `wrap-up.test.ts` ("F7: ..." on the Agent SDK path) and `budget.test.ts` (growing steps, the
+  first reserve as the least, save-only, the drop's price).
+- **Check in the app:**
+  1. On a project with an Anthropic API key, add a research task with a budget of CHF 0.50
+     that asks for a summary of a long public document (an RFC, say) written to a file, and press
+     Start.
+  2. The session log's line for the researcher's run reads "This run may spend CHF ... (CHF ...
+     of the task's budget is kept for its review): before a step that could take it past CHF ...
+     it is told to wrap up, keeping at least CHF ... to finish."
+  3. After it has read some pages, a line reads "Told the researcher to wrap up: it spent CHF ...
+     of CHF ..., and its next step could take it past CHF ..., keeping CHF ... to finish." The
+     figure after "past" can be lower than the one in the first line: the run keeps more as it
+     reads more.
+  4. The run finishes with its file written and goes to review. The log has no "stopped at its
+     budget" line and the Inbox has no card "It stopped before it wrote anything."; the run's
+     cost is no more than the "may spend" figure.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

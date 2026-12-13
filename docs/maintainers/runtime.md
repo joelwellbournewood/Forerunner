@@ -2439,6 +2439,19 @@ budget-stop; the owner's decision of 2026-11-02).**
   ten searches' worst case had moved a research run's line to about 40% of its cap); without it
   both are the whole estimate. `lineFor(runId, cap, firstCallUsdMicro, phase)` reads the run's
   line, or the one its first call would fix, without fixing it.
+  F7 (ADR 0112 amended 2026-12-13, task Q of the real project): the reserve follows the run's
+  context. `precheck`'s optional sixth argument `stepEstimateUsdMicro` (`beforeModelCall`'s
+  fourth; default the line estimate) is the next step at today's size: the loop passes its call
+  at the usual output cap (`maxTokensPerCall`, else 4,096) priced as the cache stands, the SDK
+  path its per-turn estimate. The line that decides the wrap-up is `lineAtStep(fixed, step)`:
+  the reserve is the larger of the one fixed at the first call and `WRAP_UP_CALLS` such steps,
+  never below the first; save-only and the start line stay as fixed. A `wrap_up` answer carries
+  the line that applied (`applied`), and `wrap_up_sent` its `lineUsdMicro` and
+  `reserveUsdMicro`. `wrapUpLineOf(runId)` is still the start line; `wrapUpLineNow(runId)` is the
+  line at the run's last step, which a helper's share stops at (`helpers/run.ts`, HL-4). Before,
+  task Q's researcher kept CHF 0.08 (two first calls) while its context grew to about 77,000
+  tokens, and its wrap-up step alone cost USD 0.20. `budget.test.ts` (the F7 cases),
+  `wrap-up.test.ts` (the SDK path) and `loop-research-budget.test.ts` test it.
 - *The message.* Only a run that asks for it hears it (`RunRequest.wrapUp` /
   `SdkRunRequest.wrapUp`: the executor sets `wrapUpText` for a task's run, never chat,
   planning or reviews; W15-16: a function worded when the wrap-up is sent, "Wrap up now: this
@@ -2452,8 +2465,11 @@ budget-stop; the owner's decision of 2026-11-02).**
   `budget_line` (cap, reserve, line, the first call's worst case, `saveOnly`) at the first call
   and `wrap_up_sent`, and report `wrapUpSent`. The executor turns both into session-log lines
   (`TaskStep` `note` → `task.step`, Details; `budgetLineWords`, `wrapUpSentWords`): "This run may
-  spend CHF 0.40: before a step that could take it past CHF 0.32 it is told to wrap up, keeping a
-  reserve of CHF 0.08 to finish.",
+  spend CHF 0.40: before a step that could take it past CHF 0.32 it is told to wrap up, keeping at
+  least CHF 0.08 to finish." (F7: the reserve grows with the run's context, so the start line
+  names the least it keeps; the wrap-up line names the line that applied and, when its reserve
+  grew past the start line's, says so: "Told the researcher to wrap up: it spent CHF 0.16 of
+  CHF 0.37, and its next step could take it past CHF 0.21, keeping CHF 0.15 to finish."),
   "... too little to wrap up (two steps may cost CHF 0.02): it pauses at its budget and keeps its
   work.", "This run may spend
   CHF 0.02, less than its first step may cost (CHF 0.05): it pauses at its budget
@@ -2470,8 +2486,8 @@ budget-stop; the owner's decision of 2026-11-02).**
   it can hold both (BA-4's rule), the token, the wrap-up line and the reserve follow it, and the
   start line has words of its own, whole within the session log's 200 characters with every
   figure: "This run may spend CHF 0.20, the rest of the project's budget after CHF 0.04 for its
-  review: it is told to wrap up before a step that could pass CHF 0.16, keeping CHF 0.04 to
-  finish." (no "after ..." when no room is kept; a save-only run "so it pauses and keeps its
+  review: it is told to wrap up before a step could pass CHF 0.16, keeping at least CHF 0.04
+  to finish." (no "after ..." when no room is kept; a save-only run "so it pauses and keeps its
   work"; review of L4-money-103: the first wording ran past 200 characters and was cut on screen,
   "... keeping a reserve of…"; `budget-pause.test.ts` checks every form's length); a pause names that limit's own cap ('"X" paused before the project's
   budget ran out', the row "Paused before the project's budget ran out"; before: "This run may
@@ -7462,7 +7478,16 @@ its `max_uses`, passes its blocks through unchanged and prices it.
   the room), fewer searches are left than `max_uses`, or the wrap-up is due or sent; a search the
   last turn left pending (`pendingServerToolUses`) keeps the tool for that call and is counted.
   Once the line is fixed the offer is checked before a file-writing call's output cap is fitted,
-  so the cap gets what the searches leave (W15-13). The call's estimate adds `pricing.searches(maxUses)` for every cap; the line and the
+  so the cap gets what the searches leave (W15-13). F7 (ADR 0107 amended 2026-12-13, task Q):
+  a call whose tool set differs from the call that wrote the cache (`cachedWithSearch`: the offer
+  dropped, or the same call made again without the tool after a refusal) reads nothing from it,
+  so it is priced with nothing cached, for the checks and the output cap alike (before, at the
+  previous prefix: the drop was checked at USD 0.099 and billed USD 0.169). The offer stands only
+  while the call after it, priced with nothing cached at today's size (`dropUsdMicro`), also fits
+  below the line as it stands at today's step (`lineAtStep`); while it stands, a file-writing
+  call's cap leaves that price below the line too. So the drop comes while there is money for it,
+  never on the wrap-up or the last call the run can pay. `searchOfferAtStart` leaves room for a
+  drop the size of the first call, so the brief matches the first call's offer. The call's estimate adds `pricing.searches(maxUses)` for every cap; the line and the
   wrap-up use the tokens' worst case alone (`beforeModelCall`'s third argument), so offering
   search never moves them (review of 'web-search'). The assistant message keeps `response.raw`; a `pause_turn` is
   continued (at most `MAX_PAUSE_CONTINUATIONS` in a row, then an error that says so); a
@@ -15251,7 +15276,8 @@ on GitHub or asks the person. Everything lives in `packages/runtime/src/helpers/
 - `limits.ts`: the numbers in one place. `HELPER_SHARE` 0.25 (a helper's cap is at most a
   quarter of what its parent's run has left, and never more than what the parent has left below
   its wrap-up line: `HelperRuns.room`, fixup2 of helpers-visible item E, so a helper never takes
-  its parent into the reserve its start line names; a run with no line, save only, keeps its
+  its parent into the reserve it keeps to finish, the line as it stands at the parent's last step
+  (`SessionBudget.wrapUpLineNow`, F7: the reserve grows with the context); a run with no line, save only, keeps its
   share alone; below one call there `ask_helper` is refused `helper_no_room`, "your run is close
   to its wrap-up line"), `HELPERS_PER_RUN` 4, `HELPER_TIMEOUT_MS` 15
   minutes (less when the parent has less than that plus `HELPER_MARGIN_MS` 5 minutes left),

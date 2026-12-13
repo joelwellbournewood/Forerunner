@@ -723,3 +723,43 @@ w8-l4-leftovers (L4i-left-31: one state, one wording) the line is `reviewPausedW
 CHF 0.01.', as the task's row and the session's status say. The rule is unchanged: the task waits
 at that limit, no try is counted, and the critic reviews it once when it goes on. The user guide
 and `docs/maintainers/runtime.md` quote the line as it reads (w8-journey, W8b-left-42).
+
+## Amendment 2026-12-13 (F7, task Q of the real project: the reserve follows the run's context)
+
+Point 3 fixed the reserve at the first call: the larger of a fifth of the cap and two first
+calls. A research run's steps get dearer as it reads, since each one sends everything read so
+far, and the reserve did not follow. Task Q (2026-12-12, the researcher on Sonnet 5.5): a task
+budget of CHF 0.48 with CHF 0.11 kept for its review, so a run cap of CHF 0.36 (about USD 0.45),
+its line at CHF 0.27 and a reserve of CHF 0.08. It read about twenty pages and its context grew
+to about 77,000 tokens. Its sixth call, the wrap-up, read nothing from the cache and wrote
+77,312 tokens to it (ADR 0107's amendment of today: it was also the call that dropped the search
+offer), and cost USD 0.2030, twice the reserve. The run "stopped at its budget ... after spending
+CHF 0.36", the Inbox card said "It stopped before it wrote anything.", and Continue did the same.
+
+1. **The reserve is at least two steps at today's size.** `SessionBudget.precheck` takes the
+   next step's worst case (`stepEstimateUsdMicro`; the loop's call at its usual output cap, 4,096
+   tokens unless the run sets another, priced as the cache stands; the Agent SDK path's per-turn
+   estimate) and decides the wrap-up at `lineAtStep`: the cap less the larger of the reserve
+   fixed at the first call and two such steps. The call whose spend plus worst case passes that
+   line brings the wrap-up, once, on both drivers. The reserve never shrinks below the first
+   call's; the save-only rule (point 4) and the start line are as fixed at the first call. A
+   helper's share stops at the line as it stands (`wrapUpLineNow`).
+2. **The step is priced as the cache stands**, not with nothing cached: the steps after a drop
+   read the cache again, and pricing the reserve's steps with nothing cached would put the
+   wrap-up on the drop itself. The call that drops the search offer is priced with nothing
+   cached, and the offer goes while that call still fits below this line (ADR 0107's amendment
+   of today).
+3. **The words.** The start line names the least it keeps: "This run may spend CHF 0.37 (CHF
+   0.10 of the task's budget is kept for its review): before a step that could take it past CHF
+   0.29 it is told to wrap up, keeping at least CHF 0.07 to finish." Under an outer limit:
+   "...: it is told to wrap up before a step could pass CHF 0.96, keeping at least CHF 0.24 to
+   finish." (shorter by "that", so every form stays within the session log's 200 characters).
+   The wrap-up line names the line that applied (`wrap_up_sent` carries it) and, when its reserve
+   is more than the start line said, that reserve: "Told the researcher to wrap up: it spent CHF
+   0.16 of CHF 0.37, and its next step could take it past CHF 0.21, keeping CHF 0.15 to finish."
+4. **What it costs.** A run whose steps are large wraps up sooner, and the worst case of a step
+   counts its whole output cap (USD 0.04 on Sonnet), so the reserve is often more than the run
+   uses. Replayed through the composed runtime with the prompt-cache and web-search stand-ins
+   (`budget-pause.test.ts`, "F7"), task Q's shape now wraps up at CHF 0.16 of CHF 0.37, reads 17
+   pages instead of 20, writes its file and is reviewed: CHF 0.26 for the run, every call within
+   its worst case. Before, the same replay spent CHF 0.37 (more than its cap) and wrote nothing.

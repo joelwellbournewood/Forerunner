@@ -470,3 +470,29 @@ websites" with nothing on the list (the rule fails closed: research reads no web
 'Reads no website: this project's "only these websites" list is empty. Add websites in Settings,
 or Change the plan.' under the task. With a website on the list, or for a specialist that reads no
 web pages, there is no note. The rule itself is unchanged: an empty list still reads nothing.
+
+## Amendment 2026-12-13 (F7, task Q of the real project: the drop is priced and placed honestly)
+
+Point 2 of the 'w15-run' amendment keeps the offer byte-identical and drops it once, because a
+drop voids the system and every message entry of the prompt cache. The loop still priced the
+call that dropped it as if the previous call's prefix were cached, and could drop it on the
+wrap-up or the last call the run could pay. Task Q (2026-12-12; the numbers are in ADR 0112's
+amendment of today): the wrap-up was that call, read 0 tokens from the cache, wrote 77,312, and
+cost USD 0.2030 against a reserve of CHF 0.08; the run wrote nothing.
+
+1. **A call whose tool set differs from the call that wrote the cache is priced with nothing
+   cached**: the drop, and the same call made again without the tool after a refusal. The pre-call
+   checks and the output cap's fit both use that price.
+2. **The offer stands only while the drop still fits below the line.** On each call the run's
+   spend, the call's worst case, the whole `max_uses` worst case and the next call priced with
+   nothing cached at today's size stay at or below the run's line as it stands at today's step
+   (ADR 0112's amendment of today); while it stands, a file-writing call's output cap leaves that
+   price below the line too. So the drop comes while there is money for it, never on the wrap-up
+   or the last call the run can pay. `searchOfferAtStart` counts a drop the size of the first
+   call, so the brief's search line matches the first call's offer.
+3. **What it costs.** A small budget is offered search for fewer calls. In the stand-in replay of
+   task Q (`budget-pause.test.ts`, "F7"; `loop-research-budget.test.ts`) the offer stands for the
+   first call (one search) and goes on the second, whose rewrite costs USD 0.048 instead of
+   USD 0.169 at the end, priced at USD 0.212 before it is made; before, the drop was checked at
+   USD 0.099 and billed USD 0.169. The W15-15 case now checks every call's bill against its worst
+   case, the drop included, where it skipped the drop before.

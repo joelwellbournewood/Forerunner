@@ -1706,10 +1706,15 @@ told once to wrap up, with how much of its budget it has used: it starts nothing
 files working and ends its report with "Where I stopped:" and "Left to do:". The reserve for that
 is a fifth of the run's budget, or the cost of two calls when that is more; the session's log
 (Details) says at the start of each run where its wrap-up comes ("This run may spend CHF 0.40:
-before a step that could take it past CHF 0.32 it is told to wrap up, keeping a reserve of CHF
-0.08 to finish."). Since one step can cost a lot (a long file, a large page), the wrap-up can come
+before a step that could take it past CHF 0.32 it is told to wrap up, keeping at least CHF 0.08
+to finish."). Since one step can cost a lot (a long file, a large page), the wrap-up can come
 before the run has spent that much, and the log says so ("Told the researcher to wrap up: it spent
-CHF 0.02 of CHF 0.15, and its next step could take it past CHF 0.07."). A reply cut off at its
+CHF 0.02 of CHF 0.15, and its next step could take it past CHF 0.07."). Each step sends what the
+run has read so far, so a run that reads many pages has dearer steps near its end: the reserve
+grows to two steps of the run's size then, so the wrap-up comes earlier and the run still has
+the money to write its answer, and the log says the reserve it kept ("Told the researcher to
+wrap up: it spent CHF 0.16 of CHF 0.37, and its next step could take it past CHF 0.21, keeping
+CHF 0.15 to finish."). A reply cut off at its
 length limit is paid for and has a line of its own ("The writer's reply was cut off at its length
 limit, so nothing of it could be used (CHF 0.05); it was asked again."), and an agent that writes
 files is then asked to write one file per reply. When that run then pauses at a budget, its card
@@ -1832,8 +1837,11 @@ plus the results it reads (the task's cost and the session's log include them: "
 for ..."). Searching never eats the reserve a run keeps to finish: the run is told to wrap up at
 the same point with or without search (as the session's log says when it starts). A run is offered
 up to two searches a step, the same offer for the whole run (changing it would make the run pay to
-send its conversation again), until the money before its wrap-up point no longer covers them; then
-search goes away for the rest of the run and it reads pages by their address. A task whose budget
+send its conversation again), until the money before its wrap-up point no longer covers them and
+the dearer step after them (the step that takes search away sends the whole conversation again);
+then search goes away for the rest of the run and it reads pages by their address. So search goes
+while there is money for that step, never at the wrap-up, and a small budget searches on fewer
+steps. A task whose budget
 is too small for even one search is told so in its brief and reads pages by their address. On a Claude
 subscription it searches with Claude Code's search, and opens pages with Forerunner's reader as
 on the key (Claude Code's own page reader is switched off). Search only finds pages: a claim in
@@ -2301,8 +2309,8 @@ asks you anything.
   four in all.
 - **Money.** A helper is paid from its task's budget: it may spend at most a quarter of what the
   specialist's run has left when it starts, so no helper ever takes a task, a session or your
-  monthly cap past its limit, and never the part the run keeps to finish ("keeping a reserve of
-  ... to finish" in the session log). When there is no room for a helper, the specialist is told so and
+  monthly cap past its limit, and never the part the run keeps to finish ("keeping at least
+  ... to finish" in the session log, more as the run's steps grow). When there is no room for a helper, the specialist is told so and
   does the work itself; nothing is spent. What a helper spent is in the task's figure, the
   session's spent figure and the session log's lines once, with Details on or off. When helpers
   are offered, the Start dialog and the plan card say it once per specialist: "The coder may use
