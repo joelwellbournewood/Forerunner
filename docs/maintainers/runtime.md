@@ -1916,20 +1916,45 @@ is not open, and before, with no docs/testing.md on main, once the person merged
 pull request a changed guide fact (a test script on main) opened a scaffold docs pull request
 adding docs/testing.md from the template while the tester's pull request was open, and merging
 it first made the same conflict. A tests task merged without the doc no longer counts, so the
-next scaffold adds the template. Task branches start from the default branch
+next scaffold adds the template. **Nor does a docs pull request of Forerunner's add a standard
+doc the default branch already has** (F18, round 2): `scaffoldOnBranch` also skips every
+standard doc missing in its checkout that `origin/<default>` has (`git.fileAt`), and leaves it
+out of the "Left to the tasks" line. An open scaffold pull request is updated in place on its own
+older branch (`checkout`, `fresh: !open`), so before, when the tests task's pull request merged
+while the guide's docs pull request was open, the next guide refresh added docs/testing.md from
+the template to that branch, and it conflicted with main's (the recheck's order). On a branch
+just made from the default branch the check finds nothing. For a guide file `skip` means "not
+created": an existing one is still brought up to date (`scaffoldDocs`). The plan's docs pull
+request needs no such check: it is always built from `origin/<default>` as GitHub has it then
+(the approval, Try again and a cut write sent again alike), and its later guide refresh
+(`refreshIntakeGuide`) changes only AGENTS.md and CLAUDE.md, which its branch already holds. A
+scaffold never removes or overwrites a file its branch holds for this rule (the guide's part and
+the untouched status template are its own, as before). `intake-docs-no-conflict.test.ts` runs
+every order of the person's merges of Forerunner's docs pull requests, the tests task's merge and
+a guide refresh (before, between and after the merges, and twice: 28 orders, on a main without
+docs/testing.md) through the composed daemon and the fake GitHub: after each step no open pull
+request conflicts with main, every pull request merges, and main ends with the tester's
+docs/testing.md. Task branches start from the default branch
 (`PrTaskExecutor`), never from these pull requests, so
 before, on the real project (10 Dec), docs pull request #65 drafted docs/testing.md over main's
 placeholder, the tester's #74 rewrote the same placeholder, and once the person merged #65, #74
-"conflicts with main in docs/testing.md". Leaving the doc out holds whether the person merges
-Forerunner's docs pull requests first, last or never; building the tasks on the docs branch was
+"conflicts with main in docs/testing.md". Building the tasks on the docs branch was
 not chosen (their pull requests would carry the docs, and a closed docs pull request would still
 reach main), nor merging the docs first (a choice the person keeps). Not covered, and left to the
 conflict card and Redo: a docs pull request opened before the task that writes the doc existed
 and still open (the plan's, for a task added after the approval; the creation-time scaffold's of
 a project made without a brief, or the one after a rejected plan, for a task added later: an
-open scaffold pull request is updated in place and keeps the files it added), and a task that
-changes another doc in passing (a coder updating docs/architecture.md after the critic's drift
-note). A pull request that fails falls back to the workspace
+open scaffold pull request is updated in place and keeps the files it added); the creation-time
+scaffold's docs pull request still open when a plan from a brief is approved (both add the doc
+set, so after one merges the other conflicts; the round-2 probe saw `mergeable: false`, and
+`intake.test.ts` has the two open side by side); a task that changes another doc in passing (a
+coder updating docs/architecture.md after the critic's drift note); and AGENTS.md, which the
+leave-out sets aside: a task that adds an AGENTS.md of its own while main has none and a docs
+pull request of Forerunner's adds one conflicts (add/add), and so does a task that edits inside
+Forerunner's part (between the forerunner:guide marks, which the guide tells everyone not to
+touch) while a guide refresh changes it; a task that edits the person's part above or below the
+marks merges cleanly with a refresh (checked with `git merge-tree` on the rendered guide), and
+every task pull request that changes AGENTS.md says so (`guideChangeLine`). A pull request that fails falls back to the workspace
 with `repo_error` on the card, and a docs failure after the rows is recorded on the card
 (`docs.error`) and logged. Reject writes a queue note only (the mark and the note one write).
 An answer by anyone but the request's human is refused (`wrong_human`), as are an unreadable
@@ -11405,7 +11430,9 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   request of the project waits; else the scaffold runs on the project's own branch (one docs
   pull request, its open one updated), and the key it went out with is recorded. The scaffold
   adds no template for a standard doc an open task writes (`docsOpenTasksWrite`, F18 fixup,
-  U-107), so the guide's pull request never adds a file a task's pull request adds.
+  U-107), nor for one the default branch already has (an open docs pull request's older branch
+  lacks a doc merged since; F18 round 2), so the guide's pull request never adds a file a
+  task's pull request or main adds.
 - **Docs tab** (`daemon/docs-routes.ts`): rows are `STANDARD_DOCS` then the app's status
   (`DOC_ROWS`), titled "Guide" and "Guide for Claude Code" for the two files; a together
   project's guide rows say whose they are (`togetherDocNote`) also when the copy has them.

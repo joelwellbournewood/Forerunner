@@ -182,14 +182,45 @@ itself. Decided:
    that added docs/testing.md from the template while the tester's pull request was open, and
    merging it first made the same conflict. A tests task merged without writing the doc leaves
    it to the next scaffold.
-3. It holds whether the person merges Forerunner's docs pull requests before the tasks, after
-   them, or never. Only the pull request paths do this: the first commit of an empty repository
+3. **No docs pull request of Forerunner's adds a standard doc the default branch already has**
+   (amended in the second fixup round the same day). The scaffold updates its open docs pull
+   request in place, on that pull request's own, older branch; it now skips every standard doc
+   missing there that the default branch has, and does not list it as left to a task. Found by
+   the recheck: with the guide's docs pull request still open, the person merged the tests
+   task's pull request (main got docs/testing.md), a guide fact changed, and the next refresh
+   added docs/testing.md from the template to the old branch, so that docs pull request
+   conflicted. For a guide file the skip means only "not created"; one that exists is still
+   brought up to date. The plan's docs pull request needs no such check: it is always built from
+   the default branch as GitHub has it then, and its later guide refresh changes only AGENTS.md
+   and CLAUDE.md, which it already holds. A scaffold never removes or overwrites a file its
+   branch holds to keep this rule. So the rule is: when Forerunner opens or updates one of its
+   docs pull requests, it adds no file the default branch has at that moment (the standard docs
+   and the guide; the marker is on every one of its docs branches from their first commit) and
+   no standard doc that a task whose pull request is not merged writes.
+4. What the tests show: on a main without docs/testing.md, every order of the person merging
+   Forerunner's docs pull requests, merging the tests task's pull request, and a guide refresh at
+   a session's end (before, between and after the merges, and twice; 28 orders) ends with no
+   pull request in conflict after any step, every pull request merged, and the tester's
+   docs/testing.md on main (`intake-docs-no-conflict.test.ts`, through the composed daemon and
+   the fake GitHub); the real project's order (main had the placeholder) and its reverse are
+   their own cases. Only the pull request paths do this: the first commit of an empty repository
    comes before every task branch, and a folder project has no branches.
-4. Not chosen: building the tasks on the docs branch (each task's pull request would carry the
+5. Not chosen: building the tasks on the docs branch (each task's pull request would carry the
    docs, so merging a task would merge docs the person was told to merge when they like, and a
    closed docs pull request would still reach main), and merging the docs pull request first by
    itself (the choice stays the person's).
-5. Left to the conflict card and its Redo, as before: a docs pull request opened before the task
-   that writes the doc existed and still open (the plan's, when a task is added after the
-   approval; the creation-time scaffold's of a project made without a brief, or the one after a
-   rejected plan, when a task is added later), and a task that changes another doc in passing.
+6. Left to the conflict card and its Redo, as before (known limits):
+   - a docs pull request opened before the task that writes the doc existed and still open (the
+     plan's, when a task is added after the approval; the creation-time scaffold's of a project
+     made without a brief, or the one after a rejected plan, when a task is added later);
+   - the creation-time scaffold's docs pull request still open when a plan from a brief is
+     approved for that project: both add the doc set, so once one merges the other conflicts
+     (seen in the second round's probe; it was so before F18);
+   - a task that changes another doc in passing;
+   - AGENTS.md, which the leave-out sets aside because the guide must go out: a task that adds
+     an AGENTS.md of its own while main has none and a docs pull request of Forerunner's adds one
+     (add/add), or a task that edits inside Forerunner's part, between the forerunner:guide marks
+     (the guide tells everyone not to), while a guide refresh changes it. A task that edits the
+     person's part above or below the marks merges cleanly with a refresh (checked with git on
+     the rendered guide), no specialist's instructions name AGENTS.md, and a task pull request
+     that changes it says so before merging.

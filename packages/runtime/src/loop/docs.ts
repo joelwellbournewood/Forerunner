@@ -38,6 +38,7 @@ import {
 import {
   applyGuide,
   applyGuideImport,
+  docFile,
   GUIDE_FILE,
   GUIDE_IMPORT_FILE,
   GUIDE_IMPORT_LINE,
@@ -45,6 +46,7 @@ import {
   guidePartOf,
   renderGuidePart,
   type ScaffoldResult,
+  STANDARD_DOCS,
   STATUS_DOC,
   type StatusIssueState,
   type StatusLists,
@@ -1137,6 +1139,17 @@ export class ProjectDocs implements ProjectDocsPort {
     // guide refresh at a session's end comes here once the plan's docs are merged) would make
     // the two add the same file, and whichever merged second would conflict.
     const tasksWrite = await docsOpenTasksWrite(this.deps.store, project.id);
+    // F18 (U-107, round 2): nor a doc the default branch already has. An open docs pull
+    // request's branch is older than the default branch; a doc merged there since (the tests
+    // task's docs/testing.md) is missing here, and its template would make this pull request add
+    // a file main has: it would conflict. On a branch just made from the default branch this
+    // finds nothing.
+    const onBase: string[] = [];
+    for (const doc of STANDARD_DOCS) {
+      const rel = docFile(doc);
+      if (existsSync(join(dir, fromPosix(rel)))) continue;
+      if ((await git.fileAt(`origin/${target.base}`, rel)) !== null) onBase.push(rel);
+    }
     const res = await scaffoldDocs(
       dir,
       {
@@ -1147,10 +1160,13 @@ export class ProjectDocs implements ProjectDocsPort {
           defaultBranch: target.base,
         }),
       },
-      { skip: tasksWrite },
+      { skip: [...tasksWrite, ...onBase] },
     );
-    // Said on the pull request as the plan's says it: a missing doc left to a task.
-    const left = tasksWrite.filter((rel) => !existsSync(join(dir, fromPosix(rel))));
+    // Said on the pull request as the plan's says it: a missing doc left to a task (one the
+    // default branch has already is not left to anyone).
+    const left = tasksWrite.filter(
+      (rel) => !onBase.includes(rel) && !existsSync(join(dir, fromPosix(rel))),
+    );
     const marker = await this.mark(project, dir);
     const written = [
       ...res.created,
