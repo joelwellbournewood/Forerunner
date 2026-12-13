@@ -114,7 +114,8 @@ export const SUBMIT_REVIEW_DESCRIPTION =
   "high, medium or low (a number 0-1 is also accepted), the verdict (accept, revise, escalate, " +
   "human), a one-paragraph summary, every finding with its severity, each acceptance criterion " +
   "with met true/false and the evidence, doc_drift, the checks you ran, the ids of earlier " +
-  "findings now resolved, and for an escalate verdict the escalation reason " +
+  "findings now resolved (an earlier finding you write down again is not fixed: leave its id " +
+  "out), and for an escalate verdict the escalation reason " +
   "(unverified_finding, evidence_missing or limit) with the finding, the item listed under " +
   "'Evidence not available' or the limit it names; an escalate without one is recorded as the " +
   "verdict the findings justify.";

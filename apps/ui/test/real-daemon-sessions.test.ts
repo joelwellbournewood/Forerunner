@@ -1733,13 +1733,17 @@ describe("d1109-oversize-start, run C", () => {
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
       // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): what is left when it takes the
-      // task (the CHF 1.28 of the check less the part of a centime its planning took) is cut to
-      // whole centimes toward zero: CHF 1.27 (before: CHF 1.28, half-up).
+      // task is cut to whole centimes toward zero. It is the whole USD 1.60 of the check (the
+      // stand-in's planning spends nothing of the work budget), said at the session's booked
+      // rate (`sessionBookedRate`: its ledger's CHF over USD), which the review's cost moves a
+      // hair either side of 0.8. F24 (U-104): the submit_review description grew a sentence,
+      // the review bills a few more tokens, and the booked rate no longer falls under 0.8, so
+      // CHF 1.28 (before: CHF 1.27, from a rate a hair under 0.8).
       expect(
         said.filter((l) => l.startsWith('Took "Build the shop"')),
         said.join(" | "),
       ).toEqual([
-        'Took "Build the shop", larger than this session\'s work budget, with about CHF 1.27 left.',
+        'Took "Build the shop", larger than this session\'s work budget, with about CHF 1.28 left.',
       ]);
       const ended = await client.session(sessionId);
       expect(ended.summary ?? "").not.toContain("Nothing could run");

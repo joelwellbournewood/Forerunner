@@ -152,3 +152,56 @@ deep-review timeout (10 min by default). Second review of this follow-up: 84, ac
 - *Sizing the cap in the critic.* The critic would have to count input tokens exactly as the
   loop does (system, transcript, tool definitions). The loop already has these numbers and the
   budget, so the sizing is a loop option (`maxTokensCeiling`) that any run can use.
+
+## Amendment (2026-12-13, F24 part C: an accepted review shows its points; an accept that writes a finding down again does not fix it)
+
+**Context.** In the real project (U-104), all 13 task reviews ended in accept, and 6 of the 9
+reviewed tasks had points of low severity that were real misses: no Apple source for how an
+iPhone opens an .ics file, a page never tried in a browser, no test of the links. Decision 2
+stores an accepting review's findings `wontfix`, and nothing showed them: the row said
+"Reviewed" and the drawer added "The critic read the work against each point above.", which
+claims more than the critic checks. Decision 3 also let an accept resolve every earlier
+finding. A first review's high "There is no Apple source" was written down again as low on the
+accept, and the high was stored as fixed; the runner wrote a lesson saying so.
+
+**Decision.**
+1. *The points are shown.* A done task whose latest review accepted carries what that review
+   left. A point is a finding of low and above on the accepting review, or an earlier finding
+   that accept closed as "accepted as it is" (point 2). The row says "Accepted, with 2 points
+   from the critic" under "Reviewed". The drawer lists at most three under "Points from the
+   critic", the most serious first, then "and N more in the review", which links to the review.
+   The Reviews tab lists them all as before. A note (info) is no point: it counts in "and N
+   more" but never on the row. In the real project's 13 reviews, counting notes made 8 of 9 rows
+   loud, two of them for a line count and a diff summary. Without notes, 6 rows are loud, and 5
+   of those 6 name a real miss.
+2. *An accept that writes points down does not fix what it does not name.* Decision 3 now
+   reads: on an accept that leaves findings of its own, an earlier open finding of medium or
+   above is resolved only when the critic lists its id in `resolved`, or when a re-run measured
+   it fixed (ADR 0104 point 9). If it is not listed, it is set `wontfix`: it is not in
+   `resolvedFindingIds`, so no lesson is written, and the drawer lists it with the accept's
+   points as "(from an earlier review)". An accept with no findings of its own still resolves
+   every earlier finding, and any accept still resolves earlier low and info findings. The
+   `submit_review` description adds: "an earlier finding you write down again is not fixed:
+   leave its id out".
+3. *The drawer's sentence says only what is read.* "The critic read the work against what done
+   looks like, as written above." It does not claim that skills or the person's asks were
+   checked.
+
+**Consequences.** No schema change. A carried finding is found by reading the task's reviews
+back to the accept before it (`acceptedPointsOf`), so the drawer and row read more rows for
+done tasks: one review list and one finding list per review in the cycle. An accept that does
+fix an earlier finding and also leaves a new point must list the old id, or the old finding
+shows as accepted as it is. That errs toward showing the person too much rather than hiding a
+miss. Live calibration with the real model is due at the independent final check.
+
+**Alternatives considered.**
+- *Match the restatement by its text.* Rejected. Word overlap was 0.40 for the Apple
+  restatement and 0.12 for the file:// one, and unrelated findings across tasks reached 0.40,
+  so no threshold separates them.
+- *Keep every earlier finding open on such an accept.* Rejected. An open finding blocks the
+  close (`findings_open`), so an accept would turn into a stuck task. Accepted as it is shows
+  the finding without blocking.
+- *Count notes too.* Rejected. With notes, 8 of 9 rows were loud and the line stopped meaning
+  anything.
+- *Show the points in the "Reviewed" badge itself.* Rejected. The badge says how the work was
+  checked. The points are a separate fact, so they get their own line.

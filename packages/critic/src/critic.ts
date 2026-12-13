@@ -417,6 +417,12 @@ const RISK_OF_SEVERITY: Record<string, RiskLevel> = {
   info: "low",
 };
 
+/**
+ * F24 (U-104): an earlier finding of these severities stays unfixed when an accept that writes
+ * points of its own down does not name it resolved (it is accepted as it is instead).
+ */
+const CARRIED_SEVERITIES: ReadonlySet<string> = new Set(["medium", "high", "critical"]);
+
 export class CriticService {
   private readonly logger = log("critic");
 
@@ -1208,16 +1214,28 @@ export class CriticService {
     // re-run that passed, and by nothing else: not by the accept, not by the model's list
     // (ADR 0104, the review of 2026-11-02: an accept of a retry that ran no check closed a test
     // that still failed).
+    // F24 (U-104): an accept that writes points of its own down closes an earlier finding of
+    // medium or above as fixed only when it names it resolved. Unnamed, it may be the same miss
+    // written again lower (the real project: "no Apple source" high, then low on the accept,
+    // stored as fixed, and a lesson said so); it is accepted as it is instead (wontfix), so the
+    // task drawer lists it with the accept's points and no lesson says it was fixed.
+    const writesPoints = out.verdict === "accept" && out.findings.length > 0;
     const resolvedIds: string[] = [];
-    const toResolve = extra.openFindings.filter((f) => {
+    const toResolve: FindingRow[] = [];
+    const toKeep: FindingRow[] = [];
+    for (const f of extra.openFindings) {
       const rerun = resolvedByRerun(f.description, out.verification);
-      if (rerun !== null) return rerun;
-      return out.verdict === "accept" || extra.resolved.includes(f.id);
-    });
+      if (rerun !== null) {
+        if (rerun) toResolve.push(f);
+      } else if (extra.resolved.includes(f.id)) toResolve.push(f);
+      else if (out.verdict === "accept")
+        (writesPoints && CARRIED_SEVERITIES.has(f.severity) ? toKeep : toResolve).push(f);
+    }
     for (const f of toResolve) {
       await store.finding.resolve(f.id, f.version, input.evidence.runId ?? null);
       resolvedIds.push(f.id);
     }
+    for (const f of toKeep) await store.finding.wontfix(f.id, f.version);
 
     // A lesson subject has nothing to sign off, so no blocking request is filed (spec G.6);
     // the runtime retires the proposal on a human verdict as on any other completed

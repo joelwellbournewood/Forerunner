@@ -5030,6 +5030,263 @@ describe("l3-small, run L3", () => {
   });
 });
 
+describe("f24-accepted-notes: an accepted review's points reach the row and the drawer (U-104)", () => {
+  /**
+   * The real project of 10 Dec 2026 (F24): the critic accepted ten tasks with grades 80 to 93,
+   * and the points it wrote down (no Apple source for the iPhone, tests that rewrite the files
+   * other tests read) were stored "accepted as it is" and shown on no row and in no drawer: the
+   * person saw "Accepted · Reviewed" and had no reason to look. Each case reads GET
+   * /projects/:id/tasks and GET /tasks/:id through the UI's own client.
+   */
+  const accepted = async (
+    rt: RuntimeApp,
+    projectId: string,
+    title: string,
+    findings: readonly (readonly ["low" | "info", string])[],
+  ) => {
+    const task = await rt.store.task.insert({
+      project_id: projectId,
+      title,
+      outcome: `${title}: done`,
+      acceptance_criteria: ["The file exists"],
+      status: "done",
+      risk_tier: 1,
+      specialist: "coder",
+      reason: "accepted after review",
+    } as never);
+    const review = await rt.store.review.insert({
+      task_id: task.id,
+      critic_model: "fake-sonnet",
+      tier: 1,
+      grade: 86,
+      confidence: 0.7,
+      verdict: "accept",
+      evidence: [],
+      summary: "The work meets the criteria.",
+      author_agent: rt.criticAgent.id,
+    } as never);
+    let n = 0;
+    for (const [severity, description] of findings)
+      await rt.store.finding.insert({
+        review_id: review.id,
+        task_id: task.id,
+        severity,
+        description,
+        required_action: "Resolve it and show the evidence",
+        status: "wontfix",
+        fingerprint: `fp-f24-${title.length}-${n++}`,
+        author_agent: rt.criticAgent.id,
+      } as never);
+    return { task, review };
+  };
+
+  it("the row says how many points the accepting review left; the drawer lists three and counts the rest; notes alone make no point; the same after the daemon starts again", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-f24-points-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const project = await client.createProject({ name: "Kite club", goal: "The season page" });
+      const research = await accepted(rt, project.id, "Research the calendar files", [
+        ["low", "No Apple source covers how an iPhone opens an .ics file."],
+        ["info", "The doc refers to the review notes of this task."],
+        ["low", "The Swiss DST rule rests on general knowledge."],
+        ["info", "The doc names the person's note for this run."],
+      ]);
+      const tests = await accepted(rt, project.id, "Add the node tests", [
+        ["low", "The tests retry reads to work around older tests that rewrite events.js."],
+        ["low", "The runtime says the test run changed five .ics files."],
+        ["low", "No test checks the two links."],
+        ["low", "The page was not tried in a browser."],
+      ]);
+      const readme = await accepted(rt, project.id, "Add a note to the README", [
+        ["info", "The report says 13 lines; the section has 14."],
+      ]);
+      const clean = await accepted(rt, project.id, "Save the club-day lines", []);
+      const read = async () => {
+        const rows = await client.tasks(project.id);
+        const row = (id: string) => rows.find((t) => t.id === id);
+        // The row: "Reviewed" as before, and what the review left in plain words.
+        expect(row(research.task.id)?.check).toEqual({
+          label: "Reviewed",
+          tried: false,
+          pointsLine: "Accepted, with 2 points from the critic",
+        });
+        expect(row(tests.task.id)?.check?.pointsLine).toBe(
+          "Accepted, with 4 points from the critic",
+        );
+        // Notes alone (a count off by one) make no row loud; nothing at all says nothing.
+        expect(row(readme.task.id)?.check).toEqual({ label: "Reviewed", tried: false });
+        expect(row(clean.task.id)?.check).toEqual({ label: "Reviewed", tried: false });
+
+        const drawer = await client.task(research.task.id);
+        expect(drawer.review?.points).toEqual([
+          "No Apple source covers how an iPhone opens an .ics file.",
+          "The Swiss DST rule rests on general knowledge.",
+        ]);
+        // The two notes are in the review, one click away.
+        expect(drawer.review?.pointsMore).toBe("and 2 more in the review");
+        expect(drawer.review?.id).toBe(research.review.id);
+        // Nothing is "still asked for": the accept closed them.
+        expect(drawer.review?.open).toEqual([]);
+        const four = await client.task(tests.task.id);
+        expect(four.review?.points).toEqual([
+          "The tests retry reads to work around older tests that rewrite events.js.",
+          "The runtime says the test run changed five .ics files.",
+          "No test checks the two links.",
+        ]);
+        expect(four.review?.pointsMore).toBe("and 1 more in the review");
+        const notes = await client.task(readme.task.id);
+        expect(notes.review?.points ?? []).toEqual([]);
+        expect(notes.review?.pointsMore).toBeUndefined();
+        // The Reviews tab keeps every one of them, as before.
+        const reviews = (await client.reviews(project.id)).reviews;
+        expect(reviews.find((r) => r.id === research.review.id)?.findings).toHaveLength(4);
+      };
+      await read();
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      await read();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("an accept that writes an earlier high finding down again as low, without naming it fixed: the drawer lists the earlier one first, the row counts both, and the Reviews tab never says it was fixed", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-f24-restated-"));
+    // A clock that moves: the drawer reads the latest review by its time.
+    const clock = new ShiftedClock("2026-12-10T05:58:00Z");
+    const critic = (r: ModelRequest) => (r.tools ?? []).some((t) => t.name === "submit_review");
+    const firstTurn = (r: ModelRequest) =>
+      critic(r) && !JSON.stringify(r.messages.at(-1)?.content ?? "").includes("tool_result");
+    const high = "There is no Apple source for opening .ics on iPhone.";
+    const low =
+      "No Apple source covers how an iPhone opens an .ics file. The Mac page is the only Apple evidence.";
+    // Research reviews 1 and 2 of the real project: sent back for the missing Apple source,
+    // then accepted with the same gap written down as a minor finding, and no id named fixed.
+    const provider = new FakeProvider({
+      clock,
+      latency: "none",
+      onNoMatch: "echo",
+      replies: [
+        toolReply(
+          "submit_review",
+          {
+            grade: 62,
+            confidence: "medium",
+            verdict: "revise",
+            summary: "The Apple criterion is not met.",
+            findings: [
+              { severity: "major", what: high, required_action: "Find an Apple page about it." },
+            ],
+            criteria: [],
+            checks_run: [],
+          },
+          "Reviewing.",
+          { when: firstTurn, times: 1 },
+        ),
+        toolReply(
+          "submit_review",
+          {
+            grade: 80,
+            confidence: "medium",
+            verdict: "accept",
+            summary: "Earlier findings are addressed. Weakness: no iPhone-specific Apple source.",
+            findings: [{ severity: "minor", what: low }],
+            criteria: [],
+            checks_run: [],
+            resolved: [],
+          },
+          "Reviewing.",
+          { when: firstTurn, times: Number.POSITIVE_INFINITY },
+        ),
+        textReply("Reviewed.", { when: critic, times: Number.POSITIVE_INFINITY }),
+        textReply("I wrote docs/calendar-research.md with the sources I found.", {
+          times: Number.POSITIVE_INFINITY,
+        }),
+      ],
+    });
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const project = await client.createProject({ name: "Kite club", goal: "The season page" });
+      const created = await client.createTask(project.id, {
+        title: "Research what Google Calendar and iPhone need from .ics files",
+        outcome:
+          "docs/calendar-research.md lists what an .ics file needs, with the source for each",
+        acceptanceCriteria: ["A source for each requirement"],
+        riskTier: 1,
+        specialist: "researcher",
+      });
+      await client.startSession({
+        agentId: rt.agent.id,
+        projectId: project.id,
+        trigger: "manual",
+      });
+      const deadline = Date.now() + 30_000;
+      for (;;) {
+        const t = await rt.store.task.mustGet(created.id);
+        if (t.status === "done" && !(await rt.store.session.active(rt.agent.id)).length) break;
+        if (Date.now() > deadline)
+          throw new Error(`timed out waiting: the task to be accepted (${t.status}, ${t.reason})`);
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      const reviews = (await client.reviews(project.id)).reviews
+        .filter((r) => r.taskId === created.id)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+      expect(reviews.map((r) => r.verdict)).toEqual(["revise", "accept"]);
+      // Before: the earlier finding read "resolved" (the Reviews tab's "fixed").
+      const earlier = reviews[0]?.findings.find((f) => f.description === high);
+      expect(earlier?.status).toBe("wontfix");
+      const row = (await client.tasks(project.id)).find((t) => t.id === created.id);
+      expect(row?.check?.pointsLine).toBe("Accepted, with 2 points from the critic");
+      const detail = await client.task(created.id);
+      expect(detail.review?.id).toBe(reviews[1]?.id);
+      expect(detail.review?.points).toEqual([`${high} (from an earlier review)`, low]);
+      expect(detail.review?.pointsMore).toBeUndefined();
+      // No lesson says the earlier finding was resolved.
+      const lessons = await rt.store.lesson.list({} as never, { limit: 500 });
+      expect(
+        lessons.map((l) => l.text).filter((t) => t.includes("Critic finding resolved")),
+      ).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
 describe("d1109-chat-recall, run C", () => {
   /**
    * Chat looks up anything recorded (the owner's D3 of 2026-11-09, ADR 0114, U-092): the bench's

@@ -92,6 +92,13 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- A task the critic accepted with points still written down no longer reads like clean work. The
+  row adds "Accepted, with 2 points from the critic" under "Reviewed", and the task's drawer
+  lists them under "Points from the critic" (at most three, then "and N more in the review").
+  Notes that ask for nothing are not counted. An accept that writes an earlier serious finding
+  down again no longer marks that finding fixed: it shows as one of the points. The drawer no
+  longer says the critic read the work "against each point above"; it says what done looks like
+  was read (U-104, F24, ADR 0028).
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
   no mark (on Windows it ended "\\kite-s at 1376a8f"). A source over 80 characters now keeps its
   end after "…", so a long Windows folder path still names the repository and the folder

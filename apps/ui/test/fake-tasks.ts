@@ -1,5 +1,6 @@
 import type {
   HumanRequestView,
+  ReviewView,
   TaskAction,
   TaskDetailView,
   TaskReviewEvidence,
@@ -15,7 +16,11 @@ import { redoWhileTakingOutSentence } from "@forerunner/runtime/daemon/take-out-
 import {
   ACTION_FROM,
   ACTION_WORDS,
+  type AcceptedPoints,
+  acceptedPoints,
   agentChangeLine,
+  drawerPoints,
+  pointsLine,
   runOrder,
   taskDisplay,
 } from "@forerunner/runtime/daemon/task-words";
@@ -336,6 +341,27 @@ function latestRuns(
   return out;
 }
 
+/**
+ * As the daemon (F24, U-104): what the review that accepted a task left, from the fake's
+ * reviews of it, the latest first (`acceptedPoints`).
+ */
+export function fakeAcceptedPoints(
+  reviews: readonly ReviewView[],
+  taskId: string,
+): AcceptedPoints | null {
+  return acceptedPoints(
+    reviews
+      .filter((r) => r.taskId === taskId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)),
+  );
+}
+
+/** As the daemon's `taskCheck`: the row's "Accepted, with N points from the critic". */
+export function pointsCheck(points: AcceptedPoints | null): { pointsLine?: string } {
+  const n = points?.points.length ?? 0;
+  return n > 0 ? { pointsLine: pointsLine(n) } : {};
+}
+
 /** `GET /tasks/:id` from the fake's state: the drawer's view. */
 export function fakeTaskDetail(
   task: TaskView,
@@ -372,7 +398,10 @@ export function fakeTaskDetail(
   }[],
   /** What the review ran and tried (ADR 0104), when a test seeded it. */
   evidence?: TaskReviewEvidence,
+  /** The fake's reviews (F24, U-104: what the accepting review left). */
+  reviews: readonly ReviewView[] = [],
 ): TaskDetailView {
+  const points = fakeAcceptedPoints(reviews, task.id);
   const byId = new Map(views.map((v) => [v.id, v]));
   const mine = runs.filter((r) => r.taskId === task.id);
   const latest = mine[0];
@@ -467,10 +496,16 @@ export function fakeTaskDetail(
             // As the daemon (ADR 0104): how a done task was checked, and the evidence.
             check:
               task.status === "done" && !/accepted without review/i.test(task.reason)
-                ? (evidence?.tried.length ?? 0) > 0
-                  ? { label: "Reviewed and tried" as const, tried: true }
-                  : { label: "Reviewed" as const, tried: false }
+                ? {
+                    ...((evidence?.tried.length ?? 0) > 0
+                      ? { label: "Reviewed and tried" as const, tried: true }
+                      : { label: "Reviewed" as const, tried: false }),
+                    ...pointsCheck(points),
+                  }
                 : null,
+            ...(task.status === "done" && !/accepted without review/i.test(task.reason)
+              ? drawerPoints(points)
+              : {}),
             ...(evidence ? { evidence } : {}),
           }
         : null,

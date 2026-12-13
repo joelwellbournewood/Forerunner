@@ -404,8 +404,10 @@ import {
   actionTarget,
   createTaskMeta,
   type FakeTaskMeta,
+  fakeAcceptedPoints,
   fakeTaskDetail,
   liveWork,
+  pointsCheck,
   projectTaskViews,
 } from "./fake-tasks.ts";
 import {
@@ -4210,7 +4212,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const tried = (evidence?.tried.length ?? 0) > 0;
       return {
         ...v,
-        check: { label: tried ? ("Reviewed and tried" as const) : ("Reviewed" as const), tried },
+        check: {
+          label: tried ? ("Reviewed and tried" as const) : ("Reviewed" as const),
+          tried,
+          // F24 (U-104), as the daemon: what the accepting review left.
+          ...pointsCheck(fakeAcceptedPoints(state.reviews, v.id)),
+        },
       };
     });
   // w8-l4-leftovers-chat (W8b-left-14): what a task made ready meets now, as the daemon's
@@ -4544,6 +4551,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         state.requests,
         state.runs.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
         state.reviewEvidence.get(task.id),
+        state.reviews,
       ),
       skills,
     });

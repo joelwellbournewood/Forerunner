@@ -117,12 +117,30 @@ Verification (ADR 0104, `types.ts`):
   that kind is resolved when this review's `verification` shows the check ran and passed, or the
   page was tried and that problem is not among its problems (`resolvedByRerun`), whatever the
   verdict; it is never resolved by an accept or by the model's `resolved` list. Every other open
-  finding is resolved as before (all on an accept, else the ones the model listed). A failed
+  finding is resolved as before (all on an accept, else the ones the model listed), except as
+  the next point says. A failed
   check's finding asks "Make the check "X" pass; if it failed before this task, say so and why
   under "Questions for the person:"" (`NOT_YOUR_FAILURE`, `tier0.ts`): the specialist says
   whether the failure is the task's, and such a report goes to the person (the runtime's U-022
   path). Test: `test/critic.test.ts` "a failed check or a page that threw is resolved only by a
   passing re-run".
+- **An accept that writes points down** (F24, U-104; ADR 0028 amendment of 2026-12-13). On an
+  accept that leaves findings of its own (any severity), an earlier open finding of medium or
+  above (`CARRIED_SEVERITIES`) is resolved only when the model lists its id in `resolved` (or a
+  re-run measured it fixed, as above). Unlisted, it is set `wontfix` ("accepted as it is"): it
+  is left out of `resolvedFindingIds`, so the runner writes no "Critic finding resolved" lesson,
+  and the task drawer lists it with the accept's points, ending "(from an earlier review)"
+  (`acceptedPoints` in `packages/runtime/src/daemon/task-words.ts`). Why: in the real project an
+  accept wrote the earlier high "no Apple source" down again as low, and the old rule stored the
+  high as fixed. Text cannot tell a restatement from a new point (word overlap 0.12 to 0.40 for
+  the two restatements, up to 0.40 for unrelated findings), so the rule keys on the accept
+  leaving points. An accept with no findings of its own still resolves every earlier finding;
+  earlier low and info findings are still resolved by any accept. The `submit_review`
+  description (`SUBMIT_REVIEW_DESCRIPTION`, `schema.ts`) asks for this: "an earlier finding you
+  write down again is not fixed: leave its id out". It is the tool's description, not the role
+  prompt, so no registry version changes; live calibration with the real model is due at the
+  independent final check. Test: `test/accepted-points.test.ts`; through the real daemon,
+  `apps/ui/test/real-daemon-tasks.test.ts` "f24-accepted-notes".
 - **Questions for the person.** `evidence.questionsForPerson` (the report's "Questions for the
   person:" list) is rendered as such, and `rules.ts` turns an accept into `human`
   (`ASKS_PERSON_RULE`): work that waits for the person is never accepted.
@@ -363,7 +381,9 @@ model, tier, grade, confidence, verdict, evidence, summary); one `Finding` row p
 its `fingerprint` (`fingerprint.ts`: sha256 of the normalised description with paths, line
 numbers, numbers, quotes and case removed, so the same defect hashes the same in another
 session); open findings of the task listed as resolved by the critic, or all of them on an
-accept, marked `resolved` with `resolved_by_run` = the run that produced the work; a blocking
+accept, marked `resolved` with `resolved_by_run` = the run that produced the work (an accept
+that leaves findings of its own keeps an unlisted earlier one of medium or above `wontfix`
+instead, F24); a blocking
 `HumanRequest` (kind `approval`, options accept, revise, cancel) for a `human` verdict; and a
 `critic.review` event on the subject session (the reviewed session for a session subject, the
 token's session for a task). The critic's own Run row and ledger entries always belong to the

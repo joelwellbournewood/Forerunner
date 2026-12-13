@@ -140,6 +140,11 @@ export interface TaskDisplayContext {
    */
   reviews?: ReadonlyMap<string, Pick<ReviewRow, "verdict" | "evidence">>;
   /**
+   * F24 (U-104): what the review that accepted each done task left, where it left a point
+   * (`acceptedPoints`); absent where the caller does not need it.
+   */
+  points?: ReadonlyMap<string, AcceptedPoints>;
+  /**
    * The merge record of each done task's pull request (merge-in-app, ADR 0111): the row says
    * "Merged", "Accepted · merges when its checks pass" or "Accepted · waiting for you to merge".
    * Absent where the caller does not read them, or for a task without a pull request: "Done".
@@ -352,6 +357,94 @@ export function findingAsk(f: { required_action: string; description: string }):
  * pins the two equal (conversation-memory.test.ts, 'l3-small, run L3').
  */
 export const NO_FIX_NAMED = "Resolve it and show the evidence";
+
+/** The critic's severities, the more serious higher; a note (info) is no point. */
+const SEVERITY_RANK: Readonly<Record<string, number>> = {
+  critical: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+  info: 0,
+};
+
+/** A finding as `acceptedPoints` reads it: a stored row or a review view's finding. */
+export interface PointFinding {
+  severity: string;
+  description: string;
+  status: string;
+}
+
+/** What the review that accepted a task left for the person (`acceptedPoints`). */
+export interface AcceptedPoints {
+  /** Every point, the most serious first, in the critic's words. */
+  points: string[];
+  /** Its notes (info findings): counted in "and N more", never listed or on the row. */
+  notes: number;
+}
+
+/** How many points the drawer lists before "and N more in the review". */
+export const POINTS_SHOWN = 3;
+
+/**
+ * F24 (U-104): what the review that accepted a task left. The critic can accept and still write
+ * points down (stored "accepted as it is"); before, the row said "Reviewed" and the drawer
+ * nothing, so a missed source or an untried page read like clean work. `newestFirst` is the
+ * task's reviews with their findings, the latest first; null unless the latest accepted.
+ * Points are its findings of low and above, and the earlier findings this accept closed without
+ * naming them fixed (the critic's carry rule, ADR 0028: "accepted as it is" on a review that
+ * did not accept, since the last accept), each marked "(from an earlier review)"; the most
+ * serious first. Notes (info) are counted, not listed: in the real project's 13 reviews,
+ * counting notes made eight of nine rows loud, two of them for a line count and a diff summary.
+ * The daemon's task views and the UI's fake daemon both use it.
+ */
+export function acceptedPoints(
+  newestFirst: readonly { verdict: string; findings: readonly PointFinding[] }[],
+): AcceptedPoints | null {
+  const [latest, ...earlier] = newestFirst;
+  if (latest?.verdict !== "accept") return null;
+  const rank = (f: PointFinding) => SEVERITY_RANK[f.severity] ?? 1;
+  const carried: PointFinding[] = [];
+  for (const r of earlier) {
+    if (r.verdict === "accept") break;
+    for (const f of r.findings) if (f.status === "wontfix") carried.push(f);
+  }
+  const own = latest.findings.filter((f) => f.status !== "resolved");
+  const points = [
+    ...carried.map((f) => ({ f, earlier: true })),
+    ...own.filter((f) => rank(f) > 0).map((f) => ({ f, earlier: false })),
+  ]
+    .map((p, i) => ({ ...p, i }))
+    .sort((a, b) => rank(b.f) - rank(a.f) || a.i - b.i)
+    .map(({ f, earlier: was }) => {
+      const text = plainReason(f.description, 160);
+      return was ? `${text} (from an earlier review)` : text;
+    });
+  return { points, notes: own.filter((f) => rank(f) === 0).length };
+}
+
+/** The row's line under "Reviewed": "Accepted, with 2 points from the critic". */
+export function pointsLine(n: number): string {
+  return `Accepted, with ${n} point${n === 1 ? "" : "s"} from the critic`;
+}
+
+/** The drawer's link after the points it lists: "and 2 more in the review". */
+export function pointsMore(n: number): string {
+  return `and ${n} more in the review`;
+}
+
+/**
+ * The drawer's points and its "and N more" from `acceptedPoints`: at most `POINTS_SHOWN`
+ * points; the rest and the notes counted. Empty when the review left no point.
+ */
+export function drawerPoints(got: AcceptedPoints | null): {
+  points?: string[];
+  pointsMore?: string;
+} {
+  if (!got || got.points.length === 0) return {};
+  const shown = got.points.slice(0, POINTS_SHOWN);
+  const rest = got.points.length - shown.length + got.notes;
+  return { points: shown, ...(rest > 0 ? { pointsMore: pointsMore(rest) } : {}) };
+}
 
 /**
  * A card's step that lists a finding without the placeholder fix: "[high] x -> Resolve it and

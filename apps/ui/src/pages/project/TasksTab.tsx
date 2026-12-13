@@ -590,10 +590,21 @@ export function TasksTab({
                     </td>
                     <td className="py-1.5 pr-2" data-testid="task-critic">
                       {t.check ? (
-                        // ADR 0104: a done task says how it was checked.
-                        <Badge tone="good" testId="task-check">
-                          {t.check.label}
-                        </Badge>
+                        <>
+                          {/* ADR 0104: a done task says how it was checked. */}
+                          <Badge tone="good" testId="task-check">
+                            {t.check.label}
+                          </Badge>
+                          {/* F24 (U-104): and what the critic left when it accepted. */}
+                          {t.check.pointsLine ? (
+                            <div
+                              className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400"
+                              data-testid="task-check-points"
+                            >
+                              {t.check.pointsLine}
+                            </div>
+                          ) : null}
+                        </>
                       ) : (
                         (() => {
                           const said = criticColumn(t, run?.verdict);
