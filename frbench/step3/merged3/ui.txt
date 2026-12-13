@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /home/user/Forerunner/apps/ui
+
+
+ Test Files  166 passed (166)
+      Tests  2414 passed (2414)
+   Start at  11:20:33
+   Duration  476.20s (transform 28.59s, setup 26.13s, import 150.55s, tests 1152.65s, environment 75.27s)
+

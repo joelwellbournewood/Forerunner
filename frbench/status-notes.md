@@ -2271,3 +2271,56 @@ Plan backup pushed 9bf3344f (check-in 141).
 - CI on 0959a3ce: all 16 check runs done at 17:34 (15 success; "no installers from a red run" skipped as designed); installers built (Desktop app run 48598603980). Android not needed (no app source change).
 - Status commit f77957fd (signed): NEXT-SESSION.md section "Status at 2026-12-10 17:36 UTC"; docs-check ok, link-check ok 218, secret-scan clean 2639. Pushed 17:37:04.
 - Stop: no owner reading since 84% at 10:23; estimate about 89-90%. The Sunday task (trig_01GnAhYWATv5jJdcTKsdAUdy) resumes at 05:10 on 13 Dec with F8/F7 next.
+- 17:45: backup 206 = 9b0ab47c (plan-files). Sunday task trig_01GnAhYWATv5jJdcTKsdAUdy updated (head f77957fd, F8/F7 next). Check-in 244 deleted (work stopped). Dashboard v395 at 17:40. Watcher bz2hnsipi waits for CI on f77957fd (docs only).
+- 19:10: CI on f77957fd (status commit, docs only): all 9 check runs green (ci.yml only; desktop.yml did not run for a docs-only change). Watcher bz2hnsipi hit its time limit because it waited for 10 or more runs; not restarted.
+
+## 05:13 UTC Sun 13 Dec, weekly reset continuation (trig_01GnAhYWATv5jJdcTKsdAUdy fired 05:10)
+- Container restarted at about 05:10 (uptime 0); /tmp/frbench, /home/user/Forerunner and the scratchpad survived. Local head f77957fd = origin claude/nifty-knuth-f9udt0. No owner message since 10 Dec.
+- New week: the weekly allowance reset at about 05:00; no reading yet. Pause rule unchanged (92%).
+- Step 3 resumes with F8/F7. Understand workflow wf_a0dd5479-df3 (task wtnyg11hp): five read-only readers (cache break at wrap-up, fixed reserve, whole-page reads, Continue from nothing, research pricing), each checked by a skeptic.
+
+## 05:49 UTC, F8/F7 understood; fix workflow started
+- Understand workflow wf_a0dd5479-df3 done (10 agents, all maps held under their skeptics). Readable result: /tmp/frbench/step3/f8-understand.txt.
+- Causes: (a) the loop drops the web_search server tool on the call where spend + call + searches pass the line (same arithmetic as the wrap-up); dropping it voids the cache, but the estimate still counts the previous prefix as cached (cachedPrefix never reset), so the call bills several times its estimate and passes the run cap. (b) reserve = max(20% cap, 2 x first-call worst case), fixed for the run, while a 77k context step costs about CHF 0.16. (d) Continue gets only a 600-char handoff + Left-to-do + changed files from the newest paused run; pages read (webSources artifact) never reach the worker; briefs forbid scratch notes. (c) mostly refuted (pages cut at 30k chars / 4k tokens / 60k chars), but fetch.ts's cut note is false (2048 KiB). (e) pricing set aside: runs that wrote cost CHF 0.15-0.16.
+- Fix workflow wf_0463dd41-5fc (task w02v5rc5y; script copy /tmp/frbench/step3/step3-f8-f7.js), base f77957fd: fix/f7-honest-steps (uncached price when the tool set changes; drop search earlier; reserve follows the context in SessionBudget.precheck; ADR 0112/0107) and fix/f8-continue-carries (next brief lists pages/notes/last text of every paused run since progress; researcher grows its answer file; true web_fetch cut note + offset). Each: red-first, two reviews, fixup, recheck.
+
+## 06:04 UTC, check-in 245
+- No owner message. Fix workflow wf_0463dd41-5fc running: both implementers at work (branches fix/f7-honest-steps and fix/f8-continue-carries created at f77957fd, no commits yet). Check-in 246 scheduled at about 06:55.
+
+## 06:55 UTC, check-in 246
+- No owner message. Both F8/F7 implementations committed: fix/f7-honest-steps 59700f2e (3 commits, 26 files, U-103), fix/f8-continue-carries 9a2a8965 (2 commits, 23 files). f8's reviews started; f7's implementer finishing. Check-in 247 at about 07:46.
+
+## 07:47 UTC, check-in 247
+- No owner message. fix/f8-continue-carries (9a2a8965): both reviews fix_needed, 5 must-fix (web_fetch result can reach 50,000 chars on an API key, about 3x before; reading a later part of a page looks like a re-read in the session log and drawer; no test of a stored search reaching the next brief; ADR 0003 tool profiles not amended; one more). Fixup + recheck next.
+- fix/f7-honest-steps implemented (b76ef925 after lint/format); reviews running. Check-in 248 at about 08:38.
+
+## 08:38 UTC, check-in 248
+- No owner message. f7 reviews: both fix_needed, 3 must-fix (search drop can still land on the wrap-up call with a big cache rewrite; required change 2 has no failing test; the grown reserve prices two steps uncached after any pause over 4.5 min). f8 fixup committed 48e349a2 (parts at the old size; a later part reads as a part; searches reach the next brief), finishing ADR 0003. Both fixups running, rechecks next. Check-in 249 at about 09:29.
+
+## 09:29 UTC, check-in 249
+- No owner message. f8 fixup 48e349a2: recheck accept. f7 fixup e5320585 (search drop priced at its next size; reserve step priced as cached reads): recheck running. Check-in 250 at about 10:14.
+
+## 10:01 UTC, fix workflow done
+- wf_0463dd41-5fc finished. f8 (fix/f8-continue-carries 48e349a2): recheck accept; nits only (thin room under the 4k-token cap for very long addresses; drawer words 'from character 0'; schema test at 16,001 not 15,001). f7 (fix/f7-honest-steps e5320585): recheck fix_needed, 2 must-fix: largestStepTokens term untested (searches in tests return no hits), and CHANGELOG/user guide/U-103 row still promise the drop comes before the wrap-up (6/480 sweep runs at 450k coincide). Product trade-off for the owner: a file-writing research task under about CHF 0.47 gets no web search on an API key.
+- 10:00 launched wf_e4c1a32a-af8 (task wjn3zl4av): F7 second fixup + independent recheck.
+- 10:00 the F7 fixup-2 workflow first failed (the session cwd was briefly /home/user, so no worktree could be made); resumed at 10:01 as task wv1cj9f12, same run id.
+- 10:03 dashboard v402 (Continue part accepted; budget part's short round; owner FYI: no web search below about CHF 0.47 for file-writing research on an API key).
+- 10:03 launched wf_ed0e0bef-e8d (task w4jm35mzw): F24 understand, 4 read-only maps + 4 skeptics, in parallel (no heavy commands).
+
+## 10:15 UTC, check-in 250
+- No owner message. F7 fixup 2 (wf_e4c1a32a-af8) running, no results yet. F24 understand (wf_ed0e0bef-e8d): 2 of 8 results. Check-in 251 at 11:06 (trig_01Xcw1XmhYpBs8sf2NxA5VTv).
+
+## 10:47-10:52 UTC, F24 mapped, fix started
+- F24 understand (wf_ed0e0bef-e8d) done: saved /tmp/frbench/step3/f24-understand.json. Key causes: (a) test-run rewrites seen by holdFolder only as free text (marker checks only, 5-name cut, size+mtime), critic filed info/low, only medium blocks; holdFolder can DELETE a pre-existing file past its 5000-file cap (proven); (b) critic never gets the task's skills, only a worker-worded listing of critic skills, prompt has no skill rule; planner wrote criteria that freeze files against the skill; (c) accepted-review findings stored wontfix, hidden from row/drawer; an accept marks earlier restated highs resolved; Redo notes never reach the critic.
+- Launched F24 fix: wf_f6a7fc20-948 (task w39gdl2ci) parts A fix/f24-tests-write and C fix/f24-accepted-notes; wf_765c786d-b6d (task w66yuowdf) part B fix/f24-review-skills. Owner default: the person's skills and notes come before the plan's wording (ADR + user guide, overrulable).
+- F7 fixup 2 committed 45f91886 (test with search hits red without largestStepTokens: 2 failed/25; words say "usually"); recheck running.
+
+## 11:05-11:07 UTC, F7 accepted; F8+F7 merged locally
+- F7 recheck 2 (wf_e4c1a32a-af8): accept. Nits: the "told to wrap up while it can still write" promise fails for one step reading several times more than all before it on a small cap (pre-existing, rarer now): condition added to CHANGELOG, user guide, U-103 row at the merge.
+- Merged on claude/nifty-knuth-f9udt0 (local, not pushed): 38c776e7 (F8), bab6c454 (F7; conflicts: both 2026-12-13 amendments kept in ADRs 0112/0107; one U-103 entry; F8's "Unchanged" line in 0112 now says the next amendment changes the reserve). docs-check ok (33 files), links ok.
+- Every suite on the merged tree running (task b6pyvedd1; logs /tmp/frbench/step3/merged3/).
+- 11:07 check-in 251: no owner message. Check-in 252 at 11:58 (trig_01Y494Qis5suganTzA51Sb4X).
+
+## 11:57 UTC, F8+F7 suites green, pushed
+- Merged tree bab6c454: pnpm check 7562 passed / 7 skipped (675 files), docs ok (53), links ok (218), secrets clean (2641); UI 166 files / 2414; integration 30 passed / 99 skipped; e2e 28 / 1 skipped; long-TMPDIR path tests 131 passed. Pushed f77957fd..bab6c454 at 11:57 (also saved earlier on claude/nifty-knuth-f9udt0-backup/f7-f8-merge). CI watcher task b2vklrn42.
+- 11:58 check-in 252: no owner message. Dashboard v404 (F8/F7 done and pushed; CI running). Check-in 253 at 12:49 (trig_01Horz1Kfn1qaMpmRS3nztbH). Status section drafted at /tmp/frbench/step3/next-session-1213.md (commit after CI).

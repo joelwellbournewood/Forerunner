@@ -1,0 +1,7 @@
+start 11:06:54
+check exit 0 11:18:55
+ui exit 0 11:28:34
+integration exit 0 11:37:59
+e2e exit 0 11:48:15
+longtmp exit 0 11:57:03
+done

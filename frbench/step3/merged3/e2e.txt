@@ -1,0 +1,13 @@
+
+> forerunner@1.0.4 test:e2e /home/user/Forerunner
+> vitest run --project e2e
+
+
+ RUN  v4.1.12 /home/user/Forerunner
+
+
+ Test Files  14 passed (14)
+      Tests  28 passed | 1 skipped (29)
+   Start at  11:46:12
+   Duration  123.35s (transform 4.75s, setup 114ms, import 23.33s, tests 98.61s, environment 1ms)
+

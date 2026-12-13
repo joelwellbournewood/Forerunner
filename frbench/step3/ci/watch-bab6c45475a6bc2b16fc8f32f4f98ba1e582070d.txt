@@ -1,0 +1,61 @@
+11:57:27 total=13 pending=13
+11:58:28 total=13 pending=11
+11:59:28 total=13 pending=10
+12:00:29 total=13 pending=9
+12:01:29 total=13 pending=9
+12:02:30 total=13 pending=9
+12:03:31 total=13 pending=9
+12:04:31 total=13 pending=8
+12:05:32 total=13 pending=7
+12:06:32 total=13 pending=7
+12:07:33 total=13 pending=6
+12:08:34 total=13 pending=5
+12:09:34 total=13 pending=5
+12:10:35 total=13 pending=5
+12:11:35 total=13 pending=5
+12:12:36 total=13 pending=5
+12:13:36 total=13 pending=5
+12:14:37 total=13 pending=4
+12:15:38 total=13 pending=4
+12:16:38 total=13 pending=3
+12:17:39 total=13 pending=3
+12:18:39 total=14 pending=3
+12:19:40 total=14 pending=3
+12:20:40 total=14 pending=3
+12:21:41 total=14 pending=2
+12:22:41 total=14 pending=2
+12:23:42 total=14 pending=2
+12:24:43 total=14 pending=1
+12:25:43 total=14 pending=1
+12:26:44 total=14 pending=1
+12:27:44 total=14 pending=1
+12:28:45 total=14 pending=1
+12:29:45 total=14 pending=1
+12:30:46 total=14 pending=1
+12:31:46 total=14 pending=1
+12:32:47 total=14 pending=1
+12:33:48 total=14 pending=1
+12:34:48 total=14 pending=1
+12:35:49 total=14 pending=1
+12:36:49 total=14 pending=1
+12:37:50 total=14 pending=1
+12:38:51 total=16 pending=1
+12:39:51 total=16 pending=0
+12:40:52 total=16 pending=0
+12:41:52 total=16 pending=0
+UI unit tests (ubuntu-22.04): completed/success
+UI unit tests (windows-latest): completed/success
+app tests (ubuntu-latest): completed/success
+check (ubuntu-latest): completed/success
+check (windows-latest): completed/success
+dependency audit: completed/success
+desktop window check (windows-latest): completed/success
+full-review task in the Docker sandbox: completed/success
+gitleaks: completed/success
+installers (every test job passed): completed/success
+no installers from a red run: completed/skipped
+sandbox and runner image: completed/success
+tauri build (ubuntu-22.04): completed/success
+tauri build (windows-latest): completed/success
+unit tests 1 of 2 (windows-latest): completed/success
+unit tests 2 of 2 (windows-latest): completed/success
