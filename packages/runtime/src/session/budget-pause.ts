@@ -544,7 +544,9 @@ export function pauseSentence(
  * The run's budget line at its first call, for the session log (ADR 0112). A budget below even
  * its first step's worst case is refused before that step and says so (review of budget-stop:
  * it said no line at all); "a reserve of CHF 0.01 is two calls" read oddly, so the save-only
- * line names what two steps may cost.
+ * line names what two steps may cost. F7: the reserve it names is the least it keeps: it grows
+ * to two steps at the run's size as its context grows ("keeping at least CHF 0.07 to finish"),
+ * and the wrap-up line says the line that applied (`wrapUpSentWords`).
  */
 export function budgetLineWords(
   line: RunWrapUpLine,
@@ -570,14 +572,15 @@ export function budgetLineWords(
   // Review of L4-money-103: under an outer limit the line has words of its own, short enough
   // to stay whole in the session log (200 characters) with every figure, its review's room
   // included ("what is left of the project's budget less the CHF 0.03 kept for its review: ...
-  // keeping a reserve of…" was cut on screen).
+  // keeping a reserve of…" was cut on screen). F7: "keeping at least" took the longest form to
+  // 205 characters, so it says "before a step could pass".
   if (outer) {
     const head = `This run may spend ${chf(line.capUsdMicro)}, the rest of ${of}${roomUsdMicro > 0 ? ` after ${chf(roomUsdMicro)} for its review` : ""}`;
     if (firstTooDear)
       return `${head}: less than its first step may cost (${chf(line.firstCallUsdMicro)}), so it pauses before that step.`;
     return line.saveOnly
       ? `${head}: too little to wrap up (two steps may cost ${chf(line.reserveUsdMicro)}), so it pauses and keeps its work.`
-      : `${head}: it is told to wrap up before a step that could pass ${chf(line.lineUsdMicro)}, keeping ${chf(line.reserveUsdMicro)} to finish.`;
+      : `${head}: it is told to wrap up before a step could pass ${chf(line.lineUsdMicro)}, keeping at least ${chf(line.reserveUsdMicro)} to finish.`;
   }
   // d1116-budget-all (BA-4): what the run keeps of its task's budget for its review, after the
   // amount, only when it keeps some (no clause promises a room the code does not keep).
@@ -587,7 +590,7 @@ export function budgetLineWords(
     return `This run may spend ${chf(line.capUsdMicro)}${kept}, less than its first step may cost (${chf(line.firstCallUsdMicro)}): it pauses ${at} before that step.`;
   return line.saveOnly
     ? `This run may spend ${chf(line.capUsdMicro)}${kept}, too little to wrap up (two steps may cost ${chf(line.reserveUsdMicro)}): it pauses ${at} and keeps its work.`
-    : `This run may spend ${chf(line.capUsdMicro)}${kept}: before a step that could take it past ${chf(line.lineUsdMicro)} it is told to wrap up, keeping a reserve of ${chf(line.reserveUsdMicro)} to finish.`;
+    : `This run may spend ${chf(line.capUsdMicro)}${kept}: before a step that could take it past ${chf(line.lineUsdMicro)} it is told to wrap up, keeping at least ${chf(line.reserveUsdMicro)} to finish.`;
 }
 
 /**
@@ -602,19 +605,33 @@ export function wrapUpSentWords(
   capUsdMicro: number,
   line: RunWrapUpLine | undefined,
   chfOf: (usdMicro: number) => string,
+  /**
+   * F7: the line that applied when the wrap-up was decided (`wrap_up_sent`'s figures). Its
+   * reserve grows to two steps at the run's size, so it can sit below the start line: the words
+   * name it, and the reserve when it is more than the start line said ("keeping CHF 0.15 to
+   * finish"; task Q's log named the start line, which the run never reached).
+   */
+  applied?: { lineUsdMicro: number; reserveUsdMicro?: number },
 ): string {
   const chf = (usd: number) => moneyWords(chfOf(usd), usd);
   // W15-43 (W15B-78): the specialist in words ("the writer"), never its registry key.
   const who = specialistWords(specialist);
+  const at = applied ?? line;
   // W15-74 (W15B-77): amounts under a centime are said once, not "less than CHF 0.01 of less
   // than CHF 0.01, ... past less than CHF 0.01": what it may spend, and why now.
-  const amounts = [spentUsdMicro, capUsdMicro, ...(line ? [line.lineUsdMicro] : [])];
+  const amounts = [spentUsdMicro, capUsdMicro, ...(at ? [at.lineUsdMicro] : [])];
   if (amounts.filter((usd) => chf(usd) === "less than CHF 0.01").length >= 2)
-    return line
+    return at
       ? `Told the ${who} to wrap up: it may spend ${chf(capUsdMicro)}, and its next step could leave too little to finish.`
       : `Told the ${who} to wrap up: it may spend ${chf(capUsdMicro)}.`;
-  return line
-    ? `Told the ${who} to wrap up: it spent ${chf(spentUsdMicro)} of ${chf(capUsdMicro)}, and its next step could take it past ${chf(line.lineUsdMicro)}.`
+  const grown =
+    applied?.reserveUsdMicro !== undefined &&
+    applied.reserveUsdMicro > (line?.reserveUsdMicro ?? 0) &&
+    chf(applied.reserveUsdMicro) !== (line ? chf(line.reserveUsdMicro) : "")
+      ? `, keeping ${chf(applied.reserveUsdMicro)} to finish`
+      : "";
+  return at
+    ? `Told the ${who} to wrap up: it spent ${chf(spentUsdMicro)} of ${chf(capUsdMicro)}, and its next step could take it past ${chf(at.lineUsdMicro)}${grown}.`
     : `Told the ${who} to wrap up: it spent ${chf(spentUsdMicro)} of ${chf(capUsdMicro)}.`;
 }
 

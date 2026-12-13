@@ -1,8 +1,11 @@
-import { CACHE_TTL_MS, fastModeVariantId } from "@forerunner/billing";
+import { CACHE_TTL_MS, fastModeVariantId, WEB_SEARCH_RESULT_TOKENS } from "@forerunner/billing";
 import { type Clock, errorMessage, ForerunnerError, log } from "@forerunner/platform";
 import { z } from "zod";
 import { ContextPipeline, DEFAULT_CONTEXT_SETTINGS } from "../context/pipeline.ts";
 import {
+  lineAtStep,
+  type RunWrapUpLine,
+  type SearchDrop,
   type SessionBudget,
   searchOfferAtStart,
   searchOfferCovered,
@@ -357,8 +360,18 @@ export type RunEvent =
       firstCallUsdMicro: number;
       saveOnly: boolean;
     }
-  /** The run was told to wrap up (ADR 0112), once; `spentUsdMicro` is what it had spent then. */
-  | { type: "wrap_up_sent"; spentUsdMicro: number; capUsdMicro: number }
+  /**
+   * The run was told to wrap up (ADR 0112), once; `spentUsdMicro` is what it had spent then.
+   * `lineUsdMicro`, `reserveUsdMicro` (F7): the line that applied, its reserve grown to two
+   * steps at the run's size then when they cost more than the reserve fixed at its start.
+   */
+  | {
+      type: "wrap_up_sent";
+      spentUsdMicro: number;
+      capUsdMicro: number;
+      lineUsdMicro?: number;
+      reserveUsdMicro?: number;
+    }
   /**
    * l4-money-pause, run L4 (L4-money-106): a reply cut off at its output limit (U-085), paid for
    * (`costUsdMicro`, that call's cost) whatever came of it: `kept`, its complete tool calls that
@@ -553,6 +566,8 @@ export class LoopAgentDriver {
     // ADR 0112's wrap-up is due but waits while a search is pending ('web-search'): nothing may
     // follow the tool results of a mixed step, and a paused turn goes back as it is.
     let wrapUpDue = false;
+    // F7: the line that applied when the wrap-up was decided (its reserve may have grown).
+    let wrapLine: RunWrapUpLine | undefined;
     // 'web-search': whether this run may search (the token, the provider, the pricing), what it
     // searched and saw, and how often in a row the provider paused the turn.
     let searchOn =
@@ -601,6 +616,13 @@ export class LoopAgentDriver {
     let cachedPrefix = 0;
     let cacheFrom: number | undefined;
     let sentMessages = 0;
+    // F7: whether the call that wrote that cache offered web search. A call whose tool set
+    // differs (the offer dropped, or a call made again without it after a refusal) rewrites the
+    // system and every message entry, so it is priced with nothing cached.
+    let cachedWithSearch: boolean | undefined;
+    // F7 (review of 2026-12-13): the most tokens one step's tool results added so far. The call
+    // that would drop the search offer is priced as if the step before it adds as much.
+    let largestStepTokens = 0;
     // After a reply cut off at the output limit (U-085, W15-13): the raised cap of the next
     // call only, how often nothing of a cut reply could be used, and what the next call is told
     // when the money below the run's line cannot raise its cap.
@@ -620,7 +642,7 @@ export class LoopAgentDriver {
         // The cached prefix counts only while the previous call's entry certainly lives; the
         // input is never less than that prefix plus what was added since (the count is an
         // estimate, the prefix the provider's own figure).
-        const cached =
+        const cachedLive =
           cacheFrom !== undefined && clock.now() - cacheFrom < CACHE_TTL_MS - CACHE_TTL_MARGIN_MS
             ? cachedPrefix
             : 0;
@@ -631,8 +653,22 @@ export class LoopAgentDriver {
           toolDefs,
         );
         const added =
-          cached > 0 ? req.provider.countTokens(JSON.stringify(messages.slice(sentMessages))) : 0;
-        const inputTokens = Math.max(counted, cached + added);
+          cachedLive > 0
+            ? req.provider.countTokens(JSON.stringify(messages.slice(sentMessages)))
+            : 0;
+        const inputTokens = Math.max(counted, cachedLive + added);
+        if (turn > 1) {
+          const back = messages.slice(sentMessages).filter((m) => m.role !== "assistant");
+          if (back.length > 0)
+            largestStepTokens = Math.max(
+              largestStepTokens,
+              req.provider.countTokens(JSON.stringify(back)),
+            );
+        }
+        // F7 (task Q): what this call reads from the cache, 0 once its tool set differs from the
+        // call that wrote it (decided below with the search offer: the call that drops the offer
+        // rewrites the conversation), and its price at an output cap.
+        let cached = cachedLive;
         const priceAt = (n: number) => req.pricing.estimate(inputTokens, n, cached);
         const floor = req.maxTokensPerCall ?? DEFAULT_MAX_TOKENS_PER_CALL;
         if (turn === 1 && ceilingAsked !== undefined) {
@@ -651,6 +687,27 @@ export class LoopAgentDriver {
         // The run's wrap-up line, once its first call fixed it (ADR 0112), and its spend so far.
         const fixedLine = ctx.phase === "work" ? req.budget.wrapUpLineOf(claims.runId) : undefined;
         const runSpent = req.budget.spentByRunId(claims.runId);
+        // F7 (ADR 0112's amendment of 2026-12-13): the step at today's size, this call at its
+        // usual output cap priced as the calls after it read the cache (the previous call's
+        // prefix, also once its entry expired or the search offer dropped: that rewrites this
+        // call, not the ones after it), and the line at it: the reserve kept to finish is at
+        // least two such steps, so it grows with the context. The hooks decide the wrap-up on
+        // the same step.
+        const stepUsdMicro = req.pricing.estimate(inputTokens, floor, cachedPrefix);
+        const lineNow = fixedLine ? lineAtStep(fixedLine, stepUsdMicro) : undefined;
+        // F7 (review of 2026-12-13): the call after this one at the size it will have, given this
+        // call's output cap `out` and `searches` searches: this call's input, its output, the
+        // searches' results at their most, and tool results as large as the largest step so far.
+        // Were it the call that drops the search offer, it reads nothing cached; the steps after
+        // it read what this call caches.
+        const nextCall = (out: number, searches: number): SearchDrop => {
+          const tokens =
+            inputTokens + out + searches * WEB_SEARCH_RESULT_TOKENS + largestStepTokens;
+          return {
+            usdMicro: req.pricing.estimate(tokens, floor, 0),
+            stepUsdMicro: req.pricing.estimate(tokens, floor, inputTokens),
+          };
+        };
         // 'web-search' (W15-15): the offer is decided once, at the run's first call, and its
         // definition stays byte-identical while it stands: a changed `max_uses` or a dropped tool
         // rewrites the cached conversation (live check 2, F3: a quarter to a third of a research
@@ -665,38 +722,86 @@ export class LoopAgentDriver {
         // tool stays for it and its price is counted. Once the line is fixed the offer is
         // checked before the output cap, which then gets what the searches leave (W15-13); the
         // first call fixes the line from its own worst case, so there it comes after it.
+        // F7 (task Q, ADR 0107's amendment of 2026-12-13): dropping the tool rewrites the cached
+        // conversation, so the call after an offered one, priced with nothing cached at the size
+        // it will have (`nextCall`), must fit below the line at that call too: the offer goes
+        // while there is money for that drop, before the wrap-up (task Q: the drop was the
+        // wrap-up and cost twice the reserve). A step that adds more than any before it (the
+        // first always does: `largestStepTokens` is 0 at the first call) can still make the drop
+        // the wrap-up; it is then priced in full, as `voids` below makes it.
         const pendingSearches = pendingServerToolUses(messages).length;
         const searchesLeft = Math.max(0, (req.webSearch?.limit ?? 0) - searchesMade);
-        const offerStands = async (tokensUsdMicro: number): Promise<boolean> => {
+        const offerStands = async (out: number): Promise<boolean> => {
           if (!searchOn || searchDropped || !searchFixed) return false;
           if (pendingSearches > 0) return true;
           if (wrapUpDue || wrapUpSent || searchesLeft < searchFixed) return false;
-          const line =
+          const tokensUsdMicro = priceAt(out);
+          // The line fixed at the first call (or the one this first call fixes), and at today's
+          // step; the drop is checked at the line at its own step.
+          const base =
             fixedLine ??
             req.budget.lineFor(claims.runId, claims.budgetUsdMicro, tokensUsdMicro, ctx.phase);
+          const line = lineNow ?? base;
+          const drop = nextCall(out, searchFixed);
           return searchOfferCovered({
             lineUsdMicro: line ? line.lineUsdMicro : Number.POSITIVE_INFINITY,
             spentUsdMicro: runSpent,
             callUsdMicro: tokensUsdMicro,
             searchesUsdMicro: req.pricing.searches?.(searchFixed) ?? 0,
             roomUsdMicro: await this.deps.hooks.callRoomUsdMicro(ctx),
+            ...(base
+              ? {
+                  drop: {
+                    usdMicro: drop.usdMicro,
+                    lineUsdMicro: lineAtStep(base, drop.stepUsdMicro).lineUsdMicro,
+                  },
+                }
+              : {}),
           });
         };
-        let offered = fixedLine ? await offerStands(priceAt(floor)) : false;
+        let offered = fixedLine ? await offerStands(floor) : false;
+        // F7: a call whose tool set differs from the call that wrote the cache reads nothing
+        // from it: priced so, for the checks and the output cap alike.
+        const voids = (offer: boolean) =>
+          cachedWithSearch !== undefined && cachedWithSearch !== offer && pendingSearches === 0;
+        if (fixedLine && voids(offered)) cached = 0;
         const searchesBefore = offered ? (req.pricing.searches?.(searchFixed ?? 0) ?? 0) : 0;
-        let maxOut = floor;
-        if (callCeiling > floor) {
+        const fitOutput = async (): Promise<number> => {
+          if (callCeiling <= floor) return floor;
           let room = (await this.deps.hooks.callRoomUsdMicro(ctx)) - searchesBefore;
           // W15-13: one rule for a file-writing run's cap and the cut-off retry: a call is paid
           // only from the money below the run's wrap-up line, as a search is, so a larger cap
           // never brings a wrap-up the usual cap would not. The first call fixes the line from
           // its own worst case, so it keeps to half the fifth kept to wrap up and the reserve
           // does not grow (ADR 0112, its 'cost' amendment); after the wrap-up the reserve pays,
-          // as it does every call of a run that finishes.
+          // as it does every call of a run that finishes. F7: the line as it stands at today's
+          // step; while the offer stands the output also leaves the next call, the one that
+          // would drop the offer, room below the line at it (`nextCall`: this output joins it).
           if (roomForWrites || raise !== undefined) {
-            if (fixedLine) {
-              if (!wrapUpSent)
-                room = Math.min(room, fixedLine.lineUsdMicro - runSpent - searchesBefore);
+            if (fixedLine && lineNow) {
+              if (!wrapUpSent) {
+                room = Math.min(room, lineNow.lineUsdMicro - runSpent - searchesBefore);
+                if (offered && pendingSearches === 0 && searchFixed) {
+                  // The output and the drop after it, with the reserve at the drop's step:
+                  // within the cap less the spend and the searches is below the line at it.
+                  const base = fixedLine;
+                  const most = searchFixed;
+                  const withDrop = (n: number) => {
+                    const drop = nextCall(n, most);
+                    const reserve = lineAtStep(base, drop.stepUsdMicro).reserveUsdMicro;
+                    return priceAt(n) + drop.usdMicro + reserve;
+                  };
+                  return Math.min(
+                    fitMaxTokens(priceAt, floor, callCeiling, room),
+                    fitMaxTokens(
+                      withDrop,
+                      floor,
+                      callCeiling,
+                      base.capUsdMicro - runSpent - searchesBefore,
+                    ),
+                  );
+                }
+              }
             } else if (ctx.phase === "work")
               room = Math.min(
                 room,
@@ -706,9 +811,10 @@ export class LoopAgentDriver {
                 ),
               );
           }
-          maxOut = fitMaxTokens(priceAt, floor, callCeiling, room);
-        }
-        const tokensWorstCase = priceAt(maxOut);
+          return fitMaxTokens(priceAt, floor, callCeiling, room);
+        };
+        let maxOut = await fitOutput();
+        let tokensWorstCase = priceAt(maxOut);
         if (searchOn && searchFixed === undefined) {
           searchFixed = Math.min(
             req.webSearch?.maxUses ??
@@ -718,12 +824,21 @@ export class LoopAgentDriver {
                 perSearchUsdMicro: req.pricing.searches?.(1) ?? 0,
                 searchesLeft,
                 roomUsdMicro: await this.deps.hooks.callRoomUsdMicro(ctx),
+                dropAt: (searches) => nextCall(maxOut, searches),
               }),
             searchesLeft,
             WEB_SEARCH_MAX_USES_PER_CALL,
           );
         }
-        if (!fixedLine) offered = await offerStands(tokensWorstCase);
+        if (!fixedLine) {
+          offered = await offerStands(maxOut);
+          // F7: a run with no line (a review) that drops the offer reads nothing cached either.
+          if (cached > 0 && voids(offered)) {
+            cached = 0;
+            maxOut = await fitOutput();
+            tokensWorstCase = priceAt(maxOut);
+          }
+        }
         // Gone once, gone for the run: never offered again.
         if (searchFixed && !offered && !searchDropped && searchOn) searchDropped = true;
         const maxUses = offered ? (searchFixed ?? 0) : 0;
@@ -738,8 +853,15 @@ export class LoopAgentDriver {
         // fixed and checked on the tokens' worst case alone, so offering search moves neither
         // (review of 'web-search': ten searches' worst case kept 60% of a research run's cap in
         // reserve and told it to wrap up after a tenth).
-        const pre = await this.deps.hooks.beforeModelCall(ctx, estimate, tokensWorstCase);
+        const pre = await this.deps.hooks.beforeModelCall(
+          ctx,
+          estimate,
+          tokensWorstCase,
+          stepUsdMicro,
+        );
         if (pre.line) emit({ type: "budget_line", ...pre.line });
+        // F7: the line that applied when the wrap-up was decided, said with it.
+        if (pre.decision === "wrap_up" && pre.applied) wrapLine = pre.applied;
         if (pre.decision === "finish_current" && !finishCurrent) {
           finishCurrent = true;
           emit({
@@ -771,6 +893,12 @@ export class LoopAgentDriver {
             type: "wrap_up_sent",
             spentUsdMicro: req.budget.spentByRunId(claims.runId),
             capUsdMicro: claims.budgetUsdMicro,
+            ...(wrapLine
+              ? {
+                  lineUsdMicro: wrapLine.lineUsdMicro,
+                  reserveUsdMicro: wrapLine.reserveUsdMicro,
+                }
+              : {}),
           });
         }
         emit({ type: "model_call_start", turn, estimateUsdMicro: estimate });
@@ -915,6 +1043,7 @@ export class LoopAgentDriver {
         cachedPrefix =
           response.usage.cache_read_input_tokens + response.usage.cache_creation_input_tokens;
         cacheFrom = callStartedAt;
+        cachedWithSearch = maxUses > 0;
         // 'web-search': each search the provider ran is a line of the run's log and an audit row,
         // its results' plain fields pass the injection scan (the page text stays sealed: it
         // reaches the model without Forerunner's data envelope), and a call whose searches cost

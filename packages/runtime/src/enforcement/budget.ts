@@ -67,6 +67,25 @@ export function wrapUpLineOf(capUsdMicro: number, firstCallUsdMicro: number): Ru
 }
 
 /**
+ * The run's wrap-up line at a step of this worst case (ADR 0112, amended 2026-12-13 for F7): the
+ * reserve kept to finish follows the run's context. It is the larger of the reserve fixed at the
+ * first call (`wrapUpLineOf`) and the worst case of `WRAP_UP_CALLS` steps at today's size, so a
+ * research run whose context grew to 77,000 tokens still has the money for its wrap-up and its
+ * write (task Q of the real project: a reserve of two first calls, CHF 0.08, met a wrap-up step
+ * of USD 0.20). `stepUsdMicro`: the next call at its usual output cap, priced as the cache stands
+ * for the steps after it. The cap, the first call and save-only stay as fixed; the line never
+ * goes below 0. The start line names the fixed reserve as the least ("keeping at least ...").
+ */
+export function lineAtStep(line: RunWrapUpLine, stepUsdMicro: number): RunWrapUpLine {
+  const reserve = Math.max(line.reserveUsdMicro, WRAP_UP_CALLS * Math.max(0, stepUsdMicro));
+  return {
+    ...line,
+    reserveUsdMicro: reserve,
+    lineUsdMicro: Math.max(0, line.capUsdMicro - reserve),
+  };
+}
+
+/**
  * At most this many web searches in one call (W15-15). The offer is fixed for a whole run, so its
  * definition never changes and never rewrites the cached conversation; every call that offers it
  * counts the whole `max_uses` in its worst case, and the tool is dropped once fewer searches are
@@ -76,11 +95,25 @@ export function wrapUpLineOf(capUsdMicro: number, firstCallUsdMicro: number): Ru
 export const WEB_SEARCH_MAX_USES_PER_CALL = 2;
 
 /**
+ * The call that would drop a run's search offer (F7, review of 2026-12-13), at the size it will
+ * have: `usdMicro`, its worst case with nothing cached (dropping the tool rewrites the cached
+ * conversation), and `stepUsdMicro`, a step at that size that reads what the call before it
+ * cached, which sets the line at that call (`lineAtStep`).
+ */
+export interface SearchDrop {
+  usdMicro: number;
+  stepUsdMicro: number;
+}
+
+/**
  * The run's web search offer, decided once at its start (W15-15, W15-17): the smaller of the
  * searches left, `WEB_SEARCH_MAX_USES_PER_CALL`, and what the money below the run's wrap-up line
  * pays after the first call's own worst case (and the room the hooks report, when given). 0: no
  * search on this run. One helper for the loop's first call and the executor's brief, so the brief
  * never promises a search the run is not offered.
+ * `dropAt` (F7): the call that would drop an offer of that many searches (`SearchDrop`); with the
+ * first call and its searches it stays below the line at that call (`searchOfferCovered`), so the
+ * offer is never one the run must drop on its wrap-up. Absent: a drop the size of the first call.
  */
 export function searchOfferAtStart(o: {
   capUsdMicro: number;
@@ -88,21 +121,38 @@ export function searchOfferAtStart(o: {
   perSearchUsdMicro: number;
   searchesLeft: number;
   roomUsdMicro?: number;
+  dropAt?: (searches: number) => SearchDrop;
 }): number {
   const most = Math.max(0, Math.min(o.searchesLeft, WEB_SEARCH_MAX_USES_PER_CALL));
   if (most === 0) return 0;
   const line = wrapUpLineOf(o.capUsdMicro, o.firstCallUsdMicro);
   if (line.saveOnly) return 0;
-  const spare =
-    Math.min(o.roomUsdMicro ?? Number.POSITIVE_INFINITY, line.lineUsdMicro) - o.firstCallUsdMicro;
-  if (!(o.perSearchUsdMicro > 0)) return spare >= 0 ? most : 0;
-  return Math.max(0, Math.min(most, Math.floor(spare / o.perSearchUsdMicro)));
+  for (let k = most; k > 0; k--) {
+    const drop = o.dropAt?.(k) ?? { usdMicro: o.firstCallUsdMicro, stepUsdMicro: 0 };
+    const covered = searchOfferCovered({
+      lineUsdMicro: line.lineUsdMicro,
+      spentUsdMicro: 0,
+      callUsdMicro: o.firstCallUsdMicro,
+      searchesUsdMicro: k * Math.max(0, o.perSearchUsdMicro),
+      roomUsdMicro: o.roomUsdMicro ?? Number.POSITIVE_INFINITY,
+      drop: {
+        usdMicro: drop.usdMicro,
+        lineUsdMicro: lineAtStep(line, drop.stepUsdMicro).lineUsdMicro,
+      },
+    });
+    if (covered) return k;
+  }
+  return 0;
 }
 
 /**
  * Whether a run's fixed search offer still stands on a call (W15-15): its spend, the call's
  * tokens' worst case and the whole `max_uses` worst case stay at or below the run's wrap-up line,
  * and within the room the hooks report. A search is never paid from the reserve kept to finish.
+ * `drop` (F7, task Q): the call after it, which would drop the offer and so rewrite the cached
+ * conversation, priced with nothing cached at the size it will have (`SearchDrop`), and the line
+ * at that call; it must fit below that line too, so the drop comes while there is money for it
+ * and does not fall on the wrap-up (task Q: the drop was the wrap-up, and cost twice the reserve).
  */
 export function searchOfferCovered(o: {
   lineUsdMicro: number;
@@ -110,10 +160,13 @@ export function searchOfferCovered(o: {
   callUsdMicro: number;
   searchesUsdMicro: number;
   roomUsdMicro: number;
+  drop?: { usdMicro: number; lineUsdMicro: number };
 }): boolean {
+  const after = o.spentUsdMicro + o.callUsdMicro + o.searchesUsdMicro;
   return (
-    o.spentUsdMicro + o.callUsdMicro + o.searchesUsdMicro <= o.lineUsdMicro &&
-    o.callUsdMicro + o.searchesUsdMicro <= o.roomUsdMicro
+    after <= o.lineUsdMicro &&
+    o.callUsdMicro + o.searchesUsdMicro <= o.roomUsdMicro &&
+    (!o.drop || after + o.drop.usdMicro <= o.drop.lineUsdMicro)
   );
 }
 
@@ -144,10 +197,15 @@ export function wrapUpLineIn(
   };
 }
 
-/** What `precheck` decided for one call. `line`: the run's wrap-up line, on its first call only. */
+/**
+ * What `precheck` decided for one call. `line`: the run's wrap-up line, on its first call only.
+ * `applied` (F7): with `wrap_up`, the line that applied, its reserve grown to two steps at
+ * today's size when they cost more than the reserve fixed at the start (`lineAtStep`).
+ */
 export interface PrecheckDecision {
   decision: "allow" | "finish_current" | "wrap_up";
   line?: RunWrapUpLine;
+  applied?: RunWrapUpLine;
 }
 
 export class SessionBudget {
@@ -156,8 +214,14 @@ export class SessionBudget {
   private stepCount = 0;
   private _noNewWork = false;
   private _warned80 = false;
-  /** Each work run's wrap-up line and whether its wrap-up was given (ADR 0112). */
-  private readonly runLines = new Map<string, RunWrapUpLine & { wrapped: boolean }>();
+  /**
+   * Each work run's wrap-up line, whether its wrap-up was given (ADR 0112), and the step its last
+   * call was checked at (F7: the reserve follows it, `lineAtStep`).
+   */
+  private readonly runLines = new Map<
+    string,
+    RunWrapUpLine & { wrapped: boolean; stepUsdMicro: number }
+  >();
   /** Runs whose next call carries the wrap-up whatever they spent (`wrapUpNow`). */
   private readonly wrapNow = new Set<string>();
   /** Why each run's wrap-up came (l4-chat-depth, L4-chat-206): its line, or Answer now. */
@@ -237,6 +301,11 @@ export class SessionBudget {
    * wrap-up, so offering search moves neither; the caps get the whole estimate. The loop pays a
    * call's searches only from the money below the line (`lineFor`), so before the wrap-up the
    * whole estimate stays below the line too.
+   * `stepEstimateUsdMicro` (F7, ADR 0112's amendment of 2026-12-13): the next step at today's
+   * size (the loop's call at its usual output cap, as the cache stands; default the line
+   * estimate). The reserve is the larger of the one fixed at the first call and two such steps
+   * (`lineAtStep`), so the wrap-up comes while the run can still pay for its wrap-up and its
+   * write as its context grows; the line that applied comes back with `wrap_up` (`applied`).
    */
   precheck(
     runId: string,
@@ -244,9 +313,11 @@ export class SessionBudget {
     estimateUsdMicro: number,
     phase: "work" | "review",
     lineEstimateUsdMicro: number = estimateUsdMicro,
+    stepEstimateUsdMicro: number = lineEstimateUsdMicro,
   ): PrecheckDecision {
     checkAmount(estimateUsdMicro, "budget estimate");
     checkAmount(lineEstimateUsdMicro, "budget estimate");
+    checkAmount(stepEstimateUsdMicro, "budget estimate");
     const runSpent = this.spentByRunId(runId);
     let first: RunWrapUpLine | undefined;
     let line = phase === "work" ? this.runLines.get(runId) : undefined;
@@ -256,7 +327,7 @@ export class SessionBudget {
     // call) has none.
     if (phase === "work" && !line && runSpent === 0) {
       first = wrapUpLineOf(runCapUsdMicro, lineEstimateUsdMicro);
-      line = { ...first, wrapped: false };
+      line = { ...first, wrapped: false, stepUsdMicro: 0 };
       this.runLines.set(runId, line);
     }
     let local: { decision: "allow" | "finish_current" };
@@ -267,22 +338,20 @@ export class SessionBudget {
       throw e;
     }
     if (phase !== "work") return local;
-    const wrap =
-      !!line &&
-      !line.saveOnly &&
-      !line.wrapped &&
-      (runSpent + lineEstimateUsdMicro > line.lineUsdMicro || this.wrapNow.has(runId));
+    // F7: the line at this step, its reserve at least two steps of today's size.
+    if (line) line.stepUsdMicro = stepEstimateUsdMicro;
+    const now = line ? lineAtStep(line, stepEstimateUsdMicro) : undefined;
+    const pastLine = !!now && runSpent + lineEstimateUsdMicro > now.lineUsdMicro;
+    const wrap = !!line && !line.saveOnly && !line.wrapped && (pastLine || this.wrapNow.has(runId));
     if (wrap && line) {
       line.wrapped = true;
       // l4-chat-depth (L4-chat-206): why the wrap-up came, its line or Answer now.
-      this.wrapReasons.set(
-        runId,
-        runSpent + lineEstimateUsdMicro > line.lineUsdMicro ? "line" : "now",
-      );
+      this.wrapReasons.set(runId, pastLine ? "line" : "now");
     }
     return {
       decision: wrap ? "wrap_up" : local.decision,
       ...(first ? { line: first } : {}),
+      ...(wrap && now ? { applied: withoutRunState(now) } : {}),
     };
   }
 
@@ -308,12 +377,20 @@ export class SessionBudget {
     return this.wrapReasons.get(runId);
   }
 
-  /** The run's wrap-up line, once its first call set it (ADR 0112). */
+  /** The run's wrap-up line, once its first call set it (ADR 0112): the start line. */
   wrapUpLineOf(runId: string): RunWrapUpLine | undefined {
     const line = this.runLines.get(runId);
-    if (!line) return undefined;
-    const { wrapped: _wrapped, ...rest } = line;
-    return rest;
+    return line ? withoutRunState(line) : undefined;
+  }
+
+  /**
+   * F7: the run's wrap-up line as it stands now, its reserve grown to two steps at the size its
+   * last call was checked at (`lineAtStep`); the start line before its first step. A helper's
+   * share stops here, so it never eats the reserve the run now keeps to finish (HL-4).
+   */
+  wrapUpLineNow(runId: string): RunWrapUpLine | undefined {
+    const line = this.runLines.get(runId);
+    return line ? withoutRunState(lineAtStep(line, line.stepUsdMicro)) : undefined;
   }
 
   /**
@@ -459,6 +536,19 @@ export class SessionBudget {
     }
     return Math.max(0, room);
   }
+}
+
+/** A run's line without the state `SessionBudget` keeps beside it. */
+function withoutRunState(
+  line: RunWrapUpLine & { wrapped?: boolean; stepUsdMicro?: number },
+): RunWrapUpLine {
+  return {
+    capUsdMicro: line.capUsdMicro,
+    reserveUsdMicro: line.reserveUsdMicro,
+    lineUsdMicro: line.lineUsdMicro,
+    firstCallUsdMicro: line.firstCallUsdMicro,
+    saveOnly: line.saveOnly,
+  };
 }
 
 /**

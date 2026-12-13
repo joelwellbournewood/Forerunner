@@ -133,6 +133,8 @@ interface WrapUpState {
   text?: string | ((spentUsdMicro: number, capUsdMicro: number) => string);
   due: boolean;
   sent: boolean;
+  /** F7: the line that applied when the hooks answered `wrap_up` (its reserve may have grown). */
+  line?: { lineUsdMicro: number; reserveUsdMicro: number };
 }
 
 export interface SdkDriverDeps {
@@ -406,7 +408,14 @@ export class SdkAgentDriver {
     };
     const decided = (d: Awaited<ReturnType<EnforcementHooks["beforeModelCall"]>>) => {
       if (d.line) emit({ type: "budget_line", ...d.line });
-      if (d.decision === "wrap_up" && wrap.text && !wrap.sent) wrap.due = true;
+      if (d.decision === "wrap_up" && wrap.text && !wrap.sent) {
+        wrap.due = true;
+        if (d.applied)
+          wrap.line = {
+            lineUsdMicro: d.applied.lineUsdMicro,
+            reserveUsdMicro: d.applied.reserveUsdMicro,
+          };
+      }
     };
 
     // R-modelusage: what was counted per model (canonical id), so the result's per-model totals
@@ -1151,6 +1160,7 @@ export class SdkAgentDriver {
           type: "wrap_up_sent",
           spentUsdMicro: spentNow,
           capUsdMicro: ctx.token.claims.budgetUsdMicro,
+          ...(wrap.line ?? {}),
         });
       }
       let replaced: Record<string, unknown> = {};

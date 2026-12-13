@@ -139,12 +139,20 @@ export class EnforcementHooks {
    * `lineEstimateUsdMicro`: the call's worst case without its web searches ('web-search'), which
    * fixes the run's line and decides the wrap-up (`SessionBudget.precheck`); every cap gets
    * `estimateUsdMicro`, the searches included. Absent: the whole estimate.
+   * `stepEstimateUsdMicro` (F7): the next step at today's size, which the reserve kept to finish
+   * follows (two of them at least); absent: the line estimate. `applied`: with `wrap_up`, the
+   * line that applied.
    */
   async beforeModelCall(
     ctx: RunContext,
     estimateUsdMicro: number,
     lineEstimateUsdMicro?: number,
-  ): Promise<{ decision: "allow" | "finish_current" | "wrap_up"; line?: RunWrapUpLine }> {
+    stepEstimateUsdMicro?: number,
+  ): Promise<{
+    decision: "allow" | "finish_current" | "wrap_up";
+    line?: RunWrapUpLine;
+    applied?: RunWrapUpLine;
+  }> {
     const claims = this.claims(ctx);
     const now = this.deps.clock.now();
     ctx.budget.checkWallClock(now);
@@ -160,6 +168,7 @@ export class EnforcementHooks {
       estimateUsdMicro,
       ctx.phase,
       lineEstimateUsdMicro,
+      stepEstimateUsdMicro,
     );
     const outer = await this.deps.caps.check(this.capScope(claims), estimateUsdMicro, {
       phase: ctx.phase,
@@ -189,6 +198,7 @@ export class EnforcementHooks {
             ? "finish_current"
             : "allow",
       ...(local.line ? { line: local.line } : {}),
+      ...(local.decision === "wrap_up" && local.applied ? { applied: local.applied } : {}),
     };
   }
 

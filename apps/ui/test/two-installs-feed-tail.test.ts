@@ -1617,9 +1617,11 @@ describe("w8f-feed-nc, wave 8: a handoff longer than the status comment keeps (W
       expect(r.comment).toContain(`- "${title}" · done: `);
       for (const l of left) expect(r.comment).not.toContain(l);
     }
-    // 6 parts before the wrap-up since HL-22 (8 before): the coder's calls carry its Helpers
-    // section and ask_helper, as helpers are offered by default.
-    const head = `- ada's Forerunner: "${title}" (no files named; paused); done: "${longPath} has 6 parts."`;
+    // 5 parts before the wrap-up since F7 (U-103; 6 since HL-22, 8 before): the coder's calls
+    // carry its Helpers section and ask_helper, as helpers are offered by default, and the
+    // reserve kept to finish is at least two steps at the run's size (21,297 spent, a step of
+    // 8,274: past the line at 28,452, below the old one at 30,482).
+    const head = `- ada's Forerunner: "${title}" (no files named; paused); done: "${longPath} has 5 parts."`;
     // On: the whole handoff (her work-in-progress commit's notes), exact text. With
     // `{ wip: true }` removed from the session-start read (runner.ts) this line is the cut one
     // below, and this assertion fails (run 2026-11-30, fixup-w8f-feed-nc).

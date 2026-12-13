@@ -121,7 +121,7 @@ describe("the UI client against the real daemon: a budget stop is a clean pause 
     const lines = (await client.sessionEvents(sessionId)).map((e) => e.text);
     expect(
       lines.some((l) =>
-        /^This run may spend CHF [\d.]+: before a step that could take it past CHF [\d.]+ it is told to wrap up, keeping a reserve of CHF [\d.]+ to finish\.$/.test(
+        /^This run may spend CHF [\d.]+: before a step that could take it past CHF [\d.]+ it is told to wrap up, keeping at least CHF [\d.]+ to finish\.$/.test(
           l,
         ),
       ),
@@ -1151,7 +1151,7 @@ describe("l4-money-pause, run L4", () => {
       // to whole centimes toward zero; the planning call took a part of a centime of the CHF
       // 0.06, so CHF 0.05 is what the run may spend (before: CHF 0.06, half-up, and CHF 0.05).
       expect(start, lines.join(" | ")).toBe(
-        "This run may spend CHF 0.05, the rest of the project's budget: it is told to wrap up before a step that could pass CHF 0.04, keeping CHF 0.01 to finish.",
+        "This run may spend CHF 0.05, the rest of the project's budget: it is told to wrap up before a step could pass CHF 0.04, keeping at least CHF 0.01 to finish.",
       );
       // Before: "This run may spend CHF 1.20: ..." and a hard stop at the project's budget.
       expect(lines.join(" | ")).not.toMatch(/This run may spend CHF 1\.\d\d/);
@@ -1180,7 +1180,7 @@ describe("l4-money-pause, run L4", () => {
       // centimes toward zero, the room kept for the review (CHF 0.0375) too: CHF 0.03, never
       // more than is kept (before: CHF 0.04, half-up).
       expect(start, lines.join(" | ")).toBe(
-        "This run may spend CHF 0.20, the rest of the project's budget after CHF 0.03 for its review: it is told to wrap up before a step that could pass CHF 0.16, keeping CHF 0.04 to finish.",
+        "This run may spend CHF 0.20, the rest of the project's budget after CHF 0.03 for its review: it is told to wrap up before a step could pass CHF 0.16, keeping at least CHF 0.04 to finish.",
       );
       expect(start.length).toBeLessThanOrEqual(200);
     } finally {

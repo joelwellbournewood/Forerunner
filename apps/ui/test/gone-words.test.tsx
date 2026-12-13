@@ -58,7 +58,7 @@ const GONE_LABEL = "On your other computer, last seen at 09:05";
 const GONE_DETAIL =
   "Your other computer was last seen at 09:05: its session ends when Forerunner starts there again, or goes on if it wakes.";
 const RUN_LINE =
-  "This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.";
+  "This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping at least CHF 0.48 to finish.";
 
 const rowOf = async (id: string) =>
   (await screen.findAllByTestId("task-row")).find(
