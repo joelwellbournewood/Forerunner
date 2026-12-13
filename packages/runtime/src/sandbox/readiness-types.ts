@@ -93,7 +93,7 @@ export const SANDBOX_ROUTES = {
   pullSandbox:
     "POST /sandbox/pull (-> 202 SandboxStatusView: downloads the image in the background (docker pull; the version tag, else latest when the registry has no image for this version); a running download is followed, not started twice; 409 conflict while Docker is not installed, not running or on Windows containers, or for a local image that is built, not downloaded)",
   sandboxPullEvents:
-    "GET /sandbox/pull/events?afterSeq= (SandboxPullEntryView[] as JSON) | Accept: text/event-stream (SSE `sandbox.pull` frames, bearer header; ends with the download)",
+    "GET /sandbox/pull/events?afterSeq= (SandboxPullEntryView[] as JSON) | Accept: text/event-stream (SSE `sandbox.pull` frames, bearer header; ends with the download, once GET /sandbox says the state after it, U-106)",
 } as const;
 
 /** Why the sandbox exists, in the person's words. */

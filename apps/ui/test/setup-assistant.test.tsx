@@ -1,4 +1,5 @@
-import { screen, waitFor } from "@testing-library/react";
+import type { SandboxState } from "@forerunner/runtime/sandbox/readiness-types";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
@@ -333,6 +334,84 @@ describe("setup assistant", () => {
     expect(both).not.toHaveTextContent("Until Claude is connected");
     expect(both).not.toHaveTextContent("Without GitHub");
     expect(screen.queryByTestId("setup-done-missing")).toBeNull();
+  });
+});
+
+/**
+ * U-106 (F1 of the real project, 10 Dec 2026): the Done step said "For safer coding tasks,
+ * install Docker Desktop; Forerunner works without it." as fixed text, while Docker 29.9.3 ran on
+ * that Linux computer and only the sandbox image was missing ("Docker is ready; the sandbox is
+ * not downloaded yet" in Settings). "Works without it" was not true either: full-review tasks
+ * wait until the sandbox is ready. The Done step asks the Settings card's source afresh (its
+ * Check again) and says where it stands, what waits, and the one next step for this computer.
+ */
+describe("U-106: the Done step says where the Docker sandbox stands", () => {
+  const toDoneWith = async (sandbox: { state: SandboxState; platform: string }) => {
+    const user = userEvent.setup();
+    const harness = createHarness({
+      setup: {
+        ...FRESH.setup,
+        credentials: { anthropicApiKey: true, github: true, subscription: false },
+      },
+      sandbox,
+    });
+    renderApp("/", harness);
+    await screen.findByTestId("setup-page");
+    await user.click(screen.getByTestId("setup-next"));
+    await screen.findByTestId("setup-anthropic-input");
+    await user.click(screen.getByTestId("setup-next"));
+    await screen.findByTestId("setup-github-input");
+    await user.click(screen.getByTestId("setup-next"));
+    const done = await screen.findByTestId("setup-done");
+    return { done, harness };
+  };
+  const WAITS =
+    "Full-review tasks run their tests and builds in the Docker sandbox; until it is ready they wait, and other tasks run without it.";
+
+  it("Linux, Docker running, the image not downloaded (the real project): says so, what waits, and Download the sandbox in Settings", async () => {
+    const { done, harness } = await toDoneWith({ state: "image_missing", platform: "linux" });
+    expect(await within(done).findByTestId("setup-done-sandbox")).toHaveTextContent(
+      `Docker is ready; the sandbox is not downloaded yet. ${WAITS} Next: click Download the sandbox in Settings → Sandbox (Docker) (about 640 MB).`,
+    );
+    expect(done).toHaveTextContent("✗ The Docker sandbox is not ready yet.");
+    expect(done).not.toHaveTextContent("Docker Desktop");
+    expect(done).not.toHaveTextContent("works without it");
+    // Looked at afresh, as Settings' Check again does.
+    expect(postedCalls(harness, "/sandbox/check")).toHaveLength(1);
+  });
+
+  it("Windows without Docker: install Docker Desktop, with its page", async () => {
+    const { done } = await toDoneWith({ state: "not_installed", platform: "windows" });
+    expect(await within(done).findByTestId("setup-done-sandbox")).toHaveTextContent(
+      `Docker is not installed on this computer. ${WAITS} Next: install Docker Desktop and start it, then Check again in Settings → Sandbox (Docker).`,
+    );
+    expect(within(done).getByTestId("setup-done-docker-link")).toHaveAttribute(
+      "href",
+      "https://www.docker.com/products/docker-desktop/",
+    );
+  });
+
+  it("Linux without Docker: Docker (or Podman), never Docker Desktop", async () => {
+    const { done } = await toDoneWith({ state: "not_installed", platform: "linux" });
+    expect(await within(done).findByTestId("setup-done-sandbox")).toHaveTextContent(
+      `Docker is not installed on this computer. ${WAITS} Next: install Docker (or Podman) and start it, then Check again in Settings → Sandbox (Docker).`,
+    );
+    expect(done).not.toHaveTextContent("Docker Desktop");
+    expect(within(done).queryByTestId("setup-done-docker-link")).toBeNull();
+  });
+
+  it("Linux, Docker installed but not running: start Docker", async () => {
+    const { done } = await toDoneWith({ state: "not_running", platform: "linux" });
+    expect(await within(done).findByTestId("setup-done-sandbox")).toHaveTextContent(
+      `Docker is installed but not running. ${WAITS} Next: start Docker, then Check again in Settings → Sandbox (Docker).`,
+    );
+  });
+
+  it("ready: one line says so, no step, and no Docker sentence in the money line", async () => {
+    const { done } = await toDoneWith({ state: "ready", platform: "linux" });
+    expect(await within(done).findByText("✓ The Docker sandbox is ready.")).toBeInTheDocument();
+    expect(within(done).queryByTestId("setup-done-sandbox")).toBeNull();
+    expect(within(done).getByTestId("setup-done-spending")).not.toHaveTextContent("Docker");
   });
 });
 

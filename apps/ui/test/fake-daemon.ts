@@ -660,6 +660,13 @@ export interface FakeDaemonOptions {
   sandbox?: { state: SandboxState; platform?: string; pullable?: boolean; waiting?: number };
   /** The state the next `POST /sandbox/check` finds (the person started Docker meanwhile). */
   sandboxAfterCheck?: SandboxState;
+  /**
+   * U-106: `GET /sandbox` reads after a download's stream ended that still answer "pulling"
+   * (the download itself done), as the daemon did before it published the new state before
+   * ending the stream (F3 of the real project: one read, 150 ms early). `Infinity`: it never
+   * leaves "pulling" by itself. Default 0: the state is the new one once the stream ends.
+   */
+  sandboxStaleReadsAfterPull?: number;
 }
 
 /** `GET /sandbox` as the daemon words it, from the same words module. */
@@ -7715,13 +7722,30 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // its end once its events are read (JSON, or SSE that ends with the download).
   let sandboxCheckUsed = false;
   let sandboxDone: SandboxStatusView | null = null;
+  // U-106: the finished download's view, held back for `sandboxStaleReadsAfterPull` reads.
+  let sandboxLate: { view: SandboxStatusView; reads: number } | null = null;
   const sandboxOpts = () => ({
     platform: state.sandbox.platform,
     pullable: state.sandbox.pullable,
     waiting: state.sandbox.waiting,
   });
-  app.get("/sandbox", (c) => c.json(state.sandbox));
+  app.get("/sandbox", (c) => {
+    if (sandboxLate) {
+      if (sandboxLate.reads > 0) {
+        sandboxLate.reads--;
+        // Still "pulling", while the download's own record already says done.
+        return c.json({ ...state.sandbox, pull: sandboxLate.view.pull });
+      }
+      state.sandbox = sandboxLate.view;
+      sandboxLate = null;
+    }
+    return c.json(state.sandbox);
+  });
   app.post("/sandbox/check", (c) => {
+    if (sandboxLate) {
+      state.sandbox = sandboxLate.view;
+      sandboxLate = null;
+    }
     if (options.sandboxAfterCheck && !sandboxCheckUsed) {
       sandboxCheckUsed = true;
       state.sandbox = fakeSandboxView(options.sandboxAfterCheck, sandboxOpts());
@@ -7772,7 +7796,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const after = Number(c.req.query("afterSeq") ?? 0);
     const entries = state.sandboxEntries.filter((e) => e.seq > after);
     if (sandboxDone) {
-      state.sandbox = sandboxDone;
+      const stale = options.sandboxStaleReadsAfterPull ?? 0;
+      if (stale > 0) sandboxLate = { view: sandboxDone, reads: stale };
+      else state.sandbox = sandboxDone;
       sandboxDone = null;
     }
     if (!(c.req.header("accept") ?? "").includes("text/event-stream")) return c.json(entries);

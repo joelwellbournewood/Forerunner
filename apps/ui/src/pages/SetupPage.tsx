@@ -1,4 +1,10 @@
 import { defaultAgentName } from "@forerunner/runtime/daemon/agent-name-words";
+import {
+  DOCKER_DESKTOP_URL,
+  type SandboxStatusView,
+  sandboxNextStep,
+  sizeWords,
+} from "@forerunner/runtime/sandbox/readiness-types";
 import { type ClipboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -301,7 +307,28 @@ export function setupSpendingWords(
     sessionCapDefault && sessionCapDefault.chfMicro > 0
       ? `${formatChf(sessionCapDefault.chfMicro)} per session`
       : "a budget per session";
-  return `Spending is capped by the program, not by the agent: ${month}, and ${session} for each new project. Change both in Settings: Monthly spending cap, and Budget per session for each project. For safer coding tasks, install Docker Desktop; Forerunner works without it.`;
+  return `Spending is capped by the program, not by the agent: ${month}, and ${session} for each new project. Change both in Settings: Monthly spending cap, and Budget per session for each project.`;
+}
+
+/**
+ * U-106 (F1 of the real project, 10 Dec 2026): the Done step said "For safer coding tasks,
+ * install Docker Desktop; Forerunner works without it." as fixed text, while Docker ran on that
+ * Linux computer and only the sandbox image was missing; and full-review tasks do not run
+ * without it, they wait. The line now says where the sandbox stands from the Settings card's
+ * source (its Check again), what waits, and the one next step for this computer (the words the
+ * Start dialog and the Inbox notice use). Null when it is ready.
+ */
+export function setupSandboxWords(view: SandboxStatusView): string | null {
+  if (view.ready) return null;
+  const step = sandboxNextStep({
+    state: view.state,
+    platform: view.platform,
+    image: view.image,
+    pullable: view.pullable,
+  });
+  const size =
+    view.state === "image_missing" && view.pullable ? sizeWords(view.downloadBytes) : null;
+  return `${view.headline} Full-review tasks run their tests and builds in the Docker sandbox; until it is ready they wait, and other tasks run without it. Next: ${step}${size ? ` (${size})` : ""}.`;
 }
 
 export function SetupPage() {
@@ -328,6 +355,23 @@ export function SetupPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SetupCheckView | null>(null);
   const [restarting, setRestarting] = useState(false);
+  // U-106: where the Docker sandbox stands when the Done step shows: Settings' Check again
+  // (POST /sandbox/check, the card's source, looked at afresh: Docker may have been started
+  // during setup). Nothing is said while it is unread or the check failed.
+  const [sandbox, setSandbox] = useState<SandboxStatusView | null>(null);
+  useEffect(() => {
+    if (step !== "Done") return;
+    let live = true;
+    client.checkSandbox().then(
+      (v) => {
+        if (live) setSandbox(v);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, step]);
   // U-049: a key added here for the first time is used once the background service restarts.
   // Leaving the assistant another way than its buttons (the sidebar, a link) finishes it, so
   // the restart is not lost; Finish and "Set up later" mark it done themselves.
@@ -712,6 +756,13 @@ export function SetupPage() {
           <ul className="space-y-1 text-sm">
             <li>{hasModel ? "✓ Claude is connected." : "✗ Claude is not connected yet."}</li>
             <li>{creds.github ? "✓ GitHub is connected." : "✗ GitHub is not connected yet."}</li>
+            {sandbox ? (
+              <li>
+                {sandbox.ready
+                  ? "✓ The Docker sandbox is ready."
+                  : "✗ The Docker sandbox is not ready yet."}
+              </li>
+            ) : null}
           </ul>
           {/* Each sentence only when it is true (the live run of 2026-11-01: a key saved and
               GitHub skipped read "Until Claude is connected your agent cannot start work"). */}
@@ -722,6 +773,23 @@ export function SetupPage() {
               {creds.github
                 ? ""
                 : " Without GitHub your agent works in each project's own folder on this computer."}
+            </p>
+          ) : null}
+          {sandbox && !sandbox.ready ? (
+            <p className="text-sm" data-testid="setup-done-sandbox">
+              {setupSandboxWords(sandbox)}
+              {sandbox.state === "not_installed" && sandbox.platform !== "linux" ? (
+                <>
+                  {" "}
+                  <ExternalLink
+                    href={DOCKER_DESKTOP_URL}
+                    variant="inline"
+                    testId="setup-done-docker-link"
+                  >
+                    Get Docker Desktop
+                  </ExternalLink>
+                </>
+              ) : null}
             </p>
           ) : null}
           <p

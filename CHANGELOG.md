@@ -92,6 +92,17 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- Settings → Sandbox (Docker) says **ready** once Download the sandbox has finished. Before, the
+  card could keep "downloading", the bar at "9 of 11 parts" and a greyed-out Check again until
+  you left Settings, although its own log said the sandbox was downloaded: the background
+  service ended the download's progress before it had looked at Docker again. It now looks
+  first, and the card reads again until the download no longer shows as running; if it still
+  does after about 20 seconds, the card says so and Check again works (U-106).
+- The last setup step says where the Docker sandbox stands on this computer (Docker missing,
+  not running, the sandbox not downloaded, or ready), that full-review tasks wait until it is
+  ready while other tasks run, and the one next step for this computer (Docker or Podman on
+  Linux, Docker Desktop on Windows). Before, it said "For safer coding tasks, install Docker
+  Desktop; Forerunner works without it." whatever was installed (U-106).
 - Continue on a research task that paused at its budget no longer starts over. The run that goes
   on is told the pages every paused run since the task last finished read (address and title),
   the pages they could not read, their searches, their notes, the last words of a run that

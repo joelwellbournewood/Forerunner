@@ -2028,6 +2028,102 @@ describe("the UI client against the real daemon: Settings → Sandbox (Docker) (
   });
 });
 
+/**
+ * U-106 (F3 of the real project, 10 Dec 2026): "Download the sandbox" finished (637 MB in 21 s)
+ * and the card kept "downloading", "9 of 11 parts" and "image ... is not on this computer". The
+ * daemon ended the download's stream as soon as it wrote the result, then re-checked Docker; the
+ * card read GET /sandbox once when the stream ended and got "pulling", 150 ms before the daemon
+ * published "ready" (daemon-shell.log 04:36:41.379 result, 04:36:41.528 ready). Here the
+ * re-check after the download is as slow (the stand-in's `docker info` and `image inspect` take
+ * 200 ms once the pull is over): a read right after the stream ends must say where it stands.
+ */
+describe("the UI client against the real daemon: GET /sandbox right after the download's stream ends (U-106)", () => {
+  const IMAGE = "registry.example/forerunner-runner:ui-race";
+  const homes: string[] = [];
+  afterAll(() => {
+    for (const h of homes.splice(0)) rmSync(h, { recursive: true, force: true });
+  });
+
+  async function world(engine: FakeContainerEngine) {
+    let pulled = false;
+    const slowAfterPull: typeof engine.run = async (argv, opts) => {
+      if (argv[1] === "pull") {
+        const r = await engine.run(argv, opts);
+        pulled = true;
+        return r;
+      }
+      if (pulled && (argv[1] === "info" || argv[1] === "image"))
+        await new Promise((r) => setTimeout(r, 200));
+      return engine.run(argv, opts);
+    };
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-sandbox-race-"));
+    homes.push(home);
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home, FORERUNNER_RUNNER_IMAGE: IMAGE },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock: new SimulatedClock("2026-12-10T04:36:00Z"),
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxRun: slowAfterPull,
+      sandboxWhich: engine.which,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+
+  it("a download that worked: the read after the stream's end says ready, not downloading", async () => {
+    const engine = new FakeContainerEngine({
+      registry: { [IMAGE]: { layers: 11, bytes: 637_000_000 } },
+    });
+    const { rt, client } = await world(engine);
+    try {
+      expect((await client.sandboxStatus()).state).toBe("image_missing");
+      await client.pullSandbox();
+      const events: string[] = [];
+      await followSandboxPull(client, 0, (e) => events.push(e.event.type));
+      expect(events.at(-1)).toBe("result");
+      // What the card reads the moment the stream ends.
+      const after = await client.sandboxStatus();
+      expect(after.state).toBe("ready");
+      expect(after.headline).toBe(`Ready: full-review tasks run in ${IMAGE} on docker 27.3.1.`);
+      expect(after.reason).not.toContain("is not on this computer");
+      expect(after.pull).toMatchObject({ state: "done", layersDone: 11, layersTotal: 11 });
+    } finally {
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("a download that failed: the read after the stream's end says not downloaded, with Download again", async () => {
+    const engine = new FakeContainerEngine({ deniedPulls: [IMAGE] });
+    const { rt, client } = await world(engine);
+    try {
+      await client.pullSandbox();
+      await followSandboxPull(client, 0, () => {});
+      const after = await client.sandboxStatus();
+      expect(after.state).toBe("image_missing");
+      expect(after.headline).toBe("Docker is ready; the sandbox is not downloaded yet.");
+      expect(after.pull?.state).toBe("failed");
+    } finally {
+      await rt.close();
+    }
+  }, 120_000);
+});
+
 describe("the UI client against the real daemon without a Claude key (U-047)", () => {
   let rt: RuntimeApp;
   let client: DaemonClient;

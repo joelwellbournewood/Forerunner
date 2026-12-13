@@ -138,6 +138,20 @@ process and `:latest` is pulled and used instead. "denied" / "unauthorized" is n
 the result says the package must be public or needs `docker login`. When the registry cannot be
 reached and `:latest` is already here, it stands in. After the job the service checks again.
 
+**The order at the end of a download (U-106).** The job sets its state (`done` or `failed`),
+waits for a check that began while it ran (that check saw the image missing), runs a fresh
+forced check and publishes its answer, and only then writes the last entry (`result`, or
+`error` when the pull threw) and closes the events stream (`job.open = false`, the listeners'
+`null`). `pulling` (the stream's condition in `daemon/sandbox-routes.ts`) is `job.open`, read
+before the loop takes the entries, so the last entry is always written and a `GET /sandbox`
+after the stream's end is the state after the download. Before (F3 of the real project, 10 Dec
+2026), the stream closed with the result entry and the check ran after it: Settings read
+"pulling" 150 ms before the daemon published "ready" and kept it (daemon-shell.log 04:36:41.379
+result, 04:36:41.528 ready). Tests: `test/sandbox-readiness.test.ts` ("U-106: ...", the order,
+and a check begun during the download never has the last word) and the real daemon through the
+UI's client (`apps/ui/test/real-daemon-core.test.ts`, "GET /sandbox right after the download's
+stream ends", with a re-check 200 ms slow, for a download that worked and one that failed).
+
 The session runner's `SandboxGate` (`session/sandbox-gate.ts`, wired in `sandbox-wiring.ts`):
 `check()` re-probes and answers `{ ready, state, step, headline }`; while not ready the runner
 leaves the ready tasks at tier 2+ out of the plan (`waitingForSandbox` on `session.planned`, a

@@ -24,6 +24,32 @@ export const SANDBOX_STATE_LABEL: Record<SandboxState, string> = {
   ready: "ready",
 };
 
+/**
+ * U-106: the waits between reads of GET /sandbox after a download's stream ended while the
+ * daemon still said "pulling": 0.25 s doubling to 4 s. The daemon publishes the new state before
+ * it ends the stream; this covers an older daemon and a slow re-check.
+ */
+export function statusRereadDelay(attempt: number): number {
+  return Math.min(4_000, 250 * 2 ** attempt);
+}
+
+/** Reads after the first, about 20 s in all; then the card says so and Check again is there. */
+const STATUS_REREADS = 8;
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(t);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}
+
 const LINE_TONES = {
   neutral: "text-neutral-700 dark:text-neutral-300",
   good: "text-emerald-800 dark:text-emerald-300",
@@ -43,6 +69,9 @@ export function SandboxSettingsCard() {
   const [view, setView] = useState<SandboxStatusView | null>(null);
   const [entries, setEntries] = useState<SandboxPullEntryView[]>([]);
   const [busy, setBusy] = useState<"check" | "pull" | null>(null);
+  // U-106: from the download's stream until GET /sandbox says where it stands after it.
+  const [following, setFollowing] = useState(false);
+  const [stillPulling, setStillPulling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const attached = useRef<string | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -60,6 +89,8 @@ export function SandboxSettingsCard() {
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
+    setFollowing(true);
+    setStillPulling(false);
     followSandboxPull(
       client,
       afterSeq,
@@ -71,10 +102,27 @@ export function SandboxSettingsCard() {
       })
       .finally(async () => {
         if (controller.signal.aborted) return;
+        // U-106 (F3 of the real project): one read when the stream ended said "pulling", 150 ms
+        // before the daemon said "ready", and the card kept it. Read until it leaves "pulling";
+        // a download still running (a new one, or this one after a dropped stream) is left to
+        // the badge and the attach below.
         try {
-          setView(await client.sandboxStatus());
+          for (let attempt = 0; ; attempt++) {
+            const next = await client.sandboxStatus(controller.signal);
+            if (controller.signal.aborted) return;
+            setView(next);
+            if (next.state !== "pulling" || next.pull?.state === "running") break;
+            if (attempt >= STATUS_REREADS) {
+              setStillPulling(true);
+              break;
+            }
+            await pause(statusRereadDelay(attempt), controller.signal);
+            if (controller.signal.aborted) return;
+          }
         } catch (e) {
-          setError(describeError(e));
+          if (!controller.signal.aborted) setError(describeError(e));
+        } finally {
+          if (!controller.signal.aborted) setFollowing(false);
         }
       });
   };
@@ -91,6 +139,7 @@ export function SandboxSettingsCard() {
   const checkAgain = async () => {
     setBusy("check");
     setError(null);
+    setStillPulling(false);
     try {
       setView(await client.checkSandbox());
     } catch (e) {
@@ -205,12 +254,20 @@ export function SandboxSettingsCard() {
             <Button
               variant="secondary"
               onClick={() => void checkAgain()}
-              disabled={busy !== null || pulling}
+              disabled={busy !== null || following}
               data-testid="sandbox-check"
             >
               Check again
             </Button>
           </div>
+          {stillPulling && pulling ? (
+            <p
+              className="mt-2 text-sm text-amber-800 dark:text-amber-200"
+              data-testid="sandbox-still-pulling"
+            >
+              The download has ended, but the sandbox still shows as downloading: click Check again.
+            </p>
+          ) : null}
         </>
       ) : null}
       {error ? <ErrorBanner message={error} testId="sandbox-error" /> : null}

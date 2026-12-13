@@ -38,7 +38,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 to U-104 are open; U-036 is
+- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104 and U-106 are open; U-036 is
   won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
   `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
 
@@ -124,6 +124,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-103 | 2026-12-10, the owner's real project (F8/F7, task Q) | A researcher with a CHF 0.48 budget read about 20 pages, then "stopped at its budget ... after spending CHF 0.36", and the Inbox said "It stopped before it wrote anything."; Continue started a run that read the same pages again and stopped the same way. A long page was read from its start only, under a note that said "only the first 2048 KiB" were read when far less had been. | Every step is priced as it will be billed: the step that stops offering web search is priced with nothing cached, at the size it will have then, and usually comes before the wrap-up (after a step that reads more than any before it, such as the first, it can be the wrap-up itself, still priced in full); the money kept to finish grows with what the run has read, also after a slow step, so the run is told to wrap up while it can still write (one step that reads several times more than all before it, on a small budget, can still stop it at its budget). Web search on an API key needs a budget of about CHF 0.47 for a research task that writes a file. The run that goes on is told what every paused run since the task last finished did: the pages it read (address and title), the pages it could not read, its searches, its note or, after a hard stop, its last words, and the files it changed; it reads a page again only for a passage it needs. The researcher writes its answer file early and adds to it while it reads. A long page comes in parts, each with a note saying where it was cut and how to read on (ADR 0112 and ADR 0107, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill, with grades 80 to 93: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed) and a wrong time planted in a committed file was overwritten by every run; pages broke the house-style skill; tests broke the kite-tests skill the person's Redo note asked for; research whose main ask was only marked unverified passed. And every accepted task read "Reviewed", although the critic had written down points such as "no Apple source for opening an .ics file on an iPhone" or "the page was not tried in a browser", and an earlier serious finding written down again on the accept was stored as fixed. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted, and a link a check makes is never followed. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote. Part B: the reviewer gets the text of each skill the task's run had, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too, and its own skills guide the review. Your notes for the task, typed with a button or given in chat in your own words, and the note you type in Start for the session the work was done in, reach it as asks to check. Your skills and notes come before the plan's wording, so a task no longer goes back and forth between the two. Part C: the row says "Accepted, with 2 points from the critic" and the drawer lists the points (at most three, then "and N more in the review"); notes are not counted; an accept that writes an earlier serious finding down again does not mark it fixed; the drawer says only what the work was read against (ADR 0104, 0028, 0042 and 0124, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-106 | 2026-12-10, the owner's real project (F3, F1) | After **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker) kept "downloading", the bar at "9 of 11 parts" and "image ... is not on this computer", with Check again greyed out, although its own log ended "the sandbox ... is downloaded"; only leaving Settings and coming back cleared it. The last setup step said "For safer coding tasks, install Docker Desktop; Forerunner works without it." while Docker was running on that Linux computer and only the sandbox was not downloaded, and full-review tasks do not run without it: they wait. | The background service looks at Docker again before it ends the download's progress, so the card reads the new state; the card also reads again until the download no longer shows as running, says so if it still does after about 20 seconds, and Check again is greyed out only while it follows a download. The last setup step says where the sandbox stands on this computer, what waits without it, and the one next step (ADR 0101 and 0092, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -335,6 +336,84 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   registry, routes, UI, `real-daemon.test.ts`, Playwright.
 - **Check in the app:** Extensions → Add an entry → its permissions are shown; Confirm enables
   it and nothing appears in the Inbox; Cancel adds nothing.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-106 The sandbox card and the setup Done screen say what is true
+
+- **Found:** 2026-12-10, the owner's real project on the installed Linux app (findings F3 and
+  F1; Docker 29.9.3 running, the image `ghcr.io/<owner>/forerunner-runner:1.0.4` not on the
+  computer).
+  - F3: after **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker)
+    kept the badge "downloading", the bar at "9 of 11 parts" and "image ... is not on this
+    computer", with **Check again** greyed out, although its own log ended "the sandbox ... is
+    downloaded". Only leaving Settings and coming back cleared it. Tasks were not affected.
+  - F1: the last setup step said "For safer coding tasks, install Docker Desktop; Forerunner
+    works without it." Docker was running and only the sandbox was not downloaded (Settings:
+    "Docker is ready; the sandbox is not downloaded yet ... about 638 MB"), Docker Desktop is
+    not what Linux runs, and full-review tasks do not run without it: they wait.
+- **Cause:**
+  - F3: the background service ended the download's progress stream as soon as it wrote the
+    result, and only then looked at Docker again (`startPull` in
+    `packages/runtime/src/sandbox/readiness.ts` at f4a314a6, lines 497 to 509: the job's state,
+    the result entry, then the stream's end, then `check({ force: true })`). The card read
+    `GET /sandbox` once when the stream ended (`SandboxSettingsCard.tsx`, `follow().finally`)
+    and got "pulling", 150 ms before the service published "ready" (the app's log: the
+    result at 04:36:41.379, "ready" at 04:36:41.528). It never read again, and Check again was
+    disabled while the state said "pulling".
+  - F1: fixed text in `setupSpendingWords` (`apps/ui/src/pages/SetupPage.tsx`, line 304) that
+    never read the sandbox's state.
+- **Fix:** branch `fix/step3-sandbox`; ADR 0101 and ADR 0092, amendments of 2026-12-13.
+  - The download sets its state, waits for a check that began while it ran, looks at Docker
+    again and publishes the answer, and only then writes its last entry and ends the stream. A
+    read right after the stream's end says where the sandbox stands, after a download that
+    worked or failed.
+  - The card reads again until the state is no longer "pulling" (after 0.25 s, doubling to
+    4 s, at most 8 more reads); then it says "The download has ended, but the sandbox still
+    shows as downloading: click Check again." **Check again** is greyed out only while the card
+    follows a download.
+  - The last setup step looks at the sandbox as Check again does and adds "✓ The Docker sandbox
+    is ready." or "✗ The Docker sandbox is not ready yet." to its list. While not ready it says
+    the state in the card's words, "Full-review tasks run their tests and builds in the Docker
+    sandbox; until it is ready they wait, and other tasks run without it.", and "Next: " with
+    the one step for this computer (the Start dialog's words: Docker Desktop on Windows, Docker
+    or Podman on Linux, "click Download the sandbox in Settings → Sandbox (Docker) (about
+    638 MB)" when only the sandbox is missing), with **Get Docker Desktop** when Docker is not
+    installed on Windows. The Docker sentence left the money line. The step starts no download
+    itself: Finish restarts the background service after a first key, and the restarted
+    service would know nothing of it.
+- **Tests:** `packages/runtime/test/sandbox-readiness.test.ts` ("U-106: ...": the state is
+  published before the last entry and the stream's end; a check begun during the download
+  never has the last word), `apps/ui/test/real-daemon-core.test.ts` ("GET /sandbox right after
+  the download's stream ends (U-106)": the real service with a re-check 200 ms slow, a download
+  that worked and one that failed), `apps/ui/test/settings-sandbox.test.tsx` ("U-106: ...",
+  with the stand-in service answering "pulling" once, or always, after the stream),
+  `apps/ui/test/setup-assistant.test.tsx` ("U-106: the Done step says where the Docker sandbox
+  stands": Linux and Windows, each state) and `apps/ui/test/real-daemon-setup-cap.test.ts`
+  ("U-106: ...", the real service's answer).
+- **Check in the app:**
+  1. On a computer with Docker running and the sandbox not downloaded (Linux: `docker rmi
+     ghcr.io/<owner>/forerunner-runner:<version>`), open Settings → Accounts and keys, click
+     **Open the setup assistant** and go to the last step. Its list reads "✗ The Docker
+     sandbox is not ready yet." and below it "Docker is ready; the sandbox is not downloaded
+     yet. Full-review tasks run their tests and builds in the Docker sandbox; until it is ready
+     they wait, and other tasks run without it. Next: click Download the sandbox in Settings →
+     Sandbox (Docker) (about 638 MB)." On Linux the step names no Docker Desktop, and nowhere
+     does it say "works without it".
+  2. Stop Docker (Linux: `sudo systemctl stop docker`; Windows: quit Docker Desktop) and go to
+     the last step again: "Docker is installed but not running." and "Next: start Docker, then
+     Check again in Settings → Sandbox (Docker)." ("start Docker Desktop, ..." on Windows).
+     Start Docker again.
+  3. Click **Start using Forerunner**, open Settings → Sandbox (Docker) and click **Download
+     the sandbox**. While it runs, **Check again** is greyed out. When the log says "the
+     sandbox ... is downloaded", within a second or two the badge says **ready**, the bar is
+     gone, the headline reads "Ready: full-review tasks run in ..." and **Check again** can be
+     clicked, without leaving Settings.
+  4. Go back to the last setup step (Settings → Accounts and keys, **Open the setup
+     assistant**): its list reads "✓ The
+     Docker sandbox is ready." with no "Next:" line.
+  5. On Windows without Docker Desktop, the last setup step says "Docker is not installed on
+     this computer." with "Next: install Docker Desktop and start it, then Check again in
+     Settings → Sandbox (Docker)." and a **Get Docker Desktop** link that opens the browser.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-103 A research task stopped at its budget before it wrote anything, and Continue read the same pages again

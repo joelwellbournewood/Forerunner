@@ -64,6 +64,10 @@ export function createSandboxRoutes(deps: {
       stream.onAbort(() => wake?.());
       try {
         for (;;) {
+          // U-106: read before the entries are taken. The download closes its stream only
+          // after the state after it is published and its last entry written, so once this
+          // says closed, every entry is in the list below and GET /sandbox is current.
+          const open = readiness.pulling;
           for (const e of [...readiness.eventsAfter(last), ...pending.splice(0)]) {
             if (e.seq <= last) continue;
             last = e.seq;
@@ -73,7 +77,7 @@ export function createSandboxRoutes(deps: {
               id: String(e.seq),
             });
           }
-          if (!readiness.pulling || stream.aborted) break;
+          if (!open || stream.aborted) break;
           let cancel = () => {};
           await new Promise<void>((r) => {
             wake = r;

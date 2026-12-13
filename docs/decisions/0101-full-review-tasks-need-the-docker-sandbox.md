@@ -126,3 +126,32 @@ reviews can be comprehensive".
   version tag is.
 - Ship the image inside the installer: well over a gigabyte for every person, including those
   without Docker.
+
+## Amendment (2026-12-13): the stream ends after the new state; the setup Done step reads it (U-106)
+
+F3 and F1 of the real project of 10 Dec 2026 (the installed Linux app, Docker 29.9.3 running,
+the image `ghcr.io/<owner>/forerunner-runner:1.0.4` not downloaded).
+
+- **Item 6, the end of a download.** The job wrote its `result` entry and closed the events
+  stream, then checked again. Settings read `GET /sandbox` once when the stream ended and got
+  `pulling`, 150 ms before the daemon published `ready` (daemon-shell.log: result at
+  04:36:41.379, ready at 04:36:41.528); the card kept "downloading", the bar at "9 of 11 parts"
+  and a disabled Check again until the person left Settings. Now the job sets its state, waits
+  for a check that began while it ran, publishes a fresh forced check, and only then writes the
+  last entry and closes the stream (`job.open`; the stream reads it before it takes the
+  entries). A read after the stream's end is the state after the download, for a download that
+  worked and for one that failed.
+- **Item 7, the card.** It reads `GET /sandbox` until the state leaves `pulling` (0.25 s
+  doubling to 4 s, at most 8 more reads), then says "The download has ended, but the sandbox
+  still shows as downloading: click Check again."; Check again is disabled only while the card
+  follows a download, never because of a state it read.
+- **The setup assistant's Done step** (ADR 0092) said "For safer coding tasks, install Docker
+  Desktop; Forerunner works without it." as fixed text. Both halves misled: Docker ran and only
+  the image was missing, and full-review tasks wait for the sandbox (item 3) instead of running
+  without it. The step now asks `POST /sandbox/check` (the card's Check again: the same source,
+  looked at afresh, no second one) and says the state (the daemon's headline), that full-review
+  tasks wait while other tasks run, and the one next step from `sandboxNextStep` (Docker
+  Desktop on Windows and macOS, Docker or Podman on Linux; "click Download the sandbox in
+  Settings → Sandbox (Docker)" with the size when only the image is missing). It offers no
+  Download itself: Finish restarts the service after a first key, and the restarted service
+  knows nothing of a download the earlier one started.

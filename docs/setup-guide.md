@@ -149,9 +149,12 @@ refused, or a proxy or antivirus that inspects HTTPS stands in between.
    GitHub's API reports for each repository; it was checked against a stand-in for GitHub, not
    against GitHub itself. CI-triggered sessions read check runs, which GitHub's fine-grained
    tokens may not reach on private repositories; this was not tested against GitHub.
-4. **Done.** It shows what is connected. **Start using Forerunner** restarts the background
-   service once so it uses the new keys (a few seconds). Leaving the assistant through the
-   sidebar does the same.
+4. **Done.** It shows what is connected and where the Docker sandbox stands ("✓ The Docker
+   sandbox is ready.", or what is missing, that full-review tasks wait until it is ready while
+   other tasks run, and the one next step for this computer, such as "Next: click Download the
+   sandbox in Settings → Sandbox (Docker) (about 638 MB)."; see "The Docker sandbox" below).
+   **Start using Forerunner** restarts the background service once so it uses the new keys (a
+   few seconds). Leaving the assistant through the sidebar does the same.
 
 You can skip a step and finish later from **Settings → Accounts and keys**, which opens the
 assistant again; pasting a new key there replaces the old one, and the replaced key is used
@@ -207,8 +210,9 @@ results and nothing the task runs can touch the rest of your computer. Settings 
    sandbox needs Linux containers. If the card says "Windows containers", right-click the
    Docker icon in the taskbar and choose **Switch to Linux containers**.
 4. **Download the sandbox.** Click **Download the sandbox** (its size is on the button);
-   the progress shows in the card and the download keeps running if you leave the page. A
-   session that finds full-review tasks waiting starts the download by itself.
+   the progress shows in the card and the download keeps running if you leave the page. Once
+   it has downloaded, the card says **Ready** by itself. A session that finds full-review tasks
+   waiting starts the download by itself.
 5. Click **Check again** after each step; the card says **Ready** at the end.
 
 Until then those tasks wait: the Start dialog and the session summary name them with the next
