@@ -3936,6 +3936,70 @@ describe("f19: Merge on a chain right after main moved (GitHub's 'Base branch wa
     }
   });
 
+  // F25 (real project, step P): a chain that stopped at one pull request said "#M builds on #N,
+  // which is not merged yet: merge #N first." of every pull request after it in the merge order,
+  // also of one that does not build on #N at all (a sibling the pressed task also builds on).
+  it("a chain that stops at one pull request says 'builds on' only of those that build on it (directly or through another not merged); a sibling after it in the order keeps a plain Merge and merges on its own", async () => {
+    const m = await chainWorld({ level: 2 });
+    const a = await m.runTask("Add page");
+    const b = await m.runTask("Add footer", { dependsOn: [a.id] });
+    const c = await m.runTask("Add header", { dependsOn: [a.id] });
+    const d = await m.runTask("Add layout", { dependsOn: [b.id, c.id] });
+    const e = await m.runTask("Add theme", { dependsOn: [d.id] });
+    const [prA, prB, prC, prD, prE] = [
+      await m.prNumber(a.id),
+      await m.prNumber(b.id),
+      await m.prNumber(c.id),
+      await m.prNumber(d.id),
+      await m.prNumber(e.id),
+    ];
+    // GitHub refuses every merge after A's moved main: the chain stops at B.
+    m.host.ops.baseModifiedRefusals = 1_000;
+    expect((await press(m, prE)).order).toEqual([prA, prB, prC, prD, prE]);
+    expect((await m.pr(a.id)).merged).toBe(true);
+    expect(await m.record(b.id)).toMatchObject({
+      state: "left_to_you",
+      last_outcome: "host_updating",
+    });
+    // C builds on A (merged), not on B: it waits for the person's Merge like any accepted pull
+    // request, and the Overview offers Merge with nothing in front of it and no sentence.
+    expect((await m.record(c.id)).sentence).not.toMatch(/builds on/);
+    expect(await m.record(c.id)).toMatchObject({
+      state: "left_to_you",
+      approval: "none",
+      sentence: `#${prC} waits for you to merge it: press Merge on the Overview.`,
+    });
+    expect((await overviewRow(m, prC))?.merge).toEqual({
+      state: "left_to_you",
+      canMerge: true,
+      sentence: null,
+      first: [],
+    });
+    expect(await rowOf(m, c.id)).toMatchObject({ label: "Accepted · waiting for you to merge" });
+    expect(JSON.stringify(await rowOf(m, c.id))).not.toMatch(/builds on/);
+    // D builds on B directly, E through D (not merged): each says so.
+    expect((await m.record(d.id)).sentence).toBe(
+      `#${prD} builds on #${prB}, which is not merged yet: merge #${prB} first.`,
+    );
+    expect((await m.record(e.id)).sentence).toBe(
+      `#${prE} builds on #${prB}, which is not merged yet: merge #${prB} first.`,
+    );
+    for (const t of [c, d, e]) expect(await m.cards(t.id)).toEqual([]);
+    // GitHub is done: Merge on C merges C alone; D and E still wait for B.
+    m.host.ops.baseModifiedRefusals = 0;
+    expect(await press(m, prC)).toEqual({
+      state: "queued",
+      sentence: `Merging #${prC}.`,
+      order: [prC],
+    });
+    expect((await m.pr(c.id)).merged).toBe(true);
+    expect(await m.record(c.id)).toMatchObject({ state: "merged" });
+    for (const t of [b, d, e]) expect((await m.pr(t.id)).merged).toBe(false);
+    // Merge on E then merges the rest, in order.
+    expect((await press(m, prE)).order).toEqual([prB, prD, prE]);
+    for (const t of [b, d, e]) expect((await m.pr(t.id)).merged).toBe(true);
+  });
+
   it("a commit pushed to the branch on GitHub between the press and the merge call is still 'changed after the review', at once: nothing merges, no wait, one card, no Merge", async () => {
     const m = await chainWorld({ level: 2 });
     const t = await m.runTask("Add page");

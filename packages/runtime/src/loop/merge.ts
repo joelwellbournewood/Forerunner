@@ -54,6 +54,7 @@ import {
   OWED_FOLDER_OUTCOMES,
   owedFolderWait,
   owedMergeWait,
+  waitsForYourMergeSentence,
 } from "./merge-mode.ts";
 import type { MergeOutcome, MergePort, MergeRequest, MergeStatus } from "./ports.ts";
 
@@ -1455,7 +1456,11 @@ export class ReviewedPrMerge implements MergePort {
    * The approved records merged one after another (merge-in-app), each through `mergeRecorded`
    * on the person's click: never rebased, a merge commit each. The first that does not merge
    * stops the rest: one that waits for its checks keeps them queued in order for the retry
-   * pass; one left to the person leaves them to the person too, with one sentence each.
+   * pass; one left to the person leaves them to the person too, with one sentence each. F25:
+   * that sentence says "builds on" only of a record whose task builds on the stopped one
+   * (directly, or through another task not merged yet); a record after it in the order that
+   * does not (a sibling the pressed task also builds on) waits for the person's Merge like any
+   * accepted pull request, and its Merge merges it on its own.
    */
   async mergeApproved(
     records: readonly MergeRecordRow[],
@@ -1475,17 +1480,51 @@ export class ReviewedPrMerge implements MergePort {
         for (const later of records.slice(i + 1)) {
           const row = await store.mergeRecord.get(later.id);
           if (!row || row.state === "merged" || row.state === "merging") continue;
+          const builds = await this.buildsOnTask(row.task_id, current.task_id);
+          // A wait for the folder it keeps (W15-05) says so still; otherwise the plain wait.
+          const owed = builds ? null : owedMergeWait({ ...row, state: "left_to_you" });
           await store.mergeRecord.move(row.id, "left_to_you", {
             approval: "none",
             approved_by: null,
-            sentence: buildsOnSentence(row.pr_number, current.pr_number),
-            last_outcome: "not_allowed",
+            ...(builds
+              ? {
+                  sentence: buildsOnSentence(row.pr_number, current.pr_number),
+                  last_outcome: "not_allowed",
+                }
+              : owed
+                ? { sentence: owed }
+                : {
+                    sentence: waitsForYourMergeSentence(row.pr_number),
+                    last_outcome: "not_allowed",
+                  }),
           });
         }
       }
       break;
     }
     return out;
+  }
+
+  /**
+   * F25: whether task `taskId` builds on task `onId`, directly or through tasks whose merge is
+   * not done (a task merged already put its branch into the base: what it built on is there).
+   */
+  private async buildsOnTask(taskId: string, onId: string): Promise<boolean> {
+    const { store } = this.deps;
+    const seen = new Set<string>([taskId]);
+    const stack = [...((await store.task.get(taskId))?.depends_on ?? [])];
+    while (stack.length) {
+      const id = stack.pop() as string;
+      if (id === onId) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const dep = await store.task.get(id);
+      if (!dep?.pr_url) continue;
+      const record = await store.mergeRecord.forTask(id);
+      if (record?.state === "merged" && record.pr_url === dep.pr_url) continue;
+      stack.push(...(dep.depends_on ?? []));
+    }
+    return false;
   }
 
   /**
