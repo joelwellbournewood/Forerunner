@@ -483,16 +483,36 @@ cost USD 0.2030 against a reserve of CHF 0.08; the run wrote nothing.
 1. **A call whose tool set differs from the call that wrote the cache is priced with nothing
    cached**: the drop, and the same call made again without the tool after a refusal. The pre-call
    checks and the output cap's fit both use that price.
-2. **The offer stands only while the drop still fits below the line.** On each call the run's
-   spend, the call's worst case, the whole `max_uses` worst case and the next call priced with
-   nothing cached at today's size stay at or below the run's line as it stands at today's step
-   (ADR 0112's amendment of today); while it stands, a file-writing call's output cap leaves that
-   price below the line too. So the drop comes while there is money for it, never on the wrap-up
-   or the last call the run can pay. `searchOfferAtStart` counts a drop the size of the first
-   call, so the brief's search line matches the first call's offer.
-3. **What it costs.** A small budget is offered search for fewer calls. In the stand-in replay of
-   task Q (`budget-pause.test.ts`, "F7"; `loop-research-budget.test.ts`) the offer stands for the
-   first call (one search) and goes on the second, whose rewrite costs USD 0.048 instead of
-   USD 0.169 at the end, priced at USD 0.212 before it is made; before, the drop was checked at
-   USD 0.099 and billed USD 0.169. The W15-15 case now checks every call's bill against its worst
-   case, the drop included, where it skipped the drop before.
+2. **The offer stands only while the drop still fits below the line at the drop's step.** The
+   drop comes on a later call, which is larger than today's: it adds this call's output cap, the
+   worst case of the searches still offered (20,000 tokens of results each) and the largest step
+   the run has added so far. On each call the run's spend, the call's worst case, the whole
+   `max_uses` worst case and that next call priced with nothing cached stay at or below the run's
+   line as it will stand at that next call (ADR 0112's amendment of today: the line moves down as
+   the steps grow). While the offer stands, a file-writing call's output cap is fitted so that its
+   own price, the next call's and the line's reserve at that size stay within the cap. So the drop
+   comes while there is money for it, on a call before the wrap-up. A step that adds more than any
+   before it can still bring the two together; the drop is then still priced at its real size
+   before it is made. `searchOfferAtStart` prices the same next call for each number of searches
+   (`dropAt`), so the brief's search line matches the first call's offer.
+3. **What it costs.** A small budget is offered fewer searches, or none. Counting each offered
+   search's results at their worst case on the next call (USD 0.04 on Sonnet 5.5, besides its
+   USD 0.01 fee) makes the offer dearer at the start: in the stand-ins a file-writing researcher
+   needs a run cap of about USD 0.44 for one search a call, a task budget of about CHF 0.47 with
+   its review kept. Task Q's budget (CHF 0.48) is offered one search where it was offered two,
+   and a research task below about CHF 0.47 gets no web search on an API key. Predicting the
+   results at their usual size (about 7,000 tokens) would keep search for smaller budgets and let
+   the drop fall on the wrap-up now and then; the owner may choose that later.
+   In the stand-in replay of task Q (`budget-pause.test.ts`, "F7"; `loop-research-budget.test.ts`)
+   the offer stands for the first call (one search) and goes on the second, whose rewrite costs
+   USD 0.048 instead of USD 0.169 at the end, priced at USD 0.212 before it is made; before, the
+   drop was checked at USD 0.099 and billed USD 0.169. The review of the first fix ran two searches
+   on every offered call and eight pages a step: at a run cap of USD 0.75 the drop was the wrap-up
+   (the third call), read 0 tokens from the cache, wrote 64,433 and cost USD 0.164, since the drop
+   was priced at today's size. Now the offer goes on the second call, which rewrites 32,554 tokens
+   for USD 0.084, the wrap-up comes on the fifth at USD 0.37 spent, and the run writes its file for
+   USD 0.57. `loop-research-budget.test.ts` runs that shape at USD 0.45, 0.75 and 1.00 (six pages
+   a step at 1.00) and task Q's searches at USD 0.70 and 1.00, and `budget-pause.test.ts` runs it
+   through the executor at a task budget of CHF 0.70. The W15-15 case now
+   checks every call's bill against its worst case, the drop included, where it skipped the drop
+   before, and that the wrap-up comes after the drop.

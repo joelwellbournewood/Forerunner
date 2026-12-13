@@ -122,7 +122,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-103 | 2026-12-10, the owner's real project (F8/F7, task Q) | A researcher with a CHF 0.48 budget read about 20 pages, then "stopped at its budget ... after spending CHF 0.36", and the Inbox said "It stopped before it wrote anything."; Continue did the same again. | Every step is priced as it will be billed: the step that stops offering web search is priced with nothing cached and comes early, never at the wrap-up; the money kept to finish grows with what the run has read, so the run is told to wrap up while it can still write. | open |
+| U-103 | 2026-12-10, the owner's real project (F8/F7, task Q) | A researcher with a CHF 0.48 budget read about 20 pages, then "stopped at its budget ... after spending CHF 0.36", and the Inbox said "It stopped before it wrote anything."; Continue did the same again. | Every step is priced as it will be billed: the step that stops offering web search is priced with nothing cached, at the size it will have then, and comes early, before the wrap-up; the money kept to finish grows with what the run has read, also after a slow step, so the run is told to wrap up while it can still write. Web search on an API key needs a budget of about CHF 0.47 for a research task that writes a file. | open |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -355,9 +355,22 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 - **Fix:** `fix/f7-honest-steps`, ADR 0112 and ADR 0107 amendments of 2026-12-13.
   - A call whose tools differ from the call that wrote the cache is priced with nothing cached,
     in the checks before it and in the output limit it gets.
-  - The run stops offering web search early: while two steps at today's size, the call that
-    drops the offer priced with nothing cached, and the searches' worst case still fit below the
-    line. So the drop never falls on the wrap-up or on the last call the run can pay for.
+  - The run stops offering web search early: the offer stands while the searches' worst case
+    and the call that would drop it still fit below the line as it will stand at that call. That
+    call is priced with nothing cached at the size it will have: today's input, this call's
+    output cap, the offered searches' results at their most (20,000 tokens each) and the largest
+    step the run has added so far. So the drop comes before the wrap-up, unless a step adds more
+    than any before it; it is then still priced at its real size. The cost: a research task that
+    writes a file needs a budget of about CHF 0.47 for one search a step on an API key (task Q's
+    CHF 0.48 is offered one search where it was offered two); below that it reads pages by their
+    address.
+  - Review of the first fix (2026-12-13): the drop was priced at today's size, so at a run cap of
+    USD 0.75 with eight pages a step it still fell on the wrap-up (64,433 tokens rewritten, USD
+    0.164). And after a step of more than four and a half minutes the reserve's two steps were
+    priced with nothing cached: a run with a USD 0.45 cap kept USD 0.33 and heard the wrap-up on
+    its fourth call instead of its sixth. The reserve's step now counts the previous call's
+    prefix as cached whatever happened to the entry, since the steps after it read the cache
+    again; the call itself is still priced as the cache stands.
   - The run is told to wrap up when its spend and its next step could pass its cap less the
     larger of the first call's reserve and two steps at today's size. The session log's first
     line for the run says it keeps "at least" its first reserve; the wrap-up line names the line
@@ -369,9 +382,14 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   wraps up in time and writes its file": task Q's shape through the composed runtime, with the
   prompt-cache and web-search stand-ins and the person's words), `loop-research-budget.test.ts`
   (the same through the loop alone, with and without the run's last step),
-  `loop-web-search.test.ts` (no call costs more than its worst case, the drop call included),
-  `wrap-up.test.ts` ("F7: ..." on the Agent SDK path) and `budget.test.ts` (growing steps, the
-  first reserve as the least, save-only, the drop's price).
+  `loop-web-search.test.ts` (no call costs more than its worst case, the drop call included, and
+  the wrap-up comes after the drop), `wrap-up.test.ts` ("F7: ..." on the Agent SDK path) and
+  `budget.test.ts` (growing steps, the first reserve as the least, save-only, the drop's price,
+  the start offer at the drop's size). The review's cases: `loop-research-budget.test.ts` runs
+  two searches on every offered call and six to eight pages a step at USD 0.45, 0.75 and 1.00,
+  task Q's searches at USD 0.70 and 1.00, and a page read of five minutes;
+  `budget-pause.test.ts` runs the deeper shape through the executor at a task budget of
+  CHF 0.70.
 - **Check in the app:**
   1. On a project with an Anthropic API key, add a research task with a budget of CHF 0.50
      that asks for a summary of a long public document (an RFC, say) written to a file, and press

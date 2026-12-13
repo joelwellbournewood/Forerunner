@@ -2442,8 +2442,12 @@ budget-stop; the owner's decision of 2026-11-02).**
   F7 (ADR 0112 amended 2026-12-13, task Q of the real project): the reserve follows the run's
   context. `precheck`'s optional sixth argument `stepEstimateUsdMicro` (`beforeModelCall`'s
   fourth; default the line estimate) is the next step at today's size: the loop passes its call
-  at the usual output cap (`maxTokensPerCall`, else 4,096) priced as the cache stands, the SDK
-  path its per-turn estimate. The line that decides the wrap-up is `lineAtStep(fixed, step)`:
+  at the usual output cap (`maxTokensPerCall`, else 4,096) with the previous call's whole prefix
+  priced as cached (`cachedPrefix`), even after a drop or once the entry expired, since the steps
+  after those read the cache again (review of F7: after a page read of five minutes the reserve
+  was priced with nothing cached and kept 73% of a USD 0.45 cap); the call itself is still priced
+  as the cache stands (`cachedLive`). The SDK path passes its per-turn estimate. The line that
+  decides the wrap-up is `lineAtStep(fixed, step)`:
   the reserve is the larger of the one fixed at the first call and `WRAP_UP_CALLS` such steps,
   never below the first; save-only and the start line stay as fixed. A `wrap_up` answer carries
   the line that applied (`applied`), and `wrap_up_sent` its `lineUsdMicro` and
@@ -7483,11 +7487,19 @@ its `max_uses`, passes its blocks through unchanged and prices it.
   dropped, or the same call made again without the tool after a refusal) reads nothing from it,
   so it is priced with nothing cached, for the checks and the output cap alike (before, at the
   previous prefix: the drop was checked at USD 0.099 and billed USD 0.169). The offer stands only
-  while the call after it, priced with nothing cached at today's size (`dropUsdMicro`), also fits
-  below the line as it stands at today's step (`lineAtStep`); while it stands, a file-writing
-  call's cap leaves that price below the line too. So the drop comes while there is money for it,
-  never on the wrap-up or the last call the run can pay. `searchOfferAtStart` leaves room for a
-  drop the size of the first call, so the brief matches the first call's offer. The call's estimate adds `pricing.searches(maxUses)` for every cap; the line and the
+  while the call after it (`nextCall`: today's input, this call's output cap, the searches still
+  offered at `WEB_SEARCH_RESULT_TOKENS` each and the largest step the run has added so far,
+  `largestStepTokens`), priced with nothing cached, also fits below the line as it will stand at
+  that call (`searchOfferCovered`'s `drop`: its price and `lineAtStep` at its step); while it
+  stands, a file-writing call's cap is fitted so that its price, that next call's and the
+  reserve at that size stay within the cap. So the drop comes while there is money for it, on a
+  call before the wrap-up unless a step adds more than any before it (the review of the first fix
+  priced the drop at today's size, and at a USD 0.75 cap with eight pages a step it fell on the
+  wrap-up). `searchOfferAtStart`'s `dropAt` prices the same next call for each number of
+  searches, so the brief matches the first call's offer; counting the results at their worst
+  case means a file-writing researcher needs a run cap of about USD 0.44 for one search (the
+  executor's brief passes the same `dropAt`). The call's estimate adds
+  `pricing.searches(maxUses)` for every cap; the line and the
   wrap-up use the tokens' worst case alone (`beforeModelCall`'s third argument), so offering
   search never moves them (review of 'web-search'). The assistant message keeps `response.raw`; a `pause_turn` is
   continued (at most `MAX_PAUSE_CONTINUATIONS` in a row, then an error that says so); a

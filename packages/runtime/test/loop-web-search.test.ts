@@ -258,11 +258,13 @@ describe("the agent loop with web search on the API key ('web-search')", () => {
   it("max_uses never lets the searches' worst case pass the money left; too little money leaves the tool out", async () => {
     const per = PRICING.searches?.(1) ?? 0;
     expect(per).toBeGreaterThan(WEB_SEARCH_USD_MICRO);
-    // A cap that pays the first call, about two searches' worst case and (F7) the call that
-    // drops the offer, priced with nothing cached. USD 0.20 paid the first two alone: it now
-    // offers no search, as the case below shows.
+    // A cap that pays the first call, a search's worst case and (F7) the call that drops the
+    // offer, priced with nothing cached at the size it will have (the first call's output and
+    // the search's results at their most) with two steps of that size kept after it. USD 0.20
+    // paid the first two alone, USD 0.30 (the review of 2026-12-13) the drop at the first call's
+    // size: they now offer no search, as the case below shows.
     const starts: number[] = [];
-    const w = setup([textReply("x")], { runCap: 300_000 });
+    const w = setup([textReply("x")], { runCap: 450_000 });
     const res = await w.run();
     for (const e of w.events) if (e.type === "model_call_start") starts.push(e.estimateUsdMicro);
     const maxUses = Number(w.standIn.requests[0]?.webSearch?.max_uses);
@@ -270,13 +272,13 @@ describe("the agent loop with web search on the API key ('web-search')", () => {
     expect(maxUses).toBeGreaterThan(0);
     expect(maxUses).toBeLessThan(10);
     // The call's worst case, its searches included, stays within the run's cap.
-    expect(starts[0]).toBeLessThanOrEqual(300_000);
-    expect(maxUses * per).toBeLessThanOrEqual(300_000);
+    expect(starts[0]).toBeLessThanOrEqual(450_000);
+    expect(maxUses * per).toBeLessThanOrEqual(450_000);
     // F7: the first call and its searches leave the drop below the run's line.
     const line = w.events.find((e) => e.type === "budget_line");
     if (line?.type !== "budget_line") throw new Error("no budget line");
     expect((starts[0] ?? 0) + line.firstCallUsdMicro).toBeLessThanOrEqual(line.lineUsdMicro);
-    const tight = setup([textReply("x")], { runCap: 200_000 });
+    const tight = setup([textReply("x")], { runCap: 300_000 });
     await tight.run();
     expect(tight.standIn.requests[0]?.webSearch).toBeUndefined();
 
@@ -288,20 +290,22 @@ describe("the agent loop with web search on the API key ('web-search')", () => {
 
   it("searches whose results stay within the allowance never take the run past its cap; larger ones are named and the next precheck stops the run", async () => {
     // Up to the allowance: the bill stays within the call's worst case.
+    // F7 (review of 2026-12-13): USD 0.45, the least that offers a search with the drop after it.
     const within = setup([searchAndRead, textReply("ok")], {
       search: { resultTokens: WEB_SEARCH_RESULT_TOKENS },
-      runCap: 400_000,
+      runCap: 450_000,
     });
     const ok = await within.run();
+    expect(Number(within.standIn.requests[0]?.webSearch?.max_uses)).toBeGreaterThan(0);
     expect(ok.outcome).toBe("completed");
-    expect(ok.costUsdMicro).toBeLessThanOrEqual(400_000);
+    expect(ok.costUsdMicro).toBeLessThanOrEqual(450_000);
     expect(within.events.some((e) => e.type === "web_search_overshoot")).toBe(false);
 
     // Ten times the allowance: the call costs more than its worst case; the run's log names it,
     // and the next call no longer fits, so the precheck stops the run there.
     const over = setup([searchAndRead, textReply("never sent")], {
       search: { resultTokens: 10 * WEB_SEARCH_RESULT_TOKENS },
-      runCap: 400_000,
+      runCap: 450_000,
     });
     const res = await over.run();
     const named = over.events.find((e) => e.type === "web_search_overshoot");
@@ -624,7 +628,7 @@ describe("w15-run, wave 15: the web search offer is fixed for the run, so the ca
             toolCalls: [{ name: "web_fetch", input: { url: HITS[1]?.url } }],
             usage: { output_tokens: 300 },
           },
-          times: 12,
+          times: 40,
         },
         { reply: { text: "Done: three hosts compared.", usage: { output_tokens: 300 } } },
       ],
@@ -735,6 +739,11 @@ describe("w15-run, wave 15: the web search offer is fixed for the run, so the ca
       throw new Error(`no wrap-up or no line: ${events.map((e) => e.type).join(", ")}`);
     expect(wrap.spentUsdMicro).toBeLessThanOrEqual(line.lineUsdMicro);
     expect(calls.at(-1)?.webSearch).toBeUndefined();
+    // F7 (review of 2026-12-13): the drop came before the wrap-up, not on it.
+    const wrapCall = events
+      .slice(0, events.indexOf(wrap))
+      .filter((e) => e.type === "model_call_start").length;
+    expect(wrapCall, `drop at call ${firstGone + 1}`).toBeGreaterThan(firstGone);
   });
 
   it("the searches left at the start bound the run: with three left it never makes more than three", async () => {

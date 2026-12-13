@@ -95,11 +95,25 @@ export function lineAtStep(line: RunWrapUpLine, stepUsdMicro: number): RunWrapUp
 export const WEB_SEARCH_MAX_USES_PER_CALL = 2;
 
 /**
+ * The call that would drop a run's search offer (F7, review of 2026-12-13), at the size it will
+ * have: `usdMicro`, its worst case with nothing cached (dropping the tool rewrites the cached
+ * conversation), and `stepUsdMicro`, a step at that size that reads what the call before it
+ * cached, which sets the line at that call (`lineAtStep`).
+ */
+export interface SearchDrop {
+  usdMicro: number;
+  stepUsdMicro: number;
+}
+
+/**
  * The run's web search offer, decided once at its start (W15-15, W15-17): the smaller of the
  * searches left, `WEB_SEARCH_MAX_USES_PER_CALL`, and what the money below the run's wrap-up line
  * pays after the first call's own worst case (and the room the hooks report, when given). 0: no
  * search on this run. One helper for the loop's first call and the executor's brief, so the brief
  * never promises a search the run is not offered.
+ * `dropAt` (F7): the call that would drop an offer of that many searches (`SearchDrop`); with the
+ * first call and its searches it stays below the line at that call (`searchOfferCovered`), so the
+ * offer is never one the run must drop on its wrap-up. Absent: a drop the size of the first call.
  */
 export function searchOfferAtStart(o: {
   capUsdMicro: number;
@@ -107,29 +121,38 @@ export function searchOfferAtStart(o: {
   perSearchUsdMicro: number;
   searchesLeft: number;
   roomUsdMicro?: number;
+  dropAt?: (searches: number) => SearchDrop;
 }): number {
   const most = Math.max(0, Math.min(o.searchesLeft, WEB_SEARCH_MAX_USES_PER_CALL));
   if (most === 0) return 0;
   const line = wrapUpLineOf(o.capUsdMicro, o.firstCallUsdMicro);
   if (line.saveOnly) return 0;
-  // F7: the call that drops the offer rewrites the cached conversation; priced with nothing
-  // cached at the size of the first call, it stays below the line too (`searchOfferCovered`).
-  const spare = Math.min(
-    (o.roomUsdMicro ?? Number.POSITIVE_INFINITY) - o.firstCallUsdMicro,
-    line.lineUsdMicro - 2 * o.firstCallUsdMicro,
-  );
-  if (!(o.perSearchUsdMicro > 0)) return spare >= 0 ? most : 0;
-  return Math.max(0, Math.min(most, Math.floor(spare / o.perSearchUsdMicro)));
+  for (let k = most; k > 0; k--) {
+    const drop = o.dropAt?.(k) ?? { usdMicro: o.firstCallUsdMicro, stepUsdMicro: 0 };
+    const covered = searchOfferCovered({
+      lineUsdMicro: line.lineUsdMicro,
+      spentUsdMicro: 0,
+      callUsdMicro: o.firstCallUsdMicro,
+      searchesUsdMicro: k * Math.max(0, o.perSearchUsdMicro),
+      roomUsdMicro: o.roomUsdMicro ?? Number.POSITIVE_INFINITY,
+      drop: {
+        usdMicro: drop.usdMicro,
+        lineUsdMicro: lineAtStep(line, drop.stepUsdMicro).lineUsdMicro,
+      },
+    });
+    if (covered) return k;
+  }
+  return 0;
 }
 
 /**
  * Whether a run's fixed search offer still stands on a call (W15-15): its spend, the call's
  * tokens' worst case and the whole `max_uses` worst case stay at or below the run's wrap-up line,
  * and within the room the hooks report. A search is never paid from the reserve kept to finish.
- * `dropUsdMicro` (F7): the call after it, which would drop the offer and so rewrite the cached
- * conversation, priced with nothing cached; it must fit below the line too, so the drop comes
- * while there is money for it and never falls on the wrap-up or the last call the run can pay
- * (task Q: the drop was the wrap-up, and cost twice the reserve).
+ * `drop` (F7, task Q): the call after it, which would drop the offer and so rewrite the cached
+ * conversation, priced with nothing cached at the size it will have (`SearchDrop`), and the line
+ * at that call; it must fit below that line too, so the drop comes while there is money for it
+ * and does not fall on the wrap-up (task Q: the drop was the wrap-up, and cost twice the reserve).
  */
 export function searchOfferCovered(o: {
   lineUsdMicro: number;
@@ -137,11 +160,13 @@ export function searchOfferCovered(o: {
   callUsdMicro: number;
   searchesUsdMicro: number;
   roomUsdMicro: number;
-  dropUsdMicro?: number;
+  drop?: { usdMicro: number; lineUsdMicro: number };
 }): boolean {
+  const after = o.spentUsdMicro + o.callUsdMicro + o.searchesUsdMicro;
   return (
-    o.spentUsdMicro + o.callUsdMicro + o.searchesUsdMicro + (o.dropUsdMicro ?? 0) <=
-      o.lineUsdMicro && o.callUsdMicro + o.searchesUsdMicro <= o.roomUsdMicro
+    after <= o.lineUsdMicro &&
+    o.callUsdMicro + o.searchesUsdMicro <= o.roomUsdMicro &&
+    (!o.drop || after + o.drop.usdMicro <= o.drop.lineUsdMicro)
   );
 }
 

@@ -330,7 +330,7 @@ describe("session budget", () => {
     expect(lineAtStep(fixed, 300_000).lineUsdMicro).toBe(0);
   });
 
-  it("F7: the search offer stands only while the call that drops it, priced with nothing cached, still fits below the line", () => {
+  it("F7: the search offer stands only while the call that drops it, priced with nothing cached, still fits below the line at that call", () => {
     const o = {
       lineUsdMicro: 300_000,
       spentUsdMicro: 100_000,
@@ -339,10 +339,27 @@ describe("session budget", () => {
       roomUsdMicro: 1_000_000,
     };
     expect(searchOfferCovered(o)).toBe(true);
-    expect(searchOfferCovered({ ...o, dropUsdMicro: 90_000 })).toBe(true);
-    expect(searchOfferCovered({ ...o, dropUsdMicro: 90_001 })).toBe(false);
-    // At the start the drop is a call the size of the first: task Q's cap with a search of
-    // USD 0.15 left room for two before, one now.
+    // The drop is checked at the line at its own step (here lower than today's: its context is
+    // larger), not at today's line.
+    expect(searchOfferCovered({ ...o, drop: { usdMicro: 90_000, lineUsdMicro: 300_000 } })).toBe(
+      true,
+    );
+    expect(searchOfferCovered({ ...o, drop: { usdMicro: 90_001, lineUsdMicro: 300_000 } })).toBe(
+      false,
+    );
+    expect(searchOfferCovered({ ...o, drop: { usdMicro: 40_000, lineUsdMicro: 249_999 } })).toBe(
+      false,
+    );
+    // Today's line still holds the call and its searches whatever the drop.
+    expect(
+      searchOfferCovered({
+        ...o,
+        lineUsdMicro: 209_999,
+        drop: { usdMicro: 0, lineUsdMicro: 1_000_000 },
+      }),
+    ).toBe(false);
+    // Without the drop's own size, the drop is a call the size of the first: task Q's cap with a
+    // search of USD 0.15 left room for two before, one now.
     const start = {
       capUsdMicro: 450_000,
       firstCallUsdMicro: 45_000,
@@ -351,6 +368,32 @@ describe("session budget", () => {
     };
     expect(searchOfferAtStart(start)).toBe(1);
     expect(searchOfferAtStart({ ...start, perSearchUsdMicro: 60_000 })).toBe(2);
+  });
+
+  // Review of 2026-12-13: the call that drops the offer is the one after the first, larger by the
+  // first call's output and its searches' results; the steps after it are dearer too, so the
+  // line at that call is lower. The start offer counts both, per number of searches.
+  it("F7: the start offer counts the drop at the size it will have after that many searches", () => {
+    const start = {
+      capUsdMicro: 450_000,
+      firstCallUsdMicro: 45_000,
+      perSearchUsdMicro: 60_000,
+      searchesLeft: 10,
+    };
+    // Fixed line: 450 000 - max(90 000, 90 000) = 360 000.
+    const dropAt = (k: number) => ({
+      usdMicro: 40_000 + 50_000 * k,
+      stepUsdMicro: 60_000 + 25_000 * k,
+    });
+    // Two searches: 45 000 + 120 000 + 140 000 = 305 000 against 450 000 - 2 x 110 000 = 230 000.
+    // One: 45 000 + 60 000 + 90 000 = 195 000 against 450 000 - 2 x 85 000 = 280 000.
+    expect(searchOfferAtStart({ ...start, dropAt })).toBe(1);
+    expect(
+      searchOfferAtStart({ ...start, dropAt: () => ({ usdMicro: 400_000, stepUsdMicro: 0 }) }),
+    ).toBe(0);
+    expect(searchOfferAtStart({ ...start, dropAt: () => ({ usdMicro: 1, stepUsdMicro: 0 }) })).toBe(
+      2,
+    );
   });
 
   it("estimates conservatively from input tokens and max output", () => {

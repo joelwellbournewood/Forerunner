@@ -22,6 +22,13 @@ import { budget, harness, issue } from "./helpers.ts";
  * shape through the real loop, the Messages API stand-in and the prompt-cache stand-in, priced
  * at claude-sonnet-5-5: search offered, four pages a step, a step with two searches just before
  * the offer has to go.
+ *
+ * The review of 2026-12-13 found the drop could still fall on the wrap-up where one step adds many
+ * pages (it was priced at the size of the call before it, not its own), that no case reached a
+ * large context with the offer still standing, and that a pause of more than 4.5 minutes (a slow
+ * tool, a helper) made the reserve two uncached steps and the wrap-up came at a fifth of the cap.
+ * The cases below cover those: two searches on every offered call with six or eight pages a step
+ * at run caps of USD 0.45 to 1.00, and a run with one page read that takes five minutes.
  */
 
 const KEY = ["sk-ant-api03-", "research-q-", "7".repeat(40)].join(""); // not-a-secret
@@ -32,6 +39,8 @@ const FILE = "docs/calendar-research.md";
 const RUN_CAP = 450_000;
 /** Searches per offered call, in order (then 2): the fourth call searches twice. */
 const SEARCH_PLAN = [1, 0, 0, 2];
+/** Pages read in one step (task Q: about four). */
+const PAGES_PER_STEP = 4;
 /** A search's results as the stand-in bills them: well inside the worst case the loop counts. */
 const RESULT_TOKENS = 20_000;
 
@@ -59,9 +68,26 @@ interface CallRow {
   pages: number;
 }
 
-async function qRun(opts: { finishStep: boolean }) {
+interface QOptions {
+  finishStep: boolean;
+  /** The run cap in USD micro-units (default task Q's). */
+  cap?: number;
+  /** Searches per offered call, in order, then 2. */
+  searchPlan?: number[];
+  pagesPerStep?: number;
+  /** False: web search is not offered at all. */
+  search?: boolean;
+  /** The page read (counted from 1) that takes five minutes, past the cache's lifetime. */
+  slowRead?: number;
+}
+
+async function qRun(opts: QOptions) {
+  const cap = opts.cap ?? RUN_CAP;
+  const plan = opts.searchPlan ?? SEARCH_PLAN;
+  const perStep = opts.pagesPerStep ?? PAGES_PER_STEP;
   const h = harness();
   let n = 0;
+  let reads = 0;
   let offeredBefore = 0;
   const readCalls = (k: number) =>
     Array.from({ length: k }, () => ({
@@ -107,12 +133,12 @@ async function qRun(opts: { finishStep: boolean }) {
         return true;
       },
       get reply() {
-        const k = SEARCH_PLAN[offeredBefore] ?? 2;
+        const k = plan[offeredBefore] ?? 2;
         return {
           text: "Searching, then reading what it found.",
           searches: Array.from({ length: k }, (_, i) => ({ query: `ics file ${i}`, results: [] })),
           get toolCalls() {
-            return readCalls(4);
+            return readCalls(perStep);
           },
           usage: { output_tokens: 300 },
         };
@@ -123,7 +149,7 @@ async function qRun(opts: { finishStep: boolean }) {
       get reply() {
         return {
           text: "Reading more pages.",
-          toolCalls: readCalls(4),
+          toolCalls: readCalls(perStep),
           usage: { output_tokens: 300 },
         };
       },
@@ -150,7 +176,8 @@ async function qRun(opts: { finishStep: boolean }) {
     actionClass: "read",
     risk: "low",
     async execute(input) {
-      await h.clock.advance(2_000);
+      reads++;
+      await h.clock.advance(reads === opts.slowRead ? 300_000 : 2_000);
       return { content: pageText(input.url) };
     },
   };
@@ -169,7 +196,7 @@ async function qRun(opts: { finishStep: boolean }) {
   const res = await new LoopAgentDriver({ hooks: h.hooks, kill: h.kill, clock: h.clock }).run({
     token: issue(h, {
       allowedTools: ["web_fetch", "web_search", "write_file"],
-      budgetUsdMicro: RUN_CAP,
+      budgetUsdMicro: cap,
       taskId: "task-q",
     }),
     budget: budget("sess-1", 10_000_000, h.clock),
@@ -192,7 +219,7 @@ async function qRun(opts: { finishStep: boolean }) {
     pricing: PRICING,
     timeoutMs: 3_600_000,
     wrapUp: wrapUpText,
-    webSearch: { limit: 10 },
+    ...(opts.search === false ? {} : { webSearch: { limit: 10 } }),
     onEvent: (ev) => events.push(ev),
   });
   const calls = standIn.requests.filter((r) => r.path === "/v1/messages" && r.status === 200);
@@ -223,6 +250,41 @@ async function qRun(opts: { finishStep: boolean }) {
   return { res, events, rows, written, spent };
 }
 
+/**
+ * What every research run here must show: no call billed above the worst case the caps checked,
+ * the search offer dropped on a call that is not the wrap-up and comes before it, and the run
+ * finished with its file written within its cap.
+ */
+function expectHonestAndWritten(
+  q: Awaited<ReturnType<typeof qRun>>,
+  cap: number,
+  searched = true,
+): void {
+  const { res, rows, written, spent, events } = q;
+  const seen = JSON.stringify(rows);
+  // Every call's price is honest: none was billed more than the worst case it was checked at,
+  // the call that drops the search offer (and voids the cached conversation) included.
+  expect(
+    rows.filter((r) => r.bill > r.estimate),
+    seen,
+  ).toEqual([]);
+  const wrapAt = rows.findIndex((r) => r.wrapUp);
+  expect(events.some((e) => e.type === "wrap_up_sent")).toBe(true);
+  expect(wrapAt, seen).toBeGreaterThan(0);
+  if (searched) {
+    // The offer was there at the start and was dropped, on a call before the wrap-up.
+    expect(rows[0]?.search, seen).toBe(true);
+    const drop = rows.findIndex((r, i) => i > 0 && !r.search && rows[i - 1]?.search);
+    expect(drop, seen).toBeGreaterThan(0);
+    expect(rows[drop]?.wrapUp, seen).toBe(false);
+    expect(drop, seen).toBeLessThan(wrapAt);
+  }
+  // The wrap-up came early enough: the run wrote its file and finished, within its cap.
+  expect(res.outcome, JSON.stringify({ error: res.error, rows })).toBe("completed");
+  expect(written).toEqual([FILE]);
+  expect(spent).toBeLessThanOrEqual(cap);
+}
+
 describe("F7: a research run whose context grew still has the money to wrap up and write", () => {
   it.each([
     { finishStep: true, name: "finishes the step it was on, then writes" },
@@ -230,22 +292,67 @@ describe("F7: a research run whose context grew still has the money to wrap up a
   ])(
     "task Q's shape, the researcher $name: every price honest, the file written within the cap",
     async ({ finishStep }) => {
-      const { res, rows, written, spent, events } = await qRun({ finishStep });
+      const q = await qRun({ finishStep });
       // The run searched and read pages before it wrapped up, as task Q did.
-      expect(rows[0]?.search).toBe(true);
-      expect(Math.max(...rows.map((r) => r.pages))).toBeGreaterThanOrEqual(8);
-      // Every call's price is honest: none was billed more than the worst case it was checked at,
-      // the call that drops the search offer (and voids the cached conversation) included.
-      const under = rows.filter((r) => r.bill > r.estimate);
-      expect(under, JSON.stringify(rows)).toEqual([]);
-      // The call that drops the search offer is never the wrap-up.
-      const drop = rows.findIndex((r, i) => i > 0 && !r.search && rows[i - 1]?.search);
-      if (drop >= 0) expect(rows[drop]?.wrapUp, JSON.stringify(rows)).toBe(false);
-      // The wrap-up came early enough: the run wrote its file and finished, within its cap.
-      expect(events.some((e) => e.type === "wrap_up_sent")).toBe(true);
-      expect(res.outcome, JSON.stringify({ error: res.error, rows })).toBe("completed");
-      expect(written).toEqual([FILE]);
-      expect(spent).toBeLessThanOrEqual(RUN_CAP);
+      expect(Math.max(...q.rows.map((r) => r.pages))).toBeGreaterThanOrEqual(8);
+      expectHonestAndWritten(q, RUN_CAP);
+    },
+  );
+
+  // Review of 2026-12-13: with two searches on every offered call and six or eight pages a step,
+  // the call after the last offered one is far larger than the call that decided the offer, and
+  // on the first fix it was both the drop and the wrap-up (USD 0.75: 64,433 tokens written again
+  // for USD 0.16 out of the reserve). Larger caps keep the offer while the context grows.
+  it.each([
+    { cap: 450_000, pagesPerStep: 8, searchPlan: [2], finishStep: true },
+    { cap: 450_000, pagesPerStep: 8, searchPlan: [2], finishStep: false },
+    { cap: 750_000, pagesPerStep: 8, searchPlan: [2], finishStep: true },
+    { cap: 750_000, pagesPerStep: 8, searchPlan: [2], finishStep: false },
+    { cap: 1_000_000, pagesPerStep: 6, searchPlan: [2], finishStep: true },
+    { cap: 1_000_000, pagesPerStep: 6, searchPlan: [2], finishStep: false },
+    { cap: 700_000, pagesPerStep: 4, searchPlan: SEARCH_PLAN, finishStep: true },
+    { cap: 700_000, pagesPerStep: 4, searchPlan: SEARCH_PLAN, finishStep: false },
+    { cap: 1_000_000, pagesPerStep: 4, searchPlan: SEARCH_PLAN, finishStep: true },
+    { cap: 1_000_000, pagesPerStep: 4, searchPlan: SEARCH_PLAN, finishStep: false },
+  ])(
+    "a run cap of $cap µUSD, $pagesPerStep pages a step, searches $searchPlan (finishes its step first: $finishStep): the drop comes before the wrap-up, the file is written",
+    async (o) => {
+      expectHonestAndWritten(await qRun(o), o.cap);
+    },
+  );
+
+  // Review of 2026-12-13: a pause of more than 4.5 minutes between two calls (a slow page, a
+  // command, a helper) lets the cache entry expire. That call is priced with nothing cached, as
+  // it is billed; the calls after it read the cache again, so the reserve kept to finish is two
+  // steps as they read it. Before, the reserve became two uncached steps: the wrap-up came after
+  // a fifth of the cap, the reserve was 73% of it.
+  it.each([
+    { slowRead: 9, finishStep: true },
+    { slowRead: 13, finishStep: true },
+    { slowRead: 9, finishStep: false },
+  ])(
+    "a page read that takes five minutes (read $slowRead) leaves the reserve as it was: the wrap-up comes at most one call sooner, every price honest",
+    async ({ slowRead, finishStep }) => {
+      const quick = await qRun({ finishStep, search: false });
+      const slow = await qRun({ finishStep, search: false, slowRead });
+      expectHonestAndWritten(quick, RUN_CAP, false);
+      expectHonestAndWritten(slow, RUN_CAP, false);
+      // The call after the slow read rewrote the conversation (nothing read from the cache).
+      const after = slow.rows.find((r, i) => i > 0 && r.cacheRead === 0);
+      expect(after, JSON.stringify(slow.rows)).toBeDefined();
+      // The pause costs one rewrite, so the wrap-up may come one call sooner, never more; the
+      // reserve it keeps is two steps as the cache is read again, no more than without the pause.
+      const wrapOf = (q: Awaited<ReturnType<typeof qRun>>) => {
+        const e = q.events.find((x) => x.type === "wrap_up_sent");
+        return {
+          call: q.rows.findIndex((r) => r.wrapUp) + 1,
+          reserve: e?.type === "wrap_up_sent" ? (e.reserveUsdMicro ?? Infinity) : Infinity,
+        };
+      };
+      const [s, k] = [wrapOf(slow), wrapOf(quick)];
+      const seen = JSON.stringify({ slow: s, quick: k, rows: slow.rows });
+      expect(s.call, seen).toBeGreaterThanOrEqual(k.call - 1);
+      expect(s.reserve, seen).toBeLessThanOrEqual(k.reserve);
     },
   );
 });

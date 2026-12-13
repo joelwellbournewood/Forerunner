@@ -738,17 +738,25 @@ CHF 0.36", the Inbox card said "It stopped before it wrote anything.", and Conti
 
 1. **The reserve is at least two steps at today's size.** `SessionBudget.precheck` takes the
    next step's worst case (`stepEstimateUsdMicro`; the loop's call at its usual output cap, 4,096
-   tokens unless the run sets another, priced as the cache stands; the Agent SDK path's per-turn
+   tokens unless the run sets another, priced as point 2 says; the Agent SDK path's per-turn
    estimate) and decides the wrap-up at `lineAtStep`: the cap less the larger of the reserve
    fixed at the first call and two such steps. The call whose spend plus worst case passes that
    line brings the wrap-up, once, on both drivers. The reserve never shrinks below the first
    call's; the save-only rule (point 4) and the start line are as fixed at the first call. A
    helper's share stops at the line as it stands (`wrapUpLineNow`).
-2. **The step is priced as the cache stands**, not with nothing cached: the steps after a drop
-   read the cache again, and pricing the reserve's steps with nothing cached would put the
-   wrap-up on the drop itself. The call that drops the search offer is priced with nothing
-   cached, and the offer goes while that call still fits below this line (ADR 0107's amendment
-   of today).
+2. **The step is priced as the later calls will read the cache**: the previous call's whole
+   prefix counts as cached, whatever happened to the entry. The steps after a drop, or after a
+   pause long enough for the entry to expire (the loop counts four and a half minutes), write the
+   cache once and read it again; pricing the reserve's two steps with nothing cached would put
+   the wrap-up on the drop itself, or keep most of the cap after a slow tool. The call itself is
+   still priced as the cache stands: the call that drops the search offer, and the first call
+   after the entry expired, are priced with nothing cached, and the offer goes while the drop
+   still fits below this line (ADR 0107's amendment of today). The review of the first fix found
+   the reserve priced with nothing cached after a page read of five minutes: the run (cap
+   USD 0.45) kept USD 0.33, 73% of its cap, and heard the wrap-up on its fourth call, where
+   without the pause it kept USD 0.19 and heard it on its sixth (`loop-research-budget.test.ts`,
+   "a page read that takes five minutes"). Now the pause moves the wrap-up by at most one call,
+   since the call after it rewrites the cache, and the run keeps no more than without the pause.
 3. **The words.** The start line names the least it keeps: "This run may spend CHF 0.37 (CHF
    0.10 of the task's budget is kept for its review): before a step that could take it past CHF
    0.29 it is told to wrap up, keeping at least CHF 0.07 to finish." Under an outer limit:

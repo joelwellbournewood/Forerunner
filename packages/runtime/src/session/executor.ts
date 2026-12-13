@@ -7,6 +7,7 @@ import {
   nextMonthStartIso,
   type PricingTable,
   usdToChfMicro,
+  WEB_SEARCH_RESULT_TOKENS,
 } from "@forerunner/billing";
 import { NOT_CAUSED_BY_TASK, saidByName } from "@forerunner/critic";
 import { type Clock, errorMessage, ForerunnerError, join, log, redact } from "@forerunner/platform";
@@ -22,6 +23,7 @@ import {
 import { z } from "zod";
 import { withClaudeCodeTools } from "../agent/cc-tools.ts";
 import {
+  fitMaxTokens,
   type LoopAgentDriver,
   loopCallTokens,
   type RunContextStats,
@@ -2576,11 +2578,24 @@ export class LoopTaskExecutor implements TaskExecutor {
           ),
         )
       : atFloor;
+    // F7 (review of 2026-12-13): the call that would drop the offer, at the size the loop counts
+    // it: the brief, the first call's output and the searches' results at their most, priced
+    // with nothing cached; the steps after it read what the first call cached.
+    const firstOut = writes
+      ? fitMaxTokens((n) => pricing.estimate(input, n), floor, 16_384, firstCallUsdMicro)
+      : floor;
     const maxUses = searchOfferAtStart({
       capUsdMicro: run.capUsdMicro,
       firstCallUsdMicro,
       perSearchUsdMicro: per,
       searchesLeft: limit,
+      dropAt: (searches) => {
+        const tokens = input + firstOut + searches * WEB_SEARCH_RESULT_TOKENS;
+        return {
+          usdMicro: pricing.estimate(tokens, floor, 0),
+          stepUsdMicro: pricing.estimate(tokens, floor, input),
+        };
+      },
     });
     return maxUses > 0 ? { limit, lists, maxUses } : null;
   }
