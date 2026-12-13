@@ -5761,6 +5761,125 @@ describe("f24-accepted-notes: an accepted review's points reach the row and the 
   }, 120_000);
 });
 
+describe("F24 join: a told finding of part A is no point of part C, through the real daemon (U-104)", () => {
+  it("a project test that rewrites a file no task touched: the task the critic left nothing on reads Reviewed with no points line and no points in its drawer; beside the critic's own point, the row counts one and the drawer counts the told finding in 'and 1 more'", async () => {
+    // Part A tells the person, with a low finding "(not caused by this task)", that the
+    // project's own test wrote into its files; part C counted it as a point, so a task that did
+    // nothing wrong read "Accepted, with 1 point from the critic". The drawer's "See what was
+    // checked" already names what the check wrote.
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-f24-join-told-"));
+    const env: Record<string, string> = { FORERUNNER_HOME: home };
+    for (const k of ["PATH", "Path", "PATHEXT", "SystemRoot", "ComSpec", "TEMP", "TMP", "HOME"])
+      if (process.env[k]) env[k] = process.env[k] as string;
+    const { rt, client, provider } = await composeWithRolePlayer(
+      {},
+      { env, dirs: appDirs({ env: { FORERUNNER_HOME: home } }), tryIt: false },
+    );
+    // The critic writes one point of its own down on the lerp task's accept.
+    const own = "No test checks lerp with t above 1.";
+    const stream = provider.stream.bind(provider);
+    provider.stream = (req) => {
+      if (detectRole(req).role !== "critic" || !JSON.stringify(req.messages).includes("Add lerp"))
+        return stream(req);
+      return (async function* () {
+        const names = new Map<string, string>();
+        for await (const ev of stream(req)) {
+          if (ev.type === "tool_use_start") names.set(ev.id, ev.name);
+          if (ev.type === "tool_use_end" && names.get(ev.id) === "submit_review") {
+            const input = ev.input as { verdict?: string; findings?: unknown[] };
+            yield input.verdict === "accept"
+              ? {
+                  ...ev,
+                  input: {
+                    ...input,
+                    findings: [...(input.findings ?? []), { severity: "minor", what: own }],
+                  },
+                }
+              : ev;
+            continue;
+          }
+          yield ev;
+        }
+      })();
+    };
+    try {
+      const project = await client.createProject({ name: "Data lib", goal: "A tiny data library" });
+      const folder = (await client.projectFiles(project.id)).folder ?? "";
+      expect(folder).not.toBe("");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, "package.json"),
+        JSON.stringify({ name: "data-lib", private: true, scripts: { test: "node gen.js" } }),
+      );
+      writeFileSync(join(folder, "data.json"), '{ "version": 1 }\n');
+      writeFileSync(
+        join(folder, "gen.js"),
+        [
+          'const fs = require("fs");',
+          'fs.writeFileSync("data.json", \'{ "version": 2 }\\n\');',
+          "console.log('ok 1 - data regenerated');",
+          "",
+        ].join("\n"),
+      );
+      const clamp = await client.createTask(project.id, {
+        title: "Add clamp in src/clamp.js",
+        outcome: "src/clamp.js exports clamp(x, lo, hi)",
+        acceptanceCriteria: ["clamp(5, 0, 3) is 3"],
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const lerp = await client.createTask(project.id, {
+        title: "Add lerp in src/lerp.js",
+        outcome: "src/lerp.js exports lerp(a, b, t)",
+        acceptanceCriteria: ["lerp(0, 10, 0.5) is 5"],
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const started = await client.startSession({ agentId: rt.agent.id, projectId: project.id });
+      const sessionId = started.session?.id ?? "";
+      expect(sessionId).not.toBe("");
+      await eventually(
+        async () => (await client.session(sessionId)).status !== "running",
+        "the session to end",
+        async () =>
+          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+        60_000,
+      );
+      const told = 'The check "test" writes into the project\'s files (not caused by this task)';
+      const rows = await client.tasks(project.id);
+      const row = (id: string) => rows.find((t) => t.id === id);
+      expect(row(clamp.id)?.status).toBe("done");
+      expect(row(lerp.id)?.status).toBe("done");
+      // Each review was told, and keeps it in the Reviews tab.
+      const reviews = (await client.reviews(project.id)).reviews;
+      for (const id of [clamp.id, lerp.id])
+        expect(
+          reviews
+            .filter((r) => r.taskId === id)
+            .flatMap((r) => r.findings.map((f) => f.description)),
+        ).toContain(told);
+      // Before: "Accepted, with 1 point from the critic", and the drawer listed the told finding.
+      expect(row(clamp.id)?.check).toEqual({ label: "Reviewed", tried: false });
+      const quiet = await client.task(clamp.id);
+      expect(quiet.review?.points ?? []).toEqual([]);
+      expect(quiet.review?.pointsMore).toBeUndefined();
+      // What the check wrote is still in the drawer's "See what was checked".
+      expect(quiet.review?.evidence?.checks.find((c) => c.name === "test")?.wrote?.files).toEqual([
+        { path: "data.json", what: "content changed, put back as it was" },
+      ]);
+      // Beside a point of the critic's own: one point on the row, the told one counted.
+      expect(row(lerp.id)?.check?.pointsLine).toBe("Accepted, with 1 point from the critic");
+      const loud = await client.task(lerp.id);
+      expect(loud.review?.points).toEqual([own]);
+      expect(loud.review?.pointsMore).toBe("and 1 more in the review");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
 describe("d1109-chat-recall, run C", () => {
   /**
    * Chat looks up anything recorded (the owner's D3 of 2026-11-09, ADR 0114, U-092): the bench's

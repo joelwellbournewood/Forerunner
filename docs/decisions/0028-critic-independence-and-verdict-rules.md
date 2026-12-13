@@ -171,7 +171,8 @@ severe** stays. The model's findings are added first and the code's after them; 
 second of two was dropped, so a model that wrote the code's own finding down as "minor" (a
 check that failed, a test run that wrote into the project) made it low and the review accepted
 (the fixup's probe: "accept", the point stored as accepted as it is). A model's finding of the
-same words at a higher severity still stays as the model gave it.
+same words at a higher severity keeps its severity; since the F24 join, a finding the runtime
+measured keeps the code's words at that severity (the part C amendment below, point 4).
 
 ## Amendment 2026-12-13 (F24 part B, U-104): a skill the work breaks sends it back
 
@@ -240,6 +241,30 @@ and the high was stored as fixed; the runner wrote a lesson saying so.
 3. *The drawer's sentence says only what is read.* "The critic read the work against what done
    looks like, as written above." It does not claim that skills or the person's asks were
    checked.
+4. *The parts together (the F24 join of parts A, B and C, 2026-12-13).* (i) Part A's low
+   finding for a check that wrote into the project when the task touched none of it, worded
+   "(not caused by this task)", is no point: like a note it counts only in "and N more", is
+   never on the row and does not start the carry, as the worker's brief already never takes
+   such a finding as an order; the drawer's "See what was checked" lists what the check wrote.
+   (ii) Part A's measured finding, a test run that wrote into the project (medium), is closed
+   only by a run of that check that wrote nothing (ADR 0104 point 9): `resolved`, the accept's
+   own answer (`judgedFixed`) and the carry never reach it, and when the model writes it down in
+   its own words at the same severity or higher, the code's words stay, at the more severe of
+   the two, so the measurement still reads it (before, an accept that ran no check resolved the
+   model's wording). Part B's "Does not follow the <name> skill" and "Does not meet what the
+   <name> skill asks" are judged like an unmet criterion: an accept whose entries for that skill
+   are all met fixes them, matched by the skill's name, since a skill is judged whole and the
+   critic rewords its entry; an accept with points and no entry for that skill (it is off now)
+   carries them. (iii) Part B's entries for skills are not criteria: "every criterion met"
+   counts only the entries without `skill` against the task's criteria, and a skill's entry
+   never marks a criterion met, even in the same words; before, one criterion and one skill's
+   entry read as two of two criteria met and closed the other criterion's finding. (iv) A
+   prompt a few characters longer moves the session's booked rate (its ledger's CHF over USD,
+   each row rounded to the micro-CHF) a hair either side of 0.8, so the real-daemon case
+   "d1109-oversize-start" reads its CHF figure from that session's own ledger instead of a
+   typed CHF 1.27 or 1.28 (on the joined tree 16,911 micro-CHF over 21,138 micro-USD, 0.80003,
+   CHF 1.28). Tests: `packages/critic/test/f24-join.test.ts`, and
+   `apps/ui/test/real-daemon-tasks.test.ts` "F24 join".
 
 **Consequences.** No schema change. A carried finding is found by reading the task's reviews
 back to the accept before it (`acceptedPointsOf`), so the drawer and row read more rows for

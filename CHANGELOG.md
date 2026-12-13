@@ -151,6 +151,12 @@ Problems and their status, released or not, are tracked in
   down again no longer marks that finding fixed: it shows as one of the points. The drawer no
   longer says the critic read the work "against each point above"; it says what done looks like
   was read (U-104, F24, ADR 0028).
+- The three parts of that fix now agree. A task whose project test writes into the project's
+  files, when the task touched none of them, no longer reads "Accepted, with 1 point": that
+  finding is counted like a note. The finding for a test the task made write into the project
+  stays open until a run writes nothing, also when the critic writes it down in its own words. A
+  "Does not follow the skill" point is fixed once a later review marks that skill followed. And
+  a skill's answer no longer counts as one of the task's criteria (U-104, ADR 0028).
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
   no mark (on Windows it ended "\\kite-s at 1376a8f"). A source over 80 characters now keeps its
   end after "…", so a long Windows folder path still names the repository and the folder

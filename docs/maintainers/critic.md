@@ -156,7 +156,12 @@ Verification (ADR 0104, `types.ts`):
   later one was dropped, so a model that wrote the code's finding down as "minor" ("The check
   node --test writes into the project's files", "check failed: unit") made it low, and the review
   accepted. Tests: `test/critic.test.ts` "the model writes a failed check down as minor"; the
-  runtime's `check-writes.test.ts` "the model writes the same point down as minor".
+  runtime's `check-writes.test.ts` "the model writes the same point down as minor". Since the
+  F24 join, a finding the runtime measured (`measuredFindingOf`: a failed check, a check that
+  wrote into the project, a try) also keeps the code's words when the model wrote it down at the
+  same severity or higher, at the more severe of the two: the model's wording ("The check node
+  --test writes into the project's files.") is one no measurement reads, so an accept that ran
+  no check resolved it. Test: `test/f24-join.test.ts` (ii).
 - **An accept that writes points down** (F24, U-104; ADR 0028 amendment of 2026-12-13). On an
   accept that leaves points of its own (a finding of low and above; notes alone do not count),
   an earlier open finding of medium or above (`CARRIED_SEVERITIES`) is resolved only when the
@@ -186,6 +191,18 @@ Verification (ADR 0104, `types.ts`):
   criterion marked met, with only a note or in other words, one criterion of two, still unmet,
   doc drift said and not said, and the code's drift at tier 2); through the real daemon,
   `apps/ui/test/real-daemon-tasks.test.ts` "f24-accepted-notes".
+- **Parts A, B and C together** (the F24 join, ADR 0028's part C amendment, point 4). A finding
+  that ends "(not caused by this task)" (`NOT_CAUSED_BY_TASK`: part A's low "wrote" form, a try's
+  problem the task's files cannot cause) is no point: it does not start the carry
+  (`writesPoints`), and `acceptedPoints` counts it with the notes, in "and N more" only (its copy
+  of the words is `NOT_THIS_TASK`, pinned equal by the test). `judgedFixed` also fixes part B's
+  "Does not follow the <name> skill: ..." and "Does not meet what the <name> skill asks: ..."
+  when every entry the accept gives that skill is met (`AcceptJudged.skillsMet`, by the skill's
+  name, lower case); with no entry for it, the carry decides. `acceptJudged` leaves the entries
+  with `skill` out of `met` and `allMet`: they answer for a skill, not for one of the task's
+  criteria. The measured "wrote" finding never reaches `judgedFixed` (`resolvedByRerun` decides
+  first). Tests: `test/f24-join.test.ts`; through the real daemon,
+  `apps/ui/test/real-daemon-tasks.test.ts` "F24 join".
 - **Questions for the person.** `evidence.questionsForPerson` (the report's "Questions for the
   person:" list) is rendered as such, and `rules.ts` turns an accept into `human`
   (`ASKS_PERSON_RULE`): work that waits for the person is never accepted.

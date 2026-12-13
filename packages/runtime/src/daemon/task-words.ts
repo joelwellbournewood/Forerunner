@@ -358,6 +358,14 @@ export function findingAsk(f: { required_action: string; description: string }):
  */
 export const NO_FIX_NAMED = "Resolve it and show the evidence";
 
+/**
+ * The words the critic ends a finding with when it tells the person something the task did not
+ * cause (`NOT_CAUSED_BY_TASK` in the critic's measured.ts: a project test that writes into the
+ * project when the task touched none of it, a page problem the task's files cannot cause). Not
+ * imported, for the reason above; the critic's f24-join.test.ts pins the two equal.
+ */
+export const NOT_THIS_TASK = " (not caused by this task)";
+
 /** The critic's severities, the more serious higher; a note (info) is no point. */
 const SEVERITY_RANK: Readonly<Record<string, number>> = {
   critical: 4,
@@ -378,7 +386,10 @@ export interface PointFinding {
 export interface AcceptedPoints {
   /** Every point, the most serious first, in the critic's words. */
   points: string[];
-  /** Its notes (info findings): counted in "and N more", never listed or on the row. */
+  /**
+   * Its notes (info findings) and what it told without blaming the task ("(not caused by this
+   * task)"): counted in "and N more", never listed or on the row.
+   */
   notes: number;
 }
 
@@ -395,6 +406,10 @@ export const POINTS_SHOWN = 3;
  * did not accept, since the last accept), each marked "(from an earlier review)"; the most
  * serious first. Notes (info) are counted, not listed: in the real project's 13 reviews,
  * counting notes made eight of nine rows loud, two of them for a line count and a diff summary.
+ * F24 join: a finding the critic told without blaming the task (`NOT_THIS_TASK`, such as part
+ * A's low "The check "test" writes into the project's files (not caused by this task)") is
+ * counted as a note: the drawer's "See what was checked" already lists what the check wrote,
+ * and the row would read "Accepted, with 1 point" on work that did nothing wrong.
  * The daemon's task views and the UI's fake daemon both use it.
  */
 export function acceptedPoints(
@@ -409,9 +424,10 @@ export function acceptedPoints(
     for (const f of r.findings) if (f.status === "wontfix") carried.push(f);
   }
   const own = latest.findings.filter((f) => f.status !== "resolved");
+  const isPoint = (f: PointFinding) => rank(f) > 0 && !f.description.endsWith(NOT_THIS_TASK);
   const points = [
     ...carried.map((f) => ({ f, earlier: true })),
-    ...own.filter((f) => rank(f) > 0).map((f) => ({ f, earlier: false })),
+    ...own.filter(isPoint).map((f) => ({ f, earlier: false })),
   ]
     .map((p, i) => ({ ...p, i }))
     .sort((a, b) => rank(b.f) - rank(a.f) || a.i - b.i)
@@ -419,7 +435,7 @@ export function acceptedPoints(
       const text = plainReason(f.description, 160);
       return was ? `${text} (from an earlier review)` : text;
     });
-  return { points, notes: own.filter((f) => rank(f) === 0).length };
+  return { points, notes: own.filter((f) => !isPoint(f)).length };
 }
 
 /** The row's line under "Reviewed": "Accepted, with 2 points from the critic". */

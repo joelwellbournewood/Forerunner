@@ -7032,10 +7032,13 @@ finding of low and above on the accepting review, or an earlier finding that acc
 "accepted as it is" without naming it fixed (the critic's carry rule, critic.md), marked "(from
 an earlier review)"; `acceptedPointsOf` reads the task's reviews back to the accept before. A
 note (info) is no point: it is counted in "and N more", never on the row (the real project's 13
-reviews: counting notes made 8 of 9 rows loud; without them 6, 5 of them real misses). The
+reviews: counting notes made 8 of 9 rows loud; without them 6, 5 of them real misses). Nor is a
+finding that ends "(not caused by this task)" (`NOT_THIS_TASK`; the F24 join: a project test
+that wrote into the project when the task touched none of it read "Accepted, with 1 point" on
+work that did nothing wrong): it is counted like a note. The
 wording is `acceptedPoints`, `pointsLine`, `pointsMore` and `drawerPoints` in
 `daemon/task-words.ts`, which the UI's fake daemon imports. Test:
-`apps/ui/test/real-daemon-tasks.test.ts` "f24-accepted-notes". Each run has `kind`: `work` (a specialist's run) or
+`apps/ui/test/real-daemon-tasks.test.ts` "f24-accepted-notes" and "F24 join". Each run has `kind`: `work` (a specialist's run) or
 `review` (the critic's run, `specialist: "critic"`, whose words are under `review`; it carries
 no report or files). A work run's report and files come from its session's log: the runner
 writes, per run of the task, `task.files` then `task.finished`, neither naming the run, so

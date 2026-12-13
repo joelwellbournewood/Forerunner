@@ -56,7 +56,13 @@ import {
   signoffCard,
   signoffCardWords,
 } from "./followup.ts";
-import { NOT_CAUSED_BY_TASK, resolvedByRerun, triedAction, triedProblems } from "./measured.ts";
+import {
+  measuredFindingOf,
+  NOT_CAUSED_BY_TASK,
+  resolvedByRerun,
+  triedAction,
+  triedProblems,
+} from "./measured.ts";
 import {
   type CriticModelPick,
   type CriticSettings,
@@ -438,6 +444,14 @@ const CARRIED_SEVERITIES: ReadonlySet<string> = new Set(["medium", "high", "crit
 
 /** How the code words a criterion the critic marked unmet (a high finding). */
 export const CRITERION_NOT_MET = "Acceptance criterion not met: ";
+/**
+ * How the code words a skill's entry the critic marked unmet (F24 part B, a high finding): a
+ * skill of the work's run, and one of the critic's own that it chose to give an entry.
+ */
+const SKILL_NOT_MET = [
+  /^Does not follow the (.+?) skill: /,
+  /^Does not meet what the (.+?) skill asks: /,
+];
 /** How the code words a doc drift: the model's `doc_drift`, or its own check (tier 2+). */
 export const DOC_DRIFT = "Doc drift: ";
 /** What follows the module in the code's own doc drift finding. */
@@ -453,10 +467,15 @@ const CODE_DRIFT_MARK = " changed without its maintainer doc (";
  * met under a review that said it was.
  */
 export interface AcceptJudged {
-  /** The criteria it marks met, as `criterionKey` reads them. */
+  /** The criteria it marks met, as `criterionKey` reads them (a skill's entry is no criterion). */
   met: readonly string[];
-  /** It lists at least as many criteria as the task has, and marks every one met. */
+  /**
+   * It lists at least as many criteria as the task has, and marks every one met. A skill's
+   * entries are not counted: they answer for the skill, not for one of the task's criteria.
+   */
   allMet: boolean;
+  /** The skills (lower case) it gives entries for, every one of them met. */
+  skillsMet: readonly string[];
   /** Its `doc_drift` says there is none. */
   noDrift: boolean;
   /** The code's own doc drift check ran on it (tier 2 and above) and wrote nothing down. */
@@ -479,7 +498,14 @@ export function acceptJudged(
   findings: readonly Pick<ReviewFinding, "description">[],
 ): AcceptJudged | undefined {
   if (!submitted) return undefined;
-  const criteria = submitted.criteria;
+  // F24 join (U-104): part B's entries for skills sit in the same list as the task's criteria;
+  // counted as criteria, one criterion and one skill's entry read as "two of two criteria met".
+  const criteria = submitted.criteria.filter((c) => !c.skill?.trim());
+  const bySkill = new Map<string, boolean>();
+  for (const c of submitted.criteria) {
+    const skill = c.skill?.trim().toLowerCase();
+    if (skill) bySkill.set(skill, (bySkill.get(skill) ?? true) && c.met);
+  }
   const drift = findings.some((f) => f.description.startsWith(DOC_DRIFT));
   return {
     met: criteria.filter((c) => c.met).map((c) => criterionKey(c.text)),
@@ -487,6 +513,7 @@ export function acceptJudged(
       criteria.length > 0 &&
       criteria.length >= evidence.acceptanceCriteria.length &&
       criteria.every((c) => c.met),
+    skillsMet: [...bySkill].filter(([, met]) => met).map(([skill]) => skill),
     noDrift: !drift && submitted.doc_drift !== undefined && noDocDrift(submitted.doc_drift),
     driftChecked: !drift && tier >= 2,
   };
@@ -494,12 +521,19 @@ export function acceptJudged(
 
 /**
  * Whether an accept's own answer says an earlier finding the code made from an earlier answer is
- * fixed: an unmet criterion it marks met (the same words, or every criterion met), a doc drift
- * it says is gone (the model's own in `doc_drift`, the code's by its check running clean). Any
- * other finding is the model's own words, which this cannot match.
+ * fixed: an unmet criterion it marks met (the same words, or every criterion met), a skill the
+ * work did not follow whose entry it now marks met (by the skill's name: a skill is judged
+ * whole, and the critic rewords its entry), a doc drift it says is gone (the model's own in
+ * `doc_drift`, the code's by its check running clean). Any other finding is the model's own
+ * words, which this cannot match. A finding the runtime measured never reaches this: only a new
+ * measurement closes it (`resolvedByRerun`, ADR 0104).
  */
 export function judgedFixed(description: string, judged: AcceptJudged | undefined): boolean {
   if (!judged) return false;
+  for (const re of SKILL_NOT_MET) {
+    const skill = re.exec(description)?.[1];
+    if (skill) return judged.skillsMet.includes(skill.trim().toLowerCase());
+  }
   if (description.startsWith(CRITERION_NOT_MET))
     return (
       judged.allMet ||
@@ -1071,7 +1105,10 @@ export class CriticService {
     const evidence: string[] = [];
     // One finding per fingerprint, and the more severe one stays (U-104): the model's findings
     // come first, and a model that writes the code's own finding down lower ("minor" for a check
-    // that failed or a test run that wrote into the project) never downgrades it.
+    // that failed or a test run that wrote into the project) never downgrades it. F24 join: the
+    // words of a finding the runtime measured stay too, at the more severe of the two
+    // severities: a model that wrote it down in its own words, at the same severity or higher,
+    // made it one no measurement reads, and an accept that ran no check resolved it.
     const add = (f: Omit<ReviewFinding, "fingerprint">) => {
       const fp = fingerprintOf(f.description);
       const at = fp ? findings.findIndex((x) => x.fingerprint === fp) : -1;
@@ -1079,8 +1116,16 @@ export class CriticService {
         findings.push({ ...f, fingerprint: fp });
         return;
       }
-      if (severityIndex(f.severity) > severityIndex((findings[at] as ReviewFinding).severity))
-        findings[at] = { ...f, fingerprint: fp };
+      const kept = findings[at] as ReviewFinding;
+      const severer = severityIndex(f.severity) > severityIndex(kept.severity);
+      const measuredKept = measuredFindingOf(kept.description) !== null;
+      const measuredNew = measuredFindingOf(f.description) !== null;
+      const words = measuredKept !== measuredNew ? (measuredNew ? f : kept) : severer ? f : kept;
+      findings[at] = {
+        ...words,
+        severity: severer ? f.severity : kept.severity,
+        fingerprint: fp,
+      };
     };
 
     let grade = 0;
@@ -1358,8 +1403,15 @@ export class CriticService {
     // and no lesson says it was fixed. A finding the code made from an earlier structured answer
     // is judged by this accept's own answer instead (`judgedFixed`): an unmet criterion it now
     // marks met, a doc drift it now says is gone, is fixed.
+    // F24 join: a finding the code told without blaming the task ("(not caused by this task)",
+    // a project test that writes into the project when the task touched none of it, a try's
+    // problem the task's files cannot cause) is no point either: it asks nothing of this task
+    // and restates nothing the critic wrote before.
     const writesPoints =
-      out.verdict === "accept" && out.findings.some((f) => f.severity !== "info");
+      out.verdict === "accept" &&
+      out.findings.some(
+        (f) => f.severity !== "info" && !f.description.endsWith(NOT_CAUSED_BY_TASK),
+      );
     const resolvedIds: string[] = [];
     const toResolve: FindingRow[] = [];
     const toKeep: FindingRow[] = [];

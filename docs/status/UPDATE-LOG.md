@@ -576,7 +576,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   findings open. An earlier "Acceptance criterion not met" is fixed when the accept marks that
   criterion met (in the same words, or every criterion met), and an earlier doc drift when the
   accept says there is none. The drawer's sentence is now "The critic read the work against what
-  done looks like, as written above."
+  done looks like, as written above." Where the parts meet (the join, ADR 0028's part C
+  amendment, point 4): part A's low "(not caused by this task)" is counted like a note, never
+  on the row; part A's measured finding keeps the code's words when the critic writes it down in
+  its own at the same severity or higher, so only a run that writes nothing closes it; part B's
+  "Does not follow the <skill> skill" is fixed by an accept that marks that skill followed; and a
+  skill's entry no longer counts as one of the task's criteria in "every criterion met".
 - **Tests:**
   - Part A: `packages/runtime/test/check-writes.test.ts` (the kite-shaped folder through the
     review with the real process sandbox and `node --test`: not accepted, medium for the task
@@ -610,6 +615,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     written down again, a criterion marked met with only a note, and criteria marked met in
     other words); `apps/ui/test/tasks.test.tsx` ("f24-accepted-notes", and the changed sentence
     in "a done task says how it was checked").
+  - The join: `packages/critic/test/f24-join.test.ts` (each rule where two parts meet, on the
+    review path) and `apps/ui/test/real-daemon-tasks.test.ts` ("F24 join": the row and the
+    drawer of a task whose project test wrote into the project, with and without a point of the
+    critic's own); `apps/ui/test/real-daemon-sessions.test.ts` "d1109-oversize-start" reads its
+    CHF figure from the session's own ledger.
 - **Check in the app:**
   1. In a project with a package.json, add a test script that rewrites a committed file (for
      example `"test": "node gen.js"`, where gen.js writes data.json with other content), and run
@@ -668,6 +678,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   18. After a task's first review sends it back for a criterion it marks not met, and the next
       review accepts with that criterion met, neither the row nor the drawer names that
       criterion, and the Reviews tab shows it as fixed.
+  19. In the project of step 1, run a task that changes neither data.json, gen.js nor a test.
+      When it is done, its row reads **Reviewed** with no line under it, although the Reviews
+      tab says the test writes into the project's files "(not caused by this task)", and **See
+      what was checked** names data.json.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed
