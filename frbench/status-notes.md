@@ -2324,3 +2324,87 @@ Plan backup pushed 9bf3344f (check-in 141).
 ## 11:57 UTC, F8+F7 suites green, pushed
 - Merged tree bab6c454: pnpm check 7562 passed / 7 skipped (675 files), docs ok (53), links ok (218), secrets clean (2641); UI 166 files / 2414; integration 30 passed / 99 skipped; e2e 28 / 1 skipped; long-TMPDIR path tests 131 passed. Pushed f77957fd..bab6c454 at 11:57 (also saved earlier on claude/nifty-knuth-f9udt0-backup/f7-f8-merge). CI watcher task b2vklrn42.
 - 11:58 check-in 252: no owner message. Dashboard v404 (F8/F7 done and pushed; CI running). Check-in 253 at 12:49 (trig_01Horz1Kfn1qaMpmRS3nztbH). Status section drafted at /tmp/frbench/step3/next-session-1213.md (commit after CI).
+
+## 12:45 F8/F7 join closed
+- CI on bab6c454: 16/16 completed by 12:39:36Z, 15 success + "no installers from a red run" skipped by design (installers run 49106601394).
+- Status note pushed: 10b818b8 (bab6c454..10b818b8), docs-only, 9 runs expected. Backup 207 = 303601eb.
+- Dashboard v405 (12:45): CI green in lede, step 3 and 13 Dec line; F24 parts written, suites running.
+- F24: wf_f6a7fc20-948 (A tests-write, C accepted-notes) and wf_765c786d-b6d (B review-skills) still in their fix agents.
+
+## 12:49 check-in 253
+- No owner messages. 10b818b8 CI: 4/9 success, 5 running. F24 workflows still in fix agents (heavy lock held). Next check-in 254 at 13:35 (trig_01TpQSjRCQ5rzDB9F6KPuhrG).
+
+## B impl done; reviews resumed
+- wf_765c786d-b6d: impl done (fix/f24-review-skills 77037a57; pnpm check 7525 passed, UI 2412, integration 30, e2e 28, long TMPDIR 206). Both reviews failed: worktree isolation, cwd had been reset to /home/user. Resumed with cwd /home/user/Forerunner as task w8cgbv00g (impl cached).
+- Open points from B: W8j mid-session skill; caps 1000/2000 tokens; critic 1.6.0 and PM 1.2.0 calibration at final check; knife-edge CHF 1.27 in real-daemon-sessions; merge conflicts in critic.md, U-104, task-budget-all price pin, real-daemon-budgets percentage.
+
+## 13:35 check-in 254
+- No owner messages. 10b818b8 CI: 9/9 success.
+- wf_f6a7fc20-948: C impl done (8652f587; pnpm check 7518, UI ok, integration, e2e) but its reviews failed (worktree, cwd reset); A impl done (9f3ccdd7), A reviews running (-5, -6). C reviews relaunched separately: wf_27ca7067-fd5 (task wrvvpxd2p, scratchpad/step3-f24-c-review.js, args impl -> scratchpad/f24c-impl.json).
+- B review 1 (behaviour): fix_needed, 3 must-fix (plan vs skill loop: critic not told how to grade a freezing criterion; "Project brief:" intake note shown as task note; critic's own skills now treated as rules for the work). B review 2 running.
+- Both B and C warn: real-daemon-sessions d1109-oversize-start CHF 1.27/1.28 knife edge moves with critic prompt length; check on merged tree.
+
+## 14:22 check-in 255
+- No owner messages. All six F24 reviews fix_needed; all three fixups running.
+- A (tests-write): model can restate the code's medium finding lower and accept; >5000 files: every check says "new files not removed" falsely; folder watch follows symlinks a check creates (deletes person's files, files outside the project, writes through a link); no restart case for persisted written-files.
+- B (review-skills): plan-vs-skill loop (critic not told how to grade a freezing criterion); "Project brief:" intake note and agent-written notes shown as the person's task notes; critic's own skills now treated as rules for the work; changed test no longer pins the critic Run row's skills tokens, a mutant of new money code survives.
+- C (accepted-notes): ADR 0028 amendment and U-104 state a false fact about the real project and contradict themselves; earlier findings the accept judged fixed shown as open, and a note alone decides showing.
+
+## 15:13 check-in 256
+- No owner messages. A fixup done (fix/f24-tests-write 9c650176), recheck running. B and C fixups still running (heavy lock held). Dashboard v407 still accurate ("each part in its fixing round").
+
+## 15:59 check-in 257
+- No owner messages. All three fixups done: A fix/f24-tests-write 9c650176, B fix/f24-review-skills bae5ef20, C fix/f24-accepted-notes 4b38e7a4. Three rechecks running.
+- Trial merge onto 10b818b8 in /tmp/frbench/step3/f24trial (unsigned trial commits, conflicts kept):
+  - A: CHANGELOG, docs/maintainers/apps.md, UPDATE-LOG, packages/runtime/test/helpers-switch.test.ts (vs F8/F7 on base)
+  - B: CHANGELOG, apps/ui/test/real-daemon-budgets.test.ts, ADR 0028, ADR 0042, docs/maintainers/critic.md, UPDATE-LOG, evals/registry/critic/critic.md, packages/critic/src/evidence.ts, packages/critic/test/evidence.test.ts, packages/runtime/test/task-budget-all.test.ts
+  - C: CHANGELOG, ADR 0028, apps.md, critic.md maint, UPDATE-LOG, packages/critic/src/schema.ts
+- Plan: after rechecks accept, a merge workflow (merge agent in worktree on branch merge/f24 from 10b818b8, signed merges; then two independent reviews of the resolution: lost-hunk check vs each parent + A/B/C interplay in buildVerdict, and suites + docs; fixup + recheck), then fast-forward the work branch and push.
+
+## 16:10 A recheck: accept
+- fix/f24-tests-write 9c650176 final. Recheck red-first confirmed (7/13 + critic case red with source reverted), 13/13, 38/38, long TMPDIR 51/51.
+- Known limits (nits, keep for hand-over): a link a check creates is left in the project and not named; hard links can still misdirect a write-back (inside the project only); model restating the code's wrote finding at equal/higher severity with other wording stores the model's wording (measured kind lost; a later model "resolved" list could close that row; verdict unaffected while the test still writes); chmod 000 folder -> files "unreadable", not told. Part A also fixed the helper month-cap line at booked rate ("less than CHF 0.01" vs Settings CHF 0.01).
+- Waiting: B recheck (wf_765c786d-b6d), C recheck (wf_27ca7067-fd5). Merge script ready: scratchpad/step3-f24-merge.js (args {base, parts:{A,B,C:{branch,head}}}).
+
+## 16:20 C recheck: accept
+- fix/f24-accepted-notes 4b38e7a4 final (11/11 accepted-points, real-daemon 4/4; revert test red for 5 + 2).
+- Known limits: model-written earlier findings still carried unless the model names their ids (calibration at final check); every-criterion-met rule assumes the critic answers each criterion; real project's stored rows not rewritten.
+- Cross-part questions added to the merge script: A's low "(not caused by this task)" counted as a point; judgedFixed must not close A's measured wrote finding; B's skill entries vs C's every-criterion-met count; real-daemon-sessions CHF line to derive, not retype.
+- Waiting: B recheck (wf_765c786d-b6d, task w8cgbv00g).
+
+## 16:30 B recheck: fix_needed; merge launched
+- B recheck (fix/f24-review-skills bae5ef20): items 1-4 fixed (reverts red), 1 must-fix: own-skill finding words "Does not meet what the <name> skill asks" untested, mutant survives. Nits: chat note_add runs as agent, so a person's chat note no longer reaches the review; renderQueueNotes lists agent notes as the human's.
+- Folded into the merge as "part B follow-up" commit (a own-skill words test, b person's chat notes reach the review, c worker brief filter), red-first; merge reviewers revert-check each.
+- Merge workflow wf_3b37c1c8-254 (task wur0sc1n4), base 10b818b8, A 9c650176, B bae5ef20, C 4b38e7a4 -> branch merge/f24. Trial worktree removed.
+
+## 16:48 check-in 258
+- No owner messages. Merge agent: merge A done (ab9d2bc1 on merge/f24), working on B. Dashboard v409.
+
+## 17:38 check-in 259
+- No owner messages. merge/f24: merges A ab9d2bc1, B e32bcca4, C 2429db10; interplay commit ca9dffc9; B follow-up 1229e76d. Merge agent running suites (heavy lock held). Dashboard v409 still true ("being joined").
+
+## 18:24 check-in 260
+- No owner messages. Merge agent done: merge/f24 1229e76d. Suites on it: pnpm check 7632 passed/7 skipped (679 files), docs ok, secrets clean; UI 2424; integration 30/99 skipped; e2e 28/1; long TMPDIR 34 files 852 tests.
+- Pins: task-budget-all [46_233, 107_673] (critic.md 1.7.0 joined, +24 tokens vs B); real-daemon-budgets 1454%; real-daemon-sessions CHF line now derived from ledger (rate 0.80003 -> 1.28); critic@1.7.0; coder 1.2.0, tester 1.3.0.
+- Interplay (ca9dffc9, f24-join.test.ts 12 tests, 9 red first + real-daemon case): (i) A's not-caused low finding not a point; (ii) measured wrote stays open; skill finding fixed by met skill entry; (iii) skill entries not counted as criteria; (iv) person-only notes.
+- Follow-up (1229e76d): note.ts, next-session.ts, checklist.ts; old chat notes stay stored as agent's (no migration); worker brief has two headings.
+- Two merge reviews running (resolution, suites).
+
+## 19:11 check-in 261
+- No owner messages. Merge reviews: suites accept (nits: real-daemon-budgets comment omits C's submit_review sentence; testing.md counts 48/171 -> 50/177; critic.md:470 says join "keeps every line of both" but A's step-7 rewrite dropped; U-104 Found "the judges planted" internal wording; ADR 0028 C pt 4(iv) harness note in ADR). Resolution fix_needed: Start dialog "Note for this session" never reached the task's review -> fixup 5db29a60; recheck running.
+- Resolution nits: note.ts fallback authorOf vs task.ts queueNote; "in its own words" true only for same fingerprint; email/commands.ts:855 queues model's interpretation.summary with author_human (reaches review as person's note); measured.ts exact phrase from model counts as measured.
+- Plan after recheck accept: small docs commit for the docs nits (critic.md claim, U-104 wording, testing.md counts, budgets comment), then ff work branch, full suites, push.
+
+## 19:21 F24 join recheck ACCEPT
+merge/f24 = 5db29a60. Recheck accept (3 revert runs). Now: ff work branch, docs nits commit, full suites, push. No mobile/android files in the diff (93 files).
+
+## 19:27 F24 nits committed f4a314a6; suites running (b9vl112w6); medium batch launched
+- f4a314a6 docs nits (critic.md rule wording, U-104 words, testing.md 50/177 by vitest list, budgets comment names C's sentence, ADR 0028 4(iv) shortened). Signed, trailers verified for all 8 commits since 10b818b8.
+- Suites under heavy lock: /tmp/frbench/f24push/summary.txt.
+- Medium batch from f4a314a6: wf_1bae099d-303 (chat F15/F13/F6 -> fix/step3-chat U-105; sandbox F3/F1 -> fix/step3-sandbox U-106), wf_d6b1e365-fea (merging F18/F25 + strict-protection question -> fix/step3-merging U-107).
+
+## 19:45 F24 pushed
+Suites on f4a314a6 all green (check 7634/7 skipped, 679 files; docs ok 93; links ok 218; secrets clean 2648; UI 166/2424; integration 30/99 skipped; e2e 28/1 skipped; 19:22:59-19:45:19). Pushed 10b818b8..f4a314a6 at 19:45:43. Watch 16 CI runs. Then status note NEXT-SESSION.md, backup 208, dashboard.
+
+## 19:59 check-in 262
+No owner messages. CI on f4a314a6: 9/13 done all success at 19:58 (16 expected). Medium batch: sandbox at docs step; chat implementing; merging confirming causes. Dashboard v412 (lede, step 3, Done-so-far order fixed: 13 Dec now first). Check-in 263 at 20:44 (trig_01WpHWQqGBm1PpbDJ2tsWLKg).
