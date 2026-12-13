@@ -593,19 +593,35 @@ async function personNotesOn(
 }
 
 /**
+ * F24 merge fixup (U-104): the person's note for the session the reviewed work ran in (the Start
+ * dialog's "Note for this session"), as that run's brief carried it ("## Note for this session
+ * (from the person)", `taskContextBlock`): the session row keeps it from its first write
+ * (`handoff.note`). Null when that session had none or its row is gone.
+ */
+async function sessionNoteOf(store: StateStore, sessionId: string): Promise<string | null> {
+  const row = await store.session.get(sessionId).catch(() => undefined);
+  const handoff = row?.handoff;
+  if (!handoff || typeof handoff !== "object" || Array.isArray(handoff)) return null;
+  const note = (handoff as { note?: unknown }).note;
+  return typeof note === "string" && note.trim() ? note : null;
+}
+
+/**
  * l4-selftasks-106 (live check 4: the critic called an address from the person's own brief "an
  * invented contact detail", and one the person typed in the Inbox "not found in any project
  * file"): what the person gave for a task, as the critic's review is told it, as data: the
  * person's brief for the project, their answers to the questions asked on the task and on each
- * task it waited for, with the decision record they are recorded in, and (F24 part B) their
- * notes for this task (`personNotesOn`; `sessionIds`: the review's own session besides the
- * task's runs'). The worker's brief carries the same (`taskContextBlock`, the notes through
- * `renderQueueNotes`); null when the person gave nothing.
+ * task it waited for, with the decision record they are recorded in, (F24 merge fixup) their
+ * note for the session the reviewed work ran in (`workSessionId`: the reviewed run's session,
+ * an earlier one for a review-only pass; `sessionNoteOf`), and (F24 part B) their notes for this
+ * task (`personNotesOn`; `sessionIds`: the review's own session besides the task's runs'). The
+ * worker's brief carries the same (`taskContextBlock`, the notes through `renderQueueNotes`);
+ * null when the person gave nothing.
  */
 export async function personContextOf(
   store: StateStore,
   task: TaskRow,
-  opts: { sessionIds?: readonly string[] } = {},
+  opts: { sessionIds?: readonly string[]; workSessionId?: string } = {},
 ): Promise<string | null> {
   const out: string[] = [];
   const project = task.project_id ? await store.project.get(task.project_id) : undefined;
@@ -625,6 +641,12 @@ export async function personContextOf(
       quote(said.pairs.join("\n").trim(), MAX_ANSWERS_CHARS),
     );
   }
+  // Quoted and cut as the brief quotes it (500 characters).
+  const sessionNote = opts.workSessionId ? await sessionNoteOf(store, opts.workSessionId) : null;
+  if (sessionNote)
+    out.push(
+      `The person's note for the session this work ran in: ${JSON.stringify(quote(sessionNote, 500))}`,
+    );
   const notes = await personNotesOn(store, task, opts.sessionIds ?? []);
   if (notes.length)
     out.push(

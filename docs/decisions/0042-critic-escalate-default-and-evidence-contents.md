@@ -164,3 +164,16 @@ plan's wording both ways: where one disagrees with a criterion that keeps a file
 criterion is met for the changes they ask for, never a finding or widened scope (a default the
 owner can overrule, ADR 0124 item 50). The live calibration subset is re-run on 1.7.0 at the
 independent final check.
+
+Merge fixup (same day): the person's note for the session, typed in the Start dialog's "Note for
+this session (optional)", reached every task's brief as "Note for this session (from the person)"
+and never the review. "What the person gave" now carries it as "The person's note for the session
+this work ran in", quoted and cut as the brief quotes it (500 characters). It is the note of the
+session the reviewed run ran in: this session's, or, for a review-only pass of work kept from an
+earlier session, that session's note, never the later Start's, which no brief of that work
+carried. The session's row keeps the note from its first write (`handoff.note`), so a hard end
+before the review does not lose it (recovery keeps the row's handoff). The review gets nothing
+from `task.heard`, the lines said in chat during a session: nothing has posted such a line since
+chat stopped forwarding to a running session (U-084), and a chat note about a task now reaches the
+review as a queue note. No prompt line changed, so no review price moved; a review with a session
+note pays for the quoted line, as for any other note.

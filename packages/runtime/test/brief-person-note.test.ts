@@ -321,4 +321,49 @@ describe("l3-small, run L3: the brief carries what the person typed, never a but
     // Words the person never said are the agent's: never under what the person gave.
     expect(sent).not.toContain("sort the days by weekday name");
   });
+  it("F24 merge fixup: the note the person types in the Start dialog reaches the review of the task the session ran, as it reaches the task's brief", async () => {
+    const p = await project("Club motto");
+    const t = await taskIn(p.id, "Write the packing list as kite/packing.txt", "ready");
+    const note = "Every list ends with the club motto line.";
+    const before = provider.calls.length;
+    // The Start dialog's request: "Note for this session (optional)" goes in `note`.
+    const started = await send("POST", "/sessions", {
+      agentId: rt.agent.id,
+      projectId: p.id,
+      trigger: "manual",
+      note,
+    });
+    expect(started.result).toBe("started");
+    for (let i = 0; i < 400 && (await rt.store.session.active(rt.agent.id)).length > 0; i++)
+      await new Promise((r) => setTimeout(r, 25));
+    expect(await rt.store.session.active(rt.agent.id), "the session ended").toEqual([]);
+    const calls = provider.calls.slice(before);
+    const brief = calls
+      .map((c) => {
+        const first = c.request.messages[0]?.content;
+        return typeof first === "string" ? first : JSON.stringify(first ?? "");
+      })
+      .find((m) => m.startsWith("# Task brief") && m.includes(t.title));
+    // The worker is told the note is the person's.
+    expect(brief, "the task ran").toBeDefined();
+    expect(brief).toContain(`## Note for this session (from the person)\n${JSON.stringify(note)}`);
+    const review = calls.find(
+      (c) =>
+        (c.request.tools ?? []).some((x) => x.name === "submit_review") &&
+        JSON.stringify(c.request.messages).includes(t.id),
+    );
+    expect(review, "the task was reviewed").toBeDefined();
+    const sent = String(review?.request.messages[0]?.content ?? "");
+    // So is the critic, which checks the work against it (before: the review had no section of
+    // what the person gave at all, and could accept work that ignored the note).
+    expect(sent, "the person gave a note for this session").toContain("## What the person gave");
+    const gave = sent.slice(
+      sent.indexOf("## What the person gave"),
+      sent.indexOf("## Acceptance criteria"),
+    );
+    expect(gave).toContain(
+      `The person's note for the session this work ran in: ${JSON.stringify(note)}`,
+    );
+    expect(sent.split(note).length, "the note once in the review").toBe(2);
+  });
 });

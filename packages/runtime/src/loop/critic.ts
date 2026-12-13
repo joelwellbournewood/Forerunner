@@ -572,9 +572,16 @@ export class CriticLoop implements CriticPort {
     const asksPerson = reportedQuestions(report);
     // l4-selftasks-106: what the person gave (their brief and answers) and, for a step the agent
     // added for a Done task's undone work, what that task was to do; both as data.
-    const personGave = await personContextOf(store, task, { sessionIds: [session.id] }).catch(
-      () => null,
-    );
+    // F24 merge fixup (U-104): and the note of the session the reviewed work ran in (the Start
+    // dialog's): this session's, or for a review-only pass the earlier session of its run.
+    const workSessionId =
+      (result.runId
+        ? (await store.run.get(result.runId).catch(() => undefined))?.session_id
+        : undefined) ?? session.id;
+    const personGave = await personContextOf(store, task, {
+      sessionIds: [session.id],
+      workSessionId,
+    }).catch(() => null);
     const continues = await continuesLine(store, task).catch(() => null);
     const evidence: ReviewEvidence = {
       acceptanceCriteria: task.acceptance_criteria.length

@@ -7890,7 +7890,9 @@ again"; before, the next task's coder asked the same seven questions again becau
 held only the plan's promise for the person's task), `## The previous attempt`
 (the last worker run's report, or "It failed: <the error in words>") and `## Note for
 this session (from the person)` (`SessionStartOptions.note`, from the Start dialog through
-`POST /sessions` `note` and `StartRequest.note`; also on the session's handoff). Everything quoted
+`POST /sessions` `note` and `StartRequest.note`; also on the session's handoff, from the row's
+first write since the F24 merge fixup, so a hard end keeps it for the review of that work,
+`personContextOf`). Everything quoted
 is data. The person's notes on the task are not a section of the block: a note typed with an
 action ("Note for the agent (optional)") is queued by the command as a note that names the task
 (`taskNoteText`) and reaches the brief once, under "Left for this session by the human"
@@ -9475,7 +9477,14 @@ hiding what it left out. What changed, item by item:
   queued items as before (`renderQueueNotes`). The project manager's prompt (1.2.0) adds a
   delegation rule: the person's words, notes and skills come before the plan's wording, so no
   criterion keeps a file a task changes outside one of the task's skills. Live calibration of 1.2.0 with the real
-  model is due at the independent final check.
+  model is due at the independent final check. F24 merge fixup: `personContextOf(store, task,
+  { sessionIds, workSessionId })` also quotes the Start dialog's note for the session the
+  reviewed run ran in (`sessionNoteOf`: that session row's `handoff.note`, which the runner
+  writes at the row's first write; `loop/critic.ts` passes the session of `result.runId`, else
+  its own), as "The person's note for the session this work ran in: "<text>"", cut at 500
+  characters as the brief cuts it; a review-only pass of an earlier session's work gets that
+  session's note, never the later Start's. `task.heard` lines (`live-chat.ts`) are not read:
+  nothing posts a said line since chat stopped forwarding to a running session (U-084).
 
 Tests: `session-task-list.test.ts` and `chat-fix-tasks.test.ts` (describes "l4-selftasks-check,
 run L4"), `session.test.tsx` and real-daemon-tasks.test.ts' describe "l4-selftasks-check, run L4",

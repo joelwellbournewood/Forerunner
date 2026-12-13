@@ -162,6 +162,11 @@ Problems and their status, released or not, are tracked in
   was kept as Forerunner's note and the review never saw it. A note the chat wrote in its own
   words still does not. The worker is no longer told that notes Forerunner queued were left by
   you: they come under their own heading (U-104, part B, ADR 0119).
+- The note you type in Start under "Note for this session" now reaches the review of each task
+  the session works on, as an ask to check, as it already reached the work. Before, the critic
+  never saw it and could accept work that ignored it. Work reviewed in a later session, after
+  Forerunner closed during its review, is checked against the note of the session it was done
+  in (U-104, ADR 0042).
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
   no mark (on Windows it ended "\\kite-s at 1376a8f"). A source over 80 characters now keeps its
   end after "…", so a long Windows folder path still names the repository and the folder

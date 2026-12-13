@@ -1798,7 +1798,11 @@ export class SessionRunner {
         started_at: clock.nowIso(),
         status: "planned",
         summary: "",
-        handoff: {},
+        // F24 merge fixup (U-104): the person's note for the session is on its row from the first
+        // write, so the review of work its briefs carried it to reads it (`personContextOf`),
+        // also when that review runs in a later session after a hard end (recovery keeps the
+        // row's handoff); the session's own end writes it again with the rest.
+        handoff: opts.note?.trim() ? { note: opts.note.trim() } : {},
         runner: opts.runner ?? "pc",
         device_id: opts.deviceId ?? null,
         author_agent: agent.id,

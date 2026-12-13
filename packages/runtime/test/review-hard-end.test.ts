@@ -96,6 +96,8 @@ function personModel(clock: SimulatedClock, opts: { holdReview: boolean }) {
     provider,
     workCalls: () => work.calls.length,
     reviewCalls: () => critic.calls.length,
+    /** The critic's requests, the first message holding the review's evidence. */
+    reviewRequests: () => critic.calls,
     reviewing: () => reviewing,
     release: () => release(),
   };
@@ -186,8 +188,11 @@ describe("w8h-own-devices-rest, wave 8: a hard end during the critic's review ne
     return { clock, compose };
   }
 
-  /** The first daemon: a session whose coder finished and whose critic's call is under way. */
-  async function workedThenReviewing(w: Awaited<ReturnType<typeof world>>) {
+  /**
+   * The first daemon: a session whose coder finished and whose critic's call is under way.
+   * `note`: the Start dialog's "Note for this session".
+   */
+  async function workedThenReviewing(w: Awaited<ReturnType<typeof world>>, note?: string) {
     const first = personModel(w.clock, { holdReview: true });
     releases.push(first.release);
     const a = await w.compose(first.provider, { recoverSessions: false });
@@ -219,7 +224,12 @@ describe("w8h-own-devices-rest, wave 8: a hard end during the critic's review ne
     });
     const started = await a.req("/sessions", {
       method: "POST",
-      body: JSON.stringify({ agentId: a.rt.agent.id, projectId: project.id, trigger: "manual" }),
+      body: JSON.stringify({
+        agentId: a.rt.agent.id,
+        projectId: project.id,
+        trigger: "manual",
+        ...(note ? { note } : {}),
+      }),
     });
     expect(started.status, JSON.stringify(started.body)).toBe(202);
     const sessionId = ((started.body.session as Json).id as string) ?? "";
@@ -248,10 +258,16 @@ describe("w8h-own-devices-rest, wave 8: a hard end during the critic's review ne
   async function startAndWait(
     b: Awaited<ReturnType<Awaited<ReturnType<typeof world>>["compose"]>>,
     projectId: string,
+    note?: string,
   ): Promise<string[]> {
     const again = await b.req("/sessions", {
       method: "POST",
-      body: JSON.stringify({ agentId: b.rt.agent.id, projectId, trigger: "manual" }),
+      body: JSON.stringify({
+        agentId: b.rt.agent.id,
+        projectId,
+        trigger: "manual",
+        ...(note ? { note } : {}),
+      }),
     });
     expect(again.status, JSON.stringify(again.body)).toBe(202);
     const id = (again.body.session as Json).id as string;
@@ -336,5 +352,36 @@ describe("w8h-own-devices-rest, wave 8: a hard end during the critic's review ne
     expect(second.workCalls(), lines.join("\n")).toBe(0);
     expect((await b.rt.store.task.mustGet(task.id)).status).toBe("done");
     expect(await coderRuns(b.req)).toBe(1);
+  }, 120_000);
+
+  it("F24 merge fixup: the review of work kept across a hard end is told the note of the session the work ran in, not the next Start's note", async () => {
+    const w = await world();
+    // The first Start's "Note for this session": the coder's brief carried it.
+    const ranUnder = "Greet in English and in German.";
+    const { task } = await workedThenReviewing(w, ranUnder);
+    const second = personModel(w.clock, { holdReview: false });
+    const b = await w.compose(second.provider, { recoverSessions: true });
+    expect((await b.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    // The next Start has a note of its own; no brief of this work carried it.
+    const later = "Keep every page under one screen.";
+    const lines = await startAndWait(b, task.project_id, later);
+    expect(lines, lines.join("\n")).toContain(
+      `The critic reviews "${TITLE}": its work was done in an earlier session.`,
+    );
+    expect(second.workCalls(), lines.join("\n")).toBe(0);
+    const review = second.reviewRequests().find((r) => isReview(r));
+    expect(review, "the kept work was reviewed").toBeDefined();
+    const sent = String(review?.messages[0]?.content ?? "");
+    const gave = sent.slice(
+      sent.indexOf("## What the person gave"),
+      sent.indexOf("## Acceptance criteria"),
+    );
+    // The note survives the hard end on the first session's row, and the review holds the work
+    // to the note its brief carried (before: no note at all reached a review).
+    expect(gave).toContain(
+      `The person's note for the session this work ran in: ${JSON.stringify(ranUnder)}`,
+    );
+    expect(sent).not.toContain(later);
+    expect((await b.rt.store.task.mustGet(task.id)).status).toBe("done");
   }, 120_000);
 });

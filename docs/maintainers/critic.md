@@ -439,7 +439,15 @@ worker alone never reached a review, nor one switched on after the session start
   the person as its author when `notesPersons` holds (its words are in the person's own line,
   commands.md), as task moves did; one the model wrote in its own words stays the agent's and
   out of the review. The words of an unmet entry for one of the critic's own skills are pinned
-  in `review-skills.test.ts` ("part B follow-up (a)").
+  in `review-skills.test.ts` ("part B follow-up (a)"). Merge fixup: the Start dialog's "Note
+  for this session" reached every brief and never the review; `personContextOf` now quotes it
+  as "The person's note for the session this work ran in: "…"" (500 characters, as the brief),
+  from the row of the session the reviewed run ran in (`workSessionId`, from
+  `result.runId`): for a review-only pass that is the earlier session's note, never the later
+  Start's. The runner writes the note on the session's row at its first write, so a hard end
+  keeps it (runtime.md). `task.heard` lines are not read: nothing posts them since U-084 (ADR
+  0042 amendment). Tests: `brief-person-note.test.ts` and `review-hard-end.test.ts` ("F24
+  merge fixup"), both through `POST /sessions` with `note`. No prompt line changed.
 - critic.md 1.6.0: the two new sections and the person's notes among the data; step 3 says a
   criterion, or an ask of the person's this task covers, that the worker did not do or calls
   unverified, and that nothing in the request verifies, is not met; the new step 4 puts the

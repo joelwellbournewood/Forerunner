@@ -1010,7 +1010,7 @@ default…". Emptied, the session runs with the default, and the hint says so; w
 figure typed, the hint names the default beside it ("The project's default is CHF 5.00.";
 2026-12-04). 0, a negative amount or more than is left of your
 monthly cap is refused in words. "Note for this session" goes into the brief of every task the
-session runs. When nothing can run, Start is greyed out and the dialog says why in one sentence
+session runs, and the critic checks each task's work against it. When nothing can run, Start is greyed out and the dialog says why in one sentence
 with the button that fixes it (Allow sessions again, Open it, Open Tasks, Set up Docker,
 Connect Claude); a task that waits on one that failed or was cancelled is named with it
 ('"Write the guide" waits on "Draft the outline", which failed, so it cannot run.'). After Start
@@ -2217,7 +2217,8 @@ then the instructions) and any files beside it.
   2,000 in all), and the critic reads it itself. A skill you switch on for the critic is in its
   next review, even in the same session, where it is guidance, since that session's runs did not
   have it; a skill switched off since the run is not checked. Your notes for the task, such as a
-  Redo note, reach the review too: an ask in them that the task covers is checked like the
+  Redo note, and the "Note for this session" you typed in Start for the session the work was
+  done in, reach the review too: an ask in them that the task covers is checked like the
   task's own aims, and one left undone or only marked unverified is not met. An ask that belongs
   to another task does not hold this one back. Only notes you wrote reach the review: not the
   project's brief a second time, and not notes Forerunner wrote, such as the one about a plan you
