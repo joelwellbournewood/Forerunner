@@ -28,7 +28,10 @@ import { budget, harness, issue } from "./helpers.ts";
  * large context with the offer still standing, and that a pause of more than 4.5 minutes (a slow
  * tool, a helper) made the reserve two uncached steps and the wrap-up came at a fifth of the cap.
  * The cases below cover those: two searches on every offered call with six or eight pages a step
- * at run caps of USD 0.45 to 1.00, and a run with one page read that takes five minutes.
+ * at run caps of USD 0.45 to 1.00, and a run with one page read that takes five minutes. The
+ * recheck of 2026-12-13 found that searches that find nothing hid the largest step's tool results
+ * in the drop's price, and that a first step of many pages can make the drop the wrap-up: cases
+ * with searches whose results stay in the conversation cover both.
  */
 
 const KEY = ["sk-ant-api03-", "research-q-", "7".repeat(40)].join(""); // not-a-secret
@@ -43,6 +46,22 @@ const SEARCH_PLAN = [1, 0, 0, 2];
 const PAGES_PER_STEP = 4;
 /** A search's results as the stand-in bills them: well inside the worst case the loop counts. */
 const RESULT_TOKENS = 20_000;
+/**
+ * A search that finds something (recheck of 2026-12-13): five results of about 7,000 tokens
+ * together, billed so by the stand-in and kept in the conversation like a page read.
+ */
+const HIT_TOKENS = 7_000;
+/** The address every search result has, to count the results a call carries. */
+const HIT_URL = /https:\/\/found\d\.example\.com\/[^"\\]+/g;
+
+/** Five results for a search, `tokens` tokens together (about four characters a token). */
+const hitsFor = (query: string, tokens: number) =>
+  Array.from({ length: 5 }, (_, j) => ({
+    url: `https://found${j}.example.com/${encodeURIComponent(query)}`,
+    title: `${query}: result ${j} on calendar files. `
+      .repeat(Math.ceil((tokens * 4) / 5 / 30))
+      .slice(0, Math.floor((tokens * 4) / 5)),
+  }));
 
 /** One page of a specification, about 4,000 tokens, its own words so nothing folds it away. */
 const pageText = (url: string) =>
@@ -55,6 +74,7 @@ const pageText = (url: string) =>
 
 const textOf = (r: ModelRequest) => JSON.stringify(r.messages);
 const pagesRead = (r: ModelRequest) => (textOf(r).match(/line 0: DTSTART/g) ?? []).length;
+const hitsCarried = (r: ModelRequest) => new Set(textOf(r).match(HIT_URL) ?? []).size;
 
 interface CallRow {
   call: number;
@@ -66,6 +86,8 @@ interface CallRow {
   spentBefore: number;
   wrapUp: boolean;
   pages: number;
+  /** Search results the call's conversation carries. */
+  hits: number;
 }
 
 interface QOptions {
@@ -79,6 +101,11 @@ interface QOptions {
   search?: boolean;
   /** The page read (counted from 1) that takes five minutes, past the cache's lifetime. */
   slowRead?: number;
+  /**
+   * Tokens of results each search brings back into the conversation (five results), billed so
+   * by the stand-in. Unset: a search finds nothing and is billed `RESULT_TOKENS`.
+   */
+  hitTokens?: number;
 }
 
 async function qRun(opts: QOptions) {
@@ -136,7 +163,11 @@ async function qRun(opts: QOptions) {
         const k = plan[offeredBefore] ?? 2;
         return {
           text: "Searching, then reading what it found.",
-          searches: Array.from({ length: k }, (_, i) => ({ query: `ics file ${i}`, results: [] })),
+          searches: Array.from({ length: k }, (_, i) => {
+            if (!opts.hitTokens) return { query: `ics file ${i}`, results: [] };
+            const query = `ics file ${offeredBefore} ${i}`;
+            return { query, results: hitsFor(query, opts.hitTokens) };
+          }),
           get toolCalls() {
             return readCalls(perStep);
           },
@@ -166,7 +197,7 @@ async function qRun(opts: QOptions) {
   const standIn = messagesApiStandIn({
     model,
     clock: h.clock,
-    search: { resultTokens: RESULT_TOKENS },
+    search: { resultTokens: opts.hitTokens ?? RESULT_TOKENS },
   });
   const written: string[] = [];
   const page: ToolSpec<{ url: string }> = {
@@ -242,6 +273,7 @@ async function qRun(opts: QOptions) {
         spentBefore: spent,
         wrapUp: wrapNext,
         pages: model.calls[i] ? pagesRead(model.calls[i].request as ModelRequest) : 0,
+        hits: model.calls[i] ? hitsCarried(model.calls[i].request as ModelRequest) : 0,
       });
       wrapNext = false;
       spent += e.costUsdMicro;
@@ -253,12 +285,16 @@ async function qRun(opts: QOptions) {
 /**
  * What every research run here must show: no call billed above the worst case the caps checked,
  * the search offer dropped on a call that is not the wrap-up and comes before it, and the run
- * finished with its file written within its cap.
+ * finished with its file written within its cap. `dropMayBeWrapUp`: the run whose first step
+ * reads many pages, where the drop may be the wrap-up itself; it still never comes after it.
  */
 function expectHonestAndWritten(
   q: Awaited<ReturnType<typeof qRun>>,
   cap: number,
-  searched = true,
+  {
+    searched = true,
+    dropMayBeWrapUp = false,
+  }: { searched?: boolean; dropMayBeWrapUp?: boolean } = {},
 ): void {
   const { res, rows, written, spent, events } = q;
   const seen = JSON.stringify(rows);
@@ -276,8 +312,11 @@ function expectHonestAndWritten(
     expect(rows[0]?.search, seen).toBe(true);
     const drop = rows.findIndex((r, i) => i > 0 && !r.search && rows[i - 1]?.search);
     expect(drop, seen).toBeGreaterThan(0);
-    expect(rows[drop]?.wrapUp, seen).toBe(false);
-    expect(drop, seen).toBeLessThan(wrapAt);
+    if (dropMayBeWrapUp) expect(drop, seen).toBeLessThanOrEqual(wrapAt);
+    else {
+      expect(rows[drop]?.wrapUp, seen).toBe(false);
+      expect(drop, seen).toBeLessThan(wrapAt);
+    }
   }
   // The wrap-up came early enough: the run wrote its file and finished, within its cap.
   expect(res.outcome, JSON.stringify({ error: res.error, rows })).toBe("completed");
@@ -321,6 +360,71 @@ describe("F7: a research run whose context grew still has the money to wrap up a
     },
   );
 
+  // Recheck of 2026-12-13: the cases above have searches that find nothing, so no search result
+  // stays in the conversation, and the 20,000 tokens counted for each search hid a missing term:
+  // the drop priced without the tool results of a step as large as the largest so far. Here each
+  // search brings back five results (about 7,000 tokens) that stay in the conversation like a
+  // page. Without that term, at a run cap of USD 1.30 with eight pages a step the drop fell on the
+  // wrap-up: call 5 read nothing from the cache and wrote 127,883 tokens again (USD 0.32). The
+  // cap cases above run here too, with their searches finding something.
+  it.each([
+    { cap: 1_300_000, pagesPerStep: 8, searchPlan: SEARCH_PLAN, finishStep: true },
+    { cap: 1_300_000, pagesPerStep: 8, searchPlan: SEARCH_PLAN, finishStep: false },
+    { cap: 750_000, pagesPerStep: 8, searchPlan: [2], finishStep: true },
+    { cap: 750_000, pagesPerStep: 8, searchPlan: [2], finishStep: false },
+    { cap: 1_000_000, pagesPerStep: 6, searchPlan: [2], finishStep: true },
+    { cap: 1_000_000, pagesPerStep: 6, searchPlan: [2], finishStep: false },
+    { cap: 700_000, pagesPerStep: 4, searchPlan: SEARCH_PLAN, finishStep: true },
+    { cap: 700_000, pagesPerStep: 4, searchPlan: SEARCH_PLAN, finishStep: false },
+    { cap: 1_000_000, pagesPerStep: 4, searchPlan: SEARCH_PLAN, finishStep: true },
+    { cap: 1_000_000, pagesPerStep: 4, searchPlan: SEARCH_PLAN, finishStep: false },
+  ])(
+    "searches that find something, a run cap of $cap µUSD, $pagesPerStep pages a step, searches $searchPlan (finishes its step first: $finishStep): the drop comes before the wrap-up, no rewrite above its price, the file is written",
+    async (o) => {
+      const q = await qRun({ ...o, hitTokens: HIT_TOKENS });
+      const { rows } = q;
+      const seen = JSON.stringify(rows);
+      // The search results stayed in the conversation: later calls carry them.
+      expect(Math.max(...rows.map((r) => r.hits)), seen).toBeGreaterThanOrEqual(5);
+      expectHonestAndWritten(q, o.cap);
+      const drop = rows.findIndex((r, i) => i > 0 && !r.search && rows[i - 1]?.search);
+      const wrap = rows.findIndex((r) => r.wrapUp);
+      expect(drop, seen).not.toBe(wrap);
+      // The drop wrote the conversation again, as it was priced (nothing read from the cache),
+      // and no call that wrote it again was billed above the worst case it was checked at.
+      expect(rows[drop]?.cacheRead, seen).toBe(0);
+      expect(
+        rows.filter((r, i) => i > 0 && r.cacheRead === 0 && r.bill > r.estimate),
+        seen,
+      ).toEqual([]);
+    },
+  );
+
+  // Recheck of 2026-12-13: at the first call no step has been seen, so the drop is priced with no
+  // tool results; a first step that reads many pages can then bring the drop and the wrap-up
+  // together. At task Q's cap with eight pages a step and searches that find something, call 2
+  // was both (32,709 tokens written again). The person's words say so: that step is priced in
+  // full, with nothing read from the cache. The run still writes its file within its cap (with
+  // the reserve fixed at the first call, as before F7, it stopped at its budget).
+  it.each([{ finishStep: true }, { finishStep: false }])(
+    "eight pages in the first step at task Q's cap, searches that find something (finishes its step first: $finishStep): the step that drops search is priced in full, at the wrap-up at the latest; the file is written",
+    async ({ finishStep }) => {
+      const q = await qRun({
+        finishStep,
+        pagesPerStep: 8,
+        searchPlan: [2],
+        hitTokens: HIT_TOKENS,
+      });
+      const { rows } = q;
+      const seen = JSON.stringify(rows);
+      expectHonestAndWritten(q, RUN_CAP, { dropMayBeWrapUp: true });
+      const drop = rows.findIndex((r, i) => i > 0 && !r.search && rows[i - 1]?.search);
+      expect(rows[drop]?.cacheRead, seen).toBe(0);
+      expect(rows[drop]?.cacheWrite, seen).toBeGreaterThan(30_000);
+      expect(rows[drop]?.bill, seen).toBeLessThanOrEqual(rows[drop]?.estimate ?? 0);
+    },
+  );
+
   // Review of 2026-12-13: a pause of more than 4.5 minutes between two calls (a slow page, a
   // command, a helper) lets the cache entry expire. That call is priced with nothing cached, as
   // it is billed; the calls after it read the cache again, so the reserve kept to finish is two
@@ -335,8 +439,8 @@ describe("F7: a research run whose context grew still has the money to wrap up a
     async ({ slowRead, finishStep }) => {
       const quick = await qRun({ finishStep, search: false });
       const slow = await qRun({ finishStep, search: false, slowRead });
-      expectHonestAndWritten(quick, RUN_CAP, false);
-      expectHonestAndWritten(slow, RUN_CAP, false);
+      expectHonestAndWritten(quick, RUN_CAP, { searched: false });
+      expectHonestAndWritten(slow, RUN_CAP, { searched: false });
       // The call after the slow read rewrote the conversation (nothing read from the cache).
       const after = slow.rows.find((r, i) => i > 0 && r.cacheRead === 0);
       expect(after, JSON.stringify(slow.rows)).toBeDefined();

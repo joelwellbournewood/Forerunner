@@ -7495,8 +7495,13 @@ its `max_uses`, passes its blocks through unchanged and prices it.
   reserve at that size stay within the cap. So the drop comes while there is money for it, on a
   call before the wrap-up unless a step adds more than any before it (the review of the first fix
   priced the drop at today's size, and at a USD 0.75 cap with eight pages a step it fell on the
-  wrap-up). `searchOfferAtStart`'s `dropAt` prices the same next call for each number of
-  searches, so the brief matches the first call's offer; counting the results at their worst
+  wrap-up). The first step always does: `largestStepTokens` is 0 at the first call, so a first
+  step that reads many pages can make the next call both the drop and the wrap-up, priced in
+  full (`loop-research-budget.test.ts` runs that at task Q's cap). Its cases whose searches find
+  something (results kept in the conversation) pin `largestStepTokens` in `nextCall`: without
+  it, at USD 1.30 with eight pages a step the drop fell on the wrap-up (recheck of 2026-12-13).
+  `searchOfferAtStart`'s `dropAt` prices the same next call for each number of searches, so the
+  brief matches the first call's offer; counting the results at their worst
   case means a file-writing researcher needs a run cap of about USD 0.44 for one search (the
   executor's brief passes the same `dropAt`). The call's estimate adds
   `pricing.searches(maxUses)` for every cap; the line and the

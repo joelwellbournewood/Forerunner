@@ -493,7 +493,12 @@ cost USD 0.2030 against a reserve of CHF 0.08; the run wrote nothing.
    own price, the next call's and the line's reserve at that size stay within the cap. So the drop
    comes while there is money for it, on a call before the wrap-up. A step that adds more than any
    before it can still bring the two together; the drop is then still priced at its real size
-   before it is made. `searchOfferAtStart` prices the same next call for each number of searches
+   before it is made. The first step always adds more than any before it (at the first call no
+   step has been seen): in the stand-ins, at task Q's cap with eight pages in the first step and
+   searches that find something, call 2 was both the drop and the wrap-up (32,709 tokens written
+   again), and the run still wrote its file. So the person's words say the drop "usually" comes
+   before the wrap-up and can be the wrap-up itself after such a step, priced in full (recheck of
+   2026-12-13). `searchOfferAtStart` prices the same next call for each number of searches
    (`dropAt`), so the brief's search line matches the first call's offer.
 3. **What it costs.** A small budget is offered fewer searches, or none. Counting each offered
    search's results at their worst case on the next call (USD 0.04 on Sonnet 5.5, besides its

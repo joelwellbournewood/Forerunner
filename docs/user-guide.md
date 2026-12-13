@@ -1840,10 +1840,12 @@ up to two searches a step, the same offer for the whole run (changing it would m
 send its conversation again), until the money before its wrap-up point no longer covers them and
 the dearer step after them (the step that takes search away sends the whole conversation again,
 with the search results it has read by then); then search goes away for the rest of the run and
-it reads pages by their address. So search goes while there is money for that step, before the
-wrap-up, and a small budget searches on fewer steps. A task whose budget is too small for even
-one search is told so in its brief and reads pages by their address: a research task that writes
-a file needs a budget of about CHF 0.47 for one search a step. On a Claude
+it reads pages by their address. So search usually goes before the wrap-up, while there is money
+for that dearer step. After a step that reads more than any before it (the first step, say), the
+step that takes search away can be the wrap-up itself; it is then counted at its full price. A
+small budget searches on fewer steps. A task whose budget is too small for even one search is
+told so in its brief and reads pages by their address: a research task that writes a file needs
+a budget of about CHF 0.47 for one search a step. On a Claude
 subscription it searches with Claude Code's search, and opens pages with Forerunner's reader as
 on the key (Claude Code's own page reader is switched off). Search only finds pages: a claim in
 the research counts as sourced only when its page was opened and read, so the researcher opens

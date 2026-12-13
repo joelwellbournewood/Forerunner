@@ -726,7 +726,9 @@ export class LoopAgentDriver {
         // conversation, so the call after an offered one, priced with nothing cached at the size
         // it will have (`nextCall`), must fit below the line at that call too: the offer goes
         // while there is money for that drop, before the wrap-up (task Q: the drop was the
-        // wrap-up and cost twice the reserve).
+        // wrap-up and cost twice the reserve). A step that adds more than any before it (the
+        // first always does: `largestStepTokens` is 0 at the first call) can still make the drop
+        // the wrap-up; it is then priced in full, as `voids` below makes it.
         const pendingSearches = pendingServerToolUses(messages).length;
         const searchesLeft = Math.max(0, (req.webSearch?.limit ?? 0) - searchesMade);
         const offerStands = async (out: number): Promise<boolean> => {

@@ -94,12 +94,13 @@ Problems and their status, released or not, are tracked in
 
 - A research task with a small budget no longer reads many pages and then stops at its budget
   with nothing written. The step on which a run stops offering web search is priced as it is
-  billed (the prompt cache no longer helps it), at the size it will have then, and comes early,
-  before the wrap-up; and the money a run keeps to finish grows with what it has read, so it is
-  told to wrap up while it can still write, also after a slow step. Web search on an API key now
-  needs a larger budget: a research task that writes a file, with a budget below about CHF 0.47,
-  reads pages by their address. The session log says a run keeps "at least" its first reserve,
-  and the wrap-up line says the line that applied:
+  billed (the prompt cache no longer helps it), at the size it will have then, and usually comes
+  before the wrap-up. After a step that reads more than any before it (the first step, say),
+  it can be the wrap-up itself, and it is then priced in full. The money a run keeps to finish
+  grows with what it has read, so it is told to wrap up while it can still write, also after a
+  slow step. Web search on an API key now needs a larger budget: a research task that writes a
+  file, with a budget below about CHF 0.47, reads pages by their address. The session log says a
+  run keeps "at least" its first reserve, and the wrap-up line says the line that applied:
   "Told the researcher to wrap up: it spent CHF 0.16 of CHF 0.37, and its next step could take it
   past CHF 0.21, keeping CHF 0.15 to finish." (U-103, F7, ADRs 0112 and 0107).
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
