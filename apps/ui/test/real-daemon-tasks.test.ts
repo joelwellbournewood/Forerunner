@@ -5032,8 +5032,8 @@ describe("l3-small, run L3", () => {
 
 describe("f24-accepted-notes: an accepted review's points reach the row and the drawer (U-104)", () => {
   /**
-   * The real project of 10 Dec 2026 (F24): the critic accepted ten tasks with grades 80 to 93,
-   * and the points it wrote down (no Apple source for the iPhone, tests that rewrite the files
+   * The real project of 10 Dec 2026 (F24): the critic accepted all nine reviewed tasks (grades
+   * 80 to 95; two were sent back once first), and the points it wrote down (no Apple source for the iPhone, tests that rewrite the files
    * other tests read) were stored "accepted as it is" and shown on no row and in no drawer: the
    * person saw "Accepted · Reviewed" and had no reason to look. Each case reads GET
    * /projects/:id/tasks and GET /tasks/:id through the UI's own client.
@@ -5159,54 +5159,31 @@ describe("f24-accepted-notes: an accepted review's points reach the row and the 
     }
   }, 120_000);
 
-  it("an accept that writes an earlier high finding down again as low, without naming it fixed: the drawer lists the earlier one first, the row counts both, and the Reviews tab never says it was fixed", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-f24-restated-"));
+  /**
+   * A task sent back by its first review and accepted by its second, through the real session
+   * and review path: the scripted critic answers `first`, then `second` to every later review.
+   */
+  const reviewedTwice = async (
+    home: string,
+    task: { title: string; outcome: string; acceptanceCriteria: string[] },
+    first: Record<string, unknown>,
+    second: Record<string, unknown>,
+  ) => {
     // A clock that moves: the drawer reads the latest review by its time.
     const clock = new ShiftedClock("2026-12-10T05:58:00Z");
     const critic = (r: ModelRequest) => (r.tools ?? []).some((t) => t.name === "submit_review");
     const firstTurn = (r: ModelRequest) =>
       critic(r) && !JSON.stringify(r.messages.at(-1)?.content ?? "").includes("tool_result");
-    const high = "There is no Apple source for opening .ics on iPhone.";
-    const low =
-      "No Apple source covers how an iPhone opens an .ics file. The Mac page is the only Apple evidence.";
-    // Research reviews 1 and 2 of the real project: sent back for the missing Apple source,
-    // then accepted with the same gap written down as a minor finding, and no id named fixed.
     const provider = new FakeProvider({
       clock,
       latency: "none",
       onNoMatch: "echo",
       replies: [
-        toolReply(
-          "submit_review",
-          {
-            grade: 62,
-            confidence: "medium",
-            verdict: "revise",
-            summary: "The Apple criterion is not met.",
-            findings: [
-              { severity: "major", what: high, required_action: "Find an Apple page about it." },
-            ],
-            criteria: [],
-            checks_run: [],
-          },
-          "Reviewing.",
-          { when: firstTurn, times: 1 },
-        ),
-        toolReply(
-          "submit_review",
-          {
-            grade: 80,
-            confidence: "medium",
-            verdict: "accept",
-            summary: "Earlier findings are addressed. Weakness: no iPhone-specific Apple source.",
-            findings: [{ severity: "minor", what: low }],
-            criteria: [],
-            checks_run: [],
-            resolved: [],
-          },
-          "Reviewing.",
-          { when: firstTurn, times: Number.POSITIVE_INFINITY },
-        ),
+        toolReply("submit_review", first, "Reviewing.", { when: firstTurn, times: 1 }),
+        toolReply("submit_review", second, "Reviewing.", {
+          when: firstTurn,
+          times: Number.POSITIVE_INFINITY,
+        }),
         textReply("Reviewed.", { when: critic, times: Number.POSITIVE_INFINITY }),
         textReply("I wrote docs/calendar-research.md with the sources I found.", {
           times: Number.POSITIVE_INFINITY,
@@ -5241,10 +5218,7 @@ describe("f24-accepted-notes: an accepted review's points reach the row and the 
       );
       const project = await client.createProject({ name: "Kite club", goal: "The season page" });
       const created = await client.createTask(project.id, {
-        title: "Research what Google Calendar and iPhone need from .ics files",
-        outcome:
-          "docs/calendar-research.md lists what an .ics file needs, with the source for each",
-        acceptanceCriteria: ["A source for each requirement"],
+        ...task,
         riskTier: 1,
         specialist: "researcher",
       });
@@ -5264,6 +5238,55 @@ describe("f24-accepted-notes: an accepted review's points reach the row and the 
       const reviews = (await client.reviews(project.id)).reviews
         .filter((r) => r.taskId === created.id)
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+      return { rt, client, project, created, reviews };
+    } catch (e) {
+      await settleSessions(rt);
+      await rt.close();
+      throw e;
+    }
+  };
+
+  it("an accept that writes an earlier high finding down again as low, without naming it fixed: the drawer lists the earlier one first, the row counts both, and the Reviews tab never says it was fixed", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-f24-restated-"));
+    const high = "There is no Apple source for opening .ics on iPhone.";
+    const low =
+      "No Apple source covers how an iPhone opens an .ics file. The Mac page is the only Apple evidence.";
+    // Research reviews 1 and 2 of the real project: sent back for the missing Apple source,
+    // then accepted with the same gap written down as a minor finding, and no id named fixed.
+    let rt: RuntimeApp | undefined;
+    try {
+      const got = await reviewedTwice(
+        home,
+        {
+          title: "Research what Google Calendar and iPhone need from .ics files",
+          outcome:
+            "docs/calendar-research.md lists what an .ics file needs, with the source for each",
+          acceptanceCriteria: ["A source for each requirement"],
+        },
+        {
+          grade: 62,
+          confidence: "medium",
+          verdict: "revise",
+          summary: "The Apple criterion is not met.",
+          findings: [
+            { severity: "major", what: high, required_action: "Find an Apple page about it." },
+          ],
+          criteria: [],
+          checks_run: [],
+        },
+        {
+          grade: 80,
+          confidence: "medium",
+          verdict: "accept",
+          summary: "Earlier findings are addressed. Weakness: no iPhone-specific Apple source.",
+          findings: [{ severity: "minor", what: low }],
+          criteria: [],
+          checks_run: [],
+          resolved: [],
+        },
+      );
+      rt = got.rt;
+      const { client, project, created, reviews } = got;
       expect(reviews.map((r) => r.verdict)).toEqual(["revise", "accept"]);
       // Before: the earlier finding read "resolved" (the Reviews tab's "fixed").
       const earlier = reviews[0]?.findings.find((f) => f.description === high);
@@ -5280,8 +5303,137 @@ describe("f24-accepted-notes: an accepted review's points reach the row and the 
         lessons.map((l) => l.text).filter((t) => t.includes("Critic finding resolved")),
       ).toEqual([]);
     } finally {
-      await settleSessions(rt);
-      await rt.close();
+      if (rt) {
+        await settleSessions(rt);
+        await rt.close();
+      }
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("an accept that marks the unmet criterion met and leaves only a note: the earlier findings are fixed, and the row and the drawer stay quiet", async () => {
+    // F24 fixup: before, the note alone made the accept carry the earlier findings, and the
+    // drawer said "Acceptance criterion not met: tests pass (from an earlier review)" under a
+    // review that marked "tests pass" met.
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-f24-criterion-"));
+    let rt: RuntimeApp | undefined;
+    try {
+      const got = await reviewedTwice(
+        home,
+        {
+          title: "Build kite/season.html",
+          outcome: "kite/season.html lists the club days",
+          acceptanceCriteria: ["tests pass"],
+        },
+        {
+          grade: 70,
+          confidence: "medium",
+          verdict: "revise",
+          summary: "The tests fail and the page has no footer.",
+          findings: [{ severity: "major", what: "The page has no footer." }],
+          criteria: [{ text: "tests pass", met: false }],
+          checks_run: [],
+        },
+        {
+          grade: 90,
+          confidence: "medium",
+          verdict: "accept",
+          summary: "The tests pass and the page has its footer.",
+          findings: [{ severity: "note", what: "The report says 13 lines; there are 14." }],
+          criteria: [{ text: "tests pass", met: true }],
+          checks_run: [],
+          resolved: [],
+        },
+      );
+      rt = got.rt;
+      const { client, project, created, reviews } = got;
+      expect(reviews.map((r) => r.verdict)).toEqual(["revise", "accept"]);
+      expect(
+        Object.fromEntries((reviews[0]?.findings ?? []).map((f) => [f.description, f.status])),
+      ).toEqual({
+        "The page has no footer.": "resolved",
+        "Acceptance criterion not met: tests pass": "resolved",
+      });
+      const row = (await client.tasks(project.id)).find((t) => t.id === created.id);
+      expect(row?.check).toEqual({ label: "Reviewed", tried: false });
+      const detail = await client.task(created.id);
+      expect(detail.review?.id).toBe(reviews[1]?.id);
+      expect(detail.review?.points ?? []).toEqual([]);
+      // The note is in the review, one click away; nothing calls it a point.
+      expect(detail.review?.pointsMore).toBeUndefined();
+    } finally {
+      if (rt) {
+        await settleSessions(rt);
+        await rt.close();
+      }
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("an accept with a point that marks every criterion met in other words: the drawer lists the earlier high it may restate and its own point, never the criterion it marked met", async () => {
+    // The real research task: "[unmet] Primary source with URL and date for RFC 5545, Google
+    // help, Apple docs", then "[met] Primary source with full URL and date for RFC 5545, Google
+    // help, Apple" on the accept, which wrote the Apple gap down again as low.
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-f24-paraphrase-"));
+    const high = "There is no Apple source for opening .ics on iPhone.";
+    const low = "No Apple source covers how an iPhone opens an .ics file.";
+    let rt: RuntimeApp | undefined;
+    try {
+      const got = await reviewedTwice(
+        home,
+        {
+          title: "Research what Google Calendar and iPhone need from .ics files",
+          outcome: "docs/calendar-research.md lists what an .ics file needs",
+          acceptanceCriteria: [
+            "The doc names a primary source for RFC 5545, Google Calendar help and Apple, each with a full URL and the date it was read",
+            "It ends with a numbered checklist a Node test can check",
+          ],
+        },
+        {
+          grade: 62,
+          confidence: "medium",
+          verdict: "revise",
+          summary: "The Apple criterion is not met.",
+          findings: [{ severity: "major", what: high }],
+          criteria: [
+            {
+              text: "Primary source with URL and date for RFC 5545, Google help, Apple docs",
+              met: false,
+            },
+            { text: "Ends with a numbered checklist for Node tests", met: false },
+          ],
+          checks_run: [],
+        },
+        {
+          grade: 80,
+          confidence: "medium",
+          verdict: "accept",
+          summary: "Earlier findings are addressed. Weakness: no iPhone-specific Apple source.",
+          findings: [{ severity: "minor", what: low }],
+          criteria: [
+            {
+              text: "Primary source with full URL and date for RFC 5545, Google help, Apple",
+              met: true,
+            },
+            { text: "Ends with numbered checklist", met: true },
+          ],
+          checks_run: [],
+          resolved: [],
+        },
+      );
+      rt = got.rt;
+      const { client, project, created } = got;
+      const row = (await client.tasks(project.id)).find((t) => t.id === created.id);
+      expect(row?.check?.pointsLine).toBe("Accepted, with 2 points from the critic");
+      const detail = await client.task(created.id);
+      // Before: four points, two of them "Acceptance criterion not met: ...".
+      expect(detail.review?.points).toEqual([`${high} (from an earlier review)`, low]);
+      expect(detail.review?.pointsMore).toBeUndefined();
+    } finally {
+      if (rt) {
+        await settleSessions(rt);
+        await rt.close();
+      }
       rmSync(home, { recursive: true, force: true });
     }
   }, 120_000);

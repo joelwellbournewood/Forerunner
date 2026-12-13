@@ -338,10 +338,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 ### U-104 The reviewer accepted work that missed the brief or a skill
 
-- **Found:** 2026-12-13, the owner's real project (finding F24): all 13 task reviews ended in
-  accept and every done task read "Reviewed". Six of the nine reviewed tasks had points the
-  critic wrote down and nobody saw, for example no Apple source for how an iPhone opens an .ics
-  file, or a page that was never opened in a browser.
+- **Found:** 2026-12-13, the owner's real project (finding F24): all nine reviewed tasks ended
+  accepted (11 of the 13 task reviews accepted; the research task and the season page were sent
+  back once first), and every done task read "Reviewed". On six of the nine, the accepting
+  review had written points down that nobody saw, and five of those six name a real miss, for
+  example no Apple source for how an iPhone opens an .ics file, or a page that was never opened
+  in a browser.
 - **C, an accepted review shows its points to the person.**
   - *Cause:* an accepting review's findings are stored "accepted as it is" (`wontfix`,
     `packages/critic/src/critic.ts`), and neither the task row nor the drawer read them; the
@@ -355,13 +357,18 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     critic", the most serious first, then "and N more in the review", which opens the review.
     A point is a finding of low and above; a note (info) only counts in "and N more" (counting
     notes made 8 of the 9 rows loud in the real project, without them 6, 5 of them real
-    misses). An accept that leaves findings of its own marks an earlier finding of medium or
+    misses). An accept that leaves points of its own marks an earlier finding of medium or
     above fixed only when the critic names it; otherwise it is "accepted as it is", no lesson
-    says it was fixed, and the drawer lists it ending "(from an earlier review)". The drawer's
-    sentence is now "The critic read the work against what done looks like, as written above."
+    says it was fixed, and the drawer lists it ending "(from an earlier review)". A note alone
+    does not keep earlier findings open. An earlier "Acceptance criterion not met" is fixed when
+    the accept marks that criterion met (in the same words, or every criterion met), and an
+    earlier doc drift when the accept says there is none. The drawer's sentence is now "The
+    critic read the work against what done looks like, as written above."
   - *Tests:* `packages/critic/test/accepted-points.test.ts`;
     `apps/ui/test/real-daemon-tasks.test.ts` ("f24-accepted-notes": the rows and the drawer
-    before and after a restart, and a scripted critic through the real review path);
+    before and after a restart, and a scripted critic through the real review path: a point
+    written down again, a criterion marked met with only a note, and criteria marked met in
+    other words);
     `apps/ui/test/tasks.test.tsx` ("f24-accepted-notes", and the changed sentence in "a done
     task says how it was checked").
   - *Check in the app:*
@@ -379,6 +386,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
        accepts with that point written down again, the drawer lists the earlier point ending
        "(from an earlier review)", and the Reviews tab shows it as "accepted as it is", not
        "fixed".
+    6. After a task's first review sends it back for a criterion it marks not met, and the next
+       review accepts with that criterion met, neither the row nor the drawer names that
+       criterion, and the Reviews tab shows it as fixed.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

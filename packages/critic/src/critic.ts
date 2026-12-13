@@ -423,6 +423,80 @@ const RISK_OF_SEVERITY: Record<string, RiskLevel> = {
  */
 const CARRIED_SEVERITIES: ReadonlySet<string> = new Set(["medium", "high", "critical"]);
 
+/** How the code words a criterion the critic marked unmet (a high finding). */
+export const CRITERION_NOT_MET = "Acceptance criterion not met: ";
+/** How the code words a doc drift: the model's `doc_drift`, or its own check (tier 2+). */
+export const DOC_DRIFT = "Doc drift: ";
+/** What follows the module in the code's own doc drift finding. */
+const CODE_DRIFT_MARK = " changed without its maintainer doc (";
+
+/**
+ * F24 fixup (U-104): what a review answered for itself in its structured fields. The carry rule
+ * keeps an earlier serious finding the accept did not name, since the accept may have written it
+ * down again lower. A finding the code made from an earlier structured answer needs no name: the
+ * accept answers the same question again. In the real project, 3 of the 5 earlier serious
+ * findings on the two tasks sent back once were "Acceptance criterion not met", and each accept
+ * marked every criterion met in other words; carried, the drawer would say a criterion was not
+ * met under a review that said it was.
+ */
+export interface AcceptJudged {
+  /** The criteria it marks met, as `criterionKey` reads them. */
+  met: readonly string[];
+  /** It lists at least as many criteria as the task has, and marks every one met. */
+  allMet: boolean;
+  /** Its `doc_drift` says there is none. */
+  noDrift: boolean;
+  /** The code's own doc drift check ran on it (tier 2 and above) and wrote nothing down. */
+  driftChecked: boolean;
+}
+
+/** A criterion's words without case, punctuation or extra spaces ("Tests pass." = "tests pass"). */
+export function criterionKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** What a review's structured answer says (`AcceptJudged`); undefined without an answer. */
+export function acceptJudged(
+  submitted: SubmitReview | null,
+  evidence: Pick<ReviewEvidence, "acceptanceCriteria">,
+  tier: ReviewTier,
+  findings: readonly Pick<ReviewFinding, "description">[],
+): AcceptJudged | undefined {
+  if (!submitted) return undefined;
+  const criteria = submitted.criteria;
+  const drift = findings.some((f) => f.description.startsWith(DOC_DRIFT));
+  return {
+    met: criteria.filter((c) => c.met).map((c) => criterionKey(c.text)),
+    allMet:
+      criteria.length > 0 &&
+      criteria.length >= evidence.acceptanceCriteria.length &&
+      criteria.every((c) => c.met),
+    noDrift: !drift && submitted.doc_drift !== undefined && noDocDrift(submitted.doc_drift),
+    driftChecked: !drift && tier >= 2,
+  };
+}
+
+/**
+ * Whether an accept's own answer says an earlier finding the code made from an earlier answer is
+ * fixed: an unmet criterion it marks met (the same words, or every criterion met), a doc drift
+ * it says is gone (the model's own in `doc_drift`, the code's by its check running clean). Any
+ * other finding is the model's own words, which this cannot match.
+ */
+export function judgedFixed(description: string, judged: AcceptJudged | undefined): boolean {
+  if (!judged) return false;
+  if (description.startsWith(CRITERION_NOT_MET))
+    return (
+      judged.allMet ||
+      judged.met.includes(criterionKey(description.slice(CRITERION_NOT_MET.length)))
+    );
+  if (description.startsWith(DOC_DRIFT))
+    return description.includes(CODE_DRIFT_MARK) ? judged.driftChecked : judged.noDrift;
+  return false;
+}
+
 export class CriticService {
   private readonly logger = log("critic");
 
@@ -902,6 +976,7 @@ export class CriticService {
     return this.persist(input, ctx, output, {
       openFindings,
       resolved: submitted?.resolved ?? [],
+      judged: acceptJudged(submitted, effective.evidence, tier, output.findings),
     });
   }
 
@@ -1014,7 +1089,7 @@ export class CriticService {
         if (!c.met && !findings.some((f) => f.description.includes(c.text))) {
           add({
             severity: "high",
-            description: `Acceptance criterion not met: ${c.text}`,
+            description: `${CRITERION_NOT_MET}${c.text}`,
             requiredAction: `Meet the criterion and show the evidence: ${c.text}`,
             where: c.evidence,
           });
@@ -1024,7 +1099,7 @@ export class CriticService {
       if (submitted.doc_drift && !noDocDrift(submitted.doc_drift)) {
         add({
           severity: "medium",
-          description: `Doc drift: ${submitted.doc_drift}`,
+          description: `${DOC_DRIFT}${submitted.doc_drift}`,
           requiredAction: "Bring the maintainer doc back in line with the change",
         });
       }
@@ -1062,7 +1137,7 @@ export class CriticService {
       for (const m of drift.waived ? [] : drift.missing) {
         add({
           severity: "medium",
-          description: `Doc drift: ${m.module} changed without its maintainer doc (${m.docs.join(" or ")})`,
+          description: `${DOC_DRIFT}${m.module}${CODE_DRIFT_MARK}${m.docs.join(" or ")})`,
           requiredAction: `Update ${m.docs.length === 1 ? m.docs[0] : `one of ${m.docs.join(", ")}`} in the same change, or write "docs: none needed: <reason>" in the PR body`,
           where: m.files.join(", "),
         });
@@ -1138,7 +1213,7 @@ export class CriticService {
     input: ReviewInput,
     ctx: ReviewContext,
     out: ReviewOutput,
-    extra: { openFindings: FindingRow[]; resolved: string[] },
+    extra: { openFindings: FindingRow[]; resolved: string[]; judged?: AcceptJudged },
   ): Promise<ReviewOutput> {
     const { store, clock } = this.deps;
     const claims = ctx.sessionToken.claims;
@@ -1214,12 +1289,16 @@ export class CriticService {
     // re-run that passed, and by nothing else: not by the accept, not by the model's list
     // (ADR 0104, the review of 2026-11-02: an accept of a retry that ran no check closed a test
     // that still failed).
-    // F24 (U-104): an accept that writes points of its own down closes an earlier finding of
-    // medium or above as fixed only when it names it resolved. Unnamed, it may be the same miss
-    // written again lower (the real project: "no Apple source" high, then low on the accept,
-    // stored as fixed, and a lesson said so); it is accepted as it is instead (wontfix), so the
-    // task drawer lists it with the accept's points and no lesson says it was fixed.
-    const writesPoints = out.verdict === "accept" && out.findings.length > 0;
+    // F24 (U-104): an accept that writes points of its own down (low and above; a note is no
+    // point) closes an earlier finding of medium or above as fixed only when it names it
+    // resolved. Unnamed, it may be the same miss written again lower (the real project: "no
+    // Apple source" high, then low on the accept, stored as fixed, and a lesson said so); it is
+    // accepted as it is instead (wontfix), so the task drawer lists it with the accept's points
+    // and no lesson says it was fixed. A finding the code made from an earlier structured answer
+    // is judged by this accept's own answer instead (`judgedFixed`): an unmet criterion it now
+    // marks met, a doc drift it now says is gone, is fixed.
+    const writesPoints =
+      out.verdict === "accept" && out.findings.some((f) => f.severity !== "info");
     const resolvedIds: string[] = [];
     const toResolve: FindingRow[] = [];
     const toKeep: FindingRow[] = [];
@@ -1228,8 +1307,13 @@ export class CriticService {
       if (rerun !== null) {
         if (rerun) toResolve.push(f);
       } else if (extra.resolved.includes(f.id)) toResolve.push(f);
-      else if (out.verdict === "accept")
-        (writesPoints && CARRIED_SEVERITIES.has(f.severity) ? toKeep : toResolve).push(f);
+      else if (out.verdict === "accept") {
+        const carried =
+          writesPoints &&
+          CARRIED_SEVERITIES.has(f.severity) &&
+          !judgedFixed(f.description, extra.judged);
+        (carried ? toKeep : toResolve).push(f);
+      }
     }
     for (const f of toResolve) {
       await store.finding.resolve(f.id, f.version, input.evidence.runId ?? null);

@@ -158,3 +158,241 @@ describe("F24 (U-104): an accept that restates an earlier finding does not mark 
     }
   });
 });
+
+/**
+ * F24 fixup (U-104): the carry rule above is for a finding the accept may have written down
+ * again. A finding the code made from the critic's own structured answer is a different thing:
+ * "Acceptance criterion not met: X" is fixed when the accept marks X met, and a doc drift is
+ * fixed when the accept says there is none. Before, an accept that left only a note carried
+ * them all: the row said "Accepted, with 2 points" and the drawer listed "Acceptance criterion
+ * not met: tests pass (from an earlier review)" under an accept that marked "tests pass" met. In
+ * the real project, 3 of the 5 earlier serious findings on the two tasks sent back once were
+ * such criterion findings, and the accepts marked every criterion met in other words.
+ */
+describe("F24 fixup (U-104): what the accept judged fixed is resolved; a note alone carries nothing", () => {
+  const FOOTER = "The page has no footer.";
+  const CRITERION = (text: string) => `Acceptance criterion not met: ${text}`;
+
+  async function twoReviews(
+    revise: Parameters<typeof submitReply>[0],
+    accept: Parameters<typeof submitReply>[0],
+    evidence: Parameters<typeof baseEvidence>[0] = {},
+    tier: 1 | 2 = 1,
+  ) {
+    const w = await world({
+      replies: [
+        submitReply({ verdict: "revise", grade: 62, ...revise }),
+        closingReply(),
+        submitReply({ grade: 86, resolved: [], ...accept }),
+        closingReply(),
+      ],
+    });
+    const input = (runId?: string, over: Parameters<typeof baseEvidence>[0] = {}) => ({
+      subject: { kind: "task" as const, taskId: w.ids.task },
+      tier,
+      evidence: baseEvidence({ ...evidence, ...over, ...(runId ? { runId } : {}) }),
+    });
+    const first = await w.critic.review(input(), w.ctx());
+    const fix = await w.store.run.insert({
+      session_id: w.ids.session,
+      task_id: w.ids.task,
+      specialist: "coder",
+      model: "fake-sonnet",
+    });
+    return { w, first, input, fix };
+  }
+  const statusOf = async (
+    w: Awaited<ReturnType<typeof world>>,
+    reviewId: string,
+  ): Promise<Record<string, string>> =>
+    Object.fromEntries(
+      (await w.store.finding.forReview(reviewId)).map((f) => [f.description, f.status]),
+    );
+
+  it("an accept that marks the unmet criterion met and leaves only a note: the criterion finding and the rest are fixed, so the row stays quiet", async () => {
+    const { w, first, input, fix } = await twoReviews(
+      {
+        findings: [{ severity: "major", what: FOOTER }],
+        criteria: [{ text: "tests pass", met: false }],
+      },
+      {
+        findings: [{ severity: "note", what: "The report says 13 lines; there are 14." }],
+        criteria: [{ text: "tests pass", met: true }],
+      },
+    );
+    try {
+      const second = await w.critic.review(input(fix.id), w.ctx());
+      expect(second.verdict).toBe("accept");
+      // Before: both "wontfix", and the drawer listed them as points from an earlier review.
+      expect(await statusOf(w, first.reviewId as string)).toEqual({
+        [FOOTER]: "resolved",
+        [CRITERION("tests pass")]: "resolved",
+      });
+      expect([...(second.resolvedFindingIds ?? [])].sort()).toEqual(
+        [...(first.findingIds ?? [])].sort(),
+      );
+    } finally {
+      await w.close();
+    }
+  });
+
+  it("an accept with a point of its own that marks every criterion met in other words: the criterion finding is fixed, the earlier high it may restate is not", async () => {
+    // The real research task: review 1 "[unmet] Primary source with URL and date for RFC 5545,
+    // Google help, Apple docs"; review 2 "[met] Primary source with full URL and date for RFC
+    // 5545, Google help, Apple", every criterion met, and the Apple gap written down as low.
+    const { w, first, input, fix } = await twoReviews(
+      {
+        findings: [{ severity: "major", what: APPLE_HIGH }],
+        criteria: [
+          {
+            text: "Primary source with URL and date for RFC 5545, Google help, Apple docs",
+            met: false,
+          },
+          { text: "tests pass", met: true },
+        ],
+      },
+      {
+        findings: [{ severity: "minor", what: APPLE_LOW }],
+        criteria: [
+          {
+            text: "Primary source with full URL and date for RFC 5545, Google help, Apple",
+            met: true,
+          },
+          { text: "Tests pass", met: true },
+        ],
+      },
+      {
+        acceptanceCriteria: [
+          "The doc names a primary source for RFC 5545, Google and Apple, each with a full URL and the date it was read",
+          "tests pass",
+        ],
+      },
+    );
+    try {
+      const second = await w.critic.review(input(fix.id), w.ctx());
+      expect(second.verdict).toBe("accept");
+      const criterion = CRITERION(
+        "Primary source with URL and date for RFC 5545, Google help, Apple docs",
+      );
+      expect(await statusOf(w, first.reviewId as string)).toEqual({
+        [APPLE_HIGH]: "wontfix",
+        [criterion]: "resolved",
+      });
+      const ids = await w.store.finding.forReview(first.reviewId as string);
+      expect(second.resolvedFindingIds).toEqual([ids.find((f) => f.description === criterion)?.id]);
+    } finally {
+      await w.close();
+    }
+  });
+
+  it("an accept that names one criterion met and leaves another out: only the one it named is fixed", async () => {
+    const { w, first, input, fix } = await twoReviews(
+      {
+        criteria: [
+          { text: "src/math.ts exports clamp", met: false },
+          { text: "tests pass", met: false },
+        ],
+      },
+      {
+        findings: [{ severity: "minor", what: "No test covers a reversed range." }],
+        // The same words, other case and a full stop; the export criterion is not answered.
+        criteria: [{ text: "Tests pass.", met: true }],
+      },
+    );
+    try {
+      const second = await w.critic.review(input(fix.id), w.ctx());
+      expect(second.verdict).toBe("accept");
+      expect(await statusOf(w, first.reviewId as string)).toEqual({
+        [CRITERION("src/math.ts exports clamp")]: "wontfix",
+        [CRITERION("tests pass")]: "resolved",
+      });
+    } finally {
+      await w.close();
+    }
+  });
+
+  it("an earlier criterion the accept still marks unmet stays a point, whatever the other criteria say", async () => {
+    const { w, first, input, fix } = await twoReviews(
+      { criteria: [{ text: "tests pass", met: false }] },
+      {
+        // Unmet, but its own low finding names it, so no high is added and the accept stands.
+        findings: [{ severity: "minor", what: "tests pass only on the second run" }],
+        criteria: [
+          { text: "src/math.ts exports clamp", met: true },
+          { text: "tests pass", met: false },
+        ],
+      },
+    );
+    try {
+      const second = await w.critic.review(input(fix.id), w.ctx());
+      expect(second.verdict).toBe("accept");
+      expect(await statusOf(w, first.reviewId as string)).toEqual({
+        [CRITERION("tests pass")]: "wontfix",
+      });
+    } finally {
+      await w.close();
+    }
+  });
+
+  it("an earlier doc drift is fixed when the accept says there is none, and stays a point when the accept says nothing about it", async () => {
+    const drift = "docs/math.md does not mention clamp";
+    const said = await twoReviews(
+      { doc_drift: drift },
+      {
+        findings: [{ severity: "minor", what: "No test covers a reversed range." }],
+        doc_drift: "none",
+      },
+    );
+    try {
+      const second = await said.w.critic.review(said.input(said.fix.id), said.w.ctx());
+      expect(second.verdict).toBe("accept");
+      expect(await statusOf(said.w, said.first.reviewId as string)).toEqual({
+        [`Doc drift: ${drift}`]: "resolved",
+      });
+    } finally {
+      await said.w.close();
+    }
+    const silent = await twoReviews(
+      { doc_drift: drift },
+      { findings: [{ severity: "minor", what: "No test covers a reversed range." }] },
+    );
+    try {
+      const second = await silent.w.critic.review(silent.input(silent.fix.id), silent.w.ctx());
+      expect(second.verdict).toBe("accept");
+      expect(await statusOf(silent.w, silent.first.reviewId as string)).toEqual({
+        [`Doc drift: ${drift}`]: "wontfix",
+      });
+    } finally {
+      await silent.w.close();
+    }
+  });
+
+  it("at tier 2, the code's own doc drift finding is fixed by an accept whose change now carries the doc", async () => {
+    const drifting = {
+      changedFiles: ["packages/critic/src/rules.ts"],
+      moduleFilesTouched: ["packages/critic/src/rules.ts"],
+      docsTouched: [] as string[],
+    };
+    const { w, first, input, fix } = await twoReviews(
+      {},
+      { findings: [{ severity: "minor", what: "No test covers a reversed range." }] },
+      drifting,
+      2,
+    );
+    try {
+      const second = await w.critic.review(
+        input(fix.id, { docsTouched: ["docs/maintainers/critic.md"] }),
+        w.ctx(),
+      );
+      expect(second.verdict).toBe("accept");
+      expect(second.evidence).toContain("docs: no drift");
+      const rows = await statusOf(w, first.reviewId as string);
+      expect(Object.keys(rows)).toEqual([
+        "Doc drift: packages/critic changed without its maintainer doc (docs/maintainers/critic.md)",
+      ]);
+      expect(Object.values(rows)).toEqual(["resolved"]);
+    } finally {
+      await w.close();
+    }
+  });
+});
