@@ -7023,7 +7023,19 @@ review in a sentence (`reviewSentence`), the open findings (each once, however m
 raised it; a finding the critic named no fix for by what it found, never "Resolve it and show the
 evidence": `findingAsk`, review of run L3, L3-research-3), its open cards (`plainReason`: the
 retry card's text reads ""X" failed 4 times",
-"2 question(s)" reads "2 questions"). Each run has `kind`: `work` (a specialist's run) or
+"2 question(s)" reads "2 questions"). F24 (U-104): on a done task whose latest review accepted,
+`review.points` lists at most three (`POINTS_SHOWN`) of the points that review left, the most
+serious first, and `review.pointsMore` says "and N more in the review" for the rest and its notes;
+the task row's `check.pointsLine` says "Accepted, with 2 points from the critic"
+(`taskCheck`, from `TaskDisplayContext.points`, filled by `loadTaskDisplayContext`). A point is a
+finding of low and above on the accepting review, or an earlier finding that accept closed as
+"accepted as it is" without naming it fixed (the critic's carry rule, critic.md), marked "(from
+an earlier review)"; `acceptedPointsOf` reads the task's reviews back to the accept before. A
+note (info) is no point: it is counted in "and N more", never on the row (the real project's 13
+reviews: counting notes made 8 of 9 rows loud; without them 6, 5 of them real misses). The
+wording is `acceptedPoints`, `pointsLine`, `pointsMore` and `drawerPoints` in
+`daemon/task-words.ts`, which the UI's fake daemon imports. Test:
+`apps/ui/test/real-daemon-tasks.test.ts` "f24-accepted-notes". Each run has `kind`: `work` (a specialist's run) or
 `review` (the critic's run, `specialist: "critic"`, whose words are under `review`; it carries
 no report or files). A work run's report and files come from its session's log: the runner
 writes, per run of the task, `task.files` then `task.finished`, neither naming the run, so

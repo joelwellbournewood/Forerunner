@@ -536,6 +536,12 @@ export type TaskDisplay = z.infer<typeof TaskDisplay>;
 export const TaskCheck = z.object({
   label: z.enum(["Reviewed", "Reviewed and tried"]),
   tried: z.boolean(),
+  /**
+   * F24 (U-104): "Accepted, with 2 points from the critic" when the review that accepted the
+   * work left points (findings of low and above, and earlier ones it closed without naming them
+   * fixed); absent when it left none or only notes, and from an older service.
+   */
+  pointsLine: z.string().optional(),
 });
 export type TaskCheck = z.infer<typeof TaskCheck>;
 
@@ -772,6 +778,14 @@ export const TaskDetailView = z.object({
        * otherwise. Absent from an older service.
        */
       check: TaskCheck.nullable().optional(),
+      /**
+       * F24 (U-104): the points the accepting review left, at most three, the most serious
+       * first, in its words; an earlier one it closed without naming it fixed ends "(from an
+       * earlier review)". Absent when it left none, and from an older service.
+       */
+      points: z.array(z.string()).optional(),
+      /** "and 2 more in the review": the points and notes not listed; absent when none. */
+      pointsMore: z.string().optional(),
       /** What was run and tried for this review; absent from an older service or review. */
       evidence: TaskReviewEvidence.optional(),
     })

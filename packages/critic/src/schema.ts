@@ -120,7 +120,8 @@ export const SUBMIT_REVIEW_DESCRIPTION =
   "human), a one-paragraph summary, every finding with its severity, each acceptance criterion " +
   "with met true/false and the evidence, one criteria entry for each skill in the skills " +
   'section with "skill" set to its name, doc_drift, the checks you ran, the ids of earlier ' +
-  "findings now resolved, and for an escalate verdict the escalation reason " +
+  "findings now resolved (an earlier finding you write down again is not fixed: leave its id " +
+  "out), and for an escalate verdict the escalation reason " +
   "(unverified_finding, evidence_missing or limit) with the finding, the item listed under " +
   "'Evidence not available' or the limit it names; an escalate without one is recorded as the " +
   "verdict the findings justify. If it is refused, fix what the refusal names and call it again.";

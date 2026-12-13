@@ -8,6 +8,7 @@ import {
 import { isAbsolute } from "@forerunner/platform";
 import type {
   EventRow,
+  FindingRow,
   HumanRequestRow,
   JsonValue,
   MergeRecordRow,
@@ -38,10 +39,14 @@ import type { TaskCheck, TaskDetailView, TaskReviewEvidence, TaskView } from "./
 import { drawerRunLine } from "./credential-policy-view.ts";
 import { chfOf, verdictWords } from "./event-lines.ts";
 import {
+  type AcceptedPoints,
+  acceptedPoints,
+  drawerPoints,
   findingAsk,
   holdsTask,
   plainPlurals,
   plainReason,
+  pointsLine,
   type TaskDisplayContext,
 } from "./task-words.ts";
 
@@ -142,6 +147,7 @@ export async function loadTaskDisplayContext(
   }
   // ADR 0104: a done task says how it was checked ("Reviewed", "Reviewed and tried").
   const reviews = new Map<string, Pick<ReviewRow, "verdict" | "evidence">>();
+  const points = new Map<string, AcceptedPoints>();
   // merge-in-app: whether a done task's work is in main ("Merged", "Accepted · waiting for you
   // to merge"), from its merge record for the pull request it has now.
   const merges = new Map<string, MergeRecordRow>();
@@ -149,6 +155,9 @@ export async function loadTaskDisplayContext(
     if (t.status !== "done") continue;
     const latest = await store.review.latestForTask(t.id);
     if (latest) reviews.set(t.id, latest);
+    // F24 (U-104): the row says what the accepting review left.
+    const got = latest?.verdict === "accept" ? await acceptedPointsOf(store, t.id) : null;
+    if (got?.points.length) points.set(t.id, got);
     if (!t.pr_url) continue;
     const record = await store.mergeRecord.forTask(t.id).catch(() => undefined);
     if (record && record.pr_url === t.pr_url) merges.set(t.id, record);
@@ -167,6 +176,7 @@ export async function loadTaskDisplayContext(
     runs,
     agentNames,
     reviews,
+    ...(points.size ? { points } : {}),
     merges,
     ...(heldWork.size ? { heldWork } : {}),
     // R-queuedwords: a queued accept merges by itself in the automatic mode.
@@ -456,11 +466,42 @@ function writesIn(x: unknown): FolderWrites | undefined {
 export function taskCheck(
   task: Pick<TaskRow, "status" | "reason">,
   review: Pick<ReviewRow, "evidence"> | null | undefined,
+  points?: AcceptedPoints | null,
 ): TaskCheck | null {
   if (task.status !== "done" || !review || /accepted without review/i.test(task.reason))
     return null;
   const tried = (verificationIn(review.evidence)?.tried.length ?? 0) > 0;
-  return { label: tried ? "Reviewed and tried" : "Reviewed", tried };
+  // F24 (U-104): what the accepting review left, said under "Reviewed".
+  const n = points?.points.length ?? 0;
+  return {
+    label: tried ? "Reviewed and tried" : "Reviewed",
+    tried,
+    ...(n > 0 ? { pointsLine: pointsLine(n) } : {}),
+  };
+}
+
+/**
+ * F24 (U-104): what the review that accepted a task left (`acceptedPoints`), from its reviews
+ * the latest first and their findings. Reads back to the last accept before it, where the
+ * earlier findings it closed without naming them fixed are.
+ */
+export async function acceptedPointsOf(
+  store: StateStore,
+  taskId: string,
+): Promise<AcceptedPoints | null> {
+  const reviews = await store.review.forTask(taskId, {
+    orderBy: [
+      { column: "created_at", direction: "desc" },
+      { column: "id", direction: "desc" },
+    ],
+  });
+  if (reviews[0]?.verdict !== "accept") return null;
+  const read: { verdict: string; findings: FindingRow[] }[] = [];
+  for (const [i, r] of reviews.entries()) {
+    if (i > 0 && r.verdict === "accept") break;
+    read.push({ verdict: r.verdict, findings: await store.finding.forReview(r.id) });
+  }
+  return acceptedPoints(read);
 }
 
 /** The review's evidence for the drawer (ADR 0104), or undefined for a review without one. */
@@ -862,6 +903,11 @@ export async function taskDetail(
   });
   const latest = await store.review.latestForTask(task.id);
   const open = latest ? await store.finding.openFor(task.id) : [];
+  // F24 (U-104): the points the accepting review left, on a task its review closed.
+  const points =
+    latest?.verdict === "accept" && taskCheck(task, latest)
+      ? await acceptedPointsOf(store, task.id)
+      : null;
   const review = latest
     ? {
         id: latest.id,
@@ -870,7 +916,8 @@ export async function taskDetail(
         // Each thing the critic still asks for once, however many reviews raised it; what it
         // found when it named no fix, never the placeholder (`findingAsk`, L3-research-3).
         open: [...new Set(open.map((f) => plainReason(findingAsk(f), 160)))],
-        check: taskCheck(task, latest),
+        check: taskCheck(task, latest, points),
+        ...drawerPoints(points),
         ...(reviewEvidence(latest) ? { evidence: reviewEvidence(latest) } : {}),
       }
     : null;

@@ -300,13 +300,36 @@ function DrawerBody({
           {detail.review.check ? (
             <p data-testid="drawer-check">
               <Badge tone="good">{detail.review.check.label}</Badge>{" "}
+              {/* F24 (U-104): only what the critic read the work against, nothing more. */}
               {detail.review.check.tried
                 ? triedLine(detail.review.evidence?.tried ?? [])
-                : "The critic read the work against each point above."}
+                : "The critic read the work against what done looks like, as written above."}
             </p>
           ) : (
             <p>{detail.review.verdict}</p>
           )}
+          {detail.review.points?.length ? (
+            // F24 (U-104): what the critic left when it accepted, at most three, then a link.
+            <div data-testid="drawer-points">
+              <h4 className="mt-1 text-sm font-medium">Points from the critic</h4>
+              <ul className="list-disc pl-5">
+                {detail.review.points.map((p, i) => (
+                  // Two points can read the same; the place keeps each one.
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the list is read, never reordered
+                  <li key={i}>{p}</li>
+                ))}
+              </ul>
+              {detail.review.pointsMore ? (
+                <Link
+                  to={`/projects/${encodeURIComponent(task.projectId)}/reviews?review=${encodeURIComponent(detail.review.id)}`}
+                  className="text-xs text-blue-700 hover:underline dark:text-blue-300"
+                  data-testid="points-more"
+                >
+                  {detail.review.pointsMore}
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
           {detail.review.summary ? (
             <RichText
               text={detail.review.summary}

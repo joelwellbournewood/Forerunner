@@ -1703,7 +1703,7 @@ export function createDaemonApp(
       return taskView(t, chf(), specialistLimit, {
         display,
         runOrder: i,
-        check: taskCheck(t, ctx.reviews?.get(t.id)),
+        check: taskCheck(t, ctx.reviews?.get(t.id), ctx.points?.get(t.id)),
         // sk-carried-nc (W8j-mg4-loglines): the CHF booked for it, at each entry's own rate.
         ...(booked.has(t.id)
           ? {

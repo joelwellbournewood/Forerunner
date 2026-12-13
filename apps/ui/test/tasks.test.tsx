@@ -1,3 +1,4 @@
+import type { ReviewView } from "@forerunner/runtime/daemon/api-types";
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
 import { CREDENTIAL_WAIT_REASON, waitRowWords } from "@forerunner/runtime/session/credential-wait";
 import { GITHUB_WAIT_LABEL, GITHUB_WAIT_REASON } from "@forerunner/runtime/session/github-wait";
@@ -1254,8 +1255,9 @@ describe("Tasks tab (design §3.5)", () => {
     expect(row).not.toHaveTextContent(/checks only|tier/i);
     await user.click(within(row).getByTestId("task-title"));
     const drawer = await screen.findByTestId("task-drawer");
+    // F24 (U-104): the sentence says only what the critic read the work against.
     expect(await within(drawer).findByTestId("drawer-check")).toHaveTextContent(
-      "Reviewed The critic read the work against each point above.",
+      "Reviewed The critic read the work against what done looks like, as written above.",
     );
     await user.click(within(drawer).getByRole("button", { name: "Close" }));
 
@@ -1999,6 +2001,84 @@ describe("w15-review, wave 15", () => {
  * only the work (CHF 0.09; the run's own line said "This run may spend CHF 0.11"); and the
  * drawer's run line kept the figure it read when the drawer opened while the run spent on.
  */
+describe("f24-accepted-notes: an accepted review's points reach the row and the drawer (U-104)", () => {
+  const finding = (
+    n: number,
+    severity: "info" | "low" | "medium" | "high",
+    description: string,
+  ): ReviewView["findings"][number] => ({
+    id: `fnd_p${n}`,
+    reviewId: "rev_1",
+    taskId: "task_1",
+    severity,
+    description,
+    requiredAction: "",
+    status: "wontfix",
+    resolvedByRun: null,
+    fingerprint: `p${n}`,
+    createdAt: "2026-10-19T19:50:00.000Z",
+    version: 1,
+  });
+
+  it("the row says how many points the accepting review left; the drawer lists three, most serious first, and links the rest; the Reviews tab keeps them; notes alone add nothing", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const accepting = harness.daemon.state.reviews.find((r) => r.id === "rev_1");
+    if (!accepting) throw new Error("fixture rev_1 is missing");
+    accepting.findings = [
+      finding(1, "low", "No test checks the links."),
+      finding(2, "info", "The README has 13 lines, not 14."),
+      finding(3, "medium", "The page was not tried in a browser."),
+      finding(4, "low", "No Apple source covers how an iPhone opens an .ics file."),
+      finding(5, "low", "The retry loop hides a slow start."),
+    ];
+    renderApp("/projects/proj_atlas/tasks", harness);
+    // Before: the row said "Reviewed" and nothing else, however many points the critic left.
+    const row = await rowOf("task_1");
+    expect(await within(row).findByTestId("task-check")).toHaveTextContent(/^Reviewed$/);
+    expect(within(row).getByTestId("task-check-points")).toHaveTextContent(
+      /^Accepted, with 4 points from the critic$/,
+    );
+    await user.click(within(row).getByTestId("task-title"));
+    const drawer = await screen.findByTestId("task-drawer");
+    const points = await within(drawer).findByTestId("drawer-points");
+    expect(within(points).getByRole("heading")).toHaveTextContent(/^Points from the critic$/);
+    expect(
+      within(points)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "The page was not tried in a browser.",
+      "No test checks the links.",
+      "No Apple source covers how an iPhone opens an .ics file.",
+    ]);
+    const more = within(points).getByRole("link", { name: "and 2 more in the review" });
+    expect(more.getAttribute("href")).toBe("/projects/proj_atlas/reviews?review=rev_1");
+    expect(within(drawer).getByTestId("drawer-check")).toHaveTextContent(
+      "Reviewed The critic read the work against what done looks like, as written above.",
+    );
+    // The Reviews tab keeps listing all five, as accepted as they are.
+    await user.click(more);
+    const reviews = await screen.findByTestId("reviews");
+    const item = within(reviews)
+      .getAllByTestId("review")
+      .find((r) => r.textContent?.includes("The retry loop hides a slow start."));
+    expect(item).toBeDefined();
+    expect(within(item as HTMLElement).getAllByTestId("finding")).toHaveLength(5);
+
+    // Notes alone (info) make no point: the row and the drawer stay as they were.
+    accepting.findings = [finding(2, "info", "The README has 13 lines, not 14.")];
+    renderApp("/projects/proj_atlas/tasks", harness);
+    const quiet = await rowOf("task_1");
+    expect(await within(quiet).findByTestId("task-check")).toHaveTextContent(/^Reviewed$/);
+    expect(within(quiet).queryByTestId("task-check-points")).not.toBeInTheDocument();
+    await user.click(within(quiet).getByTestId("task-title"));
+    const again = await screen.findByTestId("task-drawer");
+    await within(again).findByTestId("drawer-check");
+    expect(within(again).queryByTestId("drawer-points")).not.toBeInTheDocument();
+  });
+});
+
 describe("l3-money-screens, run L3", () => {
   /** Amounts in micro-USD as a person reads them (CHF at the fake's rate of 0.8). */
   const chf = (usdMicro: number) => formatChf(money(usdMicro).chfMicro);

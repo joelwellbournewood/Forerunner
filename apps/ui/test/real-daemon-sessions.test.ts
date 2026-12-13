@@ -1733,13 +1733,25 @@ describe("d1109-oversize-start, run C", () => {
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
       // A01 (W8j-mgsk-leftcent, ADR 0008 amendment of 2026-12-09): what is left when it takes the
-      // task (the CHF 1.28 of the check less the part of a centime its planning took) is cut to
-      // whole centimes toward zero: CHF 1.27 (before: CHF 1.28, half-up).
+      // task is cut to whole centimes toward zero. It is the whole USD 1.60 of the check (the
+      // stand-in's planning spends nothing of the work budget), said at the session's booked
+      // rate (`sessionBookedRate`: its ledger's CHF over USD). Each ledger row is booked at 0.8
+      // and rounded to the micro-CHF, so the rows' sum moves that rate a hair either side of 0.8:
+      // CHF 1.27 under it, CHF 1.28 at or over it. F24 (U-104, the join of parts A, B and C):
+      // a prompt a few characters longer or shorter moved it across (part C's submit_review
+      // sentence turned 1.27 into 1.28 on its branch), so the figure is read from this
+      // session's own ledger here, never typed in.
+      const booked = await rt.store.costLedger.sum({ sessionId });
+      expect(booked.entries).toBeGreaterThan(0);
+      const bookedRate = booked.chf_micro / booked.usd_micro;
+      expect(Math.abs(bookedRate - 0.8)).toBeLessThan(0.001);
+      const leftChf = `CHF ${(Math.floor(Math.round(1_600_000 * bookedRate) / 10_000) / 100).toFixed(2)}`;
+      expect(["CHF 1.27", "CHF 1.28"]).toContain(leftChf);
       expect(
         said.filter((l) => l.startsWith('Took "Build the shop"')),
         said.join(" | "),
       ).toEqual([
-        'Took "Build the shop", larger than this session\'s work budget, with about CHF 1.27 left.',
+        `Took "Build the shop", larger than this session's work budget, with about ${leftChf} left.`,
       ]);
       const ended = await client.session(sessionId);
       expect(ended.summary ?? "").not.toContain("Nothing could run");

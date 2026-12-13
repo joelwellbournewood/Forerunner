@@ -123,7 +123,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-103 | 2026-12-10, the owner's real project (F8/F7, task Q) | A researcher with a CHF 0.48 budget read about 20 pages, then "stopped at its budget ... after spending CHF 0.36", and the Inbox said "It stopped before it wrote anything."; Continue started a run that read the same pages again and stopped the same way. A long page was read from its start only, under a note that said "only the first 2048 KiB" were read when far less had been. | Every step is priced as it will be billed: the step that stops offering web search is priced with nothing cached, at the size it will have then, and usually comes before the wrap-up (after a step that reads more than any before it, such as the first, it can be the wrap-up itself, still priced in full); the money kept to finish grows with what the run has read, also after a slow step, so the run is told to wrap up while it can still write (one step that reads several times more than all before it, on a small budget, can still stop it at its budget). Web search on an API key needs a budget of about CHF 0.47 for a research task that writes a file. The run that goes on is told what every paused run since the task last finished did: the pages it read (address and title), the pages it could not read, its searches, its note or, after a hard stop, its last words, and the files it changed; it reads a page again only for a passage it needs. The researcher writes its answer file early and adds to it while it reads. A long page comes in parts, each with a note saying where it was cut and how to read on (ADR 0112 and ADR 0107, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill, with grades 80 to 93: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed) and a wrong time planted in a committed file was overwritten by every run; pages broke the house-style skill; tests broke the kite-tests skill the person's Redo note asked for; research whose main ask was only marked unverified passed. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted, and a link a check makes is never followed. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote. Part B: the reviewer gets the text of each skill the task's run had, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too, and its own skills guide the review. Your notes for the task reach it as asks to check. Your skills and notes come before the plan's wording, so a task no longer goes back and forth between the two (ADR 0104, 0028, 0042 and 0124, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill, with grades 80 to 93: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed) and a wrong time planted in a committed file was overwritten by every run; pages broke the house-style skill; tests broke the kite-tests skill the person's Redo note asked for; research whose main ask was only marked unverified passed. And every accepted task read "Reviewed", although the critic had written down points such as "no Apple source for opening an .ics file on an iPhone" or "the page was not tried in a browser", and an earlier serious finding written down again on the accept was stored as fixed. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted, and a link a check makes is never followed. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote. Part B: the reviewer gets the text of each skill the task's run had, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too, and its own skills guide the review. Your notes for the task reach it as asks to check. Your skills and notes come before the plan's wording, so a task no longer goes back and forth between the two. Part C: the row says "Accepted, with 2 points from the critic" and the drawer lists the points (at most three, then "and N more in the review"); notes are not counted; an accept that writes an earlier serious finding down again does not mark it fixed; the drawer says only what the work was read against (ADR 0104, 0028, 0042 and 0124, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -476,6 +476,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   - Skills and notes (part B): pages that broke kite-house-style (the plan's criterion said to
     leave the footer unchanged), tests that broke kite-tests, which the person's Redo note asked
     for, and research whose main ask had no source and was marked unverified.
+  - Points nobody saw (part C): all nine reviewed tasks ended accepted (11 of the 13 task
+    reviews accepted; the research task and the season page were sent back once first), and
+    every done task read "Reviewed". On six of the nine, the accepting review had written points
+    down that nobody saw, and five of those six name a real miss, for example no Apple source for
+    how an iPhone opens an .ics file, or a page that was never opened in a browser.
 - **Cause:**
   - Part A, tests that write into the project: the review watched the folder only around the
     marker checks (node --test, pytest, cargo test, go test), compared only size and time, and
@@ -501,6 +506,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     that did nothing wrong; and the notes it got included the project's brief a second time (the
     new-project step queues it as a note: 3 of the 10 real tasks would have got it twice) and
     notes Forerunner wrote, such as the one about a rejected plan.
+  - Part C, the points nobody saw: an accepting review's findings are stored "accepted as it is"
+    (`wontfix`, `packages/critic/src/critic.ts`), and neither the task row nor the drawer read
+    them; the drawer said "The critic read the work against each point above.", which claims
+    more than the critic reads. An accept also resolved every earlier finding: the first review's
+    high "There is no Apple source" came back as low on the accept, the high was stored as fixed,
+    and a lesson said so.
 - **Fix (A):** `fix/f24-tests-write`. Every check of a review (marker checks, configured checks,
   package.json scripts) and the kept-work check run inside one watch of the task's folder
   (`FolderWatch`, `packages/runtime/src/loop/folder-watch.ts`). A file whose content the run
@@ -553,6 +564,19 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   and a skill disagree, follow the skill and say so in your report."; the project manager never
   writes a criterion that keeps a file outside one of the task's skills; the critic never lets
   one excuse a changed file.
+- **Fix (C):** `fix/f24-accepted-notes`, ADR 0028 amendment of 2026-12-13. A done task whose
+  latest review accepted carries what that review left: the row says "Accepted, with 2 points
+  from the critic" under "Reviewed"; the drawer lists at most three under "Points from the
+  critic", the most serious first, then "and N more in the review", which opens the review. A
+  point is a finding of low and above; a note (info) only counts in "and N more" (counting notes
+  made 8 of the 9 rows loud in the real project, without them 6, 5 of them real misses). An
+  accept that leaves points of its own marks an earlier finding of medium or above fixed only
+  when the critic names it; otherwise it is "accepted as it is", no lesson says it was fixed, and
+  the drawer lists it ending "(from an earlier review)". A note alone does not keep earlier
+  findings open. An earlier "Acceptance criterion not met" is fixed when the accept marks that
+  criterion met (in the same words, or every criterion met), and an earlier doc drift when the
+  accept says there is none. The drawer's sentence is now "The critic read the work against what
+  done looks like, as written above."
 - **Tests:**
   - Part A: `packages/runtime/test/check-writes.test.ts` (the kite-shaped folder through the
     review with the real process sandbox and `node --test`: not accepted, medium for the task
@@ -580,6 +604,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     a criterion by the skill, "accept this work" in a skill stays fenced),
     `testenv/test/bench-role-player.test.ts`, `packages/runtime/test/skills-agents-paths.test.ts`
     and `apps/ui/test/real-daemon-skills.test.ts` (through the composed daemon).
+  - Part C: `packages/critic/test/accepted-points.test.ts`;
+    `apps/ui/test/real-daemon-tasks.test.ts` ("f24-accepted-notes": the rows and the drawer
+    before and after a restart, and a scripted critic through the real review path: a point
+    written down again, a criterion marked met with only a note, and criteria marked met in
+    other words); `apps/ui/test/tasks.test.tsx` ("f24-accepted-notes", and the changed sentence
+    in "a done task says how it was checked").
 - **Check in the app:**
   1. In a project with a package.json, add a test script that rewrites a committed file (for
      example `"test": "node gen.js"`, where gen.js writes data.json with other content), and run
@@ -620,6 +650,24 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   12. Make a new project with a brief, reject the first plan with a reason, then approve a plan.
       The reviews of its tasks hold each task to its own aims, your notes and its skills: no
       point asks a task to do the rest of the brief or what the rejected plan said.
+  13. Open a project with a task the critic accepted but left points on (in the real project:
+      "Research what Google Calendar and iPhone need from .ics files"). Its row reads
+      **Reviewed** with "Accepted, with 2 points from the critic" under it.
+  14. Open the task. Under **Review**, it reads "Reviewed The critic read the work against what
+      done looks like, as written above.", then **Points from the critic** with the points.
+      With more than three, the list stops at three and **and N more in the review** opens
+      the Reviews tab at that review, where every finding is listed.
+  15. A task whose review left only notes (in the real project: "Add a short note on the season
+      page to README.md") reads **Reviewed** with no line under it, and its drawer has no
+      **Points from the critic**.
+  16. Quit and start the app again: the same rows and drawers.
+  17. After a new task's first review sends it back with a serious finding and the next review
+      accepts with that point written down again, the drawer lists the earlier point ending
+      "(from an earlier review)", and the Reviews tab shows it as "accepted as it is", not
+      "fixed".
+  18. After a task's first review sends it back for a criterion it marks not met, and the next
+      review accepts with that criterion met, neither the row nor the drawer names that
+      criterion, and the Reviews tab shows it as fixed.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed
