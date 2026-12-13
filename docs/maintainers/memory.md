@@ -312,10 +312,13 @@ the source the consolidation rule above recognises.
 `STANDARD_DOCS` = `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/overview.md`,
 `docs/architecture.md`, `docs/decisions/`, `docs/runbook.md`, `docs/data.md`, `docs/testing.md`
 (wave 8, ADR 0121: the guide leads the set; `docs/status.md` is out, W8-guide-2).
-`scaffoldDocs(repoDir, { name, goal?, repos?, guide? })` writes the missing ones from templates
+`scaffoldDocs(repoDir, { name, goal?, repos?, guide? }, { skip? })` writes the missing ones from templates
 with frontmatter `maintained-by: forerunner` and a `read_if` line, never touching an existing
 file (the directory entry maps to `docs/decisions/README.md`, whose template names decision
-files by day). The guide's two files are written only with `guide` (`GuideFacts`): `AGENTS.md`
+files by day). `skip` (repo-relative paths, as `docFile` names them; F18, U-107) leaves those
+templated docs out: the intake's docs pull request passes the docs a planned task writes on its
+own branch (`docsTasksWrite` in the runtime), so the two never add the same file; the guide is
+never skipped. The guide's two files are written only with `guide` (`GuideFacts`): `AGENTS.md`
 gets Forerunner's part appended to a person's file or replaced in place (`applyGuide`, between
 `GUIDE_START` and `GUIDE_END`), `CLAUDE.md` gets `@AGENTS.md` once (`applyGuideImport`); the
 result names them in `updated`. Forerunner's untouched status template (`STATUS_TEMPLATE`, compared

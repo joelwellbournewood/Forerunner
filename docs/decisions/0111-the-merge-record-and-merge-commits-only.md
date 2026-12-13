@@ -682,3 +682,32 @@ Decided in the review of the fix (same day):
    waits came after the checks wait, so with a short poll the last merge calls and their audit
    rows came after the session's time was up. A merge outside a session keeps the waits of point
    1 (its run's own limit is ten minutes).
+
+## Amendment (2026-12-13, step 3 of the real-project round): "builds on" only for what builds on it (F25, U-107)
+
+When the person's Merge on a chain stopped at one pull request (#N) that was left to the person,
+every record after #N in the merge order was left with "#M builds on #N, which is not merged
+yet: merge #N first.", also a record whose task does not build on #N: a sibling the pressed task
+also builds on (D builds on B and C, B on A; Merge on D merges A, B, C, D in that order; B
+stops; C was told it builds on B). Decided:
+
+1. **Only a record whose task builds on #N says so**: directly, or through a task whose merge is
+   not done (a task merged already put its branch into the base). The words are unchanged.
+2. **Any other record waits for the person's Merge, as any accepted pull request does**: left to
+   the person with no approval, "#M waits for you to merge it: press Merge on the Overview."
+   (outcome `not_allowed`), so the Overview offers Merge with no sentence and nothing in front of
+   it, and its Merge merges it on its own. A record that waited for what is left in its task's
+   folder keeps that wait's words. Nothing of it is merged by the stopped press itself: the
+   chain still stops at the first pull request that does not merge (the person asked for the
+   pressed one, which cannot merge yet).
+3. A record that waits for its checks still keeps the rest queued for the retry pass, whose gate
+   already looks at the task's own dependencies (`mayMerge`); unchanged.
+
+**On strict required status checks** (asked in the same step): GitHub documents only the status
+code of a refused merge call (`405 Method Not Allowed if merge cannot be performed`, REST "Merge a
+pull request"), not the message for a head that is behind the base under "Require branches to be
+up to date before merging", and none was recorded here, so nothing was decided on its words.
+Forerunner already brings the branch up to date itself when it can read the rule; the case
+left (a token that cannot read classic protection) reads "GitHub did not merge #N yet ..." after
+the waits of the F19 amendment. Sources and the reasoning are in
+`docs/maintainers/runtime.md` ("Strict required status checks").

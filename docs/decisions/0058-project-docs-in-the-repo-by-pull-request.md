@@ -154,3 +154,28 @@ A parallel item (A.2 intake) drafts doc content and will call `scaffoldDocs`.
    its hidden mark, its L-16 line or its branch's own marker; one that names no project is
    nobody's: no write, comment or rebuild, listed without Merge. The sole-linked fallback of
    W15-01 stays only for the status writer.
+
+## Amendment (2026-12-13, step 3 of the real-project round): a doc a planned task writes is left to that task (F18, U-107)
+
+On the real project, the approved plan's docs pull request (#65) drafted docs/testing.md over
+main's placeholder, and the plan's tests task (#74; the tester's instructions say to write the
+test command in docs/testing.md) rewrote the same placeholder on its own branch, which, as every
+task branch, starts from the default branch and not from the docs pull request. After the person
+merged #65, #74 conflicted with main in docs/testing.md: Forerunner had made the conflict
+itself. Decided:
+
+1. **The intake's docs pull request leaves out a standard doc that one of the project's planned
+   tasks writes** (the guide aside): one its specialist's own instructions name (the tester:
+   docs/testing.md) or one the task's title, outcome or acceptance criteria name by path. It is
+   neither drafted over nor added from the template; the pull request says "Left to the tasks
+   that write them: <paths>". The task writes it, and its review reads it.
+2. It holds whether the person merges the docs pull request before the tasks, after them, or
+   never. Only the pull request path does this: the first commit of an empty repository comes
+   before every task branch, and a folder project has no branches.
+3. Not chosen: building the tasks on the docs branch (each task's pull request would carry the
+   docs, so merging a task would merge docs the person was told to merge when they like, and a
+   closed docs pull request would still reach main), and merging the docs pull request first by
+   itself (the choice stays the person's).
+4. Left to the conflict card and its Redo, as before: a task added after the approval, a task
+   that changes another doc in passing, and the creation-time scaffold pull request, made before
+   any task exists.

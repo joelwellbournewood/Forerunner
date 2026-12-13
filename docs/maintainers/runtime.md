@@ -1897,7 +1897,27 @@ request (L4-github-107): only a first plan writes the doc set (a project with no
 no first plan finds its own intake pull request open, and the branch that commented ("Updated
 by Forerunner from the project's brief: ...") was removed; a
 drafted doc is written only where no file exists (`kept` otherwise) and `scaffoldDocs` fills
-the standard docs the model left out; a pull request that fails falls back to the workspace
+the standard docs the model left out. **A standard doc a planned task writes is left to that
+task** (F18, U-107): on the pull request path only (not the first commit of an empty repository,
+not the workspace), `writeDocsAsPullRequest` reads the project's tasks (written before the docs)
+and `docsTasksWrite` names the standard docs (the guide aside) that one of them, cancelled ones
+aside, writes on its own branch: those its specialist's instructions name (`SPECIALIST_DOCS`:
+the tester's rule 8, docs/testing.md; pinned against `evals/registry/specialists/*/specialist.md`
+by `intake-docs-no-conflict.test.ts`) and those its title, outcome or criteria name by path ("Add
+a short note to README.md"; a longer path such as kite/README.md does not count). `writeDocSet`
+neither drafts nor scaffolds them (`scaffoldDocs`' `skip`), and the pull request body says
+"Left to the tasks that write them: docs/testing.md" (the stored outcome is unchanged). Task
+branches start from the default branch (`PrTaskExecutor`), never from this pull request, so
+before, on the real project (10 Dec), docs pull request #65 drafted docs/testing.md over main's
+placeholder, the tester's #74 rewrote the same placeholder, and once the person merged #65, #74
+"conflicts with main in docs/testing.md". Leaving the doc out holds whether the person merges
+the docs pull request first, last or never; building the tasks on the docs branch was not chosen
+(their pull requests would carry the docs, and a closed docs pull request would still reach
+main), nor merging the docs first (a choice the person keeps). Not covered, and left to the
+conflict card and Redo: a task added after the approval, a task that changes another doc
+in passing (a coder updating docs/architecture.md after the critic's drift note), and the
+creation-time scaffold pull request (`ProjectDocs`, made before any task exists). A pull request
+that fails falls back to the workspace
 with `repo_error` on the card, and a docs failure after the rows is recorded on the card
 (`docs.error`) and logged. Reject writes a queue note only (the mark and the note one write).
 An answer by anyone but the request's human is refused (`wrong_human`), as are an unreadable
@@ -3955,7 +3975,13 @@ answer, so a restart loses nothing; then `mergeApproved` runs in the background
 (`ProjectPullRequests.background`, awaited by `idle()` and at the daemon's close): each record
 through `mergeRecorded` on the person's click, in order; one that waits for its checks keeps the
 rest queued for the retry pass (which keeps the order, above), one left to the person leaves the
-rest to the person with "#5 builds on #4, which is not merged yet: merge #4 first." (`buildsOnSentence`, the same words on the Overview's row, P7-11) A docs pull request
+rest to the person: "#5 builds on #4, which is not merged yet: merge #4 first." (`buildsOnSentence`, the same words on the Overview's row, P7-11)
+for a record whose task builds on #4, directly or through a task not merged yet
+(`buildsOnTask`), and the plain wait for the person's Merge ("#6 waits for you to merge it:
+press Merge on the Overview.", `waitsForYourMergeSentence`, `not_allowed`: the Overview offers
+Merge with no sentence) for one that does not, such as a sibling the pressed task also builds on
+(F25, U-107: before, every record after #4 in the order said it built on #4); a wait for the
+task's folder it held (`owedMergeWait`) keeps its words. A docs pull request
 (no task, no record) merges as it is through `ReviewedPrMerge.mergeAsIs`: one `merge_pr` call on its
 own narrow token with the person's approval, the branch's rules read first; never unattended, in
 either mode. Every merge ends with `changed(projectId)`, a `project` event, so the Overview reads
@@ -4257,7 +4283,8 @@ sentence and no card; the Overview still offers Merge (it is not in `NO_CLICK` o
 sentence, the session line is the record's sentence itself (the `pr.left_open` event carries it
 as `sentence`; `leftOpenLine`; F19 fixup: before, the line said "GitHub was still updating it"
 whatever GitHub had said), and the pull requests of a chain
-after it are left with "#68 builds on #67, which is not merged yet: merge #67 first." Tests:
+after it that build on it are left with "#68 builds on #67, which is not merged yet: merge #67
+first." (the others with the plain wait for the person's Merge, F25). Tests:
 `dependent-branches-merge.test.ts` ("f19: ...": one refusal after each merge, all three merge in
 order; refusals past every wait, then Merge again once GitHub is done; a real head move still
 `head_moved` at once; the fixup's `409` at the same head and "not mergeable", each once and past
@@ -4266,7 +4293,30 @@ the merge after "Allow sessions again"; a session merging by itself: its log lin
 sentence, and with little time left no merge call comes after its deadline),
 `event-lines.test.ts`, `real-daemon-merge.test.ts` ("F19: ...", also after the
 daemon starts again) and `apps/ui/test/real-daemon-quit.test.ts` ("F19 fixup: ...": Quit and Stop
-all during a wait, through the real daemon and a restart).
+all during a wait, through the real daemon and a restart); F25: "a chain that stops at one pull
+request says 'builds on' only of those that build on it ..." in the same f19 block.
+
+**Strict required status checks ("Require branches to be up to date before merging").** What
+GitHub's REST API answers when `PUT /repos/{owner}/{repo}/pulls/{n}/merge` is refused because the
+head is behind the base and the rule is on is not documented beyond its status code (asked in
+step 3, 13 Dec 2026; no repository setting was changed to find out). The "Merge a pull request"
+reference (https://docs.github.com/en/rest/pulls/pulls?apiVersion=2022-11-28#merge-a-pull-request)
+lists 200, 403, 404, `405 Method Not Allowed if merge cannot be performed`, `409 Conflict if sha
+was provided and pull request head did not match` and 422, with no example message for 405 or
+409; "About protected branches"
+(https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+says only that with strict checks "the branch must be up to date with the base branch before
+merging"; GraphQL's `MergeStateStatus` has `BEHIND` ("The head ref is out of date.",
+https://docs.github.com/en/graphql/reference/pulls, `MergeStateStatus`), while REST's
+`mergeable_state` values are not documented. No recorded response is in this repository, and the
+fake GitHub (`testenv/src/githost/ops.ts`) does not enforce required checks or strict. So the
+code is not changed for it: Forerunner brings the branch up to date itself before the merge
+whenever it can read the rule (`getBranchRules`: `strict_required_status_checks_policy` of a
+ruleset, readable with read access, or classic protection's `required_status_checks.strict`,
+readable by an admin only). The case left is a token that is not an admin on a repository with
+classic protection: there the refusal (a 405 whose message is not documented) goes through
+`hostRefused` like any other 405, and after the waits reads "GitHub did not merge #N yet: press
+Merge on the Overview in a moment, or merge it on GitHub." (true, if not the reason).
 Anything the person must act on (`checks_failed`, `conflict`, `head_moved`, `blocked_by_rules`,
 `merge_commits_off`, `failed`): `left_to_you` with one sentence and one non-blocking `decision`
 request, filed once per record (`fileLeftOpenRequest`: `why` is 'The critic accepted "<task>",

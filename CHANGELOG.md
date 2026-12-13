@@ -183,6 +183,16 @@ Problems and their status, released or not, are tracked in
   the merge before GitHub is asked again: the row says "Stop all stopped the merge of #67: it
   merges once you allow sessions again.", and Forerunner merges it once sessions are allowed again
   or the app starts again. In a session, those seconds never run past the session's time.
+- The plan's docs pull request no longer makes a conflict with a task of the same plan. It used
+  to write docs/testing.md while the plan's tests task wrote the same file, so after you merged
+  the docs, the tests task's pull request read "conflicts with main in docs/testing.md". A doc
+  that a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as
+  README.md) is now left to that task, and the docs pull request says so: "Left to the tasks that
+  write them: docs/testing.md". Both merge in either order (U-107, F18, ADR 0058).
+- When Merge on a pull request stops at one it builds on, only the pull requests that build on
+  that one say "#68 builds on #67, which is not merged yet: merge #67 first.". Another pull
+  request of the same press that does not build on it keeps its plain Merge on the Overview and
+  merges on its own (U-107, F25, ADR 0111).
 - A server a task made that opens its port and then crashes (it fails to read its config, say)
   is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
   server that never listens is no longer sent back for "it stopped before it listened (exit
