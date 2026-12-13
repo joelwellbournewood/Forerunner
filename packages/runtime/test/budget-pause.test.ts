@@ -1,4 +1,6 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import {
@@ -8,14 +10,19 @@ import {
   textReply,
   toolReply,
 } from "@forerunner/testenv";
+import { DEFAULT_CHF_PER_USD, formatChf, usdToChfMicro } from "@forerunner/billing";
 import { MemoryVault } from "@forerunner/vault";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cutOffNote, WRAP_UP_MARK, wrapUpText } from "../src/agent/loop.ts";
 import { lastSessionBlock, workingNowBlock } from "../src/conversation/project-facts.ts";
 import { composeRuntime, type DynamicCaps, type RuntimeApp } from "../src/daemon/compose.ts";
 import { requestWords } from "../src/daemon/request-words.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
-import { wrapUpLineOf } from "../src/enforcement/budget.ts";
+import {
+  type RunWrapUpLine,
+  SessionBudget,
+  wrapUpLineOf,
+} from "../src/enforcement/budget.ts";
 import { projectWorkspaceDir } from "../src/loop/docs.ts";
 import type { ChatMessage, ModelRequest } from "../src/provider/types.ts";
 import { wakeBudgetWaits } from "../src/session/budget-card.ts";
@@ -346,7 +353,7 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
       said.some((l) =>
         // A01 (ADR 0008): the review's room, CHF 0.0375, in whole centimes toward zero (before,
         // half-up: CHF 0.04); the run's CHF 0.2025 reads CHF 0.20.
-        /^This run may spend CHF 0\.20 \(CHF 0\.03 of the task's budget is kept for its review\): before a step that could take it past CHF [\d.]+ it is told to wrap up, keeping a reserve of CHF [\d.]+ to finish\.$/.test(
+        /^This run may spend CHF 0\.20 \(CHF 0\.03 of the task's budget is kept for its review\): before a step that could take it past CHF [\d.]+ it is told to wrap up, keeping at least CHF [\d.]+ to finish\.$/.test(
           l,
         ),
       ),
@@ -1293,7 +1300,7 @@ describe("w15-run, wave 15: the wrap-up's words say what is true (W15-16)", () =
 
   it("the start line names the real trigger, and the told line agrees with it", () => {
     expect(budgetLineWords(line, chf)).toBe(
-      "This run may spend CHF 0.15: before a step that could take it past CHF 0.07 it is told to wrap up, keeping a reserve of CHF 0.08 to finish.",
+      "This run may spend CHF 0.15: before a step that could take it past CHF 0.07 it is told to wrap up, keeping at least CHF 0.08 to finish.",
     );
     expect(wrapUpSentWords("researcher", 29_045, 187_500, line, chf)).toBe(
       "Told the researcher to wrap up: it spent CHF 0.02 of CHF 0.15, and its next step could take it past CHF 0.07.",
@@ -3188,7 +3195,7 @@ describe("l4-money-pause, run L4: a run under the project's budget or the month'
     // CHF 0.06, said in the whole centimes it holds (before, half-up: "may spend CHF 0.06 ... past
     // CHF 0.05"); a figure of what may be spent is never more than it is.
     expect(start).toBe(
-      "This run may spend CHF 0.05, the rest of the project's budget: it is told to wrap up before a step that could pass CHF 0.04, keeping CHF 0.01 to finish.",
+      "This run may spend CHF 0.05, the rest of the project's budget: it is told to wrap up before a step could pass CHF 0.04, keeping at least CHF 0.01 to finish.",
     );
     // It heard the wrap-up, inside the project's budget.
     expect(w.calls.filter(coderOn("Club history")).some(heardWrapUp)).toBe(true);
@@ -3213,7 +3220,7 @@ describe("l4-money-pause, run L4: a run under the project's budget or the month'
     const start = said.find((l) => l.startsWith("This run may spend")) ?? "";
     // A01 (ADR 0008): the same, in whole centimes toward zero (before: CHF 0.06 and CHF 0.05).
     expect(start).toBe(
-      "This run may spend CHF 0.05, the rest of this month's cap: it is told to wrap up before a step that could pass CHF 0.04, keeping CHF 0.01 to finish.",
+      "This run may spend CHF 0.05, the rest of this month's cap: it is told to wrap up before a step could pass CHF 0.04, keeping at least CHF 0.01 to finish.",
     );
     expect(r.runs.map((x) => x.outcome)).toEqual(["paused"]);
     expect(await spentOf(w.rt, r.taskId)).toBeLessThanOrEqual(75_000);
@@ -3235,10 +3242,10 @@ describe("l4-money-pause, run L4: an outer limit's start line is whole, with eve
 
   it("the project's budget with its review's room kept: the exact line", () => {
     expect(budgetLineWords(wrapUpLineOf(37_500, 5_000), chf, 37_500, "project")).toBe(
-      "This run may spend CHF 0.03, the rest of the project's budget after CHF 0.03 for its review: it is told to wrap up before a step that could pass CHF 0.02, keeping CHF 0.01 to finish.",
+      "This run may spend CHF 0.03, the rest of the project's budget after CHF 0.03 for its review: it is told to wrap up before a step could pass CHF 0.02, keeping at least CHF 0.01 to finish.",
     );
     expect(budgetLineWords(wrapUpLineOf(75_000, 5_000), chf, 0, "project")).toBe(
-      "This run may spend CHF 0.06, the rest of the project's budget: it is told to wrap up before a step that could pass CHF 0.05, keeping CHF 0.01 to finish.",
+      "This run may spend CHF 0.06, the rest of the project's budget: it is told to wrap up before a step could pass CHF 0.05, keeping at least CHF 0.01 to finish.",
     );
     expect(budgetLineWords(wrapUpLineOf(25_000, 20_000), chf, 12_500, "month")).toBe(
       "This run may spend CHF 0.02, the rest of this month's cap after CHF 0.01 for its review: too little to wrap up (two steps may cost CHF 0.03), so it pauses and keeps its work.",
@@ -3643,7 +3650,7 @@ describe("w8j-chf-budgets, wave 8: the wrap-up line follows the budget's CHF", (
       const chf = (usdMicro: number) =>
         `CHF ${(roundHalfUp(usdMicro * rate) / 1_000_000).toFixed(2)}`;
       expect(budgetLineWords(wrapUpLineOf(cap, 10_000), chf)).toBe(
-        "This run may spend CHF 2.00: before a step that could take it past CHF 1.60 it is told to wrap up, keeping a reserve of CHF 0.40 to finish.",
+        "This run may spend CHF 2.00: before a step that could take it past CHF 1.60 it is told to wrap up, keeping at least CHF 0.40 to finish.",
       );
       expect(wrapUpText(budgetUsdOfChf(1_000_000, rate), cap)).toContain(
         "this run has used 50% of what it may spend",
@@ -3733,4 +3740,279 @@ describe("w8j-chf-budgets, wave 8: the card's cut-replies figure is the exact su
       ],
     ]);
   }, 60_000);
+});
+
+/**
+ * F7 (task Q of the real project, 2026-12-12), through the runner, the executor and the routes
+ * the person reads, on an API key (the Messages API stand-in with its prompt cache and its web
+ * search, so the runtime prices Sonnet 5.5 as it does live): a researcher with a CHF 0.48 task
+ * budget searches, reads page after page, and its context grows. Before, the call that dropped
+ * the search offer was priced as if the cache held, was also its wrap-up, cost twice the reserve,
+ * and the run stopped at its budget: "It stopped before it wrote anything." Continue did it again.
+ */
+describe("F7: a researcher whose context grew wraps up in time and writes its file", () => {
+  const KEY = ["sk-ant-api03-", "f7-research-", "7".repeat(40)].join(""); // not-a-secret
+  const TITLE = "Find what calendar files need";
+  const FILE = "docs/calendar-research.md";
+  const SEARCH_PLAN = [1, 0, 0, 2];
+  /** CHF 0.48 at the default rate. */
+  const TASK_USD = 600_000;
+  const clock = new SimulatedClock("2026-12-12T09:00:00Z");
+  const home = mkdtempSync(join(tmpdir(), "fr-f7-research-"));
+  const isResearcher = (r: ModelRequest) =>
+    (r.system ?? "").includes("You are the researcher specialist") &&
+    JSON.stringify(r.messages).includes(TITLE);
+  const said = (r: ModelRequest) => JSON.stringify(r.messages);
+  let server: http.Server;
+  let base = "";
+  let n = 0;
+  let offeredBefore = 0;
+  const reads = (k: number) =>
+    Array.from({ length: k }, () => ({
+      name: "web_fetch",
+      input: { url: `${base}/spec${++n}.html` },
+    }));
+  const pageHtml = (path: string) =>
+    `<!doctype html><title>${path}</title><main>${Array.from(
+      { length: 200 },
+      (_, i) => `<p>${path} line ${i}: DTSTART, RRULE and VTIMEZONE notes for calendar files.</p>`,
+    ).join("")}</main>`;
+  const model = new FakeProvider({
+    clock,
+    latency: "none",
+    onNoMatch: "echo",
+    promptCache: true,
+    replies: [
+      submitReply({}, { times: Number.POSITIVE_INFINITY }),
+      closingReply(),
+      {
+        when: (r: ModelRequest) => isResearcher(r) && said(r).includes(`wrote ${FILE}`),
+        reply: {
+          text: `Wrote ${FILE}.\n\nWhere I stopped: the file names what Google Calendar and the iPhone need, with a source for each.\n\nLeft to do: nothing`,
+          usage: { output_tokens: 200 },
+        },
+        times: Number.POSITIVE_INFINITY,
+      },
+      // Told to wrap up, it finishes the step it was on (one more page), as task Q's did.
+      {
+        when: (r: ModelRequest) =>
+          isResearcher(r) && said(r).includes(WRAP) && !said(r).includes("finishing the step"),
+        get reply() {
+          return {
+            text: "finishing the step I was on",
+            toolCalls: reads(1),
+            usage: { output_tokens: 300 },
+          };
+        },
+        times: 1,
+      },
+      {
+        when: (r: ModelRequest) => isResearcher(r) && said(r).includes(WRAP),
+        reply: {
+          text: "Writing the answer now.",
+          toolCalls: [
+            {
+              name: "write_file",
+              input: {
+                path: FILE,
+                content: `# What calendar files need\n\n${"- DTSTART with a time zone (spec1).\n".repeat(200)}`,
+              },
+            },
+          ],
+          usage: { output_tokens: 2_600 },
+        },
+        times: Number.POSITIVE_INFINITY,
+      },
+      {
+        when: (r: ModelRequest) => {
+          if (!isResearcher(r) || !r.webSearch) return false;
+          offeredBefore = (said(r).match(/Searching, then reading/g) ?? []).length;
+          return true;
+        },
+        get reply() {
+          const k = SEARCH_PLAN[offeredBefore] ?? 2;
+          return {
+            text: "Searching, then reading what it found.",
+            searches: Array.from({ length: k }, (_, i) => ({ query: `ics file ${i}`, results: [] })),
+            get toolCalls() {
+              return reads(4);
+            },
+            usage: { output_tokens: 300 },
+          };
+        },
+        times: Number.POSITIVE_INFINITY,
+      },
+      {
+        when: isResearcher,
+        get reply() {
+          return { text: "Reading more pages.", toolCalls: reads(4), usage: { output_tokens: 300 } };
+        },
+        times: Number.POSITIVE_INFINITY,
+      },
+    ],
+  });
+  const standIn = messagesApiStandIn({ model, clock, search: { resultTokens: 20_000 } });
+  let rt: RuntimeApp;
+  let req: Req;
+
+  beforeAll(async () => {
+    server = http.createServer((q, res) => {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(pageHtml(q.url ?? "/"));
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+    rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home, FORERUNNER_HELPERS: "0" },
+      dirs,
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault({ [SECRET_NAMES.anthropic]: KEY }),
+      fetchImpl: standInFetch(standIn, {
+        fallback: async () => new Response("not here", { status: 404 }),
+      }),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.1.0-test",
+      sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+      startServices: false,
+      // The pages are on this computer: the page reader's development seam, as the bench uses.
+      webReadLoopback: true,
+    });
+    const { app, token } = createDaemonApp(rt);
+    req = (path: string, init: RequestInit = {}) =>
+      app.request(path, {
+        ...init,
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+          ...(init.headers ?? {}),
+        },
+      });
+  }, 120_000);
+  afterAll(async () => {
+    if (rt) await settleSessions(rt);
+    await rt?.close();
+    server?.closeAllConnections();
+    await new Promise<void>((r) => (server ? server.close(() => r()) : r()));
+    removeHomes([home]);
+  });
+
+  it("CHF 0.48 with room kept for its review: honest steps, the wrap-up in time, its file written; the log's lines read true", async () => {
+    const prechecks = vi.spyOn(SessionBudget.prototype, "precheck");
+    const records = vi.spyOn(SessionBudget.prototype, "record");
+    const projectId = (
+      (await (
+        await req("/projects", {
+          method: "POST",
+          body: JSON.stringify({ name: "Calendar notes", goal: "A calendar file the iPhone reads" }),
+        })
+      ).json()) as Json
+    ).id as string;
+    const created = await req(`/projects/${projectId}/tasks`, {
+      method: "POST",
+      body: JSON.stringify({
+        title: TITLE,
+        outcome: `${FILE} says what Google Calendar and the iPhone need, with sources`,
+        acceptanceCriteria: ["Every claim names the page it was read from"],
+        priority: "high",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: TASK_USD,
+        specialist: "researcher",
+        riskTier: 1,
+      }),
+    });
+    expect(created.status, await created.clone().text()).toBe(201);
+    const taskId = ((await created.json()) as Json).id as string;
+    const started = await req("/sessions", {
+      method: "POST",
+      body: JSON.stringify({ agentId: rt.agent.id, projectId, trigger: "manual" }),
+    });
+    expect(started.status, await started.clone().text()).toBe(202);
+    const sessionId = (((await started.json()) as Json).session as Json).id as string;
+    await waitFor(
+      async () => {
+        const s = (await (await req(`/sessions/${sessionId}`)).json()) as Json;
+        return ["completed", "stopped", "failed", "killed"].includes(String(s.status))
+          ? s
+          : undefined;
+      },
+      async () => `the session to end (${(await rt.store.task.mustGet(taskId)).status})`,
+      60_000,
+    );
+    const events = (await (await req(`/sessions/${sessionId}/events`)).json()) as Json[];
+    const log = lines(events);
+    const calls = standIn.requests.filter((r) => r.path === "/v1/messages" && r.status === 200);
+    const runs = (await rt.store.run.forTask(taskId)).filter((r) => r.specialist !== "critic");
+    const cards = ((await (await req("/inbox")).json()) as { requests: Json[] }).requests.filter(
+      (q) => q.taskId === taskId,
+    );
+    const runId = runs[0]?.id;
+    const checks = prechecks.mock.calls
+      .map((c, i) => ({ args: c, result: prechecks.mock.results[i] }))
+      .filter((c) => c.args[0] === runId && c.args[3] === "work");
+    const booked = records.mock.calls.filter((c) => c[0] === runId).map((c) => c[1]);
+    prechecks.mockRestore();
+    records.mockRestore();
+    const steps = checks.map((c, i) => ({
+      call: i + 1,
+      search: !!calls[i]?.webSearch,
+      estimate: c.args[2],
+      bill: booked[i],
+    }));
+    const cap = Number(checks[0]?.args[1]);
+    // The researcher searched and read pages, as task Q's did.
+    expect(steps[0]?.search).toBe(true);
+    expect(log.filter((l) => l.startsWith("read the web page")).length).toBeGreaterThanOrEqual(8);
+    // Every step's price is honest: no call was billed more than the worst case it was checked
+    // at, the one that dropped the search offer (and rewrote the cached conversation) included.
+    // Before: that call was checked at USD 0.099 and billed USD 0.169, and it was the wrap-up.
+    expect(
+      steps.filter((x) => x.bill !== undefined && x.bill > x.estimate),
+      JSON.stringify(steps),
+    ).toEqual([]);
+    const drop = steps.findIndex((x, i) => i > 0 && !x.search && steps[i - 1]?.search);
+    const wrapAt = checks.findIndex(
+      (c) => c.result?.type === "return" && c.result.value.decision === "wrap_up",
+    );
+    expect(wrapAt, JSON.stringify(steps)).toBeGreaterThan(0);
+    expect(drop === -1 || drop < wrapAt, JSON.stringify({ drop, wrapAt, steps })).toBe(true);
+    // Its file is written, the run finished within its cap and was reviewed: done.
+    const task = await rt.store.task.mustGet(taskId);
+    expect(task.status, log.join(" | ")).toBe("done");
+    expect(runs.map((x) => x.outcome)).toEqual(["completed"]);
+    expect(runs[0]?.cost_usd_micro ?? 0).toBeLessThanOrEqual(cap);
+    expect(
+      readFileSync(join(projectWorkspaceDir(rt.data.assets.projectsRoot, projectId), FILE), "utf8"),
+    ).toContain("DTSTART");
+    // The person never reads "It stopped before it wrote anything.": no card at all.
+    expect(cards.map((c) => [c.title, c.body])).toEqual([]);
+    expect(log.join(" | ")).not.toMatch(/stopped before it wrote anything|stopped at its budget/);
+    // The start line reads true: the reserve is at least what it names, and the run is told to
+    // wrap up before a step that could pass the line it names.
+    const chf = (usd: number) => formatChf(usdToChfMicro(usd, DEFAULT_CHF_PER_USD));
+    const first = checks[0]?.result;
+    const line =
+      first?.type === "return" ? (first.value.line as RunWrapUpLine | undefined) : undefined;
+    if (!line) throw new Error("no budget line at the run's first call");
+    expect(log).toContain(
+      `This run may spend ${chf(cap)} (${chf(TASK_USD - cap)} of the task's budget is kept for its review): before a step that could take it past ${chf(line.lineUsdMicro)} it is told to wrap up, keeping at least ${chf(line.reserveUsdMicro)} to finish.`,
+    );
+    const spentAtWrap = booked.slice(0, wrapAt).reduce((a, b) => a + b, 0);
+    expect(spentAtWrap).toBeLessThanOrEqual(line.lineUsdMicro);
+    // The wrap-up line names the line that applied, and it is true: the next step could pass it.
+    const applied =
+      checks[wrapAt]?.result?.type === "return"
+        ? (checks[wrapAt]?.result?.value.applied as RunWrapUpLine | undefined)
+        : undefined;
+    if (!applied) throw new Error("the wrap-up names no line");
+    expect(spentAtWrap + Number(checks[wrapAt]?.args[4])).toBeGreaterThan(applied.lineUsdMicro);
+    expect(applied.reserveUsdMicro).toBeGreaterThan(line.reserveUsdMicro);
+    expect(log).toContain(
+      `Told the researcher to wrap up: it spent ${chf(spentAtWrap)} of ${chf(cap)}, and its next step could take it past ${chf(applied.lineUsdMicro)}, keeping ${chf(applied.reserveUsdMicro)} to finish.`,
+    );
+  }, 120_000);
 });

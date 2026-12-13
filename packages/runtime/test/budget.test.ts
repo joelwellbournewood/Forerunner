@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   estimateCallUsdMicro,
   LOCAL_BUDGET_SOURCE,
+  lineAtStep,
   SessionBudget,
+  searchOfferAtStart,
+  searchOfferCovered,
+  wrapUpLineOf,
 } from "../src/enforcement/budget.ts";
 
 const mk = (cap = 1_000_000) =>
@@ -253,6 +257,97 @@ describe("session budget", () => {
     // A run first seen with spend booked has no line to read either.
     b.record("r9", 1);
     expect(b.lineFor("r9", 1_000_000, 60_000, "work")).toBeUndefined();
+  });
+
+  // F7 (task Q of the real project): a research run's context grows with every page it reads,
+  // and the reserve fixed at its first call (two first calls, or a fifth of the cap) no longer
+  // paid for a wrap-up and a write at 77,000 tokens. The reserve now follows the step: the larger
+  // of the fixed reserve and two steps at today's size.
+  it("F7: the reserve grows to two steps at today's size, and the wrap-up comes at that line", () => {
+    const b = mk(10_000_000);
+    expect(b.precheck("r1", 1_000_000, 100_000, "work").line?.lineUsdMicro).toBe(800_000);
+    b.record("r1", 540_000);
+    // Steps of 150 000 now: the reserve is 300 000, the line 700 000. 540 000 + 150 000 holds.
+    expect(b.precheck("r1", 1_000_000, 150_000, "work")).toEqual({ decision: "allow" });
+    expect(b.wrapUpLineNow("r1")).toMatchObject({ reserveUsdMicro: 300_000, lineUsdMicro: 700_000 });
+    // The start line stays what the run said at its start.
+    expect(b.wrapUpLineOf("r1")?.lineUsdMicro).toBe(800_000);
+    b.record("r1", 20_000);
+    // 560 000 + 150 000 passes 700 000, though not the 800 000 fixed at the start: wrap up now,
+    // and say the line that applied.
+    expect(b.precheck("r1", 1_000_000, 150_000, "work")).toEqual({
+      decision: "wrap_up",
+      applied: {
+        capUsdMicro: 1_000_000,
+        reserveUsdMicro: 300_000,
+        lineUsdMicro: 700_000,
+        firstCallUsdMicro: 100_000,
+        saveOnly: false,
+      },
+    });
+    expect(b.wrapReasonOf("r1")).toBe("line");
+    // Once.
+    b.record("r1", 100_000);
+    expect(b.precheck("r1", 1_000_000, 150_000, "work").decision).toBe("allow");
+  });
+
+  it("F7: the step is the call at its usual output cap, apart from a raised cap; the first call's reserve stays the least", () => {
+    const b = mk(10_000_000);
+    b.precheck("r1", 1_000_000, 100_000, "work");
+    b.record("r1", 450_000);
+    // A file-writing call with a raised output cap (worst case 300 000) whose step at the usual
+    // cap is 120 000: the reserve is 240 000 (line 760 000), not 600 000.
+    expect(b.precheck("r1", 1_000_000, 300_000, "work", 300_000, 120_000).decision).toBe("allow");
+    expect(b.wrapUpLineNow("r1")?.lineUsdMicro).toBe(760_000);
+    // Steps smaller than the first call never shrink the reserve kept from the start.
+    const c = mk(10_000_000);
+    expect(c.precheck("r1", 1_000_000, 300_000, "work").line?.reserveUsdMicro).toBe(600_000);
+    c.record("r1", 360_000);
+    expect(c.precheck("r1", 1_000_000, 50_000, "work").decision).toBe("wrap_up");
+    expect(c.wrapUpLineNow("r1")?.reserveUsdMicro).toBe(600_000);
+  });
+
+  it("F7: a tiny budget stays save only whatever its steps cost, and never hears a wrap-up", () => {
+    const b = mk(10_000_000);
+    expect(b.precheck("r1", 12_500, 6_600, "work").line?.saveOnly).toBe(true);
+    b.record("r1", 1_000);
+    expect(b.precheck("r1", 12_500, 9_000, "work").decision).toBe("allow");
+  });
+
+  it("F7: lineAtStep keeps the fixed reserve as the least, and the line never below 0", () => {
+    const fixed = wrapUpLineOf(450_000, 44_995);
+    expect(fixed).toMatchObject({ reserveUsdMicro: 90_000, lineUsdMicro: 360_000 });
+    expect(lineAtStep(fixed, 40_000)).toEqual(fixed);
+    expect(lineAtStep(fixed, 90_000)).toMatchObject({
+      reserveUsdMicro: 180_000,
+      lineUsdMicro: 270_000,
+      firstCallUsdMicro: 44_995,
+      saveOnly: false,
+    });
+    expect(lineAtStep(fixed, 300_000).lineUsdMicro).toBe(0);
+  });
+
+  it("F7: the search offer stands only while the call that drops it, priced with nothing cached, still fits below the line", () => {
+    const o = {
+      lineUsdMicro: 300_000,
+      spentUsdMicro: 100_000,
+      callUsdMicro: 50_000,
+      searchesUsdMicro: 60_000,
+      roomUsdMicro: 1_000_000,
+    };
+    expect(searchOfferCovered(o)).toBe(true);
+    expect(searchOfferCovered({ ...o, dropUsdMicro: 90_000 })).toBe(true);
+    expect(searchOfferCovered({ ...o, dropUsdMicro: 90_001 })).toBe(false);
+    // At the start the drop is a call the size of the first: task Q's cap with a search of
+    // USD 0.15 left room for two before, one now.
+    const start = {
+      capUsdMicro: 450_000,
+      firstCallUsdMicro: 45_000,
+      perSearchUsdMicro: 150_000,
+      searchesLeft: 10,
+    };
+    expect(searchOfferAtStart(start)).toBe(1);
+    expect(searchOfferAtStart({ ...start, perSearchUsdMicro: 60_000 })).toBe(2);
   });
 
   it("estimates conservatively from input tokens and max output", () => {

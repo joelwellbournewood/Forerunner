@@ -198,6 +198,103 @@ describe("the Agent SDK path's wrap-up message (budget-stop)", () => {
     ).toBeUndefined();
   });
 
+  it("F7: a run whose steps grow hears its wrap-up while two steps of today's size are left, and finishes within its cap", async () => {
+    // Task Q's lesson on the Agent SDK path: each step sends what the last one sent and more,
+    // so two steps at the end cost more than two first steps. The reserve follows the step: the
+    // larger of a fifth of the cap and two steps at today's size. Here each step's prompt is
+    // 10,000 tokens more than the last (100,000 at the first); told to wrap up, the run reports
+    // in its next step. The driver checks before every next call, after the report too (it
+    // cannot know none follows), so the report and that look ahead are the two steps kept.
+    const h = harness();
+    const outputs: Record<string, unknown>[] = [];
+    let heardAt = -1;
+    const turn = (i: number, content: Record<string, unknown>[]) => ({
+      type: "assistant",
+      message: {
+        id: `msg_${i}`,
+        content,
+        usage: {
+          input_tokens: 100_000 + 10_000 * i,
+          output_tokens: 1,
+          cache_read_input_tokens: 0,
+          cache_creation_input_tokens: 0,
+        },
+      },
+    });
+    const q: QueryLike = ({ options }) => {
+      const hooks = (options as { hooks: { PostToolUse: { hooks: Hook[] }[] } }).hooks;
+      const post = hooks.PostToolUse[0]?.hooks[0] as Hook;
+      return (async function* () {
+        for (let i = 0; i < 12; i++) {
+          yield turn(i, [{ type: "tool_use", id: `t${i}`, name: "mcp__forerunner__echo" }]);
+          const out = await post({
+            tool_name: "mcp__forerunner__echo",
+            tool_input: { text: "x" },
+            tool_use_id: `t${i}`,
+            tool_response: "ok",
+          });
+          outputs.push(out);
+          const heard = (out.hookSpecificOutput as { additionalContext?: string } | undefined)
+            ?.additionalContext;
+          // Told to wrap up: the report is its next step.
+          if (heard) {
+            heardAt = i;
+            yield turn(i + 1, [
+              { type: "text", text: "Where I stopped: all parts.\n\nLeft to do: nothing" },
+            ]);
+            break;
+          }
+        }
+        yield {
+          type: "result",
+          subtype: "success",
+          is_error: false,
+          result: "Where I stopped: all parts.\n\nLeft to do: nothing",
+          total_cost_usd: 0,
+        };
+      })();
+    };
+    const events: RunEvent[] = [];
+    const res = await new SdkAgentDriver({
+      hooks: h.hooks,
+      kill: h.kill,
+      clock: h.clock,
+      queryImpl: q,
+    }).run({
+      token: issue(h, { allowedTools: ["echo"], budgetUsdMicro: 1_000_000 }),
+      budget: budget("sess-1", 50_000_000, h.clock),
+      billingSourceId: "bs",
+      credential: { kind: "oauth_token", value: "oat-value" },
+      model: "claude-sonnet-5-5",
+      systemPrompt: "sys",
+      prompt: "p",
+      cwd: process.cwd(),
+      tools: registry(),
+      pricing: flatPricing,
+      timeoutMs: 60_000,
+      wrapUp: WRAP_UP_TEXT,
+      onEvent: (e) => events.push(e),
+    });
+    // The start line keeps a fifth of the cap; the wrap-up comes after the fifth step, when two
+    // steps of today's size (2 x 144,097) are more than that fifth: spent 600,005 + 144,097 is
+    // past 1,000,000 - 288,194. Before, the fixed fifth told it after the sixth step (spent
+    // 750,005); its report took it to 910,006, and the look ahead was refused at the cap: the
+    // run that had finished ended "budget_exceeded".
+    expect(events.find((e) => e.type === "budget_line")).toMatchObject({
+      capUsdMicro: 1_000_000,
+      reserveUsdMicro: 200_000,
+      lineUsdMicro: 800_000,
+    });
+    expect(heardAt).toBe(4);
+    expect(events.find((e) => e.type === "wrap_up_sent")).toMatchObject({
+      spentUsdMicro: 600_005,
+      lineUsdMicro: 711_806,
+      reserveUsdMicro: 288_194,
+    });
+    expect(res.outcome, String(res.error)).toBe("completed");
+    expect(res.costUsdMicro).toBeLessThanOrEqual(1_000_000);
+  });
+
   it("a budget too small for even its first call still says its save-only line (review of budget-stop)", async () => {
     const h = harness();
     let started = false;

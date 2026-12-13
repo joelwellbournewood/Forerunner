@@ -60,10 +60,10 @@ describe("d1116-budget-all, run C: the room a work run keeps for its review (BA-
       saveOnly: false,
     };
     expect(budgetLineWords(line, chf, 125_000)).toBe(
-      "This run may spend CHF 0.70 (CHF 0.10 of the task's budget is kept for its review): before a step that could take it past CHF 0.56 it is told to wrap up, keeping a reserve of CHF 0.14 to finish.",
+      "This run may spend CHF 0.70 (CHF 0.10 of the task's budget is kept for its review): before a step that could take it past CHF 0.56 it is told to wrap up, keeping at least CHF 0.14 to finish.",
     );
     expect(budgetLineWords(line, chf, 0)).toBe(
-      "This run may spend CHF 0.70: before a step that could take it past CHF 0.56 it is told to wrap up, keeping a reserve of CHF 0.14 to finish.",
+      "This run may spend CHF 0.70: before a step that could take it past CHF 0.56 it is told to wrap up, keeping at least CHF 0.14 to finish.",
     );
     expect(budgetLineWords(line, chf)).toBe(budgetLineWords(line, chf, 0));
     expect(budgetLineWords({ ...line, saveOnly: true }, chf, 125_000)).toBe(

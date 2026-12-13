@@ -624,10 +624,11 @@ export class HelperRuns {
     const share = Math.min(HELPER_SHARE, brief.budgetShare ?? HELPER_SHARE);
     // fixup2 of helpers-visible (item E): a helper's spend counts as its parent's, so it never
     // takes the parent past its wrap-up line (ADR 0112): the reserve the run's start line names
-    // ("keeping a reserve of CHF 0.05 to finish") is whole when the parent hears its wrap-up.
+    // ("keeping at least CHF 0.05 to finish") is whole when the parent hears its wrap-up.
     // Before, a helper asked just below the line could spend a quarter of the reserve. A run
-    // with no line (save only, or none fixed yet) keeps its share alone.
-    const line = b.wrapUpLineOf(p.runId);
+    // with no line (save only, or none fixed yet) keeps its share alone. F7: the line as it
+    // stands at the parent's last step, its reserve grown with the parent's context.
+    const line = b.wrapUpLineNow(p.runId);
     const belowLine =
       line && !line.saveOnly ? Math.max(0, line.lineUsdMicro - spent) : Number.POSITIVE_INFINITY;
     const capUsdMicro = Math.min(

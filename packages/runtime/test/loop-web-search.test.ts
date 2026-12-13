@@ -258,9 +258,11 @@ describe("the agent loop with web search on the API key ('web-search')", () => {
   it("max_uses never lets the searches' worst case pass the money left; too little money leaves the tool out", async () => {
     const per = PRICING.searches?.(1) ?? 0;
     expect(per).toBeGreaterThan(WEB_SEARCH_USD_MICRO);
-    // A cap that pays the first call and about two searches' worst case.
+    // A cap that pays the first call, about two searches' worst case and (F7) the call that
+    // drops the offer, priced with nothing cached. USD 0.20 paid the first two alone: it now
+    // offers no search, as the case below shows.
     const starts: number[] = [];
-    const w = setup([textReply("x")], { runCap: 200_000 });
+    const w = setup([textReply("x")], { runCap: 300_000 });
     const res = await w.run();
     for (const e of w.events) if (e.type === "model_call_start") starts.push(e.estimateUsdMicro);
     const maxUses = Number(w.standIn.requests[0]?.webSearch?.max_uses);
@@ -268,8 +270,15 @@ describe("the agent loop with web search on the API key ('web-search')", () => {
     expect(maxUses).toBeGreaterThan(0);
     expect(maxUses).toBeLessThan(10);
     // The call's worst case, its searches included, stays within the run's cap.
-    expect(starts[0]).toBeLessThanOrEqual(200_000);
-    expect(maxUses * per).toBeLessThanOrEqual(200_000);
+    expect(starts[0]).toBeLessThanOrEqual(300_000);
+    expect(maxUses * per).toBeLessThanOrEqual(300_000);
+    // F7: the first call and its searches leave the drop below the run's line.
+    const line = w.events.find((e) => e.type === "budget_line");
+    if (line?.type !== "budget_line") throw new Error("no budget line");
+    expect((starts[0] ?? 0) + line.firstCallUsdMicro).toBeLessThanOrEqual(line.lineUsdMicro);
+    const tight = setup([textReply("x")], { runCap: 200_000 });
+    await tight.run();
+    expect(tight.standIn.requests[0]?.webSearch).toBeUndefined();
 
     const poor = setup([textReply("x")], { runCap: per });
     const r2 = await poor.run();
@@ -677,13 +686,30 @@ describe("w15-run, wave 15: the web search offer is fixed for the run, so the ca
     const firstGone = offered.indexOf(null);
     expect(firstGone, offered.map((d) => (d === null ? "-" : "S")).join("")).toBeGreaterThan(0);
     expect(offered.slice(firstGone).every((d) => d === null)).toBe(true);
-    // Each call reads at least what the previous call read and wrote, except at the one drop.
+    // Each call reads at least what the previous call read and wrote. The one drop rewrites the
+    // cached conversation, and its price says so (F7, task Q: the drop was priced as if the
+    // cache held, billed twice its estimate, and it was the run's wrap-up).
     const ends = events.filter(
       (e): e is Extract<RunEvent, { type: "model_call_end" }> => e.type === "model_call_end",
     );
+    const starts = events.filter(
+      (e): e is Extract<RunEvent, { type: "model_call_start" }> => e.type === "model_call_start",
+    );
     expect(ends.length).toBe(calls.length);
+    ends.forEach((e, i) =>
+      expect(
+        e.costUsdMicro,
+        `call ${i + 1}${i === firstGone ? " (the drop)" : ""}: billed ${e.costUsdMicro}, checked at ${starts[i]?.estimateUsdMicro}`,
+      ).toBeLessThanOrEqual(starts[i]?.estimateUsdMicro ?? 0),
+    );
     for (let i = 1; i < ends.length; i++) {
-      if (i === firstGone) continue;
+      if (i === firstGone) {
+        expect(ends[i]?.usage.cache_read_input_tokens ?? 0).toBeLessThan(
+          (ends[i - 1]?.usage.cache_read_input_tokens ?? 0) +
+            (ends[i - 1]?.usage.cache_creation_input_tokens ?? 0),
+        );
+        continue;
+      }
       const prev = ends[i - 1]?.usage;
       const cur = ends[i]?.usage;
       expect(
@@ -696,9 +722,6 @@ describe("w15-run, wave 15: the web search offer is fixed for the run, so the ca
     // The searches never pass the task's searches left.
     expect(res.webSearches).toBeLessThanOrEqual(10);
     // Every call that offered the tool counted its whole max_uses in its worst case.
-    const starts = events.filter(
-      (e): e is Extract<RunEvent, { type: "model_call_start" }> => e.type === "model_call_start",
-    );
     calls.forEach((c, i) => {
       const n = Number(c.webSearch?.max_uses ?? 0);
       if (n > 0)

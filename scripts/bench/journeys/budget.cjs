@@ -225,14 +225,14 @@ async function main() {
   );
   check(
     "the run's log line names the reserve",
-    lines.some((l) => /keeping a reserve of CHF [\d.]+ to finish/.test(l)),
+    lines.some((l) => /keeping at least CHF [\d.]+ to finish/.test(l)),
     lines.join(" | "),
   );
   // Said by what was spent and the reserve, never "about a fifth is left" (review of budget-stop).
   check(
     "the wrap-up's log line says what was spent and the reserve kept",
     lines.some((l) =>
-      /^Told the coder to wrap up: it spent CHF [\d.]+ of CHF [\d.]+, and its next step could take it past CHF [\d.]+\.$/.test(
+      /^Told the coder to wrap up: it spent CHF [\d.]+ of CHF [\d.]+, and its next step could take it past CHF [\d.]+(, keeping CHF [\d.]+ to finish)?\.$/.test(
         l,
       ),
     ) && !lines.some((l) => /a fifth of this task's budget is left/.test(l)),
