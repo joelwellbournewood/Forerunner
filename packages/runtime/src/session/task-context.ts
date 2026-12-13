@@ -7,6 +7,7 @@ import {
   type RunHandoff,
   type RunKept,
 } from "./budget-pause.ts";
+import { isProjectBriefNote } from "./next-session.ts";
 import { TASK_FILES_EVENT } from "./peers.ts";
 import { isPersonTask, personAnswersOn } from "./person-questions.ts";
 import { continuesOf } from "./task-list-notes.ts";
@@ -333,7 +334,9 @@ const MAX_NOTE_CHARS = 1_500;
  * the review): the person's notes this task's briefs carried, from the runner's `task.notes`
  * events in the task's sessions (each run's, and `sessionIds`), oldest first across them, each
  * read again from the queue (kept after a session consumes it); the latest `MAX_NOTES`. One line
- * each, quoted as data.
+ * each, quoted as data. Fixup item 2: only items the person wrote (`author_human`), and never
+ * the intake's "Project brief:" note (`isProjectBriefNote`), which the review quotes once already
+ * as the project's brief.
  */
 async function personNotesOn(
   store: StateStore,
@@ -360,6 +363,11 @@ async function personNotesOn(
     const item = await store.queue.get(id).catch(() => undefined);
     const kind = item ? ASK_KINDS[item.kind] : undefined;
     if (!item || !kind || !item.text.trim()) continue;
+    // Fixup item 2: only the person's own words (an agent's note, as the intake's after a
+    // rejected plan or one the chat's model made up, has no author_human); and the intake's
+    // "Project brief:" note is the brief the review already quotes as the person's brief for
+    // the project, not a note for this task.
+    if (!item.author_human || isProjectBriefNote(item)) continue;
     out.push(`- ${kind}: ${JSON.stringify(quote(item.text, MAX_NOTE_CHARS))}`);
   }
   return out.slice(-MAX_NOTES);

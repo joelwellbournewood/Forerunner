@@ -155,11 +155,16 @@ deep-review timeout (10 min by default). Second review of this follow-up: 84, ac
 
 ## Amendment 2026-12-13 (F24 part B, U-104): a skill the work breaks sends it back
 
-Item 2 stands with one more rule in code. A task review that quotes skills (ADR 0124 amendment
-2026-12-13) needs one criteria entry per skill, with `skill` set to its name: `submit_review`
-refuses a review that leaves one out and names the missing skills, nothing is recorded, and the
-critic answers again in the same run (a verdict in text that leaves one out is no verdict). An
-entry not met becomes a high finding before the rules run, "Does not follow the <name> skill:
-<entry>", unless the critic already wrote a blocking finding for it, so the review never accepts
-work that breaks a skill the person switched on for it. A skill is judged whole, never split by
-bullet line.
+Item 2 stands with one more rule in code. A task review that quotes the skills the task's run
+had (ADR 0124 amendment 2026-12-13) needs one criteria entry per skill, with `skill` set to its
+name: `submit_review` refuses a review that leaves one out and names the missing skills, nothing
+is recorded, and the critic answers again in the same run (a verdict in text that leaves one out
+is no verdict). The critic's own skills that the run did not have are guidance on how to review
+and need no entry. An entry not met becomes a high finding before the rules run, "Does not
+follow the <name> skill: <entry>" ("Does not meet what the <name> skill asks: <entry>" for an
+entry the critic chose to give one of its own), unless the critic already wrote a blocking
+finding for it, so the review never accepts work that breaks a skill the person switched on for
+it. A skill is judged whole, never split by bullet line. The other half of the same default
+lives in the prompt, not in code: a plan criterion that keeps a file as it was is met for the
+changes a skill or the person's note asks for, so the unmet-criterion rule does not send back
+work for following the skill (ADR 0124 item 50).

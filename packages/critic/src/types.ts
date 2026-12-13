@@ -107,6 +107,12 @@ export interface VerificationRecord {
 export interface ReviewSkillText {
   name: string;
   text: string | null;
+  /**
+   * F24 part B fixup (item 3): "work", a skill the task's work run had, is a rule the work must
+   * follow, one verdict each; "review", a skill on for the critic that the work run did not
+   * have, is guidance on how to review (as SK-31 gave it), with no verdict asked.
+   */
+  use: "work" | "review";
 }
 
 export interface ReviewEvidence {
@@ -139,12 +145,14 @@ export interface ReviewEvidence {
    */
   personGave?: string;
   /**
-   * F24 part B (ADR 0124 amendment 2026-12-13): the skills the work must follow, quoted as the
-   * person chose them: the skills the task's work run had (its Run row's record) and those on
-   * for the critic, in that order. Rendered under their own section after the acceptance
-   * criteria, each text in a fence it cannot close; every skill here needs one verdict
-   * (`criteria` with `skill`), or `submit_review` refuses. Set by the critic from
-   * `ReviewContext.skills` for a task review; absent otherwise.
+   * F24 part B (ADR 0124 amendment 2026-12-13, fixup): the skills a task review quotes, as the
+   * person chose them: the skills the task's work run had (its Run row's record; `use` "work")
+   * and those on for the critic that the run did not have (`use` "review"), in that order.
+   * Rendered after the acceptance criteria, the work's under "Skills the work must follow" and
+   * the critic's own under "Skills for your review", each text in a fence it cannot close. Every
+   * work skill needs one verdict (`criteria` with `skill`), or `submit_review` refuses; the
+   * critic's own are guidance and need none. Set by the critic from `ReviewContext.skills` for a
+   * task review; absent otherwise.
    */
   skills?: readonly ReviewSkillText[];
   /**

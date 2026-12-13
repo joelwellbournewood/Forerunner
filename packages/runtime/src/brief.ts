@@ -84,9 +84,12 @@ export function renderBrief(b: DelegationBrief): string {
  * F24 part B (ADR 0124 amendment 2026-12-13): the line a task's brief carries under its skills'
  * listing. The person's skills come before the plan's wording: a plan line that keeps a file as
  * it was never excuses a changed file from a skill the task carries (the review checks it).
+ * Fixup item 1: where the two disagree the worker follows the skill and says so, so the review
+ * sees why the file changed more than the plan said (the critic counts the plan's criterion met
+ * for what the skill asked).
  */
 export const SKILLS_PRECEDENCE_LINE =
-  "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.";
+  "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.";
 
 /**
  * skills-run (SK-1, SK-3): the brief's '## Skills you may use' section, the run's only listing

@@ -32,11 +32,6 @@
           {
             "text": "NOTES.md lists the merged change",
             "met": true
-          },
-          {
-            "text": "One line per merged change",
-            "met": true,
-            "skill": "release-notes"
           }
         ],
         "checks_run": []

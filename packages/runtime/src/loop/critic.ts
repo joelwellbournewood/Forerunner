@@ -449,9 +449,10 @@ export class CriticLoop implements CriticPort {
 
   /**
    * skills-agents (SK-31) and F24 part B: a task review's skills: those the task's work run had
-   * (`work`) and those on for the critic in the task's project now, each once; their texts as
-   * the review quotes them (`reviewSkillTexts`, within the caps), the section's tokens, the
-   * use_skill tool and the Run row's artifact. Null: none (or no skills port).
+   * (`work`: rules the work must follow, a verdict each) and those on for the critic in the task's
+   * project now that the run did not have (fixup item 3: guidance on how to review), each once;
+   * their texts as the review quotes them (`reviewSkillTexts`, within the caps), the sections'
+   * tokens, the use_skill tool and the Run row's artifact. Null: none (or no skills port).
    */
   async reviewSkillsFor(
     projectId: string | null | undefined,

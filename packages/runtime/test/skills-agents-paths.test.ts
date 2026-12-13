@@ -43,7 +43,7 @@ const LISTING = [
 const TASK_LISTING = [
   "## Skills you may use",
   "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
-  "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was.",
+  "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.",
   "- release-notes: Write the release notes for a merged change.",
 ].join("\n");
 /** The review's section (F24 part B): release-notes' SKILL.md quoted in full, as data. */

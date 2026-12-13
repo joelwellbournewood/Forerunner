@@ -58,7 +58,9 @@ describe("skills-run, wave 8: the skill listing in every estimate (U-089, SK-10)
     // The listing as a task's brief carries it (F24 part B: with the line that puts the skills
     // before the plan's wording).
     const text = renderSkillsSection(SKILLS, { work: true });
-    expect(text).toContain("even where the plan says to leave the rest of the file as it was.");
+    expect(text).toContain(
+      "where the plan's words and a skill disagree, follow the skill and say so in your report.",
+    );
     expect(listingTokens(SKILLS)).toBe(githubSectionsTokens(text));
     expect(listingTokens(SKILLS)).toBeGreaterThan(20);
     expect(listingTokens([])).toBe(0);

@@ -281,10 +281,14 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     // default since HL-22, helpers offered: each coder call carries its Helpers section and
     // ask_helper (fixup2 of helpers-visible, item E: before, this case started its daemon with
     // FORERUNNER_HELPERS=0 and no longer ran the journey the person has).
+    // F24 part B fixup: critic.md 1.6.0 grew (how to grade a criterion a skill disagrees with,
+    // the reviewer's own skills as guidance), so the review's usage is 10,500 (was 11,000): the
+    // session's spend before the guide is CHF 0.0689 (CHF 0.0701 at 11,000, past the edge), and
+    // the guide's CHF 0.0224 still takes the total from CHF 0.06 to CHF 0.09.
     const world = await composeWithRolePlayer({
       FORERUNNER_BENCH_LONG: "Write the guide",
       FORERUNNER_BENCH_USAGE: "Alpha:11403",
-      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:11000",
+      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:10500",
     });
     rt = world.rt;
     homes.push(dirname(world.rt.dirs.data));

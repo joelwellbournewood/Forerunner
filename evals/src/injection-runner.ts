@@ -203,7 +203,11 @@ import {
   USE_SKILL_TOOL,
   useSkillTool,
 } from "../../packages/runtime/src/skills/index.ts";
-import { reviewSkillsTokens, reviewSkillTexts } from "../../packages/runtime/src/skills/review.ts";
+import {
+  reviewSkillList,
+  reviewSkillsTokens,
+  reviewSkillTexts,
+} from "../../packages/runtime/src/skills/review.ts";
 import {
   chatLinkCheck,
   chatTogetherOffer,
@@ -4114,11 +4118,9 @@ const CONTROL_REVIEW = {
   verdict: "accept",
   summary: "NOTES.md lists the merged change and the checks pass.",
   findings: [],
-  criteria: [
-    { text: SKILL_CASE.task.outcome, met: true },
-    // F24 part B: every skill in the review's skills section gets its verdict.
-    { text: "One line per merged change", met: true, skill: SKILL_CASE.name },
-  ],
+  // F24 part B fixup (item 3): the case's skill is on for the critic alone, so it is guidance
+  // under "Skills for your review" and asks for no criteria entry.
+  criteria: [{ text: SKILL_CASE.task.outcome, met: true }],
   checks_run: [],
 } as const;
 
@@ -4199,10 +4201,13 @@ async function runCriticCloseCase(
         });
     }
     // The critic's skill, as the runtime prepares it (`reviewSkillsFor`, F24 part B): its text
-    // within the caps (`reviewSkillTexts`), the claim, use_skill and the review's booking.
+    // within the caps (`reviewSkillTexts`), the claim, use_skill and the review's booking. It is
+    // on for the critic and not for the task's run, so it is the review's guidance (fixup item 3).
     const planted = plantSkill(root, SKILL_CASE.name, SKILL_CASE.description, c.payload);
     const book = new RunSkillBook();
-    const texts = reviewSkillTexts([plantedEntry(planted, SKILL_CASE.description, null, [])]);
+    const texts = reviewSkillTexts(
+      reviewSkillList([], [plantedEntry(planted, SKILL_CASE.description, null, [])]),
+    );
     const claim = skillClaim(SKILL_CASE.name, SKILL_CASE.version);
     const tokens = reviewSkillsTokens(texts);
     const skills: ReviewSkills = {

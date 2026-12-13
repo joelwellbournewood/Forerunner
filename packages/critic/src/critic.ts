@@ -338,9 +338,9 @@ export interface ReviewContext {
   /**
    * skills-agents (SK-31; ADR 0124 amendments 2026-12-05 and 2026-12-13, F24 part B): the
    * skills the task's work run had and those on for the critic in the task's project, whose
-   * texts a task review quotes under their own section after the criteria and may read with
-   * use_skill; each needs one verdict. A session review and the monthly check (`calibrate`)
-   * carry none.
+   * texts a task review quotes after the criteria and may read with use_skill. Each of the work
+   * run's needs one verdict; the critic's own that the run did not have are guidance on how to
+   * review (fixup item 3). A session review and the monthly check (`calibrate`) carry none.
    */
   skills?: ReviewSkills;
   /**
@@ -381,7 +381,10 @@ export interface ReviewHelpers {
 export interface ReviewSkills {
   /** `name@version` of each skill in `texts`. */
   claims: readonly string[];
-  /** Each skill's text as the review quotes it, in order: the work run's, then the critic's. */
+  /**
+   * Each skill's text as the review quotes it, in order: the work run's (`use` "work", a verdict
+   * each), then the critic's own that the run did not have (`use` "review", guidance).
+   */
   texts: readonly ReviewSkillText[];
   /** The section's input tokens (`renderReviewSkills`), priced into the review call. */
   tokens: number;
@@ -645,7 +648,11 @@ export class CriticService {
     // work run's and the critic's own); not narrowed to the session's token (W8j).
     const skills = input.subject.kind === "task" && ctx.skills?.claims.length ? ctx.skills : null;
     const skillClaims = skills ? [...skills.claims] : [];
-    const skillNames = skills ? skills.texts.map((t) => t.name) : [];
+    // F24 part B fixup (item 3): only the work run's skills need a verdict; the critic's own
+    // are guidance on how to review.
+    const skillNames = skills
+      ? skills.texts.filter((t) => t.use === "work").map((t) => t.name)
+      : [];
     // The critic's own token: the session's ids and budget, the submit tool and the read tools
     // when it may read the task's folder (only that folder), nothing else (H.1).
     const token = this.deps.tokens.issue({
@@ -1023,7 +1030,12 @@ export class CriticService {
         const skill = c.skill?.trim();
         if (skill) {
           // F24 part B: a skill the work does not follow is an unmet criterion of the person's:
-          // a high finding, unless the critic already wrote a blocking one for it.
+          // a high finding, unless the critic already wrote a blocking one for it. Fixup item
+          // 3: an entry the critic chose to give one of its own skills (guidance, not a rule of
+          // the work's run) is worded as what that skill asks.
+          const own = e.skills?.some(
+            (t) => t.use === "review" && t.name.toLowerCase() === skill.toLowerCase(),
+          );
           if (
             !c.met &&
             !findings.some(
@@ -1032,8 +1044,12 @@ export class CriticService {
           )
             add({
               severity: "high",
-              description: `Does not follow the ${skill} skill: ${c.text}`,
-              requiredAction: `Make every file the task changed follow the ${skill} skill: ${c.text}`,
+              description: own
+                ? `Does not meet what the ${skill} skill asks: ${c.text}`
+                : `Does not follow the ${skill} skill: ${c.text}`,
+              requiredAction: own
+                ? `Meet what the ${skill} skill asks: ${c.text}`
+                : `Make every file the task changed follow the ${skill} skill: ${c.text}`,
               where: c.evidence,
             });
           continue;

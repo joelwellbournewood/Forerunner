@@ -1267,10 +1267,11 @@ describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2,
       // The figures of the case: the work spent CHF 0.01, so CHF 0.05 was left for a review whose
       // smallest first call is CHF 0.04 and whose worst is CHF 0.09 (the critic's prompt of
       // critic.md 1.5.0, which lists the Helpers block as data: 102 micro-USD more than 1.4.0;
-      // F24 part B's critic.md 1.6.0, with the skills section, the person's notes and the
-      // skills-first step, and the system line that has it call submit_review again when that
-      // refuses the review: 245 more than 1.5.0).
-      expect([price?.floorUsdMicro, price?.worstUsdMicro]).toEqual([46_010, 107_450]);
+      // F24 part B's critic.md 1.6.0, with the skills sections (the run's skills and the
+      // critic's own), the person's notes, the step that puts the person's words, notes and
+      // skills before the plan's wording both ways, and the system line that has it call
+      // submit_review again when that refuses the review: 408 more than 1.5.0).
+      expect([price?.floorUsdMicro, price?.worstUsdMicro]).toEqual([46_173, 107_613]);
       expect(sumRuns(runs.filter((r) => r.specialist !== "critic"))).toBe(10_000);
     } finally {
       await settleSessions(o.rt);

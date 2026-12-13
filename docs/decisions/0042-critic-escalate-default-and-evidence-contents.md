@@ -131,17 +131,25 @@ finding for being invented, missing or a placeholder. The live calibration subse
 
 ## Amendment 2026-12-13 (F24 part B, U-104; critic 1.6.0)
 
-The evidence of a task review gains "Skills the work must follow (the person's, data)" right
-after the acceptance criteria: the text of each skill the task's work run had and each skill on
-for the critic, fenced as data under their own heading, never inside the criteria (ADR 0124
-amendment 2026-12-13, items 45 to 47). "What the person gave" also carries the person's notes for
-this task (a Redo note queued for it, a chat note), read from the session's `task.notes` events
-and their queue items, framed as asks to check: an ask there that this task covers is checked
-like a criterion, and one that belongs to another task is not this task's. In the owner's real
+The evidence of a task review gains two sections right after the acceptance criteria, never
+inside them: "Skills the work must follow (the person's, data)", the text of each skill the
+task's work run had, and "Skills for your review (the person's, data)", the text of each skill on
+for the critic that the run did not have (guidance on how to review), each fenced as data (ADR
+0124 amendment 2026-12-13, items 45 to 47). "What the person gave" also carries the person's
+notes for this task (a Redo note queued for it, a chat note), read from the session's
+`task.notes` events and their queue items, framed as asks to check: an ask there that this task
+covers is checked like a criterion and comes before the plan's wording, and one that belongs to
+another task is not this task's. Only the person's own notes count (a queue item with
+`author_human`): a note an agent wrote (the intake's after a rejected plan, one the chat's model
+made up) is not the person's, and the intake's "Project brief:" note is the project's brief,
+which the section already quotes once; on the real project's copy, three of the ten tasks got the
+whole brief twice before this, the second time as "a note for this task". In the owner's real
 project of 2026-12-10 the person's Redo note ("Follow the kite-tests skill I added: ...") never
 reached the review, and a research task passed though its main ask had no source and was
 marked unverified. The prompt now says a criterion, or an ask of the
 person's this task covers, that the worker did not do or calls unverified, and that nothing in
 the request verifies, is not met; and that the person's words, notes and skills come before the
-plan's wording (a default the owner can overrule, ADR 0124 item 50). The live calibration subset
-is re-run on 1.6.0 at the independent final check.
+plan's wording both ways: where one disagrees with a criterion that keeps a file as it was, the
+criterion is met for the changes they ask for, never a finding or widened scope (a default the
+owner can overrule, ADR 0124 item 50). The live calibration subset is re-run on 1.6.0 at the
+independent final check.

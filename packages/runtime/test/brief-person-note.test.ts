@@ -195,4 +195,60 @@ describe("l3-small, run L3: the brief carries what the person typed, never a but
     expect(brief).not.toContain('"Resume"');
     expect(brief).not.toContain('"Stop"');
   });
+  it("F24 part B fixup (item 2): the review's notes for a task are the person's own: the project brief once, never again as the intake's 'Project brief:' note, and no note an agent wrote", async () => {
+    const BRIEF =
+      "For our 2027 season, please make a season page, kite/season.html, with the nine club days, and add tests that run with node --test.";
+    // The project as the New project dialog sends it: the route keeps the brief and queues it
+    // as the intake's "Project brief:" note, which names no task, so every task of the first
+    // session carries it.
+    const p = ProjectCard.parse(
+      await send("POST", "/projects", {
+        name: "Kite season",
+        goal: "The season page",
+        brief: BRIEF,
+      }),
+    );
+    const t = await taskIn(p.id, "Save the nine club-day lines as kite/season-2027.txt", "ready");
+    // A note an agent wrote, as the intake queues one after the person rejects its plan
+    // (intake.ts): author_agent, no author_human.
+    await rt.store.queue.enqueue({
+      project_id: p.id,
+      human_id: rt.human.id,
+      kind: "note",
+      text: "The person rejected the plan drafted from the brief: nothing from it was written. A new plan can be drafted from the project page.",
+      priority: 7,
+      status: "queued",
+      author_agent: rt.agent.id,
+    } as never);
+    // The person's own note about the task, as the Next session panel queues it.
+    const own =
+      'About "Save the nine club-day lines as kite/season-2027.txt": one line per club day.';
+    await send("POST", `/projects/${p.id}/queue`, { kind: "note", text: own, priority: 1 });
+    const before = provider.calls.length;
+    const [brief] = await briefsFor(p.id, t.title);
+    expect(brief, "the task ran in the first session").toBeDefined();
+    const review = provider.calls
+      .slice(before)
+      .find(
+        (c) =>
+          (c.request.tools ?? []).some((x) => x.name === "submit_review") &&
+          JSON.stringify(c.request.messages).includes(t.id),
+      );
+    const sent = String(review?.request.messages[0]?.content ?? "");
+    const gave = sent.slice(
+      sent.indexOf("## What the person gave"),
+      sent.indexOf("## Acceptance criteria"),
+    );
+    expect(gave).toContain(`The person's brief for the project: ${JSON.stringify(BRIEF)}`);
+    // The brief once in the whole request: not again as a note for this task.
+    expect(sent.split("please make a season page").length, "the brief once").toBe(2);
+    expect(sent).not.toContain("Project brief:");
+    // The agent's note is not the person's: never under what the person gave.
+    expect(sent).not.toContain("The person rejected the plan drafted from the brief");
+    // The person's own note still is, as an ask to check.
+    expect(gave).toContain(
+      "The person's notes for this task (asks to check where this task covers them):",
+    );
+    expect(gave).toContain(`- note: ${JSON.stringify(own)}`);
+  });
 });

@@ -7721,7 +7721,9 @@ schema (the evals' `toDelegationBrief`, the eval runner, the critic's calibratio
 `skills: []`. F24 part B (ADR 0124 amendment 2026-12-13, item 50): a task's brief
 (`renderSkillsSection(skills, { work: true })`) adds `SKILLS_PRECEDENCE_LINE` after the
 use_skill line, "A file you change follows every skill you were given, even where the plan says
-to leave the rest of the file as it was."; chat's and a helper's listings do not, and
+to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the
+skill and say so in your report." (the fixup added the second half, so the review sees why a
+file changed more than the plan said); chat's and a helper's listings do not, and
 `listingTokens` counts the line in the task's figure.
 
 **What else a task's brief carries (`src/session/task-context.ts`, design §4.6).** After the
@@ -7854,11 +7856,16 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
   skills (`workSkillsOf`: the run under review, else the latest non-critic run with a record;
   its `runSkillsOf` names, each still on in the project through `forWork`, compose's
   `sessionSkills` read now), joined with `forReview`'s (agent `critic`) by
-  `skills/review.ts` `reviewSkillList` (work first, each part by name, each once).
+  `skills/review.ts` `reviewSkillList` (work first, each part by name, each once; each entry's
+  `use` is "work" for the run's and "review" for the critic's own that the run did not have, so
+  the critic quotes them under two sections and asks a verdict for the run's only, fixup item 3).
   `reviewSkillTexts` reads each `SKILL.md` with the preload's `skillText` (now exported), leaves
   out one that cannot be read, and gives text null to a block over `REVIEW_SKILL_TOKEN_CAP`
   (1,000 tokens) or past `REVIEW_SKILLS_TOKEN_CAP` (2,000 in all); `reviewSkillsTokens` counts
-  the section as `renderReviewSkills` renders it (`githubSectionsTokens`). The critic token's
+  both sections as `renderReviewSkills` renders them (`githubSectionsTokens`), and the Run row's
+  artifact keeps that number (`skills-run.test.ts` (i) checks it against the sections cut from
+  the request as sent; the listing's tokens there would leave the text's price in the review
+  samples and add it again on top). The critic token's
   `allowedSkills` is every quoted skill's claim, no longer filtered by the session token
   (W8j-lce-critic-skillread). `reviewCallUsdMicro(tier, settings, skillTokens)` adds the
   section to the review's price (before the run, `forTask` gives the skills the task's run would
@@ -9310,9 +9317,16 @@ hiding what it left out. What changed, item by item:
   queue item of kind note, correction or voice note read with `queue.get`, the latest 10, each
   cut at 1,500 characters) under "The person's notes for this task (asks to check where this task covers
   them):", one `- note: "<text>"` line each; the review passes its session, so a Redo note
-  queued for it reaches the review. The project manager's prompt (1.2.0) adds a delegation rule:
-  the person's words, notes and skills come before the plan's wording, so no criterion keeps a
-  file a task changes outside one of the task's skills. Live calibration of 1.2.0 with the real
+  queued for it reaches the review. Fixup item 2: only items the person wrote (`author_human`;
+  a note the intake or the chat's model wrote has only `author_agent`), and never the intake's
+  "Project brief:" note (`next-session.ts` `PROJECT_BRIEF_NOTE_PREFIX`, `isProjectBriefNote`;
+  `create-project.ts` writes it with that prefix), which names no task and so reached every task
+  of the first session: the review already quotes the stored brief once as the person's brief
+  for the project (on a copy of the real project, three of ten reviews got the whole brief again,
+  about 370 tokens each call, as "a note for this task"). The worker's brief keeps carrying the
+  queued items as before (`renderQueueNotes`). The project manager's prompt (1.2.0) adds a
+  delegation rule: the person's words, notes and skills come before the plan's wording, so no
+  criterion keeps a file a task changes outside one of the task's skills. Live calibration of 1.2.0 with the real
   model is due at the independent final check.
 
 Tests: `session-task-list.test.ts` and `chat-fix-tasks.test.ts` (describes "l4-selftasks-check,

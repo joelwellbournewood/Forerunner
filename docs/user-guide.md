@@ -2184,20 +2184,29 @@ then the instructions) and any files beside it.
   calls that cannot read a skill on the way, so the text of the skills on for the project manager
   goes into the call itself, up to about 6,000 tokens; a skill past that is left out of the call.
 - **What the reviewer checks (2026-12-13).** When the critic reviews a task's work, it gets the
-  text of each skill the task's run had and of each skill on for the critic, and checks every
-  file the task changed against each one. It answers for each skill on its own, and work that
-  does not follow one goes back with the skill named: "Does not follow the release-notes skill:
-  …". A long skill is named instead of quoted (up to about 1,000 tokens each and 2,000 in all),
-  and the critic reads it itself. A skill you switch on for the critic is in its next review,
-  even in the same session; a skill switched off since the run is not checked. Your notes for
-  the task, such as a Redo note, reach the review too: an ask in them that the task covers is
-  checked like the task's own aims, and one left undone or only marked unverified is not met. An
-  ask that belongs to another task does not hold this one back.
-- **Your skills come before the plan's wording.** A file a task changes follows every skill the
-  task has, even where the plan says to leave the rest of the file as it was: the specialist is
-  told so, the project manager does not plan otherwise, and the critic checks it. To keep one
-  file as it is, say so in the skill itself, or untick the skill for that specialist in Use in.
-  This is a default, written down in decision 0124 so it can be changed.
+  text of each skill the task's run had and checks every file the task changed against each one.
+  It answers for each of those skills on its own, and work that does not follow one goes back
+  with the skill named: "Does not follow the release-notes skill: …". A skill on for the critic
+  that the task's run did not have, such as a checklist for reviews, is guidance on how to
+  review: it is not a rule for the work and needs no answer of its own. If the critic still finds
+  the work misses what such a skill asks, the point reads "Does not meet what the page-checks
+  skill asks: …". A long skill is named instead of quoted (up to about 1,000 tokens each and
+  2,000 in all), and the critic reads it itself. A skill you switch on for the critic is in its
+  next review, even in the same session, where it is guidance, since that session's runs did not
+  have it; a skill switched off since the run is not checked. Your notes for the task, such as a
+  Redo note, reach the review too: an ask in them that the task covers is checked like the
+  task's own aims, and one left undone or only marked unverified is not met. An ask that belongs
+  to another task does not hold this one back. Only notes you wrote reach the review: not the
+  project's brief a second time, and not notes Forerunner wrote, such as the one about a plan you
+  rejected.
+- **Your skills and notes come before the plan's wording.** A file a task changes follows every
+  skill the task has, even where the plan says to leave the rest of the file as it was. The
+  specialist is told to follow the skill and say so in its report, the project manager does not
+  plan otherwise, and the critic counts that aim as met for the changes the skill asks for, never
+  as a point against the work, so the task does not go back and forth between the plan and the
+  skill. The same holds for your notes for the task. To keep one file as it is, say so in the
+  skill itself, or untick the skill for that specialist in Use in. This is a default, written
+  down in decision 0124 so it can be changed.
 - **Which skills each task gets.** When the project manager plans, it is told which skills are on
   for each specialist, and it can give a task only some of them, or none. The plan card says it
   under each task: "Skills: release-notes"; nothing when the task gets none. A name that is not on

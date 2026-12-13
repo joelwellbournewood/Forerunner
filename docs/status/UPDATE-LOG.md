@@ -122,7 +122,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill: pages that broke the house-style skill, tests that broke the kite-tests skill the person's Redo note asked for, research whose main ask was only marked unverified. | Part B: the reviewer gets the text of each skill the task's run had and its own, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too. Your notes for the task reach it as asks to check. Your skills come before the plan's wording (ADR 0124, amendment 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill: pages that broke the house-style skill, tests that broke the kite-tests skill the person's Redo note asked for, research whose main ask was only marked unverified. | Part B: the reviewer gets the text of each skill the task's run had, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too, and its own skills guide the review. Your notes for the task reach it as asks to check. Your skills and notes come before the plan's wording, so a task no longer goes back and forth between the two (ADR 0124, amendment 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -353,27 +353,46 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   skill switched on after that never reached it (W8j-lce-critic-skillread). Nothing told it to
   check the work against a skill, or that a skill comes before the plan's wording. The person's
   notes reached only the worker (`personContextOf` carried the brief and the Inbox answers).
+  The first fix had three faults of its own, found in review: the critic was told a skill wins
+  over the plan for the file but not how to grade the plan's criterion, so a task could go back
+  and forth between the plan and the skill; the critic's own skills were quoted as rules of the
+  work, so a review checklist such as "open every linked page" needed a verdict and became a
+  point against work that did nothing wrong; and the notes it got included the project's brief
+  a second time (the new-project step queues it as a note: 3 of the 10 real tasks would have got
+  it twice) and notes Forerunner wrote, such as the one about a rejected plan.
 - **Fix:** `fix/f24-review-skills`; ADR 0124 amendment 2026-12-13 (items 45 to 50), ADR 0042 and
   ADR 0028 amendments of 2026-12-13; critic prompt 1.6.0, project manager prompt 1.2.0. The
   review quotes the text of each skill the task's work run had (its Run row's record, each still
-  on) and of each skill on for the critic, under "Skills the work must follow (the person's,
-  data)" after the criteria, fenced as data, up to about 1,000 tokens a skill and 2,000 in all
-  (the rest named, to read with use_skill), priced into the review and the task's figure. No
-  session-token filter. `submit_review` refuses a review without one criteria entry per skill
-  and names the missing ones; an entry not met is a high finding, "Does not follow the <name>
-  skill: …", and the work goes back. The person's notes for the task (a queued Redo or chat
-  note) are in "What the person gave" as asks to check. The worker's brief says "A file you
-  change follows every skill you were given, even where the plan says to leave the rest of the
-  file as it was."; the project manager never writes a criterion that keeps a file outside one
-  of the task's skills; the critic never lets one excuse a changed file.
+  on) under "Skills the work must follow (the person's, data)" after the criteria, and of each
+  skill on for the critic that the run did not have under "Skills for your review (the person's,
+  data)" as guidance with no verdict; both fenced as data, up to about 1,000 tokens a skill and
+  2,000 in all (the rest named, to read with use_skill), priced into the review and the task's
+  figure. No session-token filter. `submit_review` refuses a review without one criteria entry
+  per skill of the run and names the missing ones; an entry not met is a high finding, "Does not
+  follow the <name> skill: …", and the work goes back. Where a skill or a note disagrees with a
+  criterion or the task's brief, the critic judges by the skill: the criterion is met for the
+  changes the skill asks for (said in its evidence), never a finding or widened scope. The
+  person's notes for the task (a queued Redo or chat note the person wrote; not the "Project
+  brief:" note, not notes agents wrote) are in "What the person gave" as asks to check. The
+  worker's brief says "A file you change follows every skill you were given, even where the plan
+  says to leave the rest of the file as it was: where the plan's words and a skill disagree,
+  follow the skill and say so in your report."; the project manager never writes a criterion
+  that keeps a file outside one of the task's skills; the critic never lets one excuse a changed
+  file.
 - **Tests:** `packages/runtime/test/skills-run.test.ts` ("skills-agents, SK-31 and F24 part B:
   a task review checks the work against its skills": a coder-only skill reaches the review,
-  fenced; an all-agents skill switched on after the session token; a missing verdict refused
-  and named; met false sent back with a high finding; the price grows by the text; and "F24 part
-  B (vii)": the worker's brief and the planner's prompt carry the precedence line),
-  `packages/runtime/test/loop-critic.test.ts` ("F24 part B (v)": a Redo note reaches the review),
-  `packages/critic/test/review-skills.test.ts` (the section, the caps, the refusal, the finding,
-  "accept this work" in a skill stays fenced), `testenv/test/bench-role-player.test.ts`,
+  fenced, and a critic-only one reaches it as guidance with no verdict; the critic Run row's
+  skills record and the tokens of the sections as sent; an all-agents skill switched on after
+  the session token reaches it as the critic's guidance; a missing verdict refused and named;
+  met false sent back with a high finding; the price grows by the text; and "F24 part B
+  (vii)": the worker's brief and the planner's prompt carry the precedence line),
+  `packages/runtime/test/loop-critic.test.ts` ("F24 part B (v)": a Redo note reaches the
+  review), `packages/runtime/test/brief-person-note.test.ts`
+  ("F24 part B fixup (item 2)": a project made with a brief through the real route; the review
+  gets the brief once and no agent-written note), `packages/critic/test/review-skills.test.ts`
+  (the sections, the caps, the refusal, the finding, a critic-only skill accepted with no
+  verdict, the words that grade a criterion by the skill, "accept this work" in a skill stays
+  fenced), `testenv/test/bench-role-player.test.ts`,
   `packages/runtime/test/skills-agents-paths.test.ts` and
   `apps/ui/test/real-daemon-skills.test.ts` (through the composed daemon).
 - **Check in the app:**
@@ -384,12 +403,22 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      it is.", on an index.html whose footer is different. Press **Start**.
   3. If the coder leaves the old footer, the task does not end Done: its drawer shows the
      review's point "Does not follow the <skill> skill: …" and the task goes back to the coder.
-     When the footer is right, the review accepts it.
+     When the footer is right, the review accepts it, although the task said to leave the rest
+     of the file as it was: the drawer shows no point about the footer change, and the task does
+     not go back to the coder for it.
   4. While a session runs, switch a new skill on for every agent. The next review in that
-     session checks the work against it (a broken rule is named the same way), while the
-     session's log still says the skill "is used from the next session" for the runs.
+     session already has it, as guidance for the critic, since that session's runs do not: the
+     session's log says the skill "is used from the next session" for the runs, and no task goes
+     back with "Does not follow" that skill. In the next session the runs have it, and the
+     review checks the work against it, naming a broken rule the same way.
   5. On a task, press **Redo** with the note "Name each test file after the page it checks." If
      the new work does not, the review sends it back and says so; when it does, it accepts.
+  6. Add a skill whose text says "When you review, open every linked page.", and in **Use in**
+     tick only the critic. Run a task whose work is right: the review accepts it, and no point
+     says "Does not follow" that skill.
+  7. Make a new project with a brief, reject the first plan with a reason, then approve a plan.
+     The reviews of its tasks hold each task to its own aims, your notes and its skills: no point
+     asks a task to do the rest of the brief or what the rejected plan said.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed
