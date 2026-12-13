@@ -148,6 +148,14 @@ Verification (ADR 0104, `types.ts`):
   filed it as a note: the kite club's tests were accepted four times with grades 80 to 93.
   Tests: `test/check-writes.test.ts`; the runtime's `check-writes.test.ts` runs the kite-shaped
   folder through the review path.
+- **One finding per fingerprint, the more severe stays** (the fixup of U-104 part A, ADR 0028's
+  amendment). `buildVerdict`'s `add` adds the model's findings first and the code's after them
+  (a failed check, a check that wrote into the project, a try, caches, doc drift, the session
+  checks). Of two with the same fingerprint the more severe stays (`severityIndex`): before, the
+  later one was dropped, so a model that wrote the code's finding down as "minor" ("The check
+  node --test writes into the project's files", "check failed: unit") made it low, and the review
+  accepted. Tests: `test/critic.test.ts` "the model writes a failed check down as minor"; the
+  runtime's `check-writes.test.ts` "the model writes the same point down as minor".
 - **Questions for the person.** `evidence.questionsForPerson` (the report's "Questions for the
   person:" list) is rendered as such, and `rules.ts` turns an accept into `human`
   (`ASKS_PERSON_RULE`): work that waits for the person is never accepted.

@@ -165,3 +165,10 @@ committed file. Otherwise it is **low**: worded "(not caused by this task)" when
 no test and none of the files, and never blocking for a build, lint or typecheck script. In the
 owner's kite club project the runtime's note of it was filed as a note four times and the work
 accepted with grades 80 to 93.
+
+The review keeps one finding per fingerprint, and of two with the same fingerprint the **more
+severe** stays. The model's findings are added first and the code's after them; before, the
+second of two was dropped, so a model that wrote the code's own finding down as "minor" (a
+check that failed, a test run that wrote into the project) made it low and the review accepted
+(the fixup's probe: "accept", the point stored as accepted as it is). A model's finding of the
+same words at a higher severity still stays as the model gave it.

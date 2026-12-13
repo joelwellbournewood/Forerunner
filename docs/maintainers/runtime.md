@@ -3416,6 +3416,24 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   `folderWritesLines`, critic package). The critic turns it into a finding (critic.md) and the
   daemon shows it in the drawer (`reviewEvidence`'s `wrote`). A measured `wrote` finding still
   open makes the next review run the checks (`code`), as a failed check does.
+  **The watch never follows a link** (the fixup of U-104 part A). A check is the agent's code; in
+  the container it runs confined, but `release()` runs in the daemon, so a link the check makes
+  must never choose what is deleted or written. `look()` uses `lstatSync`: a link (on Windows a
+  junction too) is `met`, never a file, and a linked folder is never walked into (before, a check
+  that made `loop -> .` had every file of the work taken for a new one under loop/ and deleted).
+  A new file is removed only when `lstat` says it is a file of its own and the `realpath` of its
+  folder is inside the root's. Putting a file back (`putBack`) checks each folder of its path
+  first (`foldersOf`): a folder the run replaced with a link loses the link (never what it points
+  at) and is made again, one replaced with a file is told and left; a link the run left at the
+  file's own path is removed and the file written in its place (`wx` when nothing is there), and
+  the mode is set only on the file written (before, the work's bytes were written through a link
+  into a file outside the project). The note's "the project has more than 5000 files, so the
+  review did not look for new files the run made; any are left in place" (`UNWATCHED_NOTE`) is
+  said only with a check whose run wrote into the files the look took in (it was said under every
+  check of a large project). Tests: `check-writes.test.ts` "U-104 part A: the checks never delete
+  a file the review did not see before" (5001 files with a test that deletes the first, and with
+  one that writes nothing; `loop -> .`; a link to a folder outside; a file and a folder of the work
+  replaced by links outside).
 - **Questions for the person.** A report with a "Questions for the person:" list is never
   accepted (the critic package's `ASKS_PERSON_RULE`); the loop files the report's questions as
   one card (`askPersonInstead`), quoting the specialist's own words (`quotedWords`), and the
@@ -15467,7 +15485,9 @@ keeps the cap's CHF at the day's rate when it stops (`stoppedByCapChfMicro`, fro
 as the session's end keeps `stopCapChfMicro`, and `limitWordsOf` (`helpers/event-line.ts`) says
 that figure on every reader; an event or row without it reads its USD as before. Test:
 `helpers-visible.test.ts` "a limit of the person's that stopped a helper reads as Settings shows
-it, at any booked rate".
+it, at any booked rate"; across a restart, `real-daemon-helpers-visible.test.ts` "a helper stopped
+by this month's cap: ... the same after a restart" (the line and the drawer read the stored CHF
+after the daemon starts again on the same home).
 
 **The used measure (HL-12).** `helpers/used.ts` runs once the asker's run ended:
 `addedLinesOf` reads the patch's added lines per file (`normalizeLine`: whitespace at the edges

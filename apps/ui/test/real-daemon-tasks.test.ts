@@ -739,6 +739,184 @@ describe("the UI client against the real daemon: a retry that changes no file is
 });
 
 describe("the UI client against the real daemon: what was checked survives a restart (ADR 0104)", () => {
+  /**
+   * A home of its own whose daemon finds npm as on a person's computer (the project's test runs
+   * through npm in the task's sandbox), composed again on the same home and store for a restart.
+   */
+  const npmHome = (name: string) => {
+    const home = mkdtempSync(join(tmpdir(), name));
+    const env: Record<string, string> = { FORERUNNER_HOME: home };
+    for (const k of ["PATH", "Path", "PATHEXT", "SystemRoot", "ComSpec", "TEMP", "TMP", "HOME"])
+      if (process.env[k]) env[k] = process.env[k] as string;
+    const opts = {
+      env,
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      tryIt: false as const,
+      // One clock for both starts: time goes on across the restart, as on a person's computer
+      // (a second clock from the same morning put the later reviews before the earlier ones).
+      clock: new ShiftedClock("2026-03-05T08:00:00Z"),
+    };
+    return { home, compose: () => composeWithRolePlayer({}, opts) };
+  };
+  /** A project whose test script rewrites data.json in place, as the kite club's generator test did. */
+  const dataProject = async (client: DaemonClient, name: string) => {
+    const project = await client.createProject({ name, goal: "A tiny data library" });
+    const folder = (await client.projectFiles(project.id)).folder ?? "";
+    expect(folder).not.toBe("");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "package.json"),
+      JSON.stringify({ name: "data-lib", private: true, scripts: { test: "node gen.js" } }),
+    );
+    writeFileSync(join(folder, "data.json"), '{ "version": 1 }\n');
+    writeFileSync(
+      join(folder, "gen.js"),
+      [
+        'const fs = require("fs");',
+        'fs.writeFileSync("data.json", \'{ "version": 2 }\\n\');',
+        "console.log('ok 1 - data regenerated');",
+        "",
+      ].join("\n"),
+    );
+    return { project, folder };
+  };
+  const runSession = async (client: DaemonClient, projectId: string) => {
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const before = (await client.sessions({ projectId })).length;
+    await client.startSession({ agentId, projectId });
+    await eventually(
+      async () => {
+        const all = await client.sessions({ projectId });
+        return all.length > before && all.every((s) => !["running", "paused"].includes(s.status));
+      },
+      "the session to end",
+      async () => (await client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+      90_000,
+    );
+  };
+  /** The point the drawer lists while the run of the task's test writes into the project. */
+  const wroteOpen = (open: readonly string[] | undefined) =>
+    (open ?? []).some((o) =>
+      o.startsWith(
+        "Make the tests write what they generate to a temporary folder and compare it with the committed file",
+      ),
+    );
+
+  it("a project test that rewrites a file of the project: the drawer's list of what the check wrote reads the same after the daemon starts again (U-104)", async () => {
+    const { home, compose } = npmHome("fr-ui-real-wrote-restart-");
+    let taskId = "";
+    let wrote: unknown;
+    const first = await compose();
+    try {
+      const { project } = await dataProject(first.client, "Data lib");
+      const task = await first.client.createTask(project.id, {
+        title: "Add clamp in src/clamp.js",
+        outcome: "src/clamp.js exports clamp(x, lo, hi)",
+        acceptanceCriteria: ["clamp(5, 0, 3) is 3"],
+        riskTier: 1,
+        specialist: "coder",
+      });
+      taskId = task.id;
+      await runSession(first.client, project.id);
+      const detail = await first.client.task(taskId);
+      wrote = detail.review?.evidence?.checks.find((c) => c.name === "test")?.wrote;
+      expect(wrote, JSON.stringify(detail.review?.evidence)).toEqual({
+        summary:
+          "This check wrote 1 file in the project while it ran: 1 changed and put back as it was.",
+        files: [{ path: "data.json", what: "content changed, put back as it was" }],
+      });
+    } finally {
+      await first.rt.close();
+    }
+
+    // The daemon starts again on the same home: the same sentence and the same files.
+    const second = await compose();
+    try {
+      const detail = await second.client.task(taskId);
+      expect(detail.task.status).toBe("done");
+      expect(detail.review?.evidence?.checks.find((c) => c.name === "test")?.wrote).toEqual(wrote);
+    } finally {
+      await second.rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it("a test that writes into the project, added by the task: the point it must fix is still open after a restart, a run whose test still writes leaves it open, and only a run whose test writes nothing closes it (U-104)", async () => {
+    const { home, compose } = npmHome("fr-ui-real-wrote-open-");
+    let taskId = "";
+    let projectId = "";
+    let folder = "";
+    const first = await compose();
+    try {
+      const made = await dataProject(first.client, "Data tests");
+      projectId = made.project.id;
+      folder = made.folder;
+      // The task adds a test file: the run of the project's test writing data.json is its to fix.
+      const task = await first.client.createTask(projectId, {
+        title: "Add test/data.test.js",
+        outcome: "test/data.test.js checks data.json",
+        acceptanceCriteria: ["npm test passes"],
+        riskTier: 1,
+        specialist: "coder",
+        // Room for every try here: the case is about the point, not the money.
+        budgetChfMicro: 20_000_000,
+      });
+      taskId = task.id;
+      await runSession(first.client, projectId);
+      const detail = await first.client.task(taskId);
+      expect(detail.task.status).not.toBe("done");
+      expect(wroteOpen(detail.review?.open), JSON.stringify(detail.review)).toBe(true);
+    } finally {
+      await first.rt.close();
+    }
+
+    const me = async (client: DaemonClient) => (await client.me()).id;
+    const tryAgain = async (client: DaemonClient) => {
+      const card = (await client.inbox(await me(client))).requests.find(
+        (r) => r.projectId === projectId && r.status === "open",
+      );
+      expect(card?.choices?.map((c) => c.label)).toContain("Try again");
+      const answered = await client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Try again",
+      });
+      expect(answered.status).toBe("answered");
+    };
+
+    const second = await compose();
+    try {
+      // Still open after the restart, and the task is not done.
+      const after = await second.client.task(taskId);
+      expect(after.task.status).not.toBe("done");
+      expect(wroteOpen(after.review?.open), JSON.stringify(after.review)).toBe(true);
+      // Tried again with the test unchanged: its run writes data.json again, the point stays.
+      await tryAgain(second.client);
+      await runSession(second.client, projectId);
+      const still = await second.client.task(taskId);
+      expect(still.task.status).not.toBe("done");
+      expect(wroteOpen(still.review?.open), JSON.stringify(still.review)).toBe(true);
+      // The test now writes nothing into the project (as a temporary folder would): the next
+      // run's check measures that, and that alone closes the point.
+      writeFileSync(
+        join(folder, "gen.js"),
+        "console.log('ok 1 - data generated into a temporary folder');\n",
+      );
+      await tryAgain(second.client);
+      await runSession(second.client, projectId);
+      const fixed = await second.client.task(taskId);
+      const test = fixed.review?.evidence?.checks.find((c) => c.name === "test");
+      expect(test, JSON.stringify(fixed.review?.evidence)).toMatchObject({ passed: true });
+      expect(test?.wrote).toBeUndefined();
+      expect(wroteOpen(fixed.review?.open), JSON.stringify(fixed.review)).toBe(false);
+      expect(fixed.task.status).toBe("done");
+      expect(readFileSync(join(folder, "data.json"), "utf8")).toBe('{ "version": 1 }\n');
+    } finally {
+      await second.rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 300_000);
+
   it("a page task reads 'Reviewed and tried', with its evidence and its screenshot, after the daemon starts again on the same home", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-evidence-"));
     const env = { FORERUNNER_HOME: home };

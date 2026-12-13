@@ -122,7 +122,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-101 | 2026-11-30, owner (D10, addenda 2 and 3) | A specialist cannot hand a precise piece of its work to a cheaper helper: it reads, checks and drafts everything itself, on its own model. | The coder and the researcher may each start one helper at a time, at most four per run, on a cheaper model in its own copy of the project: it reads, researches, checks (commands only in its own Docker container) and drafts, and hands back a draft its specialist decides about; it never changes the project, pushes, merges, comments on GitHub or asks you anything, and it is paid from its task's budget, never past a limit. The session log, the task drawer and the Start dialog show each helper, what it cost and what was kept; Settings → Models switches a specialist's helpers off; the other specialists read "Helpers: Off until measured" (ADR 0125). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill. Part A, tests that write into the project: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed), a wrong time planted in a committed file was overwritten by every run, and the work was accepted with grades 80 to 93. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote (ADR 0104, 0028 and 0042, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill. Part A, tests that write into the project: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed), a wrong time planted in a committed file was overwritten by every run, and the work was accepted with grades 80 to 93. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted, and a link a check makes is never followed. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote (ADR 0104, 0028 and 0042, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -383,6 +383,22 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   month's cap of less than CHF 0.01" while Settings showed CHF 0.01 (the session's booked rate,
   a hair under the day's, read back the cap's USD). The helper now keeps the cap's CHF when it
   stops, as the session's end does (`stoppedByCapChfMicro`, `packages/runtime/src/helpers/`).
+- **Fixup (the independent reviewers' items):** (1) the model's findings were added before the
+  code's and a second finding with the same words was dropped, so a model that wrote the code's
+  finding down as "minor" ("The check node --test writes into the project's files", or a failed
+  check) got the work accepted; now the more severe of the two stays (ADR 0028). (2) The watch
+  followed links: a check that made a link `loop -> .` had it delete the committed work, a link to
+  a folder outside had it delete files there, and a work file replaced by a link to a file outside
+  had it write the work's bytes into that file. It now never follows a link, removes only files of
+  their own inside the project, and puts back a file or folder the run replaced with a link
+  (ADR 0104). (3) In a project of more than 5000 files every check's output said "new files the run
+  wrote were not removed", also when the run wrote nothing; the sentence now comes only with a run
+  that wrote into the project, and says what is true. (4) What a check wrote, an open finding of
+  it, and a helper's stopping cap are tested across a restart.
+  Tests: `packages/runtime/test/check-writes.test.ts` (the model's minor, the links, 5001 files
+  with nothing written), `packages/critic/test/critic.test.ts` (a failed check written down as
+  minor), `apps/ui/test/real-daemon-tasks.test.ts` ("survives a restart", U-104) and
+  `apps/ui/test/real-daemon-helpers-visible.test.ts` ("the same after a restart").
 - **Check in the app:**
   1. In a project with a package.json, add a test script that rewrites a committed file (for
      example `"test": "node gen.js"`, where gen.js writes data.json with other content), and run
@@ -395,6 +411,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      temporary folder" in what to do.
   3. Change gen.js to write into a temporary folder and run the task again: the finding is
      resolved and the task can be accepted.
+  4. Before step 3, quit Forerunner from the tray and open it again: the drawer still lists what
+     the check wrote, and the open finding is still there.
+  5. In a test of the project, make a link to the project's own folder (for example
+     `fs.symlinkSync(".", "loop")` on Linux, or a junction on Windows) and run a task: after the
+     review every committed file is still there, and the check's note names no file under loop/.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

@@ -252,6 +252,57 @@ describe("U-104 part A: a test run that writes into the project is a finding the
     await w.close();
   }, 120_000);
 
+  it("the model writes the same point down as minor: the review still does not accept, and the finding stays medium", async () => {
+    // The reviewers' probe of the first fix: the model's findings were added first, and the
+    // code's finding with the same wording (the same fingerprint) was dropped as a repeat, so
+    // "minor" won and the task closed as Done, the point stored as accepted as it is. On the
+    // real project the model filed this fact as minor or a note four times; on a retry it is
+    // shown the open finding word for word.
+    const root = await kiteFolder();
+    const w = await loopWorld({
+      diff: null,
+      replies: [
+        submitReply(
+          {
+            grade: 90,
+            findings: [
+              {
+                severity: "minor",
+                what: "The check node --test writes into the project's files",
+                required_action: "Nothing to do; the files are generated.",
+              },
+            ],
+          },
+          { times: Number.POSITIVE_INFINITY },
+        ),
+        closingReply(),
+      ],
+      critic: { sandbox: processSandbox, hasCommand: async () => true },
+    });
+    const task = await w.addTask("Add tests for the events generator", {
+      outcome: "kite/events-js.test.mjs tests kite/build-events.mjs with node:test",
+      acceptance_criteria: ["`node --test` passes"],
+      specialist: "tester",
+    });
+    const r = await w.start(
+      w.runner(doneExecutor(w, { worktree: root, changedFiles: ["kite/events-js.test.mjs"] })),
+      { budgetCapUsdMicro: 1_000_000 },
+    );
+    expect(r.reviews[0]).toMatchObject({ taskId: task.id, verdict: "revise" });
+    expect((await w.store.task.mustGet(task.id)).status).not.toBe("done");
+    const findings = await w.store.finding.list({ task_id: task.id } as never);
+    // Each review keeps its findings: every one of this point is the code's medium, still open;
+    // none is the model's minor, none is accepted as it is.
+    const same = findings.filter((f) => f.description.toLowerCase().includes("writes into"));
+    expect(same.length).toBeGreaterThan(0);
+    expect(same.map((f) => [f.severity, f.status, f.description])).toEqual(
+      same.map(() => ["medium", "open", WROTE]),
+    );
+    expect(same[0]?.required_action).toMatch(/temporary folder/);
+    expect(readFileSync(join(root, "kite", "events.js"), "utf8")).toContain(PLANTED);
+    await w.close();
+  }, 120_000);
+
   it("the same folder, reviewed for a task that changed no test and none of those files: a low finding that says it is not this task's, the task is accepted, and the folder is as the work left it", async () => {
     const root = await kiteFolder();
     const w = await loopWorld({
@@ -477,10 +528,118 @@ describe("U-104 part A: the checks never delete a file the review did not see be
     expect(existsSync(join(root, deleted))).toBe(true);
     const output = "result" in ran ? ran.result.output : "";
     expect(output).toContain(`the test run deleted ${deleted}; put back as it was`);
+    // The run wrote into the project, so the note also says what the review did not do.
     expect(output).toContain(
-      "the review looked at the first 5000 files of the project only: new files the run wrote were not removed",
+      "the project has more than 5000 files, so the review did not look for new files the run made; any are left in place",
     );
   }, 60_000);
+
+  it("a folder of 5001 files whose test writes nothing: the check's output says nothing about files", async () => {
+    // The reviewers' probe of the first fix: whenever the look stopped at 5000 files, every
+    // check's output said "new files the run wrote were not removed", also when the run wrote
+    // nothing, in what the person reads under each check and what the critic reads.
+    const files: Record<string, string> = {};
+    for (let i = 0; i <= 5000; i++) files[`f${String(i).padStart(5, "0")}.txt`] = `file ${i}\n`;
+    const root = taskFolder(files);
+    const ran = await runMarkerCheck(
+      marker,
+      passing(() => undefined),
+      root,
+    );
+    expect(ran).toMatchObject({ result: { passed: true } });
+    expect("result" in ran ? ran.result.output : "").toBe(
+      "node --test -> exit 0 in 5 ms\n# pass 1",
+    );
+    expect("result" in ran ? ran.result.wrote : "no result").toBeUndefined();
+  }, 60_000);
+
+  /** Every file under `dir` with its content, links named as links (never followed). */
+  const tree = (dir: string, prefix = ""): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const rel = `${prefix}${e.name}`;
+      if (e.isSymbolicLink()) out[rel] = "-> link";
+      else if (e.isDirectory()) Object.assign(out, tree(join(dir, e.name), `${rel}/`));
+      else out[rel] = readFileSync(join(dir, e.name), "utf8");
+    }
+    return out;
+  };
+
+  it("a test that makes a link to the project's own folder (as a test of a folder walker does): nothing of the work is removed, and the note blames the run for nothing it did not write", async () => {
+    // The reviewers' probe: the look after the run followed loop -> . into the work, took every
+    // file under loop/ for a new one, and removing those deleted the committed work itself.
+    const root = taskFolder({
+      "kite/events.js": "export const events = [];\n",
+      "kite/index.html": "<h1>Kite club</h1>\n",
+    });
+    const work = tree(root);
+    const ran = await runMarkerCheck(
+      marker,
+      // A junction on Windows (no right to make links needed), a link elsewhere.
+      passing(() => symlinkSync(root, join(root, "loop"), "junction")),
+      root,
+    );
+    const after = tree(root);
+    delete after.loop;
+    expect(after).toEqual(work);
+    const output = "result" in ran ? ran.result.output : "";
+    expect(output).not.toContain("loop/");
+    expect(output).not.toContain("removed again");
+  });
+
+  it("a test that makes a link to a folder outside the project: no file outside is touched", async () => {
+    const outside = taskFolder({ "notes.txt": "the person's own notes\n" });
+    const root = taskFolder({ "plan.txt": "the plan\n" });
+    const ran = await runMarkerCheck(
+      marker,
+      passing(() => symlinkSync(outside, join(root, "ext"), "junction")),
+      root,
+    );
+    expect(tree(outside)).toEqual({ "notes.txt": "the person's own notes\n" });
+    expect(readFileSync(join(root, "plan.txt"), "utf8")).toBe("the plan\n");
+    expect("result" in ran ? ran.result.output : "").not.toContain("ext/");
+  });
+
+  it("a test that replaces a file of the work with a link to a file outside the project: the work's file is put back as a file, the outside file is never written", async () => {
+    // The reviewers' probe: putting the work back wrote the committed bytes through the link,
+    // into the file outside. In the container the check is the agent's code, but the watch puts
+    // the work back on the person's computer: the check chose both the file and its content.
+    const outside = taskFolder({ "victim.txt": "the person's own file\n" });
+    const root = taskFolder({ "data.json": '{ "committed": true }\n' });
+    const ran = await runMarkerCheck(
+      marker,
+      passing(() => {
+        unlinkSync(join(root, "data.json"));
+        symlinkSync(join(outside, "victim.txt"), join(root, "data.json"), "file");
+      }),
+      root,
+    );
+    expect(readFileSync(join(outside, "victim.txt"), "utf8")).toBe("the person's own file\n");
+    expect(tree(root)).toEqual({ "data.json": '{ "committed": true }\n' });
+    const output = "result" in ran ? ran.result.output : "";
+    expect(output).toContain("the test run changed the content of data.json; put back as it was");
+  });
+
+  it("a test that replaces a folder of the work with a link to a folder outside: the work's files are put back in a folder of their own, nothing outside is written", async () => {
+    const outside = taskFolder({ "other.txt": "outside\n" });
+    const root = taskFolder({
+      "kite/events.js": "export const events = [];\n",
+      "kite/index.html": "<h1>Kite club</h1>\n",
+    });
+    await runMarkerCheck(
+      marker,
+      passing(() => {
+        rmSync(join(root, "kite"), { recursive: true, force: true });
+        symlinkSync(outside, join(root, "kite"), "junction");
+      }),
+      root,
+    );
+    expect(tree(outside)).toEqual({ "other.txt": "outside\n" });
+    expect(tree(root)).toEqual({
+      "kite/events.js": "export const events = [];\n",
+      "kite/index.html": "<h1>Kite club</h1>\n",
+    });
+  });
 
   it("a link of the work that pointed nowhere before the run and points at the run's output after it: the run's file is removed, the person's link never", async () => {
     // The first look met latest.txt but could not take it in (its target did not exist); the run

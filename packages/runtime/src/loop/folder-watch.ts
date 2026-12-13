@@ -1,9 +1,10 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { chmod, mkdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { existsSync, lstatSync, readdirSync, type Stats } from "node:fs";
+import { chmod, lstat, mkdir, readFile, realpath, rm, unlink, writeFile } from "node:fs/promises";
 import { type FolderWrites, folderWritesLines } from "@forerunner/critic";
 import {
   dirname,
   errorMessage,
+  isInside,
   join,
   log,
   type RunOptions,
@@ -26,7 +27,14 @@ import {
  * - new files are removed when proven new (a build's output is left in place);
  * - a file the first look at the folder could not see (past its 5000 files, deeper than six
  *   folders, a dot path, a git-ignored path) is never removed: the old look deleted a person's
- *   file once a check's deletion pulled it into the look after the run.
+ *   file once a check's deletion pulled it into the look after the run;
+ * - links are never followed (the fixup of U-104 part A): the look takes no link for a file and
+ *   walks into no linked folder, nothing is removed or written through a link, and a file or
+ *   folder of the work the run replaced with a link gets the link removed and the work written
+ *   back in its place. A check is the agent's code; in the container it runs confined, but the
+ *   watch puts the work back on the person's computer, so a link the check made must never
+ *   choose what the watch deletes or writes (a link "loop -> ." once had the watch delete the
+ *   committed work, and a link to a file outside had it write the work's bytes there).
  *
  * At most two git subprocesses per check: one listing the ignored paths before the run, one
  * asking about the new files after it (only when there are new files).
@@ -40,6 +48,8 @@ const WATCHED_DEPTH = 6;
 const KEPT_FILE_BYTES = 1024 * 1024;
 /** All the kept copies of one review together. */
 const KEPT_TOTAL_BYTES = 64 * 1024 * 1024;
+/** What the note says when the first look stopped at `WATCHED_FILES` and the run wrote files. */
+export const UNWATCHED_NOTE = `the project has more than ${WATCHED_FILES} files, so the review did not look for new files the run made; any are left in place`;
 /** What a test run may rewrite at the folder's root: put back, told, but not the run's finding. */
 const TOOLCHAIN_FILES = new Set(["go.mod", "go.sum", "Cargo.lock", "Cargo.toml"]);
 /** Files read at once while the copy is kept. */
@@ -76,7 +86,7 @@ interface Seen {
 interface Look {
   /** The files of the work it took in. */
   files: Map<string, Seen>;
-  /** The paths it met but did not take (unreadable, not a regular file, ignored). */
+  /** The paths it met but did not take (unreadable, a link, not a regular file, ignored). */
   met: Set<string>;
   /** It stopped at `WATCHED_FILES`. */
   truncated: boolean;
@@ -122,27 +132,39 @@ export class FolderWatch {
     const sameContent: string[] = [];
     const deleted: string[] = [];
     const notPutBack: string[] = [];
+    const folders = new Map<string, FolderState>();
     for (const [f, was] of before.files) {
       const abs = abspath(root, f);
-      let now: Awaited<ReturnType<typeof stat>> | null = null;
-      try {
-        now = await stat(abs);
-      } catch {
-        now = null;
-      }
-      if (now && sigOf(now) === was.sig) continue;
       const copy = this.kept.get(f);
       const kept = copy && copy.sig === was.sig ? copy.bytes : null;
-      if (now && !now.isFile()) {
+      // A folder of the path the run replaced: by a link (removed, the folder made again) or by
+      // a file (told, never removed).
+      const folder = await this.foldersOf(f, folders);
+      if (folder === "unreadable") continue; // not to be read: nothing to tell
+      if (folder === "blocked") {
+        changed.push(f);
+        deleted.push(f);
+        notPutBack.push(f);
+        continue;
+      }
+      const now = await entryOf(abs);
+      if (now === "unreadable") continue; // there, but not to be read: nothing to tell
+      if (now !== "gone" && now.isFile() && sigOf(now) === was.sig) continue;
+      if (now !== "gone" && !now.isFile() && !now.isSymbolicLink()) {
         // A folder (or another kind of entry) where the file was: told, never removed.
         changed.push(f);
         notPutBack.push(f);
         continue;
       }
-      if (!now) {
-        if (existsSync(abs)) continue; // there after all (unreadable): nothing to tell
+      if (now === "gone") {
         changed.push(f);
         deleted.push(f);
+        if (!kept || !(await this.putBack(f, kept, was.mode))) notPutBack.push(f);
+        continue;
+      }
+      if (now.isSymbolicLink()) {
+        // The file replaced by a link: the link goes, the work's file comes back in its place.
+        changed.push(f);
         if (!kept || !(await this.putBack(f, kept, was.mode))) notPutBack.push(f);
         continue;
       }
@@ -171,25 +193,31 @@ export class FolderWatch {
     // never taken for one the run wrote.
     const created: string[] = [];
     const leftInPlace: string[] = [];
-    let unseenNote: string | null = null;
-    if (before.truncated) {
-      unseenNote = `the review looked at the first ${WATCHED_FILES} files of the project only: new files the run wrote were not removed`;
-    } else {
+    if (!before.truncated) {
       const after = look(root, ignored, WATCHED_FILES, before.files);
-      // A path the first look met but did not take (a link it could not follow, a file it
-      // could not read) is no new file either.
+      // A path the first look met but did not take (a link, a file it could not read) is no new
+      // file either.
       const fresh = await this.notIgnored(
         [...after.files.keys()].filter((f) => !before.files.has(f) && !before.met.has(f)),
       );
+      const realRoot = await realpath(root).catch(() => null);
       for (const f of fresh) {
         created.push(f);
         if (opts.removeCreated === false) {
           leftInPlace.push(f);
           continue;
         }
+        const abs = abspath(root, f);
         try {
-          await rm(abspath(root, f), { force: true });
-          if (existsSync(abspath(root, f))) leftInPlace.push(f);
+          // Only a file of its own, in a folder of the project (never one reached by a link).
+          const st = await lstat(abs);
+          const inside = realRoot !== null && isInside(realRoot, await realpath(dirname(abs)));
+          if (!st.isFile() || !inside) {
+            leftInPlace.push(f);
+            continue;
+          }
+          await rm(abs, { force: true });
+          if (existsSync(abs)) leftInPlace.push(f);
         } catch {
           // a file the sandbox's user owns: named, not removed
           leftInPlace.push(f);
@@ -210,7 +238,10 @@ export class FolderWatch {
     const toolchain = (f: string) => TOOLCHAIN_FILES.has(f);
     const told = filterWrites(all, (f, list) => !(list === "sameContent" && toolchain(f)));
     const lines = folderWritesLines(told, opts.subject ?? "the test run");
-    if (unseenNote) lines.push(unseenNote);
+    // Said only with a run that wrote into the project: a run that wrote nothing the review saw
+    // gets no sentence about files at all (the fixup of U-104 part A: every check of a large
+    // project said "new files the run wrote were not removed", also when it wrote none).
+    if (before.truncated && lines.length) lines.push(UNWATCHED_NOTE);
     const work = filterWrites(all, (f) => !toolchain(f));
     const wroteSomething = work.changed.length || work.sameContent.length || work.created.length;
     return {
@@ -219,22 +250,73 @@ export class FolderWatch {
     };
   }
 
-  /** Writes a file back as it was; false when it could not be. */
+  /**
+   * The folders `rel` lies in, from the root down: "ok" when each is a folder of its own or
+   * missing (writing the file back makes it). A folder the run replaced with a link loses the
+   * link (the link only, never what it points at), so the work is written back in a folder of
+   * its own; one replaced with a file is "blocked" (told, never removed); "unreadable" when the
+   * folder cannot be looked at (nothing to tell).
+   */
+  private async foldersOf(rel: string, seen: Map<string, FolderState>): Promise<FolderState> {
+    const parts = rel.split("/").slice(0, -1);
+    for (let i = 1; i <= parts.length; i++) {
+      const folder = parts.slice(0, i).join("/");
+      let state = seen.get(folder);
+      if (!state) {
+        const abs = abspath(this.root, folder);
+        const e = await entryOf(abs);
+        if (e === "gone") state = "missing";
+        else if (e === "unreadable") state = "unreadable";
+        else if (e.isDirectory()) state = "ok";
+        else if (e.isSymbolicLink()) {
+          try {
+            await unlink(abs);
+            state = "missing";
+          } catch (err) {
+            this.logger.warn("a link the check put in place of a folder could not be removed", {
+              folder,
+              error: errorMessage(err),
+            });
+            state = "blocked";
+          }
+        } else state = "blocked";
+        seen.set(folder, state);
+      }
+      if (state === "blocked" || state === "unreadable") return state;
+      // Below a missing folder every folder is missing too: writing the file back makes them.
+      if (state === "missing") return "ok";
+    }
+    return "ok";
+  }
+
+  /**
+   * Writes a file back as it was; false when it could not be. Never through a link: a link the
+   * run left at the path is removed first and the file is written in its place, and the mode is
+   * set only on the file written.
+   */
   private async putBack(f: string, bytes: Buffer, mode: number): Promise<boolean> {
     const abs = abspath(this.root, f);
     try {
       await mkdir(dirname(abs), { recursive: true });
+      let there = await entryOf(abs);
+      if (there !== "gone" && there !== "unreadable" && there.isSymbolicLink()) {
+        await unlink(abs);
+        there = "gone";
+      }
+      if (there === "unreadable" || (there !== "gone" && !there.isFile())) return false;
       try {
-        await writeFile(abs, bytes);
+        // "wx" when nothing is there: it never follows a link made in the meantime.
+        await writeFile(abs, bytes, { flag: there === "gone" ? "wx" : "w" });
       } catch (e) {
         // A file the container's user now owns: replaced (the folder is the person's).
         if (!/EACCES|EPERM/.test(errorMessage(e))) throw e;
         await unlink(abs);
-        await writeFile(abs, bytes);
+        await writeFile(abs, bytes, { flag: "wx" });
       }
+      const now = await lstat(abs);
+      if (!now.isFile()) return false;
       await chmod(abs, mode & 0o7777).catch(() => undefined);
-      const now = await stat(abs);
-      this.kept.set(f, { sig: sigOf(now), bytes });
+      this.kept.set(f, { sig: sigOf(await lstat(abs)), bytes });
       return true;
     } catch (e) {
       this.logger.warn("a file the check changed could not be put back", {
@@ -326,6 +408,19 @@ function sigOf(st: { size: number; mtimeMs: number }): string {
   return `${st.size}:${st.mtimeMs}`;
 }
 
+/** A folder of a file's path, as putting the file back finds it. */
+type FolderState = "ok" | "missing" | "blocked" | "unreadable";
+
+/** The entry at a path, never followed if it is a link; "gone" when there is none. */
+async function entryOf(abs: string): Promise<Stats | "gone" | "unreadable"> {
+  try {
+    return await lstat(abs);
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    return code === "ENOENT" || code === "ENOTDIR" ? "gone" : "unreadable";
+  }
+}
+
 /**
  * The folder's files of the work, in sorted order, up to `max`: dot paths, dependencies,
  * caches and git-ignored paths are not the work. With `known`, the files already known do not
@@ -354,10 +449,15 @@ function look(root: string, ignored: Ignored | null, max: number, known?: Map<st
       if (e === "node_modules" || e === "__pycache__" || e.startsWith(".")) continue;
       const p = join(dir, e);
       const rel = `${prefix}${e}`;
-      let st: ReturnType<typeof statSync>;
+      let st: Stats;
       try {
-        st = statSync(p);
+        // Never followed: a link is met, not taken, and a linked folder is not walked into.
+        st = lstatSync(p);
       } catch {
+        met.add(rel);
+        continue;
+      }
+      if (st.isSymbolicLink()) {
         met.add(rel);
         continue;
       }

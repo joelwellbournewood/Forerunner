@@ -197,6 +197,39 @@ describe("CriticService: checks run before the model reads (H.2, ADR 0104)", () 
     }
   });
 
+  it("the model writes a failed check down as minor: the code's finding stays high and the review does not accept (U-104)", async () => {
+    // The model's findings are added first; the code's "Check failed: unit" has the same
+    // fingerprint as the model's "check failed: unit", and the first fix dropped the code's.
+    const checkRunner: CheckRunner = {
+      async run(cmd) {
+        return { name: cmd.name, passed: false, output: "1 failing" };
+      },
+    };
+    const w = await world({
+      replies: [
+        submitReply({
+          grade: 90,
+          findings: [{ severity: "minor", what: "check failed: unit", required_action: "none" }],
+        }),
+        closingReply(),
+      ],
+      deps: { checkRunner },
+    });
+    try {
+      const out = await w.critic.review(
+        taskInput(w.ids.task, 2, baseEvidence({ checkResults: [] })),
+        w.ctx({ checks: [unit], cwd: "/work/tree" }),
+      );
+      expect(out.verdict).toBe("revise");
+      const same = out.findings.filter((f) => /check failed/i.test(f.description));
+      expect(same.map((f) => [f.severity, f.description])).toEqual([
+        ["high", "Check failed: unit"],
+      ]);
+    } finally {
+      await w.close();
+    }
+  });
+
   it("a review stopped while its checks run makes no model call, and one stopped before it begins runs nothing (L-8)", async () => {
     // Live check of phase C: a Cancel in the first moment of "Being reviewed" stopped the
     // review, but the critic's run started after the stop without the review's signal, so its

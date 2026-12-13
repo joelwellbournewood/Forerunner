@@ -71,6 +71,7 @@ import {
   type EscalationGrounds,
   maxSeverity,
   type RuledVerdict,
+  severityIndex,
 } from "./rules.ts";
 import {
   confidenceOf,
@@ -965,12 +966,18 @@ export class CriticService {
     const e = input.evidence;
     const findings: ReviewFinding[] = [];
     const evidence: string[] = [];
-    const seen = new Set<string>();
+    // One finding per fingerprint, and the more severe one stays (U-104): the model's findings
+    // come first, and a model that writes the code's own finding down lower ("minor" for a check
+    // that failed or a test run that wrote into the project) never downgrades it.
     const add = (f: Omit<ReviewFinding, "fingerprint">) => {
       const fp = fingerprintOf(f.description);
-      if (fp && seen.has(fp)) return;
-      seen.add(fp);
-      findings.push({ ...f, fingerprint: fp });
+      const at = fp ? findings.findIndex((x) => x.fingerprint === fp) : -1;
+      if (at < 0) {
+        findings.push({ ...f, fingerprint: fp });
+        return;
+      }
+      if (severityIndex(f.severity) > severityIndex((findings[at] as ReviewFinding).severity))
+        findings[at] = { ...f, fingerprint: fp };
     };
 
     let grade = 0;

@@ -100,6 +100,12 @@ Problems and their status, released or not, are tracked in
   sends the work back when the task added or edited the test or one of those files, with "write
   to a temporary folder and compare with the committed file"; otherwise it is told, not blamed.
   "See what was checked" lists every file a check wrote and what became of it (U-104, F24).
+- The review's checks no longer follow a link a check made: such a link could have them delete
+  your committed files or write over a file outside the project. A file or folder a check
+  replaced with a link is put back as it was. A failed check, or a test that writes into the
+  project, still sends the work back when the reviewer notes it as a small point. In a project of
+  more than 5000 files, a check that wrote nothing no longer reads "new files the run wrote were
+  not removed" (U-104, F24).
 - A helper stopped at this month's cap names the cap as Settings shows it: a cap of CHF 0.01 could
   read "less than CHF 0.01" in the session log and the task drawer (found with U-104).
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with

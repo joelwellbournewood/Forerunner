@@ -203,3 +203,16 @@ once a check's deletion pulled the 5001st file into the look after the run.
    tests and the task's change adds or edits a test or one of the files written, else low. It is
    a measured finding (point 9): only a later run of that check that writes nothing resolves it,
    and while it is open every review runs the checks, as for a failed check.
+4. The watch never follows a link (the fixup of the same date). A check is the agent's code: in
+   the container it runs confined, but the watch puts the work back on the person's computer, so
+   a link the check makes must never choose what the watch deletes or writes. The looks before
+   and after the run take no link for a file and walk into no linked folder (a link "loop -> ."
+   had the watch take every file of the work for a new one and delete it); a new file is removed
+   only when it is a file of its own in a folder of the project; a file or a folder of the work
+   the run replaced with a link loses the link (never what it points at) and the work is written
+   back in its place, never through the link (a link to a file outside had the watch write the
+   work's bytes there). On Windows a junction counts as a link.
+5. "The project has more than 5000 files, so the review did not look for new files the run
+   made; any are left in place" is said only with a check whose run wrote into the files the
+   review watched. Said under every check of a large project, it told the person and the critic
+   of new files no run had written.
