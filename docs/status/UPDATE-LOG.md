@@ -399,10 +399,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      they wait, and other tasks run without it. Next: click Download the sandbox in Settings →
      Sandbox (Docker) (about 638 MB)." On Linux the step names no Docker Desktop, and nowhere
      does it say "works without it".
-  2. Stop Docker (Linux: `sudo systemctl stop docker`; Windows: quit Docker Desktop) and go to
+  2. Stop Docker (Linux: `sudo systemctl stop docker.socket docker.service`, or stop the
+     `dockerd` you started by hand; stopping `docker` alone leaves `docker.socket` on, and
+     the step's own `docker info` starts Docker again; Windows: quit Docker Desktop) and go to
      the last step again: "Docker is installed but not running." and "Next: start Docker, then
      Check again in Settings → Sandbox (Docker)." ("start Docker Desktop, ..." on Windows).
-     Start Docker again.
+     Start Docker again (Linux: `sudo systemctl start docker.socket docker.service`, or start
+     `dockerd` again).
   3. Click **Start using Forerunner**, open Settings → Sandbox (Docker) and click **Download
      the sandbox**. While it runs, **Check again** is greyed out. When the log says "the
      sandbox ... is downloaded", within a second or two the badge says **ready**, the bar is
