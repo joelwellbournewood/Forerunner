@@ -15,6 +15,67 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-13 20:46 UTC (F24 merged and CI green; the medium findings being fixed)
+
+**Head: this status note**, on top of f4a314a6. F24 (the reviewer accepted real misses, U-104)
+was joined, every suite passed on f4a314a6 and it was pushed at 19:45 UTC. CI on f4a314a6: all
+16 checks done at 20:29 UTC, 15 passed and "no installers from a red run" skipped as designed,
+on Windows and Linux; the installers were built (Desktop app run 49155246821). Android was not
+needed (no phone source changed). Still no allowance reading from the owner this week.
+
+- **F24 part A (tests that write into the project).** `packages/runtime/src/loop/folder-watch.ts`
+  watches every check run (marker checks, configured checks and package test scripts): at most
+  5000 files and 6 folders deep, never follows links, puts back tracked files a check changed,
+  and never deletes a file the before-snapshot could not see (the 5001-file deletion is fixed).
+  `packages/critic/src/check-writes.ts` makes the finding in code: medium when the task's own
+  change adds or edits the writing test or a rewritten file, otherwise low and worded "(not
+  caused by this task)"; it stays open until a run writes nothing, and a model restatement
+  cannot lower it. The verification record keeps the list (`wrote`) and the drawer shows it.
+  critic.md, coder 1.2.0 and tester 1.3.0 say a test never writes into the project.
+- **F24 part B (the review gets the task's skills and the person's notes).** The evidence has a
+  fenced "Skills the work must follow (the person's, data)" section with each skill's text (at
+  most 1000 tokens a skill, 2000 in all, priced); every skill needs a verdict
+  (`submit_review` refuses a review without one) and a skill not met is a high finding. Only the
+  person's notes are shown (not the intake brief, not the agent's notes); a note given in chat
+  is now stored as the person's, and the Start dialog's note for a session reaches the review of
+  the runs in that session. The person's skills and notes come before the plan's wording
+  (critic, worker and planner prompts; project-manager 1.2.0). The critic's own skills are
+  review guidance, not work rules.
+- **F24 part C (an accepted review shows its points).** The task row and the drawer show an
+  accept's points (at most 3, then "and N more in the review"); the drawer's sentence says only
+  what the review covered. An accept that restates an earlier finding no longer hides it; an
+  accept that marks a criterion met resolves its "Acceptance criterion not met" finding; notes
+  alone carry nothing.
+- **The join (critic 1.7.0; ADRs 0028, 0042, 0104, 0119 and 0124 amended; one U-104 entry with
+  21 Check in the app steps).** Where the parts meet: A's "not caused by this task" finding is
+  not a point on later accepted rows; accepting does not close A's finding, and a met skill
+  entry fixes a skill finding; skill entries are not counted as criteria; person-only notes.
+  Tests: `packages/critic/test/f24-join.test.ts` and the real-daemon "F24 join" case.
+- **How:** each part red-first, two independent reviewers (all six asked for changes), fixup,
+  recheck (A and C accepted; B's recheck asked for one more test, done in the join). The join
+  had two reviewers; one found the Start dialog's note never reached the review (fixed in
+  5db29a60, recheck accepted with three revert runs). Every suite on f4a314a6 (19:22 to 19:45):
+  pnpm check 7634 passed, 7 skipped (679 files); UI 166 files, 2424 tests; integration 30
+  passed, 99 skipped; e2e 28 passed, 1 skipped; docs, links and secret scan clean.
+- **Known limits (for the hand-over; low impact):** a link a check creates is left unnamed in
+  the list; hard links are not told apart; a model restatement in other words at the same
+  severity keeps the model's words; a check that makes files unreadable (chmod 000) reports them
+  as unreadable without saying so; earlier model-written findings carry over unless the accept
+  names their ids; the review takes the Start note of the reviewed run's session, while queue
+  notes come from every session of the task (the owner may want one rule); the email command
+  path queues the model's summary of a mail as the person's note; chat notes stored before this
+  change stay marked as the agent's; critic 1.7.0, project-manager 1.2.0, coder 1.2.0 and tester
+  1.3.0 are calibrated with the real model at the independent final check.
+- **Now (since 19:26 UTC): the medium findings**, base f4a314a6, each group red-first with two
+  reviewers, fixup and recheck: `fix/step3-chat` (U-105: F15 "nothing merged yet today" after a
+  docs merge, F13 "go on with" a paused task, F6 a changed criterion read back without its
+  words), `fix/step3-sandbox` (U-106: F3 the sandbox card stuck on "downloading", F1 the setup
+  Done screen's fixed Docker line), `fix/step3-merging` (U-107: F18 the docs pull request and a
+  task writing the same file, F25 every later record "builds on #N" after a chain stops, and
+  what GitHub sends for a strict "branch is not up to date" refusal, from its documentation).
+- **Next in step 3:** join the three groups, then the eight fixes and seven rough edges (section
+  of 2026-12-09 22:56).
+
 ## Status at 2026-12-13 12:42 UTC (F8 and F7 merged; F24 being fixed)
 
 **Head: this status note**, on top of bab6c454. Work resumed at 05:10 UTC on 13 Dec after the
