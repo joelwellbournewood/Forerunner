@@ -655,9 +655,12 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
   /**
    * fixup3 of helpers-visible (item E, the critic together; the owner's rule of 2026-11-16: a
    * task's figure is its work, its helpers and its reviews): a coder task with a budget of
-   * USD 0.04 whose coder hands its test to a helper and finishes. Its review runs inside that
+   * USD 0.045 whose coder hands its test to a helper and finishes. Its review runs inside that
    * budget: the critic's review is booked to the task, and the task's figure is its coder's run,
-   * its helper's run and the critic's review, at or below USD 0.04, read through the UI's client.
+   * its helper's run and the critic's review, at or below USD 0.045, read through the UI's client.
+   * USD 0.045 since F7 (U-103), USD 0.04 before: the reserve kept to finish is now at least two
+   * steps at the run's size, so at USD 0.04 the coder hears its wrap-up before its last step
+   * (17,235 spent, a step of 8,280: past the line at 23,440, below the old one at 25,708).
    */
   it("a coder task with a budget whose coder has a helper and finishes: its review runs inside the budget, and the task's figure is the coder's run, the helper's and the critic's review together, at or below the budget", async () => {
     const w = await composeWithRolePlayer({ FORERUNNER_BENCH_HELPER: TITLE });
@@ -669,7 +672,7 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     const workspace = projectWorkspaceDir(w.rt.data.assets.projectsRoot, project.id);
     mkdirSync(join(workspace, "src"), { recursive: true });
     writeFileSync(join(workspace, "src", "sum.js"), SUM_JS);
-    const budget = 40_000;
+    const budget = 45_000;
     const created = await client.createTask(project.id, {
       title: TITLE,
       outcome: OUTCOME,

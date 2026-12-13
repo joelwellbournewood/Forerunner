@@ -4909,3 +4909,8 @@ is as it was. The tests that pin the line read the new words: `real-daemon-budge
 keeping at least CHF ... to finish."), `real-daemon-core.test.ts` and the gone computer's
 fixture in `gone-words.test.tsx`. The wrap-up line may end ", keeping CHF 0.15 to finish." when
 the reserve grew past the first one.
+Two real-daemon cases move with it: `real-daemon-helpers.test.ts`'s coder task that has a helper
+and finishes now has USD 0.045 (at USD 0.04 its coder heard the wrap-up before its last step:
+17,235 spent and a step of 8,280 pass the line at 23,440, below the old one at 25,708), and in
+`two-installs-feed-tail.test.ts` Ada's long guide pauses after 5 parts, not 6 (21,297 spent and
+a step of 8,274 pass the line at 28,452, below the old one at 30,482).
