@@ -38,6 +38,10 @@ const CARRIED_PAGES_LINE =
   "Read a page again only for a passage you need, and write the answer file from what you already found.";
 const WEB_WRITE_AS_YOU_GO_LINE =
   "Write the file this task delivers early, after the first few sources, and add to it as you read: if this run is stopped, the next one goes on from it. That file is the work, not a scratch note.";
+/** The web search run 1 of "Calendar needs" makes (Anthropic's server tool on an API key). */
+const SEARCH = "what Google Calendar needs from an ics file";
+/** A long specification: its header, then 2,000 numbered lines, about 20,000 characters. */
+const RFC_TEXT = `RFC 5545: Internet Calendaring and Scheduling Core Object Specification (iCalendar).\n${Array.from({ length: 2_000 }, (_, i) => `line ${String(i).padStart(4, "0")}\n`).join("")}`;
 
 const textOf = (m: ChatMessage) =>
   typeof m.content === "string"
@@ -81,10 +85,7 @@ describe("F8: Continue goes on from where the paused runs got to", () => {
       type: "text/html; charset=utf-8",
       body: "<!doctype html><title>Subscribe to calendars on iPhone</title><main><p>The iPhone reads VTIMEZONE and wants DTSTART with a time zone.</p></main>",
     },
-    "/rfc5545.txt": {
-      type: "text/plain; charset=utf-8",
-      body: "RFC 5545: Internet Calendaring and Scheduling Core Object Specification (iCalendar).",
-    },
+    "/rfc5545.txt": { type: "text/plain; charset=utf-8", body: RFC_TEXT },
   };
   let server: http.Server;
   let base = "";
@@ -98,6 +99,9 @@ describe("F8: Continue goes on from where the paused runs got to", () => {
   const readHere = (r: ModelRequest, path: string) =>
     JSON.stringify(r.messages.filter((m) => m.role === "assistant")).includes(`${base}${path}`);
   const fetchOf = (path: string) => ({ url: `${base}${path}` });
+  /** Whether this run itself read on from character 12,000 (its tool calls). */
+  const readOn = (r: ModelRequest) =>
+    JSON.stringify(r.messages.filter((m) => m.role === "assistant")).includes('"offset":12000');
   /** Every request of a researcher run on `title`, in order. */
   const runsOf = (title: string) => calls.filter(researcherOn(title));
 
@@ -177,11 +181,29 @@ describe("F8: Continue goes on from where the paused runs got to", () => {
           times: Number.POSITIVE_INFINITY,
           usage: work,
         }),
-        // Run 1 reads Google's page, the iPhone page and a page that is not there.
+        // The RFC is long: run 2 reads on from where its note says the first part was cut.
+        toolReply(
+          "web_fetch",
+          { ...fetchOf("/rfc5545.txt"), offset: 12_000 },
+          "Reading on in the RFC.",
+          {
+            when: (r) => needs(r) && briefOf(r).includes(WHERE) && !readOn(r),
+            times: Number.POSITIVE_INFINITY,
+            usage: work,
+          },
+        ),
+        // Run 1 searches the web, then reads Google's page, the iPhone page and a page that is
+        // not there.
         toolReply("web_fetch", fetchOf("/gcal.html"), "Reading Google's page.", {
           when: (r) => needs(r) && !briefOf(r).includes(WHERE) && !readHere(r, "/gcal.html"),
           times: Number.POSITIVE_INFINITY,
-          usage: work,
+          usage: { ...work, server_tool_use: { web_search_requests: 1 } },
+          searches: [
+            {
+              query: SEARCH,
+              results: [{ url: `${base}/gcal.html`, title: "Import events into Google Calendar" }],
+            },
+          ],
         }),
         toolReply("web_fetch", fetchOf("/iphone.html"), "Reading the iPhone page.", {
           when: (r) => needs(r) && !briefOf(r).includes(WHERE) && !readHere(r, "/iphone.html"),
@@ -352,6 +374,19 @@ describe("F8: Continue goes on from where the paused runs got to", () => {
     expect(two.map((r) => r.outcome)).toEqual(["paused", "paused"]);
     expect(JSON.stringify(two[1]?.artifacts)).toContain(`${base}/rfc5545.txt`);
     expect(second.title).toBe(`"${title}" paused again without getting further`);
+    // Run 2 read the RFC in two parts. The session log names the second by where it starts, and
+    // the task drawer keeps where it started, so going on is not taken for reading it again.
+    const host = base.replace(/^http:\/\//, "");
+    const steps = ((await (await req(`/sessions/${two[1]?.session_id}/events`)).json()) as Json[])
+      .filter((e) => e.type === "task.step")
+      .map((e) => String((e.payload as Json | undefined)?.text ?? e.text ?? ""));
+    expect(steps).toContain(`read the web page ${host}/rfc5545.txt`);
+    expect(steps).toContain(`read the web page ${host}/rfc5545.txt from character 12,000`);
+    const drawer = (await (await req(`/tasks/${taskId}`)).json()) as { runs: Json[] };
+    const rfcRows = drawer.runs
+      .flatMap((r) => (r.webSources ?? []) as Json[])
+      .filter((w) => w.url === `${base}/rfc5545.txt`);
+    expect(rfcRows.map((w) => w.offset ?? 0)).toEqual([0, 12_000]);
 
     // Quit and start again: what the next brief says is read from the stored Run rows.
     await clock.advance(60_000);
@@ -372,10 +407,18 @@ describe("F8: Continue goes on from where the paused runs got to", () => {
       expect(count(brief, `${base}${path}`), path).toBe(1);
     expect(brief).toContain("Import events into Google Calendar");
     expect(brief).toContain("Subscribe to calendars on iPhone");
+    // The RFC once, with the two parts run 2 read.
+    expect(brief).toContain(`- ${base}/rfc5545.txt (read from character 0, 12,000)`);
     // The pages are data: inside the untrusted-data envelope.
     const open = brief.indexOf("<<<UNTRUSTED_CONTENT source=web_page");
     expect(open).toBeGreaterThan(-1);
+    const close = brief.indexOf("UNTRUSTED_CONTENT>>>", open);
     expect(brief.indexOf(`${base}/gcal.html`)).toBeGreaterThan(open);
+    // Run 1's search, stored on its Run row before the restart, is listed once, inside it too.
+    expect(count(brief, JSON.stringify(SEARCH))).toBe(1);
+    const searches = brief.indexOf(`Searches:\n- ${JSON.stringify(SEARCH)}`);
+    expect(searches, brief.slice(open, close + 20)).toBeGreaterThan(open);
+    expect(searches).toBeLessThan(close);
     expect(brief).toContain(CARRIED_PAGES_LINE);
     // The same note from both runs is said once.
     expect(count(brief, "the pages are read; calendar.md is not written yet.")).toBe(1);

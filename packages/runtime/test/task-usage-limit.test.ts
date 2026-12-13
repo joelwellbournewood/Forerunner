@@ -326,3 +326,104 @@ describe("d1109-cred-engine, run C: the run that continues a credential-stopped 
     expect(runs[1]?.billing_source_id).toBe(key?.id);
   }, 60_000);
 });
+
+/**
+ * F8 review: the searches a stopped run made reach the brief of the run that goes on from it. On
+ * a subscription they are Claude Code's own WebSearch calls, seen through the Agent SDK's
+ * PreToolUse hook (`keepSearch` on a `tool_call` named "WebSearch"); before this case no test ran
+ * that path. Here the subscription's run searches and meets its usage limit; under "then the API
+ * key" the key's run is briefed with the search, inside the untrusted-data envelope.
+ */
+describe("F8: the run that goes on after a credential stop is told what the stopped run searched for", () => {
+  let rt: RuntimeApp;
+  const clock = new SimulatedClock("2026-10-31T09:00:00Z");
+  const sdkCalls: string[] = [];
+  let provider: ScriptedProvider;
+  const QUERY = "what the iPhone needs from a calendar file";
+  type Hook = (input: Record<string, unknown>) => Promise<Record<string, unknown>>;
+
+  /** Claude Code as the fake plays it: one WebSearch, then the plan's usage limit. */
+  const searchingThenLimited: QueryLike = ({ prompt, options }) => {
+    sdkCalls.push(prompt);
+    const hooks = options?.hooks as Record<string, { hooks: Hook[] }[]> | undefined;
+    return (async function* () {
+      yield { type: "system", subtype: "init", session_id: "sdk-search" };
+      yield {
+        type: "assistant",
+        message: {
+          id: "m1",
+          content: [{ type: "text", text: "Searching." }],
+          usage: { input_tokens: 10, output_tokens: 5 },
+        },
+      };
+      const pre = hooks?.PreToolUse?.[0]?.hooks[0];
+      if (!pre) throw new Error("no PreToolUse hook");
+      const allowed = await pre({
+        tool_name: "WebSearch",
+        tool_use_id: "t1",
+        tool_input: { query: QUERY },
+      });
+      expect(JSON.stringify(allowed)).toContain('"permissionDecision":"allow"');
+      yield {
+        type: "rate_limit_event",
+        rate_limit_info: {
+          status: "rejected",
+          resetsAt: Date.parse("2026-10-31T14:00:00.000Z") / 1000,
+          rateLimitType: "five_hour",
+        },
+      };
+      yield {
+        type: "assistant",
+        error: "rate_limit",
+        message: { content: [{ type: "text", text: "You've hit your limit · resets 2pm" }] },
+      };
+      yield { type: "result", subtype: "success", is_error: true, result: "You've hit your limit" };
+    })();
+  };
+
+  beforeAll(async () => {
+    provider = new ScriptedProvider([{ text: "Done on the API key. Lesson: none." }], clock);
+    ({ rt } = await compose(clock, searchingThenLimited, provider));
+    await rt.store.human.patch(rt.human.id, {
+      notify_prefs: { credential_policy: "subscription_then_key" } as never,
+    });
+  }, 120_000);
+  afterAll(async () => {
+    await rt?.close();
+  });
+
+  it("the key's run lists the subscription run's search once, as data", async () => {
+    const project = await rt.store.project.insert({
+      name: "Calendar",
+      goal: "Calendar files",
+      autonomy_level: 2,
+    });
+    const task = await rt.store.task.insert({
+      project_id: project.id,
+      title: "Find what a calendar file needs",
+      outcome: "calendar.md says what the iPhone needs from a calendar file",
+      acceptance_criteria: ["calendar.md names its sources"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+      specialist: "researcher",
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    await start(rt, project.id, []);
+    expect(sdkCalls).toHaveLength(1);
+    expect((await rt.store.task.mustGet(task.id)).status).toBe("done");
+    const work = provider.calls.filter(
+      (c) => !(c.tools ?? []).some((t) => t.name === "submit_review"),
+    );
+    const brief = String(work[0]?.messages[0]?.content ?? "");
+    expect(brief).toContain("## Where the last run stopped");
+    const open = brief.indexOf("<<<UNTRUSTED_CONTENT source=web_page");
+    const close = brief.indexOf("UNTRUSTED_CONTENT>>>", open);
+    const searches = brief.indexOf(`Searches:\n- ${JSON.stringify(QUERY)}`);
+    expect(open, brief).toBeGreaterThan(-1);
+    expect(searches).toBeGreaterThan(open);
+    expect(searches).toBeLessThan(close);
+    expect(brief.split(JSON.stringify(QUERY)).length - 1).toBe(1);
+  }, 60_000);
+});

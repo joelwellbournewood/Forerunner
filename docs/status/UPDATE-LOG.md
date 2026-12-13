@@ -359,16 +359,25 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   passage you need, and write the answer file from what you already found."; a run that finished
   the task starts the list again. A run that reads pages and writes a file is told to write it
   early and add to it; the researcher's instructions (1.3.0) say the same. `web_fetch` reads a
-  long page in parts of 12,000 characters (up to 50,000 when asked) with a true note ("[Cut at
-  12,000 of 372,000 characters: read on with offset 12000.]") and an `offset` to read on, and
-  the compressor leaves its result whole. ADR 0112 and ADR 0107, amendments of 2026-12-13.
+  long page in parts of 12,000 characters (up to 15,000 when asked) with a true note ("[Cut at
+  12,000 of 372,000 characters: read on with offset 12000.]") and an `offset` to read on; a part
+  stays within what one tool result could cost before (4,000 tokens), so the compressor never
+  cuts it. The session log names a later part by where it starts ("read the web page
+  www.rfc-editor.org/rfc/rfc5545.txt from character 12,000"), and the task's drawer says
+  "in 2 parts, from character 0 and 12,000", so going on through a page does not look like
+  reading it again. ADR 0112, ADR 0107 and ADR 0003, amendments of 2026-12-13. From the review of
+  the fix: the first version let one read be 50,000 characters, about three times what one tool
+  result could cost before, and showed a later part like a second read of the page.
   The wrap-up line and the reserve are another fix (the same finding's faults (a) and (b)).
 - **Tests:** `packages/runtime/test/continue-carries.test.ts` (two paused runs, a restart and
-  Continue with a note; a hard stop; a Redo starts the list again),
-  `packages/runtime/test/where-last-run-stopped.test.ts` ("F8: ..."),
-  `packages/capabilities/test/web-fetch.test.ts` ("F8: ..."),
-  `packages/runtime/test/research-web.test.ts` ("F8: ..."), `executor-web-search.test.ts`,
-  `registry.test.ts` ("F8: ...").
+  Continue with a note: the first run's search and the second run's two parts of a long page in
+  the session log, the drawer route and the next brief; a hard stop; a Redo starts the list
+  again), `packages/runtime/test/where-last-run-stopped.test.ts` ("F8: ..."),
+  `packages/runtime/test/task-usage-limit.test.ts` ("F8: ...": a subscription run's search
+  reaches the brief of the key's run), `packages/capabilities/test/web-fetch.test.ts` ("F8:
+  ..."), `packages/runtime/test/research-web.test.ts` ("F8: ..." and "a later part of a long page
+  names where it starts"), `apps/ui/test/real-daemon-tasks.test.ts` ("F8: ..."),
+  `apps/ui/test/tasks.test.tsx` ("F8: ..."), `registry.test.ts` ("F8: ...").
 - **Check in the app:**
   1. On a project, add a research task with a small budget (CHF 0.30) whose brief needs several
      web pages, and start a session. When its Inbox card says it paused, the session log lists
@@ -378,9 +387,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      pages the first run read, and the answer file grows.
   4. If it pauses again, quit and start the app, then press **Continue** with a note: again the
      next run reads few of the pages already read, and it follows your note.
-  5. On a task whose source is a long specification, the session log may read the same page
-     more than once: each read is a further part of it, not the start again (the task's drawer
-     lists each read).
+  5. On a task whose source is a long specification, the session log may list the same page
+     more than once: a further part reads "read the web page www.rfc-editor.org/rfc/rfc5545.txt
+     from character 12,000", not the plain line again, and the task's drawer lists the page once
+     with "in 2 parts, from character 0 and 12,000".
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

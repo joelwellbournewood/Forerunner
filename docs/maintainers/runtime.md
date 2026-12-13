@@ -778,7 +778,8 @@ byte-identical: the critic, evals and the model watch use it.
 **Per project (`settings.context`, section 4 of the ADR).** `contextSettingsFrom(project.settings)`
 reads `{ compression: "off" | "native" | "headroom" (default "native"), maxToolResultTokens,
 toolProfiles }` with the defaults in code (`read_file` and `cc:Read` up to 16,000 tokens,
-`git_diff` and `diff` without dedup, `web_fetch` never truncated: F8, "Web research");
+`git_diff` and `diff` without dedup; `web_fetch` has no profile on purpose: its parts stay under
+the 4,000-token cap, so the truncation never cuts one, ADR 0003 amendment 2026-12-13, "Web research");
 malformed input falls back to the defaults. `off`
 disables every transform except the cache layout; `headroom` means native plus the proxy when it
 is available, never silently off.
@@ -7367,17 +7368,29 @@ to `MAX_SOURCES` 12 pages; a part of a long page read from an `offset` is its ow
 this task)`, or, for a row that kept the address only (written before), an "Evidence not
 available" entry "an earlier run of this task read it; its text was not kept for this review", so
 the review of a run continued after a pause that read nothing is never told its evidence is
-complete without them (live check 2, research F6; `review-sources.test.ts`). The session log's step line is "read the web page <host><path>" (`stepLine`).
+complete without them (live check 2, research F6; `review-sources.test.ts`). The session log's step line is "read the web page <host><path>" (`stepLine`; a later part adds where it starts, below).
 F8: the Run row also keeps the run's searches, `{ webSearchQueries: [...] }` (at most 20, each
 at most 200 characters, redacted; from the loop's `web_search` events and the Agent SDK's
 `WebSearch` calls), for the brief of a run that goes on from it (`carriedWorkOf`), and the
 `offset` of a part read past a page's start. A run that reads pages and writes a file is told
 `WEB_WRITE_AS_YOU_GO_LINE` ("Write the file this task delivers early, after the first few
 sources, and add to it as you read: ..."): a stopped run leaves part of its file for the next.
-The loop's compressor leaves a `web_fetch` result whole (`DEFAULT_CONTEXT_SETTINGS.toolProfiles`
-`web_fetch: { skip: ["truncate"] }`): the page reader returns a long page in parts under a note
-saying where each was cut (`capabilities.md`), and a second cut in the middle would make that
-note false; the lossless steps (repeated lines, a part already sent) still apply.
+The page reader returns a long page in parts under a note saying where each was cut
+(`capabilities.md`); a part is at most 15,000 characters of text (`WEB_MAX_CHARS`), so with its
+header, note and data envelope it stays under the compressor's 4,000-token cap, and the
+compressor's default profile never truncates it (a second cut in the middle would make the note
+false; ADR 0003, amendment 2026-12-13). The lossless steps (repeated lines, a part already sent)
+still apply, and one read costs no more than one result could before F8 (F8's review: the first
+version skipped the truncation for `web_fetch` and allowed 50,000 characters a call). The session
+log names a part read from an `offset` by where it starts ("read the web page
+www.rfc-editor.org/rfc/rfc5545.txt from character 12,000", `stepLine` and the refused line's
+`refusedWhat`, both through `webPageWords`), and `GET /tasks/:id` gives each read's `offset`
+(`runWebSources`, only when past the start), which the drawer turns into "in 3 parts, from
+character 0, 12,000 and 24,000" (`apps.md`). F8 tests: `research-web.test.ts` "F8: ..." and "a later
+part of a long page names where it starts", `continue-carries.test.ts` (run 2 reads the RFC in two
+parts: its session log, the drawer route and the next brief; run 1's search reaches the brief
+after the restart), `task-usage-limit.test.ts` "F8: ..." (a subscription run's WebSearch reaches
+the brief of the key's run that goes on), `apps/ui/test/real-daemon-tasks.test.ts` "F8: ...".
 Tests: `research-web.test.ts` (the researcher and the science-evaluator keep their tasks on the
 loop driver, the page read through the real tool from a loopback fixture through the loopback
 seam, the loopback refused in words without it even with `127.0.0.1` on the old site list, the

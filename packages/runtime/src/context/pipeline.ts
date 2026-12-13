@@ -27,9 +27,10 @@ export const DEFAULT_CONTEXT_SETTINGS: ContextSettings = {
     "cc:Read": { maxTokens: 16_000 },
     git_diff: { skip: ["dedup"] },
     diff: { skip: ["dedup"] },
-    // F8: the page reader returns a long page in parts, under a note saying where each was cut
-    // and how to read on. Cutting a part's middle again would make that note false.
-    web_fetch: { skip: ["truncate"] },
+    // No profile for web_fetch (F8 and its review): the page reader returns a long page in parts
+    // that stay within this cap (fetch.ts WEB_MAX_CHARS), so truncate never cuts a part and its
+    // note ("Cut at 12,000 of 372,000 characters ...") stays true; truncate still bounds what an
+    // odd page (many hidden passages) costs. ADR 0003, amendment 2026-12-13.
   },
 };
 

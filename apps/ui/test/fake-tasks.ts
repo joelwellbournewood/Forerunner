@@ -359,7 +359,14 @@ export function fakeTaskDetail(
     /** The files the run changed (default: index.html), as the daemon reads them from the log. */
     files?: string[];
     /** The pages a research run read (ADR 0107), as the daemon reads them from the Run row. */
-    webSources?: { url: string; title: string | null; refused: string | null }[];
+    webSources?: {
+      url: string;
+      title: string | null;
+      refused: string | null;
+      byHelper?: true;
+      /** F8: where a part of a long page started, when not at its start. */
+      offset?: number;
+    }[];
     /** C5-left-1, CS-6: a run the policy moved to another credential (the daemon's words). */
     switchLine?: string;
     /** Why a review stopped before its verdict, as the daemon words it (`reviewStopWords`). */

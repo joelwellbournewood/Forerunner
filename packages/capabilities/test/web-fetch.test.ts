@@ -4,7 +4,7 @@ import { gzipSync } from "node:zlib";
 import { SimulatedClock } from "@forerunner/platform";
 import { MemoryAudit, type ToolExecutionContext } from "@forerunner/runtime";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PROXY_SENTENCE, webFetchTool } from "../src/web/fetch.ts";
+import { PROXY_SENTENCE, WEB_MAX_CHARS, webFetchTool } from "../src/web/fetch.ts";
 import {
   isLoopbackAddress,
   isPublicAddress,
@@ -45,6 +45,22 @@ const LONG_HTML = `<!doctype html><html><head><title>iCalendar explained</title>
 <h1>iCalendar explained</h1>
 ${Array.from({ length: 400 }, (_, i) => `<p>Paragraph ${String(i).padStart(3, "0")}: a VEVENT needs a UID and a DTSTAMP in every file.</p>`).join("\n")}
 <a href="/more.html">More</a></main></body></html>`;
+/**
+ * A long HTML page with all the headings and links a first part lists (50 and 40), each link
+ * with a long address: 600 paragraphs of 66 characters of visible text, about 40,000 in all.
+ */
+const LINKY_HTML = `<!doctype html><html><head><title>Calendar files for every phone</title></head><body><main>
+${Array.from({ length: 60 }, (_, i) => `<h2>Section ${i}: what a calendar file needs</h2>`).join("\n")}
+${Array.from({ length: 600 }, (_, i) => `<p>Paragraph ${String(i).padStart(3, "0")}: a VEVENT needs a UID and a DTSTAMP in every file.</p>`).join("\n")}
+${Array.from({ length: 60 }, (_, i) => `<a href="/calendars/specifications/icalendar/sections/${String(i).padStart(3, "0")}/properties-and-parameters-explained-in-full.html">Section ${i} in full, with every property and parameter</a>`).join("\n")}
+</main></body></html>`;
+
+/**
+ * What the loop's compressor let one tool result reach before F8: 4,000 tokens, about 16,000
+ * characters (packages/runtime/src/context/truncate.ts, DEFAULT_MAX_TOKENS; a token is counted
+ * as four characters). The compressor now leaves a page whole, so the reader keeps to it.
+ */
+const OLD_RESULT_CHARS = 16_000;
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -74,6 +90,9 @@ beforeAll(async () => {
     } else if (path === "/long.html") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(LONG_HTML);
+    } else if (path === "/linky.html") {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(LINKY_HTML);
     } else if (path === "/big.txt") {
       res.writeHead(200, { "content-type": "text/plain" });
       res.end("x".repeat(50_000));
@@ -336,13 +355,57 @@ describe("F8: a long page is read in parts, under a true note", () => {
     expect(end.content).toContain("Paragraph 399:");
   });
 
-  it("the tool tells the model how to read a long page in parts", () => {
+  it("the tool tells the model how to read a long page in parts, and does not invite a bigger part", () => {
     const { tool } = world();
     expect(tool.description).toContain(
-      "A long page comes in parts of 12,000 characters (ask for up to 50,000 with maxChars): the note at its top says where it was cut, and offset reads on from there.",
+      "A long page comes in parts of 12,000 characters: the note at its top says where it was cut, and offset reads on from there.",
     );
+    expect(tool.description).not.toContain("maxChars");
     const shape = (tool.schema as unknown as { shape: Record<string, unknown> }).shape;
     expect(Object.keys(shape).sort()).toEqual(["maxChars", "offset", "url"]);
+  });
+
+  /**
+   * Review of F8 (money, F7): the compressor no longer cuts a page, and a call could ask for
+   * 50,000 characters, about 12,500 tokens, three times what the compressor let through before,
+   * then sent again on every later call of the run. One read now stays within the old limit,
+   * whatever the model asks for, on both credentials.
+   */
+  it("one read stays within what one tool result could cost before, whatever the model asks for", async () => {
+    const { tool } = world();
+    const parse = (input: unknown) =>
+      (tool.schema as unknown as { safeParse(v: unknown): { success: boolean } }).safeParse(input);
+    expect(parse({ url: url(), maxChars: 50_000 }).success).toBe(false);
+    expect(parse({ url: url(), maxChars: 16_001 }).success).toBe(false);
+
+    // A text page at the most a call may ask for: whole, under its true note, within the limit.
+    const most = await tool.execute({ url: url(), maxChars: WEB_MAX_CHARS }, ctx());
+    expect(most.isError).toBeFalsy();
+    expect(most.content.length).toBeLessThanOrEqual(OLD_RESULT_CHARS);
+    const m = /\n\[Cut at ([\d,]+) of 40,000 characters: read on with offset (\d+)\.\]\n/.exec(
+      most.content,
+    );
+    expect(m, most.content.slice(0, 300)).not.toBeNull();
+    const end = Number(m?.[2]);
+    expect(textOf(most.content)).toBe(SPEC.slice(0, end));
+
+    // An HTML page with every heading and link a first part lists: still within the limit, the
+    // note names where its text was cut, and the next part starts exactly there.
+    const html = `http://pages.example.test:${port}/linky.html`;
+    const first = await tool.execute({ url: html, maxChars: WEB_MAX_CHARS }, ctx());
+    expect(first.content.length).toBeLessThanOrEqual(OLD_RESULT_CHARS);
+    expect(first.content).toContain("Headings:");
+    expect(first.content).toContain("/properties-and-parameters-explained-in-full.html");
+    const cut = /\n\[Cut at [\d,]+ of [\d,]+ characters: read on with offset (\d+)\.\]\n/.exec(
+      first.content,
+    );
+    expect(cut, first.content.slice(0, 300)).not.toBeNull();
+    const lastShown = [...first.content.matchAll(/Paragraph (\d{3}):/g)].at(-1)?.[1];
+    const next = await tool.execute({ url: html, offset: Number(cut?.[1]) }, ctx());
+    expect(next.content.length).toBeLessThanOrEqual(OLD_RESULT_CHARS);
+    const firstNext = /Paragraph (\d{3}):/.exec(next.content)?.[1];
+    expect(Number(firstNext)).toBeLessThanOrEqual(Number(lastShown) + 1);
+    expect(Number(firstNext)).toBeGreaterThanOrEqual(Number(lastShown));
   });
 });
 

@@ -6,6 +6,7 @@ import { type JsonObject, openStore, type StateStore } from "@forerunner/state";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { LoopAgentDriver } from "../src/agent/loop.ts";
 import type { ToolRegistry } from "../src/agent/tools.ts";
+import { DEFAULT_MAX_TOKENS } from "../src/context/truncate.ts";
 import { specialistSpecFrom } from "../src/daemon/compose.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { MemoryAudit } from "../src/enforcement/ports.ts";
@@ -377,6 +378,49 @@ describe("the session log names the page a run read (design §3.7)", () => {
       }),
     ).toBe("read the web page 10.0.0.7 (failed)");
   });
+
+  /**
+   * Review of F8: a long page is read in parts (`offset`), and a later part read "read the web
+   * page www.rfc-editor.org/rfc/rfc5545.txt", the same line as reading it again from the start,
+   * so the person could not tell a run that goes on from one that starts over.
+   */
+  it("a later part of a long page names where it starts; the first part reads as before", () => {
+    const rfc = "https://www.rfc-editor.org/rfc/rfc5545.txt";
+    const step = (input: Record<string, unknown>, more: Record<string, unknown> = {}) =>
+      stepLine({
+        kind: "tool",
+        name: "web_fetch",
+        input,
+        isError: false,
+        denied: false,
+        ...more,
+      } as Parameters<typeof stepLine>[0]);
+    expect(step({ url: rfc })).toBe("read the web page www.rfc-editor.org/rfc/rfc5545.txt");
+    expect(step({ url: rfc, offset: 0 })).toBe(
+      "read the web page www.rfc-editor.org/rfc/rfc5545.txt",
+    );
+    expect(step({ url: rfc, offset: 12_000 })).toBe(
+      "read the web page www.rfc-editor.org/rfc/rfc5545.txt from character 12,000",
+    );
+    expect(step({ url: rfc, offset: 24_000 }, { isError: true })).toBe(
+      "read the web page www.rfc-editor.org/rfc/rfc5545.txt from character 24,000 (failed)",
+    );
+    expect(
+      step({ url: rfc, offset: 24_000 }, { denied: true, deniedCode: "domain_not_allowed" }),
+    ).toBe(
+      "was not allowed to read the web page www.rfc-editor.org/rfc/rfc5545.txt from character 24,000 (not a site this task may read)",
+    );
+    // Through the Agent SDK's tool server the name is prefixed; the line is the same.
+    expect(
+      stepLine({
+        kind: "tool",
+        name: "mcp__forerunner__web_fetch",
+        input: { url: rfc, offset: 36_000 },
+        isError: false,
+        denied: false,
+      }),
+    ).toBe("read the web page www.rfc-editor.org/rfc/rfc5545.txt from character 36,000");
+  });
 });
 
 describe("w15-review, wave 15", () => {
@@ -573,14 +617,26 @@ describe("F8: a long page reaches the researcher in parts, under a note nothing 
       .join("\n");
   }
 
-  it("each part arrives whole with its true note, the next part follows on, and a 50,000-character read is not cut again", async () => {
+  it("each part arrives whole with its true note, the next part follows on, and the biggest part a call may ask for costs no more than one result did before", async () => {
     const specUrl = pageUrl.replace("/ssg.html", "/spec.txt");
     const w = await world({
       specialist: "researcher",
       replies: [
         { tools: [{ name: WEB_FETCH_TOOL, input: { url: specUrl } }] },
-        { tools: [{ name: WEB_FETCH_TOOL, input: { url: specUrl, offset: 12_000 } }] },
-        { tools: [{ name: WEB_FETCH_TOOL, input: { url: specUrl, maxChars: 50_000 } }] },
+        // The most a call may ask for (review of F8: 50,000 characters was about 12,500 tokens,
+        // three times what the compressor let through before, sent again on every later call).
+        {
+          tools: [
+            {
+              name: WEB_FETCH_TOOL,
+              input: { url: specUrl, offset: 12_000, maxChars: web.WEB_MAX_CHARS },
+            },
+          ],
+        },
+        { tools: [{ name: WEB_FETCH_TOOL, input: { url: specUrl, offset: 27_000 } }] },
+        { tools: [{ name: WEB_FETCH_TOOL, input: { url: specUrl, offset: 39_000 } }] },
+        // The first part again: within one run it is referenced, not sent again.
+        { tools: [{ name: WEB_FETCH_TOOL, input: { url: specUrl } }] },
         { text: "Done." },
       ],
     });
@@ -591,6 +647,8 @@ describe("F8: a long page reaches the researcher in parts, under a note nothing 
     expect(brief).toContain(
       "Write the file this task delivers early, after the first few sources, and add to it as you read: if this run is stopped, the next one goes on from it. That file is the work, not a scratch note.",
     );
+    /** What one result costs the run, as the loop counts it (four characters a token). */
+    const tokens = (text: string) => Math.ceil(text.length / 4);
     const first = resultAt(w.provider, 1);
     expect(first).toContain("[Cut at 12,000 of 40,000 characters: read on with offset 12000.]");
     // The whole part, its last line included: nothing cut its middle or its end.
@@ -599,26 +657,39 @@ describe("F8: a long page reaches the researcher in parts, under a note nothing 
     expect(first).toContain("line 1199");
     expect(first).not.toContain("line 1200");
     expect(first).not.toMatch(/omitted|\[truncated/);
-    const second = resultAt(w.provider, 2);
-    expect(second).toContain("[Characters 12,000 to 24,000 of 40,000: read on with offset 24000.]");
-    expect(second).toContain("line 1200\n");
-    expect(second).toContain("line 2399");
-    expect(second).not.toMatch(/omitted|\[truncated/);
-    // The whole page in one read: the lines already sent are referenced, never lost (ADR 0003's
-    // lossless fold), and the rest arrives whole to its last line.
-    const whole = resultAt(w.provider, 3);
-    expect(whole).not.toContain("[Cut");
-    expect(whole).toMatch(/\[same as tool result #1 lines /);
-    expect(whole).toContain("line 2400\n");
-    expect(whole).toContain("line 3999");
-    expect(whole).not.toMatch(/omitted|\[truncated/);
+    expect(tokens(first)).toBeLessThanOrEqual(DEFAULT_MAX_TOKENS);
+    // The biggest part: whole, under its true note, and within what one result cost before.
+    const biggest = resultAt(w.provider, 2);
+    expect(biggest).toContain(
+      "[Characters 12,000 to 27,000 of 40,000: read on with offset 27000.]",
+    );
+    expect(biggest).toContain("line 1200\n");
+    expect(biggest).toContain("line 2699");
+    expect(biggest).not.toContain("line 2700");
+    expect(biggest).not.toMatch(/omitted|\[truncated/);
+    expect(tokens(biggest)).toBeLessThanOrEqual(DEFAULT_MAX_TOKENS);
+    const third = resultAt(w.provider, 3);
+    expect(third).toContain("[Characters 27,000 to 39,000 of 40,000: read on with offset 39000.]");
+    expect(third).toContain("line 2700\n");
+    expect(third).toContain("line 3899");
+    expect(third).not.toMatch(/omitted|\[truncated/);
+    const last = resultAt(w.provider, 4);
+    expect(last).toContain("[Characters 39,000 to 40,000 of 40,000: the end of the page.]");
+    expect(last).toContain("line 3999");
+    // The first part read again in the same run: its lines are referenced (ADR 0003's lossless
+    // fold), never lost and never paid for twice.
+    const again = resultAt(w.provider, 5);
+    expect(again).toMatch(/\[same as tool result #1 lines /);
+    expect(again).not.toMatch(/omitted|\[truncated/);
     // The critic gets each part it read, the second named by where it starts; the Run row keeps
     // where each read started.
     const files = webSourceEvidence(w.result.webSources).inputFiles;
     expect(files.map((f) => f.path)).toEqual([
       expect.stringMatching(new RegExp(`^web page ${escaped(specUrl)} \\(read `)),
-      expect.stringMatching(
-        new RegExp(`^web page ${escaped(specUrl)}, from character 12,000 \\(read `),
+      ...["12,000", "27,000", "39,000"].map((at) =>
+        expect.stringMatching(
+          new RegExp(`^web page ${escaped(specUrl)}, from character ${at} \\(read `),
+        ),
       ),
     ]);
     expect(files[1]?.content).toContain("line 1200\n");
@@ -626,6 +697,8 @@ describe("F8: a long page reaches the researcher in parts, under a note nothing 
       webSources: [
         { url: specUrl, status: 200 },
         { url: specUrl, status: 200, offset: 12_000 },
+        { url: specUrl, status: 200, offset: 27_000 },
+        { url: specUrl, status: 200, offset: 39_000 },
         { url: specUrl, status: 200 },
       ],
     });

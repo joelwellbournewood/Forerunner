@@ -519,24 +519,47 @@ function ChangedFiles({ files, task }: { files: readonly string[]; task: TaskVie
   );
 }
 
+type DrawerWebSource = NonNullable<DrawerRun["webSources"]>[number];
+
 /**
  * The pages a research run read and those it could not (ADR 0107, C-72), in words: each page
  * once, in the order it was first read (W15-54, design §5 rule 5: the Netlify page was listed
- * twice); a page read after a refusal is listed as read.
+ * twice); a page read after a refusal is listed as read. `parts` (F8): where the parts of a long
+ * page started, in order, when the run read any part past its start.
  */
 export function webSourcesOnce(
   sources: NonNullable<DrawerRun["webSources"]>,
-): NonNullable<DrawerRun["webSources"]> {
-  const out: NonNullable<DrawerRun["webSources"]> = [];
+): (DrawerWebSource & { parts?: number[] })[] {
+  const out: (DrawerWebSource & { parts?: number[] })[] = [];
   const at = new Map<string, number>();
+  const starts = new Map<string, Set<number>>();
   for (const s of sources) {
+    if (!s.refused) {
+      const seen = starts.get(s.url) ?? new Set<number>();
+      seen.add(s.offset ?? 0);
+      starts.set(s.url, seen);
+    }
     const i = at.get(s.url);
     if (i === undefined) {
       at.set(s.url, out.length);
       out.push(s);
     } else if ((out[i] as (typeof out)[number]).refused && !s.refused) out[i] = s;
   }
-  return out;
+  return out.map((s) => {
+    const parts = [...(starts.get(s.url) ?? [])].sort((a, b) => a - b);
+    return !s.refused && parts.some((p) => p > 0) ? { ...s, parts } : s;
+  });
+}
+
+/**
+ * F8: where the parts of a long page started, after its address: " from character 12,000" for
+ * one part past the start, " in 3 parts, from character 0, 12,000 and 24,000" for several.
+ */
+export function webPartsWords(parts: readonly number[] | undefined): string {
+  if (!parts?.length) return "";
+  const n = parts.map((p) => p.toLocaleString("en-US"));
+  if (n.length === 1) return ` from character ${n[0]}`;
+  return ` in ${n.length} parts, from character ${n.slice(0, -1).join(", ")} and ${n.at(-1)}`;
 }
 
 function WebSources({ sources }: { sources: NonNullable<DrawerRun["webSources"]> }) {
@@ -556,6 +579,8 @@ function WebSources({ sources }: { sources: NonNullable<DrawerRun["webSources"]>
                 {s.url}
               </ExternalLink>
               {s.title ? ")" : ""}
+              {/* F8: a long page read in parts says where they started. */}
+              {webPartsWords(s.parts)}
               {/* helpers-visible (HL-16): a page its helper read, not the specialist. */}
               {s.byHelper ? " (read by its helper)" : ""}
             </>

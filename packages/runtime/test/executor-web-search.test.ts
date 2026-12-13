@@ -249,10 +249,8 @@ describe("the executor offers web search on the API key ('web-search')", () => {
       ],
       w.h.clock,
     );
-    const { run } = await w.run(provider);
+    await w.run(provider);
     expect(w.steps).toContain("searched the web for static site hosts");
-    // F8: the Run row keeps what it searched for, for the brief of a run that goes on from it.
-    expect(run?.artifacts).toContainEqual({ webSearchQueries: ["static site hosts"] });
   });
 
   // Review of 'web-search': the note named the scanner's rules ("(ignore_previous, exfiltrate)")

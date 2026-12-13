@@ -100,7 +100,10 @@ Problems and their status, released or not, are tracked in
   reads, so a run that is stopped leaves part of the answer. A long web page is read in parts:
   the note at its top says where it was cut and how long the page is ("Cut at 12,000 of 372,000
   characters: read on with offset 12000."), where before it said "only the first 2048 KiB" when
-  far less had been read (U-103, F8, ADR 0112 and ADR 0107).
+  far less had been read. One part costs no more than one tool result could before, and the
+  session log and the task's drawer say where a later part starts ("from character 12,000"), so
+  going on through a page no longer looks like reading it again (U-103, F8, ADR 0112, ADR 0107
+  and ADR 0003).
 - The session log's "Skills for this run" line no longer cuts a long skills source mid-word with
   no mark (on Windows it ended "\\kite-s at 1376a8f"). A source over 80 characters now keeps its
   end after "…", so a long Windows folder path still names the repository and the folder

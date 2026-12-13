@@ -185,3 +185,21 @@ output shaping (`HEADROOM_OUTPUT_SHAPER`: we set effort ourselves, spec D), thin
 - A `saving` kind in `cost_ledger`: the caps read that table as the truth for spend, every existing sum
   over it would count counterfactual savings unless filtered, and ADR 0008 would need amending. Rejected;
   savings stay on the Run and the Session.
+
+## Amendment 2026-12-13 (F8: the page reader's parts stay under the truncation cap)
+
+The page reader `web_fetch` (ADR 0107, amendment 2026-12-13) reads a long page in parts and puts a
+note at the top of each part: where it was cut, how long the page is and the `offset` that reads
+on. A second cut by `truncate.ts` in the middle of a part would make that note false. The first
+version of the F8 fix gave `web_fetch` a profile that skips the truncation and let a call ask for
+50,000 characters, so one result could reach about 12,500 tokens, three times this ADR's cap.
+
+Decision: `web_fetch` keeps the default profile (all transforms, `maxToolResultTokens` 4,000). The
+reader keeps a part within that cap itself: at most 15,000 characters of text (`WEB_MAX_CHARS`;
+12,000 by default), so with its header, note and the data envelope the result counts under 4,000
+tokens and the truncation never cuts it at the default settings. The truncation stays the bound for
+an odd page whose hidden passages or links make the answer longer, with its own marker. A project
+that sets `maxToolResultTokens` lower gets its parts cut again, with that marker. The lossless steps
+apply as before: a part already sent in the run is referenced (`[same as tool result #k ...]`).
+Tests: `packages/runtime/test/research-web.test.ts` "F8: ...", `packages/capabilities/test/web-fetch.test.ts`
+"one read stays within what one tool result could cost before".

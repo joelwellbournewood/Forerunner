@@ -63,13 +63,18 @@ export const DEFAULT_WEB_TIMEOUT_MS = 30_000;
  */
 export const DEFAULT_WEB_MAX_CHARS = 12_000;
 /**
- * The most text one call returns when the model asks (`maxChars`): with the header, the note
- * and an HTML page's headings and links, the answer stays under the loop's 60,000-character cap
- * on a tool result, so that cap never cuts a part the note calls whole.
+ * The most text one call returns when the model asks (`maxChars`). With the header, the note
+ * and the runtime's data envelope the result stays within 4,000 tokens, what the loop's
+ * compressor let one tool result reach before F8 (`DEFAULT_MAX_TOKENS`, four characters a
+ * token): every part arrives whole, and one read never costs more than it could before. F8's
+ * review: 50,000 characters was about 12,500 tokens, sent again on every later call of the run.
  */
-export const WEB_MAX_CHARS = 50_000;
-/** The answer's text (header and note aside) is kept under this; a longer HTML part is shortened. */
-const WEB_MAX_ANSWER_CHARS = 55_000;
+export const WEB_MAX_CHARS = 15_000;
+/**
+ * The answer's text (header and note aside) is kept within this: an HTML part whose title,
+ * headings, links or hidden passages would push it past is shortened, so the note stays true.
+ */
+const WEB_MAX_ANSWER_CHARS = 15_000;
 
 /** How the tool resolves a host name: all addresses, as `dns.lookup(host, { all: true })`. */
 export type WebResolve = (host: string) => Promise<LookupAddress[]>;
@@ -428,15 +433,16 @@ export async function readWebPage(
         { details: { contentType: type } },
       );
     const body = decode(res.body, res.contentType);
-    const maxChars = opts.maxChars ?? DEFAULT_WEB_MAX_CHARS;
+    const maxChars = Math.min(opts.maxChars ?? DEFAULT_WEB_MAX_CHARS, WEB_MAX_CHARS);
     const offset = Math.max(0, Math.floor(opts.offset ?? 0));
     if (/html/.test(type)) {
       const extract = (chars: number) =>
         extractFromHtml(body, { url: finalUrl, maxChars: chars, maxLinks: 40, offset });
       let x = extract(maxChars);
       let text = renderExtract(x);
-      // Headings and links come with the first part: where they would push the answer past
-      // the loop's cap, the part is shortened so that no cap cuts what the note calls read.
+      // Headings and links come with the first part: where they (or hidden passages) would push
+      // the answer past its limit, the part is shortened so that no later cut contradicts the
+      // note and one read costs no more than one tool result could before F8.
       const over = text.length - WEB_MAX_ANSWER_CHARS;
       if (over > 0 && x.text.length > 500) {
         x = extract(Math.max(500, x.text.length - over));
@@ -532,7 +538,7 @@ export function webFetchTool(
   const maxBytes = opts.maxBytes ?? DEFAULT_WEB_MAX_BYTES;
   return {
     name: WEB_FETCH_TOOL_NAME,
-    description: `Read one public web page by its full address (http or https) and get its text. A GET without credentials; pages on this computer or the local network are never read, and the project may limit which websites research reads. A long page comes in parts of ${chars(DEFAULT_WEB_MAX_CHARS)} characters (ask for up to ${chars(WEB_MAX_CHARS)} with maxChars): the note at its top says where it was cut, and offset reads on from there. Cite every page you use by its address.`,
+    description: `Read one public web page by its full address (http or https) and get its text. A GET without credentials; pages on this computer or the local network are never read, and the project may limit which websites research reads. A long page comes in parts of ${chars(DEFAULT_WEB_MAX_CHARS)} characters: the note at its top says where it was cut, and offset reads on from there. Cite every page you use by its address.`,
     schema: z.object({
       url: z
         .string()
