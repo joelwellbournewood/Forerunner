@@ -4927,16 +4927,22 @@ first root win on the same repo-relative path.
 **A paused task gone on with (U-105, F13, 2026-12-13).** After the parser found no command and
 before the model is called, `pausedTaskGoneOn` reads the line with the commands package's
 `goOnTaskOf` ("go on / carry on / continue / keep going with X", after a clause that tells
-something, never a question): when X is the title of exactly one task the person paused (waiting
-for them with no card of its own), or the words of exactly one such title, the turn composes
-`task.resume` for it, the same read-back as 'resume "X"' ('Resume "X"? It is ready again. It runs
-at your next Start.') with Yes and Undo, and no model call, so no "Make this a task" under it. A
-ready task, a title that names none or two, and a line that asks for more ("... and also add a
-line to it") go to the model as before. Live (10 Dec 2026) "I have seen the season page now, go on
-with "Add a short note ..."" went to the model, which asked in words, and the claim guard's reply
-was `NOTHING_CHANGED_ASKS_REPLY` with only "Make this a task" under it. Tests:
-`apps/ui/test/real-daemon-tasks.test.ts` "U-105: what the chat says about a paused task and a
-changed criterion (F13, F6)" and `apps/ui/test/chat.test.tsx` "U-105 (F13)".
+something, never a question), with the project's task titles: X is matched against all of the
+project's tasks, as `findTask` does (a title said in full is that task, else the one task whose
+title holds X as whole words, `titleHoldsWords`). When that one task is paused by the person
+(waiting for them with no card of its own), the turn composes `task.resume` for it, the same
+read-back as 'resume "X"' ('Resume "X"? It is ready again. It runs at your next Start.') with Yes
+and Undo, and no model call, so no "Make this a task" under it. A task that is not paused, words
+that name none or two, words that only point ("the next task") and a line that asks for more ("...
+and also add a line to it") go to the model as before. The titles are read only for a line that asks
+to go on (`asksToGoOn`). Review fix-up (2026-12-13): before, only the paused tasks were searched, so
+'go on with "Write the season page"', a ready task, read back the paused "Write the season page
+tests", and "go on with the next task" the task whose title holds "Next". Live (10 Dec 2026) "I have
+seen the season page now, go on with "Add a short note ..."" went to the model, which asked in
+words, and the claim guard's reply was `NOTHING_CHANGED_ASKS_REPLY` with only "Make this a task"
+under it. Tests: `apps/ui/test/real-daemon-tasks.test.ts` "U-105: what the chat says about a paused
+task and a changed criterion (F13, F6)" (with the two "U-105 (F13), review" cases) and
+`apps/ui/test/chat.test.tsx` "U-105 (F13)".
 
 **Recall: chat looks up anything recorded (d1109-chat-recall, ADR 0114; U-092).** Two read-only
 tools beside the four of `read-tools.ts`, registered after them on every turn (the tool list goes

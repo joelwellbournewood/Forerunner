@@ -1526,23 +1526,59 @@ single quotes as written, else the words with "the", "task" and a trailing "now"
 "again" or "thanks" dropped. Null for a question, a line in the data envelope, a line over 500 characters, a clause
 before the verb that asks for something ("change the title, go on with ..."), a tail after X
 that is not a filler ("... and also add a line to it", "... and then the README") and a name
-with a comma, "and", "then", "but" or "also" in it. It is not a parser pattern: `IntentParser`
-is unchanged, and the conversation agent reads it only after the parser found no command, and
-acts only when X names exactly one task the person paused (runtime.md, "A paused task gone on
-with"). Live (10 Dec 2026) such a line went to the model, which asked in words; the reply was
-"Nothing changed, and nothing waits for your yes." with only "Make this a task" under it.
+with a comma, "and", "then", "but" or "also" in it. It is not a parser pattern: the
+conversation agent reads it only after the parser found no command, and acts only when X names
+exactly one task among all of the project's tasks and that task is paused (runtime.md, "A paused
+task gone on with"). Live (10 Dec 2026) such a line went to the model, which asked in words; the
+reply was "Nothing changed, and nothing waits for your yes." with only "Make this a task" under
+it.
 
-**task.update's words (`editWords`, `criteriaWords`, `saidQuote` in `src/commands/task.ts`,
-F6).** The read-back, the done sentence and the change card's new value quote what changed: 'what
-done looks like to "<the new words>"' (cut at a word at 120 characters with "…"), 'a new criterion
-"…"', 'the criterion "<old>" to "<new>"' (one removed and one added: the old cut at 60, the new
-at 100), 'the criterion "…" removed', '3 new criteria: "…", "…" and 1 more', '2 criteria removed:
-"…" and "…"', and "the order of the criteria" when only the order moved. A quoted text's own
-double quotes read as single ones and its end mark is dropped. Before, every outcome change read
-"what done looks like" and every criteria change "the criteria" (live, 10 Dec 2026: 'Change
-"Build the season page": the criteria?' and the same words after the yes), so the person said yes
-without seeing what was added or dropped. The real run's change_log shows that edit sent only the
-outcome (the calendar links, the email and the leaders left out of it); the "All months"
-criterion was in the plan already. Tests: `apps/ui/test/real-daemon-tasks.test.ts` "U-105: what
-the chat says about a paused task and a changed criterion (F13, F6)" (each form, the read-back
-and the done sentence, through the real daemon's chat route and `PUT /tasks/:id`).
+Review fix-up (same day). `goOnTaskOf(text, titles)` takes the project's task titles: unquoted
+words that are one of them, or two or more whole words of one, are the task's name whatever
+words they hold (the real title "Add a short note on the season page to README.md" starts with
+"Add", which `ASKS_MORE_RE` reads as asking for more; "carry on with the Add a short note task").
+Without titles it reads as before. `asksToGoOn(text)` says whether a line asks only to go on, so
+the agent reads the titles only then. Words that only point at a task ("the next task", "the
+other one", "the paused one": `POINTS_RE`) are no name, in `goOnTaskOf` and in the parser's
+resume clause, and the project switch's "continue with X" leaves them too (a pronoun such as "it"
+keeps its own rule), so "continue with the next task" goes to the model; before, the parser
+resumed the one task whose title holds "Next". `saidTaskOf` reads the name for both
+`goOnTaskOf` and the parser's "resume / unpause / continue with X" clause: a title quoted, also
+after "the task" or before "task" ('go on with the task "X"', 'please go on with the "X" task'),
+and "now", "then", "please", "again", "thanks" after the name dropped (before, 'continue with "X"
+now' looked for a task named '"X" now' and answered "Not done: no task matches ..."; quoted words
+followed by anything else are no name, so such a line goes to the model). `titleHoldsWords(title,
+words)` matches whole words, case and punctuation aside ("readme md" in "README.md"); the agent
+uses it for the partial match. Tests: `test/intent.test.ts` "U-105 (F13)" (two review cases)
+and the parser's "one task by name" case; `apps/ui/test/real-daemon-tasks.test.ts` "U-105
+(F13), review" (two cases).
+
+**task.update's words (`editWords`, `criteriaWords`, `saidQuote` in `src/commands/task.ts`, F6).**
+The read-back, the done sentence and the change card's new value quote what changed: 'what done
+looks like to "<the new words>"' (cut at a word at 120 characters with "…"), 'a new criterion "…"',
+'the criterion "<old>" to "<new>"' (one removed and one added: the old cut at 60, the new at 100),
+'the criterion "…" removed', '3 new criteria: "…", "…" and 1 more', '2 criteria removed: "…" and
+"…"', and "the order of the criteria" when only the order moved. A quoted text's own double quotes
+read as single ones and its end mark is dropped. Before, every outcome change read "what done looks
+like" and every criteria change "the criteria" (live, 10 Dec 2026: 'Change "Build kite/season.html
+with month filter and Next club day line": what done looks like?' and, after the yes, 'Changed "…":
+what done looks like.'; a criteria change read 'Change "Build the season page": the criteria?' when
+the test ran red), so the person said yes without seeing what was added or dropped. The real run's
+change_log shows that edit sent only the outcome (the calendar links, the email and the leaders left
+out of it); the "All months" criterion was in the plan already. Tests:
+`apps/ui/test/real-daemon-tasks.test.ts` "U-105: what the chat says about a paused task and a
+changed criterion (F13, F6)" (each form, the read-back and the done sentence, through the real
+daemon's chat route and `PUT /tasks/:id`).
+
+Review fix-up (same day): a criterion changed in place (`changedCriterionWords`) or a new outcome
+(`outcomeQuote`) too long to quote whole is quoted from where its words change (`changeFrom`): the
+first character the old and new words do not share, moved back to its word's start and then
+`EDIT_CONTEXT_WORDS` (3) words, with "…" in front (`windowQuote`). The same start serves both quotes
+of a criterion, since the words before it are shared. When at least `EDIT_SHOWN_AFTER` (30)
+characters of the quote's room are left after the changed word's start (the smaller room of the
+quotes that are cut), the quote starts at the start, as before. A cut quote does not end on a
+dangling "and", "the", "to" and the like. Words added at the end of the real 200-character
+month-filter criterion read 'the criterion "…not a style attribute" to "…not a style attribute; 'All
+months' is shown first and selected when the page opens"'; before, both quotes were the criterion's
+first words, so the new words showed in neither. Tests: `apps/ui/test/real-daemon-tasks.test.ts`
+"U-105 (F6), review" (the real task's criterion and outcome, the chat route and `PUT /tasks/:id`).

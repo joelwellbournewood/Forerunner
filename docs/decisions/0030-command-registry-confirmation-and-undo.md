@@ -109,13 +109,22 @@ The change log gains the source `session`, and `CommandContext.planFix` (`{ leve
 
 ## Amendment 2026-12-13 (the real project, U-105): an edit's read-back says the words it changes
 
-On the owner's real project (10 Dec 2026) a chat edit read back 'Change "Build the season page":
-the criteria?' and, after the yes, 'Changed "Build the season page": the criteria.': the person
-could not see what was added or dropped (the change log shows the edit changed only the
-outcome, which lost the calendar links, the email and the leaders). Decided: `task.update`'s
+On the owner's real project (10 Dec 2026) a chat edit read back 'Change "Build kite/season.html
+with month filter and Next club day line": what done looks like?' and, after the yes, 'Changed
+"…": what done looks like.': the person could not see the new words (the change log shows the
+edit changed only the outcome, which lost the calendar links, the email and the leaders). A
+change of the criteria read just "the criteria" by the same code (the test showed it red:
+'Change "Build the season page": the criteria?'). Decided: `task.update`'s
 read-back, its done sentence and its card's new value quote the new outcome ('what done looks
 like to "…"', cut at a word at 120 characters with "…") and say each criterion added ('a new
 criterion "…"'), changed in place ('the criterion "<old>" to "<new>"'), or removed ('the
 criterion "…" removed'); more than one is counted with at most two quoted ('3 new criteria:
 "…", "…" and 1 more'), and a new order alone is "the order of the criteria". The confirmation
 rules are unchanged.
+- (review fix-up, same day) A criterion changed in place or a new outcome too long to quote whole
+  is quoted from where its words change: three words before the change, the unchanged start cut
+  to "…" ('the criterion "…not a style attribute" to "…not a style attribute; 'All months' is
+  shown first and selected when the page opens"'). The quote starts at the start, as before, when
+  the change shows within the quote's length. Before, a 200-character criterion with words added
+  at its end was quoted from its start, before and after alike, so the yes again covered words the
+  person could not see. A cut quote does not end on "and", "the", "to" and the like.

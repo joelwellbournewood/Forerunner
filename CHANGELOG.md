@@ -100,11 +100,16 @@ Problems and their status, released or not, are tracked in
 - "Go on with "X"" (or carry on, continue) said in chat about a task you paused now asks
   'Resume "X"? It is ready again. It runs at your next Start.' with Yes, as 'resume "X"' does.
   Before, the chat answered "Nothing changed, and nothing waits for your yes." with only Make
-  this a task under it (U-105, F13, ADR 0114).
+  this a task under it. It is asked only when the words name that one task among all the
+  project's tasks: a ready task's title never resumes a paused task whose title starts the same
+  (U-105, F13, ADR 0114).
+- 'continue with "X" now' and "continue with the README task now" resume the task X names.
+  Before, they answered 'Not done: no task matches …' (U-105, F13).
 - A chat change to a task's criteria or what done looks like now says the words it changes
   ('a new criterion "…"', 'the criterion "…" to "…"', 'the criterion "…" removed', 'what done
-  looks like to "…"'), in the question and after the yes. Before, it said only "the criteria"
-  (U-105, F6, ADR 0030).
+  looks like to "…"'), in the question and after the yes; a long one is quoted from where it
+  changes, so words added at its end show. Before, it said only "what done looks like" or "the
+  criteria" (U-105, F6, ADR 0030).
 - Continue on a research task that paused at its budget no longer starts over. The run that goes
   on is told the pages every paused run since the task last finished read (address and title),
   the pages they could not read, their searches, their notes, the last words of a run that

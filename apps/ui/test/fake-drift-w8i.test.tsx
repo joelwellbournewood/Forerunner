@@ -498,3 +498,46 @@ describe("w8i-fake-drift, wave 8: 'there' after a switch in this conversation (W
     expect(asked).toHaveTextContent("Which project: Atlas or Beacon?");
   });
 });
+
+/**
+ * U-105 (F6), review: the drawer's Edit line (PUT /tasks/:id) quotes a long criterion from where
+ * it changed, as the daemon does. Real twin: 'U-105 (F6), review: a long criterion or outcome
+ * with words added at its end ...' in real-daemon-tasks.test.ts.
+ */
+describe("U-105 (F6), review: the fake's Edit line quotes a long criterion and outcome from where they change", () => {
+  it("words added at the end of the real month-filter criterion and outcome show in the line", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    const client = clientOf(daemon);
+    const [project] = await client.projects();
+    const MONTH =
+      "A labelled month filter has 'All months' plus March to October; picking a month shows only that month's club days; hidden items are hidden with the hidden attribute or a CSS class, not a style attribute";
+    const ADDED = "; 'All months' is shown first and selected when the page opens";
+    const OUTCOME =
+      "kite/season.html, with its logic in a plain kite/season.js, lists the eight club days from window.KITE_CLUB_DAYS. It has a month filter, a Next club day line at the top and an Add to calendar link for each club day. It shows the contact email, and leader first names only if the person said yes.";
+    const S = "Build kite/season.html with month filter and Next club day line";
+    const t = await client.createTask(project?.id ?? "", {
+      title: S,
+      outcome: OUTCOME,
+      acceptanceCriteria: [MONTH],
+      riskTier: 1,
+      priority: "normal",
+      status: "ready",
+    });
+    const version = async () =>
+      (await client.tasks(project?.id ?? "")).find((x) => x.id === t.id)?.version ?? 0;
+    const criterion = await client.updateTask(t.id, {
+      version: await version(),
+      acceptanceCriteria: [`${MONTH}${ADDED}`],
+    });
+    expect(criterion.change?.sentence).toBe(
+      `Changed "${S}": the criterion "…not a style attribute" to "…not a style attribute${ADDED}".`,
+    );
+    const outcome = await client.updateTask(t.id, {
+      version: await version(),
+      outcome: `${OUTCOME} The month filter shows "All months" first and selects it when the page opens.`,
+    });
+    expect(outcome.change?.sentence).toBe(
+      `Changed "${S}": what done looks like to "…the person said yes. The month filter shows 'All months' first and selects it when the page opens".`,
+    );
+  });
+});

@@ -387,14 +387,14 @@ centime.
 ## Amendment 2026-12-13 (the real project, U-105): every merge the app knows of, and a paused task gone on with
 
 On the owner's real project (10 Dec 2026) the docs pull request #65 was merged with Merge on the
-Overview, and two minutes later the chat said "Nothing has been merged yet today". The facts'
-merges came only from the tasks' merge records (the first part of this ADR), and a docs pull
-request has no task and no record (ADR 0111): it merges as it is. While it waited, the header
-said "1 pull request and the docs one wait for you to merge" and the facts named no such pull
-request. In the same run, "I have seen the season page now, go on with "Add a short note ..."",
-said of a task the person had paused, went to the model, which asked in words; the claim guard
-then replied "Nothing changed, and nothing waits for your yes. ..." with only "Make this a task"
-under it. Decided:
+Overview, and two minutes later the chat said "Nothing has been merged yet today". The facts' merges
+came only from the tasks' merge records (the first part of this ADR), and a docs pull request has no
+task and no record (ADR 0111): it merges as it is. While it waited, the header said "Done: all 10
+tasks. 9 pull requests and the docs one wait for you to merge." and the facts named no such pull
+request. In the same run, "I have seen the season page now, go on with "Add a short note ..."", said
+of a task the person had paused, went to the model, which asked in words; the claim guard then
+replied "Nothing changed, and nothing waits for your yes. ..." with only "Make this a task" under
+it. Decided:
 
 1. **The facts name what the header counts.** `# Your files` and files_list name the docs pull
    requests the last listing offered with Merge ("Waiting for your Merge (the project's docs, no
@@ -411,3 +411,14 @@ under it. Decided:
    back `task.resume` as 'resume "X"' does: 'Resume "X"? It is ready again. It runs at your next
    Start.' with Yes and Undo, and no model call. Any other line, a ready task, or words that name
    none or two such tasks go to the model as before. The model's own resume call is unchanged.
+   (Review fix-up, same day.) The words are matched against all of the project's tasks, as
+   'resume "X"' finds a task: a title said in full is that task, else the one task whose title
+   holds the words as whole words, and the resume is read back only when that task is paused.
+   Before, only the paused tasks were searched, so 'go on with "Write the season page"' (a ready
+   task) read back the paused "Write the season page tests", and "go on with the next task" the
+   paused task whose title holds "Next". Words that only point at a task ("the next task", "the
+   other one") name none. A title quoted after "the task" or before "task", "now", "again" or
+   "please" after it, and a title said unquoted, read as the task's name even when the title
+   holds a word that elsewhere asks for more ("Add a short note ..."); the parser's "resume X" and
+   "continue with X" drop the same trailing words ('continue with "X" now' looked for a task
+   named '"X" now').

@@ -4606,10 +4606,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       words.push(`the title to "${b.title}"`);
     }
     if (b.outcome !== undefined && b.outcome !== task.outcome) {
-      before.outcome = task.outcome;
+      const was = task.outcome;
+      before.outcome = was;
       task.outcome = b.outcome;
-      // U-105 (F6), as the daemon's `editWords`: to what, cut at a word.
-      words.push(`what done looks like to ${fakeSaidQuote(b.outcome, 120)}`);
+      // U-105 (F6), as the daemon's `editWords`: to what, from where it changed, cut at a word.
+      words.push(`what done looks like to ${fakeOutcomeQuote(was ?? "", b.outcome)}`);
     }
     if (
       b.acceptanceCriteria !== undefined &&
@@ -13216,21 +13217,55 @@ const SESSION_TASKS: Record<string, SessionTaskView[]> = {
   ],
 };
 
-/**
- * U-105 (F6), as the daemon's `saidQuote` (packages/commands task.ts): words quoted in an edit's
- * line, their own double quotes single, the end mark dropped, cut at a word with "…".
- */
-function fakeSaidQuote(text: string, max: number): string {
-  const t = text
+/** U-105 (F6), as the daemon's `saidText` (packages/commands task.ts). */
+function fakeSaidText(text: string): string {
+  return text
     .replace(/\s+/g, " ")
     .replace(/\s+([:;,.])/g, "$1")
     .trim()
     .replace(/"/g, "'")
     .replace(/[.;:,!]+$/, "");
+}
+
+/**
+ * U-105 (F6), as the daemon's `windowQuote`: said text quoted from `from`, "…" in front when that
+ * is not its start, cut at a word with "…" (never on a dangling "and").
+ */
+function fakeWindowQuote(t: string, from: number, max: number): string {
   if (t.length <= max) return `"${t}"`;
-  const cut = t.slice(0, max - 1);
+  const lead = from > 0 ? "…" : "";
+  const body = t.slice(from);
+  if (lead.length + body.length <= max) return `"${lead}${body}"`;
+  const room = max - lead.length - 1;
+  const cut = body.slice(0, room);
   const space = cut.lastIndexOf(" ");
-  return `"${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s.;:,]+$/, "")}…"`;
+  const kept = (space > room / 2 ? cut.slice(0, space) : cut)
+    .replace(/\s+(?:and|or|but|the|a|an|to|of|with|in|on|for|by|at|from)$/i, "")
+    .replace(/[\s.;:,]+$/, "");
+  return `"${lead}${kept}…"`;
+}
+
+/** U-105 (F6), as the daemon's `saidQuote`: words quoted from their start. */
+function fakeSaidQuote(text: string, max: number): string {
+  return fakeWindowQuote(fakeSaidText(text), 0, max);
+}
+
+/** U-105 (F6), as the daemon's `changeFrom`: where a quote starts to show what changed. */
+function fakeChangeFrom(before: string, after: string, limit: number): number {
+  let i = 0;
+  const n = Math.min(before.length, after.length);
+  while (i < n && before[i] === after[i]) i++;
+  let from = i > 0 ? after.lastIndexOf(" ", i - 1) + 1 : 0;
+  if (from + 30 <= limit) return 0;
+  for (let k = 0; k < 3 && from > 1; k++) from = after.lastIndexOf(" ", from - 2) + 1;
+  return from;
+}
+
+/** U-105 (F6), as the daemon's `outcomeQuote`. */
+function fakeOutcomeQuote(was: string, now: string): string {
+  const b = fakeSaidText(now);
+  const a = fakeSaidText(was);
+  return fakeWindowQuote(b, a && b.length > 120 ? fakeChangeFrom(a, b, 120) : 0, 120);
 }
 
 /** U-105 (F6), as the daemon's `criteriaWords`: what an edit does to the criteria, in words. */
@@ -13246,10 +13281,14 @@ function fakeCriteriaWords(before: readonly string[], after: readonly string[]):
       : said.join(" and ");
   };
   if (!added.length && !removed.length) return ["the order of the criteria"];
-  if (added.length === 1 && removed.length === 1)
-    return [
-      `the criterion ${fakeSaidQuote(removed[0] ?? "", 60)} to ${fakeSaidQuote(added[0] ?? "", 100)}`,
-    ];
+  if (added.length === 1 && removed.length === 1) {
+    // As the daemon's `changedCriterionWords`: each from where the words change.
+    const a = fakeSaidText(removed[0] ?? "");
+    const b = fakeSaidText(added[0] ?? "");
+    const limits = [...(a.length > 60 ? [60] : []), ...(b.length > 100 ? [100] : [])];
+    const from = limits.length ? fakeChangeFrom(a, b, Math.min(...limits)) : 0;
+    return [`the criterion ${fakeWindowQuote(a, from, 60)} to ${fakeWindowQuote(b, from, 100)}`];
+  }
   const parts: string[] = [];
   if (added.length === 1) parts.push(`a new criterion ${list(added)}`);
   else if (added.length > 1) parts.push(`${added.length} new criteria: ${list(added)}`);

@@ -2239,23 +2239,66 @@ const EDIT_OUTCOME_MAX = 120;
 const EDIT_CRITERION_MAX = 100;
 /** The criterion a change replaces, quoted shorter beside its new words. */
 const EDIT_OLD_CRITERION_MAX = 60;
+/** Words kept before the change when a quote starts where the words change (U-105, F6). */
+const EDIT_CONTEXT_WORDS = 3;
+/** A change that starts this far before the quote's end is shown from the words' start. */
+const EDIT_SHOWN_AFTER = 30;
+/** Words a cut quote does not end on ("…shown first and…"). */
+const DANGLING_END = /\s+(?:and|or|but|the|a|an|to|of|with|in|on|for|by|at|from)$/i;
 
 /**
- * Words a person wrote, quoted in an edit's line (U-105, F6): whitespace folded, its own double
- * quotes single and its end mark dropped, so the sentence around it closes the quote; whole when
- * it fits in `max`, else cut at a word with "…" (as the task check's lines, `quoteOf`).
+ * Words a person wrote, as an edit's line quotes them (U-105, F6): whitespace folded, their own
+ * double quotes single and their end mark dropped, so the sentence around them closes the quote.
  */
-function saidQuote(text: string, max: number): string {
-  const t = text
+function saidText(text: string): string {
+  return text
     .replace(/\s+/g, " ")
     .replace(/\s+([:;,.])/g, "$1")
     .trim()
     .replace(/"/g, "'")
     .replace(/[.;:,!]+$/, "");
+}
+
+/**
+ * Said text `t` quoted from `from` (the start of a word): whole when it fits in `max`, else from
+ * `from` with "…" in front when that is not its start, cut at a word with "…" when the rest does
+ * not fit (as the task check's lines, `quoteOf`).
+ */
+function windowQuote(t: string, from: number, max: number): string {
   if (t.length <= max) return `"${t}"`;
-  const cut = t.slice(0, max - 1);
+  const lead = from > 0 ? "…" : "";
+  const body = t.slice(from);
+  if (lead.length + body.length <= max) return `"${lead}${body}"`;
+  const room = max - lead.length - 1;
+  const cut = body.slice(0, room);
   const space = cut.lastIndexOf(" ");
-  return `"${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s.;:,]+$/, "")}…"`;
+  const kept = (space > room / 2 ? cut.slice(0, space) : cut)
+    .replace(DANGLING_END, "")
+    .replace(/[\s.;:,]+$/, "");
+  return `"${lead}${kept}…"`;
+}
+
+/** Words a person wrote, quoted from their start (`saidText`, `windowQuote`). */
+function saidQuote(text: string, max: number): string {
+  return windowQuote(saidText(text), 0, max);
+}
+
+/**
+ * Where a quote of `after` starts so that it shows what changed from `before` (both said text;
+ * U-105 review of F6): 0 when the first changed word shows within `limit` characters of the start,
+ * else that word's start moved back `EDIT_CONTEXT_WORDS` words. The two share every character
+ * before it, so it is a word's start in both. Before, a quote always started at the start and a
+ * criterion of 200 characters with words added at its end read the same before and after.
+ */
+function changeFrom(before: string, after: string, limit: number): number {
+  let i = 0;
+  const n = Math.min(before.length, after.length);
+  while (i < n && before[i] === after[i]) i++;
+  let from = i > 0 ? after.lastIndexOf(" ", i - 1) + 1 : 0;
+  if (from + EDIT_SHOWN_AFTER <= limit) return 0;
+  for (let k = 0; k < EDIT_CONTEXT_WORDS && from > 1; k++)
+    from = after.lastIndexOf(" ", from - 2) + 1;
+  return from;
 }
 
 /** Up to two quoted criteria, then "and N more": the count is said, never every one. */
@@ -2266,10 +2309,27 @@ function criteriaList(items: readonly string[]): string {
 }
 
 /**
+ * One criterion changed in place, from and to (U-105, F6): each quoted from where the words
+ * change when it is too long to quote whole ('the criterion "…not a style attribute" to "…not a
+ * style attribute; 'All months' is shown first…"').
+ */
+function changedCriterionWords(was: string, now: string): string {
+  const a = saidText(was);
+  const b = saidText(now);
+  const limits = [
+    ...(a.length > EDIT_OLD_CRITERION_MAX ? [EDIT_OLD_CRITERION_MAX] : []),
+    ...(b.length > EDIT_CRITERION_MAX ? [EDIT_CRITERION_MAX] : []),
+  ];
+  const from = limits.length ? changeFrom(a, b, Math.min(...limits)) : 0;
+  return `the criterion ${windowQuote(a, from, EDIT_OLD_CRITERION_MAX)} to ${windowQuote(b, from, EDIT_CRITERION_MAX)}`;
+}
+
+/**
  * What an edit does to the criteria, in words (U-105, F6): each one added quoted, one changed in
  * place from and to, each one removed named, several counted, and a new order said as such.
- * Before, every change read "the criteria" (live, 10 Dec 2026: 'Change "Build the season
- * page": the criteria?'), so the person said yes without seeing what was added or dropped.
+ * Before, every change of the criteria read "the criteria", so the person said yes without
+ * seeing what was added or dropped (the test showed it red: 'Change "Build the season page": the
+ * criteria?').
  */
 function criteriaWords(before: readonly string[], after: readonly string[]): string[] {
   const was = before.map((c) => c.trim()).filter(Boolean);
@@ -2277,9 +2337,7 @@ function criteriaWords(before: readonly string[], after: readonly string[]): str
   const removed = was.filter((c) => !after.includes(c));
   if (!added.length && !removed.length) return ["the order of the criteria"];
   if (added.length === 1 && removed.length === 1)
-    return [
-      `the criterion ${saidQuote(removed[0] ?? "", EDIT_OLD_CRITERION_MAX)} to ${saidQuote(added[0] ?? "", EDIT_CRITERION_MAX)}`,
-    ];
+    return [changedCriterionWords(removed[0] ?? "", added[0] ?? "")];
   const parts: string[] = [];
   if (added.length === 1) parts.push(`a new criterion ${criteriaList(added)}`);
   else if (added.length > 1) parts.push(`${added.length} new criteria: ${criteriaList(added)}`);
@@ -2290,18 +2348,33 @@ function criteriaWords(before: readonly string[], after: readonly string[]): str
 }
 
 /**
+ * The new outcome as an edit's line quotes it (U-105, F6): from where it differs from the old one
+ * when it is too long to quote whole (review: a sentence added at the end of a 290-character
+ * outcome read back as the old outcome's first 120 characters).
+ */
+function outcomeQuote(was: string, now: string): string {
+  const b = saidText(now);
+  const a = saidText(was);
+  const from = a && b.length > EDIT_OUTCOME_MAX ? changeFrom(a, b, EDIT_OUTCOME_MAX) : 0;
+  return windowQuote(b, from, EDIT_OUTCOME_MAX);
+}
+
+/**
  * What an edit changed, in words: "review level to Light review, priority to High"; a new
- * outcome and the criteria with their words (U-105, F6), from `task` as it was.
+ * outcome and the criteria with their words (U-105, F6), from `task` as it was. Live (10 Dec
+ * 2026) the read-back of a new outcome was only 'Change "Build kite/season.html with month
+ * filter and Next club day line": what done looks like?', so the person said yes to words they
+ * could not see.
  */
 async function editWords(
   ctx: CommandContext,
   patch: EditPatch,
-  task: Pick<TaskRow, "acceptance_criteria">,
+  task: Pick<TaskRow, "acceptance_criteria" | "outcome">,
 ): Promise<string> {
   const parts: string[] = [];
   if (patch.title !== undefined) parts.push(`the title to ${quote(patch.title)}`);
   if (patch.outcome !== undefined)
-    parts.push(`what done looks like to ${saidQuote(patch.outcome, EDIT_OUTCOME_MAX)}`);
+    parts.push(`what done looks like to ${outcomeQuote(task.outcome, patch.outcome)}`);
   if (patch.acceptance_criteria !== undefined)
     parts.push(...criteriaWords(task.acceptance_criteria, patch.acceptance_criteria));
   if (patch.priority !== undefined)

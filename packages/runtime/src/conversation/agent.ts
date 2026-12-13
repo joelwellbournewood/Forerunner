@@ -1,11 +1,13 @@
 import { type BillingSourceKind, DEFAULT_CHF_PER_USD } from "@forerunner/billing";
 import {
+  asksToGoOn,
   fixTasksAskOf,
   goOnTaskOf,
   isStopLine,
   matchProjects,
   normaliseProjectName,
   removedProjectRefusal,
+  titleHoldsWords,
 } from "@forerunner/commands";
 import { loadDocChunks, selectDocHits } from "@forerunner/memory";
 import { type Clock, errorMessage, log, newId } from "@forerunner/platform";
@@ -3332,33 +3334,35 @@ export class ConversationAgent {
 
   /**
    * U-105 (F13): the one task of `projectId` the person paused (waiting for them with no card of
-   * its own) that a "go on with X" line names (`goOnTaskOf`): its title as said, else the one
-   * paused task whose title holds the words. Null for any other line or task, and when the words
-   * name none or more than one.
+   * its own) that a "go on with X" line names (`goOnTaskOf`). The words are matched against all
+   * of the project's tasks, as `findTask` does: a title said in full is that task, else the one
+   * task whose title holds the words as whole words. Null for any other line, when the words name
+   * no task or more than one, and when the task they name is not paused (review: with a ready
+   * "Write the season page" and a paused "Write the season page tests", 'go on with "Write the
+   * season page"' read back Resume of the tests task).
    */
   private async pausedTaskGoneOn(
     line: string,
     projectId: string | null,
     humanId: string,
   ): Promise<{ id: string } | null> {
-    const said = goOnTaskOf(line)?.toLowerCase();
-    if (!said || !projectId) return null;
+    if (!projectId || !asksToGoOn(line)) return null;
     const { store } = this.deps;
-    const waiting = await store.task.forProject(
-      projectId,
-      { status: "needs_human" },
-      { limit: 2000 },
+    const tasks = await store.task.forProject(projectId, {}, { limit: 2000 });
+    const said = goOnTaskOf(
+      line,
+      tasks.map((t) => t.title),
     );
-    if (!waiting.length) return null;
-    const carded = new Set(
-      (await store.humanRequest.open({ humanId }, { limit: 500 }))
-        .filter((r) => !isChatOnlyCard(r))
-        .map((r) => r.task_id),
+    if (!said) return null;
+    const folded = said.trim().toLowerCase();
+    const exact = tasks.filter((t) => t.title.trim().toLowerCase() === folded);
+    const hits = exact.length ? exact : tasks.filter((t) => titleHoldsWords(t.title, said));
+    const hit = hits.length === 1 ? hits[0] : undefined;
+    if (hit?.status !== "needs_human") return null;
+    const carded = (await store.humanRequest.open({ humanId }, { limit: 500 })).some(
+      (r) => r.task_id === hit.id && !isChatOnlyCard(r),
     );
-    const paused = waiting.filter((t) => !carded.has(t.id));
-    const exact = paused.filter((t) => t.title.trim().toLowerCase() === said);
-    const hits = exact.length ? exact : paused.filter((t) => t.title.toLowerCase().includes(said));
-    return hits.length === 1 && hits[0] ? { id: hits[0].id } : null;
+    return carded ? null : { id: hit.id };
   }
 
   /**

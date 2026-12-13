@@ -4932,7 +4932,11 @@ Yes and No. The fake daemon says what the daemon says now:
   (`fakeSaidQuote`, `fakeCriteriaWords`): 'what done looks like to "…"', 'a new criterion "…"',
   'the criterion "<old>" to "<new>"', 'the criterion "…" removed', '3 new criteria: "…", "…" and
   1 more', "the order of the criteria". Before, it said "what done looks like" and "the
-  criteria", as the daemon did.
+  criteria", as the daemon did. Review fix-up: a criterion changed in place or a new outcome too
+  long to quote whole is quoted from where it changes, with "…" in front (`fakeChangeFrom`,
+  `fakeWindowQuote`, `fakeOutcomeQuote`, as the daemon's `changeFrom`, `windowQuote` and
+  `outcomeQuote`); `test/fake-drift-w8i.test.tsx` "U-105 (F6), review" checks the real
+  month-filter criterion and outcome against the words of its real-daemon twin.
 The chat's facts about the docs pull requests (F15) are on no screen; the header's docs count
 already drops at once in the fake daemon after Merge (its row turns `merging`), as the daemon's
 now does. Tests: `test/chat.test.tsx` "U-105 (F13)" (the question with Yes and no Make this a

@@ -684,6 +684,30 @@ describe("IntentParser: steering phrases (design §3.9)", () => {
       name: "task.resume",
       params: { task: "Write the FAQ" },
     });
+    // U-105 (F13), review: "now", "again" or "please" after the task, and "task" after a few
+    // words of its title, are no part of its name (before: 'no task matches ""Write the FAQ"
+    // now"' and 'no task matches "short note task now"').
+    expect(await one('continue with "Write the FAQ" now')).toEqual({
+      name: "task.resume",
+      params: { task: "Write the FAQ" },
+    });
+    expect(await one("Continue with the short note task now")).toEqual({
+      name: "task.resume",
+      params: { task: "short note" },
+    });
+    expect(await one('resume the "Write the FAQ" task again')).toEqual({
+      name: "task.resume",
+      params: { task: "Write the FAQ" },
+    });
+    // Words that only point at a task name none: before, "continue with the next task" resumed
+    // the one task whose title holds "next".
+    for (const text of ["continue with the next task", "resume the other one"]) {
+      const r = await parser.parse(text, ctx());
+      expect(
+        r.commands.map((c) => c.name),
+        text,
+      ).not.toContain("task.resume");
+    }
   });
 
   it("the session: 'stop' and 'stop now' stop it; 'stop after this task' lets it finish; 'resume' allows sessions again", async () => {
@@ -946,6 +970,31 @@ describe("U-105 (F13): goOnTaskOf reads the task a line goes on with", () => {
     );
     expect(goOnTaskOf("keep going with the FAQ please")).toBe("FAQ");
     expect(goOnTaskOf("go on with 'Write the club's page'")).toBe("Write the club's page");
+  });
+
+  it("review: reads the task quoted after 'the task' or before 'task', and a known title unquoted whatever words it holds", () => {
+    const title = "Add a short note on the season page to README.md";
+    expect(goOnTaskOf(`go on with the task "${title}"`)).toBe(title);
+    expect(goOnTaskOf(`please go on with the "${title}" task`)).toBe(title);
+    expect(goOnTaskOf(`continue with "${title}" now`)).toBe(title);
+    // "Add" asks for more in other lines; inside the task's own title it is its name.
+    expect(goOnTaskOf(`go on with ${title}`, [title])).toBe(title);
+    expect(goOnTaskOf("carry on with the Add a short note task", [title])).toBe("Add a short note");
+    // Without the titles the same words are left to the model, as before.
+    expect(goOnTaskOf(`go on with ${title}`)).toBeNull();
+    // A known title does not let other words through.
+    expect(goOnTaskOf(`go on with ${title} and add a line`, [title])).toBeNull();
+  });
+
+  it("review: words that point at a task without naming it are no name", () => {
+    const titles = ["Build kite/season.html with month filter and Next club day line"];
+    for (const line of [
+      "go on with the next task",
+      "go on with the next one",
+      "carry on with the other task",
+      "continue with the paused one",
+    ])
+      expect(goOnTaskOf(line, titles), line).toBeNull();
   });
 
   it("leaves any other line to the model", () => {
