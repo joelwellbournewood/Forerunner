@@ -2075,13 +2075,19 @@ description the person edited; an empty repository's Reject words; and two tests
   words while the pull request was open on GitHub.
 - *A failed look.* `openDocsPrOn` failing (GitHub's list of open pull requests) no longer fails
   the write: it logs, takes the recorded head as the push's lease and pushes; the
-  `createPullRequest` fallback then finds the open pull request. With nothing recorded the push
-  uses git's bare lease, as before round 5.
+  `createPullRequest` fallback then finds the open pull request. With nothing recorded for the
+  branch (`docsHeadOf` null: a cut between the push and `recordDocsHead`, or a write left by a
+  build from before round 3) it logs "intake docs: open pull request not looked up and no head
+  recorded; nothing pushed" and rethrows GitHub's error, so `writeDocs` falls back to this
+  computer's folder with GitHub's words, as in round 5 (J1, at the join). Before, the push used
+  git's bare lease, which compares with what the write's own fetch had just read, and replaced a
+  commit the person had pushed to the open pull request (the join's recheck, probe N10).
 
 Round-6 cases in `intake-docs-own-head.test.ts`: CHECKS after the pass and after a failure, each
 followed by a Merge through the routes (also `apps/ui/test/real-daemon-merge.test.ts` "F18 round
 6"); RESUME-KEPT-SCAFFOLD and its control (the person pushed to the scaffold too); RLR; the
-failed listing with and without the person's earlier push; SETTLE (below).
+failed listing with and without the person's earlier push, and with nothing recorded (J1);
+SETTLE (below).
 
 Still not covered after round 6:
 - `docsClosed` lives in memory: after a restart of the daemon alone, before the Overview reads

@@ -1141,7 +1141,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     - A push the person makes while they are sent again stays, and the card and the Overview
       name the open pull request instead of this computer's folder. A failed list of open pull
       requests no longer stops the write: it pushes with Forerunner's recorded head as the
-      lease, so a commit someone pushed on top of it is not replaced.
+      lease, so a commit someone pushed on top of it is not replaced. With no head recorded for
+      the branch, the write stops there as in the fifth round, pushes nothing and the card keeps
+      GitHub's words (J1, at the join: it pushed with git's bare lease, which replaced the
+      person's commit).
   - F18, Reject: the plan card's Reject now says what a rejection still does: on a repository
     "Nothing from this plan is written. Forerunner opens a pull request with any standard docs
     the repository lacks. You can draft a new plan later from the project page." (on a folder
@@ -1217,7 +1220,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       with the person's push on the scaffold too: it stays open;
     - RLR: the person's push lands between the start's look and its push;
     - the list of open pull requests failing once at the start, with and without the person's
-      earlier push;
+      earlier push, and (J1) with no head recorded: nothing is pushed and the person's commit
+      stays;
     - SETTLE: GitHub answers "unknown" to three reads; Merge waits, answers "Rebuilt #N on
       main; merging it." and merges (it fails with one read in place of the wait).
   - `apps/ui/test/real-daemon-merge.test.ts` and `apps/ui/test/project-overview.test.tsx`

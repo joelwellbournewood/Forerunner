@@ -3369,15 +3369,16 @@ export class IntakeService {
     // outcome, as it is on GitHub.
     // Round 6: a failed look for that pull request does not fail the write: it goes on to the
     // push, whose lease (the recorded head) still refuses to replace anyone else's commit.
+    // The join (J1): with no head recorded there is no such lease (git's bare one takes what this
+    // write's own fetch just read, and would replace a commit someone pushed to the open pull
+    // request), so the write fails with GitHub's words, as before the sixth round.
     let unlooked = false;
+    let lookError: unknown = null;
     const resumed =
       !opts.rebuild && onHost
         ? await this.openDocsPrOn(project, repo, branch).catch((e: unknown) => {
             unlooked = true;
-            this.logger.warn("intake docs: open pull request not looked up; pushing with a lease", {
-              projectId: project.id,
-              error: redact(cut(errorMessage(e))),
-            });
+            lookError = e;
             return null;
           })
         : null;
@@ -3385,6 +3386,15 @@ export class IntakeService {
       resumed || unlooked
         ? docsHeadOf(await this.deps.store.project.mustGet(project.id), branch)
         : null;
+    if (unlooked) {
+      this.logger.warn(
+        recorded
+          ? "intake docs: open pull request not looked up; pushing with a lease"
+          : "intake docs: open pull request not looked up and no head recorded; nothing pushed",
+        { projectId: project.id, error: redact(cut(errorMessage(lookError))) },
+      );
+      if (!recorded) throw lookError;
+    }
     const keep = async (pr: { number: number; htmlUrl: string }): Promise<IntakeDocsOutcome> => {
       this.logger.info("intake docs pull request kept as it is on GitHub", {
         projectId: project.id,

@@ -1,5 +1,6 @@
 import type { JsonObject } from "@forerunner/state";
 import { afterEach, describe, expect, it } from "vitest";
+import { DOCS_HEADS_KEY } from "../src/loop/task-docs.ts";
 import { DOCS_SENDING_KEY, intakeKey } from "../src/session/intake.ts";
 import {
   closeWorlds,
@@ -963,5 +964,33 @@ describe("F18 round 6: a resumed write whose look for its open pull request fail
     expect((await w.github.listPullRequests(REPO, { state: "all" })).map((p) => p.number)).toEqual([
       docsPr.number,
     ]);
+  });
+
+  it("J1 (the join's recheck, probe N10): the same, and nothing is recorded for the docs branch (a cut write left by a build before the records): nothing is pushed, the person's commit stays, and the card keeps GitHub's words, as before the sixth round", async () => {
+    const w = await world({ mainHasPlaceholder: false, draftsTesting: true, testers: [] });
+    const docsPr = await w.approve();
+    await cutDocsWrite(w);
+    // No head recorded for the docs branch, as a build before the third round left a cut write.
+    const was = await w.rt.store.project.mustGet(w.project.id);
+    const { [DOCS_HEADS_KEY]: _heads, ...cache } = (was.summary_cache ?? {}) as JsonObject;
+    await w.rt.store.project.patch(w.project.id, { summary_cache: cache as never });
+    const pushed = await w.personPushes(docsPr.head.ref, { "docs/notes.md": NOTES });
+    await w.restart();
+    await resumeListingFailsOnce(w, docsPr.head.ref);
+    // Before: git's bare lease took what the write's own fetch had just read and replaced the
+    // person's commit ("PROBE N10 head kept false notes null").
+    expect(await branchHead(w, docsPr.head.ref)).toBe(pushed);
+    expect(await notesOn(w, docsPr.head.ref)).toBe(NOTES);
+    expect((await w.github.listPullRequests(REPO, { state: "all" })).map((p) => p.number)).toEqual([
+      docsPr.number,
+    ]);
+    expect(((await planCard(w)).change_card as JsonObject).docs).toMatchObject({
+      target: "workspace",
+      repo_error: "GitHub answered 502 Bad Gateway",
+    });
+    expect((await w.rt.store.project.mustGet(w.project.id)).summary_cache?.docs).toMatchObject({
+      pr_url: null,
+      error: "GitHub answered 502 Bad Gateway",
+    });
   });
 });

@@ -446,8 +446,12 @@ Decided:
    and GitHub's head of the branch is no longer the recorded head, the write ends as the kept
    one: the card and the Overview name the open pull request, and the person's commit stays.
 4. **A failed look does not stop the write.** When listing the open pull requests on the branch
-   fails, the write goes on to the push with the recorded head as its lease (with nothing
-   recorded, git's bare lease, as before the fifth round).
+   fails, the write goes on to the push with the recorded head as its lease. With nothing
+   recorded for the branch (a cut between the push and its record, or a write left by a build
+   from before the third round), the write fails with GitHub's words and pushes nothing, as in
+   the fifth round. (Amended at the join with U-105 and U-106, J1: this said the push then used
+   git's bare lease, as before the fifth round. That lease compares with what the write's own
+   fetch has just read, so it replaced a commit the person had pushed to the open pull request.)
 5. What the tests show (`intake-docs-own-head.test.ts`, through the composed daemon, its routes
    and the fake GitHub):
    - CHECKS after the pass and after a failure, each followed by a Merge, through the routes;
@@ -456,7 +460,9 @@ Decided:
      commit stays, and merging what is open leaves nothing to resolve) and its control (the
      person pushed to the scaffold too: it stays open);
    - RLR (the person's push lands between the look and the push);
-   - the failed listing, with and without the person's earlier push;
+   - the failed listing, with and without the person's earlier push, and (J1) with nothing
+     recorded for the branch: nothing is pushed, the person's commit stays, and the card says
+     GitHub's words;
    - SETTLE: GitHub answers "unknown" to three reads (the row's, the press's own, and the first
      before the merge); the press waits, says "Rebuilt #N on main; merging it." and merges. With
      one read instead of the wait it fails.
