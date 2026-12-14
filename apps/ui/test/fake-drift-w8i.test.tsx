@@ -550,4 +550,35 @@ describe("U-105 (F6), review: the fake's Edit line quotes a long criterion and o
       `Changed "${S}": a new criterion "Each club day has an Add to calendar link" and what done looks like to "…for each club day", removing "It shows the contact email, and leader first names only if…".`,
     );
   });
+
+  it("words that only move are not said as removed (join review)", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    const client = clientOf(daemon);
+    const [project] = await client.projects();
+    const S = "Write the season page";
+    const t = await client.createTask(project?.id ?? "", {
+      title: S,
+      outcome: "The season page shows dates and the email.",
+      acceptanceCriteria: [],
+      riskTier: 1,
+      priority: "normal",
+      status: "ready",
+    });
+    const version = async () =>
+      (await client.tasks(project?.id ?? "")).find((x) => x.id === t.id)?.version ?? 0;
+    const moved = await client.updateTask(t.id, {
+      version: await version(),
+      outcome: "The season page shows the dates and email.",
+    });
+    expect(moved.change?.sentence).toBe(
+      `Changed "${S}": what done looks like to "The season page shows the dates and email".`,
+    );
+    const dropped = await client.updateTask(t.id, {
+      version: await version(),
+      outcome: "The season page shows the dates.",
+    });
+    expect(dropped.change?.sentence).toBe(
+      `Changed "${S}": what done looks like to "The season page shows the dates", removing "and email".`,
+    );
+  });
 });

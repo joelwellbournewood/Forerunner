@@ -13373,7 +13373,10 @@ function fakeOutcomeQuote(was: string, now: string): string {
   return fakeWindowQuote(b, a && b.length > 120 ? fakeChangeFrom(a, b, 120) : 0, 120);
 }
 
-/** U-105 join review, as the daemon's `droppedWords`: the old outcome's words a change drops. */
+/**
+ * U-105 join review, as the daemon's `droppedWords`: the old outcome's words a change drops;
+ * nothing when every one of them is still in the new outcome (words that only moved).
+ */
 function fakeDroppedWords(was: string, now: string): string {
   const a = fakeSaidText(was).split(" ").filter(Boolean);
   const b = fakeSaidText(now).split(" ").filter(Boolean);
@@ -13385,10 +13388,10 @@ function fakeDroppedWords(was: string, now: string): string {
     end++;
   let start = 0;
   while (start < a.length - end && start < b.length - end && same(a[start], b[start])) start++;
-  return a
-    .slice(start, a.length - end)
-    .join(" ")
-    .replace(/^[\s.;:,!]+|[\s.;:,!]+$/g, "");
+  const gone = a.slice(start, a.length - end);
+  const kept = new Set(b.map((w) => bare(w)?.toLowerCase()));
+  if (gone.every((w) => kept.has(bare(w)?.toLowerCase()))) return "";
+  return gone.join(" ").replace(/^[\s.;:,!]+|[\s.;:,!]+$/g, "");
 }
 
 /** U-105 (F6), as the daemon's `criteriaWords`: what an edit does to the criteria, in words. */

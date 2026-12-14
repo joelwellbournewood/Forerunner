@@ -12068,4 +12068,38 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
       await a.rt.close();
     }
   }, 60_000);
+
+  it("U-105 (F6), join review: an outcome whose words only move ('shows dates and the email' to 'shows the dates and email') says no 'removing', since every word is still there; one that drops a word still names it", async () => {
+    const a = await world();
+    try {
+      const S = "Write the season page";
+      const t = await a.client.createTask(a.project.id, {
+        title: S,
+        outcome: "The season page shows dates and the email.",
+        acceptanceCriteria: [],
+        riskTier: 1,
+        priority: "normal",
+        status: "ready",
+      });
+      const version = async () =>
+        (await a.client.tasks(a.project.id)).find((x) => x.id === t.id)?.version ?? 0;
+      // Before: '…, removing "dates and the"', words the new outcome still holds.
+      const moved = await a.client.updateTask(t.id, {
+        version: await version(),
+        outcome: "The season page shows the dates and email.",
+      });
+      expect(moved.change?.sentence).toBe(
+        `Changed "${S}": what done looks like to "The season page shows the dates and email".`,
+      );
+      const dropped = await a.client.updateTask(t.id, {
+        version: await version(),
+        outcome: "The season page shows the dates.",
+      });
+      expect(dropped.change?.sentence).toBe(
+        `Changed "${S}": what done looks like to "The season page shows the dates", removing "and email".`,
+      );
+    } finally {
+      await a.rt.close();
+    }
+  }, 60_000);
 });

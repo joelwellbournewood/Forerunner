@@ -2362,24 +2362,27 @@ function outcomeQuote(was: string, now: string): string {
 /**
  * The old outcome's words a change drops (U-105 join review): what lies between the words the
  * two share at their end and at their start, an end mark ignored ("day." is "day"), the shared
- * end matched first so a dropped sentence starts at its own first word. Empty when nothing goes.
+ * end matched first so a dropped sentence starts at its own first word. Empty when nothing goes,
+ * or when every one of those words is still in the new outcome (words that only moved: 'shows
+ * dates and the email' to 'shows the dates and email' named "dates and the" as removed).
  * The real run's model dropped the calendar links, the email and the leaders, and the line
  * quoted only the new words.
  */
 function droppedWords(was: string, now: string): string {
   const a = saidText(was).split(" ").filter(Boolean);
   const b = saidText(now).split(" ").filter(Boolean);
+  const bare = (w: string) => w.replace(/[.;:,!]+$/, "");
   const same = (x?: string, y?: string) =>
-    x !== undefined && y !== undefined && x.replace(/[.;:,!]+$/, "") === y.replace(/[.;:,!]+$/, "");
+    x !== undefined && y !== undefined && bare(x) === bare(y);
   let end = 0;
   while (end < a.length && end < b.length && same(a[a.length - 1 - end], b[b.length - 1 - end]))
     end++;
   let start = 0;
   while (start < a.length - end && start < b.length - end && same(a[start], b[start])) start++;
-  return a
-    .slice(start, a.length - end)
-    .join(" ")
-    .replace(/^[\s.;:,!]+|[\s.;:,!]+$/g, "");
+  const gone = a.slice(start, a.length - end);
+  const kept = new Set(b.map((w) => bare(w).toLowerCase()));
+  if (gone.every((w) => kept.has(bare(w).toLowerCase()))) return "";
+  return gone.join(" ").replace(/^[\s.;:,!]+|[\s.;:,!]+$/g, "");
 }
 
 /**
