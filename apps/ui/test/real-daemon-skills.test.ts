@@ -92,7 +92,19 @@ describe("the UI client against the real daemon: a project's repository skills (
         goal: "Release notes",
         repos: ["o/skilled"],
       });
+      // ci-win-skillsauth: GET /skills waits at most 3 s for the project's read (LIST_WAIT_MS),
+      // and the read goes on after it; with one fetch over 3 s the list said it was still being
+      // read ("expected [] to deeply equal ['release-notes']", shown with a slow-git stand-in).
+      // The case waits for the read itself (`forProject` shares one going on, or makes one),
+      // never for the list's wait, then looks again.
+      const readEnded = () => rt.skills.catalog.forProject(project.id);
+      const first = await client.skills();
+      expect(first.skills.filter((s) => s.projectId === project.id).map((s) => s.name)).toEqual(
+        first.reading.some((r) => r.projectId === project.id) ? [] : ["release-notes"],
+      );
+      await readEnded();
       const view = await client.skills();
+      expect(view.reading).toEqual([]);
       const ours = view.skills.filter((s) => s.projectId === project.id);
       expect(ours.map((s) => s.name)).toEqual(["release-notes"]);
       const row = ours[0];
@@ -116,7 +128,9 @@ describe("the UI client against the real daemon: a project's repository skills (
         expect.arrayContaining(["coder", "planning", "chat", "critic"]),
       );
 
-      // Merged into main on the host: the next GET reads the default branch's head again.
+      // Merged into main on the host: the next GET reads the default branch's head again. A
+      // read the list above left going on ends first, so the read after the merge is a new one.
+      await readEnded();
       const later = new GitOps({
         cwd: join(dir, "later"),
         identity: { name: "Seed", email: "seed@example.test" },
@@ -125,8 +139,17 @@ describe("the UI client against the real daemon: a project's repository skills (
       skillFile(join(dir, "later"), "changelog", "Keep CHANGES.md up to date.");
       await later.commitAll("changelog skill");
       await later.push("main");
+      // Right after the merge the list shows the new head, or, while that read goes on, what
+      // the last read found: never none, never "still being read".
       const again = await client.skills();
-      expect(again.skills.filter((s) => s.projectId === project.id).map((s) => s.name)).toEqual([
+      expect(again.reading).toEqual([]);
+      expect(again.skills.filter((s) => s.projectId === project.id).map((s) => s.name)).toContain(
+        "release-notes",
+      );
+      // Once the read at the new head ended, the next GET lists the skill merged there.
+      await readEnded();
+      const merged = await client.skills();
+      expect(merged.skills.filter((s) => s.projectId === project.id).map((s) => s.name)).toEqual([
         "changelog",
         "release-notes",
       ]);
@@ -296,8 +319,12 @@ describe("the UI client against the real daemon: a project's repository skills (
         },
       ]);
       expect(ours(refused)).toEqual([]);
-      // The repository can be read again: its skills are listed and the line goes.
+      // The repository can be read again: its skills are listed and the line goes, once a read
+      // that works ended. ci-win-skillsauth: GET /skills waits at most 3 s for the read (and
+      // shows the last one's list, here the refusal, while it goes on); the case waits for the
+      // read itself, never for the list's wait.
       refuse = null;
+      await rt.skills.catalog.forProject(project.id);
       const later = await client.skills();
       expect(later.unreadable).toEqual([]);
       expect(later.reading).toEqual([]);
@@ -340,7 +367,7 @@ describe("the UI client against the real daemon: a project's repository skills (
     };
     const { rt, client } = await composeWithRolePlayer({}, { gitHost: flaky });
     try {
-      await client.createProject({
+      const project = await client.createProject({
         name: "Limited skills",
         goal: "Release notes",
         repos: ["o/skilled-unread"],
@@ -398,7 +425,10 @@ describe("the UI client against the real daemon: a project's repository skills (
       expect(await lineNow()).toEqual([
         "This project's skills cannot be read now: its repository needs a sign-in this computer does not have.",
       ]);
+      // ci-win-skillsauth: the line goes once a read that works ended (the list waits at most
+      // 3 s for it); the case waits for the read itself.
       refuse = null;
+      await rt.skills.catalog.forProject(project.id);
       expect(await lineNow()).toEqual([]);
     } finally {
       refuse = null;
@@ -500,8 +530,11 @@ describe("the UI client against the real daemon: a project's repository skills (
         },
       ]);
       expect(next.skills.filter((s) => s.projectId === project.id)).toEqual([]);
-      // Reachable again: the next GET lists its skills and the line goes.
+      // Reachable again: once a read that works ended, the next GET lists its skills and the
+      // line goes. ci-win-skillsauth: the case waits for that read itself, never for the list's
+      // 3 s wait.
       refuse = null;
+      await rt.skills.catalog.forProject(project.id);
       const later = await client.skills();
       expect(later.unreadable).toEqual([]);
       expect(later.skills.filter((s) => s.projectId === project.id).map((s) => s.name)).toEqual([
@@ -1070,6 +1103,9 @@ describe("skills-find, SK: the UI client against the real daemon: a skill that c
         goal: "Skills",
         repos: ["o/unusable"],
       });
+      // ci-win-skillsauth: GET /skills waits at most 3 s for the project's read and says it is
+      // still being read after that; the case waits for the read itself, then looks.
+      await rt.skills.catalog.forProject(project.id);
       const view = await client.skills();
       const ours = view.skills.filter((s) => s.projectId === project.id);
       expect(ours.map((s) => [s.name, s.enabled, s.problem])).toEqual([
@@ -1396,6 +1432,10 @@ describe("skills-find, SK: the UI client against the real daemon: repository ski
       });
       projectId = project.id;
       copy = first.rt.docs.copyDir(project.id);
+      // ci-win-skillsauth: GET /skills waits at most 3 s for a project's read (LIST_WAIT_MS);
+      // what a read found, or that it cannot be read now, is known when it ends. At each start
+      // the case waits for the read itself, never for the list's wait, then looks.
+      await first.rt.skills.catalog.forProject(project.id);
       const rows = (await first.client.skills()).skills.filter((s) => s.projectId === project.id);
       expect(rows.map((s) => s.name)).toEqual(NAMES);
       for (const s of rows) {
@@ -1413,6 +1453,7 @@ describe("skills-find, SK: the UI client against the real daemon: repository ski
     try {
       const second = await composeWithRolePlayer({}, { env, dirs, stateUrl, gitHost: host });
       try {
+        await second.rt.skills.catalog.forProject(projectId);
         const rows = (await second.client.skills()).skills.filter((s) => s.projectId === projectId);
         // Before: none listed after the restart.
         expect(rows.map((s) => [s.name, s.from, s.enabled, s.problem])).toEqual(
@@ -1429,6 +1470,7 @@ describe("skills-find, SK: the UI client against the real daemon: repository ski
         if (entry.isDirectory()) rmSync(join(cache, entry.name), { recursive: true, force: true });
       const third = await composeWithRolePlayer({}, { env, dirs, stateUrl, gitHost: host });
       try {
+        await third.rt.skills.catalog.forProject(projectId);
         const rows = (await third.client.skills()).skills.filter((s) => s.projectId === projectId);
         expect(rows.map((s) => [s.name, s.from, s.enabled, s.problem])).toEqual(
           NAMES.map((n) => [
@@ -1572,6 +1614,9 @@ describe("skills-agents, SK: every agent the Used in line names loads the skill 
         goal: "Release notes",
         repos: ["o/every"],
       });
+      // ci-win-skillsauth: GET /skills waits at most 3 s for the project's read; the case waits
+      // for the read itself, then looks.
+      await rt.skills.catalog.forProject(project.id);
       const row = (await client.skills()).skills.find(
         (s) => s.key === `repo:${project.id}:release-notes`,
       );

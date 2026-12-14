@@ -8373,6 +8373,15 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
 - **Events** (`daemon/event-audience.ts`): `task.skills`, `task.skill_read` and
   `task.skill_note` (`SKILL_NOTE_EVENT`: a refused read, a left-out skill) are the person's
   lines; the UI's `session-steps.ts` shows a read and a note as the task's steps.
+- **Quit** (`RuntimeApp.close`, ci-win-skillsauth): after the copy's refreshes the close waits
+  for every project's skills read going on (`RepoSkills.close`; `GET /skills` stops waiting for
+  a read after `LIST_WAIT_MS` and the read goes on), with the store still open, and no read
+  starts after it (one asked then gives the last read, or says the project's skills are not
+  read because Forerunner is closing). Before, such a read went on running git in the project's
+  copy after the runtime had closed; on Windows the test home could not be removed (CI job
+  151631306331). The close stops no read: each ends within its git's own limits, and the
+  daemon's stop within `EXIT_DEADLINE_MS`. Case: `skills-find-repo.test.ts` "Quit while a
+  project's skills are read".
 
 ### Skills for every agent (skills-agents, [ADR 0124](../decisions/0124-agents-use-skills.md) amendment 2026-12-05)
 
@@ -9009,7 +9018,8 @@ default branch as the host has it after every merge, not only at a session's end
   `merge.onMerged` (a session's merge, a retry's, Merge in the app, and merges the watcher saw
   on GitHub through `DependentBranches`), `ProjectPullRequests`' `changed` at the end of each
   Merge pressed in the app (a docs pull request merged on the click has no task, so no
-  `onMerged`; the close waits for these refreshes, `copyRefreshes`), the watcher's `onDefaultBranchHead` (beside
+  `onMerged`; the close waits for these refreshes, `copyRefreshes`, then for the skills reads
+  going on in the copies, `RepoSkills.close`: "Skills", Quit), the watcher's `onDefaultBranchHead` (beside
   `dependentBranches.sweep`; a merge by anyone, a docs PR merged on GitHub's website),
   `RepoCreator.onLinked`, the intake's background draft (`Intake.enqueue` runs
   `copyWhileDrafting` beside `propose` and waits for it before the job ends, so nothing of it
