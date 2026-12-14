@@ -81,8 +81,16 @@ export function gitAuthFor(
  * header scoped to the origin loses to a human's entry for the repository path. Ours sits on
  * the repository URL itself (credentials, query and fragment dropped, trailing slash added)
  * and empty entries first reset every level that could carry an older header: the unscoped
- * key, the origin, and the repository path with and without its trailing slash. Null when the
- * remote is not http(s) or lies outside `origin`: then no header is sent at all.
+ * key, the origin, and the repository path. Null when the remote is not http(s) or lies outside
+ * `origin`: then no header is sent at all.
+ *
+ * Review of U-110 (round 2): the repository path is written once, with its slash. Git counts
+ * `<repo>` and `<repo>/` as equally specific, so our empty entry on `<repo>/`, read after every
+ * config file, also clears a human's header on `<repo>`. Git LFS (the smudge filter of a
+ * checkout, the pre-push upload) reads the same config but takes the values of one key only,
+ * picking at random between keys that match equally well, and an empty value resets nothing
+ * there: with an empty entry on `<repo>` too, about one checkout in five sent no token and
+ * failed. Nothing may be added at the repository's address without the token.
  */
 export function tokenScope(
   remoteUrl: string,
@@ -99,7 +107,7 @@ export function tokenScope(
   const path = url.pathname.replace(/\/+$/, "");
   const key = `http.${url.origin}${path}/.extraheader`;
   const resets = ["http.extraheader", `http.${url.origin}/.extraheader`];
-  if (path) resets.push(`http.${url.origin}${path}.extraheader`, key);
+  if (path) resets.push(key);
   return { resets, key };
 }
 

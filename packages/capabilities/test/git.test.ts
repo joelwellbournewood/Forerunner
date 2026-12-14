@@ -37,6 +37,21 @@ function headerEntries(env: NodeJS.ProcessEnv): [string, string][] {
     .filter(([k]) => k.startsWith("http.") && k.endsWith(".extraheader"));
 }
 
+/**
+ * Review of U-110 (round 2): what Git LFS would send for `repo` if it picked each key at the
+ * repository's address (with or without its trailing slash). It reads the same GIT_CONFIG_*
+ * entries as git but takes one key, chosen at random between equally good ones, and sends every
+ * non-empty value of it (an empty value resets nothing there). So each list must be exactly ours.
+ */
+function lfsPicks(env: NodeJS.ProcessEnv, repo: string): Map<string, string[]> {
+  const picks = new Map<string, string[]>();
+  for (const [k, v] of headerEntries(env)) {
+    if (k.slice("http.".length, -".extraheader".length).replace(/\/+$/, "") !== repo) continue;
+    picks.set(k, [...(picks.get(k) ?? []), ...(v ? [v] : [])]);
+  }
+  return picks;
+}
+
 async function bareRepo(): Promise<{ bare: string; url: string }> {
   const root = mkdtempSync(join(tmpdir(), "fr-git-"));
   const bare = join(root, "remote.git");
@@ -275,18 +290,25 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(clone.argv).not.toContain("http.extraheader");
     // Git's urlmatch lets a more specific `http.<url>.*` entry win over a less specific one, so
     // the header is scoped to the repository URL itself. Empty entries first reset the
-    // unscoped key, the origin key and the repository keys: whatever header the human's config
+    // unscoped key, the origin key and the repository key: whatever header the human's config
     // has at any of those levels is dropped, and ours, last and most specific, is the only one.
+    // Review of U-110 (round 2): the repository's address is written once, with its slash.
+    // Git counts it and the spelling without the slash as equally specific (our empty entry
+    // clears a human's header on either; git-auth.integration.test.ts), while Git LFS picks
+    // one of the two at random and an entry without the token there made it send none.
     const repoKey = "http.http://127.0.0.1:1/acme/service.git/.extraheader";
     expect(headerEntries(clone.env)).toEqual([
       ["http.extraheader", ""],
       ["http.http://127.0.0.1:1/.extraheader", ""],
-      ["http.http://127.0.0.1:1/acme/service.git.extraheader", ""],
       [repoKey, ""],
       [
         repoKey,
         `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`,
       ],
+    ]);
+    // Whichever key at the repository's address Git LFS picks, it sends our token and only it.
+    expect([...lfsPicks(clone.env, "http://127.0.0.1:1/acme/service.git").values()]).toEqual([
+      [`AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`],
     ]);
     // GitHub's git endpoint authenticates Basic only: `bearer` answers 401 "invalid credentials"
     // even for a fine-grained PAT the REST API accepts (seen live on 2026-10-26).
@@ -416,6 +438,8 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(headerEntries(fetch?.env ?? {}).filter(([, v]) => v !== "")).toEqual([
       ["http.https://github.com/acme/service.git/.extraheader", basic],
     ]);
+    // Whichever key at the repository's address Git LFS picks, it sends our token and only it.
+    expect([...lfsPicks(fetch?.env ?? {}, remote).values()]).toEqual([[basic]]);
     // Reading the remote URL is local: it carries no token.
     const getUrl = calls.find((c) => c.argv.includes("get-url"));
     expect(headerEntries(getUrl?.env ?? {})).toEqual([]);
@@ -425,6 +449,8 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(headerEntries(push?.env ?? {}).filter(([, v]) => v !== "")).toEqual([
       ["http.https://github.com/acme/service.git/.extraheader", basic],
     ]);
+    // A push runs Git LFS's upload (its pre-push hook) under the same entries: the same holds.
+    expect([...lfsPicks(push?.env ?? {}, remote).values()]).toEqual([[basic]]);
     // Local commands never see the header.
     calls.length = 0;
     await g.status();

@@ -330,22 +330,87 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
         { token: TOKEN },
         gitAuthFor(TOKEN, `${base}/acme/assets.git`) ?? {},
       ];
+      // Review of U-110 (round 2): git-lfs chose at random between two config keys for the
+      // repository's address, one of which had no token, and about one checkout in five failed
+      // ("Git credentials for ... not found", "smudge filter lfs failed"). One clone passed or
+      // failed by chance, so each variant clones 20 times and every clone must check out.
+      const failed: string[] = [];
+      const notOurs: string[] = [];
       for (const auth of auths) {
-        lfsBatch.length = 0;
-        seen.length = 0;
-        const cwd = join(root, `clone-lfs-${auth.origin ? "scoped" : "global"}`);
-        const clone = new GitOps({ cwd, identity, auth, runner: withLfs });
-        await clone.clone(`${base}/acme/assets.git`);
-        // The file's content, not its pointer, fetched with our token. With the token scoped to
-        // the repository's path, git-lfs first asks once with no credential (answered 401) and
-        // then with ours; no other credential is ever sent.
-        expect(readFileSync(join(cwd, "logo.bin"), "utf8")).toBe(content.toString("utf8"));
-        expect(
-          lfsBatch.some((h) => accepted(h)),
-          "the LFS batch got our token",
-        ).toBe(true);
-        for (const h of [...lfsBatch, ...seen]) if (h !== undefined) expect(accepted(h)).toBe(true);
+        const variant = auth.origin ? "scoped" : "global";
+        for (let i = 0; i < 20; i++) {
+          lfsBatch.length = 0;
+          seen.length = 0;
+          const cwd = join(root, `clone-lfs-${variant}-${i}`);
+          const clone = new GitOps({ cwd, identity, auth, runner: withLfs });
+          try {
+            await clone.clone(`${base}/acme/assets.git`);
+          } catch (e) {
+            failed.push(`${variant} ${i}: ${(e as Error).message.slice(-300)}`);
+            continue;
+          }
+          // The file's content, not its pointer, fetched with our token. Every request, git's and
+          // the LFS batch (`seen` holds both), carries exactly our token: none goes without it,
+          // and no other credential is ever sent.
+          expect(readFileSync(join(cwd, "logo.bin"), "utf8")).toBe(content.toString("utf8"));
+          expect(lfsBatch.length, "the LFS batch was asked").toBeGreaterThan(0);
+          const wrong = seen.filter((h) => !accepted(h));
+          if (wrong.length) notOurs.push(`${variant} ${i}: ${wrong.length} of ${seen.length}`);
+        }
       }
+      expect(failed, `${failed.length} of 40 LFS clones failed`).toEqual([]);
+      expect(notOurs, `requests without exactly our token in ${notOurs.length} clones`).toEqual([]);
     },
   );
+
+  // Review of U-110 (round 2), the cause behind the case above: git-lfs reads the config git
+  // gives it (`git config --includes -l`, our GIT_CONFIG_* entries included) and takes the
+  // values of ONE `http.<url>.extraheader` key, the one that matches the request best. It counts
+  // `<repo>` and `<repo>/` as equally good and picks either, and it sends every non-empty value
+  // of the key it picked (an empty value resets nothing for git-lfs). So every key at the
+  // repository's address must carry exactly our header. Before: the address without its slash
+  // held only an empty reset, and git-lfs sent no token when it picked that one.
+  // It needs no git-lfs: it reads the config any checkout of ours hands the smudge filter.
+  it("gives git-lfs our token on every key for the repository's address, and only ours", async () => {
+    const repo = `${base}/acme/service.git`;
+    const batchUrl = `${repo}/info/lfs/objects/batch`;
+    const ours = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${TOKEN}`).toString("base64")}`;
+    const noHeaders = join(root, "no-headers.gitconfig");
+    writeFileSync(noHeaders, "");
+    for (const auth of [{ token: TOKEN }, gitAuthFor(TOKEN, repo) ?? {}] as GitAuth[]) {
+      const variant = auth.origin ? "scoped" : "global";
+      const cwd = join(root, `clone-lfs-config-${variant}`);
+      let checkoutEnv: NodeJS.ProcessEnv | undefined;
+      const recording = (argv: readonly string[], opts: RunOptions = {}) => {
+        const env = { ...opts.env, GIT_CONFIG_GLOBAL: noHeaders };
+        if (argv.includes("reset")) checkoutEnv = env;
+        return run(argv, { ...opts, env });
+      };
+      await new GitOps({ cwd, identity, auth, runner: recording }).clone(repo);
+      expect(checkoutEnv, "the checkout ran").toBeDefined();
+      // What git-lfs reads during that checkout, from the folder the checkout ran in.
+      const listed = await run(["git", "config", "--includes", "-l", "-z"], {
+        cwd,
+        env: checkoutEnv,
+      });
+      const values = new Map<string, string[]>();
+      for (const entry of listed.stdout.split("\0")) {
+        const nl = entry.indexOf("\n");
+        const key = nl < 0 ? entry : entry.slice(0, nl);
+        const m = /^http\.(.+)\.extraheader$/i.exec(key);
+        if (!m) continue;
+        const at = (m[1] ?? "").replace(/\/+$/, "");
+        // Keys at the repository's address or deeper that still match the LFS request.
+        if (at !== repo && !(at.startsWith(`${repo}/`) && batchUrl.startsWith(`${at}/`))) continue;
+        values.set(key, [...(values.get(key) ?? []), nl < 0 ? "" : entry.slice(nl + 1)]);
+      }
+      expect(values.size, `${variant}: a key at ${repo}`).toBeGreaterThan(0);
+      for (const [key, all] of values) {
+        expect(
+          all.filter((v) => v !== ""),
+          `${variant}: what git-lfs sends if it picks ${key}`,
+        ).toEqual([ours]);
+      }
+    }
+  });
 });

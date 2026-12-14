@@ -1405,7 +1405,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     pushed. A merge that brings such names to a copy that exists stops the copy and names them.
     Off Windows nothing changes. The checkout after the download carries your GitHub token as
     the download does, so the Git LFS files of a private repository still come with the copy
-    (review of U-110: the first version of this fix checked out without it).
+    (review of U-110: the first version of this fix checked out without it). Git LFS now gets
+    the token on every such copy: before, it took it only about four times in five, also before
+    U-110, and the other copies failed at their first LFS file (round 2 of the review). Still
+    open (BLOCKERS.md): a Git LFS file that reaches the default branch after the copy or the
+    task folder was made is not downloaded into it: the checkout that would bring it there runs
+    without the token and fails. And if your own git config sets an `http.<url>.extraheader`
+    for the repository's address, Git LFS still uses that one instead of the token now and then.
 - **Tests:** `apps/ui/test/real-daemon-github-limit.test.ts` ("U-110: GitHub's rate limit on
   the pull request of a finished, paid task": the stand-in GitHub answers its primary limit,
   403 with `x-ratelimit-remaining: 0`, on the pull request's open; also after a restart),
@@ -1424,7 +1430,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   names are renamed and Try again then Start runs the task; a merge that brings such a name to
   an existing copy stops it, also after a restart, until it is renamed),
   `packages/capabilities/test/git-auth.integration.test.ts` (a private repository with Git LFS
-  files: the copy's checkout carries the token to the LFS server),
+  files: 40 copies in a row each carry the token to the LFS server and check the file out, 7 to 9
+  of 40 failed before round 2; and the config a copy's checkout hands Git LFS holds the token on
+  every key for the repository's address), `packages/capabilities/test/git.test.ts` (the same
+  for a clone's, a fetch's and a push's entries),
   `apps/ui/test/project-overview.test.tsx` (the Files tab's line).
 - **Check in the app:**
   1. In a project linked to a test repository, add one small task (for example "Add a line
@@ -1469,6 +1478,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      the Files tab shows the repository's files. Open the task's card in the Inbox, press **Try
      again**, then press **Start**: the task runs.
   8. On Linux or macOS, the same repository gets its copy and its tasks run as before.
+  9. Git LFS (on any computer with Git LFS; Git for Windows has it): in a clone of a private
+     test repository, run `git lfs track "*.bin"`, add a small file `logo.bin`, commit it with
+     `.gitattributes` and push. Make a project linked to that repository, add five small tasks
+     (for example "Add a line to README.md saying who maintains it", numbered 1 to 5) and press
+     **Start**: all five run and open their pull requests, and none stops with "smudge filter
+     lfs failed" or "Git credentials ... not found". The project's Files tab shows `logo.bin`.
+     (Before round 2 of the review, about one task folder in five failed there.)
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

@@ -128,9 +128,21 @@ with their milestone.
   for the repository path: ours therefore sits on the repository URL itself (`tokenScope()`:
   credentials, query and fragment dropped, trailing slash added), and empty entries first reset
   every level that could carry an older header (the unscoped `http.extraheader`, the origin,
-  the repository path with and without its slash). A remote outside `GitAuth.origin` gets no
-  header at all. Every caller scopes the auth to its clone URL's origin (`gitAuthFor()` in intake,
-  merge, the PR executor and project docs; the data import sets the origin itself). The reset drops every
+  the repository path). The repository path is written once, with its slash: git counts
+  `<repo>` and `<repo>/` as equally specific, so that empty entry, read after every config
+  file, also clears a header the human's config has on `<repo>`. Git LFS (the smudge filter
+  of a checkout, the upload of git-lfs's pre-push hook) reads the same entries but takes the
+  values of one key only, picking at random between keys that match a request equally well,
+  sends every non-empty value of that key, and treats an empty value as no reset: so nothing is
+  written at the repository's address without the token. Review of U-110 (round 2): an empty
+  entry on `<repo>` as well made git-lfs send no token about one checkout in five ("Git
+  credentials for ... not found", "smudge filter lfs failed"). Two limits remain with Git LFS
+  only, both older than U-110 and seen in a probe on 2026-12-14: a header the human's own git
+  config puts on `<repo>/` is sent by git-lfs beside ours (40 of 40 LFS requests), and one on
+  `<repo>` is a key git-lfs may pick in place of ours (5 of 40 clones failed); git's own
+  requests carried neither. A remote outside `GitAuth.origin` gets no header at all. Every
+  caller scopes the auth to its clone URL's origin (`gitAuthFor()` in intake, merge, the PR
+  executor and project docs; the data import sets the origin itself). The reset drops every
   `http.extraheader` in the human's own git config for our git calls, auth or not (a proxy or
   SSO header included): a deliberate choice for an agent's clone. Every command runs with
   `-c credential.helper=`, which
@@ -1515,7 +1527,11 @@ turned off. So such a repository gets no copy on that computer, and the refusal 
   downloads a private repository's LFS files during it, and its only token is that header
   (`credential.helper` is emptied). Review of U-110: the first version ran it without the URL, so
   such a copy failed at its first LFS file ("could not read Username"); at 04149e7e the clone
-  checked out with the token.
+  checked out with the token. Round 2 of that review: with the header in place, git-lfs still
+  sent it only about four checkouts in five (at 04149e7e too), because `tokenScope()` left an
+  empty entry on a second key for the repository's address and git-lfs picks one of the two at
+  random (the HTTPS auth paragraph above); now the only key there holds the token, and 40
+  clones in a row check the LFS file out.
 - `GitOps.pathsCannotHold(ref)`: the names of `ref`'s tree this computer cannot hold; none for a
   ref that is not there.
 - `PrTaskExecutor.executeIn`: a clone refused for names, or `origin/<base>` holding such names in a
@@ -1526,11 +1542,14 @@ turned off. So such a repository gets no copy on that computer, and the refusal 
 - The rules are Windows' (`useNameRulesOf` in `@forerunner/platform` picks them; the tests turn
   them on off Windows). Off Windows the computer's own rules hold and none of these names is
   refused, so a copy and a task folder are made and checked out as before.
-- Known limit, older than U-110: the other commands that check files out in a folder that exists
-  (`checkout`, `checkout -B`, `reset --hard` after a fetch, `worktree add`, a merge or rebase) run
-  without the token, as every local command does, so on a private repository a Git LFS file that
-  reaches the default branch after the copy or the task folder was made asks git-lfs for a token it
-  does not get, and that checkout fails. Read from the code, not tested.
+- Known limit, older than U-110 (BLOCKERS.md, "Git LFS files in a folder that exists"): the other
+  commands that check files out in a folder that exists (`checkout`, `checkout -B`, `reset --hard`
+  after a fetch, `worktree add`, a merge or rebase) run without the token, as every local command
+  does, so on a private repository a Git LFS file that reaches the default branch after the copy
+  or the task folder was made asks git-lfs for a token it does not get, and that checkout fails.
+  Seen in a probe on 2026-12-14 (not kept as a test): after an LFS clone, a second LFS file pushed
+  to main, `fetch()` then `resetHard("origin/main")` failed with "batch response: Git credentials
+  for http://127.0.0.1:.../acme/assets.git not found", "smudge filter lfs failed".
 
 Cases: `packages/capabilities/test/windows-names-copy.test.ts`, on a repository made with git's
 plumbing (`hash-object`, `update-index --cacheinfo` with `core.protectNTFS=false`) on every
@@ -1546,7 +1565,17 @@ removed: the specialist ran and the task went to review); and
 `packages/capabilities/test/git-auth.integration.test.ts`, a private repository whose `*.bin` is in
 Git LFS (an LFS batch endpoint under `<repo>.git/info/lfs/objects/batch` that answers 401 without
 the token, smudge on without `--skip` through the test's own global config; the seed's push skips
-git-lfs's pre-push hook): the clone checks the LFS file out, the batch got the token, and no other
-credential is sent (with the token scoped to the repository's path, git-lfs first asks once with
-none and is answered 401). Red with the checkout run without the URL: "fatal: could not read
-Username for 'http://127.0.0.1:...': terminal prompts disabled", "smudge filter lfs failed".
+git-lfs's pre-push hook): 40 clones in a row (20 with the token scoped to the origin, 20 without)
+each check the LFS file out, and every request, git's and the LFS batch, carries exactly the
+token (none goes without it, no other credential is sent). Red with the checkout run without the
+URL: "fatal: could not read Username for 'http://127.0.0.1:...': terminal prompts disabled",
+"smudge filter lfs failed"; red at fea0761d (round 2), with the empty entry on `<repo>`: 7, 8 and
+9 of 40 clones failed in three runs ("batch response: Git credentials for ... not found", "smudge
+filter lfs failed"), and some clones that passed also sent an LFS batch request without the
+token (answered 401). Beside it, "gives git-lfs our token on every key for the repository's
+address, and only ours" lists the config a checkout hands git-lfs (`git config --includes -l`
+under the checkout's environment, what git-lfs runs) and checks that every
+`http.<url>.extraheader` key at the repository's address, with or without its slash, holds
+exactly our header (red at fea0761d on every run: `<repo>` held only the empty entry); it needs
+no git-lfs. `git.test.ts` checks the same for the entries of a clone, a fetch and a push
+(`lfsPicks`).

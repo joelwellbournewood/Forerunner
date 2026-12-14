@@ -316,5 +316,11 @@ to a copy that exists stops it as a changed file does, with the names. Renaming 
 repository is the way on; the next refresh, merge or Start picks it up. Off Windows nothing
 changes. The checkout that follows the clone carries the clone's token, as the clone's own
 checkout did: a private repository's Git LFS files are downloaded during it (review of U-110; the
-first version checked out without it, and such a copy failed). (`GitOps.clone` and
-`pathsCannotHold`, capabilities.md; the copy, runtime.md; the sentence, platform-notes.md.)
+first version checked out without it, and such a copy failed). Round 2 of that review: git-lfs
+took the token only about four checkouts in five, here and before U-110, because the token's
+config left an empty entry on a second key for the repository's address and git-lfs picks one
+of the two at random; that entry is gone, so git-lfs always gets the token (`tokenScope`,
+capabilities.md). Still open (BLOCKERS.md): a later checkout in a folder that exists runs
+without the token, so a Git LFS file that reaches the default branch after the copy was made
+fails there. (`GitOps.clone` and `pathsCannotHold`, capabilities.md; the copy, runtime.md; the
+sentence, platform-notes.md.)
