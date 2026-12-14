@@ -1,15 +1,8 @@
 #!/bin/bash
-WT=/tmp/frbench/check2-helpers-visible
-L=/tmp/frbench/check2hv-logs
-export DOCKER_HOST=unix:///tmp/frbench/check2hv-docker/docker/docker.sock
-cd $WT
-echo "start check $(date -u +%T)" > $L/suites-progress.txt
-( time flock /tmp/frbench/heavy.lock pnpm check ) > $L/suite-check.log 2>&1; echo "check exit $? $(date -u +%T)" >> $L/suites-progress.txt
-free -g | head -2 >> $L/suites-progress.txt
-( time flock /tmp/frbench/heavy.lock pnpm test:e2e ) > $L/suite-e2e.log 2>&1; echo "e2e exit $? $(date -u +%T)" >> $L/suites-progress.txt
-( time flock /tmp/frbench/heavy.lock pnpm test:injection ) > $L/suite-injection.log 2>&1; echo "injection exit $? $(date -u +%T)" >> $L/suites-progress.txt
-( cd apps/ui && time flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts ) > $L/suite-ui.log 2>&1; echo "ui exit $? $(date -u +%T)" >> $L/suites-progress.txt
-cp /tmp/frbench/pw-local.config.template.ts $WT/apps/ui/playwright.local.config.ts
-( cd apps/ui && time flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts ) > $L/suite-pw.log 2>&1; echo "pw exit $? $(date -u +%T)" >> $L/suites-progress.txt
-rm -f $WT/apps/ui/playwright.local.config.ts; rm -rf $WT/apps/ui/test-results $WT/apps/ui/playwright-report
-echo "done $(date -u +%T)" >> $L/suites-progress.txt
+S=/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad
+W=/home/user/Forerunner/.claude/worktrees/wf_c2771931-899-1
+export TMPDIR=/tmp/w36/RUNNER-1-AppData-Local-Temp
+cd $W && flock /tmp/frbench/heavy.lock pnpm test:integration > $S/integ.out 2>&1; echo "rc=$?" >> $S/integ.out
+cd $W && flock /tmp/frbench/heavy.lock pnpm test:e2e > $S/e2e.out 2>&1; echo "rc=$?" >> $S/e2e.out
+cd $W/apps/ui && flock /tmp/frbench/heavy.lock pnpm exec vitest run --config vitest.config.ts > $S/ui.out 2>&1; echo "rc=$?" >> $S/ui.out
+echo DONE > $S/suites.done
