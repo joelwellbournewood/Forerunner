@@ -5035,5 +5035,7 @@ repository and the copy follows again. ..."). The fake daemon's copies accept `"
 (`apps/ui/test/fake-daemon.ts`). Tests: `project-overview.test.tsx` "no copy because the repository
 holds names Windows cannot hold" and the real daemon's `real-daemon-wincopy.test.ts`. A task on
 such a repository reads its "could not run" card and log line (runtime.md, U-110); the plan card's
-added waits read as any "after" (`intakeCardOf`, desktop and phone). The phone reads no copy line;
+added waits read as any "after" (`intakeCardOf`, desktop and phone), and a check the plan check
+changed (a wait that would make a loop: '... (index.html comes from the task "..." and may not be
+there yet)', review of U-110) reads as any criterion. The phone reads no copy line;
 its Inbox and plan card read the same fields as before, so nothing changed there.

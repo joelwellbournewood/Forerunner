@@ -16153,15 +16153,29 @@ addresses and `..` left out) that it does not write itself (`filesWrittenBy`: th
 names, else its outcome's), and the other tasks of the plan that write them. When such a file is
 not on the default branch (`gitHost.getFile` for a repository project, the folder for one without;
 a read that fails counts as not there), the task waits for each task that writes it (its key added
-to `dependsOn`), unless it already waits for it, directly or through other tasks, or the wait
-would make a loop; at most 50 waits a task (the plan's own limit). Each added wait is logged at
-info ("intake: a task waits for the task that writes a file its criteria name"). The plan card
-shows it as any wait ('· after "X"'); nothing is asked of the model and no prompt changed. Before,
-such a task started from the default branch without the file and the review sent it back on every
-run (four times each on the stand-ins). Cases: `apps/ui/test/real-daemon-plan-files.test.ts`
-(the planner stand-in's `sibling-files` plan, testing.md: the card, Approve and start, every task
-accepted on its first run; and a repository that has the file: no wait) and
-`packages/runtime/test/plan-files.test.ts` (the rule's edges).
+to `dependsOn`), unless it already waits for it, directly or through other tasks; at most 50
+waits a task (the plan's own limit). Each added wait is logged at info ("intake: a task waits for
+the task that writes a file its criteria name"). The plan card shows it as any wait
+('· after "X"'). Where no wait can be added because it would make a loop (pages that link each
+other: the home page waits for the about page, whose check names index.html) or the task already
+has 50, the check is changed instead (review of U-110): each of that task's criteria naming the
+file ends with `fromAnotherTask` ('(index.html comes from the task "Create the home page in
+index.html" and may not be there yet)', a trailing full stop dropped), once, logged at info
+("intake: a criterion says which task its file comes from (a wait would make a loop)"). The person
+reads the words on the plan card and can still edit them; the worker and the critic read them in
+the task's criteria. The critic's prompt was not changed: it already leaves a linked file that did
+not load to another task when the brief says so (critic.md 1.7.0, "unless the brief leaves it to
+another task"), and the stand-in critic does the same for a file a criterion says comes from
+another task. That the live critic reads the criterion's words that way is not measured yet: live
+calibration with the real model is due at the independent final check. Nothing is asked of the
+model. Before, such a task started from the default branch without the file
+and the review sent it back on every run (four times each on the stand-ins); before the review of
+U-110, a task in a loop neither waited nor had its check changed, and was sent back the same way.
+Cases: `apps/ui/test/real-daemon-plan-files.test.ts` (the planner stand-in's `sibling-files` plan,
+testing.md: the card, Approve and start, every task accepted on its first run; a repository that
+has the file: no wait; and the `sibling-loop` plan: the home page waits for the about and contact
+pages, their checks say index.html comes from the home page task, and every task is accepted on
+its first run) and `packages/runtime/test/plan-files.test.ts` (the rule's edges).
 
 **A repository with names Windows cannot hold (W8j-wf-wincopy).** The project's copy
 (`ProjectDocs`): both first clones go through `cloneCopy`, which on a refusal for names this

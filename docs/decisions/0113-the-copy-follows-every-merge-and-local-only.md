@@ -314,5 +314,7 @@ rename them in the repository, then try again. Windows refuses ...'); a task's r
 person with the same sentence on its card, before any model call; a merge that brings such names
 to a copy that exists stops it as a changed file does, with the names. Renaming them in the
 repository is the way on; the next refresh, merge or Start picks it up. Off Windows nothing
-changes. (`GitOps.clone` and `pathsCannotHold`, capabilities.md; the copy, runtime.md; the
-sentence, platform-notes.md.)
+changes. The checkout that follows the clone carries the clone's token, as the clone's own
+checkout did: a private repository's Git LFS files are downloaded during it (review of U-110; the
+first version checked out without it, and such a copy failed). (`GitOps.clone` and
+`pathsCannotHold`, capabilities.md; the copy, runtime.md; the sentence, platform-notes.md.)

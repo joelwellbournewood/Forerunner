@@ -65,6 +65,13 @@ export interface PlanOptions {
    * (FORERUNNER_BENCH_PLAN=sibling-files), so the plan check before Approve can be walked.
    */
   siblingFiles?: boolean;
+  /**
+   * U-110 fixup (X-6): the three-page site's pages name each other (FORERUNNER_BENCH_PLAN=
+   * sibling-loop): "index.html links about.html and contact.html", and each of the other two
+   * pages "links index.html". The plan check cannot make both sides wait (a loop), so one side's
+   * check says where the file comes from.
+   */
+  siblingLoop?: boolean;
 }
 
 export interface IntakeInput {
@@ -240,14 +247,25 @@ export function pagesOf(text: string): string[] | null {
   return m ? [m[1], m[2], m[3]].map((w) => (w as string).toLowerCase()) : null;
 }
 
-function pagesTasks(pages: readonly string[], text: string, siblingFiles = false): PlanTaskOut[] {
+function pagesTasks(
+  pages: readonly string[],
+  text: string,
+  siblingFiles = false,
+  siblingLoop = false,
+): PlanTaskOut[] {
   const [first, second, third] = pages as [string, string, string];
+  /** sibling-loop: a page's criteria also say which other pages it links. */
+  const linking = (file: string, ...others: string[]) =>
+    siblingLoop ? [`${file} links ${others.join(" and ")}`] : [];
   const tasks: PlanTaskOut[] = [
     {
       key: "home",
       title: `Create the ${first} page in index.html`,
       outcome: `index.html is the site's ${first} page, a valid HTML5 page that links styles.css.`,
-      acceptanceCriteria: ["index.html exists and is valid HTML5"],
+      acceptanceCriteria: [
+        "index.html exists and is valid HTML5",
+        ...linking("index.html", `${second}.html`, `${third}.html`),
+      ],
       priority: "high",
       dependsOn: [],
       specialist: "coder",
@@ -265,7 +283,10 @@ function pagesTasks(pages: readonly string[], text: string, siblingFiles = false
       key: second,
       title: `Write the ${second} page in ${second}.html`,
       outcome: `${second}.html is the site's ${second} page.`,
-      acceptanceCriteria: [`${second}.html exists and is valid HTML5`],
+      acceptanceCriteria: [
+        `${second}.html exists and is valid HTML5`,
+        ...linking(`${second}.html`, "index.html"),
+      ],
       priority: "medium",
       dependsOn: [],
       specialist: "coder",
@@ -274,7 +295,10 @@ function pagesTasks(pages: readonly string[], text: string, siblingFiles = false
       key: third,
       title: `Write the ${third} page in ${third}.html`,
       outcome: `${third}.html is the site's ${third} page.`,
-      acceptanceCriteria: [`${third}.html exists and is valid HTML5`],
+      acceptanceCriteria: [
+        `${third}.html exists and is valid HTML5`,
+        ...linking(`${third}.html`, "index.html"),
+      ],
       priority: "medium",
       dependsOn: [],
       specialist: "coder",
@@ -658,7 +682,7 @@ export function planFor(input: IntakeInput, opts: PlanOptions): PlanShape {
     opts.kind === "chain"
       ? chainTasks(web)
       : pages
-        ? pagesTasks(pages, input.brief, opts.siblingFiles === true)
+        ? pagesTasks(pages, input.brief, opts.siblingFiles === true, opts.siblingLoop === true)
         : input.smallProject
           ? smallTasks(web, quotes, input.goal || input.brief)
           : web
@@ -1012,6 +1036,13 @@ export function contentFor(
   const quotes = /\bquotes?\b/i.test(about);
   if (lower.endsWith(".html")) {
     const has = (f: string) => !present || present.includes(f);
+    // A page links the pages a criterion says it links ("about.html links index.html"), as a
+    // worker writes what its check asks, whether or not the other page is there yet.
+    const pageLinks = task.criteria.flatMap((c) => {
+      const m = /^(\S+\.html) links (.+)$/i.exec(c);
+      if (m?.[1]?.toLowerCase() !== lower) return [];
+      return filesNamed(m[2] ?? "").filter((f) => f.toLowerCase().endsWith(".html"));
+    });
     return [
       "<!doctype html>",
       '<html lang="en">',
@@ -1027,6 +1058,13 @@ export function contentFor(
       quotes
         ? '      <blockquote id="quote">Loading a quote…</blockquote>\n      <p id="author"></p>'
         : '      <h1 id="title">Hello</h1>\n      <p id="content"></p>',
+      ...(pageLinks.length
+        ? [
+            "      <nav>",
+            ...[...new Set(pageLinks)].map((f) => `        <a href="${f}">${f}</a>`),
+            "      </nav>",
+          ]
+        : []),
       "    </main>",
       "  </body>",
       "</html>",

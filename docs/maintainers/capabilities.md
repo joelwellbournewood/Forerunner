@@ -1510,14 +1510,27 @@ turned off. So such a repository gets no copy on that computer, and the refusal 
   is removed and a `ForerunnerError("validation", cannotHoldSentence(names))` is thrown with
   `details: { reason: CANNOT_HOLD_REASON, paths }` (`cannotHoldOf` reads it back). None: `reset
   --hard -q` checks the files out (an empty repository has nothing to check out); a checkout git
-  still refuses removes the folder before the error.
+  still refuses removes the folder before the error. That checkout runs under the clone URL's
+  token header (`git(args, extra, url)`), as the clone itself does: Git LFS's smudge filter
+  downloads a private repository's LFS files during it, and its only token is that header
+  (`credential.helper` is emptied). Review of U-110: the first version ran it without the URL, so
+  such a copy failed at its first LFS file ("could not read Username"); at 04149e7e the clone
+  checked out with the token.
 - `GitOps.pathsCannotHold(ref)`: the names of `ref`'s tree this computer cannot hold; none for a
   ref that is not there.
 - `PrTaskExecutor.executeIn`: a clone refused for names, or `origin/<base>` holding such names in a
   folder that exists (a name added on GitHub since), returns `needs_human` with
   `cannotHoldSentence(names, "owner/name")` and no cost, before any model call; the runner makes
-  its "could not run" card. Nothing is committed or pushed and no folder is left.
-- Off Windows the rules apply nothing, so nothing changes there.
+  its "could not run" card. Nothing is committed or pushed; a refused clone leaves no folder, and
+  a folder that exists stays as it was (its files and its branch).
+- The rules are Windows' (`useNameRulesOf` in `@forerunner/platform` picks them; the tests turn
+  them on off Windows). Off Windows the computer's own rules hold and none of these names is
+  refused, so a copy and a task folder are made and checked out as before.
+- Known limit, older than U-110: the other commands that check files out in a folder that exists
+  (`checkout`, `checkout -B`, `reset --hard` after a fetch, `worktree add`, a merge or rebase) run
+  without the token, as every local command does, so on a private repository a Git LFS file that
+  reaches the default branch after the copy or the task folder was made asks git-lfs for a token it
+  does not get, and that checkout fails. Read from the code, not tested.
 
 Cases: `packages/capabilities/test/windows-names-copy.test.ts`, on a repository made with git's
 plumbing (`hash-object`, `update-index --cacheinfo` with `core.protectNTFS=false`) on every
@@ -1526,4 +1539,14 @@ leaves no folder, a tree Windows can hold is checked out as before, `pathsCannot
 fetch, and the executor's `needs_human` with no specialist run, no folder, no pull request and no
 branch. On the Windows unit shards it also runs Git for Windows' own clone of that tree, which
 fails with "invalid path" (the reason for the refusal). Before: the clone succeeded off Windows
-with these rules and the executor ran the specialist.
+with these rules and the executor ran the specialist. Review of U-110: a task folder made before
+such a name reached the default branch: the next run waits with the names, no specialist run, no
+cost, the folder and its file kept and the name not checked out (red with the `origin/<base>` check
+removed: the specialist ran and the task went to review); and
+`packages/capabilities/test/git-auth.integration.test.ts`, a private repository whose `*.bin` is in
+Git LFS (an LFS batch endpoint under `<repo>.git/info/lfs/objects/batch` that answers 401 without
+the token, smudge on without `--skip` through the test's own global config; the seed's push skips
+git-lfs's pre-push hook): the clone checks the LFS file out, the batch got the token, and no other
+credential is sent (with the token scoped to the repository's path, git-lfs first asks once with
+none and is answered 401). Red with the checkout run without the URL: "fatal: could not read
+Username for 'http://127.0.0.1:...': terminal prompts disabled", "smudge filter lfs failed".

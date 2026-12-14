@@ -1284,8 +1284,9 @@ export class IntakeService {
    * U-110 (X-6, the plan check before Approve): a task whose acceptance criteria name a file that
    * is not on the default branch (the workspace, for a project without a repository) and that
    * another task of the plan writes waits for that task (`waitForPlannedFiles`), so its run
-   * starts with that file; before, the review sent it back on every run. GitHub not answering
-   * counts as the file not being there.
+   * starts with that file; before, the review sent it back on every run. Where that wait would
+   * make a loop, the criterion says which task the file comes from instead. GitHub not
+   * answering counts as the file not being there.
    */
   private async withPlannedFileWaits(
     project: ProjectRow,
@@ -1295,16 +1296,22 @@ export class IntakeService {
     const repo = repoRefOf(project.repos[0]);
     const workspace = this.workspaceDir(project.id);
     const all = [...plan.milestones.flatMap((m) => m.tasks), ...plan.tasks];
-    const { tasks, added } = await waitForPlannedFiles(all, async (path) =>
+    const { tasks, added, changed } = await waitForPlannedFiles(all, async (path) =>
       repo
         ? (await this.deps.gitHost.getFile(repo, path)) !== null
         : existsSync(join(workspace, path)),
     );
-    if (!added.length) return proposal;
-    this.logger.info("intake: a task waits for the task that writes a file its criteria name", {
-      projectId: project.id,
-      added,
-    });
+    if (!added.length && !changed.length) return proposal;
+    if (added.length)
+      this.logger.info("intake: a task waits for the task that writes a file its criteria name", {
+        projectId: project.id,
+        added,
+      });
+    if (changed.length)
+      this.logger.info(
+        "intake: a criterion says which task its file comes from (a wait would make a loop)",
+        { projectId: project.id, changed },
+      );
     let i = 0;
     const next = () => tasks[i++] as (typeof all)[number];
     return {
@@ -2059,7 +2066,8 @@ export class IntakeService {
       withOwnersContent(called.proposal, [given, project.goal].filter(Boolean).join("\n"), changes),
     );
     // The plan-only form writes no document, whatever the reply drafted. U-110 (X-6): a task
-    // whose criteria name a file only another task of the plan writes waits for that task.
+    // whose criteria name a file only another task of the plan writes waits for that task, or,
+    // where that would make a loop, its criterion says the file comes from that task.
     const proposal = await this.withPlannedFileWaits(
       project,
       planOnly ? { ...drafted, docs: {} } : drafted,

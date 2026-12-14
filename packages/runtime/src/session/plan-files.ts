@@ -6,7 +6,10 @@
  * sent back four times each and ended needing the person). The rule, the smallest true one: when
  * a criterion names a file that is not on the default branch and that another task of the plan
  * writes, the task waits for that task (a dependency the card shows as "after ..."), unless it
- * already waits for it, directly or through another task, or the wait would make a loop.
+ * already waits for it, directly or through another task. Where the wait would make a loop (a
+ * home page that links the about page, whose check names the home page), the check is changed
+ * instead: the criterion says which task the file comes from and that it may not be there yet
+ * (`fromAnotherTask`), so the work and its review leave that file to the other task.
  *
  * Which files a text names: a path with a file extension (`index.html`, `site/about.html`,
  * `README.md`), web addresses left out. Which task writes a file: one whose title names it, or
@@ -28,6 +31,27 @@ export interface AddedWait {
   task: string;
   after: string;
   file: string;
+}
+
+/**
+ * One check the rule changed: `task` (a key) could not wait for `after` (a key), the task that
+ * writes `file`, so its criterion `criterion` (the new text) says the file comes from that task.
+ */
+export interface ChangedCheck {
+  task: string;
+  after: string;
+  file: string;
+  criterion: string;
+}
+
+/**
+ * The words a criterion gets when a file it names comes from another task of the plan that its
+ * task cannot wait for: the person reads them on the plan card, the worker and the critic in the
+ * task's criteria (critic.md: "A linked file that did not load is this task's problem unless the
+ * brief leaves it to another task"; the review request carries the criteria beside the brief).
+ */
+export function fromAnotherTask(file: string, title: string): string {
+  return `(${file} comes from the task "${title}" and may not be there yet)`;
 }
 
 /** The most a task may wait for (the plan's own limit, `PlanTask.dependsOn`). */
@@ -109,16 +133,21 @@ export function filesWrittenBy(task: Pick<PlanFilesTask, "title" | "outcome">): 
 }
 
 /**
- * The plan's tasks with the waits the rule adds (a new list; the tasks given are not changed),
- * and the waits added. `onDefaultBranch` says whether a file is on the project's default branch
- * (its folder, for a project without a repository); a file it cannot tell about counts as not
- * there, so the task waits (a wait too many costs time, never a paid run sent back).
+ * The plan's tasks with the waits the rule adds and the checks it changes (a new list; the tasks
+ * given are not changed), the waits added and the checks changed. `onDefaultBranch` says whether
+ * a file is on the project's default branch (its folder, for a project without a repository); a
+ * file it cannot tell about counts as not there, so the task waits (a wait too many costs time,
+ * never a paid run sent back).
  */
 export async function waitForPlannedFiles<T extends PlanFilesTask>(
   tasks: readonly T[],
   onDefaultBranch: (path: string) => Promise<boolean>,
-): Promise<{ tasks: T[]; added: AddedWait[] }> {
-  const out = tasks.map((t) => ({ ...t, dependsOn: [...t.dependsOn] }));
+): Promise<{ tasks: T[]; added: AddedWait[]; changed: ChangedCheck[] }> {
+  const out = tasks.map((t) => ({
+    ...t,
+    dependsOn: [...t.dependsOn],
+    acceptanceCriteria: [...t.acceptanceCriteria],
+  }));
   const byKey = new Map(out.filter((t) => t.key).map((t) => [t.key as string, t]));
   const writes = new Map(out.map((t) => [t, new Set(filesWrittenBy(t))]));
   /** Whether `from` waits for `to`, directly or through other tasks of the plan. */
@@ -146,6 +175,7 @@ export async function waitForPlannedFiles<T extends PlanFilesTask>(
     return p;
   };
   const added: AddedWait[] = [];
+  const changed: ChangedCheck[] = [];
   for (const task of out) {
     const key = task.key;
     if (!key) continue;
@@ -159,14 +189,26 @@ export async function waitForPlannedFiles<T extends PlanFilesTask>(
       if (!makers.length) continue;
       if (makers.some((m) => m.key === key || waitsFor(key, m.key))) continue;
       if (await there(file)) continue;
+      let waits = false;
       for (const maker of makers) {
         if (task.dependsOn.length >= MAX_DEPENDS_ON) break;
         // A wait the other way already exists: this one would make a loop.
         if (waitsFor(maker.key, key)) continue;
         task.dependsOn.push(maker.key);
         added.push({ task: key, after: maker.key, file });
+        waits = true;
       }
+      if (waits) continue;
+      // No wait can bring the file: each criterion that names it says where it comes from.
+      const maker = makers[0] as (typeof makers)[number];
+      const note = fromAnotherTask(file, maker.title);
+      task.acceptanceCriteria = task.acceptanceCriteria.map((c) => {
+        if (c.includes(note) || !filesNamedIn(c).includes(file)) return c;
+        const criterion = `${c.replace(/[\s.]+$/, "")} ${note}`;
+        changed.push({ task: key, after: maker.key, file, criterion });
+        return criterion;
+      });
     }
   }
-  return { tasks: out, added };
+  return { tasks: out, added, changed };
 }

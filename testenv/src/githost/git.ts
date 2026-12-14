@@ -307,7 +307,12 @@ export class BareRepo {
         const p = cleanPath(rawPath);
         if (!p) continue;
         if (content === null) {
-          await this.run(["update-index", "--force-remove", "--", p], { env });
+          // Mode 0 removes the entry; `--force-remove` would need a work tree, which a bare
+          // repository has not.
+          await this.run(["update-index", "--index-info"], {
+            env,
+            input: `0 ${"0".repeat(40)}\t${p}\n`,
+          });
         } else {
           const blob = await this.hashObject(content);
           await this.run(["update-index", "--add", "--cacheinfo", `100644,${blob},${p}`], { env });

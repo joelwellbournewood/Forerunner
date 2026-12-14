@@ -9,6 +9,7 @@
  * offer a stale credential (and records being asked) and a stale global `http.extraheader`.
  */
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -20,6 +21,10 @@ import { type GitAuth, GitOps, gitAuthFor } from "../src/githost/git.ts";
 
 const httpBackend = await locateHttpBackend();
 const skipReason = httpBackend ? false : "git http-backend not found next to git --exec-path";
+// Git LFS ships with Git for Windows and is on CI's Linux runners; a machine without it skips
+// the LFS case and says why in its name.
+const lfsVersion = await run(["git", "lfs", "version"], { allowFailure: true }).catch(() => null);
+const lfsSkip = lfsVersion?.code === 0 ? false : "git-lfs is not installed";
 
 const TOKEN = "github_pat_11TESTONLY0abcdefghijklmnop_qrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012345"; // not-a-secret
 const STALE = "stale-cached-password"; // not-a-secret
@@ -75,6 +80,23 @@ function backend(projectRoot: string, req: IncomingMessage, res: ServerResponse)
   });
 }
 
+/**
+ * GitHub's Git LFS batch answer for a download: each object with a link to its own address
+ * (`/lfs-store/<oid>`), already granted ("authenticated"), as GitHub's storage links are.
+ */
+function lfsBatchAnswer(base: string, body: string): string {
+  const asked = JSON.parse(body) as { objects?: { oid: string; size: number }[] };
+  return JSON.stringify({
+    transfer: "basic",
+    objects: (asked.objects ?? []).map((o) => ({
+      oid: o.oid,
+      size: o.size,
+      authenticated: true,
+      actions: { download: { href: `${base}/lfs-store/${o.oid}`, expires_in: 3600 } },
+    })),
+  });
+}
+
 // The reason is part of the suite name so a skipped run says why in the reporter.
 const suite = `GitOps over HTTP with a token${skipReason ? ` (skipped: ${skipReason})` : ""}`;
 
@@ -85,6 +107,10 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
   let helperLog: string;
   let globalConfig: string;
   const seen: (string | undefined)[] = [];
+  /** The Authorization header of each Git LFS batch request (the one the token must reach). */
+  const lfsBatch: (string | undefined)[] = [];
+  /** The Git LFS objects the stand-in serves, by sha256 (as GitHub's storage does). */
+  const lfsObjects = new Map<string, Buffer>();
 
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), "fr-git-auth-"));
@@ -107,6 +133,17 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
           all.push(req.rawHeaders[i + 1] ?? "");
       }
       const one = all.length === 1 ? all[0] : all.length === 0 ? undefined : all.join(" | ");
+      const path = new URL(req.url ?? "/", "http://localhost").pathname;
+      // An LFS object's own address, which the batch answer hands out with its own grant (as
+      // GitHub's storage links do): no token needed or checked.
+      const object = /^\/lfs-store\/([0-9a-f]{64})$/.exec(path)?.[1];
+      if (object) {
+        const body = lfsObjects.get(object);
+        res.writeHead(body ? 200 : 404, { "Content-Type": "application/octet-stream" });
+        res.end(body ?? "");
+        return;
+      }
+      if (path.endsWith("/info/lfs/objects/batch")) lfsBatch.push(one);
       seen.push(one);
       if (!accepted(one)) {
         res.writeHead(401, {
@@ -116,8 +153,21 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
         res.end("invalid credentials");
         return;
       }
+      if (path.endsWith("/info/lfs/objects/batch")) {
+        lfsAnswer(req, res);
+        return;
+      }
       backend(projects, req, res);
     });
+    /** Answer an LFS batch request (the token was checked above, as for git's own requests). */
+    const lfsAnswer = (req: IncomingMessage, res: ServerResponse) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        res.writeHead(200, { "Content-Type": "application/vnd.git-lfs+json" });
+        res.end(lfsBatchAnswer(base, Buffer.concat(chunks).toString("utf8")));
+      });
+    };
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -221,4 +271,81 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
     });
     expect(existsSync(helperLog) ? readFileSync(helperLog, "utf8") : "").toBe("");
   });
+  // U-110 fixup: every clone is made without a checkout and the files are written afterwards
+  // (`GitOps.clone`). Git LFS's smudge filter fetches a large file's content during that
+  // checkout, from the repository's LFS address, which needs the token as git's own requests
+  // do; with the credential helpers emptied, the token header is its only way to get it. Git for
+  // Windows turns the filter on for every person; this case turns it on through the person's
+  // own config (this machine's system config may say `--skip`, which a global entry overrides).
+  it.skipIf(lfsSkip)(
+    `clones a private repository whose files are in Git LFS: the checkout carries our token${lfsSkip ? ` (skipped: ${lfsSkip})` : ""}`,
+    async () => {
+      const content = Buffer.from("hello from LFS\n");
+      const oid = createHash("sha256").update(content).digest("hex");
+      lfsObjects.set(oid, content);
+      const bare = join(root, "srv", "acme", "assets.git");
+      await run(["git", "init", "--bare", "-q", "-b", "main", bare]);
+      const seed = join(root, "seed-assets");
+      // git-lfs puts its pre-push hook in the seed at the first `git add` and would upload an
+      // object the seed does not hold; the stand-in already serves it, so that push skips it.
+      const g = new GitOps({
+        cwd: seed,
+        identity,
+        runner: (argv, opts = {}) =>
+          run(argv, { ...opts, env: { ...opts.env, GIT_LFS_SKIP_PUSH: "1" } }),
+      });
+      await g.clone(bare);
+      // The pointer git-lfs commits in place of the file, and the attribute that names it.
+      writeFileSync(
+        join(seed, "logo.bin"),
+        `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${content.length}\n`,
+      );
+      await g.commitAll("the pointer");
+      writeFileSync(join(seed, ".gitattributes"), "*.bin filter=lfs diff=lfs merge=lfs -text\n");
+      await g.commitAll("the attribute");
+      await g.push("main");
+
+      const lfsConfig = join(root, "human-lfs.gitconfig");
+      writeFileSync(
+        lfsConfig,
+        [
+          '[filter "lfs"]',
+          "\tclean = git-lfs clean -- %f",
+          "\tsmudge = git-lfs smudge -- %f",
+          "\tprocess = git-lfs filter-process",
+          "\trequired = true",
+          "",
+        ].join("\n"),
+      );
+      const withLfs = (argv: readonly string[], opts: RunOptions = {}) =>
+        run(argv, {
+          ...opts,
+          env: { ...opts.env, GIT_CONFIG_GLOBAL: lfsConfig, GIT_LFS_SKIP_SMUDGE: "0" },
+        });
+      // The filter really is on for git run this way.
+      const probe = await withLfs(["git", "config", "--get", "filter.lfs.process"], { cwd: seed });
+      expect(probe.stdout.trim()).toBe("git-lfs filter-process");
+
+      const auths: GitAuth[] = [
+        { token: TOKEN },
+        gitAuthFor(TOKEN, `${base}/acme/assets.git`) ?? {},
+      ];
+      for (const auth of auths) {
+        lfsBatch.length = 0;
+        seen.length = 0;
+        const cwd = join(root, `clone-lfs-${auth.origin ? "scoped" : "global"}`);
+        const clone = new GitOps({ cwd, identity, auth, runner: withLfs });
+        await clone.clone(`${base}/acme/assets.git`);
+        // The file's content, not its pointer, fetched with our token. With the token scoped to
+        // the repository's path, git-lfs first asks once with no credential (answered 401) and
+        // then with ours; no other credential is ever sent.
+        expect(readFileSync(join(cwd, "logo.bin"), "utf8")).toBe(content.toString("utf8"));
+        expect(
+          lfsBatch.some((h) => accepted(h)),
+          "the LFS batch got our token",
+        ).toBe(true);
+        for (const h of [...lfsBatch, ...seen]) if (h !== undefined) expect(accepted(h)).toBe(true);
+      }
+    },
+  );
 });

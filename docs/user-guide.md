@@ -1239,7 +1239,9 @@ The cards you meet most:
   "No specialist here is named ..." beside a task whose specialist this install does not have
   (it would wait for you: change who does it after you approve), "after "..."" beside a task
   that waits for another (also when its checks name a file that only that task writes, such as
-  a sitemap that names the home page, so it never runs before the file is there), the total and what it covers ("About CHF 1.04
+  a sitemap that names the home page, so it runs once the file is there; where two tasks would
+  wait for each other, such as pages that link each other, one waits and the other's check says
+  "(index.html comes from the task "..." and may not be there yet)"), the total and what it covers ("About CHF 1.04
   for 2 of the 3 tasks the agent does; the other one has no estimate yet."), and the decision it
   records in one or two sentences, with **The full decision record** one click away. When your
   brief says you will give Forerunner something yourself ("I will give you the real menu, hours

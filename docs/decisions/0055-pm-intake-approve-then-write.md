@@ -160,11 +160,18 @@ until the other pull request was merged the file was not in its folder and the r
 on every run, paying each time (four times each on the stand-ins, CI 47653778539). Decision: before
 the card is stored, such a task waits for the task that writes the file, when the file is not on
 the default branch (not in the folder, for a project without a repository), unless it already
-waits for it, directly or through another task, or the wait would make a loop. The wait is an
-ordinary dependency: the plan card shows it as "after ...", the person can still edit it, and
-Approve writes it as any other. The criterion is never rewritten: what the task must show stays
-the planner's and the person's. No prompt changed and no model call was added; a file the default
-branch cannot be read for counts as not there (a wait too many costs time, never a paid run).
+waits for it, directly or through another task. The wait is an ordinary dependency: the plan
+card shows it as "after ...", the person can still edit it, and Approve writes it as any other.
+Where the wait would make a loop (pages that link each other) or the task already waits for 50
+tasks, the task cannot wait, and its criteria that name the file say so instead: "(index.html comes
+from the task "Create the home page in index.html" and may not be there yet)" is added at the end
+(amended in the review of U-110, 2026-12-14: before, such a task neither waited nor had its check
+changed, and was sent back on every run). What the task must show otherwise stays the planner's
+and the person's, and the person can edit the words before Approve. No prompt changed and no model
+call was added; a file the default branch cannot be read for counts as not there (a wait too many
+costs time, never a paid run). The critic reads the added words through its existing rule for a
+linked file another task brings; live calibration with the real model is due at the independent
+final check.
 Which files a criterion names, and which task writes one, is read from the words (a relative path
 with a known extension; the task whose title names it, else whose outcome does), so a file named
 in other words is not seen. `session/plan-files.ts`, `IntakeService.withPlannedFileWaits`

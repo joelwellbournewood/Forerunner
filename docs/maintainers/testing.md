@@ -4442,6 +4442,30 @@ file in CI 47653778539 ("sitemap.xml exists and names index.html", "README.md ex
 index.html in a browser"), both waiting on nothing, as a real plan can. Used by
 `apps/ui/test/real-daemon-plan-files.test.ts` (X-6). Without it the plan is as before.
 
+Review of U-110: `FORERUNNER_BENCH_PLAN=sibling-loop` makes the pages plan's pages name each other
+(home: "index.html links about.html and contact.html"; about and contact: "about.html links
+index.html"), so a wait each way would make a loop. The worker stand-in writes a `<nav>` with the
+links a criterion of that form names, and the critic stand-in reads every file a criterion names
+except one the criterion says comes from another task ('(index.html comes from the task "..." and
+may not be there yet)', `fromAnotherTask` in `packages/runtime/src/session/plan-files.ts`), as
+critic.md leaves a linked file to the task the brief gives it to. Used by the third case of
+`apps/ui/test/real-daemon-plan-files.test.ts`: every task accepted on its first run (red before
+the loop rule: the about and contact pages were sent back for index.html).
+
+Review of U-110, the copy: `apps/ui/test/real-daemon-wincopy.test.ts` also restarts the daemon on
+the refused copy (the `<worktreeRoot>/<project>.cannot-hold.json` record answers the Files tab, the
+card is the same), renames the names on the stand-in GitHub and runs the watcher's poll
+(`githostWatcher.pollOnce()`, the copy is made and the record goes), then answers Try again and
+presses Start (the task runs to done with one pull request); its second case brings `a:b.txt` to
+an existing copy with a merge (the copy stops, says so after a restart, and follows again once the
+file is renamed). `packages/capabilities/test/windows-names-copy.test.ts` adds a task folder made
+before such a name reached the default branch (`plumbedCommit` writes the commit with git's
+plumbing on the stand-in's bare repository). The stand-in GitHub's commits without a work tree
+(`BareRepo.commitFiles`, used by `seedCommit` and the contents API's delete) now remove a file
+through `update-index --index-info` (mode 0); before, `update-index --force-remove` failed in the
+bare repository ("this operation must be run in a work tree"), so no stand-in commit could remove
+a file.
+
 ## The injection suite's `helper` channel (helpers-core, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
 
 `INJECTION_CHANNELS` gains `helper` (a test changed for the design). A helper case says where its

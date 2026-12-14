@@ -100,7 +100,9 @@ Problems and their status, released or not, are tracked in
 - A plan's task whose checks name a file that only another task of the plan writes, and that is
   not on the default branch yet, now waits for that task; the plan card shows it as "after ...".
   Before, it ran first and its review sent it back on every run, because the file was not there
-  (U-110, X-6, ADR 0055).
+  (U-110, X-6, ADR 0055). Where two tasks would wait for each other, such as pages that link each
+  other, the task that cannot wait gets the words "(index.html comes from the task "..." and may
+  not be there yet)" on its check instead, and its review leaves that file to the other task.
 - On Windows, a repository with names Windows cannot hold (such as `CON.txt`, `what?.md`, or
   `readme.md` beside `README.md`) no longer leaves a broken copy: no copy is made, the Files tab
   names the files and says to rename them in the repository, and a task's run waits for you

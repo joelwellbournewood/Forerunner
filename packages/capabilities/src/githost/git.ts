@@ -409,9 +409,11 @@ export class GitOps {
       });
     }
     // An empty repository has no commit to check out. A checkout git refuses for a name these
-    // rules do not know leaves no half-written folder either.
+    // rules do not know leaves no half-written folder either. The checkout carries the clone's
+    // token as the clone's own checkout did (review of U-110): Git LFS's smudge filter downloads
+    // a private repository's LFS files during it, and that header is its only token.
     if (!(await this.resolveRef("HEAD"))) return;
-    const out = await this.git(["reset", "--hard", "-q"]);
+    const out = await this.git(["reset", "--hard", "-q"], {}, url);
     if (out.code !== 0 || out.timedOut) rmSync(this.opts.cwd, { recursive: true, force: true });
     this.must(out, "checkout");
   }
