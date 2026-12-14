@@ -484,8 +484,8 @@ Decided:
      after a rebuild (`settled`) is not pinned either: in the fake, the merge's own head reads
      absorb the lag.
    - When the look for the open pull request fails and the person had pushed before the start,
-     the lease refuses the push and the person's commit stays, but the card falls back to this
-     computer's folder with git's words.
+     the lease refuses the push and the person's commit stays, but the docs are written to this
+     computer's folder and the stored card keeps git's words.
 
    Named at the join with U-105 and U-106 (J3, 2026-12-14), each left as it is:
 
@@ -493,9 +493,9 @@ Decided:
      or merge it on GitHub." after the check is run again and passes, until the next press or a
      restart of the daemon. Merge is still offered there and merges it.
    - When the look for the open pull request fails twice in one resumed write (before the push,
-     and again after GitHub refuses a second pull request on the branch), the plan card falls
-     back to this computer's folder with GitHub's refusal, while the pull request is open on
-     GitHub with Forerunner's push on it.
+     and again after GitHub refuses a second pull request on the branch), the docs are written
+     to this computer's folder and the stored card keeps GitHub's refusal, while the pull request
+     is open on GitHub with Forerunner's push on it.
    - A push that git reports as failed although it reached GitHub (the answer was lost) records
      no head, so that docs pull request is not counted as Forerunner's own. A later clash with
      main then says "resolve the conflict on GitHub" instead of rebuilding it.

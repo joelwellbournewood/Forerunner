@@ -2070,18 +2070,19 @@ description the person edited; an empty repository's Reject words; and two tests
   left the plan's with "resolve the conflict on GitHub".
 - *A refused push keeps the pull request.* In a resumed write, when the push fails and
   `getBranchHead` is no longer the recorded head (someone pushed between the look and the push,
-  and the lease refused it), the write ends through `keep`: the card and `summary_cache.docs`
-  name the open pull request. Before, `writeDocs` fell back to this computer's folder with git's
-  words while the pull request was open on GitHub.
+  and the lease refused it), the write ends through `keep`: the stored card and
+  `summary_cache.docs` name the open pull request. Before, `writeDocs` fell back to this
+  computer's folder with git's words while the pull request was open on GitHub.
 - *A failed look.* `openDocsPrOn` failing (GitHub's list of open pull requests) no longer fails
   the write: it logs, takes the recorded head as the push's lease and pushes; the
   `createPullRequest` fallback then finds the open pull request. With nothing recorded for the
   branch (`docsHeadOf` null: a cut between the push and `recordDocsHead`, or a write left by a
   build from before round 3) it logs "intake docs: open pull request not looked up and no head
   recorded; nothing pushed" and rethrows GitHub's error, so `writeDocs` falls back to this
-  computer's folder with GitHub's words, as in round 5 (J1, at the join). Before, the push used
-  git's bare lease, which compares with what the write's own fetch had just read, and replaced a
-  commit the person had pushed to the open pull request (the join's recheck, probe N10).
+  computer's folder and the stored card keeps GitHub's words, as in round 5 (J1, at the join).
+  Before, the push used git's bare lease, which compares with what the write's own fetch had
+  just read, and replaced a commit the person had pushed to the open pull request (the join's
+  recheck, probe N10).
 
 Round-6 cases in `intake-docs-own-head.test.ts`: CHECKS after the pass and after a failure, each
 followed by a Merge through the routes (also `apps/ui/test/real-daemon-merge.test.ts` "F18 round
@@ -2103,7 +2104,8 @@ Still not covered after round 6:
   with M13 or M22 (there is no CONC on a scaffold pull request). `settled` after a rebuild is not
   pinned either: in the fake, the merge's own head reads absorb the lag.
 - A failed look plus the person's earlier push: the lease refuses the push and the commit
-  stays, but the card falls back to this computer's folder with git's words.
+  stays, but `writeDocs` falls back to this computer's folder and the stored card keeps git's
+  words.
 
 Named at the join with U-105 and U-106 (J3), each left as it is:
 - A failed check kept: after a Merge that found a failed check, the docs or take-out row keeps
@@ -2113,7 +2115,8 @@ Named at the join with U-105 and U-106 (J3), each left as it is:
 - Two failed looks in one resumed write: `openDocsPrOn` fails before the push (the write pushes
   with the recorded head), `createPullRequest` is refused because the branch already has a pull
   request, and the fallback `openDocsPrOn` fails too. `writeDocs` then falls back to this
-  computer's folder with GitHub's refusal while the pull request is open with the push on it.
+  computer's folder and the stored card keeps GitHub's refusal, while the pull request is open
+  with the push on it.
 - A lost answer to a push: git reports the push failed although GitHub took it, so no head is
   recorded (`recordDocsHead` runs only after a push that succeeded). `DocsRepair.own` is then
   false for that docs pull request, and a later clash keeps "resolve the conflict on GitHub".

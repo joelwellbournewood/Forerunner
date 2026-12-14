@@ -224,7 +224,19 @@ w6-android-inbox (revise 74): finding 4, the stand-in's failure rates (8/20, 4/2
 Found by the fix's review and left as they are; no code was changed for them. Nothing here stops
 work.
 
-- Git that a skill source or the skill library starts inside a request (Find skills, Fetch, Check for updates, Update: `packages/runtime/src/skills/source-git.ts`, `skills/fetch.ts`) is not waited for by `RuntimeApp.close` (`daemon/compose.ts`); the server's stop (`daemon/server.ts`) waits at most 3 s for the response.
-- `RepoSkills.close` (`skills/repo.ts`) has no time limit of its own: a read whose fetch hangs (30 s) or whose first read clones the copy (5 min) holds Quit until `EXIT_DEADLINE_MS` (8 s, `cli/main.ts`), and `process.exit` then runs without the closes after it, as with the copy refreshes' wait before it.
-- `RepoSkills.close` marks the reads closed only when `RuntimeApp.close` reaches it, so a read asked during the waits before it (a list, a run's skills) still starts; it is waited for, so nothing is left running, and Quit only takes longer.
-- After the close, a project with a list kept on disk reads as `unreachable` (its kept list, "cannot be read now"), not as `REPO_READ_CLOSING` ("Forerunner is closing"), which only a project with nothing kept gets (`RepoSkills.read`, `skills/repo.ts`).
+- Git that a skill source or the skill library starts inside a request (Find skills, Fetch,
+  Check for updates, Update: `packages/runtime/src/skills/source-git.ts`, `skills/fetch.ts`) is
+  not waited for by `RuntimeApp.close` (`daemon/compose.ts`); the server's stop (`daemon/server.ts`)
+  waits at most 3 s for the response.
+- `RepoSkills.close` (`skills/repo.ts`) has no time limit of its own: a read whose fetch hangs
+  (30 s) or whose first read clones the copy (5 min) holds Quit until `EXIT_DEADLINE_MS` (8 s,
+  `cli/main.ts`), and `process.exit` then runs without the closes after it, as with the copy
+  refreshes' wait before it.
+- `RepoSkills.close` marks the reads closed only when `RuntimeApp.close` reaches it, so a read
+  asked during the waits before it (a list, a run's skills) still starts; it is waited for, so
+  nothing is left running, and Quit only takes longer.
+- After the close, `RepoSkills.read` (`skills/repo.ts`) runs no git: it returns the project's last
+  read since the daemon started, as that read left it, else what `lastKept` finds
+  (`this.lastRead.get(id) ?? this.lastKept(id, REPO_READ_CLOSING)`). So only a project with no read
+  since the daemon started and a list kept on disk reads as `unreachable` (its kept list, "cannot
+  be read now"); one with neither gets `REPO_READ_CLOSING` ("Forerunner is closing").
