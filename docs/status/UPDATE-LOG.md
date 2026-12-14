@@ -1142,9 +1142,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       name the open pull request instead of this computer's folder. A failed list of open pull
       requests no longer stops the write: it pushes with Forerunner's recorded head as the
       lease, so a commit someone pushed on top of it is not replaced. With no head recorded for
-      the branch, the write stops there as in the fifth round, pushes nothing and the card keeps
-      GitHub's words (J1, at the join: it pushed with git's bare lease, which replaced the
-      person's commit).
+      the branch, the write stops there as in the fifth round and pushes nothing: the docs are
+      written to this computer instead, and the plan card says they went to this computer, with
+      GitHub's words (on a project taken over from another, the Overview offers Try again). (J1,
+      at the join: it pushed with git's bare lease, which replaced the person's commit.)
   - F18 with U-105 (the join's review): a docs pull request Forerunner closes itself (replaced
     by the approved plan's docs with "Replaced by #N, ...", or left with nothing to add when a
     task starts or at Merge) leaves the header's count and what the chat is told at once.
