@@ -3281,7 +3281,11 @@ describe("l4-github-carried, run L4", () => {
     const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock });
     const home = join(work, "home");
     mkdirSync(home, { recursive: true });
-    const homeEnv = { FORERUNNER_HOME: home };
+    // The status issue's body is rebuilt with each status write here, not on its 30-second
+    // trailing timer (FORERUNNER_STATUS_BODY_MS=0), so `statusBoard.settled()` waits for all of
+    // a session's status writes. CI on 894b872f (Windows): the timer's PATCH of issue #2, asked
+    // for by the session's end, fell inside L4-github-130's window of the press's writes.
+    const homeEnv = { FORERUNNER_HOME: home, FORERUNNER_STATUS_BODY_MS: "0" };
     const compose = async () => {
       const vault = new MemoryVault();
       await vault.set(SECRET_NAMES.github, token);
@@ -3362,6 +3366,10 @@ describe("l4-github-carried, run L4", () => {
           (r) => r.kind === "cancelled",
         );
       expect((await cancelledRows()).map((r) => r.number)).toEqual([prA]);
+      // The session's status writes (its comment and the issue's body) run in the background
+      // after the session ends: the window starts once they are done, so it holds what the
+      // presses write and nothing of the session.
+      await rt.statusBoard.settled();
       await w.host.settle();
       const seen = w.host.requests().length;
       // B is not a cancelled task's pull request: refused, nothing written to GitHub.
@@ -3377,6 +3385,8 @@ describe("l4-github-carried, run L4", () => {
         sentence: `Closed #${prA} on GitHub; you can reopen it there.`,
         number: prA,
       });
+      // A status write the press set off would be in the window too.
+      await rt.statusBoard.settled();
       await w.host.settle();
       // A fetch (git-upload-pack: the merged-through check reads main) is a read; a push
       // (git-receive-pack) or any other non-GET call is a write.
