@@ -577,7 +577,9 @@ describe("Skills group (U-089, SK-6)", () => {
     ]);
     expect(labels.find((l) => l.id === "writer-marketing")?.label).toBe("the writer");
     expect(within(editor).getByTestId("skill-use-in-when")).toHaveTextContent(
-      "An agent you untick stops using this skill from its next run; switching the skill off stops it at once.",
+      // U-109 fixup: a task's run gets its skills' text when it starts, so switching a skill off
+      // cannot take it out of a task already running (before: "stops it at once").
+      "An agent you untick stops using this skill from its next run. Switching the skill off takes it out of every later run and stops further reads at once; a task already running keeps the text it got when it started.",
     );
     // Unticking the writer names the writer as the rest of the app does.
     const writer = within(editor)

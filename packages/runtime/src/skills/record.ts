@@ -165,9 +165,16 @@ export function skillReadLine(name: string, path?: string | null): string {
  * use_skill read: 'pdf is not one of this run's skills, so it could not be read.' or
  * 'release-notes was switched off while this task ran, so it could not be read.' Written from
  * `skillRefusalOf`'s strict read of the refusal (a name that passes the name rule).
+ *
+ * U-109 fixup (ADR 0124 item 57): a skill the run's brief quoted in full is in its context from
+ * its first message, so the switch cannot take it back; the line says so: 'release-notes was
+ * switched off while this task ran, so it could not be read; the agent still has the full text
+ * it got when the run started.' (before, the bare line read as if the switch had stopped it).
  */
 export function skillRefusedLine(refusal: SkillRefusal): string {
   const why = refusal.switchedOff ? switchedOffLine(refusal.name) : notOneOfLine(refusal.name);
+  if (refusal.switchedOff && refusal.quoted)
+    return `${why}, so it could not be read; the agent still has the full text it got when the run started.`;
   return `${why}, so it could not be read.`;
 }
 

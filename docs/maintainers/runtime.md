@@ -8362,7 +8362,10 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
   `{name, file?}`). A refused read becomes a `task.skill_note` line, written from
   `refusedSkill` (`skillRefusedLine`: "release-notes was switched off while this task ran, so
   it could not be read." or "pdf is not one of this run's skills, so it could not be read."),
-  never from the model's text. `stepLine` words every other `use_skill` step by what it tried to
+  never from the model's text. U-109 fixup (ADR 0124 item 57): the executor marks the refusal
+  `quoted` when the run's brief quoted that skill in full (`refusedSkillOf` with the brief's
+  quoted names), and the line then adds "; the agent still has the full text it got when the
+  run started.", since a switch cannot take back text the run had from its first message. `stepLine` words every other `use_skill` step by what it tried to
   read ("could not read templates/notes.md of the release-notes skill", "was not allowed to read
   a skill"); before, "was not allowed to use use skill" and "used use skill (failed)".
 - **Hooks** (`enforcement/hooks.ts`): `use_skill`'s `admit` runs with the other checks before

@@ -99,6 +99,11 @@ Problems and their status, released or not, are tracked in
   give in full (about 1,000 tokens each, 2,000 in all, as the review quotes) is named, and the
   specialist reads it itself. The session log's "Skills for this run" line now says which skills
   the agent got in full, and the task's estimate includes their text (U-109, ADR 0124).
+- Extensions no longer says that switching a skill off stops it at once. A task already running
+  got the skill's text when it started and keeps it; the switch takes the skill out of every
+  later run and stops further reads. The **Use in** editor says so, and a refused read of such a
+  skill in the session log now ends "the agent still has the full text it got when the run
+  started." (U-109, ADR 0124).
 - The chat now knows about a docs pull request merged with Merge on the Overview. Before, it
   said "Nothing has been merged yet today" two minutes after such a merge, and while the docs
   pull request waited it did not know about it, though the header said "and the docs one". The

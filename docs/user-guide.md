@@ -2210,9 +2210,11 @@ then the instructions) and any files beside it.
   each specialist, named as their cards name them ("Used in: <project>: every agent but the
   writer (not on the cloud runner yet)"). Untick one and it stops using the skill from its next
   run: a task's skills are read when it starts, so a task already running keeps the ones it
-  started with. The switch is the one that acts at once: switched off, no agent reads the skill
-  from then on, a running task included (what it already read stays in its work). A skill you
-  switch on while a session runs is used from the next session; the session log says so. **Use
+  started with. Switching a skill off takes it out of every later run, and from then on no agent
+  can read it. A task already running keeps the skill's text it got when it started (see the next
+  point), so its work may still follow the skill, and its review does not check it; once the task
+  is done, **Redo** does it again without the skill. A skill you switch on while a session runs
+  is used from the next session; the session log says so. **Use
   in** and the switch are kept by your Forerunner: on a project you share, they change only your
   own tasks.
 - **How each agent uses them.** A task's specialist gets the text of each of its skills in its
@@ -2287,7 +2289,9 @@ then the instructions) and any files beside it.
   full, so it was told to read it." Each time the agent reads one: "Read the release-notes
   skill." When it cannot read one, the log and the Current
   task card say which and why: "release-notes was switched off while this task ran, so it could
-  not be read." or "pdf is not one of this run's skills, so it could not be read." A skill you
+  not be read." or "pdf is not one of this run's skills, so it could not be read." When the
+  agent got that skill's full text at the start, the line adds "; the agent still has the full
+  text it got when the run started." A skill you
   switched on after the session started is said too: "release-notes was switched on after this
   session started; it is used from the next session." A skill that came in another way says what
   happened: "release-notes was added to this project's repository after this session started",

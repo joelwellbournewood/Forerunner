@@ -4735,7 +4735,10 @@ coder", "the writer", "the deployment specialist", then "the project manager", "
 critic"; skills-agents W8j-skrun-useinnames, W8j-skrv-labelcase: before, specialists showed
 their capitalised ids, "Coder", "Writer marketing", beside "the critic"), and says when an untick
 applies under the boxes (`skill-use-in-when`: "An agent you untick stops using this skill from
-its next run; switching the skill off stops it at once.", W8j-skdoc-untickmidrun). A Used in line
+its next run. Switching the skill off takes it out of every later run and stops further reads at
+once; a task already running keeps the text it got when it started.", W8j-skdoc-untickmidrun;
+U-109 fixup, ADR 0124 item 57: a task's run gets its skills' text at its start, so the old "...;
+switching the skill off stops it at once." was no longer true for a task already running). A Used in line
 that names a specialist ends " (not on the cloud runner yet)" (the daemon's words; skills-agents
 W8j-skdoc-cloudrunner). A skill added as an extension row gets the same Used in line and
 editor under its row (`SkillUse`), and above them its `skill-from` line ("From anthropics/skills,

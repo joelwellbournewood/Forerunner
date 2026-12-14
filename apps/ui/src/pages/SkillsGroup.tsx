@@ -360,10 +360,12 @@ function UseInEditor({
         ))}
       </fieldset>
       {/* skills-agents (W8j-skdoc-untickmidrun, ADR 0124 amendment): a run's skills are read at its
-          start; only the switch stops a skill in a run that is already going. */}
+          start. U-109 fixup (ADR 0124 item 57): a task's run gets their text then, so the switch
+          stops later runs and further reads, not the text a running task already has. */}
       <p className="text-xs text-neutral-600 dark:text-neutral-400" data-testid="skill-use-in-when">
-        An agent you untick stops using this skill from its next run; switching the skill off stops
-        it at once.
+        An agent you untick stops using this skill from its next run. Switching the skill off takes
+        it out of every later run and stops further reads at once; a task already running keeps the
+        text it got when it started.
       </p>
       <div className="flex gap-1">
         <Button type="submit" variant="primary" disabled={busy} data-testid="skill-use-in-save">

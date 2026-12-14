@@ -9,11 +9,12 @@ import type { QueryLike, SdkToolServerFactory } from "../src/agent/sdk.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { githubSectionsTokens, skillTokensOfRun } from "../src/estimates/model.ts";
+import type { ModelRequest, StreamEvent } from "../src/provider/types.ts";
 import { planItemFor } from "../src/session/executor.ts";
 import type { TaskStep } from "../src/session/runner.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
-import { runSkillsLine } from "../src/skills/record.ts";
-import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
+import { runSkillsLine, skillRefusedLine } from "../src/skills/record.ts";
+import { removeHomes, ScriptedProvider, type ScriptReply, settleSessions } from "./helpers.ts";
 
 /**
  * U-109 (ADR 0124 amendment 2026-12-14): the skills a task's run has reach its specialist in the
@@ -56,6 +57,21 @@ function fileText(name: string, description: string, body: string): string {
   return `---\nname: ${name}\ndescription: ${description}\n---\n${body}`;
 }
 
+/** The scripted model, with a step the test runs before each call (`before.fn`, set later). */
+class HeldProvider extends ScriptedProvider {
+  constructor(
+    replies: ScriptReply[],
+    clock: SimulatedClock,
+    private readonly before: { fn?: (n: number) => Promise<void> },
+  ) {
+    super(replies, clock);
+  }
+  override async *stream(req: ModelRequest): AsyncIterable<StreamEvent> {
+    await this.before.fn?.(this.calls.length);
+    yield* super.stream(req);
+  }
+}
+
 async function world(
   over: {
     sdkQuery?: QueryLike;
@@ -64,6 +80,9 @@ async function world(
     repoSkills?: Record<string, { enabled: boolean; agents: "all" | string[] }>;
     /** A file beside a's SKILL.md (a skill with more files). */
     aFile?: boolean;
+    /** The model's replies (default: one "Done."), and a step before each call. */
+    replies?: ScriptReply[];
+    before?: { fn?: (n: number) => Promise<void> };
   } = {},
 ) {
   const clock = new SimulatedClock("2026-12-14T09:00:00Z");
@@ -71,7 +90,11 @@ async function world(
   homes.push(home);
   const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
   mkdirSync(dirs.config, { recursive: true });
-  const provider = new ScriptedProvider([{ text: "Done. Lesson: none." }], clock);
+  const provider = new HeldProvider(
+    over.replies ?? [{ text: "Done. Lesson: none." }],
+    clock,
+    over.before ?? {},
+  );
   const rt = await composeRuntime({
     env: { FORERUNNER_HOME: home, FORERUNNER_PLAN_USD_MONTHLY: "100" },
     dirs,
@@ -376,5 +399,52 @@ describe("U-109: the quote's limits, fence, secrets and price", () => {
     expect(
       long.rt.skills.tokens(await taskOf(long)) - short.rt.skills.tokens(await taskOf(short)),
     ).toBeGreaterThanOrEqual(2 * more - 2);
+  });
+});
+
+describe("U-109 fixup: a skill switched off while its run is going", () => {
+  it("the refused read of a quoted skill says the agent still has its full text; one too long to quote could not be read", async () => {
+    const BIG = `Skill a: ${"list each change in one line. ".repeat(160)}`.trim();
+    const before: { fn?: (n: number) => Promise<void> } = {};
+    const w = await world({
+      bodies: { a: BIG },
+      replies: [
+        {
+          tools: [
+            { name: "use_skill", input: { name: "a" } },
+            { name: "use_skill", input: { name: "b" } },
+          ],
+        },
+        { text: "Done. Lesson: none." },
+      ],
+      before,
+    });
+    // The person switches both off after the brief was sent, before the run's first read.
+    before.fn = async (n) => {
+      if (n !== 0) return;
+      const p = await w.rt.store.project.mustGet(w.projectId);
+      await w.rt.store.project.update(w.projectId, p.version, {
+        settings: {
+          ...p.settings,
+          repo_skills: {
+            a: { enabled: false, agents: ["coder", "tester"] },
+            b: { enabled: false, agents: ["coder", "tester"] },
+          },
+        },
+      });
+    };
+    const { steps } = await runTask(w, "coder", null);
+    // b was quoted in the first message; a was named as too long.
+    expect(skillsPart(firstBrief(w))).toContain(
+      `### b\n\`\`\`text\n${fileText("b", "Check links.", SKILL_B)}`,
+    );
+    expect(skillsPart(firstBrief(w))).toContain("### a\nThe a skill is too long to quote here");
+    const refused = steps.flatMap((s) =>
+      s.kind === "tool" && s.refusedSkill ? [skillRefusedLine(s.refusedSkill)] : [],
+    );
+    expect(refused).toEqual([
+      "a was switched off while this task ran, so it could not be read.",
+      "b was switched off while this task ran, so it could not be read; the agent still has the full text it got when the run started.",
+    ]);
   });
 });

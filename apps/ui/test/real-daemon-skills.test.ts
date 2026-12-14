@@ -828,7 +828,7 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
     }
   }, 120_000);
 
-  it("switched off through the UI's client while the coder's run waits: its read is refused, and the person's lines say 'release-notes was switched off while this task ran'", async () => {
+  it("switched off through the UI's client while the coder's run waits: its read is refused, and the person's lines say the agent still has the full text it got when the run started", async () => {
     const { h, first } = hold();
     const provider = standIn(first);
     const { rt, client } = await composeWithRolePlayer({}, { gitHost: host, provider });
@@ -865,8 +865,12 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
             l.endsWith(": release-notes. The agent got the skill's full text."),
         ),
       ).toHaveLength(1);
-      const line = "release-notes was switched off while this task ran, so it could not be read.";
-      // Before: no line; the card and Details said "was not allowed to use use skill".
+      // U-109 fixup: the brief quoted release-notes, so the agent keeps it after the switch;
+      // before, the line said only "..., so it could not be read." after "The agent got the
+      // skill's full text.", as if the switch had taken it away. (Before SK-2: no line; the card
+      // and Details said "was not allowed to use use skill".)
+      const line =
+        "release-notes was switched off while this task ran, so it could not be read; the agent still has the full text it got when the run started.";
       expect(person.filter((l) => l === line)).toHaveLength(1);
       expect(person).not.toContain("Read the release-notes skill.");
       const finished = events.findIndex((e) => e.type === "task.finished");

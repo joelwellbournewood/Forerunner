@@ -648,10 +648,20 @@ export function skillNameRefusedLine(name: string): string {
   return `This task did not start: the skill ${shown} has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.`;
 }
 
-/** skills-run fixup (SK-2): a refused use_skill step's `refusedSkill`, when its reason is ours. */
-function refusedSkillOf(reason: string): { refusedSkill: SkillRefusal } | Record<string, never> {
+/**
+ * skills-run fixup (SK-2): a refused use_skill step's `refusedSkill`, when its reason is ours.
+ * U-109 fixup: `quoted` when the run's brief quoted that skill in full (`quotedNames`).
+ */
+function refusedSkillOf(
+  reason: string,
+  quotedNames: ReadonlySet<string>,
+): { refusedSkill: SkillRefusal } | Record<string, never> {
   const refusal = skillRefusalOf(reason);
-  return refusal ? { refusedSkill: refusal } : {};
+  if (!refusal) return {};
+  return {
+    refusedSkill:
+      refusal.switchedOff && quotedNames.has(refusal.name) ? { ...refusal, quoted: true } : refusal,
+  };
 }
 
 /**
@@ -1515,6 +1525,10 @@ export class LoopTaskExecutor implements TaskExecutor {
       (text) => this.deps.driver.redactKnown?.(text) ?? text,
     );
     brief.skills = briefSkills;
+    // U-109 fixup: the skills the brief quoted in full, which a switch-off cannot take back.
+    const quotedNames = new Set(
+      briefSkills.filter((s) => typeof s.text === "string").map((s) => s.name),
+    );
     // SK-9, SK-10: the Run row keeps the run's skills and the listing's tokens (U-109: with the
     // quote), from its insert to its end (an error's end too), so the fold takes their price out
     // of the sample.
@@ -1965,9 +1979,10 @@ export class LoopTaskExecutor implements TaskExecutor {
           // L3-run-7: the step line says what was refused and why, from the hook's code.
           ...(ev.type === "tool_denied" ? { deniedCode: ev.code } : {}),
           // skills-run fixup (SK-2): which skill a refused use_skill read asked for, and why,
-          // read strictly from the hook's reason (the person's line says it).
+          // read strictly from the hook's reason (the person's line says it). U-109 fixup: and
+          // whether this run's brief quoted it in full, so the line says the agent still has it.
           ...(ev.type === "tool_denied" && ev.code === "skill_not_allowed"
-            ? refusedSkillOf(ev.reason)
+            ? refusedSkillOf(ev.reason, quotedNames)
             : {}),
         });
       }
