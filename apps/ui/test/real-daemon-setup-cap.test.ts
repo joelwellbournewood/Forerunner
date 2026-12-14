@@ -109,7 +109,7 @@ describe("the setup assistant's Done step names this install's monthly cap (W8j-
     const view = await world.client.checkSandbox();
     expect(view.state).toBe("image_missing");
     expect(setupSandboxWords(view)).toBe(
-      "Docker is ready; the sandbox is not downloaded yet. Full-review tasks run their tests and builds in the Docker sandbox; until it is ready they wait, and other tasks run without it. Next: click Download the sandbox in Settings → Sandbox (Docker) (about 637 MB).",
+      "Docker is ready; the sandbox is not downloaded yet. Full-review tasks run their tests and builds in the Docker sandbox; until it is ready they wait, and other tasks run without it. Next: click Download the sandbox (about 637 MB) in Settings → Sandbox (Docker).",
     );
     const me = await world.client.me();
     expect(setupSpendingWords(me.monthlyCap, me.sessionCapDefault)).not.toContain("Docker");

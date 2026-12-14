@@ -6,7 +6,7 @@ import {
   sizeWords,
 } from "@forerunner/runtime/sandbox/readiness-types";
 import { type ClipboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   describeError,
   isRouteMissing,
@@ -328,7 +328,11 @@ export function setupSandboxWords(view: SandboxStatusView): string | null {
   });
   const size =
     view.state === "image_missing" && view.pullable ? sizeWords(view.downloadBytes) : null;
-  return `${view.headline} Full-review tasks run their tests and builds in the Docker sandbox; until it is ready they wait, and other tasks run without it. Next: ${step}${size ? ` (${size})` : ""}.`;
+  // The size goes with the button it is on, not after the place's own brackets.
+  const next = size
+    ? step.replace("click Download the sandbox", `click Download the sandbox (${size})`)
+    : step;
+  return `${view.headline} Full-review tasks run their tests and builds in the Docker sandbox; until it is ready they wait, and other tasks run without it. Next: ${next}.`;
 }
 
 export function SetupPage() {
@@ -789,7 +793,15 @@ export function SetupPage() {
                     Get Docker Desktop
                   </ExternalLink>
                 </>
-              ) : null}
+              ) : null}{" "}
+              {/* The Start dialog's link to the place every step names. Leaving the assistant
+                  through it finishes the assistant, as the sidebar does (U-049). */}
+              <Link
+                to="/settings#sandbox"
+                className="text-blue-700 hover:underline dark:text-blue-300"
+              >
+                Open Settings → Sandbox (Docker)
+              </Link>
             </p>
           ) : null}
           <p

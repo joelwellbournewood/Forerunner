@@ -370,14 +370,48 @@ describe("U-106: the Done step says where the Docker sandbox stands", () => {
 
   it("Linux, Docker running, the image not downloaded (the real project): says so, what waits, and Download the sandbox in Settings", async () => {
     const { done, harness } = await toDoneWith({ state: "image_missing", platform: "linux" });
-    expect(await within(done).findByTestId("setup-done-sandbox")).toHaveTextContent(
-      `Docker is ready; the sandbox is not downloaded yet. ${WAITS} Next: click Download the sandbox in Settings → Sandbox (Docker) (about 640 MB).`,
+    const line = await within(done).findByTestId("setup-done-sandbox");
+    expect(line).toHaveTextContent(
+      `Docker is ready; the sandbox is not downloaded yet. ${WAITS} Next: click Download the sandbox (about 640 MB) in Settings → Sandbox (Docker).`,
     );
+    // The Start dialog's link to the place the step names (join review of U-106).
+    expect(
+      within(line).getByRole("link", { name: "Open Settings → Sandbox (Docker)" }),
+    ).toHaveAttribute("href", "/settings#sandbox");
     expect(done).toHaveTextContent("✗ The Docker sandbox is not ready yet.");
     expect(done).not.toHaveTextContent("Docker Desktop");
     expect(done).not.toHaveTextContent("works without it");
     // Looked at afresh, as Settings' Check again does.
     expect(postedCalls(harness, "/sandbox/check")).toHaveLength(1);
+  });
+
+  it("the link to Settings → Sandbox (Docker) opens the card, and leaving the assistant through it after a first key still restarts the service once (U-049)", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({
+      ...FRESH,
+      sandbox: { state: "image_missing", platform: "linux" },
+    });
+    renderApp("/", harness);
+    await screen.findByTestId("setup-page");
+    await user.click(screen.getByTestId("setup-next"));
+    await user.click(await screen.findByTestId("setup-anthropic-input"));
+    await user.paste(API_KEY);
+    expect(await screen.findByTestId("setup-in-use")).toHaveTextContent(
+      "Forerunner restarts its background service once when you finish or leave this assistant",
+    );
+    await user.click(screen.getByTestId("setup-next"));
+    await screen.findByTestId("setup-github-input");
+    await user.click(screen.getByTestId("setup-next"));
+    const line = await within(await screen.findByTestId("setup-done")).findByTestId(
+      "setup-done-sandbox",
+    );
+    await user.click(within(line).getByRole("link", { name: "Open Settings → Sandbox (Docker)" }));
+    const card = await screen.findByTestId("sandbox-settings");
+    expect(await within(card).findByTestId("sandbox-download")).toHaveTextContent(
+      "Download the sandbox (about 640 MB)",
+    );
+    await waitFor(() => expect(postedCalls(harness, "/setup/finish")).toHaveLength(1));
+    expect(screen.queryByTestId("setup-page")).not.toBeInTheDocument();
   });
 
   it("Windows without Docker: install Docker Desktop, with its page", async () => {

@@ -214,6 +214,7 @@ than run without it. The step now asks `POST /sandbox/check` when it shows (Sett
 Sandbox (Docker)'s Check again, the card's source looked at afresh), and adds "✓ The Docker
 sandbox is ready." or "✗ The Docker sandbox is not ready yet." to its list; while not ready,
 the state, what waits and the one next step for this computer (ADR 0101's amendment of the
-same date). It starts no download itself: Finish
+same date), with the Start dialog's link to Settings → Sandbox (Docker); leaving the assistant
+through that link finishes it, as any other way out does. It starts no download itself: Finish
 restarts the service after a first key, and the restarted service knows nothing of a download
 the earlier one started.

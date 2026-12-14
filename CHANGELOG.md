@@ -119,8 +119,9 @@ Problems and their status, released or not, are tracked in
 - The last setup step says where the Docker sandbox stands on this computer (Docker missing,
   not running, the sandbox not downloaded, or ready), that full-review tasks wait until it is
   ready while other tasks run, and the one next step for this computer (Docker or Podman on
-  Linux, Docker Desktop on Windows). Before, it said "For safer coding tasks, install Docker
-  Desktop; Forerunner works without it." whatever was installed (U-106).
+  Linux, Docker Desktop on Windows), with a link to Settings → Sandbox (Docker). Before, it said
+  "For safer coding tasks, install Docker Desktop; Forerunner works without it." whatever was
+  installed (U-106).
 - Continue on a research task that paused at its budget no longer starts over. The run that goes
   on is told the pages every paused run since the task last finished read (address and title),
   the pages they could not read, their searches, their notes, the last words of a run that

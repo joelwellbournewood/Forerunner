@@ -152,7 +152,8 @@ refused, or a proxy or antivirus that inspects HTTPS stands in between.
 4. **Done.** It shows what is connected and where the Docker sandbox stands ("✓ The Docker
    sandbox is ready.", or what is missing, that full-review tasks wait until it is ready while
    other tasks run, and the one next step for this computer, such as "Next: click Download the
-   sandbox in Settings → Sandbox (Docker) (about 638 MB)."; see "The Docker sandbox" below).
+   sandbox (about 638 MB) in Settings → Sandbox (Docker).", with a link that opens that card;
+   see "The Docker sandbox" below).
    **Start using Forerunner** restarts the background service once so it uses the new keys (a
    few seconds). Leaving the assistant through the sidebar does the same.
 

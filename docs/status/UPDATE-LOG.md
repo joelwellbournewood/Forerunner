@@ -902,9 +902,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     the state in the card's words, "Full-review tasks run their tests and builds in the Docker
     sandbox; until it is ready they wait, and other tasks run without it.", and "Next: " with
     the one step for this computer (the Start dialog's words: Docker Desktop on Windows, Docker
-    or Podman on Linux, "click Download the sandbox in Settings → Sandbox (Docker) (about
-    638 MB)" when only the sandbox is missing), with **Get Docker Desktop** when Docker is not
-    installed on Windows. The Docker sentence left the money line. The step starts no download
+    or Podman on Linux, "click Download the sandbox (about 638 MB) in Settings → Sandbox
+    (Docker)" when only the sandbox is missing), with **Get Docker Desktop** when Docker is not
+    installed on Windows, and the Start dialog's link **Open Settings → Sandbox (Docker)**
+    (leaving the assistant through it finishes the assistant, as the sidebar does, U-049). The
+    Docker sentence left the money line. The step starts no download
     itself: Finish restarts the background service after a first key, and the restarted
     service would know nothing of it.
 - **Tests:** `packages/runtime/test/sandbox-readiness.test.ts` ("U-106: ...": the state is
@@ -922,9 +924,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      **Open the setup assistant** and go to the last step. Its list reads "✗ The Docker
      sandbox is not ready yet." and below it "Docker is ready; the sandbox is not downloaded
      yet. Full-review tasks run their tests and builds in the Docker sandbox; until it is ready
-     they wait, and other tasks run without it. Next: click Download the sandbox in Settings →
-     Sandbox (Docker) (about 638 MB)." On Linux the step names no Docker Desktop, and nowhere
-     does it say "works without it".
+     they wait, and other tasks run without it. Next: click Download the sandbox (about 638 MB)
+     in Settings → Sandbox (Docker)." On Linux the step names no Docker Desktop, and nowhere
+     does it say "works without it". The link **Open Settings → Sandbox (Docker)** at its end
+     opens that card in Settings, with **Download the sandbox (about 638 MB)**.
   2. Stop Docker (Linux: `sudo systemctl stop docker.socket docker.service`, or stop the
      `dockerd` you started by hand; stopping `docker` alone leaves `docker.socket` on, and
      the step's own `docker info` starts Docker again; Windows: quit Docker Desktop) and go to
