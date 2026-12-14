@@ -1085,11 +1085,13 @@ the Docker sandbox, isolated from your computer, so the critic sees real results
 sandbox is not ready (Docker not installed or not started, Docker Desktop on Windows
 containers, or the sandbox not downloaded yet), such a task waits: the session runs your other
 tasks, **Start session** and the summary name it under "Waiting for Docker" with the next step,
-and the Inbox has one notice saying Docker is needed. Nothing fails and no retry is used. Open
-Settings → **Sandbox (Docker)**: it shows the step (install Docker Desktop, start it, switch it
-to Linux containers, **Download the sandbox** with its size and progress), and **Check again**
-after each one. The task runs in the next session once the card says Ready. A task that an
-earlier version marked failed for want of a sandbox goes back to ready by itself then.
+and the Inbox has one notice saying Docker is needed. Nothing fails and no retry is used. The
+last step of the setup assistant already says where the sandbox stands and the next step. Open
+Settings → **Sandbox (Docker)**: it shows the step (install Docker Desktop, or Docker or Podman
+on Linux, start it, switch it to Linux containers, **Download the sandbox** with its size and
+progress; once it has downloaded, the card says Ready by itself), and **Check again** after
+each one. The task runs in the next session once the card says Ready. A task that an earlier
+version marked failed for want of a sandbox goes back to ready by itself then.
 
 A session where nothing was done because its tasks failed, were sent back or wait for you gets a
 lower grade from the critic's session review. When its work only waits for you, the review's

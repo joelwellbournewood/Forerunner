@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { dirname } from "@forerunner/platform/paths";
 import type { RuntimeApp } from "@forerunner/runtime/daemon/compose";
+import { FakeContainerEngine } from "@forerunner/runtime/sandbox/fake-engine";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   chfMicro,
@@ -9,7 +10,7 @@ import {
   formatChf,
 } from "../../../packages/billing/src/index.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
-import { setupSpendingWords } from "../src/pages/SetupPage.tsx";
+import { setupSandboxWords, setupSpendingWords } from "../src/pages/SetupPage.tsx";
 import { composeWithRolePlayer, setMonthlyCapChf } from "./real-daemon-harness.ts";
 
 /**
@@ -40,7 +41,9 @@ describe("the setup assistant's Done step names this install's monthly cap (W8j-
     const me = await client.me();
     expect(me.monthlyCap.chfMicro).toBe(23_060_000);
     expect(setupSpendingWords(me.monthlyCap, me.sessionCapDefault)).toBe(
-      "Spending is capped by the program, not by the agent: CHF 23.06 a month, and CHF 5.00 per session for each new project. Change both in Settings: Monthly spending cap, and Budget per session for each project. For safer coding tasks, install Docker Desktop; Forerunner works without it.",
+      // U-106: the Docker sentence left the money line; the Done step's own sandbox line says
+      // where the sandbox stands (the case below).
+      "Spending is capped by the program, not by the agent: CHF 23.06 a month, and CHF 5.00 per session for each new project. Change both in Settings: Monthly spending cap, and Budget per session for each project.",
     );
     // The default the sentence names is the one a new project's session starts with.
     const project = await client.createProject({ name: "Cap check", goal: "A page" });
@@ -81,6 +84,35 @@ describe("the setup assistant's Done step names this install's monthly cap (W8j-
     expect(JSON.stringify(await client.settings())).toContain(
       `The most one session on ${project.name} may spend (${formatChf(shared)} unless set)`,
     );
+  }, 60_000);
+
+  /**
+   * U-106 (F1 of the real project, 10 Dec 2026): the Done step said "For safer coding tasks,
+   * install Docker Desktop; Forerunner works without it." while Docker ran and only the sandbox
+   * was not downloaded. Its sandbox line now comes from the Settings card's source (POST
+   * /sandbox/check, its Check again): here the real daemon with Docker answering (a stand-in
+   * engine) and the image not here.
+   */
+  it("U-106: with Docker running and the sandbox not downloaded, the Done step's line says so from the card's source", async () => {
+    const IMAGE = "registry.example/forerunner-runner:setup-done";
+    const engine = new FakeContainerEngine({
+      registry: { [IMAGE]: { layers: 11, bytes: 637_000_000 } },
+    });
+    const world = await composeWithRolePlayer(
+      {},
+      { sandboxDetection: undefined, sandboxRun: engine.run, sandboxWhich: engine.which },
+      { FORERUNNER_RUNNER_IMAGE: IMAGE },
+    );
+    rt = world.rt;
+    homes.push(dirname(world.rt.dirs.data));
+    // What the Done step asks when it shows: Settings' Check again.
+    const view = await world.client.checkSandbox();
+    expect(view.state).toBe("image_missing");
+    expect(setupSandboxWords(view)).toBe(
+      "Docker is ready; the sandbox is not downloaded yet. Full-review tasks run their tests and builds in the Docker sandbox; until it is ready they wait, and other tasks run without it. Next: click Download the sandbox in Settings → Sandbox (Docker) (about 637 MB).",
+    );
+    const me = await world.client.me();
+    expect(setupSpendingWords(me.monthlyCap, me.sessionCapDefault)).not.toContain("Docker");
   }, 60_000);
 
   // fixup2 live-early (N6): with no /me read, no session figure either (the page has none of its own).

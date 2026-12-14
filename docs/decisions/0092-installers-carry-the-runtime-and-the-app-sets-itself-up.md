@@ -204,3 +204,16 @@ folder.
 shell: the resource directory would then differ from what Tauri computes for its own assets.
 Normalizing in one place keeps both in step. Testing with the payload smoke alone: it already
 passed while the installed app failed, because it never went through `resource_dir()`.
+
+## Amendment (2026-12-13): the Done step says where the Docker sandbox stands (U-106)
+
+The Done step said "For safer coding tasks, install Docker Desktop; Forerunner works without
+it." as fixed text. On the real project of 10 Dec 2026 Docker ran on that Linux computer and
+only the sandbox image was missing, and full-review tasks wait for the sandbox (ADR 0101) rather
+than run without it. The step now asks `POST /sandbox/check` when it shows (Settings →
+Sandbox (Docker)'s Check again, the card's source looked at afresh), and adds "✓ The Docker
+sandbox is ready." or "✗ The Docker sandbox is not ready yet." to its list; while not ready,
+the state, what waits and the one next step for this computer (ADR 0101's amendment of the
+same date). It starts no download itself: Finish
+restarts the service after a first key, and the restarted service knows nothing of a download
+the earlier one started.

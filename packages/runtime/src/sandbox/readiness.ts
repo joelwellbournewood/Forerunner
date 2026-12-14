@@ -202,6 +202,12 @@ interface PullJob {
   progress: PullProgress;
   abort: AbortController;
   done: Promise<void>;
+  /**
+   * U-106: true until the new state is published and the last entry written; the events
+   * stream stays open while it is true, so a read of GET /sandbox after the stream's end is
+   * never the state from before the download ended.
+   */
+  open: boolean;
 }
 
 const RECENT = 40;
@@ -421,8 +427,13 @@ export class SandboxReadinessService {
   // The download
   // ------------------------------------------------------------------------------------------
 
+  /**
+   * The download's events stream is open: from the start until the state after it is published
+   * and its last entry written (U-106). Before, it closed with the result entry, before the
+   * re-check, and Settings read "pulling" after the end (F3 of the real project, 10 Dec 2026).
+   */
   get pulling(): boolean {
-    return this.job?.state === "running";
+    return this.job?.open === true;
   }
 
   /** The running download's promise (tests and close() wait on it). */
@@ -484,6 +495,7 @@ export class SandboxReadinessService {
       progress: new PullProgress(),
       abort: new AbortController(),
       done: Promise.resolve(),
+      open: true,
     };
     this.job = job;
     const out = (event: SandboxPullEvent) => {
@@ -493,21 +505,35 @@ export class SandboxReadinessService {
     };
     this.publish({ ...r, state: "pulling" });
     job.done = (async () => {
-      const result = await this.pullWithFallback(engine, job, out);
-      job.state = result.ok ? "done" : "failed";
-      job.image = result.image;
-      job.finishedAt = this.deps.clock.nowIso();
-      out({ type: "result", ok: result.ok, image: result.image, message: result.message });
-    })()
-      .catch((e: unknown) => {
+      let last: SandboxPullEvent;
+      try {
+        const result = await this.pullWithFallback(engine, job, out);
+        job.state = result.ok ? "done" : "failed";
+        job.image = result.image;
+        last = { type: "result", ok: result.ok, image: result.image, message: result.message };
+      } catch (e) {
         job.state = "failed";
-        job.finishedAt = this.deps.clock.nowIso();
-        out({ type: "error", message: errorMessage(e) });
-      })
-      .finally(async () => {
+        last = { type: "error", message: errorMessage(e) };
+      }
+      job.finishedAt = this.deps.clock.nowIso();
+      // U-106: the state after the download is published first, then the last entry, then
+      // the stream ends. A check that began while the download ran saw the image missing: it
+      // finishes first and a fresh one has the last word.
+      try {
+        if (this.checking) await this.checking.catch(() => undefined);
+        await this.check({ force: true });
+      } catch {
+        // the state stays as the last check left it; Check again looks afresh
+      }
+      try {
+        out(last);
+      } finally {
+        job.open = false;
         for (const l of [...this.pullListeners]) l(null);
-        await this.check({ force: true }).catch(() => undefined);
-      });
+      }
+    })().catch((e: unknown) =>
+      this.logger.warn("sandbox download bookkeeping failed", { error: errorMessage(e) }),
+    );
     return this.pullJob() as SandboxPullJobView;
   }
 

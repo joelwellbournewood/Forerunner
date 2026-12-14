@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, SimulatedClock } from "@forerunner/platform";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DetectingSandboxPort, sandboxHealth } from "../src/daemon/sandbox-port.ts";
 import { resetSandboxEngineCache } from "../src/sandbox/detect.ts";
 import { FakeContainerEngine } from "../src/sandbox/fake-engine.ts";
@@ -18,6 +18,7 @@ import {
   SandboxReadinessService,
 } from "../src/sandbox/readiness.ts";
 import { sandboxNextStep, sandboxWords } from "../src/sandbox/readiness-types.ts";
+import type { RunFn } from "../src/sandbox/types.ts";
 
 /**
  * U-079: where the Docker sandbox stands, as Settings → Sandbox (Docker) shows it, from a fake
@@ -231,6 +232,74 @@ describe("sandbox readiness (U-079)", () => {
     });
     const r = await service(engine).check({ force: true });
     expect(r).toMatchObject({ state: "ready", engine: "podman" });
+  });
+
+  /**
+   * U-106 (F3 of the real project, 10 Dec 2026): the download wrote its result and ended its
+   * stream, and only then re-checked Docker; Settings read "pulling" in between and kept it. The
+   * state after the download is published before its last entry and before the stream's end
+   * (the listeners' null), for a download that worked and for one that failed.
+   */
+  it("U-106: the state after a download is published before its last entry and before the stream ends", async () => {
+    for (const [engine, after] of [
+      [new FakeContainerEngine({ registry: { [VERSIONED]: { layers: 2 } } }), "ready"],
+      [new FakeContainerEngine({ deniedPulls: [VERSIONED] }), "image_missing"],
+    ] as const) {
+      resetSandboxEngineCache();
+      const readiness = service(engine);
+      await readiness.check();
+      const seen: string[] = [];
+      readiness.subscribe((e) => {
+        const state = readiness.current()?.state;
+        if (!e) seen.push(`end: ${state}`);
+        else if (e.event.type === "result") seen.push(`result: ${state}`);
+      });
+      await readiness.startPull();
+      await readiness.settled;
+      expect(seen).toEqual([`result: ${after}`, `end: ${after}`]);
+      expect(readiness.pulling).toBe(false);
+    }
+  });
+
+  /**
+   * U-106: a check that began while the download ran (a session's gate, Check again) saw the
+   * image missing; it must not have the last word once the download is over.
+   */
+  it("U-106: a check that began during the download never has the last word", async () => {
+    const engine = new FakeContainerEngine({ registry: { [VERSIONED]: { layers: 2 } } });
+    let held: Promise<void> | null = null;
+    let releaseInspect = () => {};
+    const run: RunFn = async (argv, opts) => {
+      const answer = await engine.run(argv, opts);
+      const gate = argv[1] === "image" ? held : null;
+      if (gate) await gate;
+      return answer;
+    };
+    const readiness = new SandboxReadinessService({
+      env: {},
+      clock: new SimulatedClock("2026-10-31T10:00:00Z"),
+      image: resolveSandboxImage({ env: {}, build: BUILD }),
+      run,
+      which: engine.which,
+      platform: "windows",
+      arch: "x64",
+    });
+    await readiness.check();
+    const releasePull = engine.holdPulls();
+    await readiness.startPull();
+    held = new Promise<void>((r) => {
+      releaseInspect = r;
+    });
+    // Its `image inspect` answers "not here" and is held until the download is over.
+    const during = readiness.check({ force: true });
+    await vi.waitFor(() => expect(engine.callsOf("image")).toHaveLength(2));
+    held = null;
+    releasePull();
+    await vi.waitFor(() => expect(readiness.pullJob()?.state).toBe("done"));
+    releaseInspect();
+    await during;
+    await readiness.settled;
+    expect(readiness.current()?.state).toBe("ready");
   });
 
   it("Check again sees Docker started and switched to Linux containers", async () => {

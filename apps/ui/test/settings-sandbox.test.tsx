@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pullProgress } from "../src/api/sandbox.ts";
 import { money } from "./fixtures.ts";
 import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
@@ -75,6 +75,75 @@ describe("Settings: Sandbox (Docker)", () => {
     expect(within(card).getByTestId("sandbox-progress-log")).toHaveTextContent(
       "the sandbox ghcr.io/test-owner/forerunner-runner:1.0.5 is downloaded",
     );
+  });
+
+  /**
+   * U-106 (F3 of the real project, 10 Dec 2026): the download finished, the card read GET
+   * /sandbox once when the stream ended, got "pulling" (150 ms before the daemon published
+   * "ready") and kept "downloading", the bar at "9 of 11 parts" and Check again disabled until
+   * the person left Settings. The card reads again until the state leaves "pulling".
+   */
+  it("U-106: the stream ends while the daemon still says downloading: the card reads again and ends ready, Check again usable", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({
+      sandbox: { state: "image_missing", platform: "linux" },
+      sandboxStaleReadsAfterPull: 1,
+    });
+    renderApp("/settings", harness);
+    const card = await screen.findByTestId("sandbox-settings");
+    await user.click(await within(card).findByTestId("sandbox-download"));
+    await waitFor(() =>
+      expect(within(card).getByTestId("sandbox-state")).toHaveTextContent("ready"),
+    );
+    expect(within(card).getByTestId("sandbox-headline")).toHaveTextContent(
+      "Ready: full-review tasks run in ghcr.io/test-owner/forerunner-runner:1.0.5 on docker 27.3.1.",
+    );
+    expect(within(card).queryByTestId("sandbox-progress-layers")).toBeNull();
+    expect(within(card).getByTestId("sandbox-progress-log")).toHaveTextContent(
+      "the sandbox ghcr.io/test-owner/forerunner-runner:1.0.5 is downloaded",
+    );
+    expect(within(card).getByTestId("sandbox-check")).toBeEnabled();
+    // The first read, the one that still said "pulling" after the stream, and the next.
+    expect(harness.daemon.state.gets.filter((p) => p === "/sandbox").length).toBeGreaterThanOrEqual(
+      3,
+    );
+  });
+
+  it("U-106: the daemon never leaves 'downloading' after the stream ends: the card says so and Check again works", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const harness = createHarness({
+        sandbox: { state: "image_missing", platform: "linux" },
+        sandboxStaleReadsAfterPull: Number.POSITIVE_INFINITY,
+      });
+      renderApp("/settings", harness);
+      const card = await screen.findByTestId("sandbox-settings");
+      await user.click(await within(card).findByTestId("sandbox-download"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      await waitFor(() =>
+        expect(within(card).getByTestId("sandbox-still-pulling")).toHaveTextContent(
+          "The download has ended, but the sandbox still shows as downloading: click Check again.",
+        ),
+      );
+      const reads = harness.daemon.state.gets.filter((p) => p === "/sandbox").length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      // Bounded: no more reads once the line shows.
+      expect(harness.daemon.state.gets.filter((p) => p === "/sandbox").length).toBe(reads);
+      const check = within(card).getByTestId("sandbox-check");
+      expect(check).toBeEnabled();
+      await user.click(check);
+      await waitFor(() =>
+        expect(within(card).getByTestId("sandbox-state")).toHaveTextContent("ready"),
+      );
+      expect(within(card).queryByTestId("sandbox-still-pulling")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a source checkout's local image: the build command, no Download", async () => {
