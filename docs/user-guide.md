@@ -390,7 +390,11 @@ them as you left them; an open file or task stays on its own tab.
   changed it too: move your change out of the way and the copy follows again."). A file an editor
   saved with Windows line endings (CRLF) counts as your own change, even when its text looks the
   same. Move your change away and the copy follows again within about a minute, as it does after
-  a merge.
+  a merge. On Windows, a repository that holds names Windows cannot hold (a name with `:` or
+  `?`, a name such as `CON`, or two names that differ only in capitals, such as `README.md` and
+  `readme.md`) gets no copy, and the line says which and what to do: "Windows cannot hold CON.txt
+  and readme.md from o/r, so this computer makes no copy of it: rename them in the repository,
+  then try again. ..." Its tasks wait for you with the same words, before anything is paid.
 - **Local only** (on Files, for a repository project): a folder inside this computer's copy,
   "Never uploaded. Agents can read and change it." Put files there that the work may use but
   that must stay out of the repository (notes, data, drafts). An agent reads what its task needs
@@ -1233,7 +1237,9 @@ The cards you meet most:
   here.", "On your subscription this task's tests will not run: commands cannot run there."; New task says the same
   when you pick who does it),
   "No specialist here is named ..." beside a task whose specialist this install does not have
-  (it would wait for you: change who does it after you approve), the total and what it covers ("About CHF 1.04
+  (it would wait for you: change who does it after you approve), "after "..."" beside a task
+  that waits for another (also when its checks name a file that only that task writes, such as
+  a sitemap that names the home page, so it never runs before the file is there), the total and what it covers ("About CHF 1.04
   for 2 of the 3 tasks the agent does; the other one has no estimate yet."), and the decision it
   records in one or two sentences, with **The full decision record** one click away. When your
   brief says you will give Forerunner something yourself ("I will give you the real menu, hours
@@ -3153,5 +3159,9 @@ not answer:
   Start once the limit lifts.", its task reads "Accepted · pull request opens once GitHub's limit
   lifts", Next says it opens at your next Start after the limit lifts at that time, and the Start
   dialog says it opens "if GitHub takes it" with the same time.
+- A task whose run finished but whose pull request GitHub's limit turned away is not failed: its
+  work is kept on this computer, the session log says the same sentence, its task reads
+  "Accepted · pull request opens once GitHub's limit lifts", and your next Start after that time
+  opens the pull request with no new model call, so nothing is paid twice.
 - When GitHub gave no time, the sentence says "for a few minutes" (its secondary limit) or "for
   now".

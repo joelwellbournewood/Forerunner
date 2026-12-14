@@ -59,6 +59,12 @@ export interface PlanOptions {
    * drops it), the second "skills": [], and the rest no key.
    */
   skills?: "off" | "first" | "mixed";
+  /**
+   * U-110 (X-6): the three-page site's sitemap and README criteria name the home page's
+   * index.html again, with no wait on the home task, as the plan did before W8j-ci-sc10retries
+   * (FORERUNNER_BENCH_PLAN=sibling-files), so the plan check before Approve can be walked.
+   */
+  siblingFiles?: boolean;
 }
 
 export interface IntakeInput {
@@ -234,7 +240,7 @@ export function pagesOf(text: string): string[] | null {
   return m ? [m[1], m[2], m[3]].map((w) => (w as string).toLowerCase()) : null;
 }
 
-function pagesTasks(pages: readonly string[], text: string): PlanTaskOut[] {
+function pagesTasks(pages: readonly string[], text: string, siblingFiles = false): PlanTaskOut[] {
   const [first, second, third] = pages as [string, string, string];
   const tasks: PlanTaskOut[] = [
     {
@@ -281,7 +287,11 @@ function pagesTasks(pages: readonly string[], text: string): PlanTaskOut[] {
       // name only the file their own run writes. They named index.html, which only the home
       // task's pull request holds: the stand-in critic sent each back on all 4 of its runs and both
       // ended needing the person (CI 47653778539, scenario 10 on Windows).
-      acceptanceCriteria: ["sitemap.xml exists and lists the site's pages"],
+      acceptanceCriteria: [
+        siblingFiles
+          ? "sitemap.xml exists and names index.html"
+          : "sitemap.xml exists and lists the site's pages",
+      ],
       priority: "low",
       dependsOn: [],
       specialist: "coder",
@@ -290,7 +300,11 @@ function pagesTasks(pages: readonly string[], text: string): PlanTaskOut[] {
       key: "readme",
       title: "Write the README: what the site holds and how to open it",
       outcome: "README.md says in a few lines what the site holds and how to open it locally.",
-      acceptanceCriteria: ["README.md explains how to open the site in a browser"],
+      acceptanceCriteria: [
+        siblingFiles
+          ? "README.md explains how to open index.html in a browser"
+          : "README.md explains how to open the site in a browser",
+      ],
       priority: "low",
       dependsOn: [],
       specialist: "writer-marketing",
@@ -644,7 +658,7 @@ export function planFor(input: IntakeInput, opts: PlanOptions): PlanShape {
     opts.kind === "chain"
       ? chainTasks(web)
       : pages
-        ? pagesTasks(pages, input.brief)
+        ? pagesTasks(pages, input.brief, opts.siblingFiles === true)
         : input.smallProject
           ? smallTasks(web, quotes, input.goal || input.brief)
           : web

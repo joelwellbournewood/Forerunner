@@ -1128,3 +1128,148 @@ describe("live-early fixup 5: one GitHub limit holds four kept pull requests (W8
     }
   }, 300_000);
 });
+
+// U-110 (W8j-lce-paidlimit): GitHub's rate limit (the primary one: a 403 with
+// x-ratelimit-remaining 0 and a reset an hour away) on the pull request of a finished, paid
+// task. Before, the task was marked failed ("GitHub's limit on changes is reached until ..., so
+// this run stopped."), though its work was done and committed on this computer, and running it
+// again paid for it twice. Now its work is kept, the critic reviews it, the task is accepted and
+// says its pull request opens once the limit lifts, and the next Start after the limit opens the
+// pull request with no model call.
+describe("U-110: GitHub's rate limit on the pull request of a finished, paid task (W8j-lce-paidlimit)", () => {
+  it("the stand-in GitHub answers its primary limit (a 403 with x-ratelimit-remaining 0 and a reset an hour away) on the pull request's open: the task is never failed, its work is kept and accepted, the log says the limit and when it lifts once, the Tasks row says its pull request opens once the limit lifts (also after a restart), and the next Start after the limit opens it with no model call", async () => {
+    const w = await limitWorld("paidlimit", { "README.md": "# paidlimit\n" });
+    let composed = await w.compose();
+    let { rt, client } = composed;
+    const start = async (projectId: string): Promise<string> => {
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId });
+      expect(started.result).toBe("started");
+      const id = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(id)).status !== "running",
+        "the session to end (at least 60 s)",
+        async () => (await client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+        60_000,
+      );
+      await settleSessions(rt);
+      return id;
+    };
+    try {
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: ["alice/paidlimit"],
+      });
+      // A first task runs with GitHub answering: its pull request and the docs one open.
+      await client.createTask(project.id, {
+        title: "Write kite/about.txt about the club",
+        outcome: "kite/about.txt tells the club's story",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await start(project.id);
+      const pullsOpen = async () =>
+        (await w.github.listPullRequests(w.REPO, { state: "open" })).map((p) => p.title);
+      const openBefore = (await pullsOpen()).length;
+      const PAID = "Write kite/dues.txt about the yearly dues";
+      const paid = await client.createTask(project.id, {
+        title: PAID,
+        outcome: "kite/dues.txt says what the yearly dues are",
+        riskTier: 1,
+        specialist: "coder",
+      });
+
+      // GitHub's primary limit on opening a pull request, an hour long (longer than the GitHub
+      // host waits by itself).
+      w.host.primaryLimit = {
+        status: 403,
+        resetSec: HOUR,
+        method: "POST",
+        path: /\/repos\/alice\/paidlimit\/pulls$/,
+      };
+      const before = Date.now();
+      const id = await start(project.id);
+      const after = Date.now();
+      // Never failed for the limit (before: "failed", "..., so this run stopped.").
+      const ended = (await client.tasks(project.id)).find((t) => t.id === paid.id);
+      expect(ended?.status, JSON.stringify(ended?.display)).toBe("done");
+      // One paid run and one review, never run again (paid twice).
+      const runs = (await client.task(paid.id)).runs;
+      expect(
+        runs.map((r) => r.kind),
+        JSON.stringify(runs.map((r) => [r.kind, r.outcome])),
+      ).toEqual(["review", "work"]);
+      expect(await pullsOpen()).toHaveLength(openBefore);
+
+      const line = (at: string) =>
+        `GitHub's limit on changes is reached until ${at}, so the pull request of "${PAID}" did not open: it opens at your next Start once the limit lifts.`;
+      const lines = [...new Set(liftedLines(before, after, line))];
+      const lifts = liftedLines(before, after, (at) => `GitHub's limit on changes lifts at ${at}`);
+      const limitLines = (text: string) => lines.reduce((n, l) => n + text.split(l).length - 1, 0);
+      // The log says the limit once, and never that the run stopped or failed.
+      const said = (await client.sessionEvents(id))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        said.filter((l) => lines.includes(l)),
+        said.join("\n"),
+      ).toHaveLength(1);
+      expect(said.join("\n")).not.toMatch(/so this run stopped|did not answer|once GitHub answers/);
+
+      /** What the person reads of the task and the session, checked after a restart too. */
+      const expectKeptForLimit = async () => {
+        const task = (await client.tasks(project.id)).find((t) => t.id === paid.id);
+        expect(task?.status).toBe("done");
+        expect(task?.display?.label).toBe(
+          "Accepted · pull request opens once GitHub's limit lifts",
+        );
+        expect(
+          lifts.map(
+            (l) =>
+              `Its work is kept on this computer, and your next Start after ${l} opens its pull request.`,
+          ),
+        ).toContain(task?.display?.detail);
+        const result = (await client.session(id)).summary ?? "";
+        expect(result.split("\n")[0]).toMatch(new RegExp(`^Did 1 task: "${PAID}"\\. `));
+        expect(limitLines(result), result).toBe(1);
+        expect(result).not.toMatch(/Nothing left|so this run stopped|failed/);
+        // The Start that opens it is offered, with when the limit lifts.
+        const waiting = (await client.startCheck(project.id)).pullRequestsWaiting ?? [];
+        expect(waiting.map((p) => ({ taskId: p.taskId, title: p.title }))).toEqual([
+          { taskId: paid.id, title: PAID },
+        ]);
+        expect(lifts).toContain(waiting[0]?.lifts);
+      };
+      await expectKeptForLimit();
+      // The daemon starts again on the same home: the task reads the same.
+      await rt.close();
+      composed = await w.compose();
+      ({ rt, client } = composed);
+      await expectKeptForLimit();
+
+      // The limit is gone: the next Start opens the pull request, with no specialist and no
+      // critic call (nothing is paid twice).
+      w.host.primaryLimit = null;
+      const third = await start(project.id);
+      expect(await pullsOpen()).toContain(PAID);
+      expect(composed.specialistCalls).toHaveLength(0);
+      expect(composed.criticCalls).toHaveLength(0);
+      const row = (await client.tasks(project.id)).find((t) => t.id === paid.id);
+      expect(row?.status).toBe("done");
+      expect(row?.display?.label).not.toMatch(/limit|GitHub answers/);
+      expect(
+        (await client.sessionEvents(third))
+          .filter((e) => e.audience === "person")
+          .map((e) => e.text)
+          .join("\n"),
+      ).not.toMatch(/limit/);
+    } finally {
+      w.host.primaryLimit = null;
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+      rmSync(w.work, { recursive: true, force: true });
+    }
+  }, 300_000);
+});

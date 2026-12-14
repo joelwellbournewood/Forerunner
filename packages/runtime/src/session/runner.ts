@@ -637,6 +637,12 @@ export interface TaskExecutionResult {
    * (`TaskExecutor.openWaitingPullRequest`).
    */
   prWaitsForGitHub?: boolean;
+  /**
+   * With `prWaitsForGitHub` (U-110, W8j-lce-paidlimit): GitHub answered, and its rate limit
+   * refused the push's reads or the pull request; the work is kept the same way, and every reader
+   * says the limit and when it lifts, never that GitHub did not answer.
+   */
+  prLimit?: GithubLimit;
 }
 
 /**
@@ -4322,14 +4328,34 @@ export class SessionRunner {
               ownUsdMicro(result),
             );
           // w8g-github-work (W8f-left-1): the run's work is kept on this computer because GitHub
-          // did not answer at its push or its pull request; the critic reviews it here.
+          // did not answer at its push or its pull request; the critic reviews it here. U-110
+          // (W8j-lce-paidlimit): or because GitHub's limit refused it: the log says the limit and
+          // when it lifts, once (the accept does not ask GitHub again before it lifts).
           if (result.prWaitsForGitHub && !result.reviewOnly)
-            await emit(GITHUB_WAIT_EVENT, {
-              taskId: task.id,
-              title: task.title,
-              kind: "pull_request_waits",
-              line: prWaitsLine(task.title),
-            });
+            await emit(
+              GITHUB_WAIT_EVENT,
+              result.prLimit
+                ? {
+                    taskId: task.id,
+                    title: task.title,
+                    kind: "pull_request_limited",
+                    line: prLimitLine(
+                      task.title,
+                      limitClause(
+                        result.prLimit,
+                        "changes",
+                        (await store.human.get(agent.owner_human_id).catch(() => undefined))
+                          ?.timezone ?? undefined,
+                      ),
+                    ),
+                  }
+                : {
+                    taskId: task.id,
+                    title: task.title,
+                    kind: "pull_request_waits",
+                    line: prWaitsLine(task.title),
+                  },
+            );
           // d1116-budget-all (BA-7): the finished hook waits for the task's close
           // (`closeIfFinished`), after the verdict that closes it.
           finishedRuns.set(task.id, {
@@ -4917,6 +4943,7 @@ export class SessionRunner {
                       await store.task.mustGet(task.id),
                       { session, token, emit },
                       "accepted",
+                      result.prLimit,
                     );
                     // live-early fixup 3: GitHub's limit refused it at the accept: the result
                     // says the limit once, as the Start's kept work says it. live-early fixup 4:
@@ -7036,12 +7063,23 @@ export class SessionRunner {
       emit: (t: string, p: Record<string, unknown>, cost?: number) => Promise<void>;
     },
     when: "accepted" | "start",
+    /**
+     * U-110 (W8j-lce-paidlimit): GitHub's limit that refused this run's pull request, already said
+     * in the log. Until it lifts (or when GitHub gave no time), GitHub is not asked again and
+     * nothing more is said: the task waits for it, and a Start after it opens the pull request.
+     */
+    refusedBy?: GithubLimit,
   ): Promise<{ status: WaitingPullRequest["status"]; limit?: string }> {
-    const { store, executor } = this.deps;
+    const { store, executor, clock } = this.deps;
     if (!executor.openWaitingPullRequest) return { status: "none" };
+    const stillHeld =
+      !!refusedBy && (!refusedBy.liftsAt || Date.parse(refusedBy.liftsAt) > clock.now());
     let r: WaitingPullRequest;
     try {
-      r = await executor.openWaitingPullRequest({ task, session: c.session, token: c.token });
+      r =
+        refusedBy && stillHeld
+          ? { status: "waits", limit: refusedBy }
+          : await executor.openWaitingPullRequest({ task, session: c.session, token: c.token });
     } catch (e) {
       this.logger.warn("kept work's pull request not opened", {
         taskId: task.id,
@@ -7101,12 +7139,13 @@ export class SessionRunner {
         await store.task.patch(task.id, { reason });
     }
     if (limited) {
-      await c.emit(GITHUB_WAIT_EVENT, {
-        taskId: task.id,
-        title: task.title,
-        kind: "pull_request_limited",
-        line: prLimitLine(task.title, limited.clause),
-      });
+      if (!stillHeld)
+        await c.emit(GITHUB_WAIT_EVENT, {
+          taskId: task.id,
+          title: task.title,
+          kind: "pull_request_limited",
+          line: prLimitLine(task.title, limited.clause),
+        });
       return { status: "waits", limit: limited.clause };
     }
     // w8g-start-tail (W8g-sm2-holdgone): kept work whose hold is gone from this computer opens

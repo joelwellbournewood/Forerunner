@@ -21,6 +21,10 @@ const GIT_BASE_ARGS = [
   "core.autocrlf=false",
   "-c",
   "core.quotepath=false",
+  // U-110 (W8j-wf-wincopy): the stand-in holds any name GitHub holds (what?.md, a:b.txt, CON.txt,
+  // README.md beside readme.md), also on Windows, where Git for Windows refuses them by default.
+  "-c",
+  "core.protectNTFS=false",
 ];
 
 export interface GitExecOptions {

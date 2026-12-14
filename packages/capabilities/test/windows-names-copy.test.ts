@@ -1,0 +1,266 @@
+import { existsSync, mkdtempSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import {
+  CANNOT_HOLD_REASON,
+  cannotHoldSentence,
+  ForerunnerError,
+  join,
+  run,
+  SimulatedClock,
+  useNameRulesOf,
+} from "@forerunner/platform";
+import { SessionBudget, TokenIssuer } from "@forerunner/runtime";
+import { openStore } from "@forerunner/state";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { GitOps } from "../src/githost/git.ts";
+import { MemoryGitHost } from "../src/githost/memory.ts";
+import { PrTaskExecutor } from "../src/githost/pr-executor.ts";
+
+/**
+ * U-110 (W8j-wf-wincopy): a repository whose tree holds names Windows cannot hold as files.
+ * Git for Windows refuses the checkout of such a tree after the clone ("invalid path"), which
+ * left a folder whose every file read as deleted, and a run then committed and pushed from it.
+ * The repository here is made with git's plumbing (hash-object, update-index --cacheinfo, with
+ * core.protectNTFS off), so every platform can hold it as GitHub does; off Windows the copy
+ * applies Windows' rules (`useNameRulesOf`), so the case walks what Windows meets. On the
+ * Windows CI runners (the unit shards) the clone is Git for Windows' own.
+ */
+
+const ON_WINDOWS = process.platform === "win32";
+const identity = { name: "Forerunner", email: "agent@example.test" };
+
+/** The tree's names that Windows cannot hold, in git's order (README.md is kept, readme.md not). */
+const CANNOT = ["CON.txt", "a:b.txt", "readme.md", "what?.md"];
+
+/** A bare repository on main holding `files`, made without a checkout. */
+async function plumbedRepo(files: Record<string, string>): Promise<{ root: string; bare: string }> {
+  const root = mkdtempSync(join(tmpdir(), "fr-winnames-"));
+  const bare = join(root, "names.git");
+  await run(["git", "init", "--bare", "-q", "-b", "main", bare]);
+  const env = { ...process.env, GIT_INDEX_FILE: join(root, "seed-index") };
+  const git = (args: string[], input?: string) =>
+    run(["git", "-c", "core.protectNTFS=false", "-C", bare, ...args], {
+      env,
+      ...(input === undefined ? {} : { input }),
+    });
+  for (const [path, content] of Object.entries(files)) {
+    const blob = (await git(["hash-object", "-w", "--stdin"], content)).stdout.trim();
+    const added = await git(["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`]);
+    expect(added.code, added.stderr).toBe(0);
+  }
+  const tree = (await git(["write-tree"])).stdout.trim();
+  const commitEnv = {
+    GIT_AUTHOR_NAME: "Alice",
+    GIT_AUTHOR_EMAIL: "alice@example.test",
+    GIT_COMMITTER_NAME: "Alice",
+    GIT_COMMITTER_EMAIL: "alice@example.test",
+  };
+  const commit = (
+    await run(["git", "-C", bare, "commit-tree", tree, "-m", "names"], {
+      env: { ...process.env, ...commitEnv },
+    })
+  ).stdout.trim();
+  const moved = await git(["update-ref", "refs/heads/main", commit]);
+  expect(moved.code, moved.stderr).toBe(0);
+  return { root, bare };
+}
+
+const NAMES = {
+  "README.md": "# names\n",
+  "readme.md": "# the same name in other capitals\n",
+  "what?.md": "what?\n",
+  "a:b.txt": "a and b\n",
+  "CON.txt": "a device name\n",
+  "site/index.html": "<h1>site</h1>\n",
+};
+
+describe("U-110: a repository with names Windows cannot hold (W8j-wf-wincopy)", {
+  timeout: 120_000,
+}, () => {
+  beforeAll(() => useNameRulesOf(ON_WINDOWS ? null : "windows"));
+  afterAll(() => useNameRulesOf(null));
+
+  it.runIf(ON_WINDOWS)(
+    "Git for Windows itself refuses the checkout of such a tree: the clone fails after fetching (the reason for the refusal below)",
+    async () => {
+      const { root, bare } = await plumbedRepo(NAMES);
+      const r = await run(["git", "clone", "-q", bare, join(root, "plain")]);
+      expect(r.code).not.toBe(0);
+      expect(r.stderr).toMatch(/invalid path/i);
+    },
+  );
+
+  it("GitOps.clone checks the tree's names before any file is written: it refuses with the names, leaves no folder, and a tree Windows can hold is checked out as before", async () => {
+    const { root, bare } = await plumbedRepo(NAMES);
+    const dir = join(root, "copy");
+    const err = await new GitOps({ cwd: dir, identity }).clone(bare).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(ForerunnerError);
+    expect((err as ForerunnerError).message).toBe(cannotHoldSentence(CANNOT));
+    expect((err as ForerunnerError).details).toEqual({ reason: CANNOT_HOLD_REASON, paths: CANNOT });
+    expect(existsSync(dir), "no half-written folder is left").toBe(false);
+
+    // The names, read from what a copy fetched (the executor's and the Files copy's check).
+    const fine = await plumbedRepo({ "README.md": "# fine\n", "site/index.html": "<h1>ok</h1>\n" });
+    const ok = new GitOps({ cwd: join(fine.root, "copy"), identity });
+    await ok.clone(fine.bare);
+    expect(readdirSync(join(fine.root, "copy")).sort()).toEqual([".git", "README.md", "site"]);
+    expect((await ok.status()).dirty).toBe(false);
+    expect(await ok.pathsCannotHold("origin/main")).toEqual([]);
+    await run(["git", "-C", join(fine.root, "copy"), "remote", "set-url", "origin", bare]);
+    await ok.fetch();
+    expect(await ok.pathsCannotHold("origin/main")).toEqual(CANNOT);
+    expect(await ok.pathsCannotHold("origin/no-such-branch")).toEqual([]);
+  });
+
+  it("a task on such a repository waits for the person with the names: no specialist runs, nothing is paid, no folder is left and nothing reaches GitHub", async () => {
+    const { root, bare } = await plumbedRepo(NAMES);
+    const clock = new SimulatedClock("2026-03-03T08:00:00Z");
+    const store = await openStore({ url: "sqlite::memory:", clock });
+    const human = (
+      await store.human.insert({
+        name: "J",
+        email: "j@x.test",
+        timezone: "UTC",
+        notify_prefs: {},
+        default_autonomy: 2,
+        monthly_cap_usd_micro: 1,
+        locale: "en",
+      })
+    ).id;
+    const agent = (
+      await store.agent.insert({
+        name: "Alice",
+        owner_human_id: human,
+        model_config: {},
+        memory_location: "l",
+        status: "active",
+        kind: "principal",
+      })
+    ).id;
+    const project = (
+      await store.project.insert({
+        name: "Names",
+        goal: "g",
+        repos: ["o/names"],
+        stage: "s",
+        status: "active",
+        budget_usd_micro: 1,
+        autonomy_level: 2,
+        summary_cache: {},
+        data_assets: [],
+        settings: {},
+        small_project_mode: false,
+        active: true,
+      })
+    ).id;
+    const session = await store.session.insert({
+      agent_id: agent,
+      project_id: project,
+      trigger: "manual",
+      plan: {},
+      budget_cap_usd_micro: 5_000_000,
+      step_cap: 100,
+      spent_usd_micro: 0,
+      steps: 0,
+      status: "running",
+      summary: "",
+      handoff: {},
+      runner: "pc",
+    });
+    const task = await store.task.insert({
+      project_id: project,
+      title: "Add a contact page",
+      outcome: "site/contact.html exists",
+      acceptance_criteria: ["site/contact.html exists"],
+      risk_tier: 1,
+      status: "in_progress",
+      priority: 5,
+      depends_on: [],
+      budget_usd_micro: 1,
+      est_cost_usd_micro: 1,
+      actual_cost_usd_micro: 0,
+      attempt: 0,
+      reason: "seed",
+    });
+    const host = new MemoryGitHost("alice");
+    await host.createRepo({ owner: "o", name: "names", private: true, cloneUrl: bare });
+    let specialistRuns = 0;
+    const worktreeRoot = join(root, "wt");
+    const exec = new PrTaskExecutor({
+      store,
+      clock,
+      host,
+      inner: {
+        async execute() {
+          specialistRuns += 1;
+          return { outcome: "done", summary: "no worktree", costUsdMicro: 1000 };
+        },
+        withWorktree: () => ({
+          async execute() {
+            specialistRuns += 1;
+            return { outcome: "done", summary: "wrote", costUsdMicro: 1000, checksPassed: true };
+          },
+        }),
+      },
+      repoFor: async () => ({ clone: bare, repo: { owner: "o", name: "names" }, base: "main" }),
+      worktreeRoot,
+      identity,
+    });
+    const tokens = new TokenIssuer({ now: () => clock.now() });
+    const res = await exec.execute({
+      task,
+      session,
+      token: tokens.issue({
+        runId: "r",
+        sessionId: session.id,
+        agentId: agent,
+        ownerHumanId: human,
+        projectId: project,
+        allowedTools: ["echo"],
+        allowedPaths: [],
+        allowedDomains: [],
+        grantedSecrets: [],
+        budgetUsdMicro: 1_000_000,
+        depth: 0,
+        maxDepth: 2,
+        autonomy: 2,
+        planApproved: false,
+        expiresAt: new Date(clock.now() + 3_600_000).toISOString(),
+      }),
+      budget: new SessionBudget({
+        sessionId: session.id,
+        budgetUsdMicro: 5_000_000,
+        stepCap: 100,
+        deadlineMs: clock.now() + 3_600_000,
+        reserveShare: 0.2,
+      }),
+      item: { taskId: task.id, title: task.title, specialist: "coder", estimateUsdMicro: 1 },
+      signal: new AbortController().signal,
+    });
+    expect(res).toMatchObject({
+      outcome: "needs_human",
+      summary: cannotHoldSentence(CANNOT, "o/names"),
+      costUsdMicro: 0,
+    });
+    expect(specialistRuns).toBe(0);
+    const left = existsSync(worktreeRoot) ? readdirSync(worktreeRoot) : [];
+    expect(
+      left.filter((d) => existsSync(join(worktreeRoot, d, ".git"))),
+      "no task folder with a checkout",
+    ).toEqual([]);
+    expect(await host.listPullRequests({ owner: "o", name: "names" })).toEqual([]);
+    const branches = await run([
+      "git",
+      "-C",
+      bare,
+      "for-each-ref",
+      "--format=%(refname)",
+      "refs/heads",
+    ]);
+    expect(branches.stdout.trim().split("\n")).toEqual(["refs/heads/main"]);
+    await store.close();
+  });
+});

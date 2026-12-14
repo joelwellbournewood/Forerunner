@@ -294,3 +294,25 @@ Each now gets the pin at its next use: a reused task worktree at its next run's 
 checkout at its fetch, a project's folder at its session-end commit. A failure to write it is
 logged and changes nothing else. The critic's diff and the project checks' "scripts before" read
 run git themselves and rely on the folder's config, which these pins set.
+
+## Amendment: no copy of a repository with names this computer cannot hold (U-110, W8j-wf-wincopy, 2026-12-14)
+
+On Windows, a repository holding a name Windows cannot hold as a file (`what?.md`, `a:b.txt`,
+`CON.txt`, `readme.md` beside `README.md`) got no working copy: Git for Windows refuses the
+checkout after the clone (exit 128, "invalid path"), leaving a folder whose every file reads as
+deleted, so the docs, the Files tab and every task of that project failed, and two names in other
+capitals overwrite each other in a checkout. Two ways were weighed. A copy with those paths left
+out (a sparse checkout, said once on the project) does not work: Git for Windows refuses such
+names in the index as well, so a sparse checkout that excludes them fails the same way, unless
+`core.protectNTFS`, its guard for the `.git` folder, is turned off, which this app does not do on
+the person's computer. Decision: a plain refusal that names the files. Every clone is made
+without a checkout first; when the tree holds such names (Windows' rules, on Windows only) the
+folder is removed and nothing is checked out, so there is never a half-written folder a run could
+commit and push from. The project's Files tab says it in place of the copy's line ('Windows cannot
+hold CON.txt, a:b.txt, readme.md and 1 more from alice/site, so this computer makes no copy of it:
+rename them in the repository, then try again. Windows refuses ...'); a task's run waits for the
+person with the same sentence on its card, before any model call; a merge that brings such names
+to a copy that exists stops it as a changed file does, with the names. Renaming them in the
+repository is the way on; the next refresh, merge or Start picks it up. Off Windows nothing
+changes. (`GitOps.clone` and `pathsCannotHold`, capabilities.md; the copy, runtime.md; the
+sentence, platform-notes.md.)

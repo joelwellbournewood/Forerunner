@@ -264,7 +264,10 @@ describe("GitOps", { timeout: 120_000 }, () => {
     };
     const token = "ghp_testtokenvalueXXXXXXXXXXXXXXXXXXXXXXXX"; // not-a-secret
     const g = new GitOps({ cwd: join(tmpdir(), "nope"), auth: { token }, identity, runner });
-    await g.clone("http://127.0.0.1:1/acme/service.git");
+    // U-110: a clone that checks its files out reads the tree's names first, with local git
+    // commands in the new folder (this stand-in runner makes none); `noCheckout` keeps this to
+    // the one call that reaches the remote.
+    await g.clone("http://127.0.0.1:1/acme/service.git", { noCheckout: true });
     expect(calls).toHaveLength(1);
     const [clone] = calls;
     if (!clone) throw new Error("no git call recorded");
@@ -302,7 +305,9 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(clone.env.GCM_INTERACTIVE).toBe("never");
     // Without a token nothing about http.extraheader reaches git, and helpers are still off.
     calls.length = 0;
-    await new GitOps({ cwd: join(tmpdir(), "nope"), identity, runner }).clone("http://x/y.git");
+    await new GitOps({ cwd: join(tmpdir(), "nope"), identity, runner }).clone("http://x/y.git", {
+      noCheckout: true,
+    });
     const bare = calls[0]?.env ?? {};
     expect(Object.values(bare).some((v) => v === "http.extraheader")).toBe(false);
     expect(Object.values(bare).some((v) => /bearer|basic/i.test(v ?? ""))).toBe(false);
@@ -350,7 +355,8 @@ describe("GitOps", { timeout: 120_000 }, () => {
       runner,
       timeoutMs: 1500,
     });
-    await scoped.clone("http://user:pw@127.0.0.1:1/acme/service.git?q=1#f");
+    // U-110: `noCheckout`, as above: only the call that reaches the remote.
+    await scoped.clone("http://user:pw@127.0.0.1:1/acme/service.git?q=1#f", { noCheckout: true });
     const env = calls[0]?.env ?? {};
     const basic = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`;
     // The token sits on the repository URL's key only (credentials, query and fragment
@@ -361,7 +367,7 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(calls[0]?.argv.join(" ")).not.toContain(token);
     // A remote outside the token's origin gets no header at all (and no reset either).
     calls.length = 0;
-    await scoped.clone("http://other.example/acme/service.git");
+    await scoped.clone("http://other.example/acme/service.git", { noCheckout: true });
     expect(headerEntries(calls[0]?.env ?? {})).toEqual([]);
     expect(tokenHeaderKey("https://github.com")).toBe("http.https://github.com/.extraheader");
     expect(tokenHeaderKey("HTTPS://GitHub.com:443/")).toBe("http.https://github.com/.extraheader");

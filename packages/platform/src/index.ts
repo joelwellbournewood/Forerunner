@@ -9,3 +9,4 @@ export * from "./os.ts";
 export * from "./paths.ts";
 export * from "./plain-output.ts";
 export * from "./shell.ts";
+export * from "./windows-names.ts";

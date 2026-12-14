@@ -317,7 +317,8 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
   const delay = rawDelay ? Number(rawDelay) : 250;
   const criticDelay = Number((env.FORERUNNER_BENCH_CRITIC_DELAY_MS ?? "").trim() || 0);
   const chatHold = Number((env.FORERUNNER_BENCH_CHAT_HOLD_MS ?? "").trim() || 0);
-  // FORERUNNER_BENCH_PLAN: `chain`, `research`, or both (`chain,research`).
+  // FORERUNNER_BENCH_PLAN: `chain`, `research`, `sibling-files` (U-110), or several
+  // (`chain,research`).
   const plans = list(env.FORERUNNER_BENCH_PLAN).map((v) => v.toLowerCase());
   const searchMode = (env.FORERUNNER_BENCH_SEARCH_MODE ?? "").trim().toLowerCase();
   return {
@@ -334,6 +335,7 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
       ),
       risk2: list(env.FORERUNNER_BENCH_RISK2),
       skills: planSkillsOf(env.FORERUNNER_BENCH_PLAN_SKILLS),
+      siblingFiles: plans.includes("sibling-files"),
     },
     fail: list(env.FORERUNNER_BENCH_FAIL),
     failMode:

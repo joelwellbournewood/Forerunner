@@ -5021,3 +5021,19 @@ included); `test/real-daemon-tasks.test.ts` "U-105 (F13)" and "U-105 (F6)", and
   before, it gave such a row a task's "#5 merges when its checks pass." and no Merge). Test:
   `project-overview.test.tsx` "F18 (U-107), the join", for a docs and a take-out row. The phone
   reads neither.
+
+## No copy for names Windows cannot hold (U-110, W8j-wf-wincopy, 2026-12-14, [ADR 0113](../decisions/0113-the-copy-follows-every-merge-and-local-only.md))
+
+The Files tab's `repositoryLine` (`FilesTab.tsx`) reads `copy.stopped.reason`. A copy never made
+because the repository holds names this computer cannot hold (`reason: "names"` with
+`updatedAt: null`) shows the daemon's `line` alone: 'Windows cannot hold CON.txt, a:b.txt and
+what?.md from org/atlas, so this computer makes no copy of it: rename them in the repository, then
+try again. Windows refuses ...' (before: "This computer's copy of org/atlas." over an empty tree,
+with no word of why). A copy that exists and stopped following for such names keeps R-copystuck's
+form ("... has not followed merges since 14:05. Windows cannot hold a:b.txt: rename it in the
+repository and the copy follows again. ..."). The fake daemon's copies accept `"names"`
+(`apps/ui/test/fake-daemon.ts`). Tests: `project-overview.test.tsx` "no copy because the repository
+holds names Windows cannot hold" and the real daemon's `real-daemon-wincopy.test.ts`. A task on
+such a repository reads its "could not run" card and log line (runtime.md, U-110); the plan card's
+added waits read as any "after" (`intakeCardOf`, desktop and phone). The phone reads no copy line;
+its Inbox and plan card read the same fields as before, so nothing changed there.

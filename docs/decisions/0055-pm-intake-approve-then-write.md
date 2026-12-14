@@ -150,3 +150,22 @@ changes:
    fails has no standard doc set until an intake is approved (the creation deferred the G.5
    scaffold); the reject note says so. `INTAKE_TIMEOUT_MS` and `INTAKE_MAX_TOKENS` are gone:
    the call's timeout and output cap are the planning mode's settings (ADR 0072).
+
+## Amendment: a check that names a sibling's file waits for it (U-110, X-6, 2026-12-14)
+
+A proposal's task could carry an acceptance criterion naming a file that only another task of
+the same plan writes ("sitemap.xml exists and names index.html" beside the task that makes
+index.html). Each task starts from the default branch with the work of the tasks it waits for, so
+until the other pull request was merged the file was not in its folder and the review sent it back
+on every run, paying each time (four times each on the stand-ins, CI 47653778539). Decision: before
+the card is stored, such a task waits for the task that writes the file, when the file is not on
+the default branch (not in the folder, for a project without a repository), unless it already
+waits for it, directly or through another task, or the wait would make a loop. The wait is an
+ordinary dependency: the plan card shows it as "after ...", the person can still edit it, and
+Approve writes it as any other. The criterion is never rewritten: what the task must show stays
+the planner's and the person's. No prompt changed and no model call was added; a file the default
+branch cannot be read for counts as not there (a wait too many costs time, never a paid run).
+Which files a criterion names, and which task writes one, is read from the words (a relative path
+with a known extension; the task whose title names it, else whose outcome does), so a file named
+in other words is not seen. `session/plan-files.ts`, `IntakeService.withPlannedFileWaits`
+(runtime.md, U-110).

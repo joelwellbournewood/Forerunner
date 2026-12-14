@@ -1141,9 +1141,13 @@ export interface FakeDaemonState {
     {
       updatedAt: string | null;
       localOnly: { folder: string | null; line: string } | null;
-      /** leftovers7-merge2 (R-copystuck): the copy stopped following what is merged, and why. */
+      /**
+       * leftovers7-merge2 (R-copystuck): the copy stopped following what is merged, and why.
+       * U-110: `names`, the repository holds names this computer cannot hold (with `updatedAt`
+       * null, no copy was made).
+       */
       stopped?: {
-        reason: "changed" | "in_the_way" | "other";
+        reason: "changed" | "in_the_way" | "other" | "names";
         files: string[];
         line: string;
       };

@@ -29,9 +29,12 @@ export function repositoryLine(
   fullName: string,
   updatedAt: string | null | undefined,
   now = new Date(),
-  stopped?: { line: string } | null,
+  stopped?: { line: string; reason?: string } | null,
 ): string {
   const where = "Work waiting in a pull request is on the Overview.";
+  // U-110 (W8j-wf-wincopy): no copy was made, because the repository holds names this computer
+  // cannot hold: the daemon's line names them and says what to do.
+  if (stopped?.reason === "names" && !updatedAt) return stopped.line;
   // leftovers7-merge2 (R-copystuck): a copy that stopped following what is merged says so and
   // why (the daemon's line), never "As merged" with a time that no longer moves.
   // W14-5 (polish-words): two sentences, what happened and what to do; the pull requests' line

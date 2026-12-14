@@ -1482,3 +1482,48 @@ docs pull requests were not checked before the task's branch") and the task goes
 executor behaves as before. Case: `intake-docs-no-conflict.test.ts` ("F18 round 3"), through a
 real `PrTaskExecutor` on the fake GitHub, which also checks that the composed executor has the
 dep.
+
+## U-110: GitHub's limit after a paid run, and names this computer cannot hold (step3-github, 2026-12-14)
+
+**GitHub's rate limit keeps the paid work (W8j-lce-paidlimit).** In `pushAndOpen`, a
+`provider_rate_limit` from GitHub (`githubLimitOf`: the primary limit, a 403 or 429 with
+`x-ratelimit-remaining: 0`, or the secondary one) at the reads before the push or at the pull
+request's open now takes the no-answer path: `keepUntilGitHubAnswers` writes the hold file
+(`waitsForGitHub`) and returns `in_review` with `prWaitsForGitHub` and `prLimit` (the limit), logged
+at info as "work kept on this computer: GitHub's limit refused its pull request" with `liftsAt`.
+Before, it was rethrown after `settleAhead`, and the runner failed the paid task. Any other
+refusal still fails as before. `openWaitingPullRequest` opens it later (`pushKept` is idempotent:
+it finds a pull request already open on the branch); the runner does not call it while the limit
+it was given still holds (runtime.md, U-110).
+
+**Names this computer cannot hold (W8j-wf-wincopy).** On Windows, Git for Windows refuses to check
+out a tree with a name Windows cannot hold as a file (`what?.md`, `a:b.txt`, `CON.txt`, and
+`readme.md` beside `README.md` overwrite each other): the clone exits 128 ("invalid path") after
+fetching, with a folder whose every file reads as deleted. Leaving the names out is no way either:
+a sparse checkout that excludes them fails the same way ("invalid path"), because Git for Windows
+refuses them in the index too unless `core.protectNTFS` (its guard for the `.git` folder) is
+turned off. So such a repository gets no copy on that computer, and the refusal names the files:
+
+- `GitOps.clone` always clones with `--no-checkout`. Unless the caller asked for no checkout, it
+  then reads the tree's names (`pathsCannotHold("HEAD")`: `ls-tree -r -z --name-only`, then
+  `pathsThisComputerCannotHold` of `@forerunner/platform`, platform-notes.md). Any found: the folder
+  is removed and a `ForerunnerError("validation", cannotHoldSentence(names))` is thrown with
+  `details: { reason: CANNOT_HOLD_REASON, paths }` (`cannotHoldOf` reads it back). None: `reset
+  --hard -q` checks the files out (an empty repository has nothing to check out); a checkout git
+  still refuses removes the folder before the error.
+- `GitOps.pathsCannotHold(ref)`: the names of `ref`'s tree this computer cannot hold; none for a
+  ref that is not there.
+- `PrTaskExecutor.executeIn`: a clone refused for names, or `origin/<base>` holding such names in a
+  folder that exists (a name added on GitHub since), returns `needs_human` with
+  `cannotHoldSentence(names, "owner/name")` and no cost, before any model call; the runner makes
+  its "could not run" card. Nothing is committed or pushed and no folder is left.
+- Off Windows the rules apply nothing, so nothing changes there.
+
+Cases: `packages/capabilities/test/windows-names-copy.test.ts`, on a repository made with git's
+plumbing (`hash-object`, `update-index --cacheinfo` with `core.protectNTFS=false`) on every
+platform, with Windows' rules off Windows (`useNameRulesOf("windows")`): the clone refuses and
+leaves no folder, a tree Windows can hold is checked out as before, `pathsCannotHold` after a
+fetch, and the executor's `needs_human` with no specialist run, no folder, no pull request and no
+branch. On the Windows unit shards it also runs Git for Windows' own clone of that tree, which
+fails with "invalid path" (the reason for the refusal). Before: the clone succeeded off Windows
+with these rules and the executor ran the specialist.

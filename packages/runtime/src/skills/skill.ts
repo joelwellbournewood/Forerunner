@@ -1,5 +1,6 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "@forerunner/platform/paths";
+import { windowsUnsafePaths as platformUnsafePaths } from "@forerunner/platform/windows-names";
 import { isSkillName } from "./name.ts";
 import { holdsCredentialShape } from "./secret-shapes.ts";
 
@@ -246,16 +247,8 @@ export function windowsLeftOutLine(
   return `${namedPaths(paths)} ${one ? "is" : "are"} left out because Windows cannot hold ${one ? "it" : "them"} (a name with : ? * < > | or a quote, the same name in other capitals, or a path too long).`;
 }
 
-/** Names Windows keeps for devices, with or without an extension. */
-const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
-const WINDOWS_BAD_CHARS = new Set(["<", ">", ":", '"', "|", "?", "*", "\\"]);
-
 /** skills-find (SK-14): true when Windows cannot hold a file or folder with this one name. */
-export function windowsCannotName(segment: string): boolean {
-  if (WINDOWS_RESERVED.test(segment) || /[. ]$/.test(segment)) return true;
-  for (const ch of segment) if (WINDOWS_BAD_CHARS.has(ch) || ch.charCodeAt(0) < 32) return true;
-  return false;
-}
+export { windowsCannotName } from "@forerunner/platform/windows-names";
 
 /**
  * The order a walk of sorted folders finds two posix paths in (readSkill's order): folder by
@@ -276,33 +269,13 @@ export function walkOrder(a: string, b: string): number {
  * skills-find (SK-14): the paths (posix, in walk order) a Windows folder could not hold: a name
  * with a character Windows refuses, a device name, a name ending in a dot or a space, a path
  * longer than `maxChars` (SKILL_PATH_CHARS inside a skill), or a path that differs from an
- * earlier one only in capitals, as a file or as a folder of one (the first in order is kept, the
- * same on every computer).
+ * earlier one only in capitals (the rules are the platform's, `@forerunner/platform`, U-110).
  */
 export function windowsUnsafePaths(
   paths: readonly string[],
   opts: { maxChars?: number } = {},
 ): Set<string> {
-  const max = opts.maxChars ?? SKILL_PATH_CHARS;
-  const out = new Set<string>();
-  const files = new Set<string>();
-  const folders = new Set<string>();
-  for (const p of paths) {
-    if (p.length > max || p.split("/").some(windowsCannotName)) {
-      out.add(p);
-      continue;
-    }
-    const parts = p.toLowerCase().split("/");
-    const above = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join("/"));
-    const folded = parts.join("/");
-    if (files.has(folded) || folders.has(folded) || above.some((f) => files.has(f))) {
-      out.add(p);
-      continue;
-    }
-    files.add(folded);
-    for (const f of above) folders.add(f);
-  }
-  return out;
+  return platformUnsafePaths(paths, { maxChars: opts.maxChars ?? SKILL_PATH_CHARS });
 }
 
 /**

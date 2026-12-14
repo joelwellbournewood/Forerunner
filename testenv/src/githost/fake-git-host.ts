@@ -104,6 +104,24 @@ export interface SecondaryLimit {
   times?: number;
 }
 
+/**
+ * U-110 (W8j-lce-paidlimit): GitHub's primary rate limit on chosen requests, as
+ * `FakeGitHost.primaryLimit` answers it: no requests left (`X-RateLimit-Remaining: 0`) until
+ * `X-RateLimit-Reset`, `resetSec` seconds after the answer, with a 403 (GitHub's usual answer)
+ * or a 429.
+ */
+export interface PrimaryLimit {
+  status: 403 | 429;
+  /** Seconds from the answer to the reset GitHub names (`X-RateLimit-Reset`). */
+  resetSec: number;
+  /** Only requests with this method (GET, POST, PATCH, PUT, DELETE); all when absent. */
+  method?: string;
+  /** Only requests whose path matches; all when absent. */
+  path?: RegExp;
+  /** Only this many answers, then the limit clears itself; every request while absent. */
+  times?: number;
+}
+
 /** GitHub's own words for its secondary rate limit (REST). */
 export const SECONDARY_LIMIT_MESSAGE =
   "You have exceeded a secondary rate limit. Please wait a few minutes before you try again. If you reach out to GitHub Support for help, please include the request ID.";
@@ -135,6 +153,15 @@ export class FakeGitHost {
    * (`host.secondaryLimit = { status: 403, retryAfterSec: 600, method: "PATCH" }`).
    */
   secondaryLimit: SecondaryLimit | null = null;
+  /**
+   * U-110 (W8j-lce-paidlimit): GitHub's primary rate limit on chosen requests, on demand. While
+   * set, each API request that matches (`method`, `path`) is answered as GitHub answers a token
+   * with no requests left: `status` (403 or 429), GitHub's message, `X-RateLimit-Remaining: 0`
+   * and `X-RateLimit-Reset` `resetSec` seconds on; with `times`, only that many requests, then it
+   * clears itself. git over HTTP is never limited. Off (null) by default; a test sets it
+   * (`host.primaryLimit = { status: 403, resetSec: 3600, method: "POST", path: /\/pulls$/ }`).
+   */
+  primaryLimit: PrimaryLimit | null = null;
 
   private constructor(opts: FakeGitHostOptions) {
     this.clock = opts.clock ?? systemClock;
@@ -754,6 +781,35 @@ export class FakeGitHost {
         );
         if (limit.retryAfterSec !== undefined)
           res.headers.set("Retry-After", String(limit.retryAfterSec));
+        return res;
+      }
+      // U-110: the primary limit on chosen requests, when a test set it.
+      const primary = this.primaryLimit;
+      if (
+        primary &&
+        (!primary.method || primary.method.toUpperCase() === c.req.method.toUpperCase()) &&
+        (!primary.path || primary.path.test(c.req.path))
+      ) {
+        if (primary.times !== undefined) {
+          primary.times -= 1;
+          if (primary.times <= 0) this.primaryLimit = null;
+        }
+        const who = auth.token ? `user ID ${store.user(auth.token.owner)?.id ?? 0}` : "127.0.0.1";
+        const res = c.json(
+          {
+            message: `API rate limit exceeded for ${who}.`,
+            documentation_url: `${DOCS_URL}/overview/resources-in-the-rest-api#rate-limiting`,
+          },
+          primary.status,
+        );
+        res.headers.set("X-RateLimit-Limit", String(rate.limit));
+        res.headers.set("X-RateLimit-Remaining", "0");
+        res.headers.set(
+          "X-RateLimit-Reset",
+          String(Math.floor(this.clock.now() / 1000) + primary.resetSec),
+        );
+        res.headers.set("X-RateLimit-Used", String(rate.limit));
+        res.headers.set("X-RateLimit-Resource", "core");
         return res;
       }
       const setRateHeaders = (headers: Headers) => {

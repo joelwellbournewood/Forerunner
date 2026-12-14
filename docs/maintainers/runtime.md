@@ -16115,3 +16115,67 @@ switch through `model.settings.set`, the unmeasured tester and writer, the defau
 `helpers-container.integration.test.ts` (check2), `helpers-eval-driver.test.ts`, and the UI's
 `real-daemon-helpers-visible.test.ts`, `real-daemon-helpers.test.ts` (a repository project:
 nothing pushed or written on GitHub while the helper runs) and `settings-helpers.test.tsx`.
+
+## U-110: GitHub's limit after a paid run, a plan's sibling files, names Windows cannot hold (step3-github, 2026-12-14)
+
+**GitHub's rate limit at a paid run's pull request (W8j-lce-paidlimit).** Before, the executor
+rethrew a `provider_rate_limit` at the push's reads or at the pull request's open, and the runner
+failed the task with '<limit>, so this run stopped.' although its work was done and committed on
+this computer; running it again paid for it twice. Now the executor keeps the work as it keeps it
+when GitHub does not answer (capabilities.md, U-110) and its result carries
+`TaskExecutionResult.prLimit` (`GithubLimit`: when it lifts, read or change). The runner:
+
+- logs one line of kind `pull_request_limited` after the run, `prLimitLine(title, limitClause(...))`
+  ('GitHub's limit on changes is reached until 14 December 17:14, so the pull request of "X" did
+  not open: it opens at your next Start once the limit lifts.'), instead of `prWaitsLine`;
+- reviews the work as for any kept work (`prWaitsForGitHub`), and at an accept calls
+  `openOrKeepWaiting(task, c, "accepted", result.prLimit)`: while the limit holds (`liftsAt` in
+  the future, or none given) it does not call GitHub again and keeps the task waiting with that
+  limit (`waits` with `limit`), with no second `pull_request_limited` line. The task is `done`,
+  its row 'Accepted · pull request opens once GitHub's limit lifts' and its detail 'Its work is
+  kept on this computer, and your next Start after GitHub's limit on changes lifts at ... opens
+  its pull request.' (the existing words of a kept pull request under a limit);
+- never fails the task for the limit. The next Start after the limit opens the pull request
+  through the Start-time opening of kept pull requests, with no model call. There is no timer:
+  "when the limit resets" is the first Start after it.
+
+The limit's time comes from GitHub's `x-ratelimit-reset` (wall time); the runner compares it with
+its own clock. Case: `apps/ui/test/real-daemon-github-limit.test.ts` ("U-110: GitHub's rate limit
+on the pull request of a finished, paid task"), the stand-in answering the primary limit
+(`FakeGitHost.primaryLimit`, testing.md) on the pull request's create; before: the task 'Failed:
+GitHub's limit on changes is reached until ..., so this run stopped.'
+
+**A check that names a file another task of the plan writes (X-6).** `IntakeService.proposeNow`
+passes the drafted proposal through `withPlannedFileWaits` before the card is stored:
+`waitForPlannedFiles` (`session/plan-files.ts`, no I/O) finds, for each task with a key, the files
+its acceptance criteria name (`filesNamedIn`: a relative path with a known extension, web
+addresses and `..` left out) that it does not write itself (`filesWrittenBy`: the files its title
+names, else its outcome's), and the other tasks of the plan that write them. When such a file is
+not on the default branch (`gitHost.getFile` for a repository project, the folder for one without;
+a read that fails counts as not there), the task waits for each task that writes it (its key added
+to `dependsOn`), unless it already waits for it, directly or through other tasks, or the wait
+would make a loop; at most 50 waits a task (the plan's own limit). Each added wait is logged at
+info ("intake: a task waits for the task that writes a file its criteria name"). The plan card
+shows it as any wait ('· after "X"'); nothing is asked of the model and no prompt changed. Before,
+such a task started from the default branch without the file and the review sent it back on every
+run (four times each on the stand-ins). Cases: `apps/ui/test/real-daemon-plan-files.test.ts`
+(the planner stand-in's `sibling-files` plan, testing.md: the card, Approve and start, every task
+accepted on its first run; and a repository that has the file: no wait) and
+`packages/runtime/test/plan-files.test.ts` (the rule's edges).
+
+**A repository with names Windows cannot hold (W8j-wf-wincopy).** The project's copy
+(`ProjectDocs`): both first clones go through `cloneCopy`, which on a refusal for names this
+computer cannot hold (`cannotHoldOf`: `GitOps.clone` throws it and leaves no folder,
+capabilities.md) writes the names to `<worktreeRoot>/<project>.cannot-hold.json`, beside the
+copy's folder, and rethrows; a clone that works removes that record. `copyView` with no `.git`
+and the record answers `updatedAt: null` and `stopped: { reason: "names", files, line }`, the line
+`cannotHoldSentence(files, "owner/name")`. A merge that brings such names to a copy that exists
+stops it as R-copystuck does (`backToBase` checks `origin/<base>` with `git.pathsCannotHold`
+first): `copyStoppedLine` reason `names`, 'Windows cannot hold a:b.txt: rename it in the
+repository and the copy follows again. Windows refuses ...'. The scaffold, the status write and
+the repository skills read then fail with the same sentence in the log; a task's run says it on
+its card (capabilities.md). The words (`@forerunner/platform`'s `cannotHoldSentence`): the names
+and what to do in the first sentence, the one the session log and a card's first line keep, then
+why (`WINDOWS_REFUSES_SENTENCE`, with no "? " that would cut it into sentences there). Case:
+`apps/ui/test/real-daemon-wincopy.test.ts` (Windows' rules applied off Windows with
+`useNameRulesOf`; the task, its card, the log, nothing pushed, no folder left, and the Files route).

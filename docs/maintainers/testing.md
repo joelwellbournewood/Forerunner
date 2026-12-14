@@ -4416,6 +4416,32 @@ version, Take this work out, through the UI client) and
 `packages/runtime/test/github-limit-readers.test.ts` (every other reader, table-driven, plus the
 merge record, session log line, task words and session result).
 
+## GitHub's primary limit, a plan with sibling files, names Windows cannot hold (U-110, 2026-12-14)
+
+`FakeGitHost.primaryLimit = { status: 403 | 429, resetSec, method?, path?: RegExp, times? }`
+makes the stand-in answer the matching API requests with GitHub's primary limit: the "API rate
+limit exceeded" body and `X-RateLimit-Limit`, `X-RateLimit-Remaining: 0`, `X-RateLimit-Reset`
+(now plus `resetSec`), `X-RateLimit-Used` and `X-RateLimit-Resource: core`; `null` ends it. With
+`resetSec` above the GitHub host's own wait (120 s) the daemon sees the limit. Used by
+`apps/ui/test/real-daemon-github-limit.test.ts` ("U-110: GitHub's rate limit on the pull request of
+a finished, paid task", W8j-lce-paidlimit) on the pull request's create.
+
+The stand-in GitHub's git runs with `core.protectNTFS=false` (`testenv/src/githost/git.ts`), so it
+holds any name GitHub holds (`what?.md`, `a:b.txt`, `CON.txt`, `readme.md` beside `README.md`) on
+every computer, Windows included, as its plumbing writes them (`hash-object`, `update-index
+--cacheinfo`). `apps/ui/test/real-daemon-wincopy.test.ts` seeds such a repository and applies
+Windows' rules off Windows (`useNameRulesOf`, platform-notes.md);
+`packages/capabilities/test/windows-names-copy.test.ts` makes one with git's plumbing itself and,
+in the unit shards on windows-latest, runs Git for Windows' own clone of it (the W8j-wf-wincopy
+"Windows CI exercises the real path": the UI suite does not run on the Windows CI jobs, the unit
+shards do).
+
+`FORERUNNER_BENCH_PLAN=sibling-files` (`testenv/src/bench/plans.ts`, `role-player.ts`) makes the
+planner stand-in's pages plan give the sitemap and the README the checks that named a sibling's
+file in CI 47653778539 ("sitemap.xml exists and names index.html", "README.md explains how to open
+index.html in a browser"), both waiting on nothing, as a real plan can. Used by
+`apps/ui/test/real-daemon-plan-files.test.ts` (X-6). Without it the plan is as before.
+
 ## The injection suite's `helper` channel (helpers-core, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
 
 `INJECTION_CHANNELS` gains `helper` (a test changed for the design). A helper case says where its

@@ -134,6 +134,7 @@ import {
   MAX_QUESTION_CHARS,
   PERSON_SPECIALIST,
 } from "./person-questions.ts";
+import { waitForPlannedFiles } from "./plan-files.ts";
 import {
   applyProjectPlan,
   isShortBrief,
@@ -1279,6 +1280,43 @@ export class IntakeService {
 
   constructor(private readonly deps: IntakeDeps) {}
 
+  /**
+   * U-110 (X-6, the plan check before Approve): a task whose acceptance criteria name a file that
+   * is not on the default branch (the workspace, for a project without a repository) and that
+   * another task of the plan writes waits for that task (`waitForPlannedFiles`), so its run
+   * starts with that file; before, the review sent it back on every run. GitHub not answering
+   * counts as the file not being there.
+   */
+  private async withPlannedFileWaits(
+    project: ProjectRow,
+    proposal: IntakeProposal,
+  ): Promise<IntakeProposal> {
+    const plan = proposal.plan;
+    const repo = repoRefOf(project.repos[0]);
+    const workspace = this.workspaceDir(project.id);
+    const all = [...plan.milestones.flatMap((m) => m.tasks), ...plan.tasks];
+    const { tasks, added } = await waitForPlannedFiles(all, async (path) =>
+      repo
+        ? (await this.deps.gitHost.getFile(repo, path)) !== null
+        : existsSync(join(workspace, path)),
+    );
+    if (!added.length) return proposal;
+    this.logger.info("intake: a task waits for the task that writes a file its criteria name", {
+      projectId: project.id,
+      added,
+    });
+    let i = 0;
+    const next = () => tasks[i++] as (typeof all)[number];
+    return {
+      ...proposal,
+      plan: {
+        ...plan,
+        milestones: plan.milestones.map((m) => ({ ...m, tasks: m.tasks.map(next) })),
+        tasks: plan.tasks.map(next),
+      },
+    };
+  }
+
   /** `<projectsRoot>/<project id>/workspace`: the doc root of a project without a repository. */
   workspaceDir(projectId: string): string {
     return join(this.deps.projectsRoot, safeSegment(projectId, "project"), "workspace");
@@ -2020,8 +2058,12 @@ export class IntakeService {
     const drafted = withBoundedEstimates(
       withOwnersContent(called.proposal, [given, project.goal].filter(Boolean).join("\n"), changes),
     );
-    // The plan-only form writes no document, whatever the reply drafted.
-    const proposal = planOnly ? { ...drafted, docs: {} } : drafted;
+    // The plan-only form writes no document, whatever the reply drafted. U-110 (X-6): a task
+    // whose criteria name a file only another task of the plan writes waits for that task.
+    const proposal = await this.withPlannedFileWaits(
+      project,
+      planOnly ? { ...drafted, docs: {} } : drafted,
+    );
     const plan = proposal.plan;
     // The plan shaped without error in `callModel` (a dependency cycle is a reply problem there,
     // asked for once more). What the request says it will write is the shaped plan: in
