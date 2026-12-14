@@ -108,6 +108,11 @@ Problems and their status, released or not, are tracked in
   now waits for the press and says "Finishing a merge on GitHub; Forerunner quits when it is
   done.", and the next start merges the pull request. Before, Forerunner quit at once and the pull
   request still waited (U-112, ADR 0111).
+- A Merge that GitHub never answered before Quit is now said on its row. When GitHub gives up
+  while Quit waits for a Merge you pressed, the pull request's row on the Overview says after the
+  next start "The Merge you pressed before quitting did not go through: GitHub did not answer.
+  Press Merge again." until you press Merge again. Before, the row offered Merge with no word,
+  so you could take the Merge for done (U-112, ADR 0111).
 - The chat now knows about a docs pull request merged with Merge on the Overview. Before, it
   said "Nothing has been merged yet today" two minutes after such a merge, and while the docs
   pull request waited it did not know about it, though the header said "and the docs one". The

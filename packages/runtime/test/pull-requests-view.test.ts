@@ -1,7 +1,14 @@
+import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { type GitHost, MemoryGitHost } from "@forerunner/capabilities";
-import { ForerunnerError, Logger, type LogRecord } from "@forerunner/platform";
+import { ForerunnerError, join, Logger, type LogRecord } from "@forerunner/platform";
 import { afterEach, describe, expect, it } from "vitest";
-import { ProjectPullRequests } from "../src/daemon/pull-requests.ts";
+import {
+  MERGE_PRESS_LOST_FILE,
+  mergePressLostSentence,
+  ProjectPullRequests,
+} from "../src/daemon/pull-requests.ts";
 import { type LoopWorld, loopWorld } from "./loop-helpers.ts";
 
 /**
@@ -159,5 +166,119 @@ describe("w15-merge, wave 15", () => {
         "This repository needs an approving review before merging, and GitHub does not let you approve your own pull request: merge it on GitHub once someone else approved it.",
     });
     expect(approved).toEqual([]);
+  });
+});
+
+describe("U-112 fixup (W8j-mgsk-mergehang): a Merge press Quit cut is said on its row after the restart", () => {
+  it("a press refused while Forerunner runs keeps nothing; one refused while Quit waits keeps its line (GitHub's silence named, else not) across a new instance on the same files, until Merge is pressed again or the pull request is no longer open", async () => {
+    const { w, project } = await world();
+    const projectsRoot = await mkdtemp(join(tmpdir(), "fr-press-lost-"));
+    const host = new MemoryGitHost("alice");
+    const repo = { owner: "o", name: "app" };
+    await host.createRepo({ ...repo, private: true });
+    const pr = await host.createPullRequest(repo, {
+      title: "Add the footer",
+      body: "",
+      head: "fr/footer",
+      base: "main",
+    });
+    const task = await w.addTask("Add the footer");
+    await w.store.task.restoreStatus(task.id, task.version, "done", "accepted", {
+      agentId: w.alice,
+    });
+    await w.store.task.patch(task.id, { branch: "fr/footer", pr_url: pr.htmlUrl });
+    // GitHub does not answer the listing while `silent` holds.
+    let silent = false;
+    const listing = new Proxy(host, {
+      get(target, prop, receiver) {
+        if (prop === "listPullRequests")
+          return async (...args: Parameters<GitHost["listPullRequests"]>) => {
+            if (silent)
+              throw new ForerunnerError(
+                "provider_error",
+                "GitHub API at https://api.github.com did not answer in time",
+                { retryable: true },
+              );
+            return target.listPullRequests(...args);
+          };
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const approved: string[] = [];
+    const port = {
+      approveInOrder: async (chain: readonly { id: string }[]) => {
+        approved.push(...chain.map((t) => t.id));
+        return [];
+      },
+      mergeApproved: async () => [],
+      mergeAsIs: async () => {
+        throw new Error("not a docs pull request");
+      },
+    };
+    let closing = false;
+    const open = (o: { merge?: boolean } = {}) =>
+      new ProjectPullRequests({
+        store: w.store,
+        host: listing,
+        projectsRoot,
+        closing: () => closing,
+        ...(o.merge === false ? {} : { merge: port as never }),
+      });
+    const rowOf = async (p: ProjectPullRequests) =>
+      (await p.view(project)).waiting.find((r) => r.number === pr.number)?.merge;
+    const lostFile = join(projectsRoot, project.id, MERGE_PRESS_LOST_FILE);
+    try {
+      // Refused while Forerunner runs: the person read the answer; nothing is kept.
+      silent = true;
+      expect(await open().merge(project, pr.number, w.human)).toMatchObject({
+        state: "refused",
+        sentence: "GitHub did not answer, so the pull requests are not listed. Try again later.",
+      });
+      silent = false;
+      expect(await rowOf(open())).toMatchObject({ state: "ready", canMerge: true, sentence: null });
+      expect(existsSync(lostFile)).toBe(false);
+      // Refused while Quit waits: kept, and said by the next start's instance.
+      closing = true;
+      silent = true;
+      expect((await open().merge(project, pr.number, w.human)).state).toBe("refused");
+      closing = false;
+      silent = false;
+      expect(await rowOf(open())).toEqual({
+        state: "left_to_you",
+        canMerge: true,
+        sentence: mergePressLostSentence(true),
+        first: [],
+      });
+      expect(mergePressLostSentence(true)).toBe(
+        "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again.",
+      );
+      // A refusal that is not GitHub's silence keeps the line without it.
+      closing = true;
+      expect((await open({ merge: false }).merge(project, pr.number, w.human)).state).toBe(
+        "refused",
+      );
+      closing = false;
+      expect((await rowOf(open()))?.sentence).toBe(
+        "The Merge you pressed before quitting did not go through. Press Merge again.",
+      );
+      // Pressed again: the line goes at the press.
+      const again = open();
+      expect(await again.merge(project, pr.number, w.human)).toMatchObject({ state: "queued" });
+      await again.idle();
+      expect(approved).toEqual([task.id]);
+      expect(existsSync(lostFile)).toBe(false);
+      // Kept again, then the pull request is closed on GitHub: the next listing drops the line.
+      closing = true;
+      silent = true;
+      await open().merge(project, pr.number, w.human);
+      closing = false;
+      silent = false;
+      expect(existsSync(lostFile)).toBe(true);
+      await host.updatePullRequest(repo, pr.number, { state: "closed" });
+      expect(await rowOf(open())).toBeUndefined();
+      expect(existsSync(lostFile)).toBe(false);
+    } finally {
+      await rm(projectsRoot, { recursive: true, force: true });
+    }
   });
 });

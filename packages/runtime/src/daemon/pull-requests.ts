@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import type { GitHost, PullRequestInfo, RepoRef } from "@forerunner/capabilities";
 import { ACCEPTED_WITHOUT_REVIEW } from "@forerunner/critic";
 import { errorMessage, ForerunnerError, isAbsolute, log, redact } from "@forerunner/platform";
@@ -138,6 +138,13 @@ export interface ProjectPullRequestsDeps {
    * not counted.
    */
   whileMerging?: <T>(kind: "merge" | "merge_again", work: () => Promise<T>) => Promise<T>;
+  /**
+   * U-112 fixup (W8j-mgsk-mergehang): whether Quit began (`Finishing.closing`). A Merge press
+   * that ends without its approval written while Quit waits for it is answered to a window Quit
+   * hid, so its row keeps a line that says so after the restart (`MERGE_PRESS_LOST_FILE`).
+   * Absent: never closing.
+   */
+  closing?: () => boolean;
   /** The install's agent: a docs pull request merged as it is is its. */
   agentId?: string;
   /** A merge in the background ended (merged or not): the project's screens read again. */
@@ -416,6 +423,33 @@ function mergeOfRecord(
 export const DOCS_WAITING_FILE = "docs-waiting.json";
 
 /**
+ * U-112 fixup (W8j-mgsk-mergehang): the Merge presses that ended without going through while
+ * Quit waited for them (GitHub gave up on the listing, say), by pull request number, beside the
+ * project's files, so the row says so after the restart.
+ */
+export const MERGE_PRESS_LOST_FILE = "merge-press-lost.json";
+
+/** The listing's words when GitHub did not answer (C-56). */
+const NOT_LISTED_UNANSWERED =
+  "GitHub did not answer, so the pull requests are not listed. Try again later.";
+
+/**
+ * U-112 fixup: the row's line after a restart for a Merge pressed before Quit that did not go
+ * through (its answer went to the window Quit hid); `unanswered`: GitHub did not answer it.
+ */
+export function mergePressLostSentence(unanswered: boolean): string {
+  return unanswered
+    ? "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again."
+    : "The Merge you pressed before quitting did not go through. Press Merge again.";
+}
+
+/** U-112 fixup: one press Quit cut (`MERGE_PRESS_LOST_FILE`); its words are made when shown. */
+interface MergePressLost {
+  number: number;
+  unanswered: boolean;
+}
+
+/**
  * A repository project's pull requests that wait for the person, and the person's Merge in the
  * app (merge-in-app, the owner's decision of 2026-11-02: "you press Merge" with a one-click Merge
  * on the Overview, in dependency order, merge commits only, the safe merge step).
@@ -459,6 +493,8 @@ export class ProjectPullRequests {
    * merged, once the row is gone. One listed open again is dropped.
    */
   private readonly docsClosed = new Map<string, { number: number; sentence: string }[]>();
+  /** U-112 fixup: the Merge presses Quit cut, by project (`MERGE_PRESS_LOST_FILE`). */
+  private readonly pressesLost = new Map<string, MergePressLost[]>();
 
   constructor(private readonly deps: ProjectPullRequestsDeps) {}
 
@@ -681,7 +717,7 @@ export class ProjectPullRequests {
       return {
         repository,
         waiting: [],
-        error: "GitHub did not answer, so the pull requests are not listed. Try again later.",
+        error: NOT_LISTED_UNANSWERED,
         errorKind: "unreachable",
         mode: modeView,
       };
@@ -953,6 +989,7 @@ export class ProjectPullRequests {
         };
     }
     for (const [url] of this.docs) if (!prs.some((p) => p.htmlUrl === url)) this.docs.delete(url);
+    this.sayPressesLost(project.id, prs, rows);
     await this.attachPreview(project.id, prs, rows);
     this.keepDocsWaiting(
       project.id,
@@ -1094,8 +1131,24 @@ export class ProjectPullRequests {
     number: number,
     humanId: string,
   ): Promise<PullRequestMergeAnswer> {
+    // U-112 fixup: pressed again, so the line of a press Quit cut goes (this one is answered).
+    this.keepPressLost(project.id, { number, unanswered: false }, false);
     const counted = this.deps.whileMerging;
-    const press = () => this.mergePressed(project, number, humanId);
+    const said = { unanswered: false };
+    const press = async (): Promise<PullRequestMergeAnswer> => {
+      // U-112 fixup (W8j-mgsk-mergehang): a press that ends without its approval while Quit waits
+      // for it is answered to the window Quit hid: its row says so after the restart. Kept here,
+      // inside the counted work, so before the process ends.
+      try {
+        const answer = await this.mergePressed(project, number, humanId, said);
+        if (answer.state === "refused" && this.deps.closing?.())
+          this.keepPressLost(project.id, { number, unanswered: said.unanswered });
+        return answer;
+      } catch (e) {
+        if (this.deps.closing?.()) this.keepPressLost(project.id, { number, unanswered: false });
+        throw e;
+      }
+    };
     return counted ? counted("merge_again", press) : press();
   }
 
@@ -1103,6 +1156,7 @@ export class ProjectPullRequests {
     project: ProjectRow,
     number: number,
     humanId: string,
+    said: { unanswered: boolean },
   ): Promise<PullRequestMergeAnswer> {
     const { merge, store } = this.deps;
     const refused = (sentence: string): PullRequestMergeAnswer => ({
@@ -1112,7 +1166,10 @@ export class ProjectPullRequests {
     });
     if (!merge) return refused("Merging in the app is not available here: merge it on GitHub.");
     const { view, prs: listed } = await this.read(project);
-    if (view.error) return refused(view.error);
+    if (view.error) {
+      said.unanswered = view.error === NOT_LISTED_UNANSWERED;
+      return refused(view.error);
+    }
     const row = view.waiting.find((r) => r.number === number);
     if (!row)
       return refused(
@@ -1474,6 +1531,85 @@ export class ProjectPullRequests {
     if (!taskId) return null;
     const record = await this.deps.store.mergeRecord.forTask(taskId);
     return record ? owedMergeWait(record) : null;
+  }
+
+  /** U-112 fixup: the kept presses Quit cut, of a project (from disk after a restart). */
+  private pressesLostOf(projectId: string): MergePressLost[] {
+    const known = this.pressesLost.get(projectId);
+    if (known) return known;
+    const root = this.deps.projectsRoot;
+    let kept: MergePressLost[] = [];
+    const f = root ? join(root, projectId, MERGE_PRESS_LOST_FILE) : null;
+    if (f && existsSync(f)) {
+      try {
+        const raw = JSON.parse(readFileSync(f, "utf8")) as { presses?: unknown };
+        kept = (Array.isArray(raw.presses) ? raw.presses : []).flatMap((x: unknown) => {
+          const o = x as Partial<MergePressLost> | null;
+          return o && typeof o.number === "number"
+            ? [{ number: o.number, unanswered: o.unanswered === true }]
+            : [];
+        });
+      } catch {
+        kept = [];
+      }
+    }
+    this.pressesLost.set(projectId, kept);
+    return kept;
+  }
+
+  /**
+   * U-112 fixup: keeps (`keep`, the default) or drops the line of pull request `press.number`'s
+   * press Quit cut; one small write, only when it changes.
+   */
+  private keepPressLost(projectId: string, press: MergePressLost, keep = true): void {
+    const was = this.pressesLostOf(projectId);
+    const rest = was.filter((p) => p.number !== press.number);
+    if (!keep && rest.length === was.length) return;
+    this.writePressesLost(projectId, keep ? [...rest, press] : rest);
+  }
+
+  private writePressesLost(projectId: string, presses: MergePressLost[]): void {
+    this.pressesLost.set(projectId, presses);
+    const root = this.deps.projectsRoot;
+    if (!root) return;
+    const f = join(root, projectId, MERGE_PRESS_LOST_FILE);
+    try {
+      if (!presses.length) {
+        if (existsSync(f)) rmSync(f, { force: true });
+        return;
+      }
+      mkdirSync(dirname(f), { recursive: true });
+      const tmp = `${f}.tmp`;
+      writeFileSync(tmp, `${JSON.stringify({ v: 1, presses })}\n`);
+      renameSync(tmp, f);
+    } catch (e) {
+      this.logger.warn("a Merge Quit cut was not kept", { projectId, error: errorMessage(e) });
+    }
+  }
+
+  /**
+   * U-112 fixup: the line of a press Quit cut on its row while the row offers Merge (before any
+   * sentence the row had); one no longer listed open (merged or closed) is dropped.
+   */
+  private sayPressesLost(
+    projectId: string,
+    open: readonly PullRequestInfo[],
+    rows: ProjectPullRequestView[],
+  ): void {
+    const was = this.pressesLostOf(projectId);
+    if (!was.length) return;
+    const kept = was.filter((p) => open.some((pr) => pr.number === p.number));
+    if (kept.length !== was.length) this.writePressesLost(projectId, kept);
+    for (const row of rows) {
+      const lost = kept.find((p) => p.number === row.number);
+      if (!lost || !row.merge?.canMerge) continue;
+      const line = mergePressLostSentence(lost.unanswered);
+      row.merge = {
+        ...row.merge,
+        state: "left_to_you",
+        sentence: row.merge.sentence ? `${line} ${row.merge.sentence}` : line,
+      };
+    }
   }
 
   /** F18 round 5: a docs pull request a Merge's background closed (`docsClosed`, the last 20). */

@@ -3857,6 +3857,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // for by Quit and named in its closing window (`merge`, `merge_again`); before, the daemon's
     // close held it at most 8 s and then cut it with no word.
     whileMerging: (kind, work) => finishing.around(kind, work),
+    // U-112 fixup: a press that ends without its approval while Quit waits is said on its row
+    // after the restart (its answer went to the window Quit hid).
+    closing: () => finishing.closing,
     agentId: agent.id,
     // d1109-onerepo-link: W15-01's ownership reads this computer's copy's marker too.
     copyMarker: (projectId) => docs.copyMarker(projectId),

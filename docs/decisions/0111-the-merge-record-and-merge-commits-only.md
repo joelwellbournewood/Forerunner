@@ -750,3 +750,20 @@ pull request. On 04149e7e `/shutdown` answered `finishing: null`.
 Alternative considered: **refuse a Merge while Quit runs.** Rejected: the press comes first here,
 and Quit has no way to give it back to the person. Waiting for one GitHub answer is what Quit
 already does for a merge call.
+
+Fixup of the same day (review): a GitHub that never answers ends in its client's 30 s limit, and
+the press is then refused while Quit waits. Its answer goes to the main window, which Quit hid,
+and no approval is written, so after the restart the row offered Merge with no word while the
+closing window had said a merge was being finished. Decided: a press that ends without its
+approval (refused, or failed) while Quit waits is kept beside the project's files
+(`merge-press-lost.json`, by pull request number), before the process ends. After the restart
+the pull request's row keeps Merge and says "The Merge you pressed before quitting did not go
+through: GitHub did not answer. Press Merge again." ("GitHub did not answer" only when that was
+the cause). The line goes when Merge is pressed again or when the pull request is no longer
+listed open. A press refused while Forerunner runs keeps nothing: the person read its answer.
+Test: `real-daemon-quit.test.ts` "U-112: Merge while GitHub hangs on the pull-request listing,
+then Quit, and GitHub gives up" (the row, after two restarts, and a press again).
+
+Alternative considered: **an Inbox Update instead of the row's line.** Rejected for now: the row
+is where the person pressed Merge and where Merge is offered again, and a line there goes by
+itself once the pull request merges; an Update would stay after that until marked read.

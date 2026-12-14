@@ -15687,10 +15687,28 @@ lost with no word. Now `merge` wraps the whole press (`mergePressed`) in
 so Quit now means pressing Merge again. The background merge after it counts as `merge`, as
 before.
 
+The fixup (review of 2026-12-14): a GitHub that never answers ends in its client's 30 s limit
+(`GITHUB_REQUEST_TIMEOUT_MS`), and the press is refused (`refused(view.error)`) while Quit waits.
+That answer goes to the main window, which the shell hid on Quit, and no approval was written, so
+after the restart the row offered Merge with no word. Now `merge` keeps such a press: a press
+that answers `refused` or throws while `deps.closing()` (compose: `finishing.closing`, set by
+POST /shutdown) is kept in `<projectsRoot>/<project id>/merge-press-lost.json`
+(`MERGE_PRESS_LOST_FILE`, by pull request number), written inside the counted work, so before
+the process ends. `readView` puts its line on the row while the row offers Merge (`canMerge`):
+state `left_to_you`, sentence `mergePressLostSentence` ("The Merge you pressed before quitting did
+not go through: GitHub did not answer. Press Merge again."; without the middle part when the
+refusal was not GitHub's silence, `NOT_LISTED_UNANSWERED`), before any sentence the row had. The
+line goes when Merge is pressed again (at the press, before its read) or once a listing no longer
+lists the pull request open (merged or closed). A press refused while Forerunner is not quitting
+keeps nothing: the person read its answer. The route's shape is unchanged (no fake daemon change),
+and the phone does not list pull requests.
+
 Tests: apps/ui/test/real-daemon-stop-window.test.ts "U-112" (f), (g), (h) and
 apps/ui/test/real-daemon-quit.test.ts "U-112: Merge while GitHub holds the pull-request listing,
 then Quit". Each failed on 04149e7e: (f) and (g) had not answered after 15 s; (h) never logged
-the wait; Quit answered `finishing: null`. Each passes now. Unit: event-lines.test.ts and
+the wait; Quit answered `finishing: null`. Each passes now. The fixup's case, "U-112: Merge while
+GitHub hangs on the pull-request listing, then Quit, and GitHub gives up", failed on 01f73eb3:
+after the restart the row read `ready` with no sentence. Unit: event-lines.test.ts and
 run-indicator.test.ts "U-112" (every line with the task named, and the fold back to `between`).
 testing.md "GitHub held for a run's own skills read" says how (h) holds the run's read and not the
 session's.

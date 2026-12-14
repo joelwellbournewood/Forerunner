@@ -1948,8 +1948,10 @@ window size: **Quote page · the coder works on "Style the page"**, with how lon
 doing that and **Stop ▾**. The words follow the session as it goes: '... · the critic checks
 "Style the page"', '... · picks the next task', '... · wraps up "X" at its budget', '... · stops
 after "X"'; just after it starts, '... · reads the project's skills', then '... · plans the
-session'. A session is in the bar and in Sessions from the moment it starts, and **Stop** on it
-always stops it: it never says "Stopped by you" while the session still works. A session you started for another project that waits for this one adds '· then
+session'. It reads '... · reads the project's skills' again before a task when GitHub is slow to
+give the skills for that task (see "What you see in a session" under "Skills your agents use").
+A session is in the bar and in Sessions from the moment it starts, and **Stop** on it always
+stops it: it never says "Stopped by you" while the session still works. A session you started for another project that waits for this one adds '· then
 Garden site'. Click the words to open the session. **Stop ▾** offers **Stop after this task**,
 **Stop now** (asked once) and **Stop all** (asked once, see "Kill switch"). The window's title
 starts with ● and the project's name while a session runs. Home's and the Overview's
@@ -2055,7 +2057,14 @@ window with what **Quit now** leaves:
 - A merge you pressed (**Merge** on the Overview, or in the Inbox): "Finishing a merge on GitHub".
   For a task's pull request, **Quit now** leaves it to the next start, which finishes it; for
   Forerunner's documents pull request or a take-out pull request, press **Merge** again once
-  Forerunner has started.
+  Forerunner has started. Right after you press **Merge** on the Overview, Forerunner first reads
+  the pull requests on GitHub. If you quit during that moment, the window says "Quitting now
+  stops the merge: press Merge again once Forerunner has started.", also for a task's pull
+  request: your Merge is kept only once that read is done. If GitHub does not answer that read
+  (it gives up after about 30 seconds), nothing is merged and Forerunner quits. When it starts
+  again, the pull request's row on the Overview still has **Merge** and says "The Merge you
+  pressed before quitting did not go through: GitHub did not answer. Press Merge again." The
+  line goes when you press **Merge** again or the pull request is merged or closed.
 - A repository you asked for with **Create the repository**: "Finishing a new repository on
   GitHub". After **Quit now** the next start finishes it: it takes up the repository GitHub
   already made for that project instead of saying a repository of that name exists.
@@ -2267,12 +2276,22 @@ then the instructions) and any files beside it.
   run goes without release-notes; it is used when tasks run on your computer." That is why a
   skill used by a specialist says "Used in: <project>: every agent (not on the cloud runner yet)".
 - **What you see in a session.** A session first reads which skills are on for the project (on
-  GitHub, for a project with a repository). While it does, its row in Sessions and the bar under
-  the header say "Quote page · reads the project's skills", and its log says "Reading the project's
-  skills." and then "Read the project's skills: 2 skills on for this session." (or "none is on").
-  If GitHub cannot be read then, the log says "Could not read the project's skills now; the
-  session has the 2 skills read before." and the session goes on with them; when none was ever
-  read, it says "Could not read the project's skills now; the session goes on without them."
+  GitHub, for a project with a repository). **Start** does not wait for that read: the session
+  starts at once, even while GitHub is slow to answer. While it reads, its row in Sessions and
+  the bar under the header say "Quote page · reads the project's skills", and its log says
+  "Reading the project's skills." and then "Read the project's skills: 2 skills on for this
+  session." (or "none is on"). If GitHub cannot be read then, the log says "Could not read the
+  project's skills now; the session has the 2 skills read before." and the session goes on with
+  them; when none was ever read, it says "Could not read the project's skills now; the session
+  goes on without them." Each task reads the project's skills again just before it starts. That
+  read says nothing when GitHub answers within 3 seconds. When it takes longer, the log says
+  'Waiting for GitHub to read the project's skills before "Style the page" starts.', and the row
+  and the bar say "Quote page · reads the project's skills" until it ends. Then the log says
+  'Read the project's skills for "Style the page".' when GitHub answered, or, when it did not:
+  'Could not read the project's skills now; "Style the page" starts with the 2 skills read
+  before.' (the skills Forerunner read last time) or 'Could not read the project's skills now;
+  "Style the page" starts without them.' (none was ever read). Nothing is spent while a read
+  waits.
   **Stop now** or **Stop all** while it reads ends it at once: nothing is spent and no task
   starts. **Stop after this task** while it reads ends it before its first task: no task starts
   and the session says "Stopped after the task, as asked". When a task starts with skills, the
@@ -3116,10 +3135,13 @@ is ready)."
   Forerunner syncs again when it starts.
 - A merge you pressed, a repository you asked for, the documents of a project's first plan and
   **Take this work out** on a task's row are finished first too, each named in the window with
-  what **Quit now** leaves (the next start finishes the merge of a task's pull request, the
-  repository and the documents; press **Merge** or **Take this work out** again for the rest).
-  Before, Quit waited for them at most 8 seconds without a word and then stopped them, and a
-  repository asked for again was refused as existing.
+  what **Quit now** leaves (the next start finishes the merge of a task's pull request once your
+  Merge is kept, the repository and the documents; press **Merge** or **Take this work out**
+  again for the rest). Before, Quit waited for them at most 8 seconds without a word and then
+  stopped them, and a repository asked for again was refused as existing. (2026-12-14) A Merge
+  you pressed is kept only once Forerunner has read the pull requests on GitHub, a moment after
+  the press; a Quit in that moment says "press Merge again", and a Merge that did not go through
+  because GitHub did not answer is said on its row when Forerunner starts again.
 - **Quit now** in that window stops the push at once and says what that leaves: the work stays
   on this computer, and your next Start pushes it and opens its pull request without running
   the task again. The Last result, the task's row, the Inbox and Chat never say the work was
@@ -3155,3 +3177,19 @@ not answer:
   dialog says it opens "if GitHub takes it" with the same time.
 - When GitHub gave no time, the sentence says "for a few minutes" (its secondary limit) or "for
   now".
+
+### No silent waits on GitHub (2026-12-14)
+
+- **Start** no longer waits for GitHub to give the project's skills: the session starts at once,
+  and its row and log say it reads them ("Quote page · reads the project's skills", "Reading the
+  project's skills."). When GitHub gives up, the log says so in one line and the session goes
+  on. Before, Start showed nothing for 20 seconds to about a minute while GitHub was slow. The
+  Start dialog waits for that read at most 3 seconds.
+- A task's own read of the skills, just before it starts, says when GitHub keeps it waiting:
+  'Waiting for GitHub to read the project's skills before "Style the page" starts.', then how
+  it ended (see "What you see in a session" under "Skills your agents use"). Before, the row
+  said "picks the next task" and the log said nothing.
+- **Merge** pressed just before you quit is never lost without a word: Quit waits for it from the
+  moment you press it. If GitHub does not answer and gives up, the pull request's row says after
+  the next start: "The Merge you pressed before quitting did not go through: GitHub did not
+  answer. Press Merge again."

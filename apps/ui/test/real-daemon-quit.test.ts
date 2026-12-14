@@ -1498,6 +1498,157 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
     }
   }, 120_000);
 
+  /**
+   * U-112 fixup (W8j-mgsk-mergehang, a hang that ends in GitHub giving up): Merge pressed while
+   * GitHub hangs on the pull-request listing, then Quit; GitHub's client gives up (its 30 s limit,
+   * "did not answer in time"), so the press is refused and no approval is written. Its answer
+   * went to the main window, which Quit had hidden. Before, the closing window had said it was
+   * finishing a merge, the process ended, and after the restart the row offered Merge with no
+   * word: the person could take the Merge for done. Now the row says the Merge pressed before
+   * Forerunner quit did not go through, until Merge is pressed again or the pull request merges.
+   */
+  it("U-112: Merge while GitHub hangs on the pull-request listing, then Quit, and GitHub gives up: after the restart the row says the Merge did not go through, until Merge is pressed again", async () => {
+    const w = await world("quitlost");
+    let { rt, client } = await w.start();
+    let fail: () => void = () => undefined;
+    let failed = false;
+    const listing = new Promise<void>((resolve) => {
+      fail = () => {
+        failed = true;
+        resolve();
+      };
+    });
+    let listingHeld = false;
+    const lostLine =
+      "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again.";
+    try {
+      const project = await client.createProject({
+        name: "Quit lost",
+        goal: "A page",
+        repos: [w.full],
+      });
+      const task = await rt.store.task.insert({
+        project_id: project.id,
+        title: "Add the page",
+        outcome: "The page is there",
+        acceptance_criteria: ["works"],
+        risk_tier: 1,
+        status: "done",
+        priority: 1,
+        depends_on: [],
+        budget_usd_micro: 1_000_000,
+        est_cost_usd_micro: 0,
+        actual_cost_usd_micro: 0,
+        attempt: 0,
+        reason: "critic accepted",
+        author_agent: rt.agent.id,
+      });
+      const dir = join(w.work, `wt-${task.id}`);
+      const git = new GitOps({ cwd: dir, identity, auth: { token: w.token } });
+      await git.clone(w.host.cloneUrl(w.full));
+      await git.createBranch("fr/page", "origin/main");
+      writeFileSync(join(dir, "page.ts"), 'export const page = "page";\n');
+      await git.commitAll("Add page.ts");
+      await git.push("fr/page");
+      const pr = await w.gitHost.createPullRequest(w.repo, {
+        title: "Add the page",
+        body: "",
+        head: "fr/page",
+        base: "main",
+      });
+      await rt.store.task.patch(task.id, { pr_url: pr.htmlUrl, branch: "fr/page" });
+      await rt.store.mergeRecord.pin({
+        task_id: task.id,
+        project_id: project.id,
+        agent_id: rt.agent.id,
+        pr_number: pr.number,
+        pr_url: pr.htmlUrl,
+        reviewed_head_sha: pr.head.sha,
+        author_agent: rt.agent.id,
+      });
+      const rowOf = async () =>
+        (await client.projectPullRequests(project.id)).waiting.find((r) => r.number === pr.number)
+          ?.merge;
+      expect(await rowOf()).toMatchObject({ canMerge: true, sentence: null });
+      // GitHub hangs on the listing from the press on, then its client gives up, as it does
+      // after GITHUB_REQUEST_TIMEOUT_MS.
+      const spy = vi.spyOn(w.gitHost, "listPullRequests").mockImplementation(async () => {
+        listingHeld = true;
+        await listing;
+        throw new ForerunnerError(
+          "provider_error",
+          `GitHub API at ${w.host.baseUrl} did not answer in time`,
+          { retryable: true, details: { reason: "github_did_not_answer" } },
+        );
+      });
+      try {
+        const pressed = client.mergePullRequest(project.id, pr.number);
+        await eventually(
+          async () => listingHeld,
+          "the press to ask GitHub for the pull requests",
+          async () => `held ${listingHeld}`,
+          30_000,
+        );
+        const q = await quit(rt, { released: () => failed });
+        expect(q.answer).toMatchObject({ stopping: true, finishing: "merge_again" });
+        expect((await q.health()).closing).toMatchObject({
+          quitNow: "Quitting now stops the merge: press Merge again once Forerunner has started.",
+        });
+        // GitHub gives up: the press is refused, in the window Quit hid.
+        fail();
+        expect(await pressed).toMatchObject({
+          state: "refused",
+          sentence: "GitHub did not answer, so the pull requests are not listed. Try again later.",
+        });
+        await eventually(
+          async () => q.ended.length > 0,
+          "Quit to ask the process to end once the press ended",
+          async () => JSON.stringify((await q.health()).closing),
+          30_000,
+        );
+        expect((await rt.store.mergeRecord.forTask(task.id))?.approved_by ?? null).toBeNull();
+      } finally {
+        fail();
+        spy.mockRestore();
+      }
+      await rt.close();
+      ({ rt, client } = await w.start());
+      // After the restart the row offers Merge and says the Merge pressed before quitting did
+      // not go through (before: a bare Merge, as if nothing had been pressed).
+      expect(await rowOf()).toMatchObject({
+        state: "left_to_you",
+        canMerge: true,
+        sentence: lostLine,
+      });
+      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(false);
+      // It stays across another restart until Merge is pressed again.
+      await rt.close();
+      ({ rt, client } = await w.start());
+      expect((await rowOf())?.sentence).toBe(lostLine);
+      // Merge pressed again: the line goes, and the pull request merges.
+      expect(await client.mergePullRequest(project.id, pr.number)).toMatchObject({
+        state: "queued",
+      });
+      expect((await rowOf())?.sentence ?? null).not.toBe(lostLine);
+      await rt.pullRequests.idle();
+      await w.host.settle();
+      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(true);
+      expect(
+        (await client.projectPullRequests(project.id)).waiting.map((r) => r.number),
+      ).not.toContain(pr.number);
+      // Nothing of the line is left for a later start.
+      await rt.close();
+      ({ rt, client } = await w.start());
+      expect(
+        (await client.projectPullRequests(project.id)).waiting.map((r) => r.number),
+      ).not.toContain(pr.number);
+    } finally {
+      fail();
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 120_000);
+
   it("Merge on Forerunner's docs pull request, then Quit: the closing window says it finishes a merge and that quitting now means pressing Merge again; the process is asked to end only once GitHub merged it", async () => {
     const w = await world("quitdocs");
     const { rt, client } = await w.start();
