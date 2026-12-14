@@ -506,3 +506,23 @@ Decided:
      Merge there stops the same way. The person merges it on GitHub.
    - The view's `closed` list lives in memory only (the first point of this list; checked
      again at the join: `docsClosed` is a plain `Map` in `ProjectPullRequests`).
+
+## Amendment (2026-12-14, the join with U-105): a docs pull request Forerunner closes stops counting at once (F18, U-107)
+
+The join's review found that a docs pull request Forerunner closed itself stayed in what the
+header and the chat read (the last listing's docs pull requests, kept beside the count: ADR 0111,
+amendment of 2026-12-13, U-105) until the Overview listed again. After the approved plan's docs
+closed the rejection's ("Replaced by #N, ..."), or a task's start rebuilt one and closed it with
+nothing left, the header still said "and the docs one" and the chat said "Waiting for your Merge
+(the project's docs, no task): ... <its closed address>: press Merge on the Overview." An
+approval from the Inbox or a task's start is not followed by a listing.
+
+Decided: where Forerunner closes one of its docs pull requests (the intake's "Replaced by #N"
+close, and a rebuild that closes one with nothing to add, at a task's start or at Merge), it is
+taken out of the kept docs that wait at once (`ProjectPullRequests.docsClosedHere`): one small
+write, no GitHub read. The pull request the approved plan opened is still counted from the
+Overview's next listing; the changed count tells the project's screens, and an open project
+page lists again when its header changes. Tests: `intake-docs-no-conflict.test.ts` "U-105 with
+U-107" (Replaced by, and a task's start that closes one; the chat route before the listing,
+after it and after a restart) and `real-daemon-merge.test.ts` "U-105 with U-107" (both Merge
+closes: neither names it before the listing).

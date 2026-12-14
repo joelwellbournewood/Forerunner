@@ -2979,8 +2979,11 @@ describe("l4-github-merge, run L4", () => {
           state: "closed",
           merged: false,
         });
-        // Before the Overview lists again: never told as merged, and the two say the same.
-        await agree();
+        // Before the Overview lists again: never told as merged, and the two say the same; the
+        // closed one no longer waits in either (the join's review: both named it until the next
+        // listing, the chat with its closed address and "press Merge on the Overview").
+        expect(await agree()).toBe(false);
+        expect(told()).not.toContain(docsUrl);
         // The Overview lists again (it does after every press): the docs pull request no longer
         // waits; one the background closed is in the view's closed list, never as merged.
         const view = await client.projectPullRequests(project.id);

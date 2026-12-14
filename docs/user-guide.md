@@ -860,8 +860,9 @@ this only while the pull request is as Forerunner left it: when someone else pus
 resolve the clash on GitHub as with any other. A task that writes one of the standard docs (a
 tests task writes docs/testing.md) has that doc taken out of Forerunner's open docs pull request
 before it starts, and when the docs from an approved plan open, the older docs pull request of
-the project closes with "Replaced by #4, the project's docs from the approved plan." If the
-pull requests cannot be listed, the Overview says why: no GitHub token
+the project closes with "Replaced by #4, the project's docs from the approved plan." A docs
+pull request Forerunner closes stops counting in the header at once, and the chat no longer
+names it as waiting. If the pull requests cannot be listed, the Overview says why: no GitHub token
 (with **Connect GitHub**), a token GitHub refused, or GitHub not answering.
 
 **Open this version** on a row puts that pull request's files in a folder on this computer, so

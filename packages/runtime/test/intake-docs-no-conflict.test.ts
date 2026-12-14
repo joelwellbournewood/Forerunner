@@ -456,8 +456,10 @@ describe("U-105 with U-107: a docs pull request Forerunner closed is never told 
       merged: false,
     });
     expect(await w.comments(scaffold.number)).toContain(REPLACED(intake.number));
-    // Before the Overview lists again, the header and the chat still say the last listing's.
-    await agree([scaffold.htmlUrl]);
+    // Before the Overview lists again: the closed one is gone from both at once (the join's
+    // review: they named it as waiting for Merge, with its closed address, until the next
+    // listing). The plan's docs pull request is named from that listing, as before.
+    await agree([]);
     // The Overview lists again: the closed one is gone from both, never told as merged.
     const view = await w.viewRoute();
     expect(view.waiting.filter((r) => r.kind === "docs").map((r) => r.url)).toEqual([
@@ -467,6 +469,47 @@ describe("U-105 with U-107: a docs pull request Forerunner closed is never told 
     // After a restart, with no listing first: the same.
     await w.restart();
     expect(await agree([intake.htmlUrl])).not.toContain(scaffold.htmlUrl);
+  });
+
+  it("Reject, the person puts the rest on main, then a tests task starts: the start closes the rejection's docs pull request with nothing left, and the header and the chat stop naming it at once, before the Overview lists again, after it, and after a restart", async () => {
+    const w = await world({ mainHasPlaceholder: false, draftsTesting: false });
+    await w.intake("Reject");
+    const [scaffold] = await w.open();
+    if (!scaffold) throw new Error("the rejection opened no docs pull request");
+    const agree = async (waiting: string[]) => {
+      const told = await chatTold(w);
+      expect(waitingDocs(told)).toEqual(waiting);
+      expect(w.rt.pullRequests.docsWaiting(w.project.id)).toBe(waiting.length);
+      expect(told).not.toContain("Merged (the project's docs");
+      return told;
+    };
+    await w.viewRoute();
+    await agree([scaffold.htmlUrl]);
+    // Every doc it adds is put on main by hand but docs/testing.md, which a tests task writes.
+    const copy: Record<string, string> = {};
+    for (const f of await w.prFiles(scaffold.number))
+      if (f !== "docs/testing.md")
+        copy[f] = (await w.github.getFile(REPO, f, scaffold.head.ref))?.content ?? "";
+    await w.host.seedCommit(FULL, copy, "Add the docs by hand");
+    await w.host.settle();
+    await w.addTask(TESTS_TITLE, "tester");
+    await w.runTask(TESTS_TITLE);
+    expect(await w.github.getPullRequest(REPO, scaffold.number)).toMatchObject({
+      state: "closed",
+      merged: false,
+    });
+    expect(await w.comments(scaffold.number)).toContain(
+      "Closed by Forerunner: main has the rest, and docs/testing.md is left to the task that writes it.",
+    );
+    // Before the Overview lists again: neither names it (before: "Waiting for your Merge (the
+    // project's docs, no task): ... <its address>: press Merge on the Overview.").
+    expect(await agree([])).not.toContain(scaffold.htmlUrl);
+    // The daemon starts again, with no listing first: still neither.
+    await w.restart();
+    expect(await agree([])).not.toContain(scaffold.htmlUrl);
+    const view = await w.viewRoute();
+    expect(view.waiting.filter((r) => r.kind === "docs")).toEqual([]);
+    expect(await agree([])).not.toContain(scaffold.htmlUrl);
   });
 });
 

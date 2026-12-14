@@ -57,6 +57,12 @@ export interface DocsRepairDeps {
    */
   settleMs?: readonly number[];
   sleep?: (ms: number) => Promise<void>;
+  /**
+   * U-105 with U-107: a docs pull request a rebuild closed with nothing left to add, by address
+   * (a task's start, a Merge); the header and the chat stop counting it as waiting at once
+   * (`ProjectPullRequests.docsClosedHere`).
+   */
+  closed?: (projectId: string, url: string) => void;
 }
 
 const SETTLE_MS: readonly number[] = [1000, 2000, 4000, 8000];
@@ -114,6 +120,7 @@ export class DocsRepair {
       outcome: done,
     });
     if (done === "rebuilt") await this.settled(project, pr);
+    if (done === "closed") this.deps.closed?.(project.id, pr.htmlUrl);
     return { outcome: done, left: done === "closed" ? left : [] };
   }
 

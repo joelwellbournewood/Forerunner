@@ -689,6 +689,12 @@ export interface IntakeDeps {
    * sentence ("Drafting the plan…" to "Planning failed: …") without a reload.
    */
   onDrafted?: (projectId: string) => void;
+  /**
+   * U-105 with U-107: a docs pull request this service closed ("Replaced by #N"), by address;
+   * the header and the chat stop counting it as waiting at once
+   * (`ProjectPullRequests.docsClosedHere`).
+   */
+  docsClosed?: (projectId: string, url: string) => void;
 }
 
 /**
@@ -3539,6 +3545,7 @@ export class IntakeService {
           `Replaced by #${by}, the project's docs from the approved plan.`,
         );
         await host.updatePullRequest(repo, pr.number, { state: "closed" });
+        this.deps.docsClosed?.(project.id, pr.htmlUrl);
         this.logger.info("scaffold docs pull request replaced by the plan's", {
           projectId: project.id,
           closed: pr.number,

@@ -284,6 +284,11 @@ Problems and their status, released or not, are tracked in
   Forerunner opens a pull request with any standard docs the repository lacks.". It said
   "Nothing is written.", and the project page's "You rejected the plan. Nothing was written."
   now reads "Nothing from it was written." (U-107, F18).
+- A docs pull request Forerunner closes itself (replaced by the approved plan's, or left with
+  nothing to add at a task's start or at Merge) is no longer counted in the header or told to
+  the chat as waiting. Until the Overview listed again, the chat said "Waiting for your Merge
+  (the project's docs, no task): ... press Merge on the Overview." with the closed pull
+  request's address (U-107, F18, with U-105).
 - When Merge on a pull request stops at one it builds on, only the pull requests that build on
   that one say "#68 builds on #67, which is not merged yet: merge #67 first.". Another pull
   request of the same press that does not build on it keeps its plain Merge on the Overview and

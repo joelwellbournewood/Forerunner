@@ -4359,6 +4359,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ...(opts.startServices !== false ? { start: (req: StartRequest) => personStart(req) } : {}),
     // The draft ended (filed or failed): the screens re-read the project's status sentence.
     onDrafted: (projectId) => events.emit("project", { id: projectId }),
+    // U-105 with U-107: the docs pull request the approved plan's replaced stops counting at once.
+    docsClosed: (projectId, url) => pullRequests.docsClosedHere(projectId, url),
   });
   // F18 (U-107, round 3): Forerunner's own docs pull requests rebuilt at a task's start (the PR
   // executor's `beforeBranch`) and on the person's Merge of one that conflicts (`pullRequests`).
@@ -4370,6 +4372,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     intake,
     // F18 round 4: the waits for GitHub's answer are the merge step's (tests shorten them).
     ...(opts.mergeSettleMs ? { settleMs: opts.mergeSettleMs } : {}),
+    // U-105 with U-107: one a rebuild closed with nothing left stops counting at once.
+    closed: (projectId, url) => pullRequests.docsClosedHere(projectId, url),
   });
 
   // GitHub Projects mirror: the host comes from the vault by the secret reference in the

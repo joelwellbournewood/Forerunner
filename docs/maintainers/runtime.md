@@ -5228,12 +5228,22 @@ main already has everything of, "Closed #N: main already has everything it added
 or in its background; the approved plan's docs pull request closing the one a rejection or the
 creation opened, "Replaced by #N, ..."). None of these is ever kept as merged: only the press's
 "merged" answer reaches `keepMergedAsIs`, and `mergeAsIs` answers "closed" for a pull request
-closed meanwhile. A closed one stays in the waiting list, as the header's count does, until the
-Overview lists again (it does after every press); both then drop it. Tests:
+closed meanwhile. A docs pull request Forerunner closes leaves the waiting list and the header's
+count at once, before the Overview lists again: `ProjectPullRequests.docsClosedHere` (one small
+write of the kept list, no GitHub read) is called by the intake where "Replaced by #N" closes one
+(`IntakeDeps.docsClosed`) and by `DocsRepair` where a rebuild closes one with nothing left to add
+(`DocsRepairDeps.closed`: a task's start, or Merge at the press or in its background). Before
+(the join's review), the header counted it and the chat said "Waiting for your Merge (the
+project's docs, no task): ... <its closed address>: press Merge on the Overview." until the
+Overview listed again; an approval from the Inbox or a task's start is not followed by a listing.
+The pull request the approved plan opened is counted from the Overview's next listing, as before
+(the changed count tells the project's screens, and an open project page lists again when its
+header changes). Tests:
 `apps/ui/test/real-daemon-merge.test.ts` "U-105 with U-107" (both Merge closes, the header and
 the chat before and after the listing, files_list, a restart) and
-`packages/runtime/test/intake-docs-no-conflict.test.ts` "U-105 with U-107" (Replaced by, through
-the daemon's chat route).
+`packages/runtime/test/intake-docs-no-conflict.test.ts` "U-105 with U-107" (Replaced by, and a
+task's start that closes the rejection's docs pull request with nothing left, through the
+daemon's chat route, before the listing, after it and after a restart).
 `docsDirsFor(project)` lists where the chat's docs search reads the set (spec J.1, ADR 0061),
 in order and without cloning or fetching: a local folder the project is linked to (an absolute
 `repos[0]`, spec A.4), this install's docs clone `<worktreeRoot>/<project id>` (made by the

@@ -587,6 +587,23 @@ export class ProjectPullRequests {
   }
 
   /**
+   * U-105 with U-107 (the join's review, 2026-12-14): a docs pull request Forerunner closed
+   * itself (the approved plan's "Replaced by #N", a rebuild left with nothing to add) no longer
+   * counts as waiting, at once. Before, the header counted it and the chat named it, with its
+   * closed address, "Waiting for your Merge (the project's docs, no task): ... press Merge on the
+   * Overview" until the Overview listed again. No GitHub read: a pull request it opened is named
+   * from the next listing, as before.
+   */
+  docsClosedHere(projectId: string, url: string): void {
+    const was = this.docsFacts(projectId);
+    if (!was.waiting.some((w) => w.url === url)) return;
+    this.keepDocsWaiting(
+      projectId,
+      was.waiting.filter((w) => w.url !== url),
+    );
+  }
+
+  /**
    * U-105 (F15): a pull request merged as it is with the app's Merge is kept with when it merged
    * (no merge record keeps it), and a docs one no longer counts as waiting at once, so the header
    * and the chat say it is merged before the Overview lists again.
