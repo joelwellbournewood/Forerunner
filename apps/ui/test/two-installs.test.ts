@@ -3699,6 +3699,11 @@ describe("skills-run, wave 8: skills", () => {
 
       const rowOf = async (home: Home) =>
         (await home.client.skills()).skills.find((s) => s.key === key);
+      // ci-win-skillsauth: GET /skills waits at most 3 s for the project's read (and says it is
+      // still being read after that); each home's read at the seeded head is waited for itself,
+      // never the list's wait, before its rows are looked at.
+      await ada.rt.skills.catalog.forProject(made.id);
+      await bob.rt.skills.catalog.forProject(made.id);
       const adaRow = await rowOf(ada);
       expect(adaRow).toMatchObject({
         name: "release-notes",

@@ -92,6 +92,10 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- Quit no longer leaves git running in a project's folder of the app. When the Skills panel
+  stopped waiting for a slow read of a project's repository (after 3 s), that read went on
+  after Quit; on Windows the folder then could not be moved or deleted until it ended. Quit
+  now waits for the read to end (ci-win-skillsauth).
 - The chat now knows about a docs pull request merged with Merge on the Overview. Before, it
   said "Nothing has been merged yet today" two minutes after such a merge, and while the docs
   pull request waited it did not know about it, though the header said "and the docs one". The

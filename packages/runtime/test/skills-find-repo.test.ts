@@ -8,7 +8,12 @@ import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
-import { type CatalogProject, RepoSkills, SkillCatalog } from "../src/skills/index.ts";
+import {
+  type CatalogProject,
+  REPO_READ_CLOSING,
+  RepoSkills,
+  SkillCatalog,
+} from "../src/skills/index.ts";
 import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
 
 /**
@@ -81,6 +86,19 @@ describe("skills-find, SK: each project's repository skills are read with its ow
         sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
         startServices: false,
       });
+      // ci-win-skillsauth (CI job 151631306331, Windows): a list waits at most the app's 3 s
+      // (LIST_WAIT_MS) and its reads go on after it. On the runner alpha's read at the new head
+      // outlasted the list, which then showed what alpha's last read had found ("expected
+      // ['alpha-notes'] to deeply equal ['alpha-more', 'alpha-notes']"): right for the person,
+      // wrong for the case. The case waits for the reads themselves (`catalog.forProject` shares
+      // a read still going on and makes a new one otherwise), never for the list's wait, and
+      // waits for them before the merge on the host, so the reads after it are new ones.
+      const readsEnded = (...ids: string[]) =>
+        Promise.all(ids.map((id) => rt.skills.catalog.forProject(id)));
+      const namesOf = (
+        view: { entries: { projectId: string | null; name: string }[] },
+        id: string,
+      ) => view.entries.filter((e) => e.projectId === id).map((e) => e.name);
       try {
         // Beta is read first, so it is the first project on "main" this install knows.
         const beta = await rt.store.project.insert({
@@ -88,16 +106,23 @@ describe("skills-find, SK: each project's repository skills are read with its ow
           goal: "g",
           repos: ["ada/beta"],
         });
+        // The list names beta's skills, or says they are still being read: never none.
         const first = await rt.skills.catalog.all();
-        expect(first.entries.filter((e) => e.projectId === beta.id).map((e) => e.name)).toEqual([
-          "beta-notes",
-        ]);
+        expect(namesOf(first, beta.id)).toEqual(
+          first.reading.includes(beta.id) ? [] : ["beta-notes"],
+        );
+        await readsEnded(beta.id);
+        expect(namesOf(await rt.skills.catalog.all(), beta.id)).toEqual(["beta-notes"]);
         const alpha = await rt.store.project.insert({
           name: "Alpha",
           goal: "g",
           repos: ["ada/alpha"],
         });
-        await rt.skills.catalog.all();
+        const second = await rt.skills.catalog.all();
+        expect(namesOf(second, alpha.id)).toEqual(
+          second.reading.includes(alpha.id) ? [] : ["alpha-notes"],
+        );
+        await readsEnded(alpha.id, beta.id);
         // Merged into alpha's main on the host: alpha's next read fetches it.
         await host.seedCommit(
           "ada/alpha",
@@ -105,12 +130,19 @@ describe("skills-find, SK: each project's repository skills are read with its ow
           "alpha-more",
         );
         const before = host.requests().length;
+        // Right after the merge the list shows alpha's new head, or, while that read goes on,
+        // what alpha's last read found; never that it has none, never "still being read".
         const again = await rt.skills.catalog.all();
-        expect(again.entries.filter((e) => e.projectId === alpha.id).map((e) => e.name)).toEqual([
+        expect(again.reading).toEqual([]);
+        expect(namesOf(again, alpha.id)).toContain("alpha-notes");
+        // Once that read ended, the next look lists the skill merged there.
+        await readsEnded(alpha.id, beta.id);
+        expect(namesOf(await rt.skills.catalog.all(), alpha.id)).toEqual([
           "alpha-more",
           "alpha-notes",
         ]);
-        // Every git request of that read carried the token's login (its own credential), and
+        await readsEnded(alpha.id, beta.id);
+        // Every git request of those reads carried the token's login (its own credential), and
         // none was refused for want of one.
         const git = host.requests().slice(before);
         const alphaReqs = git.filter((r) => r.path.startsWith("/ada/alpha.git/"));
@@ -124,6 +156,102 @@ describe("skills-find, SK: each project's repository skills are read with its ow
       } finally {
         await settleSessions(rt);
         await rt.close();
+      }
+    },
+    120_000,
+  );
+
+  /**
+   * ci-win-skillsauth (CI job 151631306331, never cut: what is left after Quit): the case above
+   * then failed its afterAll with "could not remove 1 test home(s)" (EBUSY on the project's copy
+   * under the home) after rt.close() had returned: the read the list stopped waiting for was
+   * still running git in the copy. The runtime's close neither waited for a skills read going
+   * on nor kept one from starting, so on Quit a read went on writing in the app's folder after
+   * the daemon said it had closed. Now close() waits for the reads going on, as it waits for
+   * the copy's refreshes, and starts none. The read is held on the git host's answer for its
+   * repository (its first step), released by the case.
+   */
+  it.skipIf(!backend)(
+    "Quit while a project's skills are read: close() ends only after the read, which keeps what it read",
+    async () => {
+      const home = mkdtempSync(join(tmpdir(), "fr-skills-close-home-"));
+      homes.push(home);
+      const clock = new SimulatedClock("2026-12-05T09:00:00Z");
+      const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+      mkdirSync(dirs.config, { recursive: true });
+      const api = new MemoryGitHost("ada");
+      await api.createRepo({
+        owner: "ada",
+        name: "beta",
+        private: true,
+        cloneUrl: host.repo("ada/beta")?.cloneUrl ?? "",
+      });
+      let reached: () => void = () => undefined;
+      const atHost = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const getRepo = api.getRepo.bind(api);
+      api.getRepo = async (ref) => {
+        reached();
+        await gate;
+        return getRepo(ref);
+      };
+      const rt: RuntimeApp = await composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs,
+        config: null,
+        clock,
+        stateUrl: "sqlite::memory:",
+        vault: new MemoryVault({ [SECRET_NAMES.github]: token.token }),
+        provider: new ScriptedProvider([{ text: "Done." }], clock),
+        gitHost: api,
+        registryDir: REGISTRY,
+        identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
+        appVersion: "1.0.0",
+        sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+        startServices: false,
+      });
+      let closing: Promise<void> | null = null;
+      try {
+        const beta = await rt.store.project.insert({
+          name: "Beta",
+          goal: "g",
+          repos: ["ada/beta"],
+        });
+        const order: string[] = [];
+        const reading = rt.skills.catalog.forProject(beta.id).then((entries) => {
+          order.push("read ended");
+          return entries;
+        });
+        reading.catch(() => undefined);
+        await atHost;
+        closing = settleSessions(rt)
+          .then(() => rt.close())
+          .then(() => {
+            order.push("closed");
+          });
+        // Watched for 1 s while the read is held: close() cannot end before the read does, so
+        // the length decides only how surely a close that does not wait is caught.
+        await Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 1_000))]);
+        expect(order, "close() ended while a skills read was going on").toEqual([]);
+        release();
+        await closing;
+        expect(order).toEqual(["read ended", "closed"]);
+        // The read ended with what it read: the runtime was still open for it.
+        expect((await reading).filter((e) => e.projectId === beta.id).map((e) => e.name)).toEqual([
+          "beta-notes",
+        ]);
+      } finally {
+        release();
+        if (closing) await closing.catch(() => undefined);
+        else {
+          await settleSessions(rt);
+          await rt.close();
+        }
       }
     },
     120_000,
@@ -531,6 +659,26 @@ describe("skills-find, SK: the skills list is never held up by one slow project,
     );
     await w.catalog.all();
     expect(w.repo.memoSize()).toBe(1);
+    expect(w.repo.last("slow")).toBeNull();
+  }, 30_000);
+
+  it("once closing (Quit), a read runs no git: the last read stands, and a project never read says why, never that it has none (ci-win-skillsauth)", async () => {
+    // ci-win-skillsauth: the runtime's close waits for the reads going on (the case "Quit while
+    // a project's skills are read" above); a read asked after it must not start git in a copy
+    // the closing app is about to leave.
+    const w = world();
+    const fast = w.projects.find((p) => p.id === "fast");
+    const slow = w.projects.find((p) => p.id === "slow");
+    if (!fast || !slow) throw new Error("world without its projects");
+    await w.repo.read(fast);
+    expect(w.fetches).toHaveLength(1);
+    await w.repo.close();
+    const again = await w.repo.read(fast);
+    const never = await w.repo.read(slow);
+    expect(w.fetches, "a read after close fetched").toHaveLength(1);
+    expect(again.skills.map((s) => s.name)).toEqual(["fast-notes"]);
+    expect(never.skills).toEqual([]);
+    expect(never.cannotRead).toBe(REPO_READ_CLOSING);
     expect(w.repo.last("slow")).toBeNull();
   }, 30_000);
 });

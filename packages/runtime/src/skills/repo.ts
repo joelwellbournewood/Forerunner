@@ -124,6 +124,12 @@ const LAST_FILE = ".last.json";
  */
 export const REPO_COPY_NOT_MADE = "this computer could not make a copy of it";
 
+/**
+ * ci-win-skillsauth: why a repository's skills are not read once the runtime is closing (Quit),
+ * when no read of them ended since it started (the clause after "cannot be read now:").
+ */
+export const REPO_READ_CLOSING = "Forerunner is closing";
+
 const EMPTY: RepoSkillsView = { origin: null, commit: null, skills: [], problems: [], leftOut: {} };
 
 export class RepoSkills {
@@ -132,6 +138,8 @@ export class RepoSkills {
   private readonly memo = new Map<string, { head: string; view: RepoSkillsView }>();
   /** skills-find (W8j-skrv-repoauth): a read going on per project; a second asker shares it. */
   private readonly inFlight = new Map<string, Promise<RepoSkillsView>>();
+  /** ci-win-skillsauth: set by `close`; no read starts after it. */
+  private closed = false;
 
   constructor(
     private readonly deps: {
@@ -155,11 +163,32 @@ export class RepoSkills {
   read(project: RepoSkillsProject): Promise<RepoSkillsView> {
     const going = this.inFlight.get(project.id);
     if (going) return going;
+    // ci-win-skillsauth: closing, no new read runs git in the copy. The last read stands;
+    // with none, the view says why it was not read, never that the project has no skills.
+    if (this.closed) {
+      return Promise.resolve(
+        this.lastRead.get(project.id) ?? this.lastKept(project.id, REPO_READ_CLOSING),
+      );
+    }
     const p = this.readNow(project).finally(() => {
       if (this.inFlight.get(project.id) === p) this.inFlight.delete(project.id);
     });
     this.inFlight.set(project.id, p);
     return p;
+  }
+
+  /**
+   * ci-win-skillsauth: the runtime's close (Quit). No read starts after it, and it ends once
+   * every read going on has ended (a list stops waiting for a read after LIST_WAIT_MS, and the
+   * read goes on), so no git of a skills read runs in the app's folder after the daemon closed.
+   * Before, a read the list left going on kept running git in the project's copy, and on Windows
+   * the folder could not be removed (CI job 151631306331). It does not stop a read (a git
+   * killed mid-fetch can leave the copy locked): each read ends within its git's own time
+   * limits, and the daemon's whole stop within `EXIT_DEADLINE_MS`, after which it exits.
+   */
+  async close(): Promise<void> {
+    this.closed = true;
+    while (this.inFlight.size > 0) await Promise.allSettled([...this.inFlight.values()]);
   }
 
   private async readNow(project: RepoSkillsProject): Promise<RepoSkillsView> {

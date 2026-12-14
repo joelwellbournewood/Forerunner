@@ -8389,6 +8389,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // the records of the merges not started yet stay queued for the next start.
       await pullRequests.idle();
       await Promise.allSettled([...copyRefreshes]);
+      // ci-win-skillsauth: a project's skills read going on (the skills list stops waiting for
+      // it after 3 s, and it goes on) ends here, with the store still open, and none starts
+      // after: no git of it runs in the project's copy once the daemon closed. Before, the close
+      // neither waited for one nor kept one from starting (CI job 151631306331: the test home
+      // could not be removed on Windows after rt.close()).
+      await repoSkills.close();
       await browserManager.closeAll().catch((e: unknown) => {
         logger.warn("browser sessions did not close cleanly", { error: errorMessage(e) });
       });

@@ -129,7 +129,13 @@ describe("skills-find, SK: a project's repository skills across a restart with t
         startServices: false,
       });
       const { app, token } = createDaemonApp(rt);
+      // ci-win-skillsauth: GET /skills waits at most 3 s for a project's read (LIST_WAIT_MS),
+      // and what a read found, or that the repository cannot be read now, is known when it ends
+      // (with one fetch over 3 s the first list here was empty, shown with a slow-git stand-in).
+      // The rows are looked at once the project's read itself ended (`forProject` shares one
+      // going on, or makes one), never after the list's wait.
       const rows = async (projectId: string): Promise<Row[]> => {
+        await rt.skills.catalog.forProject(projectId);
         const res = await app.request("/skills", {
           headers: { authorization: `Bearer ${token}` },
         });

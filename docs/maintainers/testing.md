@@ -932,9 +932,61 @@ To reproduce without changing a file, put a `git` first on `PATH` that sleeps, t
 real one (`sleep 0.2; exec /usr/bin/git "$@"`). At 0.2 s a start the old case failed at the
 same line with the same message (3.9 s; CI 3.7 s); at 0.7 s the first-fail case's last look
 failed too ("refused" still unreadable: the read it waited for had started before the sign-in
-worked). With the fix both pass at 0, 0.2 and 0.7 s. Known: the file's first case reads through
-the composed runtime with the app's 3 s wait and fails from 0.25 s a start (its first read is
-11 git starts); it passed in every saved Windows log (4 to 5 s a run).
+worked). With the fix both pass at 0, 0.2 and 0.7 s. The file's first case, which reads through
+the composed runtime with the app's 3 s wait, then failed on CI too: next section.
+
+### Reads after a list, and Quit while one goes on (ci-win-skillsauth)
+
+CI job 151631306331 (Windows, unit tests 1 of 2, on 90042934): `skills-find-repo.test.ts` "a
+project read after another on 'main' ..." failed at the list after the merge with "expected [
+'alpha-notes' ] to deeply equal [ 'alpha-more', 'alpha-notes' ]" (12.8 s), and the file's
+afterAll then failed with "could not remove 1 test home(s)" (EBUSY on the project's copy,
+`<home>\worktrees\docs\<project id>`, "most likely by a process a test started"). Two faults:
+
+- The case (a test fault). `SkillCatalog.all()` waits at most 3 s (`LIST_WAIT_MS`) per project;
+  a project with a read ended since the daemon started then shows that read's list while the
+  next one goes on, one never read is in `reading`. Alpha's read at the new head outlasted the
+  list, which rightly showed alpha's last read. Reproduced on Linux with a `git` first on
+  `PATH` that sleeps, then runs the real one: 0.15 s a start and 2.0 or 2.5 s more for a fetch
+  in alpha's copy give the CI message at the same line (1.0 and 1.5 s pass; 3.0 s fails at
+  "alpha was fetched": the list after the merge shared a read that had fetched before it). With
+  every start delayed alike the case fails from 0.24 s a start (0.22 s passes), at the first
+  list ("expected [] to deeply equal [ 'beta-notes' ]": a first read, with the copy's making,
+  is about 24 git starts, not 11); with beta at 0.15 s and alpha at 0.45 to 0.6 s it fails at
+  "alpha was fetched", at 0.7 s with "expected [] ..." after the merge. The case now waits for
+  the reads themselves (`rt.skills.catalog.forProject`, which shares a read going on or makes
+  one) before the merge and before each list whose rows it checks, and checks a list it does
+  not wait for only for what it promises (the last read's list, or "still being read" for a
+  project never read; never none).
+- The runtime (a product fault). `rt.close()` waited for the copy's refreshes but not for a
+  skills read a list had stopped waiting for, nor kept one from starting, so the read went on
+  running git in the project's copy after the close returned. A probe (the old case with alpha
+  at 0.7 s a start, listing `/proc/*/cwd` under the home right after `rt.close()`) found `git
+  cat-file blob ...` and its `sleep` in `<home>/worktrees/docs/<alpha's id>`; the git ended
+  0.5 s later. On Windows that open folder is the EBUSY. Now the close waits for every skills
+  read going on (`RepoSkills.close`) and none starts after it; the same probe finds no process
+  under the home. Cases: "Quit while a project's skills are read: close() ends only after the
+  read, which keeps what it read" (the read held on the git host's answer; before: "close()
+  ended while a skills read was going on: expected [ 'closed' ] to deeply equal []") and "once
+  closing (Quit), a read runs no git ..." (with the wait alone: "a read after close fetched:
+  expected [ …(3) ] to have a length of 1 but got 3").
+
+The same class at the person's boundary: with every fetch from a copy 3.5 s, seven cases of
+`apps/ui/test/real-daemon-skills.test.ts` (the first GET after a project is made, the GET after a
+merge, after a refusal ends, after the restarts with the git host down, the Bad_Name list, the
+every-agent line), `two-installs.test.ts` "a skill on team/shared's default branch" and
+`skills-find-restart.test.ts` failed the same way (a read's result checked right after `GET
+/skills`). Each now waits for the project's read through `rt.skills.catalog.forProject` before the
+GET it checks. With the fixes `skills-find-repo.test.ts` passes with no delay, at 0.25, 0.3 and
+0.5 s a start, at 0.7 s for alpha, and at 2.5 and 3.5 s a fetch; the other three with no delay
+and at 3.5 s a fetch (five runs each way). The stand-in used (`$REAL` the real git):
+
+```sh
+#!/bin/sh
+case "$*" in *fetch*) case "$("$REAL" config --get remote.origin.url)" in
+  *"$SLOW_MATCH"*) sleep "$SLOW_FETCH_S" ;; esac ;; esac
+sleep "${SLOW_START_S:-0}"; exec "$REAL" "$@"
+```
 
 ## Known issues
 
