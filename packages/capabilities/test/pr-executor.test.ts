@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -3287,4 +3288,194 @@ describe("w8j-quit-wait, wave 8: the work is kept ahead of its push (W8i-ma-quit
     expect(kept.at(-1)?.prWaitsForGitHub).toBeUndefined();
     await w.store.close();
   });
+});
+
+/**
+ * U-108 round 2 (the recheck of 6f76f881): Forerunner's git runs no hook, so git-lfs's own
+ * `pre-push` hook no longer uploaded a task's large files: GitHub took the push, the pull request
+ * looked done, and merging it put a pointer to a file GitHub does not have on main. Here the
+ * whole task goes through the pull request step against a repository that keeps `*.bin` in Git
+ * LFS. The repository is a local bare one: git-lfs's standalone file transfer stands in for
+ * GitHub's LFS server and keeps the files in `<bare>/lfs/objects` (the HTTP path, with the
+ * token and a hostile folder config, is `git-lfs-push.integration.test.ts`).
+ */
+const lfsAt =
+  (await run(["git", "lfs", "version"], { allowFailure: true }).catch(() => null))?.code === 0
+    ? false
+    : "git-lfs is not installed";
+
+describe("U-108 round 2: a task that changes files kept in Git LFS", { timeout: 120_000 }, () => {
+  /** The person's git as `git lfs install` leaves it, and `.bin` kept in LFS on main. */
+  async function lfsWorld(env: NodeJS.ProcessEnv) {
+    const w = await world();
+    const seed = new GitOps({
+      cwd: join(w.root, "seed-lfs"),
+      identity,
+      runner: (argv, opts = {}) => run(argv, { ...opts, env: { ...(opts.env ?? {}), ...env } }),
+    });
+    await seed.clone(w.bare);
+    writeFileSync(
+      join(w.root, "seed-lfs", ".gitattributes"),
+      "*.bin filter=lfs diff=lfs merge=lfs -text\n",
+    );
+    await seed.commitAll("Keep .bin files in Git LFS");
+    await seed.push("main");
+    const task = await w.store.task.insert({
+      project_id: w.project,
+      title: "Add the logo",
+      outcome: "logo.bin is in the repository",
+      acceptance_criteria: ["logo.bin exists"],
+      risk_tier: 1,
+      status: "in_progress",
+      priority: 5,
+      depends_on: [],
+      budget_usd_micro: 1,
+      est_cost_usd_micro: 1,
+      actual_cost_usd_micro: 0,
+      attempt: 0,
+      reason: "seed",
+    });
+    return { w, task };
+  }
+
+  /** Runs `body` with these environment variables set for every git Forerunner starts. */
+  async function withEnv<T>(vars: Record<string, string>, body: () => Promise<T>): Promise<T> {
+    const saved = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, vars);
+    try {
+      return await body();
+    } finally {
+      for (const [k, v] of Object.entries(saved))
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+    }
+  }
+
+  const exec = (
+    w: Awaited<ReturnType<typeof world>>,
+    files: Record<string, string>,
+    inner: ReturnType<typeof innerWriting> = innerWriting(files),
+  ) =>
+    new PrTaskExecutor({
+      store: w.store,
+      clock: w.clock,
+      host: w.host,
+      inner,
+      repoFor: async () => ({ clone: w.bare, repo: { owner: "o", name: "sample" }, base: "main" }),
+      worktreeRoot: join(w.root, "wt"),
+      identity,
+    });
+  const ctx = (w: Awaited<ReturnType<typeof world>>, task: { id: string; title: string }) => ({
+    task: task as never,
+    session: w.session,
+    token: w.token,
+    budget: w.budget,
+    item: { taskId: task.id, title: task.title, specialist: "coder", estimateUsdMicro: 1 },
+    signal: new AbortController().signal,
+  });
+
+  it.skipIf(lfsAt)(
+    `the pull request opens with the file's content in the repository's LFS store${lfsAt ? ` (skipped: ${lfsAt})` : ""}`,
+    async () => {
+      const person = join(mkdtempSync(join(tmpdir(), "fr-lfs-person-")), "person.gitconfig");
+      writeFileSync(person, "");
+      await run(["git", "lfs", "install", "--skip-repo"], {
+        env: { ...process.env, GIT_CONFIG_GLOBAL: person },
+      });
+      const content = `${"logo ".repeat(600)}\n`;
+      const oid = createHash("sha256").update(content).digest("hex");
+      const res = await withEnv({ GIT_CONFIG_GLOBAL: person }, async () => {
+        const { w, task } = await lfsWorld({ GIT_CONFIG_GLOBAL: person });
+        const out = await exec(w, { "logo.bin": content }).execute(ctx(w, task));
+        const stored = join(w.bare, "lfs", "objects", oid.slice(0, 2), oid.slice(2, 4), oid);
+        const prs = await w.host.listPullRequests({ owner: "o", name: "sample" });
+        const onBranch = (
+          await run(["git", "--git-dir", w.bare, "show", `${out.branch}:logo.bin`], {
+            allowFailure: true,
+          })
+        ).stdout;
+        await w.store.close();
+        return {
+          outcome: out.outcome,
+          prs: prs.length,
+          pointer: onBranch.includes(`oid sha256:${oid}`),
+          inLfsStore: existsSync(stored) ? readFileSync(stored, "utf8") === content : false,
+        };
+      });
+      expect(res).toEqual({ outcome: "in_review", prs: 1, pointer: true, inLfsStore: true });
+    },
+  );
+
+  // Git for Windows always carries git-lfs; elsewhere a machine may have none, and the run's
+  // sandbox (a container with its own git-lfs) may still have left pointers in its commits.
+  it.skipIf(process.platform === "win32")(
+    "with git-lfs not installed on this computer: no push and no pull request, and the task's words say why and what to do",
+    async () => {
+      const shim = mkdtempSync(join(tmpdir(), "fr-no-lfs-"));
+      const realGit = (await run(["sh", "-c", "command -v git"])).stdout.trim();
+      symlinkSync(realGit, join(shim, "git"));
+      const empty = join(shim, "empty.gitconfig");
+      writeFileSync(empty, "");
+      const oid = createHash("sha256").update("the logo").digest("hex");
+      const ran = join(shim, "ran.log");
+      const res = await withEnv(
+        { PATH: shim, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: empty },
+        async () => {
+          const probe = await run(["git", "lfs", "version"], { allowFailure: true });
+          expect(probe.code).not.toBe(0);
+          const { w, task } = await lfsWorld({});
+          // What a sandbox's own git-lfs leaves: the pointer in the file the task commits. The
+          // run also names an `lfs` alias in its folder's git config: without git-lfs, git runs
+          // an alias of that name, so `git lfs` in the folder would run the run's command here.
+          const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize 8\n`;
+          const out = await exec(
+            w,
+            {},
+            {
+              ...innerWriting({}),
+              withWorktree: (dir: string) => ({
+                async execute() {
+                  writeFileSync(join(dir, "logo.bin"), pointer);
+                  await run(["git", "config", "alias.lfs", `!echo ran >> '${ran}'`], { cwd: dir });
+                  return {
+                    outcome: "done",
+                    summary: "wrote files",
+                    costUsdMicro: 1000,
+                    checksPassed: true,
+                  };
+                },
+              }),
+            },
+          ).execute(ctx(w, task));
+          const prs = await w.host.listPullRequests({ owner: "o", name: "sample" });
+          const branches = (
+            await run([
+              "git",
+              "--git-dir",
+              w.bare,
+              "for-each-ref",
+              "--format=%(refname)",
+              "refs/heads/",
+            ])
+          ).stdout.trim();
+          await w.store.close();
+          return { out, prs: prs.length, branches };
+        },
+      );
+      expect({
+        outcome: res.out.outcome,
+        prs: res.prs,
+        branches: res.branches,
+        folderCommandRan: existsSync(ran),
+      }).toEqual({
+        outcome: "failed",
+        prs: 0,
+        branches: "refs/heads/main",
+        folderCommandRan: false,
+      });
+      expect(res.out.summary).toBe(
+        "Forerunner did not push the work to o/sample: the task changed files kept in Git LFS (logo.bin), and Git LFS is not installed on this computer, so it cannot upload them. Install Git LFS from git-lfs.com, then press Try again.",
+      );
+    },
+  );
 });

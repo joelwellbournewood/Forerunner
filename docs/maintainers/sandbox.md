@@ -585,15 +585,19 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   in the stand-in; Forerunner's own git then works in that folder on this computer (the commit,
   rebase and push of the run's work with the token, the review's diff, the folder watch). Since
   U-108 `GitOps` names its push's destination, refuses a push to the declared default branch,
-  and runs no hook and no `core.fsmonitor` (`capabilities.md`, `GitOps`); before, a
-  `remote.origin.push` refspec sent the pull request step's push to main and a planted
-  `pre-push` hook ran here with the token's header in its environment
-  (`security-push-to-main.test.ts`). The rest of that config still applies here: a filter or
-  diff driver the run names runs on this computer (tried for U-108: a `filter.<x>.clean` on
-  `git add`, a `diff.<x>.textconv` on the review's `git diff --no-ext-diff`), and a proxy or
-  TLS setting applies to Forerunner's push with the token. The
-  fix is to keep a run's git data out of the mount, as a helper's copy is (ADR 0125); it is
-  left for its own entry.
+  runs no hook and no `core.fsmonitor` (`capabilities.md`, `GitOps`), and uploads a task's Git
+  LFS files itself from a repository of its own, so no LFS setting in the folder chooses where
+  the token goes or runs a command (`git-lfs-push.integration.test.ts`); the review's diff
+  (`GitDiffPort`) and the folder watch run their git with `core.fsmonitor=false` too
+  (`folder-git-fsmonitor.test.ts`). Before, a `remote.origin.push` refspec sent the pull
+  request step's push to main, a planted `pre-push` hook ran here with the token's header in
+  its environment (`security-push-to-main.test.ts`), and a `core.fsmonitor` command ran at the
+  review's `git diff`. The rest of that config still applies here: a filter or diff driver the
+  run names runs on this computer (tried for U-108: a `filter.<x>.clean` on `git add`, a
+  `diff.<x>.textconv` on the review's `git diff --no-ext-diff`), and a proxy or TLS setting
+  applies to Forerunner's push with the token. The fix is to keep a run's git data out of the
+  mount, as a helper's copy is (ADR 0125); it is open in `docs/status/BLOCKERS.md` ("A run
+  writes its folder's git config, ..."), with the stand-in's proxy bullet above.
 - `killTree` on Linux falls back to the direct pid for non-detached children (see
   platform-notes); the container path kills through `docker rm -f` and the in-container
   `timeout`, so this only concerns the process sandbox.

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import {
   errorMessage,
@@ -10,6 +10,16 @@ import {
   type RunResult,
   run,
 } from "@forerunner/platform";
+import {
+  copyVerifiedObject,
+  type LfsPointer,
+  lfsEndpointOf,
+  lfsObjectPath,
+  lfsPushError,
+  POINTER_MAX_BYTES,
+  parsePointer,
+  sameLfsEndpoint,
+} from "./lfs.ts";
 import { NEVER_PUSHED_CAUSE, neverPushedWords, underNeverPushed } from "./local-only.ts";
 
 /**
@@ -106,6 +116,35 @@ export function tokenScope(
   const resets = ["http.extraheader", `http.${url.origin}/.extraheader`];
   if (path) resets.push(`http.${url.origin}${path}.extraheader`, key);
   return { resets, key };
+}
+
+/**
+ * U-108 round 2: the environment that gives git-lfs the token for its requests to the LFS
+ * address `endpoint` (Forerunner's own upload, `GitOps.push`), or nothing when the address lies
+ * outside `auth.origin`. Not `tokenScope()`'s layout: git-lfs takes the values of the one most
+ * specific key that matches, picks at random between `http.<url>.extraheader` and
+ * `http.<url>/.extraheader` (it reads them as the same address), and reads an empty value as no
+ * header rather than a reset, so the path's empty reset next to ours sent no token on about one
+ * run in three (seen with git-lfs 3.4.1). Ours is the only key at the address's path; the
+ * unscoped and origin resets are kept from `tokenScope()`'s layout.
+ */
+export function lfsTokenEnv(endpoint: string, auth?: GitAuth): NodeJS.ProcessEnv {
+  if (!auth?.token) return {};
+  const scope = tokenScope(endpoint, auth.origin);
+  if (!scope) return {};
+  const origin = new URL(endpoint).origin;
+  let env: NodeJS.ProcessEnv = { ...process.env };
+  const out: NodeJS.ProcessEnv = {};
+  for (const [key, value] of [
+    ["http.extraheader", ""],
+    [`http.${origin}/.extraheader`, ""],
+    [scope.key, tokenAuthHeader(auth.token)],
+  ] as const) {
+    const entry = gitConfigEnv(env, key, value);
+    env = { ...env, ...entry };
+    Object.assign(out, entry);
+  }
+  return out;
 }
 
 /**
@@ -782,13 +821,237 @@ export class GitOps {
         0,
         opts.lease ? `--force-with-lease=${branch}:${opts.lease}` : "--force-with-lease",
       );
+    // U-108 round 2: the Git LFS files the commits carry go up first, by Forerunner itself
+    // (`uploadLfs`); git-lfs's own pre-push hook no longer runs.
+    const pointers = this.mayCarryLfs()
+      ? await this.lfsPointersIn(`refs/heads/${branch}`, remote)
+      : [];
     // The push URL as git will use it (pushurl and insteadOf / pushInsteadOf applied).
     let url: string | null = null;
-    if (this.opts.auth?.token) {
+    if (this.opts.auth?.token || pointers.length) {
       const r = await this.git(["remote", "get-url", "--push", remote]);
       url = r.code === 0 ? r.stdout.trim() : null;
     }
+    if (pointers.length) await this.uploadLfs(branch, remote, pointers, url);
     this.must(await this.git(args, {}, url), `push ${branch}`);
+  }
+
+  /**
+   * U-108 round 2: whether this folder may hold Git LFS files: git-lfs has run in it (its
+   * `.git/lfs` exists: the clean or smudge filter made it) or its `.gitattributes` names the LFS
+   * filter. No process runs for a folder that does neither; a folder whose `.git` is not a
+   * folder (a linked worktree) is always looked at.
+   */
+  private mayCarryLfs(): boolean {
+    const dotGit = join(this.opts.cwd, ".git");
+    try {
+      if (!statSync(dotGit).isDirectory() || existsSync(join(dotGit, "lfs"))) return true;
+    } catch {
+      return true;
+    }
+    try {
+      return /\bfilter=lfs\b/.test(readFileSync(join(this.opts.cwd, ".gitattributes"), "utf8"));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * U-108 round 2: the Git LFS pointers that the commits of `ref` no branch of `remote` has yet
+   * carry, each with the first path it is at; plumbing only (no filter, no hook). A pointer is a
+   * blob under 1024 bytes in git-lfs's pointer form, whatever the attributes say, as git-lfs's
+   * own pre-push read them.
+   */
+  async lfsPointersIn(ref: string, remote = "origin"): Promise<LfsPointer[]> {
+    const big = { maxOutputBytes: 256 * 1024 * 1024 };
+    const listed = this.must(
+      await this.git(
+        [
+          "rev-list",
+          "--objects",
+          `--filter=blob:limit=${POINTER_MAX_BYTES}`,
+          ref,
+          "--not",
+          `--remotes=${remote}`,
+        ],
+        big,
+      ),
+      `rev-list ${ref}`,
+    );
+    const names = new Map<string, string>();
+    for (const line of listed.stdout.split("\n")) {
+      const m = /^([0-9a-f]{40,64}) (.*)$/.exec(line);
+      if (m?.[1] && !names.has(m[1])) names.set(m[1], m[2] ?? "");
+    }
+    if (!names.size) return [];
+    const checked = this.must(
+      await this.git(["cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"], {
+        ...big,
+        input: `${[...names.keys()].join("\n")}\n`,
+      }),
+      "cat-file --batch-check",
+    );
+    const small: { sha: string; size: number }[] = [];
+    for (const line of checked.stdout.split("\n")) {
+      const m = /^([0-9a-f]{40,64}) blob (\d+)$/.exec(line);
+      if (m?.[1] && Number(m[2]) < POINTER_MAX_BYTES) small.push({ sha: m[1], size: Number(m[2]) });
+    }
+    if (!small.length) return [];
+    const read = this.must(
+      await this.git(["cat-file", "--batch"], {
+        ...big,
+        input: `${small.map((s) => s.sha).join("\n")}\n`,
+      }),
+      "cat-file --batch",
+    ).stdout;
+    // Each answer is "<sha> blob <size>\n<content>\n". The content ends where the next asked
+    // object's line starts: a blob that is not text does not keep its byte count once read as
+    // text, and a pointer is plain ASCII.
+    const found = new Map<string, LfsPointer>();
+    let at = 0;
+    for (let i = 0; i < small.length; i++) {
+      const s = small[i] as { sha: string; size: number };
+      const head = `${s.sha} blob ${s.size}\n`;
+      const start = read.indexOf(head, at);
+      if (start < 0) break;
+      const from = start + head.length;
+      const next = small[i + 1];
+      const end = next ? read.indexOf(`\n${next.sha} blob ${next.size}\n`, from) : read.length - 1;
+      if (end < from) break;
+      const pointer = parsePointer(read.slice(from, end));
+      if (pointer && !found.has(pointer.oid))
+        found.set(pointer.oid, { ...pointer, path: names.get(s.sha) ?? "" });
+      at = end;
+    }
+    return [...found.values()];
+  }
+
+  /**
+   * U-108 round 2: upload the Git LFS files `pointers` name before `branch` is pushed, as
+   * git-lfs's pre-push hook did, with nothing of the folder's git config or hooks in play (`lfs.ts`
+   * says why): each file's content is copied out of the folder's LFS storage, checked against
+   * its pointer, into a repository of Forerunner's own in the temporary folder, and
+   * `git lfs push --object-id` runs there. Its config names the push URL (`pushUrl`) as the
+   * remote and pins the LFS address to the push URL's (`lfs.url`, `lfs.pushurl`) for an http(s)
+   * remote, where the token's header is scoped to that address; `core.askPass` is emptied as
+   * `GIT_ASKPASS` is. Refused before git pushes, with the cause `lfs.ts` names, when git-lfs is
+   * not installed, a file's content is not here, the `.lfsconfig` on the branch keeps the files
+   * on another server, or the upload fails.
+   */
+  private async uploadLfs(
+    branch: string,
+    remote: string,
+    pointers: LfsPointer[],
+    pushUrl: string | null,
+  ): Promise<void> {
+    const files = pointers.map((p) => p.path);
+    const named = files.slice(0, 3).join(", ");
+    const own = mkdtempSync(join(tmpdir(), "fr-lfs-"));
+    try {
+      const clean = new GitOps({
+        cwd: own,
+        auth: this.opts.auth,
+        runner: this.opts.runner,
+        timeoutMs: this.opts.timeoutMs,
+        untranslated: this.opts.untranslated,
+      });
+      clean.must(await clean.git(["init", "-q", own], { cwd: undefined }), "init");
+      // Asked in Forerunner's own repository: without git-lfs, `git lfs` in the folder would run
+      // an `alias.lfs` the folder's config names (git tries an alias after a missing command).
+      if ((await clean.git(["lfs", "version"])).code !== 0)
+        throw lfsPushError(
+          { why: "not_installed", files },
+          `git push ${branch} refused: its commits carry Git LFS files (${named}) and git-lfs is not installed`,
+        );
+      if (!pushUrl)
+        throw lfsPushError(
+          { why: "upload", files },
+          `git push ${branch} failed: ${remote} has no push URL for its Git LFS files`,
+        );
+      const endpoint = lfsEndpointOf(pushUrl);
+      const elsewhere = await this.lfsConfigElsewhere(branch, remote, endpoint ?? pushUrl);
+      if (elsewhere)
+        throw lfsPushError(
+          { why: "elsewhere", files, host: elsewhere },
+          `git push ${branch} refused: the branch's .lfsconfig keeps its Git LFS files (${named}) on ${elsewhere}`,
+        );
+      const common = this.must(
+        await this.git(["rev-parse", "--git-common-dir"]),
+        "rev-parse --git-common-dir",
+      ).stdout.trim();
+      const lfsDir = join(isAbsolute(common) ? common : join(this.opts.cwd, common), "lfs");
+      const missing: string[] = [];
+      for (const p of pointers) {
+        const copied = await copyVerifiedObject(
+          lfsObjectPath(lfsDir, p.oid),
+          lfsObjectPath(join(own, ".git", "lfs"), p.oid),
+          p,
+        );
+        if (!copied) missing.push(p.path);
+      }
+      if (missing.length)
+        throw lfsPushError(
+          { why: "missing", files: missing },
+          `git push ${branch} refused: the content of its Git LFS files (${missing.slice(0, 3).join(", ")}) is not on this computer`,
+        );
+      const pins = [
+        "-c",
+        `remote.${remote}.url=${pushUrl}`,
+        "-c",
+        "core.askPass=",
+        ...(endpoint ? ["-c", `lfs.url=${endpoint}`, "-c", `lfs.pushurl=${endpoint}`] : []),
+      ];
+      // A hundred at a time: Windows limits a command line to 32,767 characters.
+      for (let i = 0; i < pointers.length; i += 100) {
+        const oids = pointers.slice(i, i + 100).map((p) => p.oid);
+        // The token goes in through `lfsTokenEnv`, not `git()`'s scope (it says why).
+        const up = await clean.git([...pins, "lfs", "push", "--object-id", remote, ...oids], {
+          env: endpoint ? lfsTokenEnv(endpoint, this.opts.auth) : {},
+        });
+        if (up.timedOut) this.must(up, `push ${branch}`);
+        if (up.code !== 0) {
+          const detail = redactToken(`${up.stderr}\n${up.stdout}`.trim(), this.opts.auth?.token);
+          throw lfsPushError(
+            { why: "upload", files },
+            `git push ${branch} failed: git lfs push: ${detail.slice(-800)}`,
+            { code: up.code, ...(up.signal ? { signal: up.signal } : {}) },
+          );
+        }
+      }
+    } finally {
+      rmSync(own, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * U-108 round 2: the server the `.lfsconfig` on `branch` keeps its LFS files on, when it names
+   * one other than `own` (the push URL's LFS address); null when it names none or that one. The
+   * file is read as data (`git config --blob`, which follows no include).
+   */
+  private async lfsConfigElsewhere(
+    branch: string,
+    remote: string,
+    own: string,
+  ): Promise<string | null> {
+    const keys = `^(lfs\\.(push)?url|remote\\.${remote.replace(/[^A-Za-z0-9_-]/g, ".")}\\.lfs(push)?url)$`;
+    const r = await this.git([
+      "config",
+      "--blob",
+      `refs/heads/${branch}:.lfsconfig`,
+      "--get-regexp",
+      keys,
+    ]);
+    if (r.code !== 0) return null;
+    for (const line of r.stdout.split("\n")) {
+      const value = line.slice(line.indexOf(" ") + 1).trim();
+      if (!value || line.indexOf(" ") < 0 || sameLfsEndpoint(value, own)) continue;
+      try {
+        return new URL(value).host || value;
+      } catch {
+        return value;
+      }
+    }
+    return null;
   }
 
   /**

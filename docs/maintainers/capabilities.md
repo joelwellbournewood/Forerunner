@@ -153,7 +153,38 @@ with their milestone.
   run's command planted in its folder's `.git` (the sandbox mounts the whole folder; a planted
   `pre-push` hook ran on this computer during our push, the token's header in its
   environment) nor one in the person's own config. A file has nothing under it, so no hook is
-  found, and nothing is made on disk.
+  found, and nothing is made on disk. The repository's own commit hooks (husky, lint-staged) and
+  Git LFS's hooks do not run on our commits and pushes either, so `push()` uploads a task's Git
+  LFS files itself before git pushes (U-108 round 2; `uploadLfs`, helpers in `lfs.ts`). Only a
+  folder that may hold LFS files is looked at (`.git/lfs` exists, `.gitattributes` names
+  `filter=lfs`, or `.git` is not a folder); no process runs for any other. `lfsPointersIn` lists
+  the pointers the branch's commits carry that no branch of the remote has, with plumbing only
+  (`rev-list --objects --filter=blob:limit=1024`, `cat-file --batch-check`, `cat-file --batch`;
+  a blob under 1024 bytes in git-lfs's pointer form, as git-lfs's own `pre-push` read them).
+  Each file's content is copied out of the folder's LFS storage (`<git-common-dir>/lfs/objects`;
+  a regular file only, opened without following a link, its size and sha256 checked against the
+  pointer while it is copied) into a repository made in the temporary folder, and
+  `git lfs push --object-id <remote> <oids>` runs there, a hundred at a time, with
+  `remote.<remote>.url` set to the push URL (`git remote get-url --push` in the folder),
+  `core.askPass=`, and for an http(s) push URL `lfs.url` and `lfs.pushurl` pinned to its LFS
+  address (`<url>.git/info/lfs`), and the token's header on one key at that address
+  (`lfsTokenEnv()`: `tokenScope()`'s key with only the unscoped and origin resets, never the
+  path's own; an address outside `GitAuth.origin` gets none). Git-lfs never reads the folder's
+  config, `.lfsconfig` or hooks: no `lfs.url`, `remote.<r>.lfsurl`,
+  `lfs.standalonetransferagent`, `lfs.customtransfer.*`, `lfs.<url>.access`, credential helper,
+  `http.<url>.extraheader`, `url.<x>.insteadOf`, `http.proxy` or `include.path` written there
+  steers the upload. Refused before git pushes, with `details.cause: "lfs"` and `why`
+  (`lfsPushRefusalOf()`): `not_installed` (asked in our own repository: in the folder, `git lfs`
+  without git-lfs runs an `alias.lfs` the folder's config names), `missing` (a file's content is
+  not here, or differs from its pointer, or is a link), `elsewhere` (the `.lfsconfig` on the
+  branch, read as data with `git config --blob`, keeps the files on another server; the token
+  goes to the push URL's host only, so Forerunner does not upload there) and `upload` (git-lfs
+  failed; its words, redacted, end the message). `pushFailure()` reads an LFS refusal as "other"
+  (never as a token without access, so no access hold) and a network failure of the upload as
+  GitHub not answering; `pushFailedWords()` gives the task's sentence from `lfsPushWords()`
+  (for example "Forerunner did not push the work to o/sample: the task changed files kept in
+  Git LFS (logo.bin), and Git LFS is not installed on this computer, so it cannot upload them.
+  Install Git LFS from git-lfs.com, then press Try again.").
   `GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS=""`, `SSH_ASKPASS=""` and `GCM_INTERACTIVE=never`
   keep it from prompting. Every command runs with `-c core.autocrlf=false -c core.safecrlf=false`
   (files byte for byte as committed, on both platforms), and every folder our git makes says the
@@ -1015,7 +1046,22 @@ On a real clone whose `.git` holds a `pre-commit`, `post-checkout`, `pre-push` a
 `reference-transaction` hook, a `core.fsmonitor` script and `remote.origin.push
 refs/heads/fr/notes:refs/heads/main` (what a run can write), a branch, commit and push run none
 of them, the branch lands under its own name, main stays, and an unforced push of the declared
-default branch is refused (U-108). Line endings
+default branch is refused (U-108). Git LFS (U-108 round 2): with the person's git as
+`git lfs install` leaves it and a local bare repository (git-lfs's standalone file transfer
+stands in for GitHub's LFS server), a committed `.bin` file's content lands in `<bare>/lfs` with
+the push; content missing, differing from its pointer or behind a link, and an `.lfsconfig`
+naming another server, are refused with nothing pushed. `git-lfs-push.integration.test.ts` runs
+the upload over HTTP against a stand-in GitHub (git's smart HTTP and an LFS batch API that
+accept only our token, uploads sent to a separate storage server with its own grant) with each
+of twelve hostile settings in the folder's config: the content arrives, the token reaches only
+the push URL's host, no folder command runs (POSIX; it needs `git http-backend` and git-lfs).
+`pr-executor.test.ts` ("U-108 round 2: ...") runs the whole pull request step, with and without
+git-lfs on this computer. git-lfs gets the token from `lfsTokenEnv`, not `tokenScope()`: it takes
+the values of the one most specific matching `extraheader` key, picks at random between
+`http.<url>.extraheader` and `http.<url>/.extraheader`, and reads an empty value as no header,
+so git's layout (an empty reset at the path next to ours) sent no token on about one upload in
+three (git-lfs 3.4.1; 4 to 9 of the twelve cases per run). `git.test.ts` pins the layout (one key
+at the LFS address); the integration file passed 40 runs in a row with it. Line endings
 (R-copystuck): a clone and an `init` say `core.autocrlf=false` in their own config, the
 person's git set up as Git for Windows' default (`core.autocrlf=true` in a `GIT_CONFIG_GLOBAL`
 file, never a `-c`, which would beat the folder's config) puts a file back as committed and our

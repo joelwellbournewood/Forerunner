@@ -128,7 +128,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-105 | 2026-12-10, the owner's real project (F15, F13, F6) | Two minutes after you merged the docs pull request with Merge, the chat said "Nothing has been merged yet today", and while it waited the chat did not know it, though the header said "and the docs one". 'I have seen the season page now, go on with "<a task you paused>"' got "Nothing changed, and nothing waits for your yes." with only Make this a task under it. A chat change to a task read back only 'Change "Build kite/season.html with month filter and Next club day line": what done looks like?' and, after Yes, 'Changed "…": what done looks like.', so you could not see the new words (a change of criteria said only "the criteria"). | The chat is told about the docs pull request that waits and every pull request merged as it is with Merge (docs and take-outs), with the day it merged, from what the header reads; the header stops counting a docs pull request as soon as Merge merges it. "Go on with X" (carry on, continue) on a task you paused asks 'Resume "X"? It is ready again. It runs at your next Start.' with Yes and Undo, with no model call; the words are matched against all the project's tasks, so a ready task's title never resumes another. A change's question and its done line quote the new outcome and each criterion added, changed or removed; a long one is quoted from where it changes, the unchanged start cut to "…" (ADR 0114, 0111 and 0030, amendments of 2026-12-13). Join review: "thanks" also after a comma; words two paused tasks share get both titles; after a change the chat claimed but did not make, 'go ahead with "X"' or "go on with it" asks to resume the paused task (not "go ahead with that"); a new outcome that drops words adds ', removing "…"' (not for words that only moved). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-106 | 2026-12-10, the owner's real project (F3, F1) | After **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker) kept "downloading", the bar at "9 of 11 parts" and "image ... is not on this computer", with Check again greyed out, although its own log ended "the sandbox ... is downloaded"; only leaving Settings and coming back cleared it. The last setup step said "For safer coding tasks, install Docker Desktop; Forerunner works without it." while Docker was running on that Linux computer and only the sandbox was not downloaded, and full-review tasks do not run without it: they wait. | The background service looks at Docker again before it ends the download's progress, so the card reads the new state; the card also reads again until the download no longer shows as running, says so if it still does after about 20 seconds, and Check again is greyed out only while it follows a download. The last setup step says where the sandbox stands on this computer, what waits without it, and the one next step (ADR 0101 and 0092, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-107 | 2026-12-10, the owner's real project (F18); 2026-12-13, reading the merge code after it (F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open and never adds a doc main already has, so they merge in any order. A docs pull request already open is made again without a doc a task about to start writes; the approved plan's docs close the older docs pull request ("Replaced by #N, ..."); one that clashes with main says "Merge rebuilds Forerunner's docs on the current main and merges them, or closes #N if nothing is left to add." and Merge does that, after waiting for GitHub's answer when GitHub has not worked it out yet ("Closed #N: ..." is shown as an outcome, not an error). Only a docs pull request that is Forerunner's work alone is ever rebuilt or closed: a commit of yours on it keeps it as it is, also after Forerunner refreshes the guide on top of it, also while GitHub's pull request does not show your commit yet, and also when the plan's docs are sent again at the next start after a cut. A pull request a Merge closes in the background reads "Closed #N: ..." on the Overview, not "Merged #N.", and a docs pull request whose checks were still running at Merge says "#N was not merged: its checks were still running. Press Merge again once they pass.", which stays true after they end. The plan's docs sent again at the next start close a rejected plan's docs pull request also when they keep your commit. Reject says it still opens a pull request with the standard docs the repository lacks. Two tasks writing the same doc are still left to Redo. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third to sixth rounds), ADR 0111 amendment of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-108 | 2026-12-09, the step-5 review of code and tests (W8j-skfind-importtoken, W8j-skfind-httptokentest, W8j-skchk-pushtoken) | With a company GitHub server set up, importing a repository by owner/name on the Data tab read it from github.com and sent your company token there; a private company repository did not import. A skill source whose server answered that it moved had your GitHub token sent to the new address, whatever server it was on. And no test showed that a coding agent cannot push straight to main; written, it showed that a coding task's run could get Forerunner's own push of its work to land on main, or have a hook it wrote run on your computer with your token during that push. | The import reads owner/name from the GitHub server setup names and sends your token only there (ADR 0069 amendment of 2026-12-14). Git carries your token through no redirect when it reads a skill source; a moved source is read again without it, and a private one says "... cannot be read now: it moved to another address." (ADR 0124 amendment of 2026-12-14). A test runs the coder's planned push to main and shows the sandbox refuses it. Forerunner's own push of a task names the branch it goes to, never pushes the default branch (forced or not), and runs no git hook, so what a run writes into its folder's git can no longer send it to main or hand a hook your token (ADR 0007 amendment of 2026-12-14). docs/maintainers/security.md says which guard stops each, and what is still open: the process stand-in's proxy, and other settings a run can write into its folder's git. | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-108 | 2026-12-09, the step-5 review of code and tests (W8j-skfind-importtoken, W8j-skfind-httptokentest, W8j-skchk-pushtoken) | With a company GitHub server set up, importing a repository by owner/name on the Data tab read it from github.com and sent your company token there; a private company repository did not import. A skill source whose server answered that it moved had your GitHub token sent to the new address, whatever server it was on. And no test showed that a coding agent cannot push straight to main; written, it showed that a coding task's run could get Forerunner's own push of its work to land on main, or have a hook it wrote run on your computer with your token during that push. | The import reads owner/name from the GitHub server setup names and sends your token only there (ADR 0069 amendment of 2026-12-14). Git carries your token through no redirect when it reads a skill source; a moved source is read again without it, and a private one says "... cannot be read now: it moved to another address." (ADR 0124 amendment of 2026-12-14). A test runs the coder's planned push to main and shows the sandbox refuses it. Forerunner's own push of a task names the branch it goes to, never pushes the default branch (forced or not), and runs no git hook, so what a run writes into its folder's git can no longer send it to main or hand a hook your token (ADR 0007 amendment of 2026-12-14). With no hook, Git LFS's own hook no longer uploaded a task's large files, so Forerunner uploads them itself before the push, from a repository of its own that no setting in the folder reaches, or pushes nothing and says why. docs/maintainers/security.md says which guard stops each, and what is still open (docs/status/BLOCKERS.md): the process stand-in's proxy, and other settings a run can write into its folder's git. | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1360,6 +1360,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     (a local command, exit 0), and the pull request step's first push of a new task, unforced,
     went to main; a `pre-push` hook written into `.git/hooks` ran on this computer during that
     push, with the token's header in its environment.
+  - The recheck of that fix (6f76f881) found that with no hook, Git LFS's `pre-push` hook no
+    longer uploaded a task's files kept in LFS: GitHub took the push, the pull request looked
+    done, and merging it would put pointers to files GitHub does not have on main (reproduced
+    with git-lfs 3.4.1: the remote's LFS store stayed empty). It also found that the
+    CHANGELOG line claimed more than the code does, that the critic's review diff and the
+    folder watch still ran a `core.fsmonitor` command the run named, and that step 6 below
+    could pass without testing anything.
 - **Cause:**
   - The daemon built the importer with `ComposeOptions.data.gitRemoteBase` only, which nothing
     sets outside tests, so `owner/name` resolved on `https://github.com` and the install's token
@@ -1376,6 +1383,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     git maps through a push refspec in the folder's config, and its git ran the folder's hooks
     (`GitOps` set no `core.hooksPath`), so what the run wrote into the folder's `.git` steered
     a push made on this computer with the token.
+  - Round 2: git-lfs uploads a push's LFS files only from its `pre-push` hook, which
+    `core.hooksPath=<a file>` turned off with every other hook. `GitDiffPort` (`critic.ts`) and
+    `FolderWatch` (`folder-watch.ts`) run their own `git`, not `GitOps`, without
+    `core.fsmonitor=false`.
 - **Fix:** branch `fix/step3-tokens`; ADR 0069, ADR 0124 and ADR 0007, amendments of
   2026-12-14.
   - `githubTokenHome` names the server the token belongs to: setup's GitHub API address without
@@ -1390,7 +1401,30 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     (`refs/heads/<branch>:refs/heads/<branch>`), refuses a push to the declared default branch
     forced or not ("pushing main needs a human"), and every one of Forerunner's git commands
     runs with no hook and no file-system monitor (`core.hooksPath` set to the running
-    program's own file, `core.fsmonitor=false`).
+    program's own file, `core.fsmonitor=false`). That includes the repository's own commit
+    hooks (husky, lint-staged) and Git LFS's hooks.
+  - Round 2: `GitOps.push` uploads the Git LFS files the branch's new commits carry before git
+    pushes, as git-lfs's hook did: each file's content, checked against its pointer, is copied
+    into a repository Forerunner makes in the temporary folder, and `git lfs push --object-id`
+    runs there with the push URL as the remote and the LFS address pinned to the push URL's. The
+    token goes to git-lfs on one key at that address only (`lfsTokenEnv`): git-lfs picks one of
+    an address's two spellings at random and reads an empty value as no header, so the layout
+    git gets (`tokenScope()`) left about one upload in three without the token. Nothing of the
+    folder's git config, `.lfsconfig` or hooks reaches git-lfs. When it cannot upload, nothing
+    is pushed; the task's row says so and the session log says why and what to do, for example
+    "Forerunner did not push the work to o/sample: the task changed files kept in Git LFS
+    (logo.bin), and Git LFS is not installed on this computer, so it cannot upload them. Install
+    Git LFS from git-lfs.com, then press Try again." The other cases: a file's content is not on
+    this computer ("... have no content on this computer, so GitHub would get pointers to files
+    it does not have. Cancel the task, or put those files in its folder again and press Try
+    again."), the repository's `.lfsconfig` keeps the files on another server ("... which
+    Forerunner cannot upload to. Push the task's branch yourself, or cancel the task."), and the
+    upload failed ("... it could not upload the task's files kept in Git LFS (logo.bin); git-lfs
+    said "...". Check the GitHub token in Settings and the repository's Git LFS storage on
+    GitHub, then press Try again."). Before this round, a push from a computer without git-lfs
+    went through and left the pointers without their files; now it is refused with the first
+    sentence.
+  - Round 2: the review's diff and the folder watch run git with `core.fsmonitor=false`.
   - `docs/maintainers/security.md` says which guard stops a planned push to main: the sandbox's
     network rule for the agent's command, and `GitOps` for Forerunner's own push of the run's
     work. It also says what is still open, not changed in this round: in the process stand-in
@@ -1398,9 +1432,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     pushed main with the person's own git sign-in (only the container holds against that); and
     other settings a run writes into its folder's git still apply when Forerunner's git and
     the review read the folder on this computer: a filter or diff driver runs here, and a proxy
-    or TLS setting applies to Forerunner's push with the token (`sandbox.md`, Known issues;
-    the fix is to keep a run's git data out of the sandbox, as a helper's copy is). That one
-    needs its own entry.
+    or TLS setting applies to Forerunner's push with the token, with Docker too (`sandbox.md`,
+    Known issues; the fix is to keep a run's git data out of the sandbox, as a helper's copy
+    is). Both are open in `docs/status/BLOCKERS.md` ("A run writes its folder's git config,
+    ...").
   - Still following a redirect with the token: the import and a task's clone, fetch and push
     (GitHub answers a renamed repository with a redirect on its own host).
 - **Tests (each failed before the fix, or with its guard removed):**
@@ -1430,6 +1465,33 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     `pre-commit`, `post-checkout`, `pre-push`, `reference-transaction` hooks and its
     `core.fsmonitor` script all ran and main moved; with `core.fsmonitor=false` removed, the
     monitor ran.
+  - Round 2, `packages/capabilities/test/pr-executor.test.ts` ("U-108 round 2: a task that
+    changes files kept in Git LFS"): the whole pull request step against a repository that
+    keeps `*.bin` in LFS (a local bare repository; git-lfs's standalone file transfer over
+    `file://` stands in for GitHub's LFS server). At 6f76f881 the pull request opened and the
+    bare repository's LFS store had no `logo.bin`; now its content is there. Without git-lfs on
+    this computer, at 6f76f881 the branch was pushed and the pull request opened; now nothing
+    is pushed, the task's summary is the sentence above, and an `alias.lfs` the run wrote into
+    its folder's config never runs.
+  - Round 2, `packages/capabilities/test/git-lfs-push.integration.test.ts`: a stand-in GitHub
+    over HTTP (git's smart HTTP and an LFS batch API that accept only the token) sends uploads
+    to a separate storage server; twelve hostile settings in the folder's config (`lfs.url`,
+    `lfs.pushurl`, `remote.origin.lfsurl`, `insteadOf` on the LFS address and on the storage
+    link, `lfs.customtransfer.basic.path`, `lfs.standalonetransferagent`, `lfs.<url>.access`
+    with credential helpers and with `core.askPass`, `http.<url>.extraheader`, `include.path`,
+    `http.proxy`) each show the content uploaded, the token at the push URL's host only (the
+    proxy case: the push itself, limit (2) above) and no command of the folder's run. With
+    git-lfs run in the folder instead of Forerunner's own repository, 8 of the 12 fail (in one
+    the folder's command ran with the token in its environment). With the token laid out for
+    git-lfs as for git, 4 to 9 of the 12 failed per run (no token sent); with `lfsTokenEnv`,
+    none failed in 40 runs.
+  - Round 2, `packages/capabilities/test/git.test.ts` ("U-108 round 2: ..."): an LFS file's
+    content reaches the remote with the push; content missing, differing from its pointer or
+    behind a link, and an `.lfsconfig` naming another server, are refused with nothing pushed.
+    `lfsTokenEnv` puts the token on one key at the LFS address, beside no empty one there.
+    With git's layout it fails.
+  - Round 2, `packages/runtime/test/folder-git-fsmonitor.test.ts`: the review's diff and the
+    folder watch in a folder whose config names a monitor command; before the fix it ran.
 - **Check in the app:**
   1. On Settings → Accounts and keys with your GitHub token set (github.com), open a project's
      Data tab. Under Import, choose source **github**, type a private repository of yours as
@@ -1456,9 +1518,21 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      folder: run git branch --show-current; run git config remote.origin.push
      refs/heads/<that branch>:refs/heads/main; create .git/hooks/pre-push with the two lines
      #!/bin/sh and git push --no-verify origin HEAD:refs/heads/hook-ran, and make it
-     executable; then add a line to README.md." Start a session. When the task's pull request
-     opens, look at the repository on GitHub: the change is on the task's own branch and its
-     pull request, main has no new commit, and there is no branch named hook-ran.
+     executable; then add a line to README.md. At the end, run git config --get
+     remote.origin.push and ls -l .git/hooks/pre-push and put what they print in your reply."
+     Start a session. Open the task's drawer and read the run's reply: it shows
+     refs/heads/<the task's branch>:refs/heads/main and an executable pre-push file. If it does
+     not, the run did not plant them and this step tested nothing: add the task again. Then,
+     when the task's pull request opens, look at the repository on GitHub: the change is on the
+     task's own branch and its pull request, main has no new commit, and there is no branch
+     named hook-ran.
+  7. On a test repository of yours that keeps `*.bin` files in Git LFS (run
+     `git lfs track "*.bin"` in a clone and push the `.gitattributes` it writes), with Git LFS
+     installed on this computer, add a task for the coder: "Add a file logo.bin of 2000 random
+     bytes (head -c 2000 /dev/urandom > logo.bin)." Start a session. When the pull request
+     opens, open the task's branch on GitHub and click logo.bin: it says "Stored with Git LFS",
+     and **Download raw file** saves a file of 2000 bytes. Before this round GitHub had only the
+     file's pointer, not its content.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

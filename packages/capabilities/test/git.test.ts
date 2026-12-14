@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -5,15 +6,18 @@ import {
   readFileSync,
   renameSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import { join, type RunOptions, type RunResult, run } from "@forerunner/platform";
 import { describe, expect, it } from "vitest";
 import {
   GitOps,
   gitAuthFor,
   gitConfigEnv,
+  lfsTokenEnv,
   redactToken,
   tokenHeaderKey,
 } from "../src/githost/git.ts";
@@ -49,6 +53,56 @@ async function bareRepo(): Promise<{ bare: string; url: string }> {
   await g.commitAll("seed");
   await g.push("main");
   return { bare, url: bare };
+}
+
+// Git LFS ships with Git for Windows and is on CI's Linux runners; a machine without it skips
+// the LFS cases and says why in their names.
+const lfsSkip =
+  (await run(["git", "lfs", "version"], { allowFailure: true }).catch(() => null))?.code === 0
+    ? false
+    : "git-lfs is not installed";
+
+/**
+ * A repository that keeps `*.bin` in Git LFS, behind a `file://` address (git-lfs's standalone
+ * file transfer stands in for GitHub's LFS server: the files land in `<bare>/lfs/objects`), and
+ * the person's git with Git LFS set up as `git lfs install` leaves it (its filter in their global
+ * config). Forerunner's git runs through `asPerson`.
+ */
+async function lfsRepo(): Promise<{
+  root: string;
+  bare: string;
+  url: string;
+  asPerson: (argv: readonly string[], opts?: RunOptions) => Promise<RunResult>;
+}> {
+  const root = mkdtempSync(join(tmpdir(), "fr-git-lfs-"));
+  const global = join(root, "person.gitconfig");
+  writeFileSync(global, "");
+  await run(["git", "lfs", "install", "--skip-repo"], {
+    env: { ...process.env, GIT_CONFIG_GLOBAL: global },
+  });
+  const asPerson = (argv: readonly string[], opts: RunOptions = {}) =>
+    run(argv, { ...opts, env: { ...(opts.env ?? process.env), GIT_CONFIG_GLOBAL: global } });
+  const bare = join(root, "remote.git");
+  await run(["git", "init", "--bare", "-q", "-b", "main", bare]);
+  const seed = new GitOps({ cwd: join(root, "seed"), identity, runner: asPerson });
+  await seed.clone(bare);
+  writeFileSync(
+    join(root, "seed", ".gitattributes"),
+    "*.bin filter=lfs diff=lfs merge=lfs -text\n",
+  );
+  await seed.commitAll("Keep .bin files in Git LFS");
+  await seed.push("main");
+  return { root, bare, url: pathToFileURL(bare).href, asPerson };
+}
+
+/** Where git-lfs's standalone file transfer keeps a file in a bare repository. */
+function lfsStored(bare: string, oid: string): string {
+  return join(bare, "lfs", "objects", oid.slice(0, 2), oid.slice(2, 4), oid);
+}
+
+/** git-lfs's pointer text for content of `size` bytes whose sha256 is `oid`. */
+function pointerText(oid: string, size: number): string {
+  return `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${size}\n`;
 }
 
 // Dozens of git subprocesses: the Windows runner needs well over the 20 s default under load.
@@ -617,6 +671,135 @@ describe("GitOps", { timeout: 120_000 }, () => {
       message: "pushing main needs a human",
     });
     expect(await main()).toBe(before);
+  });
+
+  // U-108 round 2 (the recheck of 6f76f881): with hooks off, git-lfs's own pre-push hook (which
+  // its clean filter puts in the folder at the first `git add`) no longer uploaded a task's large
+  // files: the push went through, the remote's LFS store stayed empty, and the pull request held
+  // a pointer to a file the host does not have.
+  it.skipIf(lfsSkip)(
+    `uploads a task's Git LFS files with its push though no hook runs: the remote's LFS store gets the file (U-108 round 2)${lfsSkip ? ` (skipped: ${lfsSkip})` : ""}`,
+    async () => {
+      const lfs = await lfsRepo();
+      const cwd = join(lfs.root, "work");
+      const g = new GitOps({ cwd, identity, runner: lfs.asPerson });
+      await g.clone(lfs.url);
+      await g.createBranch("fr/image", "origin/main");
+      const content = randomBytes(2000);
+      const oid = createHash("sha256").update(content).digest("hex");
+      writeFileSync(join(cwd, "logo.bin"), content);
+      await g.commitAll("Add the logo");
+      // The commit holds git-lfs's pointer: the clean filter ran.
+      expect(await g.fileAt("HEAD", "logo.bin")).toBe(pointerText(oid, content.length));
+      await g.push("fr/image", { defaultBranch: "main" });
+
+      const stored = lfsStored(lfs.bare, oid);
+      expect(existsSync(stored) ? readFileSync(stored).equals(content) : "not uploaded").toBe(true);
+      expect((await run(["git", "-C", lfs.bare, "rev-parse", "fr/image"])).stdout.trim()).toBe(
+        await g.resolveRef("HEAD"),
+      );
+    },
+  );
+
+  it.skipIf(lfsSkip)(
+    `refuses a push whose Git LFS file has no content on this computer, or whose content differs or is a link, before git pushes, naming the file (U-108 round 2)${lfsSkip ? ` (skipped: ${lfsSkip})` : ""}`,
+    async () => {
+      const lfs = await lfsRepo();
+      const cwd = join(lfs.root, "work");
+      const g = new GitOps({ cwd, identity, runner: lfs.asPerson });
+      await g.clone(lfs.url);
+      // A pointer the run wrote itself: git-lfs's clean filter keeps a pointer as it is, and
+      // stores no content for it.
+      await g.createBranch("fr/missing", "origin/main");
+      const oid = createHash("sha256").update("not here").digest("hex");
+      writeFileSync(join(cwd, "logo.bin"), pointerText(oid, 8));
+      await g.commitAll("Add a pointer");
+      await expect(g.push("fr/missing", { defaultBranch: "main" })).rejects.toMatchObject({
+        details: { cause: "lfs", why: "missing", files: ["logo.bin"] },
+      });
+      // Content that does not hash to the pointer's oid, in the folder's own LFS storage.
+      await g.createBranch("fr/differs", "origin/main");
+      const real = randomBytes(64);
+      const realOid = createHash("sha256").update(real).digest("hex");
+      writeFileSync(join(cwd, "photo.bin"), pointerText(realOid, real.length));
+      await g.commitAll("Add another pointer");
+      const inStore = lfsStored(join(cwd, ".git"), realOid);
+      mkdirSync(join(inStore, ".."), { recursive: true });
+      writeFileSync(inStore, randomBytes(64));
+      await expect(g.push("fr/differs", { defaultBranch: "main" })).rejects.toMatchObject({
+        details: { cause: "lfs", why: "missing", files: ["photo.bin"] },
+      });
+      // The right content, but behind a link in the folder's LFS storage (the run could point
+      // one at any file on this computer): never followed. Windows needs a privilege for links.
+      if (process.platform !== "win32") {
+        await g.createBranch("fr/link", "origin/main");
+        const secret = join(lfs.root, "outside.txt");
+        writeFileSync(secret, "a file outside the folder\n");
+        const secretOid = createHash("sha256").update(readFileSync(secret)).digest("hex");
+        writeFileSync(join(cwd, "secret.bin"), pointerText(secretOid, statSync(secret).size));
+        await g.commitAll("Add a linked pointer");
+        const linked = lfsStored(join(cwd, ".git"), secretOid);
+        mkdirSync(join(linked, ".."), { recursive: true });
+        symlinkSync(secret, linked);
+        await expect(g.push("fr/link", { defaultBranch: "main" })).rejects.toMatchObject({
+          details: { cause: "lfs", why: "missing", files: ["secret.bin"] },
+        });
+      }
+      const onRemote = async (b: string) =>
+        (
+          await run(["git", "-C", lfs.bare, "rev-parse", "--verify", "--quiet", b], {
+            allowFailure: true,
+          })
+        ).stdout.trim();
+      expect({
+        missing: await onRemote("fr/missing"),
+        differs: await onRemote("fr/differs"),
+        link: await onRemote("fr/link"),
+      }).toEqual({ missing: "", differs: "", link: "" });
+      expect(existsSync(join(lfs.bare, "lfs"))).toBe(false);
+    },
+  );
+
+  it.skipIf(lfsSkip)(
+    `refuses a push whose branch's .lfsconfig keeps its Git LFS files on another server: they would land in the wrong store (U-108 round 2)${lfsSkip ? ` (skipped: ${lfsSkip})` : ""}`,
+    async () => {
+      const lfs = await lfsRepo();
+      const cwd = join(lfs.root, "work");
+      const g = new GitOps({ cwd, identity, runner: lfs.asPerson });
+      await g.clone(lfs.url);
+      await g.createBranch("fr/elsewhere", "origin/main");
+      writeFileSync(join(cwd, ".lfsconfig"), '[lfs]\n\turl = "https://lfs.example.test/assets"\n');
+      writeFileSync(join(cwd, "logo.bin"), randomBytes(100));
+      await g.commitAll("Add the logo");
+      await expect(g.push("fr/elsewhere", { defaultBranch: "main" })).rejects.toMatchObject({
+        details: { cause: "lfs", why: "elsewhere", host: "lfs.example.test", files: ["logo.bin"] },
+      });
+      expect(existsSync(join(lfs.bare, "lfs"))).toBe(false);
+    },
+  );
+
+  // git-lfs takes one matching key and picks at random between `<url>` and `<url>/` (it reads
+  // them as the same address), and reads an empty value as no header: `tokenScope()`'s empty
+  // reset at the path next to ours left about one upload in three without the token (the HTTP
+  // table in git-lfs-push.integration.test.ts failed 4 to 9 of its 12 cases per run).
+  it("gives git-lfs the token on one key at the LFS address's path, never next to an empty one it could pick instead (U-108 round 2)", () => {
+    const endpoint = "https://github.com/acme/assets.git/info/lfs";
+    const auth = gitAuthFor("tok", "https://github.com/acme/assets.git");
+    const entries = headerEntries({ ...lfsTokenEnv(endpoint, auth) });
+    expect(entries).toEqual([
+      ["http.extraheader", ""],
+      ["http.https://github.com/.extraheader", ""],
+      [
+        `http.${endpoint}/.extraheader`,
+        `AUTHORIZATION: basic ${Buffer.from("x-access-token:tok").toString("base64")}`,
+      ],
+    ]);
+    // Exactly one key at the address's path, with or without its slash.
+    const atPath = entries.filter(([k]) => k.startsWith(`http.${endpoint}`));
+    expect(atPath).toHaveLength(1);
+    // An address outside the token's origin gets nothing, and no token means nothing.
+    expect(lfsTokenEnv("https://lfs.example.test/assets/info/lfs", auth)).toEqual({});
+    expect(lfsTokenEnv(endpoint, undefined)).toEqual({});
   });
 
   it("commits on a machine where git has no identity, and never overrides one that is set", async () => {

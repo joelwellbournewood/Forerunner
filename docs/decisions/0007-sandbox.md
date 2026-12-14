@@ -72,23 +72,54 @@ environment (it could push main itself).
    declare none.
 2. **Forerunner's git runs no hook and no file-system monitor**: every `GitOps` command carries
    `-c core.hooksPath=<the running program's own file>` (a file has nothing under it, and
-   nothing is made on disk) and `-c core.fsmonitor=false`. This also leaves out a hook in the
-   person's own git config for Forerunner's commands.
+   nothing is made on disk) and `-c core.fsmonitor=false`. This leaves out every hook on
+   Forerunner's commits and pushes, not only one a run planted: the repository's own commit
+   hooks (husky, lint-staged, a `pre-commit` hook), one in the person's own git config, and
+   Git LFS's hooks. The review's diff (`GitDiffPort`) and the folder watch run their git with
+   `core.fsmonitor=false` as well (round 2; before, a monitor command the run named ran at the
+   review's `git diff`).
+3. **Forerunner uploads a task's Git LFS files itself** (round 2, after the recheck of 6f76f881:
+   with hooks off, git-lfs's `pre-push` hook no longer uploaded them, GitHub took a push whose
+   pointers named files it did not have, and merging it put those pointers on main).
+   `GitOps.push` lists the LFS pointers the branch's new commits carry, copies each file's
+   content out of the folder's LFS storage (a regular file only, size and sha256 checked against
+   the pointer) into a repository of its own in the temporary folder, and runs `git lfs push
+   --object-id` there, with the push URL as the remote and, for an http(s) push URL, the LFS
+   address pinned to the push URL's, and the token's header on one key at that address only
+   (`lfsTokenEnv`; git-lfs picks one of an address's two spellings at random and reads an empty
+   value as no header, so the layout git gets sent no token on about one upload in three).
+   Git-lfs never reads the folder's config, `.lfsconfig` or hooks, so no setting a run writes
+   there chooses where the token goes or runs a command. When it cannot upload (git-lfs not
+   installed, a file's content not on this computer or not matching its pointer, the branch's
+   `.lfsconfig` naming another LFS server, the upload failing), nothing is pushed and the task
+   says why and what to do (`lfsPushWords` in `push-words.ts`).
 
 Known limit, not changed here: the rest of the folder's git config still applies when
 Forerunner's git, the review's diff and the folder watch read the folder on this computer: a
 filter or diff driver the run names runs here (a `filter.<x>.clean` on `git add`, a
 `diff.<x>.textconv` on the review's `git diff`), and a proxy or TLS setting applies to
-Forerunner's push with the token. Closing it means keeping a run's git data out of the mount,
-as a helper's copy is (ADR 0125); it needs its own entry.
+Forerunner's push with the token, in the container too. In the process stand-in a command that
+turns git's proxy off pushes main with the person's own git sign-in (`sandbox.md`). Closing it
+means keeping a run's git data out of the mount, as a helper's copy is (ADR 0125); both are
+open in `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ...").
 
 Tests: `packages/runtime/test/security-push-to-main.test.ts` ("U-108: what a coder's run writes
 into its folder's git never steers Forerunner's own push to main": the whole task through the
-daemon's executor, the coder's run plants the refspec and the hook, the pull request step
-pushes the task's branch only, main stays and the hook never runs) and
+daemon's executor, the coder's run plants the refspec and the hook, the pull request step pushes
+the task's branch only, main stays and the hook never runs) and
 `packages/capabilities/test/git.test.ts` (hooks, a monitor and the refspec on a real clone; an
 unforced push of the default branch refused). Each failed before the change, and each guard's
-removal fails one of them.
+removal fails one of them. Round 2: `packages/capabilities/test/pr-executor.test.ts` ("U-108
+round 2: a task that changes files kept in Git LFS": the pull request step against a repository
+that keeps `*.bin` in LFS, a local bare one where git-lfs's standalone file transfer stands in
+for GitHub's LFS server; without git-lfs, no push, the task's words, and an `alias.lfs` the run
+wrote never runs), `packages/capabilities/test/git-lfs-push.integration.test.ts` (a stand-in
+GitHub over HTTP with an LFS batch API and a separate storage server; twelve hostile settings in
+the folder's config, each showing no folder command runs and the token reaches only the push
+URL's host; with git-lfs run in the folder 8 of the 12 fail), `git.test.ts` (content missing,
+not matching, behind a link; `.lfsconfig` elsewhere; the token on one key at the LFS address)
+and `packages/runtime/test/folder-git-fsmonitor.test.ts` (the review's diff and the folder
+watch).
 
 Alternatives considered for this amendment:
 

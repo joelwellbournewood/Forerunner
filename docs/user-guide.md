@@ -3155,3 +3155,23 @@ not answer:
   dialog says it opens "if GitHub takes it" with the same time.
 - When GitHub gave no time, the sentence says "for a few minutes" (its secondary limit) or "for
   now".
+
+### Hooks and files kept in Git LFS (2026-12-14)
+
+- Forerunner's own git, which commits, rebases and pushes a task's work on this computer with
+  your GitHub token, runs no git hook: not one a task's run wrote into its folder's git, not
+  your repository's own commit hooks (husky, lint-staged, a `pre-commit` hook) and not Git
+  LFS's hooks. A check your repository runs in a commit hook does not run on Forerunner's
+  commits; your CI still runs on the task's pull request.
+- Files your repository keeps in Git LFS are uploaded by Forerunner itself, before it pushes a
+  task's branch, to the Git LFS storage of the repository it pushes to (on GitHub, the
+  repository's own, with your token). Settings in the task's folder and the repository's
+  `.lfsconfig` do not choose where they go.
+- When it cannot upload them, it pushes nothing: the task's row reads "Failed: Forerunner did not
+  push the work to ...", and the session log has the whole sentence, why and what to do. For
+  example: "Forerunner did not push the work to club/site: the task changed files kept in Git
+  LFS (logo.bin), and Git LFS is not installed on this computer, so it cannot upload them.
+  Install Git LFS from git-lfs.com, then press Try again." The other cases: the files have no
+  content on this computer, the repository's `.lfsconfig` keeps them on another server ("Push
+  the task's branch yourself, or cancel the task."), or the upload failed ("Check the GitHub
+  token in Settings and the repository's Git LFS storage on GitHub, then press Try again.").
