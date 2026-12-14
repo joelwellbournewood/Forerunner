@@ -106,6 +106,10 @@ Problems and their status, released or not, are tracked in
 - "Go on with the season page" when two paused tasks fit those words now names both and asks
   for more of the title, as a task command does. Before, the line went to the model (U-105,
   F13, ADR 0114).
+- 'Go ahead with "X"', 'Let's continue with "X"' and "go on with it" (when one task is paused)
+  now say the task is paused and ask 'Resume "X"? …' with Yes, when the chat's answer would
+  otherwise have been "Nothing changed, and nothing waits for your yes." Before, that line stood
+  alone with Make this a task under it (U-105, F13, ADR 0114).
 - 'continue with "X" now' and "continue with the README task now" now ask to resume the task
   they name. Before, they answered 'Not done: no task matches …' (U-105, F13).
 - A chat change to a task's criteria or what done looks like now says the words it changes

@@ -426,4 +426,8 @@ it. Decided:
    (Join review, 2026-12-14.) Words that two or more paused tasks share are answered without the
    model, with their titles, as 'resume "X"' refuses words that fit several tasks: '2 paused
    tasks match "season page": "…" and "…". Say more of the title, for example "…".' Before, the
-   line went to the model.
+   line went to the model. And after the model: a "go on" line read here only after the claim
+   guard put "Nothing changed" in place of the model's answer ('go ahead with "X"', 'Let's
+   continue with "X"', "go on with it" when exactly one task is paused) that names exactly one
+   task the person paused is answered '"X" is paused.' with that task's Resume read-back, Yes and
+   No. Before, the reply was "Nothing changed, ..." with only "Make this a task" under it.

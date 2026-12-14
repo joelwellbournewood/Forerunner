@@ -11804,6 +11804,77 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
     }
   }, 60_000);
 
+  it("U-105 (F13), join review: a 'go on' line the app leaves to the model ('go ahead with \"X\"', 'Let's continue with \"X\"', 'go on with it'), whose answer claims or asks a change in words, reads that the one paused task is paused with its Resume read-back, not the guard's 'Nothing changed'", async () => {
+    const a = await world();
+    try {
+      const make = async (title: string, pause: boolean) => {
+        const t = await a.client.createTask(a.project.id, {
+          title,
+          outcome: `${title}, done`,
+          acceptanceCriteria: [],
+          riskTier: 1,
+          priority: "normal",
+          status: "ready",
+        });
+        if (pause) {
+          const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
+          await a.client.taskAction(t.id, { version: row?.version ?? 0, action: "pause" });
+        }
+        return t;
+      };
+      const TITLE = "Add a short note on the season page to README.md";
+      await make(TITLE, true);
+      await make("Write the season page", false);
+      // The chat model claims the change, or asks for a yes in words, with no tool call: what
+      // the live model did with such lines (10 Dec 2026), on every call of the turn.
+      const CLAIM = "I have resumed it; it runs at your next Start.";
+      const ASKS = "Shall I resume it? Say yes and I will.";
+      let say = "";
+      const model = new FakeProvider({
+        clock: new SystemClock(),
+        latency: "none",
+        onNoMatch: "echo",
+        replies: [
+          { ...textReply(CLAIM), when: () => say === CLAIM, times: 99 },
+          { ...textReply(ASKS), when: () => say === ASKS, times: 99 },
+        ],
+      });
+      const stream = a.provider.stream.bind(a.provider);
+      a.provider.stream = (req) =>
+        say && detectRole(req).role === "chat" ? model.stream(req) : stream(req);
+      const SAID = `"${TITLE}" is paused. Resume "${TITLE}"? It is ready again. It runs at your next Start.`;
+      // Before: "Nothing changed, and nothing waits for your yes. ..." with Make this a task.
+      for (const [line, words] of [
+        [`go ahead with "${TITLE}"`, CLAIM],
+        [`Let's continue with "${TITLE}"`, ASKS],
+        ["go on with it", CLAIM],
+      ] as const) {
+        say = words;
+        const r = await a.chat(line);
+        expect(r.reply, line).toBe(SAID);
+        expect(r.pendingConfirmation?.readback, line).toBe(
+          `Resume "${TITLE}"? It is ready again. It runs at your next Start.`,
+        );
+        say = "";
+        expect((await a.chat("no")).reply, line).toBe("Cancelled; nothing was changed.");
+      }
+      // A line that asks for more, and "it" with two paused tasks, keep the guard's line.
+      say = CLAIM;
+      const more = await a.chat("go ahead and add a line about the club days to it");
+      expect(more.reply).toBe(
+        "Nothing changed, and nothing waits for your yes. Say it again to try once more.",
+      );
+      await make("Write the season page tests", true);
+      const two = await a.chat("go on with it");
+      expect(two.reply).toBe(
+        "Nothing changed, and nothing waits for your yes. Say it again to try once more.",
+      );
+      expect(two.pendingConfirmation ?? null).toBeNull();
+    } finally {
+      await a.rt.close();
+    }
+  }, 60_000);
+
   it("U-105 (F13), review: other ways to say 'go on with' the paused task read back its Resume with no model call: the task quoted after 'the task', a quote then 'task', the title unquoted, a quote then 'now', a few words of the title then 'task now'", async () => {
     const a = await world();
     try {

@@ -4953,6 +4953,18 @@ tests".'); "the paused tasks" are those waiting for the person with no card of t
 to the model. Before, such a line went to the model. Test: "U-105 (F13), join review: 'go on with'
 words two paused tasks share ..." in `apps/ui/test/real-daemon-tasks.test.ts`.
 
+Join review (2026-12-14), after the model: when the claim guard replaced the answer with "Nothing
+changed" (a change claimed or a yes asked in words, no command made, no card waiting) and the
+line is a "go on" line the parser left to the model that names exactly one task the person paused
+(`pausedTaskAfterClaim` with the commands package's `goOnAfterClaimOf`: 'go ahead with "X"', 'Let's
+continue with "X"', or "go on with it" with exactly one task paused), the turn composes
+`task.resume` for it and the reply is '"X" is paused.' with its Resume read-back, Yes and No, so
+no "Make this a task" (the turn is no notice). The guard still logs what it caught on the row.
+Before, the reply was the guard's line alone. A line that asks for more, and "it" with two paused
+tasks, keep the guard's line. Test: "U-105 (F13), join review: a 'go on' line the app leaves to
+the model ..." in `apps/ui/test/real-daemon-tasks.test.ts` (the model's claim and its ask in
+words, on every call of the turn).
+
 **Recall: chat looks up anything recorded (d1109-chat-recall, ADR 0114; U-092).** Two read-only
 tools beside the four of `read-tools.ts`, registered after them on every turn (the tool list goes
 to the model sorted by name, so the cached prefix holds): `recall {words?, also?, kinds?, from?,

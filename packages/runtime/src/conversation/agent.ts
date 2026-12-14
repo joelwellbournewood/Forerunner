@@ -2,6 +2,7 @@ import { type BillingSourceKind, DEFAULT_CHF_PER_USD } from "@forerunner/billing
 import {
   asksToGoOn,
   fixTasksAskOf,
+  goOnAfterClaimOf,
   goOnTaskOf,
   isStopLine,
   matchProjects,
@@ -2761,26 +2762,46 @@ export class ConversationAgent {
     // What the turn did once its runs are over (the nudge step's commands count), for the true
     // line and its notice: a "Nothing changed" line is about the app, not an answer.
     const didAll = didNow();
-    const guardNotice = !!claimGuard?.replaced && !didAll.changed && !didAll.asked;
+    let guardNotice = !!claimGuard?.replaced && !didAll.changed && !didAll.asked;
+    // U-105 join review: a "go on" line the parser left to the model names the one task the
+    // person paused, and the model claimed or asked a change in words with no command: in place
+    // of "Nothing changed", the task is said to be paused and its Resume is read back (Yes and
+    // No, no Make this a task). Before, the reply was the guard's line alone.
+    let pausedSaid = "";
+    if (guardNotice && !didAll.waiting && !stopped && this.deps.commands) {
+      const paused = await this.pausedTaskAfterClaim(req.text, projectId, req.humanId);
+      const resumed = paused
+        ? await this.deps.commands
+            .compose([{ name: "task.resume", params: { task: paused.id } }], turn)
+            .catch(() => null)
+        : null;
+      if (paused && resumed?.status === "pending" && resumed.pendingId) {
+        results.push(resumed);
+        pausedSaid = `"${paused.title}" is paused.`;
+        guardNotice = false;
+      }
+    }
     // The claim guard's true line comes first: what was streamed before it is the false claim.
     // l4-chat-answers (L4-chat-112, a security rule): a line only the app writes ("The app did:
     // …") is never the model's: it is left out of what the person is shown and what is stored, so
     // a forged change line cannot pose as a change in the conversation or a later turn's history.
     // w8f-chat-tail (L4-chat-113): a tool's name the model let slip reads in the person's words.
-    let reply = claimGuard?.replaced
-      ? this.trueLine(results, didAll, claimGuard.kind)
-      : withoutToolNames(
-          withoutAppMarkers(
-            stopped
-              ? completeSentencesOf(streamed)
-              : !result
-                ? ""
-                : truncated
-                  ? completeSentencesOf(result.finalText)
-                  : result.finalText.trim(),
-          ),
-          turnToolNames,
-        );
+    let reply = pausedSaid
+      ? pausedSaid
+      : claimGuard?.replaced
+        ? this.trueLine(results, didAll, claimGuard.kind)
+        : withoutToolNames(
+            withoutAppMarkers(
+              stopped
+                ? completeSentencesOf(streamed)
+                : !result
+                  ? ""
+                  : truncated
+                    ? completeSentencesOf(result.finalText)
+                    : result.finalText.trim(),
+            ),
+            turnToolNames,
+          );
     // live-early (W8j-lce-quotedstatus): a status word in quotes that is no task's title is said
     // plainly ('The "Accepted" FAQ task' reads 'The accepted FAQ task').
     if (projectId && /"[A-Z][a-z]+"/.test(reply)) {
@@ -3391,6 +3412,29 @@ export class ConversationAgent {
     if (exact || hits.length < 2) return null;
     const paused = await this.pausedOf(hits, humanId);
     return paused.length > 1 ? { several: paused.map((t) => t.title), said } : null;
+  }
+
+  /**
+   * U-105 join review: after the claim guard's "Nothing changed", the one task the person paused
+   * that a "go on" line names which the parser left to the model ('go ahead with "X"', 'Let's
+   * continue with "X"', or "go on with it" with exactly one task paused: `goOnAfterClaimOf`).
+   * Null for any other line, or when the words name no task, more than one, or one not paused.
+   */
+  private async pausedTaskAfterClaim(
+    line: string,
+    projectId: string | null,
+    humanId: string,
+  ): Promise<{ id: string; title: string } | null> {
+    if (!projectId) return null;
+    const tasks = await this.deps.store.task.forProject(projectId, {}, { limit: 2000 });
+    const said = goOnAfterClaimOf(
+      line,
+      tasks.map((t) => t.title),
+    );
+    if (said === null) return null;
+    const named = said === "" ? tasks : tasksNamed(said, tasks).hits;
+    const paused = said === "" || named.length === 1 ? await this.pausedOf(named, humanId) : [];
+    return paused.length === 1 && paused[0] ? { id: paused[0].id, title: paused[0].title } : null;
   }
 
   /** Those of `tasks` the person paused: waiting for them with no card of their own. */

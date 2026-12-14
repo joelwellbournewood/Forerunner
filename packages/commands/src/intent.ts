@@ -361,6 +361,33 @@ export function goOnTaskOf(text: string, titles: readonly string[] = []): string
   return name;
 }
 
+/** Words that point at the one task meant without naming it ("go on with it"). */
+const POINTER_RE =
+  /^(?:it|that|this|(?:that|this|the)\s+(?:one|task)|the\s+paused\s+(?:one|task))$/i;
+
+/**
+ * U-105 join review: the task a "go on" line names that `goOnTaskOf` leaves to the model
+ * ('go ahead with "X"', 'Let's continue with "X"'), as `goOnTaskOf` reads it; "" when its words
+ * only point ("go on with it", "carry on with that one"); null for a line that asks for more, a
+ * question or no going on. The conversation agent reads it only after the claim guard put
+ * "Nothing changed" in place of the model's answer: then the one task the person paused that
+ * the line names is read back as its Resume.
+ */
+export function goOnAfterClaimOf(text: string, titles: readonly string[] = []): string | null {
+  const loose = text
+    .replace(
+      /(^|[,;.!:]\s*)(?:let['’]?s|let\s+us)\s+(?=go|carry|keep|continue|proceed|resume|pick)/i,
+      "$1",
+    )
+    .replace(/\bgo\s+ahead\b/i, "go on");
+  const rest = goOnRest(loose);
+  if (rest === null) return null;
+  let bare = rest.trim();
+  while (GO_ON_TAIL_RE.test(bare)) bare = bare.replace(GO_ON_TAIL_RE, "");
+  if (POINTER_RE.test(bare)) return "";
+  return goOnTaskOf(loose, titles);
+}
+
 /** The project a "fix the tasks of X" line names, undefined for none; null for a task's name. */
 function projectNameOf(raw: string | undefined): string | null | undefined {
   const name = (raw ?? "")

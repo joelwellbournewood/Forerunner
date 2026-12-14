@@ -1554,6 +1554,15 @@ uses it for the partial match. Tests: `test/intent.test.ts` "U-105 (F13)" (two r
 and the parser's "one task by name" case; `apps/ui/test/real-daemon-tasks.test.ts` "U-105
 (F13), review" (two cases).
 
+Join review (2026-12-14). `goOnAfterClaimOf(text, titles)` reads the "go on" lines `goOnTaskOf`
+leaves to the model: "go ahead" read as "go on" and "let's" / "let us" before the verb dropped
+('go ahead with "X"', 'Let's continue with "X"'), then as `goOnTaskOf`; "" when the words only
+point at the one task meant ("it", "that one", "the task", "the paused one": `POINTER_RE`, also
+with "now" or "thanks" after them); null for a question, a line that asks for more ("go ahead and
+add a line ... to it") and "the next task". The conversation agent reads it only after the claim
+guard put "Nothing changed" in place of the model's answer (runtime.md, "A paused task gone on
+with"). Tests: `test/intent.test.ts` "join review: after the claim guard, ...".
+
 **task.update's words (`editWords`, `criteriaWords`, `saidQuote` in `src/commands/task.ts`, F6).**
 The read-back, the done sentence and the change card's new value quote what changed: 'what done
 looks like to "<the new words>"' (cut at a word at 120 characters with "…"), 'a new criterion "…"',

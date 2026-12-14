@@ -790,7 +790,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     with "X" now' answered 'Not done: no task matches ""X" now"'). Join review: words that two
     or more paused tasks share are answered with both titles, as a task command's refusal
     names them ('2 paused tasks match "season page": "…" and "…". Say more of the title, for
-    example "…".'); before, the line went to the model.
+    example "…".'); before, the line went to the model. 'Go ahead with "X"', 'Let's continue
+    with "X"' and "go on with it" (one task paused), which go to the model, answer '"X" is
+    paused.' with its Resume question when the chat would otherwise say "Nothing changed, ...".
   - F6: the question, the done line and the change card quote what changed: 'what done looks
     like to "…"' (cut at a word with "…" past 120 characters), 'a new criterion "…"', 'the
     criterion "<old>" to "<new>"', 'the criterion "…" removed', '3 new criteria: "…", "…" and 1
@@ -820,8 +822,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     that share the words and "the next task" go to the model; the task quoted after "the task", a
     quote then "task", the title unquoted, a quote then "now", and a few words of the title then
     "task now" read back the resume. "U-105 (F13), join review": words two paused tasks share are
-    answered with both titles and no model call. `apps/ui/test/chat.test.tsx` "U-105 (F13)": the
-    screen shows the question with Yes and no Make this a task.
+    answered with both titles and no model call; the model's claim after 'go ahead with "X"', 'Let's
+    continue with "X"' and "go on with it" reads back the Resume. `apps/ui/test/chat.test.tsx`
+    "U-105 (F13)": the screen shows the question with Yes and no Make this a task.
     `packages/commands/test/intent.test.ts` "U-105 (F13)": the lines `goOnTaskOf` reads and those it
     leaves to the model, and the parser's "one task by name" case ('continue with "X" now',
     "continue with the next task").
@@ -860,7 +863,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       titles share words (for example "Write the season page tests" and "Write the season page
       draft") and type: go on with the season page. The reply names both paused tasks and asks
       for more of the title; type: go on with the season page draft. The Resume question for it
-      comes; press **No**.
+      comes; press **No**. With one task paused, type: go ahead with "<its title>". The reply
+      never ends at "Nothing changed, and nothing waits for your yes.": either the Resume
+      question comes, after '"<its title>" is paused.' when the chat's own answer said it was
+      done, or the chat answers in words. Press **No**.
   11. In Chat, ask to add a criterion to a task, for example: Add to "<a task's title>" the
       criterion: the month filter has an All months choice, shown first. The question names the
       new criterion in quotes, 'Change "<title>": a new criterion "…"?'. Press **Yes**: the done
