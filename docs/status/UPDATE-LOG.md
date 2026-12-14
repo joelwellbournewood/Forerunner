@@ -822,6 +822,14 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     beside the header's "and the docs one". After Merge, the header says "1 pull request waits
     for you to merge" and the facts say the docs pull request was merged on that day. files_list
     says the same, and so do the header and the facts after a restart.
+  - F15 with U-107 (the join, 2026-12-14): `apps/ui/test/real-daemon-merge.test.ts` "U-105 with
+    U-107" (two cases: Merge closes Forerunner's docs pull request at the press, and in the
+    press's background): the chat is never told it was merged, and the header and the chat
+    agree (neither counts it) before the Overview lists again, after it, with files_list, and
+    after a restart. `packages/runtime/test/intake-docs-no-conflict.test.ts` "U-105 with U-107"
+    (two cases, through the daemon's chat route: the approved plan's docs close the rejection's
+    with "Replaced by #N", and a task's start closes it with nothing left): the closed one is
+    never told as merged or as waiting, before the listing, after it and after a restart.
   - F13: `apps/ui/test/real-daemon-tasks.test.ts` "U-105 (F13)": the live line, "carry on with", and
     an unquoted "Continue with the short note task now" each read back the resume with no model
     call. Yes resumes the task with Undo; the same words on a ready task, and a line that asks for
@@ -1259,6 +1267,14 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     docs or a take-out row the daemon's checks words and keeps its Merge); the Reject words in
     `apps/ui/test/inbox.test.tsx`, `home.test.tsx`, `project.test.tsx`,
     `real-daemon-tasks.test.ts` and `packages/runtime/test/project-status.test.ts`.
+  - With U-105 (the join, 2026-12-14): `apps/ui/test/real-daemon-merge.test.ts` "U-105 with
+    U-107" (two cases: Merge closes Forerunner's docs pull request at the press, and in the
+    press's background; the chat is never told it was merged, and neither the header nor the
+    chat counts it as waiting, before the Overview lists again, after it, with files_list, and
+    after a restart) and `packages/runtime/test/intake-docs-no-conflict.test.ts` "U-105 with
+    U-107" (two cases, through the daemon's chat route: "Replaced by #N" after Reject, Draft a
+    new plan and Approve, and a task's start that closes the rejection's docs pull request with
+    nothing left; the same, before the listing, after it and after a restart).
   - `packages/runtime/test/dependent-branches-merge.test.ts` ("a chain that stops at one pull
     request says 'builds on' only of those that build on it ...", F25).
 - **Check in the app:** where a step says "refresh the guide", either add a script to
