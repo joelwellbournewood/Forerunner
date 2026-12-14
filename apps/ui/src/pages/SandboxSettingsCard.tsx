@@ -74,6 +74,8 @@ export function SandboxSettingsCard() {
   const [stillPulling, setStillPulling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const attached = useRef<string | null>(null);
+  // The last entry the card has of the download it follows (where a dropped stream goes on).
+  const lastSeq = useRef(0);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -83,18 +85,25 @@ export function SandboxSettingsCard() {
 
   const v = view ?? status.data;
   const job = v?.pull ?? null;
-  const runningJobId = job?.state === "running" ? job.id : null;
+  // A download that runs, or one whose re-check still runs (the state "pulling", the download
+  // done): its stream stays open until the state after it is published (U-106 join review:
+  // Settings opened in that window kept "downloading").
+  const attachJobId = job && (job.state === "running" || v?.state === "pulling") ? job.id : null;
 
-  const follow = (afterSeq: number) => {
+  const follow = (afterSeq: number, refollows = 0) => {
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
+    lastSeq.current = afterSeq;
     setFollowing(true);
     setStillPulling(false);
     followSandboxPull(
       client,
       afterSeq,
-      (e) => setEntries((prev) => (prev.some((p) => p.seq === e.seq) ? prev : [...prev, e])),
+      (e) => {
+        lastSeq.current = Math.max(lastSeq.current, e.seq);
+        setEntries((prev) => (prev.some((p) => p.seq === e.seq) ? prev : [...prev, e]));
+      },
       controller.signal,
     )
       .catch((e: unknown) => {
@@ -103,15 +112,22 @@ export function SandboxSettingsCard() {
       .finally(async () => {
         if (controller.signal.aborted) return;
         // U-106 (F3 of the real project): one read when the stream ended said "pulling", 150 ms
-        // before the daemon said "ready", and the card kept it. Read until it leaves "pulling";
-        // a download still running (a new one, or this one after a dropped stream) is left to
-        // the badge and the attach below.
+        // before the daemon said "ready", and the card kept it. Read until it leaves "pulling".
+        // This download still running means its stream dropped: follow it again from the last
+        // entry (after a pause, longer each time). A new download is left to the attach below.
         try {
           for (let attempt = 0; ; attempt++) {
             const next = await client.sandboxStatus(controller.signal);
             if (controller.signal.aborted) return;
             setView(next);
-            if (next.state !== "pulling" || next.pull?.state === "running") break;
+            if (next.state !== "pulling") break;
+            if (next.pull?.state === "running") {
+              if (next.pull.id !== attached.current) break;
+              await pause(statusRereadDelay(refollows), controller.signal);
+              if (controller.signal.aborted) return;
+              follow(lastSeq.current, refollows + 1);
+              return;
+            }
             if (attempt >= STATUS_REREADS) {
               setStillPulling(true);
               break;
@@ -127,14 +143,15 @@ export function SandboxSettingsCard() {
       });
   };
 
-  // A download already running when the page opens (started by a session, or another window).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: attach once per running download
+  // A download already running when the page opens (started by a session, or another window),
+  // or still being re-checked.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attach once per download
   useEffect(() => {
-    if (!runningJobId || !job || attached.current === runningJobId) return;
-    attached.current = runningJobId;
+    if (!attachJobId || !job || attached.current === attachJobId) return;
+    attached.current = attachJobId;
     setEntries(job.recent);
     follow(job.recent.at(-1)?.seq ?? 0);
-  }, [runningJobId]);
+  }, [attachJobId]);
 
   const checkAgain = async () => {
     setBusy("check");

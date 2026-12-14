@@ -896,7 +896,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   - The card reads again until the state is no longer "pulling" (after 0.25 s, doubling to
     4 s, at most 8 more reads); then it says "The download has ended, but the sandbox still
     shows as downloading: click Check again." **Check again** is greyed out only while the card
-    follows a download.
+    follows a download. Settings opened while the service still looks at Docker after a
+    download follows it to its end too (before, the card followed only a download still
+    running and kept "downloading"), and a progress stream that drops while the same download
+    runs is followed again from where it stopped (join review).
   - The last setup step looks at the sandbox as Check again does and adds "✓ The Docker sandbox
     is ready." or "✗ The Docker sandbox is not ready yet." to its list. While not ready it says
     the state in the card's words, "Full-review tasks run their tests and builds in the Docker
@@ -906,17 +909,19 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     (Docker)" when only the sandbox is missing), with **Get Docker Desktop** when Docker is not
     installed on Windows, and the Start dialog's link **Open Settings → Sandbox (Docker)**
     (leaving the assistant through it finishes the assistant, as the sidebar does, U-049). The
-    Docker sentence left the money line. The step starts no download
-    itself: Finish restarts the background service after a first key, and the restarted
-    service would know nothing of it.
+    Docker sentence left the money line. The step starts no download itself: Finish restarts
+    the background service after a first key, and the restarted service would know nothing of
+    it.
 - **Tests:** `packages/runtime/test/sandbox-readiness.test.ts` ("U-106: ...": the state is
   published before the last entry and the stream's end; a check begun during the download
-  never has the last word), `apps/ui/test/real-daemon-core.test.ts` ("GET /sandbox right after
-  the download's stream ends (U-106)": the real service with a re-check 200 ms slow, a download
-  that worked and one that failed), `apps/ui/test/settings-sandbox.test.tsx` ("U-106: ...",
-  with the stand-in service answering "pulling" once, or always, after the stream),
+  never has the last word; the stream ends at once when its end comes during a write),
+  `apps/ui/test/real-daemon-core.test.ts` ("GET /sandbox right after the download's stream
+  ends (U-106)": the real service with a re-check 200 ms slow, a download that worked and one
+  that failed, and Settings opened during the re-check), `apps/ui/test/settings-sandbox.test.tsx`
+  ("U-106: ...", with the stand-in service answering "pulling" once, or always, after the
+  stream, Settings opened during the re-check, and a stream that drops),
   `apps/ui/test/setup-assistant.test.tsx` ("U-106: the Done step says where the Docker sandbox
-  stands": Linux and Windows, each state) and `apps/ui/test/real-daemon-setup-cap.test.ts`
+  stands": Linux and Windows, each state, and the link to Settings) and `apps/ui/test/real-daemon-setup-cap.test.ts`
   ("U-106: ...", the real service's answer).
 - **Check in the app:**
   1. On a computer with Docker running and the sandbox not downloaded (Linux: `docker rmi
@@ -939,7 +944,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      the sandbox**. While it runs, **Check again** is greyed out. When the log says "the
      sandbox ... is downloaded", within a second or two the badge says **ready**, the bar is
      gone, the headline reads "Ready: full-review tasks run in ..." and **Check again** can be
-     clicked, without leaving Settings.
+     clicked, without leaving Settings. (To see it once more: `docker rmi` the image, click
+     **Check again**, **Download the sandbox**, open another page while it runs and come back
+     to Settings: the card follows the download to its end and says **ready** by itself.)
   4. Go back to the last setup step (Settings → Accounts and keys, **Open the setup
      assistant**): its list reads "✓ The
      Docker sandbox is ready." with no "Next:" line.

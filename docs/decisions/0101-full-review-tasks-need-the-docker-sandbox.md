@@ -146,7 +146,9 @@ the image `ghcr.io/<owner>/forerunner-runner:1.0.4` not downloaded).
 - **Item 7, the card.** It reads `GET /sandbox` until the state leaves `pulling` (0.25 s
   doubling to 4 s, at most 8 more reads), then says "The download has ended, but the sandbox
   still shows as downloading: click Check again."; Check again is disabled only while the card
-  follows a download, never because of a state it read.
+  follows a download, never because of a state it read. It follows a download that runs and
+  one the daemon is still re-checking (`pulling` with the download done), and follows the same
+  download again after its stream dropped.
 - **The setup assistant's Done step** (ADR 0092) said "For safer coding tasks, install Docker
   Desktop; Forerunner works without it." as fixed text. Both halves misled: Docker ran and only
   the image was missing, and full-review tasks wait for the sandbox (item 3) instead of running

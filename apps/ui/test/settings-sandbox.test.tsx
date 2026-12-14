@@ -146,6 +146,54 @@ describe("Settings: Sandbox (Docker)", () => {
     }
   });
 
+  /**
+   * U-106 join review: Settings opened while the daemon re-checks Docker after a download (the
+   * state "pulling", the download's record done). The card attached only to a running download,
+   * so it neither followed nor read again and kept "downloading" (the F3 symptom). It follows the
+   * stream, which stays open until the state after the download is published, and ends ready.
+   */
+  it("U-106: Settings opened during the re-check after a download: the card follows it and ends ready", async () => {
+    const harness = createHarness({
+      sandbox: { state: "image_missing", platform: "linux" },
+      sandboxRecheckingAfterPull: true,
+    });
+    renderApp("/settings", harness);
+    const card = await screen.findByTestId("sandbox-settings");
+    await waitFor(() =>
+      expect(within(card).getByTestId("sandbox-state")).toHaveTextContent("ready"),
+    );
+    expect(within(card).getByTestId("sandbox-progress-log")).toHaveTextContent(
+      "the sandbox ghcr.io/test-owner/forerunner-runner:1.0.5 is downloaded",
+    );
+    expect(within(card).queryByTestId("sandbox-progress-layers")).toBeNull();
+    expect(within(card).getByTestId("sandbox-check")).toBeEnabled();
+  });
+
+  /**
+   * U-106 join review: the download's stream dropped while the same download still ran. The card
+   * read "pulling" with the download running, left it to the attach, and the attach skipped a
+   * download it had followed before: no more progress and no end. It follows the same download
+   * again from its last entry.
+   */
+  it("U-106: the stream drops while the download still runs: the card follows it again and ends ready", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({
+      sandbox: { state: "image_missing", platform: "linux" },
+      sandboxDropFirstStream: true,
+    });
+    renderApp("/settings", harness);
+    const card = await screen.findByTestId("sandbox-settings");
+    await user.click(await within(card).findByTestId("sandbox-download"));
+    await waitFor(() =>
+      expect(within(card).getByTestId("sandbox-state")).toHaveTextContent("ready"),
+    );
+    expect(within(card).getByTestId("sandbox-progress-log")).toHaveTextContent(
+      "the sandbox ghcr.io/test-owner/forerunner-runner:1.0.5 is downloaded",
+    );
+    // Followed again from the last entry it had (2), not from the start.
+    expect(harness.daemon.state.sandboxStreamsAfter).toEqual([0, 2]);
+  });
+
   it("a source checkout's local image: the build command, no Download", async () => {
     renderApp(
       "/settings",

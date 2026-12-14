@@ -667,6 +667,19 @@ export interface FakeDaemonOptions {
    * leaves "pulling" by itself. Default 0: the state is the new one once the stream ends.
    */
   sandboxStaleReadsAfterPull?: number;
+  /**
+   * U-106 join review: Settings opens while the daemon re-checks Docker after a download that
+   * worked. `GET /sandbox` says "pulling" with the download's record done (its last entry not
+   * written yet), and the events stream, open until the state after it is published, gives the
+   * last entry and ends; the state is "ready" from then on (the real daemon's order:
+   * real-daemon-core.test.ts, "Settings opened during the re-check").
+   */
+  sandboxRecheckingAfterPull?: boolean;
+  /**
+   * U-106 join review: the first events stream of a download drops after its first two entries
+   * while the download keeps running; a stream opened again gives the rest and the end.
+   */
+  sandboxDropFirstStream?: boolean;
 }
 
 /** `GET /sandbox` as the daemon words it, from the same words module. */
@@ -1449,6 +1462,8 @@ export interface FakeDaemonState {
   /** `GET /sandbox` and the last download's events (U-079). */
   sandbox: SandboxStatusView;
   sandboxEntries: SandboxPullEntryView[];
+  /** The `afterSeq` of every download events stream opened (where a stream resumed). */
+  sandboxStreamsAfter: number[];
   voiceInstallEntries: VoiceInstallEntryView[];
   /** The `afterSeq` of every install events stream opened (where a stream resumed). */
   voiceInstallStreamsAfter: number[];
@@ -2602,6 +2617,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     voiceInstallStreamsAfter: [],
     sandbox: fakeSandboxView(options.sandbox?.state ?? "ready", options.sandbox ?? {}),
     sandboxEntries: [],
+    sandboxStreamsAfter: [],
     voiceHold: false,
     voiceRefusePress: false,
   };
@@ -7796,11 +7812,36 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   let sandboxDone: SandboxStatusView | null = null;
   // U-106: the finished download's view, held back for `sandboxStaleReadsAfterPull` reads.
   let sandboxLate: { view: SandboxStatusView; reads: number } | null = null;
+  let sandboxStreamDropped = false;
   const sandboxOpts = () => ({
     platform: state.sandbox.platform,
     pullable: state.sandbox.pullable,
     waiting: state.sandbox.waiting,
   });
+  if (options.sandboxRecheckingAfterPull) {
+    const image = state.sandbox.image;
+    const at = new Date().toISOString();
+    const entries: SandboxPullEntryView[] = [
+      { seq: 1, event: { type: "step", message: `downloading ${image}` } },
+      { seq: 2, event: { type: "layers", done: 9, total: 11 } },
+    ];
+    const job = { id: nextId("pull"), image, startedAt: at, finishedAt: at, layersTotal: 11 };
+    state.sandboxEntries = [
+      ...entries,
+      {
+        seq: 3,
+        event: { type: "result", ok: true, image, message: `the sandbox ${image} is downloaded` },
+      },
+    ];
+    state.sandbox = {
+      ...fakeSandboxView("pulling", sandboxOpts()),
+      pull: { ...job, state: "done", layersDone: 11, recent: entries },
+    };
+    sandboxDone = {
+      ...fakeSandboxView("ready", sandboxOpts()),
+      pull: { ...job, state: "done", layersDone: 11, recent: state.sandboxEntries },
+    };
+  }
   app.get("/sandbox", (c) => {
     if (sandboxLate) {
       if (sandboxLate.reads > 0) {
@@ -7866,6 +7907,20 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   });
   app.get("/sandbox/pull/events", (c) => {
     const after = Number(c.req.query("afterSeq") ?? 0);
+    state.sandboxStreamsAfter.push(after);
+    if (options.sandboxDropFirstStream && !sandboxStreamDropped && sandboxDone) {
+      // The connection drops after two entries; the download itself keeps running.
+      sandboxStreamDropped = true;
+      const sent = state.sandboxEntries.filter((e) => e.seq > after && e.seq <= 2);
+      return streamSSE(c, async (stream) => {
+        for (const e of sent)
+          await stream.writeSSE({
+            event: "sandbox.pull",
+            data: JSON.stringify(e),
+            id: String(e.seq),
+          });
+      });
+    }
     const entries = state.sandboxEntries.filter((e) => e.seq > after);
     if (sandboxDone) {
       const stale = options.sandboxStaleReadsAfterPull ?? 0;

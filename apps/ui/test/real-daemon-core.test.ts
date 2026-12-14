@@ -2044,7 +2044,7 @@ describe("the UI client against the real daemon: GET /sandbox right after the do
     for (const h of homes.splice(0)) rmSync(h, { recursive: true, force: true });
   });
 
-  async function world(engine: FakeContainerEngine) {
+  async function world(engine: FakeContainerEngine, holdRecheck?: Promise<void>) {
     let pulled = false;
     const slowAfterPull: typeof engine.run = async (argv, opts) => {
       if (argv[1] === "pull") {
@@ -2053,7 +2053,7 @@ describe("the UI client against the real daemon: GET /sandbox right after the do
         return r;
       }
       if (pulled && (argv[1] === "info" || argv[1] === "image"))
-        await new Promise((r) => setTimeout(r, 200));
+        await (holdRecheck ?? new Promise((r) => setTimeout(r, 200)));
       return engine.run(argv, opts);
     };
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-sandbox-race-"));
@@ -2104,6 +2104,47 @@ describe("the UI client against the real daemon: GET /sandbox right after the do
       expect(after.reason).not.toContain("is not on this computer");
       expect(after.pull).toMatchObject({ state: "done", layersDone: 11, layersTotal: 11 });
     } finally {
+      await rt.close();
+    }
+  }, 120_000);
+
+  /**
+   * U-106 join review: Settings opened while the daemon re-checks Docker after the download.
+   * GET /sandbox says "pulling" with the download's record done, and its stream is still open:
+   * followed from the last entry the record has (as the card's attach does), it gives the last
+   * entry and ends, and the read after it says ready (the fake's `sandboxRecheckingAfterPull`).
+   */
+  it("Settings opened during the re-check: pulling with the download done, and its stream still gives the end", async () => {
+    const engine = new FakeContainerEngine({
+      registry: { [IMAGE]: { layers: 11, bytes: 637_000_000 } },
+    });
+    let release = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const { rt, client } = await world(engine, held);
+    try {
+      await client.pullSandbox();
+      const during = await vi.waitFor(
+        async () => {
+          const v = await client.sandboxStatus();
+          expect(v.pull?.state).toBe("done");
+          return v;
+        },
+        { timeout: 30_000, interval: 20 },
+      );
+      expect(during.state).toBe("pulling");
+      expect(during.pull?.recent.map((e) => e.event.type)).not.toContain("result");
+      const events: string[] = [];
+      const followed = followSandboxPull(client, during.pull?.recent.at(-1)?.seq ?? 0, (e) =>
+        events.push(e.event.type),
+      );
+      release();
+      await followed;
+      expect(events).toEqual(["result"]);
+      expect((await client.sandboxStatus()).state).toBe("ready");
+    } finally {
+      release();
       await rt.close();
     }
   }, 120_000);
