@@ -404,6 +404,7 @@ import {
   AGENT_PLANNING,
   afterSessionCauseOf,
   githubTokenHome,
+  LIST_WAIT_MS,
   listingTokens,
   namedSkillsNow,
   RepoSkills,
@@ -3203,12 +3204,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     chfPerUsd,
     // skills-agents (SK-31; ADR 0124): the skills on for the critic in a project, by the one
     // resolver; a task review lists them and reads them with use_skill from the same book.
+    // U-112 (W8j-sg-skillreadwait): a review's price (`price`) reads them as a price does
+    // (`forPrice`: the last read, never a wait for GitHub); the review reads them now.
     ...(tools.get(USE_SKILL_TOOL)
       ? {
           skills: {
-            forReview: async (projectId: string) =>
+            forReview: async (projectId: string, o?: { price?: boolean }) =>
               resolveRunSkills(
-                await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
+                await (o?.price
+                  ? skillCatalog.forPrice(projectId, { waitMs: 0 })
+                  : skillCatalog.forProject(projectId)
+                ).catch(() => skillCatalog.last(projectId)),
                 { projectId, agent: AGENT_CRITIC, agentLabel: "the critic", declared: null },
               ).skills,
             // F24 part B: the work run's skills (its record's names), each still on in the
@@ -3218,13 +3224,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
                 await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
                 projectId,
               ).filter((s) => names.includes(s.name)),
-            forTask: async (task: TaskRow, specialist?: string) =>
+            forTask: async (task: TaskRow, specialist?: string, o?: { price?: boolean }) =>
               task.project_id
                 ? taskSkillsNow(
                     { ...task, specialist: specialist || task.specialist },
-                    await skillCatalog
-                      .forProject(task.project_id)
-                      .catch(() => skillCatalog.last(task.project_id as string)),
+                    await (o?.price
+                      ? skillCatalog.forPrice(task.project_id, { waitMs: 0 })
+                      : skillCatalog.forProject(task.project_id)
+                    ).catch(() => skillCatalog.last(task.project_id as string)),
                   )
                 : [],
             tool: tools.get(USE_SKILL_TOOL) as ToolSpec,
@@ -3269,15 +3276,20 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // start (both specialists' sets when another one now runs the task: amendment "one read
       // per run"); use_skill reads them from the book.
       skills: {
-        forRun: async (input) =>
-          resolveRunSkillsFor(
-            input.projectId
-              ? await skillCatalog
-                  .forProject(input.projectId)
-                  .catch(() => skillCatalog.last(input.projectId as string))
-              : [],
-            input,
-          ),
+        forRun: async (input) => {
+          const projectId = input.projectId;
+          if (!projectId) return resolveRunSkillsFor([], input);
+          let readFailed = false;
+          const entries = await skillCatalog.forProject(projectId).catch(() => {
+            readFailed = true;
+            return skillCatalog.last(projectId);
+          });
+          // U-112 (W8j-sg-skillreadwait): a read that could not reach the repository (the run
+          // has the last list read, or none) is a failed read, as the session's own read says.
+          const read = repoSkills.last(projectId);
+          if (read?.unreachable === true || read?.cannotRead) readFailed = true;
+          return { ...resolveRunSkillsFor(entries, input), readFailed };
+        },
         book: skillBook,
         copies: skillCopies,
         // skills-agents (W8j-skdoc-afterstartline): what the person did to a skill since the
@@ -3845,6 +3857,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // for by Quit and named in its closing window (`merge`, `merge_again`); before, the daemon's
     // close held it at most 8 s and then cut it with no word.
     whileMerging: (kind, work) => finishing.around(kind, work),
+    // U-112 fixup: a press that ends without its approval while Quit waits is said on its row
+    // after the restart (its answer went to the window Quit hid).
+    closing: () => finishing.closing,
     agentId: agent.id,
     // d1109-onerepo-link: W15-01's ownership reads this computer's copy's marker too.
     copyMarker: (projectId) => docs.copyMarker(projectId),
@@ -4094,11 +4109,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * The project's skills read for a price (`forPrice`); never throws. F20 fixup: true when they
    * were read now or an earlier read is kept, false when none was (`onFor` then says none on,
    * which is not what is on: POST /projects/:id/plan stores no `skills_seen` from it).
+   * U-112 (W8j-stf-startgate, W8j-sg-skillreadwait): with `waitMs`, the first read since the
+   * daemon started is waited for at most that long; one still going on then prices from what is
+   * kept (false when nothing is).
    */
-  const skillsReadForPrice = async (projectId: string): Promise<boolean> => {
+  const skillsReadForPrice = async (projectId: string, waitMs?: number): Promise<boolean> => {
     try {
-      await skillCatalog.forPrice(projectId);
-      return true;
+      await skillCatalog.forPrice(projectId, { waitMs });
+      return skillCatalog.kept(projectId) !== null;
     } catch (e) {
       logger.warn("skills not read for a price", { projectId, error: errorMessage(e) });
       return skillCatalog.kept(projectId) !== null;
@@ -5103,18 +5121,23 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   /**
    * The composed start check, the Start dialog's figures (`RuntimeApp.startCheck`): the cap is
    * the one `runSession` gives a start without a budget; the pricing is the composed planner's.
+   * U-112 (W8j-stf-startgate, W8j-sg-skillreadwait): `skillsWaitMs` is how long it waits for the
+   * project's first skills read since the daemon started (GitHub): `LIST_WAIT_MS` by default (the
+   * Start dialog's figures, as the skills list waits), 0 for a start pressed (the session's own
+   * read, once its row is written, says it reads them and waits for GitHub in the open).
    */
   const startCheckNow = async (
     projectId: string,
     budgetUsdMicro?: number,
     budgetChfMicro?: number,
+    opts: { skillsWaitMs?: number } = {},
   ) => {
     const project = await store.project.mustGet(projectId);
     // w8i-tests-carried (W8h-st5-ba7): every start check (the dialog, POST /sessions, chat, the
     // phone, the bar) prices with the learned state a restart would fold.
     await refreshEstimates();
     // skills-run (SK-10): and with the skills on in the project now.
-    await skillsReadForPrice(project.id);
+    await skillsReadForPrice(project.id, opts.skillsWaitMs ?? LIST_WAIT_MS);
     // W8g-sm2-holdgone: a waiting pull request whose kept work is gone is promised no more.
     await forgetGoneKeptWork(project.id);
     const cap = budgetUsdMicro ?? sessionCapNow(project.settings);
@@ -5456,7 +5479,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   ): Promise<string | null> => {
     const project = await store.project.get(projectId).catch(() => undefined);
     if (!project) return null;
-    const check = await startCheckNow(project.id);
+    // U-112: part of a start pressed (the start gate): never waits for GitHub's skills read.
+    const check = await startCheckNow(project.id, undefined, undefined, { skillsWaitMs: 0 });
     if (!(check.runnable.length > 0 || check.oversized)) return null;
     const wait = await credentialWaits.now(projectId).catch(() => null);
     // A refused credential's wait links where a new one is saved; a resting one keeps its Start
@@ -5950,7 +5974,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     if (!project) return null;
     // w8i-carried-minor (W8i-tc-estlag): whether a kept start has work, as the dialog reads it.
     // sk-carried-nc (W8j-rvpw-floorpaths): through the dialog's own check (`startCheckNow`).
-    const check = await startCheckNow(project.id);
+    // U-112: chat's answer to a start: never waits for GitHub's skills read.
+    const check = await startCheckNow(project.id, undefined, undefined, { skillsWaitMs: 0 });
     if (!(check.runnable.length > 0 || check.oversized)) return null;
     const when = w.startLabel.replace(/^Start /, "");
     return /^(at|on) \S/.test(when) ? when : null;
@@ -6534,8 +6559,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     chfPerUsd,
     wakeLimitWaits,
     // sk-carried-nc (W8j-rvpw-floorpaths): with the CHF set, the one CHF-first check.
+    // U-112 (W8j-stf-startgate): a start pressed never waits for GitHub's first skills read; the
+    // session reads them once its row is written, and says so while GitHub answers.
     startCheck: (projectId, budgetUsdMicro, budgetChfMicro) =>
-      startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
+      startCheckNow(projectId, budgetUsdMicro, budgetChfMicro, { skillsWaitMs: 0 }),
     sessionCapOf: (project) => sessionCapNow(project.settings),
     refusedCredential: (projectId, o) => refusedStart(projectId, o),
     continuations,
@@ -6816,9 +6843,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // (`startCheckNow`: its pricing, and its CHF figures from the CHF set), so the warning's
       // work budget is CHF 6.40 for CHF 8.00 at any rate; before, its own check knew the USD
       // only and the sentence turned the floored USD back (CHF 6_399_999 micro at 0.70).
+      // U-112: read back after the start, which never waited for GitHub's skills read.
       startWarning: async (projectId, budgetUsdMicro, budgetChfMicro) =>
         oversizedWarning(
-          await startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
+          await startCheckNow(projectId, budgetUsdMicro, budgetChfMicro, { skillsWaitMs: 0 }),
           chfPerUsd(),
         ),
       // An answer by chat, voice, the palette or the phone applies at once, as the inbox

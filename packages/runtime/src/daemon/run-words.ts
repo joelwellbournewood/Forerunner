@@ -281,11 +281,13 @@ export function foldRunEvents(
         };
         break;
       // sk-stopfix (W8j-sgfu-laterow): the skills read before the plan, from its start to its end.
+      // U-112 (W8j-sg-skillreadwait): also a run's own read GitHub is slow to answer (its task
+      // named), which ends between tasks, where it began.
       case SKILLS_READING_EVENT:
         f = { ...f, phase: "planning", preparing: "skills" };
         break;
       case SKILLS_READ_EVENT:
-        f = { ...f, preparing: null };
+        f = taskId ? { ...f, phase: "between", preparing: null } : { ...f, preparing: null };
         break;
       case "session.planned":
       case "session.promised":

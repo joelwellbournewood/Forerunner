@@ -767,6 +767,15 @@ export interface TaskExecutor {
       continues?: boolean;
     }) => void;
     /**
+     * U-112 (W8j-sg-skillreadwait): the run's read of its project's skills (ADR 0124 point 5) is
+     * still going on after a moment (`ended: false`: GitHub is slow to answer), then ended
+     * (`count`: the skills the run has; `readFailed`: the repository could not be read now).
+     * Not called for a read that ends sooner. The session's log and row say it.
+     */
+    onSkillsWait?: (
+      e: { ended: false } | { ended: true; count: number; readFailed: boolean },
+    ) => void;
+    /**
      * w8j-quit-wait (W8i-ma-quitpush, never cut: money): keeps a finished run's result on its Run
      * row for the review-only pass (`keepForReview`) before its work leaves for GitHub, so an end
      * nothing here can catch during the push (Quit that does not wait for it, a power cut) leaves
@@ -4114,6 +4123,25 @@ export class SessionRunner {
                     .then(() => recordStep(task, step))
                     .catch((e: unknown) =>
                       this.logger.warn("step not recorded", { error: errorMessage(e) }),
+                    );
+                },
+                // U-112 (W8j-sg-skillreadwait): the run's skills read GitHub is slow to answer,
+                // before its start line: the log says it waits, then how it ended, and the row
+                // says it reads the project's skills meanwhile.
+                onSkillsWait: (e) => {
+                  const named = { taskId: task.id, title: task.title };
+                  steps = steps
+                    .then(() =>
+                      e.ended
+                        ? emit(SKILLS_READ_EVENT, {
+                            ...named,
+                            count: e.count,
+                            readFailed: e.readFailed,
+                          })
+                        : emit(SKILLS_READING_EVENT, named),
+                    )
+                    .catch((err: unknown) =>
+                      this.logger.warn("skills read not recorded", { error: errorMessage(err) }),
                     );
                 },
               }));

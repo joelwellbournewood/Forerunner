@@ -885,6 +885,38 @@ describe("sk-stopfix: the bar while the session reads the project's skills", () 
   });
 });
 
+/**
+ * U-112 (W8j-sg-skillreadwait): a run's own read of the project's skills that GitHub is slow to
+ * answer (its task named) shows on the bar and the Sessions row as the session's read does; when
+ * it ends, the session is back between tasks, where the read began.
+ */
+describe("U-112: the bar while a run's read of the project's skills waits for GitHub", () => {
+  const at = (seq: number, type: string, payload: Record<string, unknown> = {}) => ({
+    seq,
+    type,
+    payload,
+  });
+  it("'reads the project's skills' while it waits, then back to picking the next task", () => {
+    let f = foldRunEvents(emptyRunFold(), [
+      at(1, "session.started", { trigger: "manual" }),
+      at(2, "session.skills_reading"),
+      at(3, "session.skills_read", { count: 1, readFailed: false }),
+      at(4, "session.planned"),
+    ]);
+    const between = f.phase;
+    expect(f.preparing).toBeNull();
+    const named = { taskId: "t1", title: "Add the page" };
+    f = foldRunEvents(f, [at(5, "session.skills_reading", named)]);
+    expect(f).toMatchObject({ phase: "planning", preparing: "skills" });
+    expect(runText({ projectName: "Quote page", state: "planning", preparing: "skills" })).toBe(
+      "Quote page · reads the project's skills",
+    );
+    f = foldRunEvents(f, [at(6, "session.skills_read", { ...named, count: 0, readFailed: true })]);
+    expect(f).toMatchObject({ phase: "between", preparing: null });
+    expect(between).toBe("between");
+  });
+});
+
 // w8h-words-redo, wave 8 (W8g-sm2-runbar): a continuation that plans says on the bar whose session
 // it goes on with, the Sessions row's words (before: 'Quote page · plans the session'); once it
 // works on a task, the bar says the task as for any session. The route case is

@@ -39,9 +39,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
-  U-106, U-107 and U-111 are open; U-036 is won't fix. U-089 to U-098 are already named in commits
-  and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their entries are
-  not written here yet.
+  U-106, U-107, U-111 and U-112 are open; U-036 is won't fix. U-089 to U-098 are already named
+  in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their
+  entries are not written here yet.
 
 ## Open and fixed, not released
 
@@ -129,6 +129,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-106 | 2026-12-10, the owner's real project (F3, F1) | After **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker) kept "downloading", the bar at "9 of 11 parts" and "image ... is not on this computer", with Check again greyed out, although its own log ended "the sandbox ... is downloaded"; only leaving Settings and coming back cleared it. The last setup step said "For safer coding tasks, install Docker Desktop; Forerunner works without it." while Docker was running on that Linux computer and only the sandbox was not downloaded, and full-review tasks do not run without it: they wait. | The background service looks at Docker again before it ends the download's progress, so the card reads the new state; the card also reads again until the download no longer shows as running, says so if it still does after about 20 seconds, and Check again is greyed out only while it follows a download. The last setup step says where the sandbox stands on this computer, what waits without it, and the one next step (ADR 0101 and 0092, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-107 | 2026-12-10, the owner's real project (F18); 2026-12-13, reading the merge code after it (F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open and never adds a doc main already has, so they merge in any order. A docs pull request already open is made again without a doc a task about to start writes; the approved plan's docs close the older docs pull request ("Replaced by #N, ..."); one that clashes with main says "Merge rebuilds Forerunner's docs on the current main and merges them, or closes #N if nothing is left to add." and Merge does that, after waiting for GitHub's answer when GitHub has not worked it out yet ("Closed #N: ..." is shown as an outcome, not an error). Only a docs pull request that is Forerunner's work alone is ever rebuilt or closed: a commit of yours on it keeps it as it is, also after Forerunner refreshes the guide on top of it, also while GitHub's pull request does not show your commit yet, and also when the plan's docs are sent again at the next start after a cut. A pull request a Merge closes in the background reads "Closed #N: ..." on the Overview, not "Merged #N.", and a docs pull request whose checks were still running at Merge says "#N was not merged: its checks were still running. Press Merge again once they pass.", which stays true after they end. The plan's docs sent again at the next start close a rejected plan's docs pull request also when they keep your commit. Reject says it still opens a pull request with the standard docs the repository lacks. Two tasks writing the same doc are still left to Redo. A docs pull request Forerunner closes is no longer counted in the header or told to the chat as waiting. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third to sixth rounds, and the join with U-105), ADR 0111 amendment of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-111 | 2026-12-06, the broad walk with the real model (W8j-lce-plan-answer, W8j-lce-folder-id, W8j-lce-captask-answer, W8j-lce-stopkept-words) | While a plan waited for approval, the Overview showed it twice: "Waiting for you: approve the plan." with **Open**, and again under Needs you with **Answer**. Your files showed a long path ending in the project's id. A task paused at this month's cap showed **Answer** on the Tasks tab, which opened a card offering only Open Settings and Cancel task. After Stop now during a review, the session said only that the task "is ready to continue" and "It is ready again.", though its finished work was kept and the next Start only reviews it. | The plan shows once, above the tabs, with **Open the plan**, which opens its card; Needs you leaves it out. Your files and Files name the folder ("Atlas's folder", or a linked folder's own name), with the full path on hover and in Copy path and Open folder. A task paused at this month's cap or the project's budget offers **Open Settings** and **Cancel** (a pause at its own budget keeps Answer). After Stop now, the log and the result say '... It keeps its work on this computer; your next Start reviews it without running it again.' (ADR 0102 and ADR 0112, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-112 | 2026-12, review probes with GitHub held (W8j-stf-startgate, W8j-sg-skillreadwait, W8j-mgsk-mergehang); added to this round by the owner on 2026-12-09 | With GitHub slow, Start sat with nothing on screen: the press answered only once GitHub had given the project's skills, 20 seconds in one probe and about a minute when GitHub hangs, with no session row. The Start dialog waited too. A task's start waited for the same read while its row said "picks the next task" and the log said nothing, also when the read failed. A Merge pressed while GitHub was slow, then Quit: Forerunner quit at once, the merge never happened, and nothing said so. | A start pressed no longer waits for that read: the session starts at once, its row says "reads the project's skills" and its log "Reading the project's skills."; when GitHub gives up, the log says so. The Start dialog waits for it at most 3 seconds, and its review price uses the skills read last. A task's read that takes more than 3 seconds says 'Waiting for GitHub to read the project's skills before "X" starts.', then how it ended. The time limits are unchanged. Quit waits for a Merge from the moment it is pressed and says "Finishing a merge on GitHub; Forerunner quits when it is done.", and the next start merges it. If GitHub gives up before the Merge went through, the pull request's row says so after the restart: "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again." (ADR 0124 and ADR 0111, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1467,6 +1468,121 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      task without running the specialist again, and it ends Done.
   6. Press **Stop now** while a task is still being worked on (before its review): the log
      still says 'Stopped by you during "<task>". It is ready again.'
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-112 Silent waits on GitHub: Start, a task's start and a Merge before Quit
+
+- **Found:** in the wave 8j review probes, with GitHub held on a gate (W8j-stf-startgate,
+  W8j-sg-skillreadwait, W8j-mgsk-mergehang). The owner added them to this round on 2026-12-09
+  as rough edges a person meets on the main screens.
+  - Start on a project linked to GitHub, with no read of its skills since Forerunner started:
+    the press answered only once GitHub had given the project's skills, 20 s in one probe and
+    about a minute when GitHub hangs. Until then there was no session row and no word.
+  - The Start dialog waited for the same read, and the review price under it read the skills
+    from GitHub again each time it was asked: 12 s of a held dialog came from there.
+  - Each task's run reads the project's skills again at its start. While GitHub was slow, the
+    row said "picks the next task" and the log said nothing, also when the read failed.
+  - Merge pressed while GitHub was slow to list the pull requests, then Quit: Forerunner quit
+    at once with nothing in the closing window, the merge never happened, and after the next
+    start the pull request still waited.
+  - The review of the first fix (2026-12-14): when GitHub does not answer at all, its client
+    gives up after 30 s and the press is refused. The answer went to the main window, which
+    Quit had hidden, no approval was kept, and after the restart the row offered **Merge** with
+    no word, while the closing window had said it was finishing a merge.
+- **Cause:**
+  - Every start's check (`startCheckNow` in `packages/runtime/src/daemon/compose.ts`: the start
+    gate's, chat's, a kept start's, the Start dialog's) awaited `SkillCatalog.forPrice`. When
+    no read had ended since the daemon started, that did the project's first repository read
+    (`RepoSkills.read`: GitHub's repository read, then a `git fetch`), each step with its own
+    30 s limit. The session's own read, which shows on its row (sk-stopfix), came only after
+    this check.
+  - The critic's price (`reviewCallUsdMicro` in `packages/runtime/src/loop/critic.ts`) read
+    the skills with `forProject`, a fresh read, through `forTask` and `forReview`.
+  - The run's own read (`skillsForRun` in `packages/runtime/src/session/executor.ts`) comes
+    before the run's start line and had no line of its own.
+  - `ProjectPullRequests.merge` (`packages/runtime/src/daemon/pull-requests.ts`) listed the
+    pull requests on GitHub before anything counted for Quit. Only the merge in the background
+    counted (`whileMerging`). A press refused while Quit waited was answered only to the hidden
+    window, and nothing was kept of it.
+- **Fix:** branch `fix/step3-waits`; ADR 0124 and ADR 0111, amendments of 2026-12-14.
+  - A start pressed prices from the skills read last (or none yet) and starts the read if none
+    is going on. The session then starts at once, and its own read says "Reading the project's
+    skills." on its row and in its log. When GitHub gives up, the log says "Could not read the
+    project's skills now; the session goes on without them." or "... has the 2 skills read
+    before.".
+  - The Start dialog waits for the first read at most 3 s, as long as the skills list waits,
+    and then uses what is kept. The review price uses the skills read last and never waits for
+    GitHub. The review itself still reads them fresh.
+  - A task's read that has not ended after 3 s is said: 'Waiting for GitHub to read the
+    project's skills before "X" starts.', with the row "reads the project's skills". Then it
+    says 'Read the project's skills for "X".', or, if they could not be read, 'Could not read
+    the project's skills now; "X" starts with the 2 skills read before.' or '... "X" starts
+    without them.'.
+  - What is read when GitHub answers, one read per start and per run, and every time limit are
+    unchanged.
+  - Merge counts for Quit from the moment it is pressed. Until its approval is written, the
+    closing window says "Finishing a merge on GitHub; Forerunner quits when it is done." and
+    "Quitting now stops the merge: press Merge again once Forerunner has started.". Once
+    GitHub answers, the approval is written before Forerunner ends, and the next start merges
+    the pull request.
+  - A press that ends without its approval (refused, or failed) while Quit waits is kept beside
+    the project's files (`merge-press-lost.json`). After the restart the pull request's row
+    keeps **Merge** and says "The Merge you pressed before quitting did not go through: GitHub
+    did not answer. Press Merge again." (without the middle part when GitHub did answer). The
+    line goes when Merge is pressed again or the pull request is no longer open.
+- **Tests:** each failed on 04149e7e and passes now.
+  - `apps/ui/test/real-daemon-stop-window.test.ts` "U-112": the UI client against the real
+    daemon, with the stand-in git host's repository read held on a gate.
+    - (f) Start answers "started" within 15 s. The row and the log say it reads the skills, no
+      model call is made, and the log's line when GitHub gives up. Before: no answer after 15 s.
+    - (g) The dialog answers within 15 s with the plan and a budget, and then Start starts at
+      once. Before: no answer.
+    - (h) A run's read held, with GitHub's git unreachable too: the waiting line, the row, no
+      task started and no model call, then "... starts without them.". Before: no line.
+  - `apps/ui/test/real-daemon-quit.test.ts` "U-112: Merge while GitHub holds the pull-request
+    listing, then Quit": `/shutdown` and `/health` say `merge_again` with the words above. The
+    process is asked to end only after the listing is released, the approval is on the merge
+    record, and after a restart the retry pass merges the pull request. Before:
+    `finishing: null`.
+  - `apps/ui/test/real-daemon-quit.test.ts` "U-112: Merge while GitHub hangs on the
+    pull-request listing, then Quit, and GitHub gives up": the listing ends with the GitHub
+    client's "did not answer in time" error. After the restart the row reads `left_to_you` with
+    **Merge** and the line above, also after a second restart; Merge pressed again removes it
+    and merges the pull request. Before: the row read `ready` with no sentence.
+- **Check in the app** (Linux; the two `iptables` rules make every connection to GitHub hang,
+  as when GitHub does not answer; `-D` in place of `-I` removes them):
+  1. On a project linked to a GitHub repository with one ready task, Quit Forerunner. In a
+     terminal run `sudo iptables -I OUTPUT -p tcp -d api.github.com -j DROP` and
+     `sudo iptables -I OUTPUT -p tcp -d github.com -j DROP`, then start Forerunner.
+  2. Open the project and press **Start**. The Start dialog shows its figures within about
+     8 seconds (the project's board and its skills each wait a few seconds for GitHub). Press
+     **Start** in it. The session starts at once. Its row on the Sessions tab reads "<project>
+     · reads the project's skills", its log says "Reading the project's skills.", and nothing
+     is spent. About a minute later the log says "Could not read the project's skills now; the
+     session goes on without them." (or "... the session has the 2 skills read before." when
+     Forerunner read this project's skills before). Leave the rules in place and do not press
+     Stop: the session goes on to its task, which reads the skills again before it starts.
+     When that read has waited 3 seconds, the log says 'Waiting for GitHub to read the
+     project's skills before "<task>" starts.' and the row reads "<project> · reads the
+     project's skills" again; nothing is spent. About a minute later the log says 'Could not
+     read the project's skills now; "<task>" starts without them.' (or '... "<task>" starts
+     with the 2 skills read before.'). Choose **Stop now** under **Stop**, then remove the two
+     rules.
+  3. On a project with an accepted task whose pull request waits on the Overview with
+     **Merge**, add the two rules, press **Merge**, and within 10 seconds choose **Quit
+     Forerunner** in the tray. The closing window says "Finishing a merge on GitHub; Forerunner
+     quits when it is done." and "Quitting now stops the merge: press Merge again once
+     Forerunner has started.". Within 20 seconds of pressing Merge, remove the two rules:
+     Forerunner quits shortly after. Start Forerunner again. The pull request merges: its row
+     leaves the Overview's waiting list and GitHub shows it merged. (Before, Forerunner quit
+     at once and the pull request still waited.)
+  4. Do step 3 again on another waiting pull request, but leave the two rules in place. The
+     closing window stays for about 30 seconds after you pressed Merge (GitHub does not
+     answer), then Forerunner quits. Remove the two rules and start Forerunner again. The pull
+     request's row on the Overview still has **Merge** and says "The Merge you pressed before
+     quitting did not go through: GitHub did not answer. Press Merge again." and GitHub shows it
+     open. Quit and start Forerunner once more: the line is still there. Press **Merge**: the
+     line goes and the pull request merges.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

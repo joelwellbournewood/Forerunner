@@ -3327,7 +3327,7 @@ modules); no later describe there reads it.
 | --- | --- | --- | --- | --- |
 | `real-daemon-core.test.ts` | every screen's read call in the shape the screen parses, GET /health, the setup assistant's profile, your agent's name, Settings → Sandbox (Docker) (and GET /sandbox right after a download's stream ends, or while the daemon re-checks after it, U-106), Claude credentials (no key, keys and the subscription, limits, the chooser, research on the web), your own devices and records (another computer, refused settings keys and starts, a project this computer does not have) and the words routes and commands say | 49 | 193 | 74 |
 | `real-daemon-sessions.test.ts` | sessions (Start, Stop, Stop all, Cancel, the Sessions list, the session page, continuations and what a session that ended says) | 29 | 74 | 36 |
-| `real-daemon-quit.test.ts` | Quit and the service stopping (what Quit waits for and says, a push or a sync it cuts short, the daemon starting again) | 6 | 12 | 19 |
+| `real-daemon-quit.test.ts` | Quit and the service stopping (what Quit waits for and says, a push or a sync it cuts short, the daemon starting again; U-112: a Merge pressed while GitHub is slow, or does not answer) | 6 | 12 | 19 |
 | `real-daemon-tasks.test.ts` | tasks and chat (the Tasks tab, the task drawer, checks, dependencies, briefs and plans, the Inbox's cards and answers, the conversation; U-105: a paused task gone on with, an edit's words; U-111: the plan card the Overview's banner opens, the words after Stop now during a review) | 51 | 186 | 76 |
 | `real-daemon-start-check.test.ts` | the money a start needs (the start check, the estimates and the plan card's figure, the start line, the month's cap before a start) | 18 | 33 | 25 |
 | `real-daemon-budgets.test.ts` | budgets and caps (a pause at a budget, the month's cap, the CHF the person sets at the day's rate, what was spent; U-111: a pause at the month's cap offers Open Settings) | 31 | 66 | 29 |
@@ -3336,7 +3336,7 @@ modules); no later describe there reads it.
 | `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create) | 28 | 60 | 55 |
 | `real-daemon-github-waits.test.ts` | work that waits for GitHub (kept work, waiting pull requests, Mark done, the Done line, the Last result, the header's count) | 17 | 23 | 42 |
 | `real-daemon-skills.test.ts` | skills (a project's repository skills, sources, search, Fetch, updates, Remove, and the agents that load them) | 9 | 23 | 30 |
-| `real-daemon-stop-window.test.ts` | Stop, Stop all and Stop after this task while a session prepares (its context step, the project's skills read), and the row while it reads the skills | 4 | 8 | 9 |
+| `real-daemon-stop-window.test.ts` | Stop, Stop all and Stop after this task while a session prepares (its context step, the project's skills read), and the row while it reads the skills; U-112: Start, the Start dialog and a run's start while GitHub holds that read | 4 | 8 | 9 |
 
 `real-daemon-stop-window.test.ts` was not part of the split: its cases were written on the same
 branch (sk-stopfix) and the file was named for its topic after review. The other files were grouped
@@ -4686,3 +4686,19 @@ it skip at the helpers-core merge); the Linux job pulls the image with retries f
 `FORERUNNER_HELPER_CONTAINER_REQUIRED=1`, so a case that still cannot run fails instead of
 skipping. Locally without Docker it skips with the reason in its title; a private `dockerd` and
 `DOCKER_HOST` run it.
+
+## GitHub held for a run's own skills read (U-112, 2026-12-14)
+
+A session reads the project's skills once at its start, and each run reads them again at its
+start (ADR 0124 point 5). Both reads go through `rt.skills.catalog.forProject`, and both reach the
+stand-in git host's `getRepo` and then a `git fetch` of the bare repository. To hold the run's read
+and not the session's, real-daemon-stop-window.test.ts "U-112" (h) wraps `forProject`: from its
+second call on, it sets `holding`, and the wrapped `getRepo` waits on a gate and then throws
+GitHub's time-limit error. A held `getRepo` alone is not enough: the copy port falls back to the
+remembered default branch and fetches the local bare repository, which answers, so the read ends
+as a success. The case therefore also renames the bare repository (`app.git` to `app.git.away`)
+when the hold begins, as a GitHub whose git does not answer either. The home is the case's own
+temporary folder, so nothing renames it back. The "Waiting for GitHub ..." line comes after
+`RUN_SKILLS_SAID_AFTER_MS` (3 s, a real timer), so the case waits for it with `eventually` (15 s),
+not with a fake clock. Assert that no task started with the event types (`task.started`), not
+with the log's text: "You started the session with a budget of ..." contains "started".

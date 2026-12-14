@@ -8368,7 +8368,8 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
   settings with `Skill` disallowed.
 - **Money** (`estimates/model.ts`, `session/start-check.ts`): `EstimateInput.skillTokens` prices
   the listing beside the GitHub sections in every estimate, the plan figure, the start check and
-  the plan card (`SkillCatalog.forPrice`); `RunTally.skills` takes the listing's tokens out of the
+  the plan card (`SkillCatalog.forPrice`; `{ waitMs }` bounds the wait for the project's first read,
+  U-112); `RunTally.skills` takes the listing's tokens out of the
   samples. The person-facing start line carries the figure with the listing in it.
 - **Events** (`daemon/event-audience.ts`): `task.skills`, `task.skill_read` and
   `task.skill_note` (`SKILL_NOTE_EVENT`: a refused read, a left-out skill) are the person's
@@ -8419,7 +8420,8 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
   `allowedSkills` is every quoted skill's claim, no longer filtered by the session token
   (W8j-lce-critic-skillread). `reviewCallUsdMicro(tier, settings, skillTokens)` adds the
   section to the review's price (before the run, `forTask` gives the skills the task's run would
-  be given, compose's `taskSkillsNow`); the critic's Run row records the section's tokens so
+  be given, compose's `taskSkillsNow`; for a price both ports take `{ price: true }` and read the
+  project's last read, `forPrice` with no wait, U-112); the critic's Run row records the section's tokens so
   `estimates/model.ts` `RunTally.reviewSkills` takes them out of the review samples; compose's
   `skillTokensNow` is the run's listing plus the review's section.
 - **Planning and the task check** (`session/intake.ts`, `session/task-check.ts`,
@@ -15245,7 +15247,8 @@ above left held (at most 8 s, no word) are counted now, each under a kind of its
 push, merge, merge_again, repo, docs, take_out, sync), with a closing line and a true Quit now
 line:
 - `merge`: a Merge pressed in the app on a task's pull request (`ProjectPullRequests.background`
-  through its `whileMerging` dep) and the Inbox's merge (`syncPrAnswers`' `mergeApproved`,
+  through its `whileMerging` dep; U-112: the press itself counts as `merge_again` from the press
+  until its approval is written, see "Silent waits on GitHub" below) and the Inbox's merge (`syncPrAnswers`' `mergeApproved`,
   wrapped in compose). Its approval is on the merge record, so a cut one is finished after the
   next start ("Quitting now stops the merge; Forerunner finishes it when it starts."). Quit's stop
   (`kill.stop`) still ends the merge step after GitHub's call returns, so the record waits
@@ -15574,8 +15577,9 @@ empty view was taken for a read that worked and the log said "... none is on.";
 `session.started`), and `runDoes`' planning branch says "reads the project's skills" ahead of a
 continuation's words; `runViews` and `sessionRunText` pass it, so the run bar and the Sessions
 tab's working row say "Quote page · reads the project's skills". One read per session start, as
-before (ADR 0124 amended 2026-12-06); the Start dialog's check still prices from the last read
-(`forPrice`). The cloud runner keeps its static grant (no read); its stop is registered before its
+before (ADR 0124 amended 2026-12-06); the Start dialog's check prices from the last read
+(`forPrice`; U-112: when none has ended it waits for the first one at most 3 s, and a start pressed
+does not wait for it at all, see "Silent waits on GitHub" below). The cloud runner keeps its static grant (no read); its stop is registered before its
 row too (the same `start`).
 
 Every path that starts a session goes through these two calls: POST /sessions, Start on the plan
@@ -15642,6 +15646,92 @@ answer is not "stopped", waits for the agent to be free and checks the session e
 it fails at once ("expected +0 to be 1"; without that check, "expected 'stopped' not to be
 'stopped'"), in 3.4 s.
 
+
+## Silent waits on GitHub (U-112, 2026-12-14)
+
+**W8j-stf-startgate, W8j-sg-skillreadwait ([ADR 0124](../decisions/0124-agents-use-skills.md)
+amendment 2026-12-14).** Every start's check (`startCheckNow` in compose: the start gate's
+`startCheck` and `refusedCredential`, chat's `startWarning`, a kept start's `startKeptWhen`, the
+phone through POST /sessions) awaited `skillsReadForPrice`, and `SkillCatalog.forPrice` did the
+project's first repository read since the daemon started when none had ended (`RepoSkills.read`:
+`gitHost.getRepo`, then a `git fetch` under the copy's lock). With GitHub slow, POST /sessions
+answered only once GitHub had: 20 s in one probe, about a minute when GitHub hangs. Until then
+there was no row and no word. The Start dialog (GET /projects/:id/start-check) waited for the same
+read. Its helper lines (`startHelperLines`, then `rt.helpers.lineFor`, then
+`critic.reviewCallUsdMicro`) also read the skills again from GitHub at every call
+(`forTask`/`forReview` used `forProject`): 12 s of a held check came from there. A run's own read
+(`skillsForRun`, compose's `forRun`, a fresh `forProject` per run, item 5) came before
+`ctx.onStarted`. So the row said "picks the next task" while GitHub held the read, and the log
+said nothing, also when the read failed.
+
+Now:
+- `forPrice(projectId, { waitMs })` waits for that first read at most `waitMs` (`readWithin`). A
+  read still going on leaves `last`/`kept` as they are, goes on, and is shared by the next reader
+  (`RepoSkills.read` joins a read in flight). `skillsReadForPrice(projectId, waitMs)` answers
+  `kept(projectId) !== null`, so a price with nothing read yet stores no `skills_seen` (F20).
+  Without `waitMs`, it waits to the end, as before (GET /tasks/:id, the plan route, the inbox's
+  plan figures).
+- `startCheckNow(..., { skillsWaitMs })` waits `LIST_WAIT_MS` (3 s, as GET /skills) by default:
+  this is `rt.startCheck`, which serves the dialog, GET /kill, POST /sessions with
+  `useOtherCredential`, and the inbox's work budget. A start pressed passes 0: the start gate's
+  `startCheck`, `refusedStart`, `startKeptWhen` and chat's `startWarning`. The session's own read
+  (`sessionSkillRead`, "Stop while a session prepares" above) then says "Reading the project's
+  skills." on its row and in its log.
+- The critic's skills port takes `{ price: true }` (`forReview`, `forTask`):
+  `forPrice(projectId, { waitMs: 0 })`, falling back to `last`. `reviewCallUsdMicro` passes it.
+  `reviewSkillsFor(projectId, work, { price })` passes it on. A review's own call still reads
+  them with `forProject`.
+- The executor's `skillsForRun` wraps `port.forRun` in `readSaid` (`session/executor.ts`). After
+  `RUN_SKILLS_SAID_AFTER_MS` (`LIST_WAIT_MS`, a real timer: GitHub's wall time) it calls
+  `ctx.onSkillsWait({ ended: false })`, and once the read ends, `{ ended: true, count, readFailed }`.
+  A read that ends sooner says nothing. compose's `forRun` sets `readFailed` when `forProject`
+  throws or when the read's view is `unreachable` or `cannotRead` (`repoSkills.last`). The runner
+  emits `session.skills_reading` and `session.skills_read` with the task's `taskId` and `title`
+  on its `steps` chain. `event-lines.ts` words them with the task named: "Waiting for GitHub to
+  read the project's skills before "X" starts.", then "Read the project's skills for "X".", or
+  "Could not read the project's skills now; "X" starts with the 2 skills read before." / "...
+  "X" starts without them.". The session's own lines (no `taskId`) are unchanged. In
+  `run-words.ts`, `session.skills_reading` sets `preparing: "skills"` (the row: "Skills app ·
+  reads the project's skills"), and a `session.skills_read` with a `taskId` puts the phase back to
+  `between`, where the run's read began.
+
+Unchanged: what is read and when (item 5, one read per session start and per run,
+`skills-read-once.test.ts`), and the time limits of `getRepo` and the fetch.
+
+**W8j-mgsk-mergehang ([ADR 0111](../decisions/0111-the-merge-record-and-merge-commits-only.md)
+amendment 2026-12-14).** `ProjectPullRequests.merge` read `listPullRequests` before anything
+counted for Quit. Only `background()` counted (`whileMerging("merge", ...)`), so a Quit while
+GitHub was slow to list the pull requests ended at once with `finishing: null`, and the press was
+lost with no word. Now `merge` wraps the whole press (`mergePressed`) in
+`whileMerging("merge_again", ...)`: nothing of the press is kept until its approval is written,
+so Quit now means pressing Merge again. The background merge after it counts as `merge`, as
+before.
+
+The fixup (review of 2026-12-14): a GitHub that never answers ends in its client's 30 s limit
+(`GITHUB_REQUEST_TIMEOUT_MS`), and the press is refused (`refused(view.error)`) while Quit waits.
+That answer goes to the main window, which the shell hid on Quit, and no approval was written, so
+after the restart the row offered Merge with no word. Now `merge` keeps such a press: a press
+that answers `refused` or throws while `deps.closing()` (compose: `finishing.closing`, set by
+POST /shutdown) is kept in `<projectsRoot>/<project id>/merge-press-lost.json`
+(`MERGE_PRESS_LOST_FILE`, by pull request number), written inside the counted work, so before
+the process ends. `readView` puts its line on the row while the row offers Merge (`canMerge`):
+state `left_to_you`, sentence `mergePressLostSentence` ("The Merge you pressed before quitting did
+not go through: GitHub did not answer. Press Merge again."; without the middle part when the
+refusal was not GitHub's silence, `NOT_LISTED_UNANSWERED`), before any sentence the row had. The
+line goes when Merge is pressed again (at the press, before its read) or once a listing no longer
+lists the pull request open (merged or closed). A press refused while Forerunner is not quitting
+keeps nothing: the person read its answer. The route's shape is unchanged (no fake daemon change),
+and the phone does not list pull requests.
+
+Tests: apps/ui/test/real-daemon-stop-window.test.ts "U-112" (f), (g), (h) and
+apps/ui/test/real-daemon-quit.test.ts "U-112: Merge while GitHub holds the pull-request listing,
+then Quit". Each failed on 04149e7e: (f) and (g) had not answered after 15 s; (h) never logged
+the wait; Quit answered `finishing: null`. Each passes now. The fixup's case, "U-112: Merge while
+GitHub hangs on the pull-request listing, then Quit, and GitHub gives up", failed on 01f73eb3:
+after the restart the row read `ready` with no sentence. Unit: event-lines.test.ts and
+run-indicator.test.ts "U-112" (every line with the task named, and the fold back to `between`).
+testing.md "GitHub held for a run's own skills read" says how (h) holds the run's read and not the
+session's.
 
 ## GitHub's limit on every reader (live-early fixup 2, W8j-stf-sourcewords, 2026-12-07)
 

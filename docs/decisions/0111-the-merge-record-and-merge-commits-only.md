@@ -722,3 +722,48 @@ Forerunner already brings the branch up to date itself when it can read the rule
 left (a token that cannot read classic protection) reads "GitHub did not merge #N yet ..." after
 the waits of the F19 amendment. Sources and the reasoning are in
 `docs/maintainers/runtime.md` ("Strict required status checks").
+
+## Amendment (2026-12-14, U-112): Quit waits for a Merge from the press on (W8j-mgsk-mergehang)
+
+The person's Merge (`ProjectPullRequests.merge`) first reads the project's pull requests on
+GitHub, then writes the person's approval on the merge record, then merges in the background.
+Only the background merge counted for Quit (`whileMerging`, kind `merge`). If GitHub was slow to
+list the pull requests and the person quit in that moment, `/shutdown` answered that nothing was
+finishing and the process ended at once. No approval had been written, so nothing told the
+person, and the pull request still waited after the next start.
+
+Decided: the press counts for Quit from the moment it is pressed, as `merge_again`, until its
+approval is written. Until then nothing of the press is kept, so the closing window says
+"Finishing a merge on GitHub; Forerunner quits when it is done." and "Quitting now stops the
+merge: press Merge again once Forerunner has started.". Once GitHub answers, the press writes
+the approval. The merge in the background then counts as `merge`, as before, and point 5 of the
+F19 amendment still holds for it: Quit's stop ends its waits, the record keeps "#N merges when
+its checks pass.", and the next start's retry pass merges it. A press that GitHub refuses ends as
+before, with its sentence.
+
+Test: `apps/ui/test/real-daemon-quit.test.ts` "U-112: Merge while GitHub holds the pull-request
+listing, then Quit". The listing is held on a gate. `/shutdown` and `/health` name `merge_again`
+with those words, and the process is not asked to end until the gate opens. The press then
+answers "queued" with the approval on the record, and after a restart the retry pass merges the
+pull request. On 04149e7e `/shutdown` answered `finishing: null`.
+
+Alternative considered: **refuse a Merge while Quit runs.** Rejected: the press comes first here,
+and Quit has no way to give it back to the person. Waiting for one GitHub answer is what Quit
+already does for a merge call.
+
+Fixup of the same day (review): a GitHub that never answers ends in its client's 30 s limit, and
+the press is then refused while Quit waits. Its answer goes to the main window, which Quit hid,
+and no approval is written, so after the restart the row offered Merge with no word while the
+closing window had said a merge was being finished. Decided: a press that ends without its
+approval (refused, or failed) while Quit waits is kept beside the project's files
+(`merge-press-lost.json`, by pull request number), before the process ends. After the restart
+the pull request's row keeps Merge and says "The Merge you pressed before quitting did not go
+through: GitHub did not answer. Press Merge again." ("GitHub did not answer" only when that was
+the cause). The line goes when Merge is pressed again or when the pull request is no longer
+listed open. A press refused while Forerunner runs keeps nothing: the person read its answer.
+Test: `real-daemon-quit.test.ts` "U-112: Merge while GitHub hangs on the pull-request listing,
+then Quit, and GitHub gives up" (the row, after two restarts, and a press again).
+
+Alternative considered: **an Inbox Update instead of the row's line.** Rejected for now: the row
+is where the person pressed Merge and where Merge is offered again, and a line there goes by
+itself once the pull request merges; an Update would stay after that until marked read.

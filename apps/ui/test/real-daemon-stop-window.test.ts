@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appDirs, ForerunnerError, join, SystemClock } from "@forerunner/platform";
@@ -14,6 +14,7 @@ import { removeHomes, settleSessions } from "../../../packages/runtime/test/help
 import { ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
 import { benchOptionsFromEnv, createRolePlayer } from "../../../testenv/src/bench/role-player.ts";
 import { createClient } from "../src/api/client.ts";
+import { eventually } from "./real-daemon-harness.ts";
 
 /**
  * sk-stopfix (W8j-sgfu-stopmiss, W8j-sgfu-laterow), at the boundary the person uses: the UI's own
@@ -563,4 +564,211 @@ describe("sk-carried-rest: a session whose first read of the project's skills fa
       await a.rt.close();
     }
   });
+});
+
+/**
+ * U-112 (W8j-stf-startgate, W8j-sg-skillreadwait): a Start on a GitHub project whose first read of
+ * its skills GitHub holds. The first read after Forerunner starts is the one the price waits for
+ * (later starts price from it). Before, the start check (the Start dialog's figures) and the one
+ * start check every press passes (POST /sessions, chat, the phone, Approve and start) waited for
+ * that read: the press answered only once GitHub did (20 s in a review's probe, up to about a
+ * minute when GitHub hangs), with no session row and no word of why. Now the press starts the
+ * session at once: its row and log say it reads the project's skills (the session's own read waits
+ * on the same GitHub read), and the dialog's check waits for it only a moment, as the skills list
+ * does. GitHub's read itself keeps its time limits; when it gives up, the log says so plainly.
+ * The read is held on real state the test releases (the stand-in git host's repository read).
+ */
+describe("U-112: Start while GitHub holds the first read of the project's skills (the real daemon through the UI client)", () => {
+  /** What `p` gave, or "still waiting" when it has not answered within `ms` (GitHub still holds). */
+  const within = async <T>(p: Promise<T>, ms: number): Promise<T | "still waiting"> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"still waiting">((r) => {
+      timer = setTimeout(() => r("still waiting"), ms);
+    });
+    try {
+      return await Promise.race([p, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  /** From now on every read of the repository on the host waits until `held` opens. */
+  const holdRepoReads = (host: MemoryGitHost, held: ReturnType<typeof gate>, fail = false) => {
+    const getRepo = host.getRepo.bind(host);
+    host.getRepo = (async (ref: Parameters<typeof getRepo>[0]) => {
+      held.reached();
+      await held.opened;
+      if (fail)
+        throw new ForerunnerError(
+          "provider_error",
+          "GitHub API did not answer at https://api.github.com within 30000 ms",
+          { retryable: true },
+        );
+      return getRepo(ref);
+    }) as typeof host.getRepo;
+  };
+
+  it("(f) Start with no Start dialog before: POST /sessions answers 'started' while GitHub still holds the read; the row says it reads the project's skills and the log says so; when GitHub gives up, the log says the session goes on without them", async () => {
+    const host = new MemoryGitHost("alice");
+    const a = await open("fr-ui-real-u112-f-", { gitHost: host });
+    const repoRead = gate();
+    try {
+      await seededRepo(a, host);
+      const { project } = await projectWithTask(a, { name: "Skills app", repos: ["alice/app"] });
+      // The first read of the project's skills since Forerunner started: GitHub holds it, then
+      // gives up (its request's time limit), as a GitHub that hangs does.
+      holdRepoReads(host, repoRead, true);
+      const callsBefore = a.calls();
+      const pressed = a.client.startSession({ agentId: a.agentId, projectId: project.id });
+      await repoRead.asked;
+      const started = await within(pressed, 15_000);
+      expect(started, "the Start answered only once GitHub did").not.toBe("still waiting");
+      if (started === "still waiting") return;
+      expect(started.result).toBe("started");
+      const sessionId = started.session?.id ?? "";
+      expect(sessionId).not.toBe("");
+      // GitHub still holds the read: the session's row and its log say what it waits for.
+      const listed = await a.client.projectSessions(project.id);
+      expect(listed.working.map((r) => [r.id, r.gist])).toEqual([
+        [sessionId, "Skills app · reads the project's skills"],
+      ]);
+      expect((await a.client.sessionEvents(sessionId)).map((e) => e.text)).toContain(
+        "Reading the project's skills.",
+      );
+      // Nothing was spent while GitHub held the read.
+      expect(a.calls()).toBe(callsBefore);
+      // GitHub gives up: the log says so in one plain line, and the session goes on.
+      repoRead.open();
+      await eventually(
+        async () =>
+          (await a.client.sessionEvents(sessionId))
+            .map((e) => e.text)
+            .includes("Could not read the project's skills now; the session goes on without them."),
+        "the session's line that it goes on without its skills",
+        async () => (await a.client.sessionEvents(sessionId)).map((e) => e.text).join(" | "),
+        30_000,
+      );
+      await a.client.stopSession(sessionId);
+    } finally {
+      repoRead.open();
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("(g) the Start dialog's check while GitHub holds the first read: it answers in a moment with the session's plan, and the Start then starts the session at once", async () => {
+    const host = new MemoryGitHost("alice");
+    const a = await open("fr-ui-real-u112-g-", { gitHost: host });
+    const repoRead = gate();
+    try {
+      await seededRepo(a, host);
+      const { project } = await projectWithTask(a, { name: "Skills app", repos: ["alice/app"] });
+      holdRepoReads(host, repoRead);
+      const checked = await within(a.client.startCheck(project.id), 15_000);
+      expect(checked, "the Start dialog waited for GitHub").not.toBe("still waiting");
+      if (checked === "still waiting") return;
+      // The dialog says what the session runs, and its default budget is filled in.
+      expect(checked.blocked).toBeNull();
+      expect(checked.ready).toBe(1);
+      expect(checked.sessionBudget.chfMicro).toBeGreaterThan(0);
+      // GitHub still holds the read; the person presses Start.
+      const started = await within(
+        a.client.startSession({ agentId: a.agentId, projectId: project.id }),
+        20_000,
+      );
+      expect(started, "the Start answered only once GitHub did").not.toBe("still waiting");
+      if (started === "still waiting") return;
+      expect(started.result).toBe("started");
+      const sessionId = started.session?.id ?? "";
+      const listed = await a.client.projectSessions(project.id);
+      expect(listed.working.map((r) => [r.id, r.gist])).toEqual([
+        [sessionId, "Skills app · reads the project's skills"],
+      ]);
+      await a.client.stopSession(sessionId);
+    } finally {
+      repoRead.open();
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("(h) a run's own read of the project's skills held by GitHub: after a moment the log says the task waits for GitHub and the row says it reads the project's skills; when GitHub gives up, the log says the task starts without them", async () => {
+    const host = new MemoryGitHost("alice");
+    const a = await open("fr-ui-real-u112-h-", { gitHost: host });
+    const repoRead = gate();
+    try {
+      await seededRepo(a, host);
+      const { project, task } = await projectWithTask(a, {
+        name: "Skills app",
+        repos: ["alice/app"],
+      });
+      // The session's own read of the project's skills goes through; the run's read (each run
+      // reads them again at its start, ADR 0124 point 5) is the second one: from then on GitHub
+      // holds every read of the repository (its API), then gives up, and its git cannot be
+      // reached either (the repository's address answers nothing).
+      const bare = join(a.home, "app.git");
+      const catalog = a.rt.skills.catalog;
+      const forProject = catalog.forProject.bind(catalog);
+      let reads = 0;
+      let holding = false;
+      catalog.forProject = (projectId) => {
+        reads += 1;
+        if (reads >= 2 && !holding) {
+          holding = true;
+          renameSync(bare, `${bare}.away`);
+        }
+        return forProject(projectId);
+      };
+      const getRepo = host.getRepo.bind(host);
+      host.getRepo = (async (ref: Parameters<typeof getRepo>[0]) => {
+        if (!holding) return getRepo(ref);
+        repoRead.reached();
+        await repoRead.opened;
+        throw new ForerunnerError(
+          "provider_error",
+          "GitHub API did not answer at https://api.github.com within 30000 ms",
+          { retryable: true },
+        );
+      }) as typeof host.getRepo;
+      const started = await a.client.startSession({ agentId: a.agentId, projectId: project.id });
+      expect(started.result).toBe("started");
+      const sessionId = started.session?.id ?? "";
+      expect(sessionId).not.toBe("");
+      // The run's read is held: nothing of the run has started.
+      await repoRead.asked;
+      const callsAtHold = a.calls();
+      const lines = async () => (await a.client.sessionEvents(sessionId)).map((e) => e.text);
+      const waiting = `Waiting for GitHub to read the project's skills before "${task.title}" starts.`;
+      await eventually(
+        async () => (await lines()).includes(waiting),
+        "the log's line that the task waits for GitHub",
+        async () => (await lines()).join(" | "),
+        15_000,
+      );
+      // The Sessions tab's working row says what it waits for, never "picks the next task".
+      const listed = await a.client.projectSessions(project.id);
+      expect(listed.working.map((r) => [r.id, r.gist])).toEqual([
+        [sessionId, "Skills app · reads the project's skills"],
+      ]);
+      expect((await a.client.sessionEvents(sessionId)).map((e) => e.type)).not.toContain(
+        "task.started",
+      );
+      expect(a.calls()).toBe(callsAtHold);
+      // GitHub gives up: one plain line, and the run goes on.
+      repoRead.open();
+      await eventually(
+        async () =>
+          (await lines()).includes(
+            `Could not read the project's skills now; "${task.title}" starts without them.`,
+          ),
+        "the log's line that the task goes on without its skills",
+        async () => (await lines()).join(" | "),
+        30_000,
+      );
+      await a.client.stopSession(sessionId);
+    } finally {
+      repoRead.open();
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
 });
