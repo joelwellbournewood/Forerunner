@@ -34,8 +34,9 @@ import {
   TASK_CONTINUES_EVENT,
   TOOK_LARGER_EVENT,
 } from "../daemon/event-audience.ts";
-import { couldNotWords } from "../daemon/event-lines.ts";
+import { couldNotWords, cutAtWord } from "../daemon/event-lines.ts";
 import { sessionLeftOf } from "../daemon/left-money.ts";
+import { balancedCut } from "../daemon/quoted-title.ts";
 import {
   cardKindOf,
   holdsTask,
@@ -233,7 +234,7 @@ import {
 } from "./plan-approval.ts";
 import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "./preparing-events.ts";
 import { cutFollowers, followersOf } from "./promise.ts";
-import { namesOf } from "./recovery.ts";
+import { keptItSentence, namesOf } from "./recovery.ts";
 import {
   closeFinishedWork,
   collectEndState,
@@ -362,6 +363,9 @@ const ACK_BY_READING: ReadonlySet<string> = new Set(["handoff", "info", "warning
 
 /** A message whose body starts with a stop word stops the session (never a handoff). */
 const STOP_WORD_RE = /^\s*(stop|halt|pause)\b/i;
+
+/** The session log shows a stop's line cut at this many characters (`event-lines.ts`). */
+const STOPPED_LINE_MAX = 200;
 
 /** One message an inbox re-check read: a stop, a pause or anything else. */
 interface InboxRead {
@@ -5215,9 +5219,9 @@ export class SessionRunner {
           by: personStop,
           ...(runningTask ? { taskId: runningTask.id, title: runningTask.title } : {}),
           ...(killedRunsUsdMicro > 0 ? { runCostUsdMicro: killedRunsUsdMicro } : {}),
-          text: `${taskReasonForStop(personStop)}${
-            runningTask ? ` during "${runningTask.title}". It is ready again.` : "."
-          }`,
+          text: runningTask
+            ? await this.stoppedDuringLine(taskReasonForStop(personStop), runningTask)
+            : `${taskReasonForStop(personStop)}.`,
         });
       } else await emit("session.error", { code, message: errorMessage(e) });
     } finally {
@@ -5456,6 +5460,12 @@ export class SessionRunner {
     const nextForStatus = endState.readyNow
       .filter((t) => !leftToOthers.has(t.id) && t.id !== handover?.seedTaskId)
       .map((t) => t.title);
+    const leftOverRows = readyForResult.filter(
+      (t) => !leftOutIds.has(t.id) && !leftToOthers.has(t.id) && !waitedForGitHub.has(t.id),
+    );
+    const reviewKept: TaskRow[] = [];
+    for (const t of leftOverRows)
+      if (await reviewWaitsFor(store, t, this.reviewHere).catch(() => false)) reviewKept.push(t);
     // U-078: the wait's one sentence, its reset in the person's time zone, true when written.
     const waitOwner = credentialWait
       ? await store.human.get(agent.owner_human_id).catch(() => undefined)
@@ -5512,11 +5522,12 @@ export class SessionRunner {
             }),
           }
         : {}),
-      leftOver: readyForResult
-        .filter(
-          (t) => !leftOutIds.has(t.id) && !leftToOthers.has(t.id) && !waitedForGitHub.has(t.id),
-        )
-        .map((t) => ({ id: t.id, title: t.title })),
+      leftOver: leftOverRows.map((t) => ({ id: t.id, title: t.title })),
+      // U-111 (W8j-lce-stopkept-words): those whose finished work is kept for its review (a Stop
+      // now or an end during the review), which the next Start only reviews.
+      ...(reviewKept.length
+        ? { reviewKept: reviewKept.map((t) => ({ id: t.id, title: t.title, prUrl: t.pr_url })) }
+        : {}),
       // W8f-left-1 (review B4): what could not begin because GitHub did not answer, in the
       // log's words (never "ready to continue").
       ...(readyForResult.some((t) => waitedForGitHub.has(t.id))
@@ -6629,6 +6640,31 @@ export class SessionRunner {
   private async verdictCardKind(requestId: string): Promise<{ card?: string }> {
     const row = await this.deps.store.humanRequest.get(requestId).catch(() => undefined);
     return row ? { card: cardKindOf(row) } : {};
+  }
+
+  /**
+   * The session log's line for a person's stop that cut a task (design §4.9): 'Stopped by you
+   * during "X". It is ready again.' U-111 (W8j-lce-stopkept-words): when the task's finished work
+   * is kept for its review (`reviewWaitsFor`: Stop now while the critic reviewed it, or while its
+   * push ran), the line says so, in the words a restart's Update uses (`keptItSentence`): 'It
+   * keeps its work on this computer; your next Start reviews it without running it again.' The
+   * line is shown cut at 200 characters, so a long title is cut first and the clause stays whole.
+   */
+  private async stoppedDuringLine(
+    reason: string,
+    task: { id: string; title: string },
+  ): Promise<string> {
+    const row = await this.deps.store.task.get(task.id).catch(() => undefined);
+    const kept =
+      row &&
+      row.status !== "done" &&
+      row.status !== "cancelled" &&
+      (await reviewWaitsFor(this.deps.store, row, this.reviewHere).catch(() => false))
+        ? keptItSentence(row)
+        : null;
+    if (!kept) return `${reason} during "${task.title}". It is ready again.`;
+    const room = STOPPED_LINE_MAX - `${reason} during "". ${kept}`.length;
+    return `${reason} during "${balancedCut(task.title, room, cutAtWord, 0)}". ${kept}`;
   }
 
   /**

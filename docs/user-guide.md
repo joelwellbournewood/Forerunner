@@ -348,13 +348,16 @@ are **Overview**, **Tasks**, **Chat** and **Files**; **More** holds **Sessions**
 them as you left them; an open file or task stays on its own tab.
 
 - **Overview**: where the project stands and what happens next. The cards of this project that
-  wait for you, each with **Answer**; **Working now** (the task in flight, for how long, with
+  wait for you, each with **Answer** (a plan that waits for your approval is not among them: the
+  line above the tabs shows it, with **Open the plan**); **Working now** (the task in flight, for how long, with
   **Open**); **Last result** (the last session's result in at most three lines, with **Open the
   session** and "Read aloud", and **All 3 sessions** once the project has had two or more; when
   something it left for you has moved on since, a line says what it is now, such as 'Since then:
   "Write the README" is done.'); **Next** (the open tasks in the order a session runs them, each
-  with its status, worked out when you look); **Your files** (the project's folder with **Open
-  folder** in the desktop app and **Copy path**, and the files the last session changed; for a
+  with its status, worked out when you look); **Your files** (the project's folder by a name you
+  know, "Atlas's folder" for the folder Forerunner keeps for the project or the folder's own name
+  for one you linked, with its full path when you point at it, **Open folder** in the desktop app
+  and **Copy path**, and the files the last session changed; for a
   project linked to a GitHub repository instead: the repository with its link, and **Waiting for
   you to merge**, each pull request with **Open**, since merging on GitHub is what puts the work
   into the repository's default branch; they are grouped by who checked them: "Reviewed by the
@@ -372,7 +375,8 @@ them as you left them; an open file or task stays on its own tab.
   under **On GitHub** on the Overview.
 - **Files**: the project's folder on this computer (its own folder, the folder you linked, or
   this computer's copy of its repository as merged: work still in a pull request is on the
-  Overview) as a list with sizes and when each file changed. A project without a repository
+  Overview) as a list with sizes and when each file changed; the folder is named as on the
+  Overview, and a repository's copy by its path. A project without a repository
   keeps its folder's history in git: `git log` there shows 'Workspace before "<task>"' before
   each run and, at the end of each session, 'Did "<task>"' with "Committed by Forerunner at the
   end of the session started 2026-11-15 12:09 UTC.", never an id.
@@ -414,7 +418,8 @@ them as you left them; an open file or task stays on its own tab.
   **Needs your decision: tried 4 times** (it failed after its tries; its card is in the Inbox,
   and the row offers **Answer**, **Try again** and **Cancel**), **Paused at its budget** (or
   at the limit that stopped it: **Paused at this month's cap**, **Paused at the project's
-  budget**), **Needs your sign-off** (a deploy or a migration the critic accepted waits for
+  budget**; there its card has nothing to answer, so the row offers **Open Settings**, where you
+  raise that limit, and **Cancel**), **Needs your sign-off** (a deploy or a migration the critic accepted waits for
   your OK: its card offers **Accept the work**, **Send it back** and **Cancel task**; the row
   offers **Answer** and **Cancel**) and **Needs your decision: it could not run** (its card in the Inbox says
   why; the row offers **Answer** and **Cancel**, and **Edit** is in the task), **Needs your
@@ -948,7 +953,7 @@ its order.").
 When you give a brief, Forerunner drafts a plan from it and puts it in the Inbox for your
 approval (see "Inbox" below: Approve and start, Change the plan, Reject). Above the project's
 tabs you see where it stands: "Drafting the plan from your brief…" (it usually takes about a minute), "Waiting for you: approve
-the plan" with **Open**, "Planning failed" with what went wrong in words ("Claude did not
+the plan" with **Open the plan** (it opens the plan's card in the Inbox), "Planning failed" with what went wrong in words ("Claude did not
 answer (model call failed).", "Claude's plan could not be read. Forerunner asked Claude twice.",
 "Your Claude usage limit is reached. Try again once it resets.") and **Try again**, or "You
 rejected the plan. Nothing from it was written." with **Draft a new plan**. Without a Claude key the
@@ -1177,7 +1182,9 @@ step Stop now cuts off is still billed for what Claude had read by then; that am
 once and the same everywhere: on the task, the session, Costs and what is left this month. A task
 the critic was reviewing goes back to Ready too, and its finished work is kept: the next session
 reviews it without running the specialist again, so the work is paid for once (unless its files
-changed meanwhile; then it runs again). The session reads "Stopped by you", not an error, and
+changed meanwhile; then it runs again). The session's log and its result say so ('Stopped by you
+during "X". It keeps its work on this computer; your next Start reviews it without running it
+again.'), not "ready to continue". The session reads "Stopped by you", not an error, and
 the Inbox gets no line about your own click unless the
 session finished something first. **Stop all** in the header (or the tray, `fr kill`, a kill from
 your phone, or "stop everything" typed in Chat) stops every session the same way: they read

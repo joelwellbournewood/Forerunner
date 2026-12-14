@@ -2226,8 +2226,11 @@ async function main() {
     await page.getByTestId("tab-summary").click();
     const folderPath = page.getByTestId("folder-path");
     await folderPath.waitFor({ timeout: 30_000 }).catch(() => undefined);
+    // U-111: the Overview names the folder ("Atlas's folder") and keeps its path in `title`.
     const shownFolder =
-      (await folderPath.count()) === 1 ? (await folderPath.innerText()).trim() : "";
+      (await folderPath.count()) === 1
+        ? ((await folderPath.getAttribute("title")) ?? (await folderPath.innerText())).trim()
+        : "";
     check(
       "the Overview shows the project's folder",
       !!shownFolder,

@@ -18,7 +18,13 @@ import type { TaskAction, TaskView } from "../api/client.ts";
  */
 
 /** What a button does: an action the daemon applies, or a form or a link the tab opens. */
-export type TaskActionKey = TaskAction | "edit" | "dependencies" | "answer" | "take_out";
+export type TaskActionKey =
+  | TaskAction
+  | "edit"
+  | "dependencies"
+  | "answer"
+  | "open_settings"
+  | "take_out";
 
 export const ACTIONS: Readonly<Record<TaskActionKey, { label: string; explain: string }>> = {
   // d1109-starts-engine S-9 (ADR 0118): a made-ready task starts no session.
@@ -48,6 +54,12 @@ export const ACTIONS: Readonly<Record<TaskActionKey, { label: string; explain: s
     explain: "Back to ready; your note goes into the next attempt.",
   },
   answer: { label: "Answer", explain: "Opens its card in the Inbox." },
+  // U-111 (W8j-lce-captask-answer): a pause at a limit no answer lifts (this month's cap, the
+  // project's budget) has nothing to answer: its card offers Open Settings and Cancel task.
+  open_settings: {
+    label: "Open Settings",
+    explain: "Opens Settings, where you raise the limit that paused it.",
+  },
   go_ahead: {
     label: "Go ahead without",
     explain: "Back to ready without your answers: the specialist decides and says what it assumed.",
@@ -95,6 +107,11 @@ export function actionsFor(
   // Could not run (live walk 4): its card tries again; Edit changes what stopped it (who does
   // it). Neither offers Resume, which only started the same stop again.
   const kind = task?.display?.blocker?.cardKind;
+  // U-111 (W8j-lce-captask-answer): paused at a limit no answer lifts (`blocker.settings`), its
+  // card offers only Open Settings and Cancel task: the row offers the same, never Answer (which
+  // opened a card with nothing to answer).
+  if (key === "answer" && kind === "budget" && task?.display?.blocker?.settings)
+    return ["open_settings", "edit", "cancel"];
   if (key === "answer" && (kind === "budget" || kind === "cannot_run"))
     return ["answer", "edit", "cancel"];
   if (key === "answer" && task?.specialist === WHO_PERSON) return ["answer", "cancel"];
@@ -226,6 +243,7 @@ export const FORM_ACTIONS: readonly TaskActionKey[] = [
   "edit",
   "dependencies",
   "answer",
+  "open_settings",
   "take_out",
 ];
 

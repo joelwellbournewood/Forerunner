@@ -47,6 +47,7 @@ import {
   formatMoney,
   rateOf,
 } from "../src/lib/money.ts";
+import { ACTIONS, actionsFor } from "../src/lib/task-actions.ts";
 import { intakeCardOf, intakeCardTotal } from "../src/pages/InboxPage.tsx";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
@@ -219,6 +220,68 @@ describe("the UI client against the real daemon: a session ended at this month's
       .map((m) => m.body);
     expect(updates.join(" | ")).toContain("Ended before this month's cap of CHF 0.02 ran out.");
     expect(updates.join(" | ")).not.toMatch(/budget is used/);
+  }, 60_000);
+});
+
+describe("the UI client against the real daemon: a task paused at this month's cap offers Open Settings, not Answer (U-111)", () => {
+  let rt: RuntimeApp;
+  let client: DaemonClient;
+
+  beforeAll(async () => {
+    ({ rt, client } = await composeWithRolePlayer({ FORERUNNER_BENCH_LONG: "Write the guide" }));
+  }, 120_000);
+  afterAll(async () => {
+    await rt?.close();
+  });
+
+  it("W8j-lce-captask-answer: the Tasks row's buttons are Open Settings (to the card's own Settings link) and Cancel, with no Answer", async () => {
+    // As Settings sends a lowered monthly cap: far below what the task's run may spend.
+    await setMonthlyCapChf(client, 0.02);
+    const project = await client.createProject({ name: "Capped club", goal: "A guide" });
+    const created = await client.createTask(project.id, {
+      title: "Write the guide",
+      outcome: "guide.md explains the club",
+      acceptanceCriteria: ["guide.md exists"],
+      priority: "medium",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 1_250_000,
+      specialist: "coder",
+      riskTier: 1,
+    });
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const sessionId =
+      (await client.startSession({ agentId, projectId: project.id })).session?.id ?? "";
+    await eventually(
+      async () =>
+        !["running", "paused", "planned"].includes((await client.session(sessionId)).status),
+      "the session to end",
+      async () => (await client.session(sessionId)).status,
+      20_000,
+    );
+    const row = (await client.tasks(project.id)).find((t) => t.id === created.id);
+    expect(row?.display?.label).toBe("Paused before this month's cap ran out");
+    const card = (await client.inbox((await client.me()).id)).requests.find(
+      (r) => r.taskId === created.id && r.status === "open",
+    );
+    // The card asks nothing: it offers Cancel task and links Settings, where the cap is raised.
+    expect(card?.choices?.map((c) => c.label)).toEqual(["Cancel task"]);
+    expect(card?.links?.map((l) => [l.label, l.to])).toEqual([["Open Settings", "/settings"]]);
+    // The buttons the Tasks row shows for it (TasksTab: every action but Edit and Change what it
+    // waits for), and the drawer's. Before: Answer, which opened a card with nothing to answer.
+    const offered = actionsFor(row?.display?.key ?? "ready", row);
+    expect(offered.filter((a) => a !== "edit").map((a) => ACTIONS[a].label)).toEqual([
+      "Open Settings",
+      "Cancel",
+    ]);
+    expect(offered).not.toContain("answer");
+    // The row says where that limit is raised, the card's own link.
+    expect(row?.display?.blocker).toMatchObject({
+      kind: "card",
+      requestId: card?.id,
+      cardKind: "budget",
+      settings: "/settings",
+    });
   }, 60_000);
 });
 

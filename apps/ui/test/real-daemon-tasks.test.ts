@@ -52,6 +52,7 @@ import { readSseStream } from "../src/api/sse.ts";
 import { taskStepsFromLog } from "../src/lib/session-steps.ts";
 import { actionExplain, reviewLevelName, reviewLevelValue } from "../src/lib/task-actions.ts";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
+import { needsYouCards } from "../src/pages/project/SummaryTab.tsx";
 import { webPartsWords, webSourcesOnce } from "../src/pages/project/TaskDrawer.tsx";
 import {
   composeWithRolePlayer,
@@ -1583,6 +1584,21 @@ describe("the UI client against the real daemon: the plan card (design §3.3)", 
     }
   }, 60_000);
 
+  it("U-111 (W8j-lce-plan-answer): the plan the Overview's banner opens is the plan card in the Inbox (GET /projects/:id/intake names it), and the Overview's Needs you leaves it out", async () => {
+    const { project, card, me } = await planned("Quote banner");
+    const plan = await client.intakeStatus(project.id);
+    expect(plan.state).toBe("pending");
+    // The banner's Open the plan goes to this card (IntakeBanner: `/inbox#card-<requestId>`).
+    expect(plan.requestId).toBe(card.id);
+    expect(card.title).toMatch(/^Plan for "Quote banner": \d+ tasks$/);
+    // Needs you lists the project's open cards but the plan the banner shows: none here.
+    const requests = (await client.inbox(me.id)).requests;
+    expect(requests.filter((r) => r.projectId === project.id && r.status === "open")).toHaveLength(
+      1,
+    );
+    expect(needsYouCards(requests, project.id, plan.requestId)).toEqual([]);
+  }, 60_000);
+
   it("Approve and start writes the plan and starts working on it; the card says so", async () => {
     const { project, card } = await planned("Quote page");
     // Before the approval the Start dialog's button is the plan card, not the Tasks tab.
@@ -2487,16 +2503,32 @@ describe("the UI client against the real daemon: a task that stops waits on one 
         (r) => r.taskId === created.id && r.status === "open",
       ),
     ).toEqual([]);
-    expect((await client.session(sessionId)).summary).toContain(
-      '"Write the Contact page in contact.html" is ready to continue.',
+    // U-111 (W8j-lce-stopkept-words): the session's log line and its result say that the
+    // finished work is kept and that the next Start only reviews it. Before, the line said only
+    // 'It is ready again.' and the result '"Write the Contact page in contact.html" is ready to
+    // continue.', as for a task whose work was cut off.
+    const kept =
+      '"Write the Contact page in contact.html" keeps its work on this computer; your next Start reviews it without running it again.';
+    const summary = (await client.session(sessionId)).summary ?? "";
+    expect(summary).toContain(kept);
+    expect(summary).not.toContain("ready to continue");
+    const lines = (await client.sessionEvents(sessionId)).map((e) => e.text);
+    expect(lines, lines.join(" | ")).toContain(
+      'Stopped by you during "Write the Contact page in contact.html". It keeps its work on this computer; your next Start reviews it without running it again.',
     );
+    expect(lines.join(" | ")).not.toContain("It is ready again.");
     expect((await client.startCheck(project.id)).runnable.map((t) => t.taskId)).toContain(
       created.id,
     );
-    // The next Start runs it again, and the critic reviews it this time.
+    // The next Start only reviews it, as the words promise: no new work run, and the critic
+    // reviews the kept work this time.
+    const workRuns = async () =>
+      (await client.task(created.id)).runs.filter((r) => r.kind === "work").length;
+    const before = await workRuns();
     await runSession(project.id);
     expect((await row())?.status).toBe("done");
     expect((await client.task(created.id)).review?.verdict).toBeTruthy();
+    expect(await workRuns()).toBe(before);
   });
 
   it("a task in review whose card waits reads Needs your decision, and Cancel says only that it is cancelled (phase C review)", async () => {

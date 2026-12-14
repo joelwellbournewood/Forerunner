@@ -16115,3 +16115,28 @@ switch through `model.settings.set`, the unmeasured tester and writer, the defau
 `helpers-container.integration.test.ts` (check2), `helpers-eval-driver.test.ts`, and the UI's
 `real-daemon-helpers-visible.test.ts`, `real-daemon-helpers.test.ts` (a repository project:
 nothing pushed or written on GitHub while the helper runs) and `settings-helpers.test.tsx`.
+
+## Stop now says the finished work is kept (U-111, 2026-12-14, [ADR 0112](../decisions/0112-a-budget-stop-is-a-clean-pause.md))
+
+`SessionRunner.stoppedDuringLine` words a person's stop that cut a task. When the task's finished
+work is kept for its review (`reviewWaitsFor` with `this.reviewHere`, the check the next Start
+uses), the line ends with `keptItSentence` (`recovery.ts`): 'Stopped by you during "X". It keeps
+its work on this computer; your next Start reviews it without running it again.' (with the pull
+request when its push opened one); otherwise 'It is ready again.' as before. A long title is cut
+(`balancedCut`) so the line stays within the 200 characters the log shows (`STOPPED_LINE_MAX`).
+The session's outcome gains `reviewKept` (those of `leftOver` whose work is kept, with `prUrl`),
+and `result.ts` says `keptHereSentence` for them, the restart Update's words, and "is ready to
+continue" only for the rest. `keptHereSentence` and `keptItSentence` share `keptWhere`. A
+project closed into another drops that sentence from its stored result (`withoutReadyClause` in
+`views.ts`), as it drops "is ready to continue" (test: `session-list.test.ts`, U-111).
+
+The task display's budget blocker gains `settings` (`task-words.ts` `settingsOf`, from
+`outerLimitHold` in `held-words.ts`): the card's own Settings link for a pause no answer lifts
+(this month's cap, the project's budget, the subscription's share), so the Tasks tab offers Open
+Settings instead of Answer (apps.md, U-111). `api-types.ts` declares it optional.
+
+Tests: `continuity-cancel.test.ts` "Stop now while the critic reviews a task" (the words changed),
+`apps/ui/test/real-daemon-tasks.test.ts` "Stop now while the critic reviews" (the result, the log
+line, and the next Start reviews with no second work run) and `real-daemon-budgets.test.ts`
+(U-111). Not changed: the Tasks row still reads "Ready", chat's facts list such a task under "Not
+reached", and the Stop now dialog's words.

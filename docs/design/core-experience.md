@@ -123,10 +123,13 @@ one-line explanation shown with the button) and its states.
 ### 3.4 Project: Overview (was Summary)
 
 - **Job:** where this project stands and what happens next.
-- **Shows:** the status sentence; this project's **Needs you** cards; **Working now** (current
+- **Shows:** the status sentence; this project's **Needs you** cards (without the plan card the
+  banner above the tabs shows with **Open the plan**, U-111); **Working now** (current
   task, elapsed, Open); **Last result** (the session summary, §5, max 3 lines); **Next** (the
   ready tasks in run order, then what waits on what, max 3 lines, computed when shown);
-  **Your files** (folder path, **Open folder**, and the files changed by the last session);
+  **Your files** (the folder by a name the person knows, "Atlas's folder" or a linked folder's
+  own name, its path on hover and in **Copy path** (U-111), **Open folder**, and the files changed
+  by the last session);
   **Decisions** as plain question → answer pairs (max 5, "all" links to the record);
   **Note for the next session** (one text box).
 - **Must not show:** the next-session queue form with types and priorities, Peers in solo
@@ -159,6 +162,7 @@ one-line explanation shown with the button) and its states.
   | Running           | **Stop**                   | Its run stops now and it is paused; the session goes on with the rest. |
   | Failed            | **Try again**              | Back to ready; your note goes into the next attempt. |
   | Needs your answer | **Answer**                 | Opens its card in the Inbox. |
+  | Paused at this month's cap or the project's budget | **Open Settings** | Opens Settings, where you raise the limit that paused it. (U-111: its card has nothing to answer.) |
   | Done              | **Redo**                   | Reopens it; say what is wrong and the next attempt fixes it. |
   | Cancelled         | **Reopen**                 | Brings it back as ready. |
   | any but Done/Cancelled | **Cancel**            | Drops it. Names the tasks that wait on it: "2 tasks will be stuck." |

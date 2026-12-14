@@ -1,5 +1,6 @@
 import type {
   HumanRequestRow,
+  JsonObject,
   MergeRecordRow,
   ReviewRow,
   RunRow,
@@ -43,6 +44,7 @@ import {
 import { FULL_REVIEW_TIER } from "../session/sandbox-gate.ts";
 import type { TaskAction, TaskDisplay } from "./api-types.ts";
 import { cancelWorkKind, cancelWorkLine, prNumberOf } from "./cancel-words.ts";
+import { outerLimitHold } from "./held-words.ts";
 import { TAKE_OUT_NOTICE_PREFIX } from "./take-out-words.ts";
 
 /*
@@ -641,6 +643,19 @@ export function budgetPauseLabelOf(card: unknown): string {
   return budgetPauseLabel(c.source);
 }
 
+/**
+ * U-111 (W8j-lce-captask-answer): the Settings link of a card for a limit no answer lifts (this
+ * month's cap, the project's budget, the subscription's share: `outerLimitHold`), which offers
+ * only Open Settings and Cancel task; the Tasks tab offers it as Open Settings, never Answer.
+ * Nothing for a card that asks (the task's own budget, the question after a pause that got no
+ * further).
+ */
+function settingsOf(card: unknown): { settings?: string } {
+  const c = card && typeof card === "object" && !Array.isArray(card) ? card : null;
+  const hold = outerLimitHold(c as JsonObject | null, () => null);
+  return hold ? { settings: hold.to } : {};
+}
+
 /** The line under a paused task's label (`budgetPauseDetail`), from its whole card (OP-4). */
 export function budgetPauseDetailOf(card: unknown): string {
   const c = (card ?? {}) as Record<string, unknown>;
@@ -1017,6 +1032,9 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
             requestId: card.id,
             title: null,
             cardKind: "budget",
+            // U-111 (W8j-lce-captask-answer): a limit no answer lifts names the card's own
+            // Settings link, so the row offers Open Settings, not Answer.
+            ...settingsOf(card.change_card),
           },
         });
       if (card && cardKindOf(card) === "cannot_run")

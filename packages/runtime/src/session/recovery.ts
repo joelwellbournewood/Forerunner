@@ -180,23 +180,37 @@ export function keptHereSentence(
 ): string {
   const rows = kept.map((k) => (typeof k === "string" ? { title: k, pr_url: null } : k));
   const titles = rows.map((r) => r.title);
+  const one = titles.length === 1;
+  const it = one ? "it" : "them";
+  return `${namesOf(titles)} ${one ? "keeps its" : "keep their"} work ${keptWhere(rows)}; your next Start reviews ${it} without running ${it} again.`;
+}
+
+/**
+ * U-111 (W8j-lce-stopkept-words): the same sentence after Stop now cut a task whose work was
+ * finished and kept for its review, about the task the stop's log line already names ('Stopped
+ * by you during "X". It keeps its work on this computer; your next Start reviews it without
+ * running it again.'). Before, that line said only 'It is ready again.', as for a task whose
+ * work was cut off, though the next Start only reviews it.
+ */
+export function keptItSentence(kept: Pick<TaskRow, "pr_url">): string {
+  return `It keeps its work ${keptWhere([kept])}; your next Start reviews it without running it again.`;
+}
+
+/** Where kept work is: on this computer, in its pull request, or both (`keptHereSentence`). */
+function keptWhere(rows: readonly Pick<TaskRow, "pr_url">[]): string {
   const prs = rows
     .map((r) => /\/pull\/(\d+)(?:[/?#]|$)/.exec(r.pr_url ?? "")?.[1])
     .filter((n): n is string => n !== undefined)
     .map((n) => `#${n}`);
-  const one = titles.length === 1;
-  const it = one ? "it" : "them";
   const shown = prs.length > 3 ? [...prs.slice(0, 3), `${prs.length - 3} more`] : prs;
   const prList = `pull request${prs.length > 1 ? "s" : ""} ${
     shown.length <= 1 ? shown.join("") : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`
   }`;
-  const where =
-    prs.length === 0
-      ? "on this computer"
-      : prs.length === rows.length
-        ? `in ${prList}`
-        : `on this computer, with ${prList} open`;
-  return `${namesOf(titles)} ${one ? "keeps its" : "keep their"} work ${where}; your next Start reviews ${it} without running ${it} again.`;
+  return prs.length === 0
+    ? "on this computer"
+    : prs.length === rows.length
+      ? `in ${prList}`
+      : `on this computer, with ${prList} open`;
 }
 
 /**

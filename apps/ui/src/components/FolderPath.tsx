@@ -18,39 +18,75 @@ export function folderOpener(): ((path: string) => Promise<void>) | null {
   };
 }
 
+/** Without trailing separators, for comparing two spellings of one folder. */
+function trimmed(path: string): string {
+  return path.trim().replace(/[\\/]+$/, "");
+}
+
+/**
+ * U-111 (W8j-lce-folder-id): the name the Overview and Files show for a project's folder: the
+ * folder's own name for a folder the person linked (`repos[0]`), else the project's name
+ * ("Atlas's folder") for Forerunner's own folder, whose path ends in the project's id. The full
+ * path stays on hover, in Copy path and in Open folder.
+ */
+export function folderNameOf(
+  project: { name: string; repos?: readonly string[] | undefined },
+  path: string,
+): string {
+  const linked = project.repos?.[0];
+  if (linked && trimmed(linked) === trimmed(path)) {
+    const last = trimmed(path).split(/[\\/]/).pop();
+    if (last) return last;
+  }
+  return `${project.name}'s folder`;
+}
+
 /**
  * The project's folder (design §3.4 "Your files", §3.10): the path, **Open folder** in the
- * desktop app, and **Copy path** everywhere (a browser cannot open a folder).
+ * desktop app, and **Copy path** everywhere (a browser cannot open a folder). With `name`
+ * (U-111), the name is shown and the path is on hover, in Copy path and in Open folder.
  */
 export function FolderPath({
   path,
+  name,
   open = folderOpener(),
   testId = "folder",
   explain = OPEN_FOLDER_EXPLAIN,
 }: {
   path: string;
+  /** The folder's name a person knows (`folderNameOf`), shown instead of the path. */
+  name?: string;
   open?: ((path: string) => Promise<void>) | null;
   testId?: string;
   /** Open folder's one line (the Local only row opens that folder, not the project's). */
   explain?: string;
 }) {
   const [note, setNote] = useState<string | null>(null);
+  // U-111: where the clipboard refuses, the path is shown in place of the name to select.
+  const [pathShown, setPathShown] = useState(false);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(path);
       setNote("Copied.");
     } catch {
+      setPathShown(true);
       setNote("Select the path and copy it.");
     }
   };
   return (
     <span className="flex flex-wrap items-center gap-2" data-testid={testId}>
-      <code
-        className="select-all break-all rounded bg-neutral-100 px-1.5 py-0.5 text-xs dark:bg-neutral-800"
-        data-testid={`${testId}-path`}
-      >
-        {path}
-      </code>
+      {name && !pathShown ? (
+        <span className="break-all font-medium" title={path} data-testid={`${testId}-path`}>
+          {name}
+        </span>
+      ) : (
+        <code
+          className="select-all break-all rounded bg-neutral-100 px-1.5 py-0.5 text-xs dark:bg-neutral-800"
+          data-testid={`${testId}-path`}
+        >
+          {path}
+        </code>
+      )}
       {open ? (
         <Button
           onClick={() =>

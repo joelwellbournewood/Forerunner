@@ -323,7 +323,10 @@ describe("Files (design §3.10)", () => {
     (harness.daemon.state.projects[0] as { repos: string[] }).repos = [];
     renderApp("/projects/proj_atlas/summary", harness);
     const files = await screen.findByTestId("your-files");
-    expect(within(files).getByTestId("folder-path")).toHaveTextContent("proj_atlas");
+    // U-111 (W8j-lce-folder-id): the folder by a name the person knows, its path on hover
+    // (before: the path, which ends in the project's id).
+    expect(within(files).getByTestId("folder-path")).toHaveTextContent("Atlas's folder");
+    expect(within(files).getByTestId("folder-path").getAttribute("title")).toContain("proj_atlas");
     expect(within(files).queryByTestId("repository")).toBeNull();
     await user.click(within(files).getByText("See every file"));
     expect(await screen.findByTestId("files-tab", {}, ANSWER)).toBeInTheDocument();
@@ -1941,5 +1944,81 @@ describe("w8j-start-truth, wave 8: the Overview reads each list once as it opens
     expect(harness.reads("/projects/proj_atlas/pull-requests")).toBe(1);
     // Before: two (the read as it opened, then again for the page's same card).
     expect(harness.reads("/projects/proj_atlas/github")).toBe(1);
+  });
+});
+
+// U-111: two of the four rough edges on the main screens, seen with the real model on the
+// Overview a new person opens first.
+describe("U-111: the Overview a new project opens on", () => {
+  it("W8j-lce-plan-answer: a plan waiting for approval shows once, as the banner's Open the plan to its card; Needs you does not list it again with Answer", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    // What a brief files (the daemon's `POST /projects/:id/intake`): the plan's card in the Inbox.
+    const filed = await harness.client.proposeIntake("proj_atlas", { brief: "Add a quote page." });
+    const planId = filed.pending ? filed.requestId : "";
+    expect(planId).toBeTruthy();
+    renderApp("/projects/proj_atlas/summary", harness);
+    const banner = await screen.findByTestId("intake-banner");
+    await waitFor(() => expect(banner).toHaveAttribute("data-state", "pending"));
+    expect(banner).toHaveTextContent("Waiting for you: approve the plan.");
+    // Needs you lists Atlas's other two open cards, never the plan again (before: 'Plan for
+    // ... Answer' under 'approve the plan. Open').
+    const needs = await screen.findByTestId("overview-needs-you");
+    await waitFor(() => expect(within(needs).getAllByTestId("overview-card")).toHaveLength(2));
+    expect(
+      within(needs)
+        .getAllByRole("link")
+        .map((a) => a.getAttribute("href")),
+    ).not.toContain(`/inbox#card-${encodeURIComponent(planId)}`);
+    const open = within(banner).getByRole("link", { name: "Open the plan" });
+    expect(open).toHaveAttribute("href", `/inbox#card-${encodeURIComponent(planId)}`);
+    // It opens the plan's own card in the Inbox.
+    await user.click(open);
+    await waitFor(
+      () =>
+        expect(
+          screen
+            .getAllByTestId("request")
+            .some((r) => r.getAttribute("data-request-id") === planId),
+        ).toBe(true),
+      ANSWER,
+    );
+  });
+
+  it("W8j-lce-folder-id: Your files names Forerunner's own folder by the project's name, never its path with the project's id; hover and Copy path give the whole path, here and on Files", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    // A project without a repository whose folder Forerunner made (the daemon's workspace,
+    // named by the project's id).
+    (harness.daemon.state.projects[0] as { repos: string[] }).repos = [];
+    const path =
+      "/home/alice/.local/share/forerunner/projects/01a24ad4-2ab1-71d0-9805-4191a2c81439/workspace";
+    harness.daemon.state.folders.proj_atlas = path;
+    renderApp("/projects/proj_atlas/summary", harness);
+    const files = await screen.findByTestId("your-files");
+    const shown = within(files).getByTestId("folder-path");
+    expect(shown).toHaveTextContent(/^Atlas's folder$/);
+    expect(files).not.toHaveTextContent("01a24ad4");
+    expect(files).not.toHaveTextContent("/workspace");
+    expect(shown).toHaveAttribute("title", path);
+    await user.click(within(files).getByTestId("folder-copy"));
+    expect(await navigator.clipboard.readText()).toBe(path);
+    expect(within(files).getByTestId("folder-note")).toHaveTextContent("Copied.");
+    // Files shows the same folder by the same name.
+    await user.click(within(files).getByText("See every file"));
+    const tab = await screen.findByTestId("files-tab", {}, ANSWER);
+    expect(within(tab).getByTestId("folder-path")).toHaveTextContent(/^Atlas's folder$/);
+    expect(within(tab).getByTestId("folder-path")).toHaveAttribute("title", path);
+  });
+
+  it("W8j-lce-folder-id: a folder the person linked is named by its own name", async () => {
+    const harness = createHarness();
+    const path = "/home/alice/Sites/quote-site";
+    (harness.daemon.state.projects[0] as { repos: string[] }).repos = [path];
+    harness.daemon.state.folders.proj_atlas = path;
+    renderApp("/projects/proj_atlas/summary", harness);
+    const files = await screen.findByTestId("your-files");
+    expect(within(files).getByTestId("folder-path")).toHaveTextContent(/^quote-site$/);
+    expect(within(files).getByTestId("folder-path")).toHaveAttribute("title", path);
   });
 });

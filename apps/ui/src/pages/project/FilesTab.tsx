@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 import type { ProjectFileEntryView, ProjectFilesView } from "../../api/client.ts";
-import { FolderPath } from "../../components/FolderPath.tsx";
+import { FolderPath, folderNameOf } from "../../components/FolderPath.tsx";
 import { EmptyState, ErrorBanner, Loading } from "../../components/ui.tsx";
 import { formatClock, relativeTime } from "../../lib/time.ts";
 import { useAsync } from "../../lib/use-async.ts";
@@ -111,7 +111,14 @@ export function FilesTab({
           )}
         </p>
       ) : null}
-      {data.folder ? <FolderPath path={data.folder} /> : null}
+      {data.folder ? (
+        <FolderPath
+          path={data.folder}
+          // U-111 (W8j-lce-folder-id): a name a person knows, not a path ending in the project's
+          // id; a repository project's folder is this computer's copy and keeps its path.
+          {...(!repository && card ? { name: folderNameOf(card, data.folder) } : {})}
+        />
+      ) : null}
       <LocalOnly copy={data.copy} />
       {data.entries.length === 0 ? (
         <EmptyState testId="files-empty">Nothing written yet.</EmptyState>
