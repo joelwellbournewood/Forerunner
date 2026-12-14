@@ -913,6 +913,30 @@ slashes (`testenv/src/githost/cgi.ts`, `fake-git-host.ts`'s GH007 hook,
 `packages/capabilities/test/git-auth.integration.test.ts`,
 `apps/ui/test/real-daemon-quit.test.ts`).
 
+### A list that stops waiting (`packages/runtime/test/skills-find-repo.test.ts`)
+
+CI job 151458168495 (Windows, unit tests 1 of 2, on 894b872f, which changed no runtime file):
+"keeps one view per project, and none for a project that is gone" failed with "expected +0 to
+be 2" for `memoSize()` (ci-win-skillsmemo). `SkillCatalog.all()` waits at most `listWaitMs`
+(300 ms in these cases, 3 s in the app) and its reads go on after it; `RepoSkills` keeps a view
+only once a read has its head's files. On the runner each git start costs 150 ms or more, so
+both reads outlasted both lists, and the second list shared the first list's reads (the new
+head was never read). The list itself was right: both projects were in `reading` ("still being
+read"), never "no skills". W8j-win-skfindred (0e86b11e) fixed the hang case's setup for the
+same reason. The rule: a case that checks what a read found waits for the reads themselves
+(`repo.read(p)`: shares a read still going on, makes a new one otherwise), never for a list's
+wait, and waits for them before it changes what a read sees, so the reads after the change are
+new ones. What the list says while a read goes on is checked by the cases that hold a read on a
+gate, late on every computer.
+
+To reproduce without changing a file, put a `git` first on `PATH` that sleeps, then runs the
+real one (`sleep 0.2; exec /usr/bin/git "$@"`). At 0.2 s a start the old case failed at the
+same line with the same message (3.9 s; CI 3.7 s); at 0.7 s the first-fail case's last look
+failed too ("refused" still unreadable: the read it waited for had started before the sign-in
+worked). With the fix both pass at 0, 0.2 and 0.7 s. Known: the file's first case reads through
+the composed runtime with the app's 3 s wait and fails from 0.25 s a start (its first read is
+11 git starts); it passed in every saved Windows log (4 to 5 s a run).
+
 ## Known issues
 
 - Scenario 2 (`02-email-task.scenario.test.ts`) read the agent's `email.send` audit rows
@@ -3309,6 +3333,39 @@ gets the abort); the harness's worlds and every client whose case aborts a strea
 change both failed there ("1 listening" and "4 listening"). The tasks file's "a dropped stream does
 not stop a turn" now drops the chat stream for real, and passes.
 
+### A press's GitHub writes and the status issue's timer (CI run of 894b872f, 2026-12-14)
+
+"UI unit tests (windows-latest)" at 894b872f (job 151458168423) failed one case of 2454:
+L4-github-130 in `real-daemon-repository.test.ts` counted `PATCH /repos/alice/l4close/issues/2`
+before the Close's `PATCH .../pulls/3` in its window of the presses' writes. Issue #2 is the
+project's status issue (#1 is the docs pull request, #3 and #4 the two tasks'). The status board
+rebuilds an issue's body at most once per 30 s (`bodyIntervalMs`): the first body went out at
+task A's start, and the task boundary and the session's end then asked for another, which a timer
+sends 30 s after the first (`StatusBoard.maybeBody`). On that runner the case took 32.7 s from the
+docs scaffold to the press (12.7 s at 6995f6c1 on Windows, about 2 s on Linux), so the timer's
+write fell between the start of the window and the press. The press writes nothing to the status
+issue (`ProjectPullRequests.close` and `closedAtPress` never reach the board), and 894b872f's
+`inProcessFetch` changes nothing here: none of the case's calls carries a signal, and without one
+it returns `app.request`'s answer as it was. Reproduced on Linux once with the case on one CPU
+beside 14 busy loops (the timer's comment and body writes, `PATCH .../issues/comments/1011` and
+`.../issues/2`, after the Close); that depends on the machine's timing, and on the reviewer's
+machine 16 slowed runs at 7 to 15 busy loops all passed. The sure way is the second: no slowing,
+with the window started as the timer fell due (the same writes before the Close). The timer's
+write sends the comment, then the body, so a window can start between the two: on CI only the
+body's write was inside it.
+
+The case's world now sets `FORERUNNER_STATUS_BODY_MS=0` (the body is rebuilt with each status
+write, so no timer is left), and the case waits for `rt.statusBoard.settled()` before it starts
+counting and again after the press. `w.host.settle()` waits only for the fake host's own work
+(post-push processing, webhooks), never for the daemon's writers. This hides nothing the press
+does: with a status write added to the press for the check, the case fails naming it, where the
+old case (no wait after the press) passed twice. The case passed five times alone and three times
+in its whole file, three times alone on one CPU beside 14 to 16 busy loops, once in its whole file
+beside 4, and in the whole UI suite (2454 cases), all with a 36-character `TMPDIR`. The file's
+other cases that count GitHub writes run no session and merge nothing (the status board writes at
+a task's start and end, a session's end and a merge), or, as the take-over's status case, assert
+that no status issue or comment is ever written.
+
 ## CI checks no local test can make (phase F2)
 
 Two jobs close gaps the bench cannot: every walk drives the UI in Chromium, and no machine of the
@@ -3756,7 +3813,9 @@ fixup-l4-selftasks-chat (L4-selftasks-121; C2-left-14, C4-left-4, C3-left-10) ad
 ## l4-github-carried (run L4, 2026-11-24): GitHub writes counted, and a host that refuses a push
 
 - A real-daemon case that counts GitHub writes reads the fake host's `requests()` log and leaves
-  out `git-upload-pack` (a fetch is a read): Close is exactly one `PATCH` of the pull request.
+  out `git-upload-pack` (a fetch is a read): Close is exactly one `PATCH` of the pull request,
+  counted between two waits for the status board (see "A press's GitHub writes and the status
+  issue's timer").
 - The Try again case (`real-daemon-repository.test.ts` "l4-github-carried, run L4: Try again on the
   take-over's line") runs over `MemoryGitHost` and bare repositories, with a `pre-receive` hook
   that refuses the push; another project's open docs pull request is marked with

@@ -1316,6 +1316,13 @@ the daemon's stream ran on after the case and a session's stream read the store 
 ("sqlite database is closed" in the Windows UI run at 6995f6c1). `testing.md`, "A stream a case
 drops", has the measurements.
 
+A real-daemon case that counts the GitHub writes of a press after a session ran waits for
+`rt.statusBoard.settled()` before it starts counting and again after the press, in a world whose
+status issue body has no 30-second timer (`FORERUNNER_STATUS_BODY_MS=0` in the daemon's env): the
+fake host's `settle()` waits for the host, not for the daemon's status writes (L4-github-130 in
+the Windows UI run at 894b872f). `testing.md`, "A press's GitHub writes and the status issue's
+timer", has the evidence.
+
 Every doc comment in apps/ui/src sits on its member (w8i-redo-minor-b, W8i-rw-jsdoc): a block
 followed at once by another documents nothing in the editor. SummaryTab.tsx's Overview doc is on
 `SummaryTab` and its On GitHub doc on `OnGitHub`, `withKeys` and `ON_GITHUB_CHANGED` keep their
