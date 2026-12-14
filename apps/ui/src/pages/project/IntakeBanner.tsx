@@ -149,7 +149,7 @@ export function IntakeBanner({ projectId, pollMs }: { projectId: string; pollMs?
         data-testid="intake-banner"
         data-state="rejected"
       >
-        <p>You rejected the plan. Nothing was written.</p>
+        <p>You rejected the plan. Nothing from it was written.</p>
         <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
           Draft a new plan: the agent drafts one again from your brief for you to approve.
         </p>

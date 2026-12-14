@@ -400,10 +400,10 @@ describe("project status sentence (design §2)", () => {
     expect(long.action).toEqual({ kind: "retry", label: "Try again", to: null });
     // No reason recorded at all.
     expect(line(null, true).text).toBe("Planning failed");
-    // Design §3.3: "You rejected the plan. Nothing was written. [Draft a new plan]".
+    // Design §3.3: "You rejected the plan. Nothing from it was written. [Draft a new plan]".
     expect(line(null, true, "rejected")).toEqual({
       kind: "planning_failed",
-      text: "You rejected the plan. Nothing was written.",
+      text: "You rejected the plan. Nothing from it was written.",
       action: { kind: "retry", label: "Draft a new plan", to: null },
     });
     expect(line(null, false, "rejected").action).toEqual({

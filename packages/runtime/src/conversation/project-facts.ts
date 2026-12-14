@@ -929,7 +929,7 @@ function planLine({ state, error, wait, note }: PlanState): string {
       return `Planning failed${cause ? `: ${cause}` : ""}. ${where}`;
     }
     case "rejected":
-      return "The person rejected the plan; nothing was written. They can press Draft a new plan on the project page.";
+      return "The person rejected the plan; nothing from it was written. They can press Draft a new plan on the project page.";
     default:
       return "";
   }
@@ -951,7 +951,9 @@ export function emptyTasksLine(plan: PlanState | null): string {
     case "waiting":
       return "(none yet: planning waits for a Claude credential, so nothing was written)";
     case "rejected":
-      return "(none yet: the plan was rejected, so nothing was written)";
+      // F18 round 4 (U-107): a rejection writes none of the plan's tasks, but on a repository
+      // Forerunner still opens a docs pull request, so "nothing was written" was not true.
+      return "(none yet: the plan was rejected, so none of its tasks were written)";
     default:
       return "(no tasks yet)";
   }

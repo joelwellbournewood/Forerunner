@@ -160,6 +160,7 @@ import {
   parseRepoRef,
   projectWorkspaceDir,
 } from "../loop/docs.ts";
+import { DocsRepair } from "../loop/docs-repair.ts";
 import { keptWorkChecker } from "../loop/kept-work-check.ts";
 import {
   isMemoryConsolidationRequest,
@@ -596,7 +597,8 @@ export interface ComposeOptions {
   /**
    * F19 (tests): the merge's waits while GitHub refuses it with the pull request still at the
    * head being merged ("Base branch was modified"; `MergePrToolDeps.hostSettleMs`); default
-   * `HOST_SETTLE_MS`, 15 s in all.
+   * `HOST_SETTLE_MS`, 15 s in all. F18 round 4: also `DocsRepair`'s waits for GitHub to work out
+   * whether a docs pull request merges.
    */
   mergeSettleMs?: readonly number[];
   /** Injected Headroom port (tests); otherwise the adapter from FORERUNNER_HEADROOM_* (ADR 0003). */
@@ -1062,6 +1064,12 @@ export interface RuntimeApp {
    * first-session plan), applied on the approving answer by `syncApprovals`.
    */
   intake: IntakeService;
+  /**
+   * F18 (U-107, round 3): Forerunner's own docs pull requests rebuilt so they never conflict
+   * with a task's branch or with main (`loop/docs-repair.ts`): at a task's start (the PR
+   * executor's `beforeBranch`) and on the Overview's Merge of one that conflicts.
+   */
+  docsRepair: DocsRepair;
   /**
    * Proposed specialists (spec C.5, ADR 0071): `propose` writes `proposed/<name>/` and files
    * the approval request; the approving answer (inbox through `syncApprovals`, or
@@ -3453,6 +3461,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // budget-resume: the project's "Push unfinished work to GitHub" (off by default).
       pushUnfinishedFor: async (task) =>
         pushUnfinishedOf((await store.project.get(task.project_id))?.settings),
+      // F18 (U-107, round 3): before a task's branch, a docs pull request of Forerunner's that
+      // changes a standard doc the task writes is rebuilt without it (`DocsRepair`, made below).
+      beforeBranch: (task): Promise<void> => docsRepair.beforeTaskBranch(task),
     });
   const executor = prExecutor(true);
   // merged-copy: a run's Local only copy the app left when it closed or crashed during the run
@@ -3841,6 +3852,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ownLogin: (projectId) => statusBoard.read(projectId).login,
     // live-early fixup (W8j-stf-sourcewords): when GitHub's rate limit lifts, in the person's zone.
     timeZone: zoneNow,
+    // F18 (U-107, round 3): Merge on Forerunner's own docs pull request that conflicts rebuilds
+    // it on main first (`DocsRepair`, made once the intake exists).
+    docsRepair: {
+      own: (project, pr) => docsRepair.own(project, pr),
+      beforeMerge: (project, pr) => docsRepair.beforeMerge(project, pr),
+      rebuild: (project, pr) => docsRepair.rebuild(project, pr),
+    },
     // fixup-w8-feed-tail (W8d-left-8): the header's docs count survives a restart.
     projectsRoot: dataAssets.projectsRoot,
     // U-105 (F15): when a docs or take-out pull request merged as it is merged (the chat says it).
@@ -4341,6 +4359,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ...(opts.startServices !== false ? { start: (req: StartRequest) => personStart(req) } : {}),
     // The draft ended (filed or failed): the screens re-read the project's status sentence.
     onDrafted: (projectId) => events.emit("project", { id: projectId }),
+  });
+  // F18 (U-107, round 3): Forerunner's own docs pull requests rebuilt at a task's start (the PR
+  // executor's `beforeBranch`) and on the person's Merge of one that conflicts (`pullRequests`).
+  const docsRepair: DocsRepair = new DocsRepair({
+    store,
+    host: gitHost,
+    repoFor: repoOfProject,
+    docs,
+    intake,
+    // F18 round 4: the waits for GitHub's answer are the merge step's (tests shorten them).
+    ...(opts.mergeSettleMs ? { settleMs: opts.mergeSettleMs } : {}),
   });
 
   // GitHub Projects mirror: the host comes from the vault by the secret reference in the
@@ -8359,6 +8388,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     mirrorSync,
     intake,
+    docsRepair,
     specialistApprovals,
     async close() {
       // First: no model watch run (and no paid eval) outlives the daemon (ADR 0089).

@@ -23,6 +23,7 @@ import {
 } from "../loop/merge-mode.ts";
 import { cachedRoles, isOtherForerunnerPr } from "../loop/status-read.ts";
 import type { TaskTakeOut } from "../loop/take-out.ts";
+import type { DocsRebuildDone } from "../loop/task-docs.ts";
 import { ACCEPTED_AT_SIGNOFF } from "../session/findings.ts";
 import { shownNameOf } from "../sources/repository-words.ts";
 import type {
@@ -33,6 +34,12 @@ import type {
   PullRequestMergeAnswer,
   PullRequestPreviewAnswer,
 } from "./api-types.ts";
+import {
+  docsChecksRunningSentence,
+  docsClashSentence,
+  docsEmptyClosedSentence,
+  docsRebuiltSentence,
+} from "./docs-rebuild-words.ts";
 import {
   closeFailedSentence,
   closeLimitedSentence,
@@ -183,6 +190,19 @@ export interface ProjectPullRequestsDeps {
   timeZone?: () => Promise<string | undefined>;
   /** U-105 (F15): now, for when a pull request merged as it is was merged. Absent: the system clock. */
   now?: () => string;
+  /**
+   * F18 (U-107, round 3): one of Forerunner's own docs pull requests that GitHub reports as
+   * conflicting is rebuilt on the default branch by the person's Merge, then merged
+   * (`DocsRepair`); its row says so beforehand. Only while its head is Forerunner's own last push
+   * (`own`). Absent: such a row reads and merges as before.
+   */
+  docsRepair?: {
+    own(project: ProjectRow, pr: PullRequestInfo): boolean;
+    /** Round 4: before the press merges: rebuilt when it clashes or adds a started task's doc. */
+    beforeMerge(project: ProjectRow, pr: PullRequestInfo): Promise<DocsRebuildDone>;
+    /** Round 4: once, after GitHub refused the merge as conflicting after all. */
+    rebuild(project: ProjectRow, pr: PullRequestInfo): Promise<DocsRebuildDone>;
+  };
 }
 
 /**
@@ -433,6 +453,12 @@ export class ProjectPullRequests {
     string,
     { state: "merging" | "left_to_you"; sentence: string | null }
   >();
+  /**
+   * F18 (U-107, round 5): the docs pull requests a Merge's background closed (nothing left to
+   * add), by project, with what the press says about each, so the Overview says closed, not
+   * merged, once the row is gone. One listed open again is dropped.
+   */
+  private readonly docsClosed = new Map<string, { number: number; sentence: string }[]>();
 
   constructor(private readonly deps: ProjectPullRequestsDeps) {}
 
@@ -845,6 +871,18 @@ export class ProjectPullRequests {
           continue;
         }
         const clicked = this.docs.get(pr.htmlUrl);
+        // F18 (U-107, round 3): Forerunner's own docs pull request that conflicts with main says
+        // what Merge does about it (rebuilt on main, then merged); read only for its own (its
+        // head Forerunner's last push), whose merge state the listing does not carry. Round 4:
+        // also a row a press left (its checks were running, say): main may have moved since, and
+        // the clash is what the next press acts on.
+        // Round 5: confirmed on GitHub's head of the branch (one read, only on a clash): a push
+        // reaches the pull request a moment late, and the rebuild leaves someone's commit alone.
+        const clash =
+          !ruleSentence && clicked?.state !== "merging" && this.deps.docsRepair?.own(project, pr)
+            ? (await host.getPullRequest(ref, pr.number).catch(() => null))?.mergeable === false &&
+              (await host.getBranchHead(ref, pr.head.ref).catch(() => null)) === pr.head.sha
+            : false;
         rows.push({
           kind: "docs",
           taskId: null,
@@ -858,9 +896,11 @@ export class ProjectPullRequests {
             : clicked?.state === "merging"
               ? { state: "merging", canMerge: false, sentence: null, first: [] }
               : {
-                  state: clicked ? "left_to_you" : "ready",
+                  state: clicked && !clash ? "left_to_you" : "ready",
                   canMerge: true,
-                  sentence: clicked?.sentence ?? null,
+                  sentence: clash
+                    ? docsClashSentence(pr.number, pr.base.ref)
+                    : (clicked?.sentence ?? null),
                   first: [],
                 },
         });
@@ -920,7 +960,19 @@ export class ProjectPullRequests {
         .filter((r) => r.kind === "docs" && r.merge?.canMerge !== false)
         .map((r) => ({ number: r.number, url: r.url, title: r.title })),
     );
-    return { repository, waiting: rows, error: null, errorKind: null, mode: modeView };
+    const closed = (this.docsClosed.get(project.id) ?? []).filter(
+      (c) => !prs.some((p) => p.number === c.number),
+    );
+    if (closed.length) this.docsClosed.set(project.id, closed);
+    else this.docsClosed.delete(project.id);
+    return {
+      repository,
+      waiting: rows,
+      error: null,
+      errorKind: null,
+      mode: modeView,
+      ...(closed.length ? { closed } : {}),
+    };
   }
 
   /**
@@ -1071,24 +1123,83 @@ export class ProjectPullRequests {
             : `${prName(number)} cannot be merged here: merge it on GitHub.`),
       );
     if (row.kind === "docs" || row.kind === "take_out") {
+      // F18 (U-107, rounds 3 and 4): Forerunner's own docs pull request that clashes with the
+      // default branch (GitHub's answer waited for while it is still "unknown"), or that adds a
+      // doc a started task writes, is rebuilt on the default branch first (its head is
+      // Forerunner's own last push: nobody's commit is dropped), then merged as below; one left
+      // with nothing to add is closed, and the press says so.
+      let rebuilt: string | null = null;
+      const repair = row.kind === "docs" ? this.deps.docsRepair : undefined;
+      const listedPr = listed.find((p) => p.number === number);
+      const notRebuilt = (e: unknown): DocsRebuildDone => {
+        this.logger.warn("docs pull request not rebuilt", {
+          projectId: project.id,
+          number,
+          error: redact(errorMessage(e)).slice(0, 300),
+        });
+        return { outcome: "stopped", left: [] };
+      };
+      if (repair && listedPr && repair.own(project, listedPr)) {
+        const done = await repair.beforeMerge(project, listedPr).catch(notRebuilt);
+        if (done.outcome === "closed") {
+          this.docs.delete(row.url);
+          this.deps.changed?.(project.id);
+          return {
+            state: "closed",
+            sentence: docsEmptyClosedSentence(number, listedPr.base.ref, done.left),
+            order: [],
+          };
+        }
+        if (done.outcome === "rebuilt") rebuilt = docsRebuiltSentence(number, listedPr.base.ref);
+      }
       this.docs.set(row.url, { state: "merging", sentence: null });
       this.background(project.id, "merge_again", async () => {
-        const out = await merge.mergeAsIs({
+        const input = {
           prUrl: row.url,
           projectId: project.id,
           agentId: this.deps.agentId ?? "",
           humanId,
-        });
+        };
+        let out = await merge.mergeAsIs(input);
+        // F18 round 4: GitHub said the clash only at the merge itself (its reads still answered
+        // "unknown"): Forerunner's own docs pull request is rebuilt once and merged again; only a
+        // pull request it may not rebuild keeps the conflict's words.
+        const pullRef = parsePullUrl(row.url);
+        if (out.status === "conflict" && repair && pullRef) {
+          const [fresh, now] = await Promise.all([
+            this.deps.store.project.get(project.id),
+            this.deps.host.getPullRequest(pullRef.repo, number).catch(() => null),
+          ]);
+          if (fresh && now?.state === "open" && repair.own(fresh, now)) {
+            const done = await repair.rebuild(fresh, now).catch(notRebuilt);
+            if (done.outcome === "closed") {
+              this.docs.delete(row.url);
+              this.closedByPress(project.id, {
+                number,
+                sentence: docsEmptyClosedSentence(number, now.base.ref, done.left),
+              });
+              return;
+            }
+            if (done.outcome === "rebuilt") out = await merge.mergeAsIs(input);
+          }
+        }
         if (out.status === "merged") {
           this.docs.delete(row.url);
           this.keepMergedAsIs(project.id, row);
           // merged-actions: the task's row reads "Taken out in #9".
           if (row.kind === "take_out") await this.deps.takeOuts?.merged(project.id, row.number);
-        } else this.docs.set(row.url, { state: "left_to_you", sentence: out.sentence });
+        } else
+          this.docs.set(row.url, {
+            state: "left_to_you",
+            // F18 round 5: nothing merges it when its checks pass (it has no task to retry).
+            // Round 6: kept until the next press, so its words stay true once the checks end.
+            sentence:
+              out.status === "checks_pending" ? docsChecksRunningSentence(number) : out.sentence,
+          });
       });
       return {
         state: "queued",
-        sentence: `Merging ${prName(number)} as it is on GitHub now.`,
+        sentence: rebuilt ?? `Merging ${prName(number)} as it is on GitHub now.`,
         order: [number],
       };
     }
@@ -1348,6 +1459,12 @@ export class ProjectPullRequests {
     if (!taskId) return null;
     const record = await this.deps.store.mergeRecord.forTask(taskId);
     return record ? owedMergeWait(record) : null;
+  }
+
+  /** F18 round 5: a docs pull request a Merge's background closed (`docsClosed`, the last 20). */
+  private closedByPress(projectId: string, c: { number: number; sentence: string }): void {
+    const kept = (this.docsClosed.get(projectId) ?? []).filter((x) => x.number !== c.number);
+    this.docsClosed.set(projectId, [...kept, c].slice(-20));
   }
 
   /** Every merge started here has ended (tests, the daemon's close). */

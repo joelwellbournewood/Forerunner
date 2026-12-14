@@ -51,6 +51,7 @@ import { withoutIds } from "../daemon/task-words.ts";
 import { SessionBudget } from "../enforcement/budget.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
 import { boundedPlanEstimate, taskSizeFactor } from "../estimates/model.ts";
+import { isProjectDocsPr, scaffoldBranchesOf } from "../loop/docs.ts";
 import { guideFactsOf, guideNameOf } from "../loop/guide.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
 import {
@@ -59,6 +60,14 @@ import {
   type MergedWork,
   planOnlyGitHubLines,
 } from "../loop/status-read.ts";
+import {
+  closeEmptyDocsPr,
+  type DocsRebuild,
+  docsHeadOf,
+  docsOpenTasksWrite,
+  ownDocsHead,
+  recordDocsHead,
+} from "../loop/task-docs.ts";
 import {
   capEffort,
   DEFAULT_CEILING,
@@ -3262,7 +3271,7 @@ export class IntakeService {
     docs: Record<string, string>,
   ): Promise<Extract<IntakeDocsOutcome, { target: "workspace" }>> {
     const dir = this.workspaceDir(project.id);
-    const r = await writeDocSet(dir, docs, project, null);
+    const { left: _left, ...r } = await writeDocSet(dir, docs, project, null);
     return { target: "workspace", dir, ...r };
   }
 
@@ -3277,6 +3286,11 @@ export class IntakeService {
     docs: Record<string, string>,
     // W15B-13: no request id in what is written on GitHub; kept for the caller's signature.
     _requestId: string,
+    // F18 (U-107, round 3): the open pull request is being rebuilt (`rebuildDocsPullRequest`):
+    // its branch is replaced and one comment says what it carries now. Round 4: on that pull
+    // request's own branch, with the commit Forerunner recorded as the force-push's lease, and its
+    // description made true again.
+    opts: { rebuild?: { branch: string; lease: string; number: number; htmlUrl: string } } = {},
   ): Promise<IntakeDocsOutcome> {
     const host = this.deps.gitHost;
     const info = await host.getRepo(repo);
@@ -3296,7 +3310,7 @@ export class IntakeService {
     // An empty repository (just created on GitHub): the approved doc set is its first commit
     // on the default branch, with nothing to review it against (ADR 0106). Before, the branch
     // below failed ("'origin/main' is not a commit") and the docs went to a folder nobody read.
-    let first: Awaited<ReturnType<typeof writeDocSet>> | null = null;
+    let first: Omit<Awaited<ReturnType<typeof writeDocSet>>, "left"> | null = null;
     await ensureBaseBranch({
       git,
       cloneUrl: info.cloneUrl,
@@ -3306,11 +3320,17 @@ export class IntakeService {
       ...(auth ? { auth } : {}),
       ...(this.deps.identity ? { identity: this.deps.identity } : {}),
       first: async (scratch) => {
-        first = await writeDocSet(scratch, docs, project, info.defaultBranch);
+        const { left: _left, ...set } = await writeDocSet(
+          scratch,
+          docs,
+          project,
+          info.defaultBranch,
+        );
+        first = set;
         return "docs: start the repository with the project's doc set\n\nThe repository was empty; Forerunner made this first commit from the approved plan so the project's work has a branch to start from.";
       },
     });
-    const firstSet = first as Awaited<ReturnType<typeof writeDocSet>> | null;
+    const firstSet = first as Omit<Awaited<ReturnType<typeof writeDocSet>>, "left"> | null;
     if (firstSet)
       return {
         target: "repository",
@@ -3324,9 +3344,14 @@ export class IntakeService {
     // so no first plan finds its own intake pull request open: the set always starts from the
     // default branch, and the comment on an open one ("Updated by Forerunner from the project's
     // brief: ...") is gone with the branch that wrote it.
-    const branch = await this.intakeBranchFor(host, repo, git, project);
+    const branch = opts.rebuild?.branch ?? (await this.intakeBranchFor(host, repo, git, project));
     await git.createBranch(branch, `origin/${info.defaultBranch}`);
-    const r = await writeDocSet(dir, docs, project, info.defaultBranch);
+    // F18: the plan's tasks branch from the default branch, not from this pull request: a
+    // standard doc one of them writes is left to it, so the two never change the same file
+    // (the person may merge this pull request before the tasks, after them, or never).
+    const { left, ...r } = await writeDocSet(dir, docs, project, info.defaultBranch, {
+      leaveOut: await docsOpenTasksWrite(this.deps.store, project.id),
+    });
     const commit = await git.commitAll(
       `docs: project doc set from the brief\n\nDrafted by Forerunner from the project's brief: ${docSetWords(r)}.`,
     );
@@ -3337,27 +3362,112 @@ export class IntakeService {
     // default branch (before: the push was refused as not a fast-forward and no pull request
     // opened). Never the default branch.
     const onHost = await git.hasRef(`origin/${branch}`);
-    await git.push(branch, { force: onHost, defaultBranch: info.defaultBranch });
+    // F18 (U-107, round 5): a write sent again at a start (`resumeCutDocs`) whose pull request
+    // GitHub already opened. Its branch is replaced only while GitHub's head of it is still the
+    // commit Forerunner recorded, with that commit as the force-push's lease; once anyone else
+    // pushed to it (or nothing was recorded), nothing is pushed and that pull request is the
+    // outcome, as it is on GitHub.
+    // Round 6: a failed look for that pull request does not fail the write: it goes on to the
+    // push, whose lease (the recorded head) still refuses to replace anyone else's commit.
+    let unlooked = false;
+    const resumed =
+      !opts.rebuild && onHost
+        ? await this.openDocsPrOn(project, repo, branch).catch((e: unknown) => {
+            unlooked = true;
+            this.logger.warn("intake docs: open pull request not looked up; pushing with a lease", {
+              projectId: project.id,
+              error: redact(cut(errorMessage(e))),
+            });
+            return null;
+          })
+        : null;
+    const recorded =
+      resumed || unlooked
+        ? docsHeadOf(await this.deps.store.project.mustGet(project.id), branch)
+        : null;
+    const keep = async (pr: { number: number; htmlUrl: string }): Promise<IntakeDocsOutcome> => {
+      this.logger.info("intake docs pull request kept as it is on GitHub", {
+        projectId: project.id,
+        prUrl: pr.htmlUrl,
+      });
+      // Round 6: one docs pull request at a time here too. The cut may have come before the
+      // close below; the close's own checks keep a scaffold pull request someone pushed to.
+      await this.closeReplacedScaffoldPrs(project, repo, pr.number).catch((e: unknown) =>
+        this.logger.warn("the scaffold's docs pull request was not closed", {
+          projectId: project.id,
+          error: errorMessage(e),
+        }),
+      );
+      return { target: "repository", repo: fullName, branch, prUrl: pr.htmlUrl, ...r };
+    };
+    if (resumed && (!recorded || (await host.getBranchHead(repo, branch)) !== recorded))
+      return keep(resumed);
+    const lease = opts.rebuild?.lease ?? recorded;
+    try {
+      await git.push(branch, {
+        force: onHost,
+        defaultBranch: info.defaultBranch,
+        ...(lease ? { lease } : {}),
+      });
+    } catch (e) {
+      // Round 6: someone pushed between that look and this push, and the lease refused it: the
+      // pull request is kept as it is on GitHub, as above (before, the card fell back to this
+      // computer's folder with git's words while the pull request was open on GitHub).
+      const now = resumed ? await host.getBranchHead(repo, branch).catch(() => recorded) : null;
+      if (resumed && now !== recorded) return keep(resumed);
+      throw e;
+    }
+    // F18 (U-107, round 3): the head this push left (`ownDocsHead`). The push replaced the whole
+    // branch with one commit Forerunner made fresh from the default branch (round 5: a branch
+    // GitHub had only over Forerunner's own recorded commit, the lease), so the record is
+    // Forerunner's work alone.
+    await recordDocsHead(this.deps.store, project.id, branch, commit.sha);
     // W8a-left-20, W8b-left-1: the guide is rendered from the project's facts, not from a
     // template, so it is listed apart; the name is the one the guide and the board write.
     const name = guideNameOf(project.name);
     const isGuide = (p: string) => p === "AGENTS.md" || p === "CLAUDE.md";
     const guideFiles = [...r.written, ...r.scaffolded].filter(isGuide);
+    const body = `The standard doc set drafted from the project brief by Forerunner.\n\nDrafted: ${
+      r.written.filter((p) => !isGuide(p)).join(", ") || "none"
+    }\nFrom the templates: ${r.scaffolded.filter((p) => !isGuide(p)).join(", ") || "none"}${
+      guideFiles.length
+        ? `\nThe repository guide, from the project's facts: ${guideFiles.join(", ")}`
+        : ""
+    }\nKept as they were: ${r.kept.join(", ") || "none"}${
+      left.length ? `\nLeft to the tasks that write them: ${left.join(", ")}` : ""
+    }${
+      // d1109-onerepo-link: a take-over's docs pull request says whose the repository is now.
+      r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, name)}` : ""
+    }\n\nOpened by Forerunner.\n\n${
+      // L4-github-111: the hidden mark names the project (the branch no longer carries its id).
+      forerunnerMarker({ project: project.id })
+    }`;
+    if (opts.rebuild) {
+      // F18 round 4: the rebuilt pull request's description lists what it carries now, and one
+      // comment says it was rebuilt.
+      await host.updatePullRequest(repo, opts.rebuild.number, { body });
+      await host.commentOnPullRequest(
+        repo,
+        opts.rebuild.number,
+        `Rebuilt on ${info.defaultBranch} from the approved plan: ${docSetWords(r)}.${
+          left.length ? `\nLeft to the tasks that write them: ${left.join(", ")}` : ""
+        }`,
+      );
+      await this.closeReplacedScaffoldPrs(project, repo, opts.rebuild.number).catch((e: unknown) =>
+        this.logger.warn("the scaffold's docs pull request was not closed", {
+          projectId: project.id,
+          error: errorMessage(e),
+        }),
+      );
+      this.logger.info("intake docs pull request rebuilt", {
+        projectId: project.id,
+        prUrl: opts.rebuild.htmlUrl,
+      });
+      return { target: "repository", repo: fullName, branch, prUrl: opts.rebuild.htmlUrl, ...r };
+    }
     const opening = host.createPullRequest(repo, {
       title: `docs: project doc set for "${name}"`,
-      body: `The standard doc set drafted from the project brief by Forerunner.\n\nDrafted: ${
-        r.written.filter((p) => !isGuide(p)).join(", ") || "none"
-      }\nFrom the templates: ${r.scaffolded.filter((p) => !isGuide(p)).join(", ") || "none"}${
-        guideFiles.length
-          ? `\nThe repository guide, from the project's facts: ${guideFiles.join(", ")}`
-          : ""
-      }\nKept as they were: ${r.kept.join(", ") || "none"}${
-        // d1109-onerepo-link: a take-over's docs pull request says whose the repository is now.
-        r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, name)}` : ""
-      }\n\nOpened by Forerunner.\n\n${
-        // L4-github-111: the hidden mark names the project (the branch no longer carries its id).
-        forerunnerMarker({ project: project.id })
-      }`,
+      body,
       head: branch,
       base: info.defaultBranch,
     });
@@ -3365,22 +3475,135 @@ export class IntakeService {
     // request (Quit now, a crash) is sent again at the next start (`resumeCutDocs`): the open
     // pull request on this branch that names this project is the one, never a second one.
     const pr = await opening.catch(async (e: unknown) => {
-      const ids = projectIdsOf(project).map((id) => id.toLowerCase());
-      const open = await host
-        .listPullRequests(repo, { state: "open", head: branch })
-        .catch(() => []);
-      const mine = open.find((p) => {
-        const named = readForerunnerMarker(p.body)?.project?.toLowerCase();
-        return !!named && ids.includes(named);
-      });
+      const mine = await this.openDocsPrOn(project, repo, branch).catch(() => null);
       if (!mine) throw e;
       return mine;
     });
+    // F18 (U-107, round 3): one docs pull request at a time. This project's own scaffold docs
+    // pull request (the one a rejected plan or the creation opened) is replaced by this one,
+    // which holds every file it added except a doc an open task writes; left open, the two add
+    // the same files and the second merged conflicts.
+    await this.closeReplacedScaffoldPrs(project, repo, pr.number).catch((e: unknown) =>
+      this.logger.warn("the scaffold's docs pull request was not closed", {
+        projectId: project.id,
+        error: errorMessage(e),
+      }),
+    );
     this.logger.info("intake docs pull request ready", {
       projectId: project.id,
       prUrl: pr.htmlUrl,
     });
     return { target: "repository", repo: fullName, branch, prUrl: pr.htmlUrl, ...r };
+  }
+
+  /** The open pull request on `branch` whose hidden mark names this project, if any. */
+  private async openDocsPrOn(project: ProjectRow, repo: RepoRef, branch: string) {
+    const ids = projectIdsOf(project).map((id) => id.toLowerCase());
+    const open = await this.deps.gitHost.listPullRequests(repo, { state: "open", head: branch });
+    return (
+      open.find((p) => {
+        const named = readForerunnerMarker(p.body)?.project?.toLowerCase();
+        return !!named && ids.includes(named);
+      }) ?? null
+    );
+  }
+
+  /**
+   * F18 (U-107, round 3): closes this project's own open scaffold docs pull requests, each with
+   * one comment naming the plan's (#`by`). Only one whose head is still Forerunner's own last
+   * push (`ownDocsHead`, and round 5: GitHub's head of its branch too) is closed: a pull request
+   * someone else pushed to, or one an earlier version opened, stays open as it is.
+   */
+  private async closeReplacedScaffoldPrs(project: ProjectRow, repo: RepoRef, by: number) {
+    const host = this.deps.gitHost;
+    const now = await this.deps.store.project.mustGet(project.id);
+    for (const branch of scaffoldBranchesOf(now)) {
+      for (const pr of await host.listPullRequests(repo, { state: "open", head: branch })) {
+        if (!isProjectDocsPr(now, pr) || !ownDocsHead(now, pr)) continue;
+        // F18 round 5: GitHub's head of the branch, not the head its listing shows (a push
+        // reaches the pull request a moment late): someone's commit there keeps it open.
+        if ((await host.getBranchHead(repo, pr.head.ref)) !== pr.head.sha) continue;
+        await host.commentOnPullRequest(
+          repo,
+          pr.number,
+          `Replaced by #${by}, the project's docs from the approved plan.`,
+        );
+        await host.updatePullRequest(repo, pr.number, { state: "closed" });
+        this.logger.info("scaffold docs pull request replaced by the plan's", {
+          projectId: project.id,
+          closed: pr.number,
+          by,
+        });
+      }
+    }
+  }
+
+  /**
+   * F18 (U-107, round 3): the plan's open docs pull request (`pr`, its head Forerunner's own last
+   * push: the caller checks) built again from the approved card that opened it, on the default
+   * branch as it is now (`writeDocsAsPullRequest`: none of main's files added, a doc an open task
+   * writes left to it), its branch replaced with a lease and one comment saying so; its outcome
+   * recorded as the approval records it. With nothing left to add the pull request is closed with
+   * one comment. `stopped` when no applied card of the project opened it.
+   */
+  async rebuildDocsPullRequest(
+    projectId: string,
+    pr: {
+      number: number;
+      htmlUrl: string;
+      head: { ref: string; sha: string };
+      base: { ref: string };
+    },
+    words: { left?: readonly string[] } = {},
+  ): Promise<DocsRebuild> {
+    // F18 round 4: the project's own plan cards, every one of them (before: the newest 200
+    // approval cards of all projects, so an older project's card could be missed).
+    const rows = await this.deps.store.humanRequest.list(
+      { kind: "approval", human_id: this.deps.human.id, project_id: projectId },
+      {
+        orderBy: [
+          { column: "created_at", direction: "desc" },
+          { column: "id", direction: "desc" },
+        ],
+      },
+    );
+    const row = rows.find((r) => {
+      const card = (r.change_card ?? {}) as JsonObject;
+      const docs = card.docs as { prUrl?: unknown } | undefined;
+      return (
+        r.project_id === projectId &&
+        keyOf(r) === intakeKey(projectId) &&
+        card.outcome === "approved" &&
+        docs?.prUrl === pr.htmlUrl
+      );
+    });
+    const card = (row?.change_card ?? {}) as JsonObject;
+    const parsed = IntakeProposalBody.safeParse(card.proposal);
+    const project = await this.deps.store.project.get(projectId);
+    const repo = project ? repoRefOf(project.repos[0]) : null;
+    if (!row || !parsed.success || !project || !repo) return "stopped";
+    // F18 round 4: the force-push's lease, the commit Forerunner recorded (and the caller saw).
+    const lease = docsHeadOf(project, pr.head.ref);
+    if (!lease || lease !== pr.head.sha) return "stopped";
+    const docs = await this.writeDocsAsPullRequest(project, repo, parsed.data.docs, row.id, {
+      rebuild: { branch: pr.head.ref, lease, number: pr.number, htmlUrl: pr.htmlUrl },
+    });
+    if (docs.target === "repository" && !docs.prUrl) {
+      const closed = await closeEmptyDocsPr(
+        this.deps.gitHost,
+        repo,
+        pr.number,
+        { base: pr.base.ref, left: words.left ?? [] },
+        { branch: pr.head.ref, lease },
+      );
+      return closed ? "closed" : "stopped";
+    }
+    await this.recordDocsOutcome(project, docs);
+    const after = await this.deps.store.humanRequest.mustGet(row.id);
+    await this.deps.store.humanRequest.patch(row.id, {
+      change_card: { ...(after.change_card ?? {}), docs: docs as unknown as JsonValue },
+    });
+    return "rebuilt";
   }
 
   /**
@@ -3440,7 +3663,10 @@ export function docSetWords(r: {
  * `renderStandardDoc` for that path), which the draft replaces; a file anyone edited stays.
  * Paths are the allowlisted repo-relative posix paths of the proposal. The install marker
  * (`.forerunner/project.json`, spec A.4) goes beside the set as the creation-time scaffold
- * writes it, never over another project's.
+ * writes it, never over another project's. F18: a doc in `leaveOut` (one an open task of the
+ * project writes, `docsOpenTasksWrite` in `loop/task-docs.ts`) is neither drafted nor
+ * scaffolded; `left` lists those the set would have written (drafted, or missing and so from
+ * the template).
  */
 async function writeDocSet(
   dir: string,
@@ -3448,22 +3674,31 @@ async function writeDocSet(
   project: Pick<ProjectRow, "id" | "name" | "goal" | "repos" | "settings">,
   // W8-guide-1: the repository's default branch for the guide's facts; null for a folder.
   defaultBranch: string | null,
+  opts: { leaveOut?: readonly string[] } = {},
 ): Promise<{
   written: string[];
   kept: string[];
   scaffolded: string[];
   marker: InstallMarkerWrite;
+  left: string[];
 }> {
   const written: string[] = [];
   const kept: string[] = [];
+  const leaveOut = opts.leaveOut ?? [];
+  const left: string[] = [];
   const info = { name: project.name, goal: project.goal, repos: project.repos };
   for (const rel of Object.keys(docs).sort()) {
     if (!allowedDocPath(rel)) {
       throw new ForerunnerError("validation", `intake: doc path not allowed: ${rel}`);
     }
     const abs = join(dir, fromPosix(rel));
-    if (existsSync(abs) && !(await isScaffoldPlaceholder(rel, abs, info))) {
+    const placeholder = existsSync(abs) && (await isScaffoldPlaceholder(rel, abs, info));
+    if (existsSync(abs) && !placeholder) {
       kept.push(rel);
+      continue;
+    }
+    if (leaveOut.includes(rel)) {
+      left.push(rel);
       continue;
     }
     await mkdir(join(dir, fromPosix(rel.slice(0, rel.lastIndexOf("/") + 1) || ".")), {
@@ -3483,10 +3718,14 @@ async function writeDocSet(
   // W8-guide-1, -2: the guide from its facts (only the Forerunner that made the project writes
   // a doc set at all: a project worked on together gets the plan-only form, OR-15), and
   // Forerunner's untouched status template taken out.
-  const scaffold = await scaffoldDocs(dir, {
-    ...info,
-    guide: guideFactsOf(project, { dir, defaultBranch }),
-  });
+  for (const rel of leaveOut)
+    if (!left.includes(rel) && !kept.includes(rel) && !existsSync(join(dir, fromPosix(rel))))
+      left.push(rel);
+  const scaffold = await scaffoldDocs(
+    dir,
+    { ...info, guide: guideFactsOf(project, { dir, defaultBranch }) },
+    { skip: leaveOut },
+  );
   // d1109-onerepo-link (ADR 0058 amended): a take-over replaces the marker of exactly the
   // projects it took the repository over from; any other project's is kept.
   const marker = await writeInstallMarker(
@@ -3494,7 +3733,7 @@ async function writeDocSet(
     { project: project.id, name: project.name },
     { replace: tookOverOf(project)?.projects ?? [] },
   );
-  return { written, kept, scaffolded: scaffold.created, marker };
+  return { written, kept, scaffolded: scaffold.created, marker, left: left.sort() };
 }
 
 /** True when the file at `abs` is exactly what the creation-time scaffold wrote for `rel`. */

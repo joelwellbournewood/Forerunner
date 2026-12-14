@@ -1355,6 +1355,13 @@ conflicting one is left exactly as it was and the rework opens a pull request of
 run's own push brings in a commit pushed during the run. All three failed on the base (the branch
 held only Forerunner's commit).
 
+`push(branch, { force: true, lease })` (F18, U-107 round 4): with `lease`, the commit the caller
+last pushed there, the force is `--force-with-lease=<branch>:<lease>`, which git refuses when
+GitHub's branch is anything else, whatever the fetch moved the remote-tracking ref to. The docs
+pull request rebuilds pass the head Forerunner recorded (`summary_cache.docs_heads`); a force
+without `lease` keeps the bare `--force-with-lease`. Test: `git.test.ts` "F18 round 4: a forced
+push with a lease is refused when the branch moved past it, even after a fetch".
+
 ## A redo kept while GitHub was away opens on a fresh branch (w8h-github-work-rest, 2026-12-01)
 
 W8g-ghw2-redo-branch (never cut until disproved: it was real). A Redo of a task whose pull request
@@ -1463,3 +1470,15 @@ the primary limit with `resetAt` from `x-ratelimit-reset`, whatever its status; 
 write is never called a read. Case: `github.test.ts` "a limit says whether GitHub refused a read
 or a change, and a 429 with no requests left or GraphQL's RATE_LIMITED says when it lifts" (failed
 before: no `use`, and the 429 and GraphQL limits had no `resetAt`).
+
+## A task's branch waits for Forerunner's docs pull requests to make room (F18 round 3, U-107)
+
+`PrTaskExecutorDeps.beforeBranch(task)` runs in `executeIn` before a new task branch is made
+from the default branch (not on a resume of the task's own branch). Compose passes the
+runtime's `DocsRepair.beforeTaskBranch` (runtime.md, ADR 0058 amended 2026-12-14): a task that
+writes a standard doc finds each of Forerunner's own open docs pull requests that adds or changes
+that doc rebuilt without it, so the two never change the same file. A failure is logged ("the
+docs pull requests were not checked before the task's branch") and the task goes on; absent, the
+executor behaves as before. Case: `intake-docs-no-conflict.test.ts` ("F18 round 3"), through a
+real `PrTaskExecutor` on the fake GitHub, which also checks that the composed executor has the
+dep.

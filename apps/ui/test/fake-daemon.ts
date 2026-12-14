@@ -216,6 +216,10 @@ import {
   policyChangeWords,
 } from "@forerunner/runtime/daemon/credential-policy-view";
 import {
+  docsEmptyClosedSentence,
+  docsRebuiltSentence,
+} from "@forerunner/runtime/daemon/docs-rebuild-words";
+import {
   costQuoteOf,
   detailCostUsdMicro,
   eventAudience,
@@ -1165,7 +1169,10 @@ export interface FakeDaemonState {
    * "#N merges when its checks pass.", and the ones after it wait their turn with a sentence
    * (`mergesAfterSentence`), as the daemon's view says them; neither is merging any more.
    */
-  pullRequestMerges: Record<string, { number: number; reads: number; after: number[] }[]>;
+  pullRequestMerges: Record<
+    string,
+    { number: number; reads: number; after: number[]; closed?: string }[]
+  >;
   pullRequestMergeOutcome:
     | { state: "left_to_you" | "blocked"; sentence: string }
     | { state: "waiting_checks" }
@@ -1200,6 +1207,20 @@ export interface FakeDaemonState {
    * away before the person presses it.
    */
   pullRequestGoneAtPreview: Record<string, true>;
+  /**
+   * F18 (U-107, round 3): what the press does to Forerunner's own docs pull request that clashes
+   * with main, by `<project id>#<number>` (a test sets it, with the row's sentence
+   * `docsClashSentence`), as the daemon's `DocsRepair` leaves it: `rebuilt` answers "Rebuilt #N
+   * on main; merging it." and merges as usual; `closed` (nothing was left to add) takes the row
+   * away and answers `closed` (round 4: an outcome, not a refusal) with "Closed #N: main already
+   * has everything it added."; `closed_later` (round 5: GitHub said the clash only at the merge
+   * itself, and the rebuild in the background left nothing to add) answers `queued` ("Merging #N
+   * as it is on GitHub now.") and, once the merge is over, takes the row away and lists it in the
+   * view's `closed` with that sentence (`pullRequestsClosed`).
+   */
+  pullRequestDocsRebuild: Record<string, "rebuilt" | "closed" | "closed_later">;
+  /** F18 round 5: the view's `closed` by project (the press's background closes, above). */
+  pullRequestsClosed: Record<string, { number: number; sentence: string }[]>;
   /** w8-github-feed: the 'On GitHub' block by project (`GET /projects/:id/github`). */
   onGitHub?: Record<string, import("../src/api/client.ts").OnGitHubView>;
   /**
@@ -2542,6 +2563,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     pullRequestMergeOutcome: null,
     pullRequestPressFinds: {},
     pullRequestGoneAtPreview: {},
+    pullRequestDocsRebuild: {},
+    pullRequestsClosed: {},
     pullRequestCloses: [],
     pullRequestCloseFails: {},
     pullRequestReads: {},
@@ -12451,6 +12474,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         merging.splice(merging.indexOf(m), 1);
         const row = prs.waiting.find((r) => r.number === m.number);
         if (!row) continue;
+        if (m.closed) {
+          prs.waiting = prs.waiting.filter((r) => r.number !== m.number);
+          const closed = (state.pullRequestsClosed[id] ?? []).filter((x) => x.number !== m.number);
+          state.pullRequestsClosed[id] = [...closed, { number: m.number, sentence: m.closed }];
+          continue;
+        }
         const outcome = state.pullRequestMergeOutcome;
         if (outcome?.state === "waiting_checks") {
           // The first one's checks run; each later one waits its turn behind it (not merging).
@@ -12472,12 +12501,18 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         else prs.waiting = prs.waiting.filter((r) => r.number !== m.number);
       }
     const mode = mergeModeOfFake(id);
+    // F18 round 5, as the daemon's view: one listed open again is no longer said closed.
+    const closed = (state.pullRequestsClosed[id] ?? []).filter(
+      (x) => !(prs?.waiting ?? []).some((r) => r.number === x.number),
+    );
+    state.pullRequestsClosed[id] = closed;
     return c.json({
       repository,
       waiting: repository ? (prs?.waiting ?? []) : [],
       error: repository ? (prs?.error ?? null) : null,
       errorKind: repository ? (prs?.errorKind ?? null) : null,
       mode: { key: mode, label: MERGE_MODE_WORDS[mode] },
+      ...(repository && closed.length ? { closed } : {}),
     });
   });
   // The person's Merge on the Overview (merge-in-app), as the daemon answers it: at once, the
@@ -12512,6 +12547,20 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         sentence: row.merge.sentence ?? `#${number} cannot be merged here: merge it on GitHub.`,
         order: [],
       });
+    // F18 (U-107, round 3), as the daemon's press: Forerunner's own docs pull request that
+    // clashes with main is rebuilt on main first; one left with nothing to add is closed.
+    const docsRebuild =
+      row.kind === "docs" ? state.pullRequestDocsRebuild[`${id}#${number}`] : undefined;
+    if (docsRebuild) delete state.pullRequestDocsRebuild[`${id}#${number}`];
+    if (docsRebuild === "closed") {
+      prs.waiting = prs.waiting.filter((r) => r.number !== number);
+      emit("project.changed", { id });
+      return c.json({
+        state: "closed",
+        sentence: docsEmptyClosedSentence(number, "main"),
+        order: [],
+      });
+    }
     // l3-merge, run L3: what the press finds before it merges (`pullRequestPressFinds`).
     const finds = state.pullRequestPressFinds[`${id}#${number}`];
     if (finds) {
@@ -12545,7 +12594,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const r = prs.waiting.find((w) => w.number === n);
       if (!r) continue;
       r.merge = { state: "merging", canMerge: false, sentence: null, first: [] };
-      merging.push({ number: n, reads: 1, after: order.slice(0, i) });
+      merging.push({
+        number: n,
+        reads: 1,
+        after: order.slice(0, i),
+        ...(docsRebuild === "closed_later" && n === number
+          ? { closed: docsEmptyClosedSentence(number, "main") }
+          : {}),
+      });
     }
     const names = order.map((n) => `#${n}`);
     const list =
@@ -12554,7 +12610,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
     return c.json({
       state: "queued",
-      sentence: order.length > 1 ? `Merging ${list} in order.` : `Merging ${list}.`,
+      sentence:
+        docsRebuild === "rebuilt"
+          ? docsRebuiltSentence(number, "main")
+          : docsRebuild === "closed_later"
+            ? `Merging #${number} as it is on GitHub now.`
+            : order.length > 1
+              ? `Merging ${list} in order.`
+              : `Merging ${list}.`,
       order,
     });
   });

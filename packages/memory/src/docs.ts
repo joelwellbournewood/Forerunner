@@ -227,16 +227,27 @@ async function readOrNull(p: string): Promise<string | null> {
  * and a `CLAUDE.md` without the import gets `@AGENTS.md` as its first line, once. The guide is
  * written only with its facts (`project.guide`): a caller that has none (an older one) leaves
  * the guide out. And Forerunner's untouched `docs/status.md` template is taken out (W8-guide-2);
- * a `docs/status.md` anyone wrote or changed stays.
+ * a `docs/status.md` anyone wrote or changed stays. F18: a doc named in `opts.skip`
+ * (repo-relative, as `docFile` names it) is never created here: a templated one is not written,
+ * and a guide file named there is only brought up to date where it exists. Forerunner's docs
+ * pull requests name a doc that an open task writes (left to that task) and, on an older
+ * branch, a doc the default branch already has (adding it would conflict with that one).
  */
-export async function scaffoldDocs(repoDir: string, project: ProjectInfo): Promise<ScaffoldResult> {
+export async function scaffoldDocs(
+  repoDir: string,
+  project: ProjectInfo,
+  opts: { skip?: readonly string[] } = {},
+): Promise<ScaffoldResult> {
   const out: ScaffoldResult = { created: [], existing: [], updated: [], removed: [] };
   for (const doc of STANDARD_DOCS) {
     const rel = docFile(doc);
+    const skipped = opts.skip?.includes(rel) ?? false;
+    if (!isGuideDoc(doc) && skipped) continue;
     const abs = join(repoDir, fromPosix(rel));
     if (isGuideDoc(doc)) {
       if (!project.guide) continue;
       const was = await readOrNull(abs);
+      if (was === null && skipped) continue;
       const next = doc === GUIDE_FILE ? applyGuide(was, project.guide) : applyGuideImport(was);
       if (was === null) out.created.push(rel);
       // W8a-left-21: compared byte for byte, as written: a CRLF file the guide already holds is

@@ -494,7 +494,8 @@ describe("Inbox", () => {
     ).toEqual([
       "Writes these 2 tasks and starts working on them now.",
       "Tell the agent what to change; it drafts a new plan for you to approve.",
-      "Nothing is written. You can draft a new plan later from the project page.",
+      // U-107 (E): a rejected plan on a repository still opens the standard docs it lacks.
+      "Nothing from this plan is written. Forerunner opens a pull request with any standard docs the repository lacks. You can draft a new plan later from the project page.",
     ]);
     // Other requests render no intake card.
     expect(screen.getAllByTestId("intake-card")).toHaveLength(1);

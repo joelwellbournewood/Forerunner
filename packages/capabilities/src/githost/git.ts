@@ -712,11 +712,14 @@ export class GitOps {
   /**
    * Push the branch; never force unless explicitly asked, and never to the default branch. A
    * force push without `defaultBranch` is refused rather than attempted: the rule could not be
-   * applied, and a caller that forgot the branch would otherwise force-push `main`.
+   * applied, and a caller that forgot the branch would otherwise force-push `main`. `lease`
+   * (F18 round 4, with `force`): the commit the remote branch must still be at, so the push is
+   * refused when anyone pushed to it since (`--force-with-lease=<branch>:<lease>`); without it
+   * the lease is the remote-tracking ref, which a fetch just before moves to whatever is there.
    */
   async push(
     branch: string,
-    opts: { remote?: string; force?: boolean; defaultBranch?: string } = {},
+    opts: { remote?: string; force?: boolean; defaultBranch?: string; lease?: string } = {},
   ): Promise<void> {
     if (opts.force && !opts.defaultBranch) {
       throw new ForerunnerError(
@@ -736,7 +739,12 @@ export class GitOps {
         });
     }
     const args = ["push", "-u", remote, branch];
-    if (opts.force) args.splice(1, 0, "--force-with-lease");
+    if (opts.force)
+      args.splice(
+        1,
+        0,
+        opts.lease ? `--force-with-lease=${branch}:${opts.lease}` : "--force-with-lease",
+      );
     // The push URL as git will use it (pushurl and insteadOf / pushInsteadOf applied).
     let url: string | null = null;
     if (this.opts.auth?.token) {

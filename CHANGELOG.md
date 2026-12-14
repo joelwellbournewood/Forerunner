@@ -233,6 +233,59 @@ Problems and their status, released or not, are tracked in
   the merge before GitHub is asked again: the row says "Stop all stopped the merge of #67: it
   merges once you allow sessions again.", and Forerunner merges it once sessions are allowed again
   or the app starts again. In a session, those seconds never run past the session's time.
+- The plan's docs pull request no longer makes a conflict with a task of the same plan. It used
+  to write docs/testing.md while the plan's tests task wrote the same file, so after you merged
+  the docs, the tests task's pull request read "conflicts with main in docs/testing.md". A doc
+  that a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as
+  README.md) is now left to that task, and the docs pull request says so: "Left to the tasks that
+  write them: docs/testing.md". The docs pull request Forerunner opens later for the repository
+  guide does not add that doc either while the task's pull request is open, and when it is
+  updated it never adds a doc main already has. Whichever order you merge them in, with sessions
+  ending before, between or after, they merge (U-107, F18, ADR 0058).
+- Forerunner's docs pull requests that were already open no longer clash with what comes later.
+  A tests task added after the docs pull request opened (by hand, or after a rejected plan) has
+  docs/testing.md taken out of it before the task starts. When the docs from an approved plan
+  open, the project's older docs pull request is closed with "Replaced by #4, the project's docs
+  from the approved plan.". A docs pull request that clashes with main says "#3 clashes with
+  main: Merge rebuilds Forerunner's docs on the current main and merges them, or closes #3 if
+  nothing is left to add.", and Merge does that ("Rebuilt #3 on main; merging it."), keeping
+  every doc main has, or closes it when main already has everything it added ("Closed #3: main
+  has the rest, and docs/testing.md is left to the task that writes it.", shown as the press's
+  outcome, not as an error). A docs pull request someone else pushed to is left as it is.
+  Two tasks that write the same doc are still left to Redo (U-107, F18, ADR 0058).
+- A commit you push to one of Forerunner's docs pull requests is never dropped. A guide refresh
+  that added Forerunner's commit on top of yours made that pull request look like Forerunner's
+  alone again, so a later rebuild could replace your commit; now only a docs pull request that is
+  Forerunner's work alone is rebuilt or closed, and the rebuild's push is refused if anyone
+  pushed in between. Merge on a docs pull request right after main changed no longer merges it
+  as it is and then says "resolve the conflict on GitHub": it waits for GitHub to work out the
+  clash and rebuilds it first. A rebuilt docs pull request's description lists what it carries
+  now (U-107, F18, ADR 0058).
+- The plan's docs, sent again when the app starts after a cut (Quit now, a crash), keep a commit
+  you pushed to their pull request in the meantime, and no second pull request opens. A docs
+  pull request you have just pushed to is not closed, and its row promises no rebuild, while
+  GitHub's pull request still shows the old commit. Two rebuilds of one docs pull request no
+  longer run at once (U-107, F18, ADR 0058).
+- A docs pull request that Merge closes after it started (GitHub showed the clash only at the
+  merge, and main had everything it added) now reads "Closed #3: main already has everything it
+  added." on the Overview. It read "Merged #3." (U-107, F18).
+- A docs pull request whose checks were still running at Merge says "#3 was not merged: its
+  checks were still running. Press Merge again once they pass.", which stays true once the
+  checks have passed or failed. It said "#3 merges when its checks pass.", but nothing merges a
+  docs pull request by itself (U-107, F18).
+- The plan's docs, sent again when the app starts after a cut, also close the docs pull request
+  of a plan you rejected before (as the approval does) when they keep your commit on the plan's
+  pull request. A commit you push while they are being sent again stays, and the plan card links
+  the open pull request instead of saying the docs went to this computer. A failed look-up on
+  GitHub no longer stops them (U-107, F18, ADR 0058).
+- Reject on a plan says what it still does: on a repository "Nothing from this plan is written.
+  Forerunner opens a pull request with any standard docs the repository lacks.". It said
+  "Nothing is written.", and the project page's "You rejected the plan. Nothing was written."
+  now reads "Nothing from it was written." (U-107, F18).
+- When Merge on a pull request stops at one it builds on, only the pull requests that build on
+  that one say "#68 builds on #67, which is not merged yet: merge #67 first.". Another pull
+  request of the same press that does not build on it keeps its plain Merge on the Overview and
+  merges on its own (U-107, F25, ADR 0111).
 - A server a task made that opens its port and then crashes (it fails to read its config, say)
   is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
   server that never listens is no longer sent back for "it stopped before it listened (exit

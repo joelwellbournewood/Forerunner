@@ -74,7 +74,7 @@ a Claude key "Ready: 3 tasks. Claude is not connected." with **Connect Claude**,
 sessions are stopped "Ready: 3 tasks. Sessions are stopped.", the bar at the top having
 **Allow sessions again**); "Drafting the plan…" or "Planning failed: Claude did not answer" with **Try again** (without a
 Claude key: "Planning failed: Claude is not connected" with **Connect Claude**), or "You
-rejected the plan. Nothing was written." with **Draft a new plan**; "Done: all 7 tasks. Your
+rejected the plan. Nothing from it was written." with **Draft a new plan**; "Done: all 7 tasks. Your
 files: <folder>". On a repository, done work whose pull request is not merged yet is named:
 "Done: all 3 tasks. 1 pull request and 2 tasks wait for you on the Overview." with
 **Open Overview** (a pull request that waits for a commit in its task's folder, was closed,
@@ -851,7 +851,17 @@ hosting, for example) every accepted task goes live. When main changed after the
 repository has no automatic checks, nothing tests the two together, so that pull request waits
 for your Merge with one sentence. The autonomy level no longer decides merging (Trusted does not
 merge by itself). Forerunner's own docs pull requests merge only when you press Merge, as they
-are on GitHub now. If the pull requests cannot be listed, the Overview says why: no GitHub token
+are on GitHub now. When one of them clashes with main (one of its docs was put on main since),
+its row says "#3 clashes with main: Merge rebuilds Forerunner's docs on the current main and
+merges them."; Merge then makes it again from the current main, keeps every doc main has, and
+merges it ("Rebuilt #3 on main; merging it."). If main already has everything it added, Merge
+closes it with a comment and says "Closed #3: main already has everything it added." It does
+this only while the pull request is as Forerunner left it: when someone else pushed to it, you
+resolve the clash on GitHub as with any other. A task that writes one of the standard docs (a
+tests task writes docs/testing.md) has that doc taken out of Forerunner's open docs pull request
+before it starts, and when the docs from an approved plan open, the older docs pull request of
+the project closes with "Replaced by #4, the project's docs from the approved plan." If the
+pull requests cannot be listed, the Overview says why: no GitHub token
 (with **Connect GitHub**), a token GitHub refused, or GitHub not answering.
 
 **Open this version** on a row puts that pull request's files in a folder on this computer, so
@@ -941,7 +951,7 @@ tabs you see where it stands: "Drafting the plan from your brief…" (it usually
 the plan" with **Open**, "Planning failed" with what went wrong in words ("Claude did not
 answer (model call failed).", "Claude's plan could not be read. Forerunner asked Claude twice.",
 "Your Claude usage limit is reached. Try again once it resets.") and **Try again**, or "You
-rejected the plan. Nothing was written." with **Draft a new plan**. Without a Claude key the
+rejected the plan. Nothing from it was written." with **Draft a new plan**. Without a Claude key the
 failure says so; add one in Settings → Accounts and keys → Open the setup assistant, then Try
 again. When Claude's first answer cannot be used (not a plan, cut off, a part missing),
 Forerunner tells Claude what was wrong and asks once more before it says planning failed; both
@@ -1242,8 +1252,10 @@ The cards you meet most:
   without the task for you, say so ("drop the task that asks me for content", "I have nothing
   to give, use placeholders"): the new plan has none, and later changes do not bring it back. Your words are kept: if that draft fails, or Forerunner closes before it
   is done, **Try again** on the project page drafts it with them, and a second change on the
-  new plan adds to the first. **Reject** writes nothing; the project page then says "You
-  rejected the plan. Nothing was written." with **Draft a new plan**.
+  new plan adds to the first. **Reject** writes nothing from the plan; the project page then
+  says "You rejected the plan. Nothing from it was written." with **Draft a new plan**. A first
+  plan's Reject still adds the standard docs the project lacks, from templates: on a repository
+  as a pull request of its own, which the Reject button says before you press it.
 - **A task that failed**: after its tries (the critic sent it back each time) or when its run
   failed ("Claude did not answer"), one card, never one per try. **Try again** makes it ready to
   try again; type a note first if you know what to change, and the next attempt reads it.

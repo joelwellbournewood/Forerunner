@@ -416,6 +416,268 @@ describe("the UI client against the real daemon: Merge in the app (merge-in-app,
     ).toHaveLength(3);
   }, 120_000);
 
+  it("F18 (U-107): Forerunner's own docs pull request that clashes with main says Merge rebuilds it; the press rebuilds it on the current main, keeps the person's doc, and merges it", async () => {
+    // A repository of its own, so the scaffold's docs pull request is this project's.
+    const NAME = "clash";
+    await host.createRepo({
+      owner: "alice",
+      name: NAME,
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": "# clash\n" },
+    });
+    const repo = { owner: "alice", name: NAME };
+    const project = await pairBeforeTheRule(rt, client, {
+      name: "Clash",
+      goal: "A page",
+      repos: [`alice/${NAME}`],
+    });
+    const docsRow = async () =>
+      (await client.projectPullRequests(project.id)).waiting.find((w) => w.kind === "docs");
+    await eventually(
+      async () => (await docsRow()) !== undefined,
+      "the scaffold's docs pull request",
+      async () => JSON.stringify(await client.projectPullRequests(project.id)),
+      30_000,
+    );
+    const docs = await docsRow();
+    const number = docs?.number ?? 0;
+    expect(docs?.merge).toEqual({ state: "ready", canMerge: true, sentence: null, first: [] });
+    // The person writes one of its docs on main their own way.
+    const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() });
+    const pr = await github.getPullRequest(repo, number);
+    const added = (
+      (await (
+        await fetch(`${host.baseUrl}/repos/alice/${NAME}/pulls/${number}/files`, {
+          headers: { authorization: `Bearer ${token}` },
+        })
+      ).json()) as { filename: string }[]
+    ).map((f) => f.filename);
+    const doc = added.find((f) => f.startsWith("docs/") && f.endsWith(".md")) ?? "";
+    const other = added.find((f) => f !== doc && f.endsWith(".md")) ?? "";
+    expect(doc && other, JSON.stringify({ added, head: pr.head.ref })).toBeTruthy();
+    const mine = "# Mine\n\nWritten on main.\n";
+    await host.seedCommit(`alice/${NAME}`, { [doc]: mine }, "Write the status my way");
+    await host.settle();
+    expect((await github.getPullRequest(repo, number)).mergeable).toBe(false);
+    // The row says what Merge does, and keeps its Merge.
+    expect((await docsRow())?.merge).toEqual({
+      state: "ready",
+      canMerge: true,
+      // F18 round 4: the sentence also says what happens when nothing is left to add.
+      sentence: `#${number} clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them, or closes #${number} if nothing is left to add.`,
+      first: [],
+    });
+    expect(await client.mergePullRequest(project.id, number)).toEqual({
+      state: "queued",
+      sentence: `Rebuilt #${number} on main; merging it.`,
+      order: [number],
+    });
+    await eventually(
+      async () => (await github.getPullRequest(repo, number)).merged,
+      "the rebuilt docs pull request to be merged",
+      async () => JSON.stringify((await client.projectPullRequests(project.id)).waiting),
+      30_000,
+    );
+    // The person's doc stands on main; the rest of the docs came in.
+    expect((await github.getFile(repo, doc, "main"))?.content).toBe(mine);
+    expect(await github.getFile(repo, other, "main")).not.toBeNull();
+  }, 120_000);
+
+  it("F18 round 4 (U-107): a clashing docs pull request whose docs main already has, all of them, is closed by the press; the UI's client reads the answer as closed, not refused", async () => {
+    const NAME = "clash-closed";
+    await host.createRepo({
+      owner: "alice",
+      name: NAME,
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": "# clash\n" },
+    });
+    const repo = { owner: "alice", name: NAME };
+    const project = await pairBeforeTheRule(rt, client, {
+      name: "Clash closed",
+      goal: "A page",
+      repos: [`alice/${NAME}`],
+    });
+    const docsRow = async () =>
+      (await client.projectPullRequests(project.id)).waiting.find((w) => w.kind === "docs");
+    await eventually(
+      async () => (await docsRow()) !== undefined,
+      "the scaffold's docs pull request",
+      async () => JSON.stringify(await client.projectPullRequests(project.id)),
+      30_000,
+    );
+    const number = (await docsRow())?.number ?? 0;
+    const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() });
+    const pr = await github.getPullRequest(repo, number);
+    const added = (
+      (await (
+        await fetch(`${host.baseUrl}/repos/alice/${NAME}/pulls/${number}/files`, {
+          headers: { authorization: `Bearer ${token}` },
+        })
+      ).json()) as { filename: string }[]
+    ).map((f) => f.filename);
+    // The person puts every doc it adds on main, one of them their own way.
+    const copy: Record<string, string> = {};
+    for (const f of added) copy[f] = (await github.getFile(repo, f, pr.head.ref))?.content ?? "";
+    const doc = added.find((f) => f.startsWith("docs/") && f.endsWith(".md")) ?? "";
+    expect(doc, JSON.stringify(added)).toBeTruthy();
+    copy[doc] = "# Mine\n\nWritten on main.\n";
+    await host.seedCommit(`alice/${NAME}`, copy, "Add the docs by hand");
+    await host.settle();
+    expect((await github.getPullRequest(repo, number)).mergeable).toBe(false);
+    // Before: {"state":"refused","sentence":"Closed #N: main already has everything it added."},
+    // which the Overview showed as an error.
+    expect(await client.mergePullRequest(project.id, number)).toEqual({
+      state: "closed",
+      sentence: `Closed #${number}: main already has everything it added.`,
+      order: [],
+    });
+    expect(await github.getPullRequest(repo, number)).toMatchObject({
+      state: "closed",
+      merged: false,
+    });
+    expect(await docsRow()).toBeUndefined();
+  }, 120_000);
+
+  it("F18 round 5 (U-107): GitHub says the clash only at the merge itself and the rebuild leaves nothing to add: the press answers Merging, the pull request is closed, and the UI's client reads it in the view's closed, not as merged", async () => {
+    // Its own daemon with no settle waits, so the press's reads see GitHub's "unknown" and only
+    // the merge call itself finds the clash (the background's rebuild then closes it).
+    const vault = new MemoryVault();
+    await vault.set(SECRET_NAMES.github, token);
+    const own = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() }),
+        vault,
+        mergeSettleMs: [],
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "UTC",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: "sqlite::memory:",
+        },
+      },
+    );
+    try {
+      const NAME = "clash-closed-later";
+      await host.createRepo({
+        owner: "alice",
+        name: NAME,
+        private: true,
+        defaultBranch: "main",
+        initialFiles: { "README.md": "# clash\n" },
+      });
+      const repo = { owner: "alice", name: NAME };
+      const project = await pairBeforeTheRule(own.rt, own.client, {
+        name: "Clash closed later",
+        goal: "A page",
+        repos: [`alice/${NAME}`],
+      });
+      const docsRow = async () =>
+        (await own.client.projectPullRequests(project.id)).waiting.find((w) => w.kind === "docs");
+      await eventually(
+        async () => (await docsRow()) !== undefined,
+        "the scaffold's docs pull request",
+        async () => JSON.stringify(await own.client.projectPullRequests(project.id)),
+        30_000,
+      );
+      const number = (await docsRow())?.number ?? 0;
+      const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() });
+      const pr = await github.getPullRequest(repo, number);
+      const added = (
+        (await (
+          await fetch(`${host.baseUrl}/repos/alice/${NAME}/pulls/${number}/files`, {
+            headers: { authorization: `Bearer ${token}` },
+          })
+        ).json()) as { filename: string }[]
+      ).map((f) => f.filename);
+      const copy: Record<string, string> = {};
+      for (const f of added) copy[f] = (await github.getFile(repo, f, pr.head.ref))?.content ?? "";
+      const doc = added.find((f) => f.startsWith("docs/") && f.endsWith(".md")) ?? "";
+      expect(doc, JSON.stringify(added)).toBeTruthy();
+      copy[doc] = "# Mine\n\nWritten on main.\n";
+      host.ops.lazyMergeability = true;
+      host.ops.lazyNullReads = 3;
+      await host.seedCommit(`alice/${NAME}`, copy, "Add the docs by hand");
+      await host.settle();
+      expect(await own.client.mergePullRequest(project.id, number)).toEqual({
+        state: "queued",
+        sentence: `Merging #${number} as it is on GitHub now.`,
+        order: [number],
+      });
+      await eventually(
+        async () => (await github.getPullRequest(repo, number)).state === "closed",
+        "the docs pull request to be closed",
+        async () => JSON.stringify(await own.client.projectPullRequests(project.id)),
+        30_000,
+      );
+      await own.rt.pullRequests.idle();
+      expect((await github.getPullRequest(repo, number)).merged).toBe(false);
+      const view = await own.client.projectPullRequests(project.id);
+      expect(view.waiting.find((w) => w.number === number)).toBeUndefined();
+      expect(view.closed).toEqual([
+        { number, sentence: `Closed #${number}: main already has everything it added.` },
+      ]);
+    } finally {
+      host.ops.lazyMergeability = false;
+      host.ops.lazyNullReads = 1;
+      await own.rt.close();
+    }
+  }, 120_000);
+
+  it("F18 round 6 (U-107): Merge on a docs pull request whose check still runs: the UI's client reads a row that stays true once the check has passed, and the next Merge merges it", async () => {
+    const NAME = "docs-checks";
+    await host.createRepo({
+      owner: "alice",
+      name: NAME,
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": "# checks\n" },
+    });
+    const repo = { owner: "alice", name: NAME };
+    const project = await pairBeforeTheRule(rt, client, {
+      name: "Docs checks",
+      goal: "A page",
+      repos: [`alice/${NAME}`],
+    });
+    const docsRow = async () =>
+      (await client.projectPullRequests(project.id)).waiting.find((w) => w.kind === "docs");
+    await eventually(
+      async () => (await docsRow()) !== undefined,
+      "the scaffold's docs pull request",
+      async () => JSON.stringify(await client.projectPullRequests(project.id)),
+      30_000,
+    );
+    const number = (await docsRow())?.number ?? 0;
+    const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() });
+    const check = async (state: "pending" | "success") => {
+      const sha = (await github.getPullRequest(repo, number)).head.sha;
+      const res = await fetch(`${host.baseUrl}/repos/alice/${NAME}/statuses/${sha}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ state, context: "ci/build" }),
+      });
+      expect(res.status).toBe(201);
+    };
+    const words = `#${number} was not merged: its checks were still running. Press Merge again once they pass.`;
+    await check("pending");
+    expect((await client.mergePullRequest(project.id, number)).state).toBe("queued");
+    await rt.pullRequests.idle();
+    expect((await docsRow())?.merge).toMatchObject({ canMerge: true, sentence: words });
+    await check("success");
+    expect((await docsRow())?.merge).toMatchObject({ canMerge: true, sentence: words });
+    expect((await github.getPullRequest(repo, number)).merged).toBe(false);
+    await client.mergePullRequest(project.id, number);
+    await rt.pullRequests.idle();
+    expect((await github.getPullRequest(repo, number)).merged).toBe(true);
+    expect(await docsRow()).toBeUndefined();
+  }, 120_000);
+
   it("the merge mode is a setting per repository project: 'Merge automatically after review' asks a yes and the GET says the mode", async () => {
     const project = await pairBeforeTheRule(rt, client, {
       name: "Auto",

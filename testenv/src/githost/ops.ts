@@ -37,6 +37,12 @@ export class RepoOps {
    */
   lazyMergeability = false;
   /**
+   * F18 round 4 (U-107): with `lazyMergeability` on, how many `GET /pulls/:n` reads after the head
+   * or base moved still answer `mergeable: null` (GitHub may take several reads; the merge call
+   * itself always works it out). 1 by default, as before.
+   */
+  lazyNullReads = 1;
+  /**
    * L4-creds-22: GitHub's pull request follows a push to its branch a moment late (live check 4:
    * Merge pressed right after a push read the old head in the listing). With N > 0, after a
    * push the API shows the pull request's old head for its next N reads (listings included),
@@ -70,8 +76,8 @@ export class RepoOps {
    * Counted over every merge call of the host; setting it back to 0 means GitHub is done.
    */
   headModifiedRefusals = 0;
-  /** The base..head pair each pull request's read already started working out (lazy mode). */
-  private readonly lazyStarted = new WeakMap<object, string>();
+  /** The base..head pair each pull request's reads are working out, and how many read it (lazy mode). */
+  private readonly lazyStarted = new WeakMap<object, { pair: string; reads: number }>();
 
   constructor(
     private readonly store: HostStore,
@@ -428,8 +434,10 @@ export class RepoOps {
     }
     if (this.lazyMergeability && !opts.force) {
       const pair = `${base}..${head}`;
-      if (this.lazyStarted.get(issue) !== pair) {
-        if (opts.read) this.lazyStarted.set(issue, pair);
+      const seen = this.lazyStarted.get(issue);
+      const reads = seen?.pair === pair ? seen.reads : 0;
+      if (reads < this.lazyNullReads) {
+        if (opts.read) this.lazyStarted.set(issue, { pair, reads: reads + 1 });
         p.mergeable = null;
         p.mergeableState = "unknown";
         return;

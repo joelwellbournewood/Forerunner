@@ -79,7 +79,7 @@ export async function decisionViews(
         read === "approve"
           ? "Approved."
           : read === "reject"
-            ? "Rejected; nothing was written."
+            ? "Rejected; nothing from it was written."
             : "You asked for changes.",
       decidedBy: r.answered_by ?? r.human_id ?? "",
       decidedByName: await nameOf(r.answered_by ?? r.human_id ?? null),

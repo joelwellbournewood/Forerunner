@@ -383,7 +383,8 @@ event (a deleted head closes the PR), PRs whose base moved are recomputed silent
 `GET /pulls/:n`, at creation and after ref changes. With `host.ops.lazyMergeability = true` (W15-07)
 it is worked out as GitHub does: after the head or base moved, the first `GET /pulls/:n` answers
 `mergeable: null` (`unknown`) and starts it, a later read has the value, and a merge always works
-it out first. `PUT /pulls/:n/merge` refuses with `405
+it out first; `host.ops.lazyNullReads = N` (F18 round 4, default 1) makes the first N reads answer
+`null`. `PUT /pulls/:n/merge` refuses with `405
 Pull Request is not mergeable` when the PR is closed, merged or conflicting, `409` when `sha`
 does not match the head, and, with `host.ops.baseModifiedRefusals = N` (F19), `405 Base branch was
 modified. Review and try the merge again.` for the next N calls after its base moved; with
@@ -3248,7 +3249,7 @@ modules); no later describe there reads it.
 | `real-daemon-tasks.test.ts` | tasks and chat (the Tasks tab, the task drawer, checks, dependencies, briefs and plans, the Inbox's cards and answers, the conversation; U-105: a paused task gone on with, an edit's words) | 51 | 186 | 76 |
 | `real-daemon-start-check.test.ts` | the money a start needs (the start check, the estimates and the plan card's figure, the start line, the month's cap before a start) | 18 | 33 | 25 |
 | `real-daemon-budgets.test.ts` | budgets and caps (a pause at a budget, the month's cap, the CHF the person sets at the day's rate, what was spent) | 28 | 58 | 29 |
-| `real-daemon-merge.test.ts` | Merge in the app (the press, its refusals, a pull request closed or merged on GitHub before it; U-105: a docs pull request merged with the app's Merge in what the chat is told) | 8 | 32 | 78 |
+| `real-daemon-merge.test.ts` | Merge in the app (the press, its refusals, a pull request closed or merged on GitHub before it; U-105: a docs pull request merged with the app's Merge in what the chat is told; U-107: Forerunner's docs pull request rebuilt on main, closed, or left while its checks ran) | 8 | 36 | 78 |
 | `real-daemon-takeout.test.ts` | Open this version and Take this work out, and the lines that write to the person's work across a restart | 3 | 8 | 33 |
 | `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create) | 27 | 59 | 55 |
 | `real-daemon-github-waits.test.ts` | work that waits for GitHub (kept work, waiting pull requests, Mark done, the Done line, the Last result, the header's count) | 16 | 22 | 42 |

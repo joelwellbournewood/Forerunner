@@ -491,6 +491,45 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(await g.localBranches("nothing/")).toEqual([]);
   });
 
+  it("F18 round 4: a forced push with a lease is refused when the branch moved past it, even after a fetch", async () => {
+    const { url } = await bareRepo();
+    const root = mkdtempSync(join(tmpdir(), "fr-wt-lease-"));
+    const a = new GitOps({ cwd: join(root, "a"), identity });
+    const b = new GitOps({ cwd: join(root, "b"), identity });
+    await a.clone(url);
+    await a.createBranch("fr/docs", "origin/main");
+    writeFileSync(join(root, "a", "docs.md"), "# Docs\n");
+    const mine = await a.commitAll("docs");
+    await a.push("fr/docs");
+    // Someone else adds a commit on the branch.
+    await b.clone(url);
+    await b.createBranch("fr/docs", "origin/fr/docs");
+    writeFileSync(join(root, "b", "notes.md"), "# Notes\n");
+    await b.commitAll("notes");
+    await b.push("fr/docs");
+    // a rebuilds the branch from main: the fetch moves the remote-tracking ref to b's commit,
+    // so a bare lease would agree; the lease on a's own last push does not.
+    await a.fetch();
+    await a.createBranch("fr/docs", "origin/main");
+    writeFileSync(join(root, "a", "docs.md"), "# Docs, rebuilt\n");
+    await a.commitAll("docs again");
+    await expect(
+      a.push("fr/docs", { force: true, defaultBranch: "main", lease: mine.sha }),
+    ).rejects.toThrow(/stale info|rejected/);
+    expect(await b.resolveRef("HEAD")).toBe(
+      (await run(["git", "-C", url, "rev-parse", "fr/docs"])).stdout.trim(),
+    );
+    // With the lease on what the branch holds now, the same push goes through.
+    await a.push("fr/docs", {
+      force: true,
+      defaultBranch: "main",
+      lease: (await b.resolveRef("HEAD")) as string,
+    });
+    expect((await run(["git", "-C", url, "rev-parse", "fr/docs"])).stdout.trim()).toBe(
+      await a.resolveRef("HEAD"),
+    );
+  });
+
   it("never force-pushes the default branch and redacts tokens from errors", async () => {
     const g = new GitOps({ cwd: join(tmpdir(), "nope"), auth: { token: "secret-token" } });
     await expect(g.push("main", { force: true, defaultBranch: "main" })).rejects.toMatchObject({

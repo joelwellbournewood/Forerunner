@@ -1651,7 +1651,7 @@ describe("the UI client against the real daemon: the plan card (design §3.3)", 
       answer: "Reject",
     });
     expect(rejected.outcome).toBe(
-      "You rejected the plan. Nothing was written; you can draft a new plan from the project page.",
+      "You rejected the plan. Nothing from it was written; you can draft a new plan from the project page.",
     );
     expect(await client.tasks(project.id)).toEqual([]);
     expect((await client.intakeStatus(project.id)).state).toBe("rejected");
@@ -1662,7 +1662,7 @@ describe("the UI client against the real daemon: the plan card (design §3.3)", 
     // Home's row and the header say it in one sentence with the button (design §3.3, §5.1).
     expect((await client.project(project.id)).statusLine).toEqual({
       kind: "planning_failed",
-      text: "You rejected the plan. Nothing was written.",
+      text: "You rejected the plan. Nothing from it was written.",
       action: { kind: "retry", label: "Draft a new plan", to: null },
     });
     const again = await client.retryIntake(project.id);
