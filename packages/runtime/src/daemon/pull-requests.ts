@@ -35,6 +35,7 @@ import type {
   PullRequestPreviewAnswer,
 } from "./api-types.ts";
 import {
+  docsChecksRunningSentence,
   docsClashSentence,
   docsEmptyClosedSentence,
   docsRebuiltSentence,
@@ -417,6 +418,12 @@ export class ProjectPullRequests {
     string,
     { state: "merging" | "left_to_you"; sentence: string | null }
   >();
+  /**
+   * F18 (U-107, round 5): the docs pull requests a Merge's background closed (nothing left to
+   * add), by project, with what the press says about each, so the Overview says closed, not
+   * merged, once the row is gone. One listed open again is dropped.
+   */
+  private readonly docsClosed = new Map<string, { number: number; sentence: string }[]>();
 
   constructor(private readonly deps: ProjectPullRequestsDeps) {}
 
@@ -755,9 +762,12 @@ export class ProjectPullRequests {
         // head Forerunner's last push), whose merge state the listing does not carry. Round 4:
         // also a row a press left (its checks were running, say): main may have moved since, and
         // the clash is what the next press acts on.
+        // Round 5: confirmed on GitHub's head of the branch (one read, only on a clash): a push
+        // reaches the pull request a moment late, and the rebuild leaves someone's commit alone.
         const clash =
           !ruleSentence && clicked?.state !== "merging" && this.deps.docsRepair?.own(project, pr)
-            ? (await host.getPullRequest(ref, pr.number).catch(() => null))?.mergeable === false
+            ? (await host.getPullRequest(ref, pr.number).catch(() => null))?.mergeable === false &&
+              (await host.getBranchHead(ref, pr.head.ref).catch(() => null)) === pr.head.sha
             : false;
         rows.push({
           kind: "docs",
@@ -834,7 +844,19 @@ export class ProjectPullRequests {
       project.id,
       rows.filter((r) => r.kind === "docs" && r.merge?.canMerge !== false).length,
     );
-    return { repository, waiting: rows, error: null, errorKind: null, mode: modeView };
+    const closed = (this.docsClosed.get(project.id) ?? []).filter(
+      (c) => !prs.some((p) => p.number === c.number),
+    );
+    if (closed.length) this.docsClosed.set(project.id, closed);
+    else this.docsClosed.delete(project.id);
+    return {
+      repository,
+      waiting: rows,
+      error: null,
+      errorKind: null,
+      mode: modeView,
+      ...(closed.length ? { closed } : {}),
+    };
   }
 
   /**
@@ -1036,6 +1058,10 @@ export class ProjectPullRequests {
             const done = await repair.rebuild(fresh, now).catch(notRebuilt);
             if (done.outcome === "closed") {
               this.docs.delete(row.url);
+              this.closedByPress(project.id, {
+                number,
+                sentence: docsEmptyClosedSentence(number, now.base.ref, done.left),
+              });
               return;
             }
             if (done.outcome === "rebuilt") out = await merge.mergeAsIs(input);
@@ -1045,7 +1071,13 @@ export class ProjectPullRequests {
           this.docs.delete(row.url);
           // merged-actions: the task's row reads "Taken out in #9".
           if (row.kind === "take_out") await this.deps.takeOuts?.merged(project.id, row.number);
-        } else this.docs.set(row.url, { state: "left_to_you", sentence: out.sentence });
+        } else
+          this.docs.set(row.url, {
+            state: "left_to_you",
+            // F18 round 5: nothing merges it when its checks pass (it has no task to retry).
+            sentence:
+              out.status === "checks_pending" ? docsChecksRunningSentence(number) : out.sentence,
+          });
       });
       return {
         state: "queued",
@@ -1309,6 +1341,12 @@ export class ProjectPullRequests {
     if (!taskId) return null;
     const record = await this.deps.store.mergeRecord.forTask(taskId);
     return record ? owedMergeWait(record) : null;
+  }
+
+  /** F18 round 5: a docs pull request a Merge's background closed (`docsClosed`, the last 20). */
+  private closedByPress(projectId: string, c: { number: number; sentence: string }): void {
+    const kept = (this.docsClosed.get(projectId) ?? []).filter((x) => x.number !== c.number);
+    this.docsClosed.set(projectId, [...kept, c].slice(-20));
   }
 
   /** Every merge started here has ended (tests, the daemon's close). */

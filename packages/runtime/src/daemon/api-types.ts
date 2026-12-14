@@ -2061,6 +2061,12 @@ export const ProjectPullRequestsView = z.object({
   errorKind: z.enum(["no_token", "refused", "unreachable"]).nullable().optional(),
   /** Who merges the project's accepted work (merge-in-app), for the Overview's line. */
   mode: z.object({ key: z.enum(["you", "after_review"]), label: z.string() }).optional(),
+  /**
+   * F18 (U-107, round 5): Forerunner's docs pull requests a Merge closed in the background (its
+   * rebuild left nothing to add), with the sentence to say instead of "Merged #N."; absent when
+   * none, and from an older daemon.
+   */
+  closed: z.array(z.object({ number: z.number().int(), sentence: z.string() })).optional(),
 });
 export type ProjectPullRequestsView = z.infer<typeof ProjectPullRequestsView>;
 
@@ -4484,7 +4490,7 @@ export const DAEMON_ROUTES = {
   onGitHub:
     "GET /projects/:id/github (OnGitHubView: the other Forerunners of the project as its status issue and their pull requests say, from the last read of GitHub; the project counts as shown, so it is read again within about a minute; w8-github-feed)",
   projectPullRequests:
-    "GET /projects/:id/pull-requests (ProjectPullRequestsView: the linked repository with its page and the open pull requests that wait for the person: each done task's, with who checked it (review: critic, you or none), and Forerunner's docs PRs (review null), read from the git host when asked; error in words when the host does not answer; repository null without one; ADR 0106)",
+    "GET /projects/:id/pull-requests (ProjectPullRequestsView: the linked repository with its page and the open pull requests that wait for the person: each done task's, with who checked it (review: critic, you or none), and Forerunner's docs PRs (review null), read from the git host when asked; error in words when the host does not answer; repository null without one; closed: the docs PRs a Merge closed in the background with the sentence to say, F18 round 5; ADR 0106)",
   mergePullRequest:
     "POST /projects/:id/pull-requests/:number/merge (PullRequestMergeAnswer, at once: queued with the order the merges run in, the pull requests it builds on first, each a merge commit through the merge step with the person's click as its approval; refused with the sentence why; closed with the sentence when Forerunner's own docs pull request had nothing left to add once rebuilt, F18 round 4; merge-in-app)",
   previewPullRequest:

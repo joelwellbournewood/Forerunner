@@ -1368,11 +1368,14 @@ export class ProjectDocs implements ProjectDocsPort {
           res.marker?.status === "created" ||
           res.marker?.status === "replaced";
         if (wrote) return "rebuilt";
-        await closeEmptyDocsPr(this.deps.host, target.repo, pr.number, {
-          base: target.base,
-          left: words.left ?? [],
-        });
-        return "closed";
+        const closed = await closeEmptyDocsPr(
+          this.deps.host,
+          target.repo,
+          pr.number,
+          { base: target.base, left: words.left ?? [] },
+          { branch: pr.head.ref, lease },
+        );
+        return closed ? "closed" : "stopped";
       } finally {
         await this.settle(git, dir, target).catch((err: unknown) =>
           this.logger.warn("this computer's copy was not put back on the default branch", {

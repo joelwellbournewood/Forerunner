@@ -306,7 +306,11 @@ Decided:
    head Forerunner recorded. Otherwise the record is dropped, and that pull request keeps the
    earlier behaviour for good (point 1 of the third round). Every rebuild's force-push names its
    lease, the recorded head, and the rebuild stops unless the pull request's head is that one, so
-   a commit pushed in between makes git refuse the push.
+   a commit pushed in between makes git refuse the push. (Added in the fifth round: the cases Q3,
+   Q3b and Q3c in `intake-docs-own-head.test.ts` pin this lease. GitHub's pull request still shows
+   Forerunner's head after the person pushed, so only the lease stops the plan's rebuild at a
+   tests task's start (Q3) and at Merge (Q3b), and the scaffold's at a task's start (Q3c). Each
+   case fails when its lease is taken out.)
 2. **Merge waits for GitHub's answer.** While GitHub answers "unknown", the press reads the pull
    request again with the waits of ADR 0111's amendment of 2026-12-10 (1, 2, 4 and 8 s) before
    it decides. A docs pull request that adds or changes a doc a task already started writes is
@@ -337,3 +341,68 @@ Decided:
    since (one force-push and one comment, nothing lost), because telling that apart from a
    branch that removes the doc (Forerunner's scaffold removes its untouched status template) is
    not a one-line condition.
+
+## Amendment (2026-12-14, step 3 of the real-project round, fifth round): a resumed write, closes and the view read GitHub's branch; one rebuild at a time; true words after a press (F18, U-107)
+
+The review of the fourth round found one more way to lose the person's commit, and words that
+were untrue:
+
+- A plan's docs write cut short after GitHub opened its pull request (Quit now, a crash) is sent
+  again at the next start (`resumeCutDocs`). That second write force-pushed the branch with the
+  bare lease. A commit the person had pushed to the pull request in between was dropped.
+- A close (the plan's replacing the scaffold's, or a rebuild that found nothing left to add)
+  judged the head by what GitHub's pull request showed. Right after a push that can still be the
+  old head, so a pull request the person had just pushed to could be closed. The row's "clashes
+  with main: Merge rebuilds ..." was decided on the same stale head.
+- Two rebuilds of one pull request could run at once (a task's start and the person's Merge).
+  They wrote in the same working copy, and the second could close a pull request that still had
+  content.
+- When the clash showed only at the merge itself and the rebuild in the background left nothing
+  to add, the pull request was closed, but the Overview said "Merged #N." because its row had
+  gone.
+- A docs pull request whose checks still ran after Merge said "#N merges when its checks pass."
+  Nothing merges a docs pull request unattended (it has no task, so the watcher's retry does not
+  take it), so it never merged.
+
+Decided:
+
+1. **A resumed write keeps what is on GitHub.** When an open pull request on the branch names
+   this project and GitHub's head of the branch is not the head Forerunner recorded (or nothing
+   is recorded), nothing is pushed. That pull request is the outcome: the card records it, and no
+   second pull request opens. Otherwise the branch is replaced with the recorded head as the
+   force-push's lease. The head is recorded only through `docsPushCovers`.
+2. **A close reads GitHub's branch.** `closeEmptyDocsPr` and the close of a replaced scaffold
+   pull request go ahead only while GitHub's head of the branch (`getBranchHead`) is still the
+   recorded head. Otherwise the pull request stays open with no comment, and the rebuild reads
+   `stopped`. The row's clash sentence is confirmed the same way, with one more read, and only
+   when GitHub says it clashes.
+3. **One rebuild at a time per project.** `DocsRepair.rebuild` waits for the one before it. Then
+   it decides on the project as it is now, so a pull request that the first rebuild pushed to is
+   left alone (`stopped`).
+4. **The Overview says closed, not merged.** The pull-requests view carries `closed` (number and
+   sentence) for a docs pull request a Merge closed in the background. The Overview's line says
+   "Closed #N: main already has everything it added." instead of "Merged #N.". The fake daemon
+   answers the same way.
+5. **A docs row whose checks still run says what to do.** The row reads "#N's checks are still
+   running: press Merge again once they pass.". This changes the words, not the behaviour:
+   enabling auto-merge on GitHub, or a retry for pull requests with no task, would be a larger
+   change, and the person's press already merges once the checks pass.
+6. What the tests show (`intake-docs-own-head.test.ts`):
+   - the resumed write with the person's push, and without it;
+   - Q3, Q3b and Q3c (the lease);
+   - Q2 (the person's push, the switch's refresh, a restart, then a tests task);
+   - LAG-2, Q4 and Q4b (closes while the pull request shows the old head);
+   - LAG-1 (the row);
+   - CONC (two rebuilds at once);
+   - CHECKS;
+   - the background close, read through the daemon's route;
+   - S3 (a default branch named trunk) and S6 (more than 200 newer approval cards).
+
+   `real-daemon-merge.test.ts` reads the background close with the UI's own client. The
+   Overview's test reads it on the screen.
+7. Still known limits, left as they are: a write that started but pushed nothing before the
+   cut; a scaffold refresh that rewrites a description the person edited; the Reject words of an
+   empty repository; two tests tasks that write the same doc. A push that lands between the
+   resumed write's read of the branch and its own push is refused by the lease, and the start
+   then logs the failure. No test drives that window.
+

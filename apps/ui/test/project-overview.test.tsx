@@ -1758,6 +1758,27 @@ describe("w8-repo-guide, wave 8", () => {
     expect(within(files).queryByTestId("merge-error")).toBeNull();
     expect(within(files).queryByTestId("merge-answer")).toBeNull();
   });
+
+  // Round 5: GitHub said the clash only at the merge itself, and the rebuild in the background
+  // left nothing to add, so the pull request was closed after the press answered "Merging #5 as
+  // it is on GitHub now.". Before, its row going read as "Merged #5.".
+  it("F18 (U-107): a docs pull request the Merge's background closes reads as closed, not merged, once its row goes", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.pullRequests.proj_atlas = { waiting: [docsRow(5)], error: null };
+    harness.daemon.state.pullRequestDocsRebuild["proj_atlas#5"] = "closed_later";
+    renderApp("/projects/proj_atlas", harness);
+    const files = await screen.findByTestId("your-files");
+    await user.click(await within(files).findByTestId("pr-merge", {}, ANSWER));
+    expect(await within(files).findByTestId("prs-none", {}, { timeout: 10_000 })).toHaveTextContent(
+      "No pull request waits for you.",
+    );
+    expect(within(files).getByTestId("merge-answer")).toHaveTextContent(
+      /^Closed #5: main already has everything it added\.$/,
+    );
+    expect(within(files).getByTestId("merge-answer")).not.toHaveTextContent(/Merged/);
+    expect(within(files).queryByTestId("merge-error")).toBeNull();
+  });
 });
 
 describe("w8i-carried-minor, wave 8", () => {

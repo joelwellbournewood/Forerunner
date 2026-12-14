@@ -961,7 +961,10 @@ function RepositoryFiles({
   // line kept the click's "Merging #12 and #13 in order." above rows that said neither could
   // merge). Unknown while the list cannot be read: the line goes and the error says why.
   const listed = prs.data !== null && prs.data !== undefined && !prs.data.error;
-  const outcome = pressed && listed && !following ? pressedOutcome(pressed.order, waiting) : null;
+  const outcome =
+    pressed && listed && !following
+      ? pressedOutcome(pressed.order, waiting, prs.data?.closed ?? [])
+      : null;
   const press = async (pr: ProjectPullRequestView) => {
     setBusy(true);
     setMergeError(null);
@@ -1358,13 +1361,26 @@ export const MERGE_POLL_MS = 1500;
  * What a Merge came to once none of its pull requests is in flight: "Merged #2, #3 and #4."
  * when all are gone from the list (merged); otherwise those not merged, whose rows each say why
  * (a check failed, it waits for its checks or behind one that does, a rule): "Merged #2. #3 and
- * #4 are not merged yet: each row below says why."
+ * #4 are not merged yet: each row below says why." F18 (U-107, round 5): a docs pull request the
+ * Merge closed in the background instead (the view's `closed`) is said with the daemon's
+ * sentence ("Closed #5: main already has everything it added."), never as merged.
  */
-function pressedOutcome(order: readonly number[], waiting: readonly ProjectPullRequestView[]) {
+function pressedOutcome(
+  order: readonly number[],
+  waiting: readonly ProjectPullRequestView[],
+  closed: readonly { number: number; sentence: string }[],
+) {
   const name = (n: number) => `#${n}`;
   const left = order.filter((n) => waiting.some((w) => w.number === n));
-  const merged = order.filter((n) => !left.includes(n));
-  const done = merged.length ? `Merged ${andWords(merged.map(name))}.` : "";
+  const closedOf = (n: number) => closed.find((c) => c.number === n);
+  const shut = order.filter((n) => !left.includes(n) && closedOf(n));
+  const merged = order.filter((n) => !left.includes(n) && !closedOf(n));
+  const done = [
+    merged.length ? `Merged ${andWords(merged.map(name))}.` : "",
+    ...shut.map((n) => closedOf(n)?.sentence ?? ""),
+  ]
+    .filter(Boolean)
+    .join(" ");
   if (!left.length) return done;
   const notYet =
     left.length === 1

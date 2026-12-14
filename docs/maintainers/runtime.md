@@ -2005,6 +2005,58 @@ remote-tracking ref the rebuild's own fetch had just moved, so a commit pushed i
 overwritten. The plan's rebuild now writes on the pull request's own branch, updates its
 description (both rebuilds: the "Left to the tasks that write them" line included) and lists the
 project's own approval cards with no limit (before, the newest 200 of every project's).
+`intake-docs-own-head.test.ts` pins the lease with Q3, Q3b and Q3c (round 5). In each, GitHub's
+pull request still shows Forerunner's head after the person pushed (`host.ops.pullHeadLag =
+50`, set back to 0 in each case). So only the lease stops the plan's rebuild at a tests task's
+start (Q3) and at Merge (Q3b), and the scaffold's at a task's start (Q3c). Each case fails with
+its lease taken out: at `writeDocsAsPullRequest` for Q3 and Q3b, at `scaffoldOnBranch` for Q3c.
+
+**What else reads GitHub's branch, and one rebuild at a time** (F18, round 5).
+- *A resumed write.* The approval's docs write sent again at a start (`resumeCutDocs`, after a
+  cut once GitHub had opened the pull request) used to force-push with the bare lease, over a
+  commit the person had pushed in between. Now `writeDocsAsPullRequest`, outside a rebuild,
+  finds the open pull request on the branch that names this project (`openDocsPrOn`). If
+  GitHub's head of the branch (`getBranchHead`) is not the recorded head, or nothing is
+  recorded, it pushes nothing and returns that pull request as the outcome: the card records
+  it, and no second pull request opens. Otherwise it pushes with the recorded head as the lease.
+  The record goes through `docsPushCovers`.
+- *Closes.* `closeEmptyDocsPr` (`loop/task-docs.ts`, both rebuilds) takes `{ branch, lease }`
+  and closes only while `getBranchHead` is still the lease; otherwise it writes nothing and
+  returns false, and the rebuild reads `stopped`. `closeReplacedScaffoldPrs` checks the same.
+  Before, both judged by the head GitHub's pull request showed, which lags a push.
+- *The row.* The view's clash ("#N clashes with main: Merge rebuilds ...") is confirmed with one
+  `getBranchHead` read, only when GitHub says `mergeable: false`.
+- *One rebuild at a time.* `DocsRepair.rebuild` runs one at a time per project (`oneAtATime`).
+  After the one before it, it reads the project again and checks `own` on the pull request it
+  was given, so a pull request that rebuild pushed to is `stopped`. Before, two rebuilds at once
+  (a task's start and a Merge) shared the intake's working copy, and the second could close a
+  pull request that still had content.
+- *A background close.* When the clash shows only at the merge and the rebuild then finds
+  nothing left to add, `ProjectPullRequests` keeps that number and sentence by project
+  (`docsClosed`, in memory, the last 20; one listed open again is dropped). The view returns
+  them as `closed`, so the Overview says "Closed #N: main already has everything it added."
+  instead of "Merged #N.".
+- *Checks still running.* A docs or take-out row whose Merge found a check still running
+  (`checks_pending`) says "#N's checks are still running: press Merge again once they pass."
+  (`docsChecksRunningSentence`). Nothing merges such a pull request unattended: `mergeAsIs` has
+  no session, so it does not wait for checks; the watcher's retry pass takes only task merge
+  records; and the app never turns on GitHub's auto-merge. Before, the row said "#N merges when
+  its checks pass.", which was not true.
+
+The round-5 cases in `intake-docs-own-head.test.ts`:
+- the resumed write with and without the person's push;
+- Q2 (the person's push, the switch's refresh, a restart, a tests task);
+- LAG-2, Q4 and Q4b (closes while the pull request shows the old head);
+- LAG-1 (the row);
+- CONC (two rebuilds at once);
+- CHECKS;
+- the background close through the route;
+- S3 (default branch `trunk`) and S6 (more than 200 newer approval cards).
+
+Not covered: a push that lands between the resumed write's read and its push. The lease refuses
+it, and the start logs the failure. Also not covered: a write cut before it pushed anything; a
+scaffold refresh that rewrites a description the person edited; an empty repository's Reject
+words; and two tests tasks (below).
 
 **Merge waits for GitHub's answer** (F18, round 4). GitHub answers `mergeable: null` for a moment
 after main or the branch moved, and the press read that as "no clash", merged as it was, and the
@@ -4428,7 +4480,10 @@ step 3, 13 Dec 2026; no repository setting was changed to find out). The "Merge 
 reference (https://docs.github.com/en/rest/pulls/pulls?apiVersion=2022-11-28#merge-a-pull-request)
 lists 200, 403, 404, `405 Method Not Allowed if merge cannot be performed`, `409 Conflict if sha
 was provided and pull request head did not match` and 422, with no example message for 405 or
-409 (read again on 14 Dec 2026, F18 round 4: unchanged); "About protected branches"
+409 (read again on 14 Dec 2026, F18 round 4: unchanged; and in round 5: still unchanged, and
+the page now also documents `PUT .../pulls/{n}/merge-async`, whose 202 only queues the merge
+and which says "Branch protection rules and repository rules are not run at this stage", so it
+answers nothing about strict either; Forerunner does not call it); "About protected branches"
 (https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 says only that with strict checks "the branch must be up to date with the base branch before
 merging"; GraphQL's `MergeStateStatus` has `BEHIND` ("The head ref is out of date.",

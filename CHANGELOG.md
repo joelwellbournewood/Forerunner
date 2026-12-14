@@ -211,6 +211,17 @@ Problems and their status, released or not, are tracked in
   as it is and then says "resolve the conflict on GitHub": it waits for GitHub to work out the
   clash and rebuilds it first. A rebuilt docs pull request's description lists what it carries
   now (U-107, F18, ADR 0058).
+- The plan's docs, sent again when the app starts after a cut (Quit now, a crash), keep a commit
+  you pushed to their pull request in the meantime, and no second pull request opens. A docs
+  pull request you have just pushed to is not closed, and its row promises no rebuild, while
+  GitHub's pull request still shows the old commit. Two rebuilds of one docs pull request no
+  longer run at once (U-107, F18, ADR 0058).
+- A docs pull request that Merge closes after it started (GitHub showed the clash only at the
+  merge, and main had everything it added) now reads "Closed #3: main already has everything it
+  added." on the Overview. It read "Merged #3." (U-107, F18).
+- A docs pull request whose checks still run after Merge says "#3's checks are still running:
+  press Merge again once they pass." It said "#3 merges when its checks pass.", but nothing
+  merges a docs pull request by itself (U-107, F18).
 - Reject on a plan says what it still does: on a repository "Nothing from this plan is written.
   Forerunner opens a pull request with any standard docs the repository lacks.". It said
   "Nothing is written.", and the project page's "You rejected the plan. Nothing was written."

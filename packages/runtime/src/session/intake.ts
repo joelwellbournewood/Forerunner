@@ -65,6 +65,7 @@ import {
   type DocsRebuild,
   docsHeadOf,
   docsOpenTasksWrite,
+  docsPushCovers,
   ownDocsHead,
   recordDocsHead,
 } from "../loop/task-docs.ts";
@@ -3362,14 +3363,38 @@ export class IntakeService {
     // default branch (before: the push was refused as not a fast-forward and no pull request
     // opened). Never the default branch.
     const onHost = await git.hasRef(`origin/${branch}`);
+    // F18 (U-107, round 5): a write sent again at a start (`resumeCutDocs`) whose pull request
+    // GitHub already opened. Its branch is replaced only while GitHub's head of it is still the
+    // commit Forerunner recorded, with that commit as the force-push's lease; once anyone else
+    // pushed to it (or nothing was recorded), nothing is pushed and that pull request is the
+    // outcome, as it is on GitHub.
+    const resumed = !opts.rebuild && onHost ? await this.openDocsPrOn(project, repo, branch) : null;
+    const recorded = resumed
+      ? docsHeadOf(await this.deps.store.project.mustGet(project.id), branch)
+      : null;
+    if (resumed && (!recorded || (await host.getBranchHead(repo, branch)) !== recorded)) {
+      this.logger.info("intake docs pull request kept as it is on GitHub", {
+        projectId: project.id,
+        prUrl: resumed.htmlUrl,
+      });
+      return { target: "repository", repo: fullName, branch, prUrl: resumed.htmlUrl, ...r };
+    }
+    const lease = opts.rebuild?.lease ?? recorded;
     await git.push(branch, {
       force: onHost,
       defaultBranch: info.defaultBranch,
-      ...(opts.rebuild ? { lease: opts.rebuild.lease } : {}),
+      ...(lease ? { lease } : {}),
     });
     // F18 (U-107, round 3): the head this push left (`ownDocsHead`): the branch was made fresh
-    // from the default branch, so it is Forerunner's work alone.
-    await recordDocsHead(this.deps.store, project.id, branch, commit.sha);
+    // from the default branch (round 5: and a branch GitHub had was replaced only over
+    // Forerunner's own commit), so it is Forerunner's work alone.
+    const now = await this.deps.store.project.mustGet(project.id);
+    await recordDocsHead(
+      this.deps.store,
+      project.id,
+      branch,
+      docsPushCovers(now, branch, { fresh: true, hostHead: null }) ? commit.sha : null,
+    );
     // W8a-left-20, W8b-left-1: the guide is rendered from the project's facts, not from a
     // template, so it is listed apart; the name is the one the guide and the board write.
     const name = guideNameOf(project.name);
@@ -3423,14 +3448,7 @@ export class IntakeService {
     // request (Quit now, a crash) is sent again at the next start (`resumeCutDocs`): the open
     // pull request on this branch that names this project is the one, never a second one.
     const pr = await opening.catch(async (e: unknown) => {
-      const ids = projectIdsOf(project).map((id) => id.toLowerCase());
-      const open = await host
-        .listPullRequests(repo, { state: "open", head: branch })
-        .catch(() => []);
-      const mine = open.find((p) => {
-        const named = readForerunnerMarker(p.body)?.project?.toLowerCase();
-        return !!named && ids.includes(named);
-      });
+      const mine = await this.openDocsPrOn(project, repo, branch).catch(() => null);
       if (!mine) throw e;
       return mine;
     });
@@ -3451,11 +3469,23 @@ export class IntakeService {
     return { target: "repository", repo: fullName, branch, prUrl: pr.htmlUrl, ...r };
   }
 
+  /** The open pull request on `branch` whose hidden mark names this project, if any. */
+  private async openDocsPrOn(project: ProjectRow, repo: RepoRef, branch: string) {
+    const ids = projectIdsOf(project).map((id) => id.toLowerCase());
+    const open = await this.deps.gitHost.listPullRequests(repo, { state: "open", head: branch });
+    return (
+      open.find((p) => {
+        const named = readForerunnerMarker(p.body)?.project?.toLowerCase();
+        return !!named && ids.includes(named);
+      }) ?? null
+    );
+  }
+
   /**
    * F18 (U-107, round 3): closes this project's own open scaffold docs pull requests, each with
    * one comment naming the plan's (#`by`). Only one whose head is still Forerunner's own last
-   * push (`ownDocsHead`) is closed: a pull request someone else pushed to, or one an earlier
-   * version opened, stays open as it is.
+   * push (`ownDocsHead`, and round 5: GitHub's head of its branch too) is closed: a pull request
+   * someone else pushed to, or one an earlier version opened, stays open as it is.
    */
   private async closeReplacedScaffoldPrs(project: ProjectRow, repo: RepoRef, by: number) {
     const host = this.deps.gitHost;
@@ -3463,6 +3493,9 @@ export class IntakeService {
     for (const branch of scaffoldBranchesOf(now)) {
       for (const pr of await host.listPullRequests(repo, { state: "open", head: branch })) {
         if (!isProjectDocsPr(now, pr) || !ownDocsHead(now, pr)) continue;
+        // F18 round 5: GitHub's head of the branch, not the head its listing shows (a push
+        // reaches the pull request a moment late): someone's commit there keeps it open.
+        if ((await host.getBranchHead(repo, pr.head.ref)) !== pr.head.sha) continue;
         await host.commentOnPullRequest(
           repo,
           pr.number,
@@ -3529,11 +3562,14 @@ export class IntakeService {
       rebuild: { branch: pr.head.ref, lease, number: pr.number, htmlUrl: pr.htmlUrl },
     });
     if (docs.target === "repository" && !docs.prUrl) {
-      await closeEmptyDocsPr(this.deps.gitHost, repo, pr.number, {
-        base: pr.base.ref,
-        left: words.left ?? [],
-      });
-      return "closed";
+      const closed = await closeEmptyDocsPr(
+        this.deps.gitHost,
+        repo,
+        pr.number,
+        { base: pr.base.ref, left: words.left ?? [] },
+        { branch: pr.head.ref, lease },
+      );
+      return closed ? "closed" : "stopped";
     }
     await this.recordDocsOutcome(project, docs);
     const after = await this.deps.store.humanRequest.mustGet(row.id);

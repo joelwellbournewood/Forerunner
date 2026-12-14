@@ -195,13 +195,21 @@ export function emptyDocsPrComment(base: string, left: readonly string[] = []): 
   return `Closed by Forerunner: ${base} has the rest, and ${left.join(", ")} ${one ? "is" : "are"} left to the ${one ? "task that writes it" : "tasks that write them"}.`;
 }
 
-/** Closes a docs pull request that has nothing left to add, with one comment saying so. */
+/**
+ * Closes a docs pull request that has nothing left to add, with one comment saying so. F18
+ * (U-107, round 5): only while GitHub's head of its branch is still `own.lease`, the commit
+ * Forerunner recorded (GitHub's pull request can show the old head for a moment after someone
+ * pushed); otherwise nothing is written and false comes back.
+ */
 export async function closeEmptyDocsPr(
   host: GitHost,
   repo: RepoRef,
   number: number,
   words: { base: string; left?: readonly string[] },
-) {
+  own: { branch: string; lease: string },
+): Promise<boolean> {
+  if ((await host.getBranchHead(repo, own.branch)) !== own.lease) return false;
   await host.commentOnPullRequest(repo, number, emptyDocsPrComment(words.base, words.left));
   await host.updatePullRequest(repo, number, { state: "closed" });
+  return true;
 }

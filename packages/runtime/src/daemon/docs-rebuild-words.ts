@@ -30,3 +30,12 @@ export function docsEmptyClosedSentence(
   const one = left.length === 1;
   return `Closed #${number}: ${base} has the rest, and ${left.join(", ")} ${one ? "is" : "are"} left to the ${one ? "task that writes it" : "tasks that write them"}.`;
 }
+
+/**
+ * F18 (U-107, round 5): the row of a docs (or take-out) pull request whose Merge found a check
+ * still running. Nothing merges such a pull request unattended (it has no task), so the row says
+ * what the person does next.
+ */
+export function docsChecksRunningSentence(number: number): string {
+  return `#${number}'s checks are still running: press Merge again once they pass.`;
+}

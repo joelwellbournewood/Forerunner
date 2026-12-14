@@ -8,7 +8,7 @@ import type { TaskRow } from "@forerunner/state";
 import { FakeGitHost } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
 import { expect } from "vitest";
-import { PullRequestMergeAnswer } from "../src/daemon/api-types.ts";
+import { ProjectPullRequestsView, PullRequestMergeAnswer } from "../src/daemon/api-types.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { requestView } from "../src/daemon/views.ts";
@@ -64,6 +64,8 @@ export interface WorldOptions {
   plans?: number;
   /** The waits for GitHub's answers after a push or a refused merge (compose's `mergeSettleMs`). */
   mergeSettleMs?: readonly number[];
+  /** The repository's default branch (default `main`). */
+  defaultBranch?: string;
 }
 
 /** The planner's reply, shaped as the real project's: a coder task, the testers' tasks, docs. */
@@ -132,7 +134,7 @@ export async function world(o: WorldOptions) {
     owner: "alice",
     name: "app",
     private: true,
-    defaultBranch: "main",
+    defaultBranch: o.defaultBranch ?? "main",
     initialFiles: {
       "README.md": "# app\n",
       ...(o.mainHasPlaceholder ? { "docs/testing.md": placeholder } : {}),
@@ -370,7 +372,11 @@ export async function world(o: WorldOptions) {
             },
           }),
         },
-        repoFor: async () => ({ clone: host.cloneUrl(FULL), repo: REPO, base: "main" }),
+        repoFor: async () => ({
+          clone: host.cloneUrl(FULL),
+          repo: REPO,
+          base: o.defaultBranch ?? "main",
+        }),
         worktreeRoot: join(dirs.worktrees, "runs"),
         token: ghToken,
         identity,
@@ -476,6 +482,15 @@ export async function world(o: WorldOptions) {
     async row(n: number) {
       const view = await rt.pullRequests.view(await rt.store.project.mustGet(project.id));
       return view.waiting.find((r) => r.number === n);
+    },
+    /**
+     * The Overview's list through the daemon's route (`GET /projects/:id/pull-requests`), read
+     * with the schema the app reads it with.
+     */
+    async viewRoute() {
+      const res = await req(`/projects/${project.id}/pull-requests`);
+      expect(res.status).toBe(200);
+      return ProjectPullRequestsView.parse(await res.json());
     },
     /**
      * A guide fact changes on main (someone adds a test script to package.json), and a session

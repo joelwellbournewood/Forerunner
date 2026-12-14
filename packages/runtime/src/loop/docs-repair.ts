@@ -63,6 +63,8 @@ const SETTLE_MS: readonly number[] = [1000, 2000, 4000, 8000];
 
 export class DocsRepair {
   private readonly logger = log("docs-repair");
+  /** F18 round 5: the rebuild under way, by project (one at a time: `rebuild`). */
+  private readonly rebuilding = new Map<string, Promise<unknown>>();
 
   constructor(private readonly deps: DocsRepairDeps) {}
 
@@ -74,9 +76,31 @@ export class DocsRepair {
   /**
    * The docs pull request rebuilt on the default branch as it is now (see the class). After a
    * rebuild, GitHub is given a few seconds to show the pushed head and to work out whether it
-   * merges, as F19 waits, so the merge that follows names the new head.
+   * merges, as F19 waits, so the merge that follows names the new head. Round 5: one at a time
+   * per project (a task's start and the person's Merge can ask together), each deciding on the
+   * project as it is once the one before has finished: a pull request that rebuild pushed to is
+   * no longer at the head this caller read, so it is left as it is (`stopped`).
    */
   async rebuild(project: ProjectRow, pr: PullRequestInfo): Promise<DocsRebuildDone> {
+    return this.oneAtATime(project.id, async () => {
+      const now = (await this.deps.store.project.get(project.id)) ?? project;
+      return this.rebuildNow(now, pr);
+    });
+  }
+
+  private async oneAtATime<T>(projectId: string, fn: () => Promise<T>): Promise<T> {
+    const before = this.rebuilding.get(projectId) ?? Promise.resolve();
+    const run = before.then(fn);
+    const tail = run.catch(() => undefined);
+    this.rebuilding.set(projectId, tail);
+    try {
+      return await run;
+    } finally {
+      if (this.rebuilding.get(projectId) === tail) this.rebuilding.delete(projectId);
+    }
+  }
+
+  private async rebuildNow(project: ProjectRow, pr: PullRequestInfo): Promise<DocsRebuildDone> {
     if (!this.own(project, pr)) return { outcome: "stopped", left: [] };
     // F18 round 4: the docs it adds that the default branch lacks and an open task writes: the
     // rebuild leaves them to those tasks, and a pull request closed for having nothing else says so.
