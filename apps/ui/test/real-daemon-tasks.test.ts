@@ -11787,6 +11787,10 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
         `continue with "${TITLE}" now`,
         "Continue with the short note task now",
         "carry on with the Add a short note task",
+        // Join review: a comma before the closing word went to the model.
+        `go on with "${TITLE}", thanks`,
+        `carry on with "${TITLE}", please`,
+        `continue with "${TITLE}", now`,
       ]) {
         const before = a.chatCalls.length;
         const r = await a.chat(line);

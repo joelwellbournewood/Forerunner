@@ -417,8 +417,9 @@ it. Decided:
    Before, only the paused tasks were searched, so 'go on with "Write the season page"' (a ready
    task) read back the paused "Write the season page tests", and "go on with the next task" the
    paused task whose title holds "Next". Words that only point at a task ("the next task", "the
-   other one") name none. A title quoted after "the task" or before "task", "now", "again" or
-   "please" after it, and a title said unquoted, read as the task's name even when the title
-   holds a word that elsewhere asks for more ("Add a short note ..."); the parser's "resume X" and
-   "continue with X" drop the same trailing words ('continue with "X" now' looked for a task
+   other one") name none. A title quoted after "the task" or before "task", "now", "again",
+   "please" or "thanks" after it (also after a comma, 'go on with "X", thanks'), and a title said
+   unquoted, read as the task's name even when the title holds a word that elsewhere asks for
+   more ("Add a short note ..."); the parser's "resume X" and "continue with X" drop the same
+   trailing words ('continue with "X" now' looked for a task
    named '"X" now').

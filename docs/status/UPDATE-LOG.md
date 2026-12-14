@@ -785,9 +785,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     name, also in the parser's "resume X" / "continue with X" (before, "continue with the next task"
     read back the Resume of the task whose title holds "Next"). A title quoted after "the task" or
     before "task", a title said unquoted even when it starts with a word such as "Add", and "now",
-    "again" or "please" after the title are read; the parser's "resume X" / "continue with X" drops
-    those trailing words too (before, 'continue with "X" now' answered 'Not done: no task matches
-    ""X" now"').
+    "again", "please" or "thanks" after the title, also after a comma (join review), are read; the
+    parser's "resume X" / "continue with X" drops those trailing words too (before, 'continue
+    with "X" now' answered 'Not done: no task matches ""X" now"').
   - F6: the question, the done line and the change card quote what changed: 'what done looks
     like to "…"' (cut at a word with "…" past 120 characters), 'a new criterion "…"', 'the
     criterion "<old>" to "<new>"', 'the criterion "…" removed', '3 new criteria: "…", "…" and 1
@@ -841,6 +841,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   9. Pause the task again and type: carry on with the <a few words of its title> task. The same
      question comes. Press **No**: "Cancelled; nothing was changed.", and the task stays Paused
      by you. Type: continue with "<the task's title>" now. The same question comes; press **No**.
+     Type: go on with "<the task's title>", thanks. The same question comes; press **No**.
   10. Type the line of step 7 with the title of a ready task. The chat answers in words; no
       Resume question comes. If a ready task's title is the start of the paused task's title
       (for example "Write the season page" and "Write the season page tests"), type the line with

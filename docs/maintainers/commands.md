@@ -1523,8 +1523,9 @@ proceed / resume / unpause / pick up [with | on | working on] X", at the start o
 after a clause that tells something ("I have seen the season page now, go on with "X"", "ok, I
 checked it. Continue with the short note task now"), and returns X: a title in double quotes or
 single quotes as written, else the words with "the", "task" and a trailing "now", "please",
-"again" or "thanks" dropped. Null for a question, a line in the data envelope, a line over 500 characters, a clause
-before the verb that asks for something ("change the title, go on with ..."), a tail after X
+"again" or "thanks" dropped, with or without a comma before it ('go on with "X", thanks': join
+review; before, the comma sent the line to the model). Null for a question, a line in the data
+envelope, a line over 500 characters, a clause before the verb that asks for something ("change the title, go on with ..."), a tail after X
 that is not a filler ("... and also add a line to it", "... and then the README") and a name
 with a comma, "and", "then", "but" or "also" in it. It is not a parser pattern: the
 conversation agent reads it only after the parser found no command, and acts only when X names

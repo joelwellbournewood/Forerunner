@@ -380,7 +380,10 @@ describe("Quick chat", () => {
     renderApp("/projects/proj_atlas/chat", harness);
     const input = await screen.findByTestId("chat-input");
     await waitFor(() => expect(input).toBeEnabled());
-    await user.type(input, 'I have seen the page now, go on with "Decide the versioning scheme"');
+    await user.type(
+      input,
+      'I have seen the page now, go on with "Decide the versioning scheme", thanks',
+    );
     await user.click(screen.getByTestId("chat-send"));
     // Before (the owner's run, 10 Dec 2026): "Nothing changed, and nothing waits for your yes.
     // ..." with only "Make this a task" under the line.

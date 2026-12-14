@@ -256,8 +256,9 @@ const TELLS_RE =
 /** Words that ask for more than going on: such a line is the chat model's. */
 const ASKS_MORE_RE =
   /\b(?:but|should|must|need|needs|have\s+to|has\s+to|please|can|could|would|will|instead|also|first|before|after|change|add|remove|delete|set|make|cancel|stop|pause|don['’]?t|do\s+not|not\s+yet)\b/i;
-/** What may stand after the task in such a line. */
-const GO_ON_TAIL_RE = /\s+(?:now|then|please|again|for\s+me|thanks|thank\s+you|as\s+planned)$/i;
+/** What may stand after the task in such a line, after a comma too ('…", thanks': join review). */
+const GO_ON_TAIL_RE =
+  /(?:\s*,\s*|\s+)(?:now|then|please|again|for\s+me|thanks|thank\s+you|as\s+planned)$/i;
 /** Words that point at a task without naming it ("the next task", "the other one"). */
 const POINTS_RE =
   /^(?:(?:the|my|our|this|that|next|last|first|second|previous|other|another|remaining|rest|same|current|paused|held|waiting|one|ones|it|these|those|them|both|all|task|tasks)(?:\s+|$))+$/i;

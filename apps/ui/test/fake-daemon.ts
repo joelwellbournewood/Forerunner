@@ -6887,9 +6887,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     // U-105 (F13), as the daemon's `goOnTaskOf` with a task the person paused: 'go on with "X"'
     // after words that only tell is read back as the Resume, with no model call.
-    const goOn = /(?:^|[,;.!]\s*)(?:go\s+on|carry\s+on|continue)\s+with\s+"([^"]+)"[.!]?$/i.exec(
-      line,
-    );
+    // "now", "please", "thanks" after it, with or without a comma (join review), as the daemon.
+    const goOn =
+      /(?:^|[,;.!]\s*)(?:go\s+on|carry\s+on|continue)\s+with\s+"([^"]+)"(?:(?:\s*,\s*|\s+)(?:now|then|please|again|for\s+me|thanks|thank\s+you|as\s+planned))*[.!]?$/i.exec(
+        line,
+      );
     const pausedTask =
       goOn && turnProject
         ? state.tasks.find(

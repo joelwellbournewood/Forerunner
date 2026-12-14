@@ -986,6 +986,16 @@ describe("U-105 (F13): goOnTaskOf reads the task a line goes on with", () => {
     expect(goOnTaskOf(`go on with ${title} and add a line`, [title])).toBeNull();
   });
 
+  it("join review: a comma before the closing thanks, please or now changes nothing", () => {
+    const title = "Add a short note on the season page to README.md";
+    expect(goOnTaskOf(`go on with "${title}", thanks`)).toBe(title);
+    expect(goOnTaskOf(`carry on with "${title}", please.`)).toBe(title);
+    expect(goOnTaskOf("Continue with the README note task, now")).toBe("README note");
+    expect(goOnTaskOf(`go on with ${title}, thank you`, [title])).toBe(title);
+    // Words after the comma that ask for more are still the model's.
+    expect(goOnTaskOf(`go on with "${title}", and add a line`)).toBeNull();
+  });
+
   it("review: words that point at a task without naming it are no name", () => {
     const titles = ["Build kite/season.html with month filter and Next club day line"];
     for (const line of [
