@@ -5192,6 +5192,17 @@ waiting line before "Merged:" and the merged lines after it, and files_list says
 "Nothing has been merged yet today", and while it waited the header said "and the docs one" and
 the facts named no such pull request. Test: `apps/ui/test/real-daemon-merge.test.ts` "U-105 (F15)"
 (the facts and the header before and after the merge, files_list, and after a restart).
+With U-107 (joined 2026-12-14): Forerunner now closes its own docs pull requests too (Merge on one
+main already has everything of, "Closed #N: main already has everything it added.", at the press
+or in its background; the approved plan's docs pull request closing the one a rejection or the
+creation opened, "Replaced by #N, ..."). None of these is ever kept as merged: only the press's
+"merged" answer reaches `keepMergedAsIs`, and `mergeAsIs` answers "closed" for a pull request
+closed meanwhile. A closed one stays in the waiting list, as the header's count does, until the
+Overview lists again (it does after every press); both then drop it. Tests:
+`apps/ui/test/real-daemon-merge.test.ts` "U-105 with U-107" (both Merge closes, the header and
+the chat before and after the listing, files_list, a restart) and
+`packages/runtime/test/intake-docs-no-conflict.test.ts` "U-105 with U-107" (Replaced by, through
+the daemon's chat route).
 `docsDirsFor(project)` lists where the chat's docs search reads the set (spec J.1, ADR 0061),
 in order and without cloning or fetching: a local folder the project is linked to (an absolute
 `repos[0]`, spec A.4), this install's docs clone `<worktreeRoot>/<project id>` (made by the

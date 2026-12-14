@@ -3,7 +3,10 @@ import { docFile, isGuideDoc, STANDARD_DOCS } from "@forerunner/memory";
 import { join } from "@forerunner/platform";
 import type { TaskStatus } from "@forerunner/state";
 import { afterEach, describe, expect, it } from "vitest";
+import { detectRole } from "../../../testenv/src/bench/roles.ts";
+import { createDaemonApp } from "../src/daemon/server.ts";
 import { docsTasksWrite, SPECIALIST_DOCS } from "../src/loop/task-docs.ts";
+import type { ScriptedProvider } from "./helpers.ts";
 import {
   closeWorlds,
   FULL,
@@ -384,6 +387,86 @@ describe("F18 round 3: no docs pull request of Forerunner's conflicts with a tas
     expect(await w.comments(scaffold.number)).toContain(
       "Closed by Forerunner: main already has everything this pull request added.",
     );
+  });
+});
+
+/**
+ * The join of U-105 and U-107 (2026-12-14): the chat is told the docs pull requests the header
+ * counts and every one merged with Merge (U-105, `ProjectPullRequests.docsFacts`), and the
+ * approved plan's docs pull request now closes the one a rejection opened (U-107, "Replaced by").
+ * What the chat model is told, through the daemon's chat route, as the person asks it.
+ */
+describe("U-105 with U-107: a docs pull request Forerunner closed is never told to the chat as merged", {
+  timeout: 180_000,
+}, () => {
+  /** The person asks in the project's chat; what the chat model was told (its system and turns). */
+  async function chatTold(w: World): Promise<string> {
+    const { app, token } = createDaemonApp(w.rt);
+    const res = await app.request("/chat", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        humanId: w.rt.human.id,
+        agentId: w.rt.agent.id,
+        projectId: w.project.id,
+        projectTab: true,
+        text: "Which pull requests did we merge, and which are still waiting?",
+        source: "text",
+      }),
+    });
+    expect(res.status).toBe(200);
+    const call = (w.rt.provider as ScriptedProvider).calls
+      .filter((c) => detectRole(c).role === "chat")
+      .at(-1);
+    if (!call) throw new Error("the chat model was not asked");
+    return [
+      call.system ?? "",
+      ...call.messages.map((m) =>
+        typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+      ),
+    ].join("\n");
+  }
+  /** The docs pull requests the chat is told wait for Merge, by address. */
+  const waitingDocs = (told: string) =>
+    /Waiting for your Merge \(the project's docs, no task\): (.*): press Merge on the Overview\./
+      .exec(told)?.[1]
+      ?.match(/http\S+\/pull\/\d+/g) ?? [];
+
+  it("Reject, then Draft a new plan and Approve: the rejection's docs pull request, closed with Replaced by, is never told as merged; the chat names the docs pull requests the header counts before the Overview lists again, after it, and after a restart", async () => {
+    const w = await world({ mainHasPlaceholder: false, draftsTesting: false, plans: 2 });
+    await w.intake("Reject");
+    const [scaffold] = await w.open();
+    if (!scaffold) throw new Error("the rejection opened no docs pull request");
+    /** The header's docs count and the chat's docs, the same pull requests; none merged. */
+    const agree = async (waiting: string[]) => {
+      const told = await chatTold(w);
+      expect(waitingDocs(told)).toEqual(waiting);
+      expect(w.rt.pullRequests.docsWaiting(w.project.id)).toBe(waiting.length);
+      expect(told).not.toContain("Merged (the project's docs");
+      return told;
+    };
+    // The Overview lists it: the header counts it and the chat is told it waits.
+    await w.viewRoute();
+    await agree([scaffold.htmlUrl]);
+    await w.draftNewPlan("approve");
+    const intake = await w.intakePr();
+    if (!intake) throw new Error("the approved plan opened no docs pull request");
+    expect(await w.github.getPullRequest(REPO, scaffold.number)).toMatchObject({
+      state: "closed",
+      merged: false,
+    });
+    expect(await w.comments(scaffold.number)).toContain(REPLACED(intake.number));
+    // Before the Overview lists again, the header and the chat still say the last listing's.
+    await agree([scaffold.htmlUrl]);
+    // The Overview lists again: the closed one is gone from both, never told as merged.
+    const view = await w.viewRoute();
+    expect(view.waiting.filter((r) => r.kind === "docs").map((r) => r.url)).toEqual([
+      intake.htmlUrl,
+    ]);
+    expect(await agree([intake.htmlUrl])).not.toContain(scaffold.htmlUrl);
+    // After a restart, with no listing first: the same.
+    await w.restart();
+    expect(await agree([intake.htmlUrl])).not.toContain(scaffold.htmlUrl);
   });
 });
 

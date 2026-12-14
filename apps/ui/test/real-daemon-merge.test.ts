@@ -2320,7 +2320,10 @@ describe("l3-merge, run L3", () => {
 
 describe("l4-github-merge, run L4", () => {
   /** A repository project on the fake GitHub, the watcher polled by the test, recomposable. */
-  async function repoWorld(name: string) {
+  async function repoWorld(
+    name: string,
+    over: Partial<Parameters<typeof composeWithRolePlayer>[1]> = {},
+  ) {
     const work = mkdtempSync(join(tmpdir(), `fr-ui-real-l4m-${name}-`));
     const clock = new SystemClock();
     const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
@@ -2361,6 +2364,7 @@ describe("l4-github-merge, run L4", () => {
             credentials: { github: true, anthropic: false, anthropicSubscription: false },
             stateUrl: `sqlite:${join(home, "state.sqlite")}`,
           },
+          ...over,
         },
       );
     };
@@ -2871,4 +2875,140 @@ describe("l4-github-merge, run L4", () => {
       rmSync(w.work, { recursive: true, force: true });
     }
   }, 240_000);
+
+  // The join of U-105 and U-107 (2026-12-14): the chat is told every pull request merged with
+  // Merge (U-105, from what the header reads), and the merging group's Merge now closes
+  // Forerunner's own docs pull request when main already has everything it added (U-107, F18),
+  // at the press itself or in its background after GitHub found the clash only at the merge.
+  for (const when of ["at the press", "in the press's background"] as const)
+    it(`U-105 with U-107: a docs pull request the app's Merge closed ${when} is never in what the chat is told as merged; the header and the chat agree before the Overview lists again, after it, and after the daemon starts again`, async () => {
+      const name = when === "at the press" ? "u107closednow" : "u107closedlater";
+      // No settle waits: with GitHub's answer "unknown" to every read before the merge, only the
+      // merge call finds the clash, and the press's background closes it (round 5).
+      const w = await repoWorld(name, { mergeSettleMs: [] });
+      let { rt, client, chatCalls } = await w.compose();
+      try {
+        const me = await client.me();
+        const agentId = (await client.agents())[0]?.id ?? "";
+        const project = await client.createProject({
+          name: "Kite club",
+          goal: "The club's season pages",
+          repos: [`alice/${name}`],
+        });
+        await client.createTask(project.id, {
+          title: "Write kite/season.txt with the club days",
+          outcome: "kite/season.txt lists the club days",
+          riskTier: 1,
+          specialist: "coder",
+        });
+        await runSession(client, project.id);
+        const docs = (await client.projectPullRequests(project.id)).waiting.find(
+          (r) => r.kind === "docs",
+        );
+        expect(docs?.merge?.canMerge).toBe(true);
+        const number = docs?.number ?? 0;
+        const docsUrl = docs?.url ?? "";
+        const header = async () => (await client.project(project.id)).statusLine?.text ?? "";
+        expect(await header()).toContain("1 pull request and the docs one wait for you to merge");
+        const say = (text: string) =>
+          client.chat({
+            humanId: me.id,
+            agentId,
+            projectId: project.id,
+            projectTab: true,
+            text,
+            source: "text",
+          });
+        const told = () =>
+          JSON.stringify(chatCalls.at(-1)?.messages ?? []) + (chatCalls.at(-1)?.system ?? "");
+        const ASK = "Which pull requests did we merge earlier today, and which are still waiting?";
+        const DOCS_WAITING = "Waiting for your Merge (the project's docs";
+        const DOCS_MERGED = "Merged (the project's docs";
+        const TASK_WAITING = `Waiting for your Merge: \\"Write kite/season.txt with the club days\\"`;
+        /** The header counts the docs pull request exactly when the chat is told it waits. */
+        const agree = async () => {
+          const counted = /\bdocs (one|ones|pull requests?)\b/.test(await header());
+          await say(ASK);
+          expect(told().includes(DOCS_WAITING), await header()).toBe(counted);
+          expect(told()).not.toContain(DOCS_MERGED);
+          expect(told()).toContain(TASK_WAITING);
+          return counted;
+        };
+        expect(await agree()).toBe(true);
+        expect(told()).toContain(
+          `${DOCS_WAITING}, no task): \\"The project's standard docs\\" ${docsUrl}: press Merge on the Overview.`,
+        );
+        // The person puts every doc the docs pull request adds on main, one of them their own way.
+        const pr = await w.github.getPullRequest(w.REPO, number);
+        const added = (
+          (await (
+            await fetch(`${w.host.baseUrl}/repos/alice/${name}/pulls/${number}/files`, {
+              headers: { authorization: `Bearer ${w.token}` },
+            })
+          ).json()) as { filename: string }[]
+        ).map((f) => f.filename);
+        const copy: Record<string, string> = {};
+        for (const f of added)
+          copy[f] = (await w.github.getFile(w.REPO, f, pr.head.ref))?.content ?? "";
+        const doc = added.find((f) => f.startsWith("docs/") && f.endsWith(".md")) ?? "";
+        expect(doc, JSON.stringify(added)).toBeTruthy();
+        copy[doc] = "# Mine\n\nWritten on main.\n";
+        const CLOSED = `Closed #${number}: main already has everything it added.`;
+        try {
+          if (when === "in the press's background") {
+            w.host.ops.lazyMergeability = true;
+            w.host.ops.lazyNullReads = 3;
+          }
+          await w.host.seedCommit(`alice/${name}`, copy, "Add the docs by hand");
+          await w.host.settle();
+          const answer = await client.mergePullRequest(project.id, number);
+          if (when === "at the press")
+            expect(answer).toEqual({ state: "closed", sentence: CLOSED, order: [] });
+          else
+            expect(answer).toEqual({
+              state: "queued",
+              sentence: `Merging #${number} as it is on GitHub now.`,
+              order: [number],
+            });
+          await rt.pullRequests.idle();
+        } finally {
+          w.host.ops.lazyMergeability = false;
+          w.host.ops.lazyNullReads = 1;
+        }
+        expect(await w.github.getPullRequest(w.REPO, number)).toMatchObject({
+          state: "closed",
+          merged: false,
+        });
+        // Before the Overview lists again: never told as merged, and the two say the same.
+        await agree();
+        // The Overview lists again (it does after every press): the docs pull request no longer
+        // waits; one the background closed is in the view's closed list, never as merged.
+        const view = await client.projectPullRequests(project.id);
+        expect(view.waiting.find((r) => r.number === number)).toBeUndefined();
+        if (when === "in the press's background")
+          expect(view.closed).toEqual([{ number, sentence: CLOSED }]);
+        expect(await agree()).toBe(false);
+        expect(await header()).toContain("1 pull request waits for you to merge");
+        // The files lookup (files_list), written by the app, says the same.
+        const toolSaid = () =>
+          JSON.stringify(
+            (chatCalls.at(-1)?.messages ?? []).filter(
+              (m) => m.role === "user" && typeof m.content !== "string",
+            ),
+          );
+        await say("tool: files_list {}");
+        expect(toolSaid()).toContain("record:files");
+        expect(toolSaid()).not.toContain(DOCS_MERGED);
+        expect(toolSaid()).not.toContain(docsUrl);
+        // The daemon starts again on the same home, with no listing first: the same.
+        await rt.close();
+        ({ rt, client, chatCalls } = await w.compose());
+        expect(await agree()).toBe(false);
+        expect(told()).not.toContain(docsUrl);
+      } finally {
+        await rt.close();
+        await w.host.stop();
+        rmSync(w.work, { recursive: true, force: true });
+      }
+    }, 240_000);
 });
