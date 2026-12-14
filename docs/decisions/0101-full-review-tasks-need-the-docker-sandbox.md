@@ -140,7 +140,9 @@ the image `ghcr.io/<owner>/forerunner-runner:1.0.4` not downloaded).
   for a check that began while it ran, publishes a fresh forced check, and only then writes the
   last entry and closes the stream (`job.open`; the stream reads it before it takes the
   entries). A read after the stream's end is the state after the download, for a download that
-  worked and for one that failed.
+  worked and for one that failed. An entry or the end that comes while the stream writes an
+  earlier entry is taken before the stream waits, so it ends at once, not at its 15 s
+  heartbeat.
 - **Item 7, the card.** It reads `GET /sandbox` until the state leaves `pulling` (0.25 s
   doubling to 4 s, at most 8 more reads), then says "The download has ended, but the sandbox
   still shows as downloading: click Check again."; Check again is disabled only while the card

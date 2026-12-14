@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, SimulatedClock } from "@forerunner/platform";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DetectingSandboxPort, sandboxHealth } from "../src/daemon/sandbox-port.ts";
+import { createSandboxRoutes } from "../src/daemon/sandbox-routes.ts";
 import { resetSandboxEngineCache } from "../src/sandbox/detect.ts";
 import { FakeContainerEngine } from "../src/sandbox/fake-engine.ts";
 import {
@@ -17,7 +18,11 @@ import {
   parseManifestSize,
   SandboxReadinessService,
 } from "../src/sandbox/readiness.ts";
-import { sandboxNextStep, sandboxWords } from "../src/sandbox/readiness-types.ts";
+import {
+  type SandboxPullEntryView,
+  sandboxNextStep,
+  sandboxWords,
+} from "../src/sandbox/readiness-types.ts";
 import type { RunFn } from "../src/sandbox/types.ts";
 
 /**
@@ -300,6 +305,68 @@ describe("sandbox readiness (U-079)", () => {
     await during;
     await readiness.settled;
     expect(readiness.current()?.state).toBe("ready");
+  });
+
+  /**
+   * U-106, join review: the last entry and the download's end can arrive while the stream is
+   * still writing an earlier entry; the end's wake-up then finds no waiter. The stream must end
+   * at once, not on its 15 s heartbeat (the card would read "ready" only up to 15 s later).
+   */
+  it("U-106: the last entry and the end arriving during a write end the stream at once, not at the heartbeat", async () => {
+    const entry = (seq: number, message: string): SandboxPullEntryView => ({
+      seq,
+      event: { type: "step", message },
+    });
+    const listeners = new Set<(e: SandboxPullEntryView | null) => void>();
+    let open = true;
+    let first = true;
+    const heartbeat: Array<() => void> = [];
+    let armed!: () => void;
+    const waitedForHeartbeat = new Promise<string>((r) => {
+      armed = () => r("the stream waited for its 15 s heartbeat");
+    });
+    const readiness = {
+      get pulling() {
+        return open;
+      },
+      eventsAfter(seq: number) {
+        if (!first) return [];
+        first = false;
+        // The download writes its last entry and ends while this pass writes entry 1.
+        queueMicrotask(() => {
+          for (const l of listeners) l(entry(2, "the sandbox is downloaded"));
+          open = false;
+          for (const l of listeners) l(null);
+        });
+        return [entry(1, "downloading")].filter((e) => e.seq > seq);
+      },
+      subscribe(l: (e: SandboxPullEntryView | null) => void) {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+      timer(_ms: number, fn: () => void) {
+        heartbeat.push(fn);
+        armed();
+        return () => {};
+      },
+    };
+    const app = createSandboxRoutes({
+      sandbox: { readiness, view: async () => ({}) } as unknown as Parameters<
+        typeof createSandboxRoutes
+      >[0]["sandbox"],
+    });
+    const res = await app.request("/sandbox/pull/events?afterSeq=0", {
+      headers: { accept: "text/event-stream" },
+    });
+    try {
+      const body = await Promise.race([res.text(), waitedForHeartbeat]);
+      expect(body).toContain('"seq":2');
+      expect(body).not.toContain("heartbeat");
+      expect(heartbeat).toHaveLength(0);
+    } finally {
+      // Ends a stream left waiting, so nothing outlives the test.
+      for (const fn of heartbeat) fn();
+    }
   });
 
   it("Check again sees Docker started and switched to Linux containers", async () => {

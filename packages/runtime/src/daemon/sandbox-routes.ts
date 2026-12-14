@@ -78,6 +78,9 @@ export function createSandboxRoutes(deps: {
             });
           }
           if (!open || stream.aborted) break;
+          // An entry or the end that came while a write was awaited woke nobody: take it now
+          // rather than at the heartbeat (join review of U-106).
+          if (pending.length > 0 || !readiness.pulling) continue;
           let cancel = () => {};
           await new Promise<void>((r) => {
             wake = r;

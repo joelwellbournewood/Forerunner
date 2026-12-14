@@ -144,7 +144,10 @@ forced check and publishes its answer, and only then writes the last entry (`res
 `error` when the pull threw) and closes the events stream (`job.open = false`, the listeners'
 `null`). `pulling` (the stream's condition in `daemon/sandbox-routes.ts`) is `job.open`, read
 before the loop takes the entries, so the last entry is always written and a `GET /sandbox`
-after the stream's end is the state after the download. Before (F3 of the real project, 10 Dec
+after the stream's end is the state after the download. An entry or the end that arrives while
+the loop awaits a write wakes no one, so before it waits the loop looks again (`pending` not
+empty, or `pulling` false) and goes on at once rather than at the 15 s heartbeat (join review
+of U-106; test "U-106: the last entry and the end arriving during a write ..."). Before (F3 of the real project, 10 Dec
 2026), the stream closed with the result entry and the check ran after it: Settings read
 "pulling" 150 ms before the daemon published "ready" and kept it (daemon-shell.log 04:36:41.379
 result, 04:36:41.528 ready). Tests: `test/sandbox-readiness.test.ts` ("U-106: ...", the order,
