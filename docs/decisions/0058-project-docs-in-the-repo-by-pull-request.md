@@ -483,3 +483,26 @@ Decided:
    - When the look for the open pull request fails and the person had pushed before the start,
      the lease refuses the push and the person's commit stays, but the card falls back to this
      computer's folder with git's words.
+
+   Named at the join with U-105 and U-106 (J3, 2026-12-14), each left as it is:
+
+   - After a Merge that found a failed check, the row keeps "A check failed on #N (...): fix it,
+     or merge it on GitHub." after the check is run again and passes, until the next press or a
+     restart of the daemon. Merge is still offered there and merges it.
+   - When the look for the open pull request fails twice in one resumed write (before the push,
+     and again after GitHub refuses a second pull request on the branch), the plan card falls
+     back to this computer's folder with GitHub's refusal, while the pull request is open on
+     GitHub with Forerunner's push on it.
+   - A push that git reports as failed although it reached GitHub (the answer was lost) records
+     no head, so that docs pull request is not counted as Forerunner's own. A later clash with
+     main then says "resolve the conflict on GitHub" instead of rebuilding it.
+   - In a repository whose checks run only on pushes to main, the merge treats "main reports
+     checks, the pull request's head none yet" as checks still running (`mergeChecked` in
+     `loop/merge.ts`). Every Merge on a docs or take-out pull request then answers "#N was not
+     merged: its checks were still running. Press Merge again once they pass.", and nothing
+     merges it. The same holds for a task's pull request: its row says "#N merges when its
+     checks pass." and offers no Merge; after about a day of retries it says "The checks of #N
+     have not finished in a day: look at them on GitHub, then merge it." with a card, and a
+     Merge there stops the same way. The person merges it on GitHub.
+   - The view's `closed` list lives in memory only (the first point of this list; checked
+     again at the join: `docsClosed` is a plain `Map` in `ProjectPullRequests`).

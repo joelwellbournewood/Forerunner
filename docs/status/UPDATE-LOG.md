@@ -1166,7 +1166,26 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     not through a task start and a Merge; the head checks that guard a rebuild are each covered
     by another, and the tests pin only some pairs (ADR 0058, sixth round, point 6); and when the
     list of open pull requests fails and the person had pushed before the start, the person's
-    commit stays but the card says the docs went to this computer.
+    commit stays but the card says the docs went to this computer. Named at the join (J3), also
+    left as they are:
+    - After a Merge that found a failed check, the row keeps "A check failed on #N (...): fix
+      it, or merge it on GitHub." after the check is run again and passes, until the next
+      Merge or a restart. Merge still merges it.
+    - When GitHub's list of open pull requests fails twice in one resent write (before the push
+      and again after GitHub refuses a second pull request on the branch), the plan card says
+      the docs went to this computer, with GitHub's refusal, while the pull request is open
+      with Forerunner's push on it.
+    - A push that git reports as failed although it reached GitHub leaves that docs pull
+      request not counted as Forerunner's own: a later clash with main keeps "resolve the
+      conflict on GitHub" instead of a rebuild.
+    - In a repository whose checks run only on pushes to main, a pull request's own commit
+      never gets a check while main has some, and Forerunner reads that as checks still
+      running. Every Merge on a docs or take-out pull request then says "#N was not merged:
+      its checks were still running. Press Merge again once they pass." and nothing merges
+      it. A task's pull request is the same: its row says "#N merges when its checks pass."
+      with no Merge, and after about a day "The checks of #N have not finished in a day: look
+      at them on GitHub, then merge it.". The person merges it on GitHub.
+    - The Overview's "Closed #N: ..." line lives in memory only (above; checked again).
   - F25: only a pull request whose task builds on the stopped one, directly or through another
     not merged yet, reads "builds on". Any other waits for your Merge like any accepted pull
     request: the Overview shows its Merge with no sentence, and its Merge merges it on its own.

@@ -2105,6 +2105,31 @@ Still not covered after round 6:
 - A failed look plus the person's earlier push: the lease refuses the push and the commit
   stays, but the card falls back to this computer's folder with git's words.
 
+Named at the join with U-105 and U-106 (J3), each left as it is:
+- A failed check kept: after a Merge that found a failed check, the docs or take-out row keeps
+  "A check failed on #N (...): fix it, or merge it on GitHub." (`docs` holds it in memory) after
+  the check is run again and passes, until the next press or a restart. Merge is still offered
+  and merges it.
+- Two failed looks in one resumed write: `openDocsPrOn` fails before the push (the write pushes
+  with the recorded head), `createPullRequest` is refused because the branch already has a pull
+  request, and the fallback `openDocsPrOn` fails too. `writeDocs` then falls back to this
+  computer's folder with GitHub's refusal while the pull request is open with the push on it.
+- A lost answer to a push: git reports the push failed although GitHub took it, so no head is
+  recorded (`recordDocsHead` runs only after a push that succeeded). `DocsRepair.own` is then
+  false for that docs pull request, and a later clash keeps "resolve the conflict on GitHub".
+- Checks only on main: in a repository whose workflows run only on pushes to main,
+  `mergeChecked`'s rule "main reports CI, the head none yet" (`loop/merge.ts`, the verdict
+  after `judgeChecks`) is pending on every look. Every Merge on a docs or take-out pull request
+  answers `checks_pending`, worded "#N was not merged: its checks were still running. Press
+  Merge again once they pass.", and nothing merges it. A task's pull request goes the same
+  way: the record waits (`waiting_checks`, "#N merges when its checks pass.", no Merge on the
+  row), the retry finds the same verdict each time, and after `MAX_MERGE_ATTEMPTS` (about a
+  day) it is left to the person with "The checks of #N have not finished in a day: look at them
+  on GitHub, then merge it." and a card; a Merge there stops the same way. The person merges
+  it on GitHub.
+- `docsClosed` (the first point of this list) is checked again: a plain `Map` in
+  `ProjectPullRequests`, in memory only.
+
 **Merge waits for GitHub's answer** (F18, round 4). GitHub answers `mergeable: null` for a moment
 after main or the branch moved, and the press read that as "no clash", merged as it was, and the
 row then said "conflicts with main: resolve the conflict on GitHub". `DocsRepair.beforeMerge`
