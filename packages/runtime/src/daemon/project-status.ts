@@ -52,7 +52,8 @@ import {
  * 3. "Stuck: "Style the page" failed; 4 tasks wait on it" / "Waiting for Docker: 1 task"
  * 4. "Ready: 3 tasks wait for your Start" [Continue] (D6: only the person's Start starts work)
  * 5. "Drafting the plan…" / "Planning failed: <short reason>" [Try again] / "You rejected the
- *    plan. Nothing was written." [Draft a new plan]; without Claude the button is Connect Claude
+ *    plan. Nothing from it was written." [Draft a new plan]; without Claude the button is
+ *    Connect Claude
  * 6. "Done: all 7 tasks." [Open your files]; a repository project: "Done: all 6 tasks. 6 pull
  *    requests wait for you to merge." [Open Overview]; with the docs pull request, "6 pull
  *    requests and the docs one wait for you to merge."; "; 2 taken out" when some were taken out
@@ -692,11 +693,12 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
       action: save ? { kind: "link", label: save.label, to: save.to } : null,
     };
   }
-  // Design §3.3: "You rejected the plan. Nothing was written. [Draft a new plan]".
+  // Design §3.3: "You rejected the plan. Nothing from it was written. [Draft a new plan]" (U-107:
+  // the standard docs a first plan's rejection adds are not from it).
   if (input.plan === "rejected" && total === 0)
     return {
       kind: "planning_failed",
-      text: "You rejected the plan. Nothing was written.",
+      text: "You rejected the plan. Nothing from it was written.",
       action:
         input.hasModel === false
           ? { ...CONNECT_CLAUDE }

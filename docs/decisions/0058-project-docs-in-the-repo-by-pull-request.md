@@ -209,7 +209,8 @@ itself. Decided:
    docs, so merging a task would merge docs the person was told to merge when they like, and a
    closed docs pull request would still reach main), and merging the docs pull request first by
    itself (the choice stays the person's).
-6. Left to the conflict card and its Redo, as before (known limits):
+6. Left to the conflict card and its Redo, as before (known limits; the first two are handled
+   since the round-3 amendment below, points 2 and 3):
    - a docs pull request opened before the task that writes the doc existed and still open (the
      plan's, when a task is added after the approval; the creation-time scaffold's of a project
      made without a brief, or the one after a rejected plan, when a task is added later);
@@ -224,3 +225,62 @@ itself. Decided:
      person's part above or below the marks merges cleanly with a refresh (checked with git on
      the rendered guide), no specialist's instructions name AGENTS.md, and a task pull request
      that changes it says so before merging.
+
+## Amendment (2026-12-14, step 3 of the real-project round, third round): Forerunner rebuilds its own docs pull requests where they would clash (F18, U-107)
+
+The rules above keep a docs pull request from adding a doc that a task writes or that main has
+when Forerunner opens or updates it. They did not cover a docs pull request that was already
+open when the clash appeared: a tests task added after the plan's docs pull request opened (or
+after a rejected plan's), the creation-time scaffold's docs pull request still open when a plan
+is approved, and a doc the person put on main while a docs pull request still adds it. Decided:
+
+1. **Forerunner knows which docs pull requests are as it left them.** After every push to one of
+   its docs branches it records that branch's head with the project (kept across a restart). A
+   docs pull request of the project whose head is that recorded one is "its own"; only those are
+   rebuilt or closed below. One somebody else pushed to keeps the earlier behaviour, so nobody's
+   commit is dropped.
+2. **A task's start.** Before a task's branch is made (not when the task resumes its own branch),
+   a task that writes a standard doc (rule 1 of the first amendment) has each of Forerunner's own
+   open docs pull requests that adds or changes that doc rebuilt without it, on the default
+   branch as it is then. A task that writes none asks GitHub nothing; a failure is logged and
+   the task goes on.
+3. **The plan's docs pull request replaces the scaffold's.** When it opens, each of the project's
+   own open scaffold docs pull requests (the creation-time one, the one after a rejected plan) is
+   closed with the comment "Replaced by #N, the project's docs from the approved plan."
+4. **Merge on a docs pull request that conflicts.** The row of Forerunner's own docs pull request
+   that GitHub reports as conflicting says "#N clashes with main: Merge rebuilds Forerunner's
+   docs on the current main and merges them." The press rebuilds it on the current default
+   branch, waits for GitHub to show the new head (at most about 15 s), and merges it as before;
+   it answers "Rebuilt #N on main; merging it." One left with nothing to add is closed with the
+   comment "Closed by Forerunner: main already has everything this pull request added.", and the
+   press says "Closed #N: main already has everything it added." The rebuild is the one each
+   pull request was made with (the plan's from the approved card, the scaffold's from the
+   templates) and keeps every rule above.
+5. **Reject says what it does.** A rejected first plan still gets the standard docs it lacks
+   (spec G.5; the review w2-g5-docs asked for it), so the Reject choice now says so: on a
+   repository "Nothing from this plan is written. Forerunner opens a pull request with any
+   standard docs the repository lacks. You can draft a new plan later from the project page.",
+   on a folder "... any standard docs the project lacks are added from templates. ...", and a
+   plan that only adds tasks keeps "Nothing is written. ...". The rejected plan reads "You
+   rejected the plan. Nothing from it was written." The behaviour is unchanged.
+6. What the tests show (`intake-docs-no-conflict.test.ts`, through the composed daemon, a real
+   PR executor and the fake GitHub): a tests task added by hand while the plan's docs pull
+   request is open (with and without main's placeholder, either merged first, across a restart),
+   Reject then a tests task, Reject then Draft a new plan then Approve, a project made without a
+   brief then a plan, the person's own doc on main and Merge (across a restart too) all end with
+   every pull request merged and none conflicting; someone else's push keeps the old words;
+   nothing left closes. `intake-docs-orders-added.test.ts` runs every order of a task added by
+   hand, its tests task run, the docs merge and a guide refresh (19 orders, from an approved and
+   a rejected plan: 38 cases, both counts pinned), each with no conflict after any step and the
+   tester's docs/testing.md on main.
+7. Not done, a known limit: **two tasks that write the same standard doc** (two tests tasks, both
+   docs/testing.md) both start from main, so the second to merge conflicts. Making one depend on
+   the other would change the plan's order and the plan card, and the person would have to see
+   why on the task (a new field on the task view, the Tasks tab and the phone); the conflict
+   card's Redo recovers it. Also left as they were: a docs pull request opened by a version
+   before this one has no recorded head, so it is neither rebuilt nor closed until Forerunner
+   pushes to it again (a guide refresh); a docs pull request somebody else pushed to; a task that
+   changes another doc in passing; AGENTS.md (point 6 above).
+8. Not chosen: rebuilding a docs pull request somebody else pushed to (their commit would be
+   dropped); closing the scaffold's docs pull request at a task's start instead of rebuilding it
+   (its other docs would go too); dropping the rejection's scaffold (spec G.5 asks for it).

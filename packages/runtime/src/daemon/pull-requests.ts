@@ -34,6 +34,11 @@ import type {
   PullRequestPreviewAnswer,
 } from "./api-types.ts";
 import {
+  docsClashSentence,
+  docsEmptyClosedSentence,
+  docsRebuiltSentence,
+} from "./docs-rebuild-words.ts";
+import {
   closeFailedSentence,
   closeLimitedSentence,
   closeNotCancelledSentence,
@@ -181,6 +186,16 @@ export interface ProjectPullRequestsDeps {
    * lifts in the list's sentence ("... until 5 March 14:05, so the pull requests are not listed.").
    */
   timeZone?: () => Promise<string | undefined>;
+  /**
+   * F18 (U-107, round 3): one of Forerunner's own docs pull requests that GitHub reports as
+   * conflicting is rebuilt on the default branch by the person's Merge, then merged
+   * (`DocsRepair`); its row says so beforehand. Only while its head is Forerunner's own last push
+   * (`own`). Absent: such a row reads and merges as before.
+   */
+  docsRepair?: {
+    own(project: ProjectRow, pr: PullRequestInfo): boolean;
+    rebuild(project: ProjectRow, pr: PullRequestInfo): Promise<"rebuilt" | "closed" | "stopped">;
+  };
 }
 
 /** "Open this version" of a waiting pull request (merged-actions), as `ProjectDocs` has it. */
@@ -731,6 +746,13 @@ export class ProjectPullRequests {
           continue;
         }
         const clicked = this.docs.get(pr.htmlUrl);
+        // F18 (U-107, round 3): Forerunner's own docs pull request that conflicts with main says
+        // what Merge does about it (rebuilt on main, then merged); read only for its own (its
+        // head Forerunner's last push), whose merge state the listing does not carry.
+        const clash =
+          !ruleSentence && !clicked && this.deps.docsRepair?.own(project, pr)
+            ? (await host.getPullRequest(ref, pr.number).catch(() => null))?.mergeable === false
+            : false;
         rows.push({
           kind: "docs",
           taskId: null,
@@ -746,7 +768,8 @@ export class ProjectPullRequests {
               : {
                   state: clicked ? "left_to_you" : "ready",
                   canMerge: true,
-                  sentence: clicked?.sentence ?? null,
+                  sentence:
+                    clicked?.sentence ?? (clash ? docsClashSentence(pr.number, pr.base.ref) : null),
                   first: [],
                 },
         });
@@ -955,6 +978,37 @@ export class ProjectPullRequests {
             : `${prName(number)} cannot be merged here: merge it on GitHub.`),
       );
     if (row.kind === "docs" || row.kind === "take_out") {
+      // F18 (U-107, round 3): Forerunner's own docs pull request that GitHub reports as
+      // conflicting is rebuilt on the default branch first (its head is Forerunner's own last
+      // push: nobody's commit is dropped), then merged as below; one left with nothing to add is
+      // closed, and the press says so.
+      let rebuilt: string | null = null;
+      const listedPr = listed.find((p) => p.number === number);
+      const pullRef = parsePullUrl(row.url);
+      if (
+        row.kind === "docs" &&
+        listedPr &&
+        pullRef &&
+        this.deps.docsRepair?.own(project, listedPr)
+      ) {
+        const now = await this.deps.host.getPullRequest(pullRef.repo, number).catch(() => null);
+        if (now?.mergeable === false) {
+          const done = await this.deps.docsRepair.rebuild(project, now).catch((e: unknown) => {
+            this.logger.warn("docs pull request not rebuilt", {
+              projectId: project.id,
+              number,
+              error: redact(errorMessage(e)).slice(0, 300),
+            });
+            return "stopped" as const;
+          });
+          if (done === "closed") {
+            this.docs.delete(row.url);
+            this.deps.changed?.(project.id);
+            return refused(docsEmptyClosedSentence(number, now.base.ref));
+          }
+          if (done === "rebuilt") rebuilt = docsRebuiltSentence(number, now.base.ref);
+        }
+      }
       this.docs.set(row.url, { state: "merging", sentence: null });
       this.background(project.id, "merge_again", async () => {
         const out = await merge.mergeAsIs({
@@ -971,7 +1025,7 @@ export class ProjectPullRequests {
       });
       return {
         state: "queued",
-        sentence: `Merging ${prName(number)} as it is on GitHub now.`,
+        sentence: rebuilt ?? `Merging ${prName(number)} as it is on GitHub now.`,
         order: [number],
       };
     }

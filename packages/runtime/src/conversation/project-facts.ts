@@ -929,7 +929,7 @@ function planLine({ state, error, wait, note }: PlanState): string {
       return `Planning failed${cause ? `: ${cause}` : ""}. ${where}`;
     }
     case "rejected":
-      return "The person rejected the plan; nothing was written. They can press Draft a new plan on the project page.";
+      return "The person rejected the plan; nothing from it was written. They can press Draft a new plan on the project page.";
     default:
       return "";
   }

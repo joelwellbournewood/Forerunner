@@ -216,6 +216,10 @@ import {
   policyChangeWords,
 } from "@forerunner/runtime/daemon/credential-policy-view";
 import {
+  docsEmptyClosedSentence,
+  docsRebuiltSentence,
+} from "@forerunner/runtime/daemon/docs-rebuild-words";
+import {
   costQuoteOf,
   detailCostUsdMicro,
   eventAudience,
@@ -1178,6 +1182,14 @@ export interface FakeDaemonState {
    * away before the person presses it.
    */
   pullRequestGoneAtPreview: Record<string, true>;
+  /**
+   * F18 (U-107, round 3): what the press does to Forerunner's own docs pull request that clashes
+   * with main, by `<project id>#<number>` (a test sets it, with the row's sentence
+   * `docsClashSentence`), as the daemon's `DocsRepair` leaves it: `rebuilt` answers "Rebuilt #N
+   * on main; merging it." and merges as usual; `closed` (nothing was left to add) takes the row
+   * away and is refused with "Closed #N: main already has everything it added."
+   */
+  pullRequestDocsRebuild: Record<string, "rebuilt" | "closed">;
   /** w8-github-feed: the 'On GitHub' block by project (`GET /projects/:id/github`). */
   onGitHub?: Record<string, import("../src/api/client.ts").OnGitHubView>;
   /**
@@ -2511,6 +2523,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     pullRequestMergeOutcome: null,
     pullRequestPressFinds: {},
     pullRequestGoneAtPreview: {},
+    pullRequestDocsRebuild: {},
     pullRequestCloses: [],
     pullRequestCloseFails: {},
     pullRequestReads: {},
@@ -12335,6 +12348,20 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         sentence: row.merge.sentence ?? `#${number} cannot be merged here: merge it on GitHub.`,
         order: [],
       });
+    // F18 (U-107, round 3), as the daemon's press: Forerunner's own docs pull request that
+    // clashes with main is rebuilt on main first; one left with nothing to add is closed.
+    const docsRebuild =
+      row.kind === "docs" ? state.pullRequestDocsRebuild[`${id}#${number}`] : undefined;
+    if (docsRebuild) delete state.pullRequestDocsRebuild[`${id}#${number}`];
+    if (docsRebuild === "closed") {
+      prs.waiting = prs.waiting.filter((r) => r.number !== number);
+      emit("project.changed", { id });
+      return c.json({
+        state: "refused",
+        sentence: docsEmptyClosedSentence(number, "main"),
+        order: [],
+      });
+    }
     // l3-merge, run L3: what the press finds before it merges (`pullRequestPressFinds`).
     const finds = state.pullRequestPressFinds[`${id}#${number}`];
     if (finds) {
@@ -12377,7 +12404,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
     return c.json({
       state: "queued",
-      sentence: order.length > 1 ? `Merging ${list} in order.` : `Merging ${list}.`,
+      sentence:
+        docsRebuild === "rebuilt"
+          ? docsRebuiltSentence(number, "main")
+          : order.length > 1
+            ? `Merging ${list} in order.`
+            : `Merging ${list}.`,
       order,
     });
   });

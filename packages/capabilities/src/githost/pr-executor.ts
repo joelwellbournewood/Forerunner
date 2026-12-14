@@ -203,6 +203,13 @@ export interface PrTaskExecutorDeps {
    * push to GitHub"); the daemon's `Finishing`. Absent, nothing is counted.
    */
   whilePushing?: <T>(work: () => Promise<T>) => Promise<T>;
+  /**
+   * F18 (U-107, round 3): runs before a task's branch is made (not when a run takes its branch
+   * up again): the runtime's `DocsRepair.beforeTaskBranch`, which rebuilds one of Forerunner's
+   * own open docs pull requests that adds or changes a standard doc this task writes, so the two
+   * never change the same file. A failure is logged and the task runs as before. Absent: nothing.
+   */
+  beforeBranch?: (task: TaskRow) => Promise<void>;
 }
 
 type ExecuteCtx = Parameters<TaskExecutor["execute"]>[0];
@@ -1904,6 +1911,13 @@ export class PrTaskExecutor implements TaskExecutor {
     const lastKnownPr =
       prUnknown && !!task.branch && (await git.hasRef(`origin/${branch}`).catch(() => false));
     const resume = ((!!existingPr || lastKnownPr) && !dropped) || !!wip;
+    if (!resume && this.deps.beforeBranch)
+      await this.deps.beforeBranch(task).catch((e: unknown) =>
+        this.logger.warn("the docs pull requests were not checked before the task's branch", {
+          taskId: task.id,
+          error: errorMessage(e),
+        }),
+      );
     // C-49 (ADR 0106): the done tasks this one waits for whose pull requests are not merged
     // yet. Their branches are merged into this task's before it runs, so it sees their work;
     // its own pull request still targets the default branch.

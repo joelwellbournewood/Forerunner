@@ -4914,3 +4914,25 @@ and finishes now has USD 0.045 (at USD 0.04 its coder heard the wrap-up before i
 17,235 spent and a step of 8,280 pass the line at 23,440, below the old one at 25,708), and in
 `two-installs-feed-tail.test.ts` Ada's long guide pauses after 5 parts, not 6 (21,297 spent and
 a step of 8,274 pass the line at 28,452, below the old one at 30,482).
+
+## F18 round 3 (U-107, 2026-12-14): a clashing docs pull request, and the words of Reject
+
+- **The Overview's docs row.** Forerunner's own docs pull request that GitHub reports as
+  conflicting with main carries, from `GET /projects/:id/pull-requests`, the sentence "#N clashes
+  with main: Merge rebuilds Forerunner's docs on the current main and merges them." beside its
+  Merge (`pr-merge-sentence`; no new field). Merge answers "Rebuilt #N on main; merging it." and
+  merges as before; one left with nothing to add is closed by the press, refused with "Closed #N:
+  main already has everything it added." (shown in `merge-error`) and its row goes. The words are
+  in `packages/runtime/src/daemon/docs-rebuild-words.ts`, which the fake daemon imports. The fake
+  daemon's `pullRequestDocsRebuild` (by `<project id>#<number>`, `rebuilt` or `closed`, a test
+  sets it) plays the press; tests `project-overview.test.tsx` "F18 (U-107)" (two cases) and the
+  real daemon's `real-daemon-merge.test.ts` "F18 (U-107)" (the person's doc on main, the row,
+  the press, the merge, the person's doc kept).
+- **Reject.** The plan card's Reject explains what a rejection still writes (the daemon's
+  `request-words.ts`; the phone's Inbox shows the same `explain`): on a repository "Nothing from
+  this plan is written. Forerunner opens a pull request with any standard docs the repository
+  lacks. You can draft a new plan later from the project page.". The project page's plan banner
+  (`IntakeBanner`) and Home's status line read "You rejected the plan. Nothing from it was
+  written." (before, "Nothing was written.", which a rejection's docs pull request made untrue).
+  Tests that pin the words: `inbox.test.tsx`, `home.test.tsx`, `project.test.tsx`,
+  `real-daemon-tasks.test.ts`.

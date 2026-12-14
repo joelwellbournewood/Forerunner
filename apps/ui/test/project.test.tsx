@@ -277,7 +277,7 @@ describe("Project page", () => {
       renderApp("/projects/proj_beacon", harness);
       const banner = await screen.findByTestId("intake-banner");
       expect(banner).toHaveAttribute("data-state", "rejected");
-      expect(banner).toHaveTextContent("You rejected the plan. Nothing was written.");
+      expect(banner).toHaveTextContent("You rejected the plan. Nothing from it was written.");
       // No request id, no time stamp (design §5).
       expect(banner).not.toHaveTextContent(/req_|T\d\d:\d\d/);
       await user.click(within(banner).getByRole("button", { name: "Draft a new plan" }));

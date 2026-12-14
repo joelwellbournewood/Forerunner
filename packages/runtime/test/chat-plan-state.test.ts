@@ -36,7 +36,7 @@ describe("the plan from the brief, in the chat's words (planBlock)", () => {
       "# Plan from the brief\nPlanning failed. The person can press Try again on the project page.",
     );
     expect(planBlock({ state: "rejected", error: null })).toBe(
-      "# Plan from the brief\nThe person rejected the plan; nothing was written. They can press Draft a new plan on the project page.",
+      "# Plan from the brief\nThe person rejected the plan; nothing from it was written. They can press Draft a new plan on the project page.",
     );
     for (const state of ["none", "approved", "skipped"] as IntakeState[])
       expect(planBlock({ state, error: null })).toBe("");

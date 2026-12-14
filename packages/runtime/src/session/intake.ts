@@ -51,6 +51,7 @@ import { withoutIds } from "../daemon/task-words.ts";
 import { SessionBudget } from "../enforcement/budget.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
 import { boundedPlanEstimate, taskSizeFactor } from "../estimates/model.ts";
+import { isProjectDocsPr, scaffoldBranchesOf } from "../loop/docs.ts";
 import { guideFactsOf, guideNameOf } from "../loop/guide.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
 import {
@@ -59,7 +60,13 @@ import {
   type MergedWork,
   planOnlyGitHubLines,
 } from "../loop/status-read.ts";
-import { docsOpenTasksWrite } from "../loop/task-docs.ts";
+import {
+  closeEmptyDocsPr,
+  type DocsRebuild,
+  docsOpenTasksWrite,
+  ownDocsHead,
+  recordDocsHead,
+} from "../loop/task-docs.ts";
 import {
   capEffort,
   DEFAULT_CEILING,
@@ -3278,6 +3285,9 @@ export class IntakeService {
     docs: Record<string, string>,
     // W15B-13: no request id in what is written on GitHub; kept for the caller's signature.
     _requestId: string,
+    // F18 (U-107, round 3): the open pull request is being rebuilt (`rebuildDocsPullRequest`):
+    // its branch is replaced and one comment says what it carries now.
+    opts: { rebuild?: boolean } = {},
   ): Promise<IntakeDocsOutcome> {
     const host = this.deps.gitHost;
     const info = await host.getRepo(repo);
@@ -3350,6 +3360,8 @@ export class IntakeService {
     // opened). Never the default branch.
     const onHost = await git.hasRef(`origin/${branch}`);
     await git.push(branch, { force: onHost, defaultBranch: info.defaultBranch });
+    // F18 (U-107, round 3): the head this push left (`ownDocsHead`).
+    await recordDocsHead(this.deps.store, project.id, branch, commit.sha);
     // W8a-left-20, W8b-left-1: the guide is rendered from the project's facts, not from a
     // template, so it is listed apart; the name is the one the guide and the board write.
     const name = guideNameOf(project.name);
@@ -3390,11 +3402,108 @@ export class IntakeService {
       if (!mine) throw e;
       return mine;
     });
+    if (opts.rebuild)
+      await host.commentOnPullRequest(
+        repo,
+        pr.number,
+        `Rebuilt on ${info.defaultBranch} from the approved plan: ${docSetWords(r)}.${
+          left.length ? `\nLeft to the tasks that write them: ${left.join(", ")}` : ""
+        }`,
+      );
+    // F18 (U-107, round 3): one docs pull request at a time. This project's own scaffold docs
+    // pull request (the one a rejected plan or the creation opened) is replaced by this one,
+    // which holds every file it added except a doc an open task writes; left open, the two add
+    // the same files and the second merged conflicts.
+    await this.closeReplacedScaffoldPrs(project, repo, pr.number).catch((e: unknown) =>
+      this.logger.warn("the scaffold's docs pull request was not closed", {
+        projectId: project.id,
+        error: errorMessage(e),
+      }),
+    );
     this.logger.info("intake docs pull request ready", {
       projectId: project.id,
       prUrl: pr.htmlUrl,
     });
     return { target: "repository", repo: fullName, branch, prUrl: pr.htmlUrl, ...r };
+  }
+
+  /**
+   * F18 (U-107, round 3): closes this project's own open scaffold docs pull requests, each with
+   * one comment naming the plan's (#`by`). Only one whose head is still Forerunner's own last
+   * push (`ownDocsHead`) is closed: a pull request someone else pushed to, or one an earlier
+   * version opened, stays open as it is.
+   */
+  private async closeReplacedScaffoldPrs(project: ProjectRow, repo: RepoRef, by: number) {
+    const host = this.deps.gitHost;
+    const now = await this.deps.store.project.mustGet(project.id);
+    for (const branch of scaffoldBranchesOf(now)) {
+      for (const pr of await host.listPullRequests(repo, { state: "open", head: branch })) {
+        if (!isProjectDocsPr(now, pr) || !ownDocsHead(now, pr)) continue;
+        await host.commentOnPullRequest(
+          repo,
+          pr.number,
+          `Replaced by #${by}, the project's docs from the approved plan.`,
+        );
+        await host.updatePullRequest(repo, pr.number, { state: "closed" });
+        this.logger.info("scaffold docs pull request replaced by the plan's", {
+          projectId: project.id,
+          closed: pr.number,
+          by,
+        });
+      }
+    }
+  }
+
+  /**
+   * F18 (U-107, round 3): the plan's open docs pull request (`pr`, its head Forerunner's own last
+   * push: the caller checks) built again from the approved card that opened it, on the default
+   * branch as it is now (`writeDocsAsPullRequest`: none of main's files added, a doc an open task
+   * writes left to it), its branch replaced with a lease and one comment saying so; its outcome
+   * recorded as the approval records it. With nothing left to add the pull request is closed with
+   * one comment. `stopped` when no applied card of the project opened it.
+   */
+  async rebuildDocsPullRequest(
+    projectId: string,
+    pr: { number: number; htmlUrl: string },
+  ): Promise<DocsRebuild> {
+    const rows = await this.deps.store.humanRequest.list(
+      { kind: "approval", human_id: this.deps.human.id },
+      {
+        orderBy: [
+          { column: "created_at", direction: "desc" },
+          { column: "id", direction: "desc" },
+        ],
+        limit: 200,
+      },
+    );
+    const row = rows.find((r) => {
+      const card = (r.change_card ?? {}) as JsonObject;
+      const docs = card.docs as { prUrl?: unknown } | undefined;
+      return (
+        r.project_id === projectId &&
+        keyOf(r) === intakeKey(projectId) &&
+        card.outcome === "approved" &&
+        docs?.prUrl === pr.htmlUrl
+      );
+    });
+    const card = (row?.change_card ?? {}) as JsonObject;
+    const parsed = IntakeProposalBody.safeParse(card.proposal);
+    const project = await this.deps.store.project.get(projectId);
+    const repo = project ? repoRefOf(project.repos[0]) : null;
+    if (!row || !parsed.success || !project || !repo) return "stopped";
+    const docs = await this.writeDocsAsPullRequest(project, repo, parsed.data.docs, row.id, {
+      rebuild: true,
+    });
+    if (docs.target === "repository" && !docs.prUrl) {
+      await closeEmptyDocsPr(this.deps.gitHost, repo, pr.number);
+      return "closed";
+    }
+    await this.recordDocsOutcome(project, docs);
+    const after = await this.deps.store.humanRequest.mustGet(row.id);
+    await this.deps.store.humanRequest.patch(row.id, {
+      change_card: { ...(after.change_card ?? {}), docs: docs as unknown as JsonValue },
+    });
+    return "rebuilt";
   }
 
   /**

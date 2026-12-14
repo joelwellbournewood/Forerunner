@@ -1684,6 +1684,77 @@ describe("w8-repo-guide, wave 8", () => {
       /^No pull request waits for you\.$/,
     );
   });
+
+  // F18 (U-107, round 3): Forerunner's own docs pull request that clashes with main (someone put
+  // one of its docs on main since) says what Merge does, keeps its Merge, and the press rebuilds
+  // it on the current main before merging; one left with nothing to add is closed and the press
+  // says so. Before, the row said nothing and the merge stopped on the clash.
+  it("F18 (U-107): Forerunner's docs pull request that clashes with main says Merge rebuilds it; the press answers that it was rebuilt and merges it", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [
+        {
+          ...docsRow(5),
+          merge: {
+            state: "ready",
+            canMerge: true,
+            sentence:
+              "#5 clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them.",
+            first: [],
+          },
+        },
+      ],
+      error: null,
+    };
+    harness.daemon.state.pullRequestDocsRebuild["proj_atlas#5"] = "rebuilt";
+    renderApp("/projects/proj_atlas", harness);
+    const files = await screen.findByTestId("your-files");
+    const item = await within(files).findByTestId("pr-waiting");
+    expect(within(item).getByTestId("pr-merge-sentence")).toHaveTextContent(
+      /^#5 clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them\.$/,
+    );
+    await user.click(within(item).getByTestId("pr-merge"));
+    expect(await within(files).findByTestId("merge-answer", {}, ANSWER)).toHaveTextContent(
+      /^Rebuilt #5 on main; merging it\.$/,
+    );
+    expect(postedCalls(harness, "/projects/proj_atlas/pull-requests/5/merge")).toHaveLength(1);
+    expect(await within(files).findByTestId("prs-none", {}, { timeout: 10_000 })).toHaveTextContent(
+      "No pull request waits for you.",
+    );
+    expect(within(files).getByTestId("merge-answer")).toHaveTextContent(/^Merged #5\.$/);
+  });
+
+  it("F18 (U-107): a clashing docs pull request with nothing left to add is closed by the press, which says so, and its row goes", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [
+        {
+          ...docsRow(5),
+          merge: {
+            state: "ready",
+            canMerge: true,
+            sentence:
+              "#5 clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them.",
+            first: [],
+          },
+        },
+      ],
+      error: null,
+    };
+    harness.daemon.state.pullRequestDocsRebuild["proj_atlas#5"] = "closed";
+    renderApp("/projects/proj_atlas", harness);
+    const files = await screen.findByTestId("your-files");
+    await user.click(await within(files).findByTestId("pr-merge", {}, ANSWER));
+    expect(await within(files).findByTestId("merge-error", {}, ANSWER)).toHaveTextContent(
+      /^Closed #5: main already has everything it added\.$/,
+    );
+    expect(await within(files).findByTestId("prs-none", {}, { timeout: 10_000 })).toHaveTextContent(
+      "No pull request waits for you.",
+    );
+    expect(within(files).queryByTestId("merge-answer")).toBeNull();
+  });
 });
 
 describe("w8i-carried-minor, wave 8", () => {

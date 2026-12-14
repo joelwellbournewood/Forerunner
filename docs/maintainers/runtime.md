@@ -1929,7 +1929,7 @@ request needs no such check: it is always built from `origin/<default>` as GitHu
 (the approval, Try again and a cut write sent again alike), and its later guide refresh
 (`refreshIntakeGuide`) changes only AGENTS.md and CLAUDE.md, which its branch already holds. A
 scaffold never removes or overwrites a file its branch holds for this rule (the guide's part and
-the untouched status template are its own, as before). `intake-docs-no-conflict.test.ts` runs
+the untouched status template are its own, as before). `intake-docs-orders.test.ts` runs
 every order of the person's merges of Forerunner's docs pull requests, the tests task's merge and
 a guide refresh (before, between and after the merges, and twice: 28 orders, on a main without
 docs/testing.md) through the composed daemon and the fake GitHub: after each step no open pull
@@ -1940,14 +1940,59 @@ before, on the real project (10 Dec), docs pull request #65 drafted docs/testing
 placeholder, the tester's #74 rewrote the same placeholder, and once the person merged #65, #74
 "conflicts with main in docs/testing.md". Building the tasks on the docs branch was
 not chosen (their pull requests would carry the docs, and a closed docs pull request would still
-reach main), nor merging the docs first (a choice the person keeps). Not covered, and left to the
-conflict card and Redo: a docs pull request opened before the task that writes the doc existed
-and still open (the plan's, for a task added after the approval; the creation-time scaffold's of
-a project made without a brief, or the one after a rejected plan, for a task added later: an
-open scaffold pull request is updated in place and keeps the files it added); the creation-time
-scaffold's docs pull request still open when a plan from a brief is approved (both add the doc
-set, so after one merges the other conflicts; the round-2 probe saw `mergeable: false`, and
-`intake.test.ts` has the two open side by side); a task that changes another doc in passing (a
+reach main), nor merging the docs first (a choice the person keeps). **Forerunner's own docs
+pull requests are rebuilt where they would clash** (F18, round 3, `loop/docs-repair.ts`). After
+every push to one of its docs branches (the plan's `writeDocsAsPullRequest` and
+`refreshIntakeGuide`, the scaffold's `scaffoldOnBranch`) Forerunner records the branch's head in
+`summary_cache.docs_heads` (`recordDocsHead`, `loop/task-docs.ts`; kept across a restart), and
+`DocsRepair.own` holds only while a docs pull request of the project still has that head
+(`ownDocsHead`): one someone else pushed to is never rebuilt or closed. Three moments:
+- *A task's start* (`beforeTaskBranch`, the PR executor's `beforeBranch` dep, not on a resume):
+  a task that writes a standard doc (`docsTasksWrite([task])`) lists the open pull requests, and
+  each own docs pull request whose copy of that doc differs from the default branch's is rebuilt
+  (below), now leaving the doc to the task. A task that writes no standard doc asks GitHub
+  nothing; a failure is logged and the task goes on.
+- *The plan's docs pull request opens* (`IntakeService.closeReplacedScaffoldPrs`): each own open
+  scaffold docs pull request of the project (the creation-time one, the one after a rejected
+  plan) is closed with the comment "Replaced by #N, the project's docs from the approved plan."
+- *Merge on an own docs pull request GitHub reports as conflicting* (`ProjectPullRequests.merge`,
+  its `docsRepair` dep): the press rebuilds it, then merges it as before (`mergeAsIs`) and
+  answers "Rebuilt #N on main; merging it."; the row says beforehand "#N clashes with main: Merge
+  rebuilds Forerunner's docs on the current main and merges them." (`daemon/docs-rebuild-words.ts`,
+  which the UI's fake daemon imports; the listing reads `getPullRequest` for an own docs row
+  only). One left with nothing to add is closed with the comment "Closed by Forerunner: main
+  already has everything this pull request added." and the press is refused with "Closed #N:
+  main already has everything it added." (the answer is queued or refused; the Overview shows a
+  refusal as the press's error line). A docs pull request someone else pushed to is merged as it
+  is, and the row then says "#N conflicts with main: resolve the conflict on GitHub, then merge
+  it." as before.
+
+The rebuild is each pull request's own: the plan's (`IntakeService.rebuildDocsPullRequest`)
+writes the approved card's docs again on a branch fresh from `origin/<default>`
+(`writeDocsAsPullRequest` with `rebuild`, force-pushed, with the comment "Rebuilt on main from
+the approved plan: ..."), the scaffold's (`ProjectDocs.rebuildScaffoldPr`) runs
+`scaffoldOnBranch` with `rebuild` on a fresh branch; both keep every rule above (no file the
+default branch has, no doc an open task writes). After a rebuild `DocsRepair.settled` waits up to
+15 s (1, 2, 4 and 8 s) for GitHub to show the pushed head and a merge state, so the merge names
+the new head. `intake-docs-no-conflict.test.ts` ("F18 round 3") has each event: a tests task
+added by hand while the plan's docs pull request is open (main with and without the
+placeholder, the docs or the task merged first, and across a restart); Reject, then a tests task
+by hand; Reject, Draft a new plan, Approve; a project made without a brief, then a plan; the
+person's own docs/testing.md on main and Merge (also across a restart); someone else's push (the
+old words, no rebuild); nothing left (closed). `intake-docs-orders-added.test.ts` runs every
+order of a task added by hand, its tests task run, the person's merges of the docs pull request
+and a guide refresh (19 orders, from an approved and from a rejected plan: 38 cases, both counts
+pinned); the round-2 orders moved to `intake-docs-orders.test.ts`, the shared world to
+`intake-docs-world.ts`; `apps/ui/test/real-daemon-merge.test.ts` has the row and the press
+through the UI's client.
+
+Not covered, and left to the conflict card and Redo: two tasks that write the same standard doc
+(two tests tasks, both docs/testing.md) both start from main, so the second to merge conflicts.
+Making one depend on the other was not done: it changes the plan's order and the plan card, and
+the person would have to see why on the task (a new field on the task view, the Tasks tab and
+the phone), for a case the Redo recovers. Nor: a docs pull request opened by a version before
+this one has no recorded head, so it is neither rebuilt nor closed until Forerunner pushes to it
+again (a guide refresh); a docs pull request someone else pushed to; a task that changes another doc in passing (a
 coder updating docs/architecture.md after the critic's drift note); and AGENTS.md, which the
 leave-out sets aside: a task that adds an AGENTS.md of its own while main has none and a docs
 pull request of Forerunner's adds one conflicts (add/add), and so does a task that edits inside
@@ -1956,7 +2001,9 @@ touch) while a guide refresh changes it; a task that edits the person's part abo
 marks merges cleanly with a refresh (checked with `git merge-tree` on the rendered guide), and
 every task pull request that changes AGENTS.md says so (`guideChangeLine`). A pull request that fails falls back to the workspace
 with `repo_error` on the card, and a docs failure after the rows is recorded on the card
-(`docs.error`) and logged. Reject writes a queue note only (the mark and the note one write).
+(`docs.error`) and logged. Reject writes a queue note (the mark and the note one write) and,
+unless the plan is plan-only, the standard docs the project lacks from templates
+(`scaffoldAfterRejection`: on a repository a docs pull request), as the Reject choice says.
 An answer by anyone but the request's human is refused (`wrong_human`), as are an unreadable
 answer, a missing project, a card that no longer parses and a proposal the plan writer
 refuses (`apply_failed`, with the error, recorded once rather than retried on every sync; the
@@ -8601,8 +8648,15 @@ card for the phone and the state service). `projectCard` adds, computed when rea
   **Connect Claude** (a link to `/setup`) when `hasModel` is false: the card facts' `hasModel`
   is `!!rt.provider`, and without a provider the retry route refuses. The missing-key reason
   reads "Claude is not connected", or "Claude was not connected" once a key is in force. A
-  rejected plan reads "You rejected the plan. Nothing was written." with `retry` "Draft a new
-  plan". The project page's plan banner keeps the reason in full.
+  rejected plan reads "You rejected the plan. Nothing from it was written." with `retry` "Draft
+  a new plan" (U-107: before, "Nothing was written.", untrue once a rejection's scaffold opened a
+  docs pull request; the Decisions row reads "Rejected; nothing from it was written." and the
+  chat's plan fact "nothing from it was written"). The Reject choice on the plan card says what
+  a rejection still does (`request-words.ts`): on a repository "Nothing from this plan is
+  written. Forerunner opens a pull request with any standard docs the repository lacks. You can
+  draft a new plan later from the project page."; on a folder "Nothing from this plan is
+  written; any standard docs the project lacks are added from templates. ..."; a plan-only plan
+  keeps "Nothing is written. ...". The project page's plan banner keeps the reason in full.
 - `IntakeDeps.onDrafted` (compose: `events.emit("project", …)`) announces the end of every
   background draft, filed or failed, so Home and the header leave "Drafting the plan…"
   without a reload (before, a failed draft was never announced).

@@ -80,7 +80,12 @@ import type {
   SessionStatusOutcome,
   SessionStatusUpdate,
 } from "./ports.ts";
-import { docsOpenTasksWrite } from "./task-docs.ts";
+import {
+  closeEmptyDocsPr,
+  type DocsRebuild,
+  docsOpenTasksWrite,
+  recordDocsHead,
+} from "./task-docs.ts";
 
 /**
  * The PM keeps the standard project doc set current (spec G.5; ADR 0058). The eight docs
@@ -1072,11 +1077,17 @@ export class ProjectDocs implements ProjectDocsPort {
     return null;
   }
 
-  /** The scaffold's write on the branch `checkout` gave (the copy's lock is held). */
+  /**
+   * The scaffold's write on the branch `checkout` gave (the copy's lock is held). `rebuild`
+   * (F18, U-107 round 3: `rebuildScaffoldPr`): the copy is on the default branch with the open
+   * pull request's branch name, and the write replaces that branch with a lease, said in one
+   * comment.
+   */
   private async scaffoldOnBranch(
     project: ProjectRow,
     target: ProjectRepoTarget,
     out: Awaited<ReturnType<ProjectDocs["checkout"]>>,
+    opts: { rebuild?: boolean } = {},
   ): Promise<DocsScaffoldOutcome> {
     const info = { name: project.name, goal: project.goal, repos: project.repos };
     const { git, dir, existingPr, first, foreign, branch } = out;
@@ -1127,9 +1138,11 @@ export class ProjectDocs implements ProjectDocsPort {
     // C4L-2: a take-over while this project's own scaffold pull request is open. The branch is
     // rebuilt on the default branch with the files it added (a person's edits on it included),
     // so the pull request's only change to the marker is the replaced one, and it merges.
-    const rebuilt = existingPr
-      ? await this.rebuildForTakeOver(project, target, git, dir, branch)
-      : false;
+    const rebuilt = opts.rebuild
+      ? true
+      : existingPr
+        ? await this.rebuildForTakeOver(project, target, git, dir, branch)
+        : false;
     // W8a-left-20: Forerunner's part of the guide as the branch had it, so the words below say
     // what changed in it.
     const guideBefore = readGuidePart(dir);
@@ -1200,7 +1213,7 @@ export class ProjectDocs implements ProjectDocsPort {
       const notes = `${markerNote}${guideWords(res, removed)}${
         left.length ? `\n\nLeft to the tasks that write them: ${left.join(", ")}` : ""
       }`;
-      await git.commitAll(`${words.title}\n\n${words.list}`);
+      const commit = await git.commitAll(`${words.title}\n\n${words.list}`);
       // D-L4-24: a branch this project owns that GitHub already has (a merged or closed pull
       // request's, or the open one rebuilt) is replaced with a lease on the head just fetched;
       // never the default branch (GitOps refuses), never a branch of another's.
@@ -1208,6 +1221,9 @@ export class ProjectDocs implements ProjectDocsPort {
         force: remote && (rebuilt || !existingPr),
         defaultBranch: target.base,
       });
+      // F18 (U-107, round 3): the head this push left, so a later rebuild knows the branch is
+      // still only Forerunner's (`ownDocsHead`).
+      await recordDocsHead(this.deps.store, project.id, branch, commit.sha);
       if (existingPr) {
         await this.deps.host.commentOnPullRequest(
           target.repo,
@@ -1293,6 +1309,44 @@ export class ProjectDocs implements ProjectDocsPort {
       keptFromDefaultBranch: keptMain,
     });
     return true;
+  }
+
+  /**
+   * F18 (U-107, round 3): this project's open scaffold docs pull request built again on the
+   * default branch as it is now, as a new one would be (the standard docs it lacks, none the
+   * default branch has, none an open task writes; the guide; the marker), its branch replaced
+   * with a lease and one comment saying so ("Rebuilt on main ..."). With nothing left to add the
+   * pull request is closed with one comment. The caller has checked that the head is still
+   * Forerunner's own last push (`ownDocsHead`): nobody else's commit is ever dropped.
+   */
+  async rebuildScaffoldPr(project: ProjectRow, pr: PullRequestInfo): Promise<DocsRebuild> {
+    const target = await this.deps.repoFor(project);
+    if (!target || !isScaffoldBranch(pr.head.ref)) return "stopped";
+    return this.withCopy(project.id, async () => {
+      const out = await this.checkout(project, target, pr.head.ref, {
+        ours: (p) => p.number === pr.number,
+        fresh: async () => true,
+      });
+      const { git, dir } = out;
+      try {
+        if (out.foreign || !out.existingPr || out.first) return "stopped";
+        const res = await this.scaffoldOnBranch(project, target, out, { rebuild: true });
+        const wrote =
+          res.created.length + (res.updated?.length ?? 0) + (res.removed?.length ?? 0) > 0 ||
+          res.marker?.status === "created" ||
+          res.marker?.status === "replaced";
+        if (wrote) return "rebuilt";
+        await closeEmptyDocsPr(this.deps.host, target.repo, pr.number);
+        return "closed";
+      } finally {
+        await this.settle(git, dir, target).catch((err: unknown) =>
+          this.logger.warn("this computer's copy was not put back on the default branch", {
+            projectId: project.id,
+            error: errorMessage(err),
+          }),
+        );
+      }
+    });
   }
 
   async writeSessionStatus(input: {
@@ -1540,8 +1594,9 @@ export class ProjectDocs implements ProjectDocsPort {
           markerPath: null,
           guideChanges: guideChangedLines(before, readGuidePart(dir)),
         });
-        await git.commitAll(`${words.title}\n\n${words.list}`);
+        const commit = await git.commitAll(`${words.title}\n\n${words.list}`);
         await git.push(branch, { defaultBranch: target.base });
+        await recordDocsHead(this.deps.store, project.id, branch, commit.sha);
         await this.deps.host.commentOnPullRequest(target.repo, pr.number, words.comment);
         return true;
       } finally {

@@ -224,7 +224,7 @@ describe("Home", () => {
     renderApp("/", harness);
     const row = await gammaRow();
     expect(row.getByTestId("project-status")).toHaveTextContent(
-      "You rejected the plan. Nothing was written.",
+      "You rejected the plan. Nothing from it was written.",
     );
     expect(row.getByTestId("project-status-action")).toHaveTextContent("Draft a new plan");
 

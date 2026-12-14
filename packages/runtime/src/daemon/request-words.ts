@@ -767,7 +767,15 @@ function intakeCard(
     else if (/^(reject|rejected|no)$/.test(w))
       choices.push({
         label: "Reject",
-        explain: "Nothing is written. You can draft a new plan later from the project page.",
+        // E (U-107): a rejected first plan still gets the standard docs it lacks (spec G.5,
+        // `scaffoldAfterRejection`): on a repository as a docs pull request. A plan-only plan
+        // writes nothing at all (OR-08).
+        explain:
+          card.plan_only === true
+            ? "Nothing is written. You can draft a new plan later from the project page."
+            : ctx.projectRepository
+              ? "Nothing from this plan is written. Forerunner opens a pull request with any standard docs the repository lacks. You can draft a new plan later from the project page."
+              : "Nothing from this plan is written; any standard docs the project lacks are added from templates. You can draft a new plan later from the project page.",
         tone: "secondary",
         confirm: null,
         input: null,
@@ -851,7 +859,7 @@ function intakeOutcome(card: JsonObject): string | null {
     }.`;
   }
   if (card.outcome === "rejected")
-    return "You rejected the plan. Nothing was written; you can draft a new plan from the project page.";
+    return "You rejected the plan. Nothing from it was written; you can draft a new plan from the project page.";
   // True whenever it is read (design §5 rule 4): the new plan arrives as a card of its own.
   if (card.outcome === "changed")
     return `You asked for changes${str(card.change) ? ` ("${cutWords(str(card.change) as string, 80)}")` : ""}: a new plan is drafted and comes as its own card.`;

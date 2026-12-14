@@ -192,6 +192,19 @@ Problems and their status, released or not, are tracked in
   guide does not add that doc either while the task's pull request is open, and when it is
   updated it never adds a doc main already has. Whichever order you merge them in, with sessions
   ending before, between or after, they merge (U-107, F18, ADR 0058).
+- Forerunner's docs pull requests that were already open no longer clash with what comes later.
+  A tests task added after the docs pull request opened (by hand, or after a rejected plan) has
+  docs/testing.md taken out of it before the task starts. When the docs from an approved plan
+  open, the project's older docs pull request is closed with "Replaced by #4, the project's docs
+  from the approved plan.". A docs pull request that clashes with main says "#3 clashes with
+  main: Merge rebuilds Forerunner's docs on the current main and merges them.", and Merge does
+  that ("Rebuilt #3 on main; merging it."), keeping every doc main has, or closes it when main
+  already has everything it added. A docs pull request someone else pushed to is left as it is.
+  Two tasks that write the same doc are still left to Redo (U-107, F18, ADR 0058).
+- Reject on a plan says what it still does: on a repository "Nothing from this plan is written.
+  Forerunner opens a pull request with any standard docs the repository lacks.". It said
+  "Nothing is written.", and the project page's "You rejected the plan. Nothing was written."
+  now reads "Nothing from it was written." (U-107, F18).
 - When Merge on a pull request stops at one it builds on, only the pull requests that build on
   that one say "#68 builds on #67, which is not merged yet: merge #67 first.". Another pull
   request of the same press that does not build on it keeps its plain Merge on the Overview and

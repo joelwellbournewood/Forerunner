@@ -1,5 +1,6 @@
+import type { GitHost, RepoRef } from "@forerunner/capabilities";
 import { docFile, isGuideDoc, STANDARD_DOCS } from "@forerunner/memory";
-import type { StateStore, TaskRow } from "@forerunner/state";
+import type { JsonObject, ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 
 /**
  * F18 (U-107, ADR 0058 amended 2026-12-13): which standard docs the project's tasks write on
@@ -68,4 +69,68 @@ export async function docsOpenTasksWrite(
     open.push(task);
   }
   return docsTasksWrite(open);
+}
+
+/**
+ * F18 (U-107, round 3): the commit Forerunner last pushed to each of the project's docs branches
+ * (`summary_cache.docs_heads`, branch to commit), kept apart from `summary_cache.docs`, which the
+ * scaffold's record replaces whole. A docs pull request is Forerunner's to rebuild or close only
+ * while its head is still that push (`ownDocsHead`): a commit anyone else added, or a pull request
+ * an earlier version opened (no record), is left as it is.
+ */
+export const DOCS_HEADS_KEY = "docs_heads";
+
+/** The commit Forerunner last pushed to `branch` for the project, or null. */
+export function docsHeadOf(
+  project: Pick<ProjectRow, "summary_cache">,
+  branch: string,
+): string | null {
+  const heads = (project.summary_cache as JsonObject | null | undefined)?.[DOCS_HEADS_KEY];
+  if (!heads || typeof heads !== "object" || Array.isArray(heads)) return null;
+  const sha = (heads as JsonObject)[branch];
+  return typeof sha === "string" ? sha : null;
+}
+
+/** Whether the pull request's head is the commit Forerunner last pushed to its branch. */
+export function ownDocsHead(
+  project: Pick<ProjectRow, "summary_cache">,
+  pr: { head: { ref: string; sha: string } },
+): boolean {
+  const sha = docsHeadOf(project, pr.head.ref);
+  return !!sha && sha === pr.head.sha;
+}
+
+/** Records `sha` as the commit Forerunner pushed to `branch` (read fresh, other keys kept). */
+export async function recordDocsHead(
+  store: Pick<StateStore, "project">,
+  projectId: string,
+  branch: string,
+  sha: string,
+): Promise<void> {
+  const current = await store.project.get(projectId);
+  if (!current) return;
+  const cache = (current.summary_cache ?? {}) as JsonObject;
+  const was = cache[DOCS_HEADS_KEY];
+  const heads = was && typeof was === "object" && !Array.isArray(was) ? (was as JsonObject) : {};
+  await store.project.patch(projectId, {
+    summary_cache: { ...cache, [DOCS_HEADS_KEY]: { ...heads, [branch]: sha } } as never,
+  });
+}
+
+/**
+ * What a rebuild of one of Forerunner's own docs pull requests came to (F18, U-107 round 3):
+ * `rebuilt` (its branch replaced, one comment), `closed` (nothing was left to add: closed with
+ * one comment, `closeEmptyDocsPr`), `stopped` (left as it was: not Forerunner's to rebuild, or no
+ * repository or card to build it from).
+ */
+export type DocsRebuild = "rebuilt" | "closed" | "stopped";
+
+/** The comment a docs pull request closed with nothing left to add carries. */
+export const EMPTY_DOCS_PR_COMMENT =
+  "Closed by Forerunner: main already has everything this pull request added.";
+
+/** Closes a docs pull request that has nothing left to add, with one comment saying so. */
+export async function closeEmptyDocsPr(host: GitHost, repo: RepoRef, number: number) {
+  await host.commentOnPullRequest(repo, number, EMPTY_DOCS_PR_COMMENT);
+  await host.updatePullRequest(repo, number, { state: "closed" });
 }

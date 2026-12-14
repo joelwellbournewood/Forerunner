@@ -108,9 +108,15 @@ one-line explanation shown with the button) and its states.
   - **Approve and start**: "Writes these N tasks and starts working on them now."
   - **Change the plan** (opens a text box): "Tell the agent what to change; it drafts a new
     plan for you to approve."
-  - **Reject**: "Nothing is written. You can draft a new plan later from the project page."
+  - **Reject**: on a repository "Nothing from this plan is written. Forerunner opens a pull
+    request with any standard docs the repository lacks. You can draft a new plan later from the
+    project page."; on a folder "Nothing from this plan is written; any standard docs the project
+    lacks are added from templates. You can draft a new plan later from the project page."; a
+    plan that only adds tasks: "Nothing is written. You can draft a new plan later from the
+    project page." (U-107: a rejected first plan still gets the standard docs it lacks.)
 - **States:** drafting; ready for approval; failed ("Planning failed: <reason in words>.
-  [Try again]"); rejected ("You rejected the plan. Nothing was written. [Draft a new plan]").
+  [Try again]"); rejected ("You rejected the plan. Nothing from it was written. [Draft a new
+  plan]").
 - A one-line brief gets a small plan (one to three tasks, a README); the doc set is scaffolded
   silently, not listed.
 
@@ -384,7 +390,7 @@ dialogs, errors, and the status texts given to the chat model.
   a session on Quote page (up to CHF 5)? [Yes] [No]"
 - **Rejected plan.** Before: "Intake proposal 01a196f6-3772-… was rejected on
   2026-11-01T11:55:03.649Z: nothing from the proposal was written; …". After: "You rejected the
-  plan. Nothing was written. [Draft a new plan]"
+  plan. Nothing from it was written. [Draft a new plan]"
 
 ## 6. Primary and More
 
