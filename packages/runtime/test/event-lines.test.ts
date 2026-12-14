@@ -685,3 +685,30 @@ describe("sk-stopfix: the skills read's lines in the session log", () => {
     );
   });
 });
+
+/**
+ * U-112 (W8j-sg-skillreadwait): a run's own read of the project's skills (its task named) is said
+ * when GitHub is slow to answer it, then how it ended. The session's own lines (no task) are as
+ * above.
+ */
+describe("U-112: a run's slow read of the project's skills in the session log", () => {
+  it("says the task waits for GitHub, then that the read ended, or that the task starts with the last list or without it", () => {
+    const named = { taskId: "t1", title: "Add the page" };
+    expect(describeEvent("session.skills_reading", named)).toBe(
+      `Waiting for GitHub to read the project's skills before "Add the page" starts.`,
+    );
+    const read = (count: number, readFailed: boolean) =>
+      describeEvent("session.skills_read", { ...named, count, readFailed });
+    expect(read(2, false)).toBe(`Read the project's skills for "Add the page".`);
+    expect(read(0, false)).toBe(`Read the project's skills for "Add the page".`);
+    expect(read(2, true)).toBe(
+      `Could not read the project's skills now; "Add the page" starts with the 2 skills read before.`,
+    );
+    expect(read(1, true)).toBe(
+      `Could not read the project's skills now; "Add the page" starts with the 1 skill read before.`,
+    );
+    expect(read(0, true)).toBe(
+      `Could not read the project's skills now; "Add the page" starts without them.`,
+    );
+  });
+});

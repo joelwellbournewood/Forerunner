@@ -238,14 +238,39 @@ export class SkillCatalog {
    * the person's choices and the fetched rows read now, the repository's skills as its last read
    * found them (one read, with its fetch, only when there was none), so a poll prices without a
    * fetch. `last` reads the result.
+   * U-112 (W8j-stf-startgate, W8j-sg-skillreadwait): with `waitMs`, that one read is waited for
+   * at most that long (0: not at all); a read still going on then leaves what is kept as it is
+   * (`last`, `kept`) and goes on (the next price, or the session's own read, has it). Absent:
+   * waited for to its end.
    */
-  async forPrice(projectId: string): Promise<SkillEntry[]> {
+  async forPrice(projectId: string, opts: { waitMs?: number } = {}): Promise<SkillEntry[]> {
     const project = await this.deps.project(projectId);
     if (!project) return [];
-    const view = this.deps.repo.last(project.id) ?? (await this.deps.repo.read(project));
+    const view = this.deps.repo.last(project.id) ?? (await this.readWithin(project, opts.waitMs));
+    if (!view) return this.last(projectId);
     const entries = [...this.repoEntriesOf(project, view), ...(await this.fetchedEntries())];
     this.lastEntries.set(projectId, entries);
     return entries;
+  }
+
+  /** U-112: the project's read, waited for at most `waitMs` (to its end when absent); null if later. */
+  private async readWithin(
+    project: CatalogProject,
+    waitMs: number | undefined,
+  ): Promise<RepoSkillsView | null> {
+    const reading = this.deps.repo.read(project);
+    if (waitMs === undefined) return reading;
+    reading.catch(() => undefined);
+    if (waitMs <= 0) return null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), waitMs);
+    });
+    try {
+      return await Promise.race([reading, late]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** The entry for a key now (a repository skill's project is read again). */
@@ -396,6 +421,11 @@ export interface RunSkillsResult {
    * the name before it writes the row, so this is a tampered row): the run does not start.
    */
   badName: string | null;
+  /**
+   * U-112 (W8j-sg-skillreadwait): the read of the project's repository for this run could not
+   * reach it now (the run has the last list read, or none). Absent: read, or not known.
+   */
+  readFailed?: boolean;
 }
 
 /**

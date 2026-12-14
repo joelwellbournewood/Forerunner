@@ -136,6 +136,7 @@ import type { Sandbox } from "../sandbox/types.ts";
 import {
   type CopiedSkills,
   isSkillName,
+  LIST_WAIT_MS,
   NO_SKILL_COMMANDS_LINE,
   NO_SKILL_FOLDER_LINE,
   type RunSkillBook,
@@ -1061,6 +1062,7 @@ export class LoopTaskExecutor implements TaskExecutor {
     specialist: string,
     sessionSkills: readonly string[],
     sessionStarted: string | null,
+    onWait?: Parameters<TaskExecutor["execute"]>[0]["onSkillsWait"],
   ): Promise<{ skills: SkillEntry[]; dropped: string[]; refused: string | null }> {
     const port = this.deps.skills;
     const projectId = task.project_id || null;
@@ -1084,17 +1086,20 @@ export class LoopTaskExecutor implements TaskExecutor {
     const planned = task.specialist ? canonicalSpecialistName(task.specialist) : specialist;
     // W8j-sg-skillreadwait: one read of the project's skills for the run, also when another
     // specialist now runs the task (before, a second read fetched the copy again for the same
-    // head while the person waited).
-    const pick = await port.forRun({
-      projectId,
-      agent: specialist,
-      agentLabel: specialistWords(specialist),
-      planned: planned !== specialist ? planned : null,
-      // SK-26, SK-27: the skills the plan named for the task; null for every one on.
-      declared: task.skills ?? null,
-      // F20: what was on for its specialist when the list was named; a skill on since joins.
-      seen: task.skills_seen ?? null,
-    });
+    // head while the person waited). U-112: a read GitHub is slow to answer is said (`onWait`).
+    const pick = await readSaid(
+      port.forRun({
+        projectId,
+        agent: specialist,
+        agentLabel: specialistWords(specialist),
+        planned: planned !== specialist ? planned : null,
+        // SK-26, SK-27: the skills the plan named for the task; null for every one on.
+        declared: task.skills ?? null,
+        // F20: what was on for its specialist when the list was named; a skill on since joins.
+        seen: task.skills_seen ?? null,
+      }),
+      onWait,
+    );
     const bad = pick.badName ?? pick.skills.find((s) => !isSkillName(s.name))?.name ?? null;
     if (bad !== null) return { skills: [], dropped: [], refused: skillNameRefusedLine(bad) };
     const held = new Set(sessionSkills.map(skillNameOfClaim));
@@ -1500,6 +1505,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       spec.name,
       token.claims.allowedSkills ?? [],
       session.started_at ?? token.claims.issuedAt ?? null,
+      ctx.onSkillsWait,
     );
     if (runSkills.refused) {
       this.deps.onEvent?.(task.id, { type: "warning", message: runSkills.refused });
@@ -3737,4 +3743,39 @@ function personsSession(plan: unknown): boolean {
 function handoverSession(plan: unknown): boolean {
   if (!plan || typeof plan !== "object" || Array.isArray(plan)) return false;
   return (plan as { startedBy?: { handover?: unknown } }).startedBy?.handover === true;
+}
+
+/**
+ * U-112 (W8j-sg-skillreadwait): how long a run's read of its project's skills goes on before the
+ * session's log says it waits for GitHub: as long as the skills list waits for a read.
+ */
+export const RUN_SKILLS_SAID_AFTER_MS = LIST_WAIT_MS;
+
+/**
+ * U-112 (W8j-sg-skillreadwait): a run's read of its project's skills (ADR 0124 point 5), said
+ * when it has not ended after `RUN_SKILLS_SAID_AFTER_MS` (GitHub is slow to answer; each of its
+ * steps keeps its own time limit): `onWait({ ended: false })` then, and how it ended once it has.
+ * A read that ends sooner says nothing. The wait is on GitHub's wall time, as the skills list's
+ * (`SkillCatalog.all`).
+ */
+async function readSaid(
+  reading: Promise<RunSkillsResult>,
+  onWait: Parameters<TaskExecutor["execute"]>[0]["onSkillsWait"],
+): Promise<RunSkillsResult> {
+  if (!onWait) return reading;
+  let said = false;
+  const timer = setTimeout(() => {
+    said = true;
+    onWait({ ended: false });
+  }, RUN_SKILLS_SAID_AFTER_MS);
+  try {
+    const pick = await reading;
+    if (said) onWait({ ended: true, count: pick.skills.length, readFailed: !!pick.readFailed });
+    return pick;
+  } catch (e) {
+    if (said) onWait({ ended: true, count: 0, readFailed: true });
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }

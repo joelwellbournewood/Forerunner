@@ -1083,8 +1083,23 @@ export class ProjectPullRequests {
   /**
    * The person pressed Merge on pull request `number` of `project`: answered at once (above).
    * `humanId` is the person; their click is the approval of each merge in the chain.
+   * U-112 (W8j-mgsk-mergehang): the press counts for Quit from the press on (`merge_again`: until
+   * its approval is written nothing records it, so quitting at once means pressing Merge again),
+   * through its read of the pull requests on GitHub. Before, only the merge in the background
+   * counted, so a Quit while GitHub was slow to list them ended at once and the Merge was lost
+   * with no word.
    */
   async merge(
+    project: ProjectRow,
+    number: number,
+    humanId: string,
+  ): Promise<PullRequestMergeAnswer> {
+    const counted = this.deps.whileMerging;
+    const press = () => this.mergePressed(project, number, humanId);
+    return counted ? counted("merge_again", press) : press();
+  }
+
+  private async mergePressed(
     project: ProjectRow,
     number: number,
     humanId: string,

@@ -1367,6 +1367,137 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
     }
   }, 120_000);
 
+  /**
+   * U-112 (W8j-mgsk-mergehang): Merge pressed while GitHub is slow to list the project's pull
+   * requests (the press reads them before anything else), then Quit before GitHub answers. Before,
+   * nothing counted the press until its merge call: `/shutdown` and `/health` said nothing was
+   * finishing, the process ended at once, and the press was lost with no word; after the restart
+   * the pull request still waited. Now Quit waits for the press from the moment it is pressed and
+   * says so in the closing window's words (quitting now means pressing Merge again: nothing of
+   * the press is kept yet); once GitHub answers, the press keeps the person's approval on the
+   * merge record before the process ends, and the next start merges it.
+   */
+  it("U-112: Merge while GitHub holds the pull-request listing, then Quit: the closing window says it finishes a merge and that quitting now means pressing Merge again; the process is asked to end only once the press is through, and the next start merges it", async () => {
+    const w = await world("quitlist");
+    let { rt, client } = await w.start();
+    // GitHub holds every listing of the pull requests from the press on.
+    let release: () => void = () => undefined;
+    let released = false;
+    const listing = new Promise<void>((resolve) => {
+      release = () => {
+        released = true;
+        resolve();
+      };
+    });
+    let listed = 0;
+    let listingHeld = false;
+    try {
+      const project = await client.createProject({
+        name: "Quit listing",
+        goal: "A page",
+        repos: [w.full],
+      });
+      const task = await rt.store.task.insert({
+        project_id: project.id,
+        title: "Add the page",
+        outcome: "The page is there",
+        acceptance_criteria: ["works"],
+        risk_tier: 1,
+        status: "done",
+        priority: 1,
+        depends_on: [],
+        budget_usd_micro: 1_000_000,
+        est_cost_usd_micro: 0,
+        actual_cost_usd_micro: 0,
+        attempt: 0,
+        reason: "critic accepted",
+        author_agent: rt.agent.id,
+      });
+      const dir = join(w.work, `wt-${task.id}`);
+      const git = new GitOps({ cwd: dir, identity, auth: { token: w.token } });
+      await git.clone(w.host.cloneUrl(w.full));
+      await git.createBranch("fr/page", "origin/main");
+      writeFileSync(join(dir, "page.ts"), 'export const page = "page";\n');
+      await git.commitAll("Add page.ts");
+      await git.push("fr/page");
+      const pr = await w.gitHost.createPullRequest(w.repo, {
+        title: "Add the page",
+        body: "",
+        head: "fr/page",
+        base: "main",
+      });
+      await rt.store.task.patch(task.id, { pr_url: pr.htmlUrl, branch: "fr/page" });
+      await rt.store.mergeRecord.pin({
+        task_id: task.id,
+        project_id: project.id,
+        agent_id: rt.agent.id,
+        pr_number: pr.number,
+        pr_url: pr.htmlUrl,
+        reviewed_head_sha: pr.head.sha,
+        author_agent: rt.agent.id,
+      });
+      // The Overview's Merge on it, as the person sees it before pressing.
+      expect(
+        (await client.projectPullRequests(project.id)).waiting.find((r) => r.number === pr.number)
+          ?.merge,
+      ).toMatchObject({ canMerge: true });
+      const realList = w.gitHost.listPullRequests.bind(w.gitHost);
+      const spy = vi.spyOn(w.gitHost, "listPullRequests").mockImplementation(async (...args) => {
+        listed += 1;
+        listingHeld = true;
+        await listing;
+        return realList(...args);
+      });
+      try {
+        const pressed = client.mergePullRequest(project.id, pr.number);
+        await eventually(
+          async () => listingHeld,
+          "the press to ask GitHub for the pull requests",
+          async () => `listed ${listed}`,
+          30_000,
+        );
+        const q = await quit(rt, { released: () => released });
+        expect(q.answer).toMatchObject({ stopping: true, finishing: "merge_again" });
+        expect((await q.health()).closing).toEqual({
+          finishing: "merge_again",
+          line: "Finishing a merge on GitHub; Forerunner quits when it is done.",
+          quitNow: "Quitting now stops the merge: press Merge again once Forerunner has started.",
+        });
+        await new Promise((r) => setTimeout(r, SHUTDOWN_DELAY_MS * 5));
+        expect(q.ended).toEqual([]);
+        // GitHub answers: the press is answered, and Quit ends only once it is through.
+        release();
+        expect(await pressed).toMatchObject({ state: "queued" });
+        await eventually(
+          async () => q.ended.length > 0,
+          "Quit to ask the process to end once the press is through",
+          async () => JSON.stringify((await q.health()).closing),
+          30_000,
+        );
+        expect(q.ended).toEqual([{ afterRelease: true }]);
+        // The person's approval is on the merge record before the process ends.
+        expect((await rt.store.mergeRecord.forTask(task.id))?.approved_by).toBeTruthy();
+      } finally {
+        release();
+        spy.mockRestore();
+      }
+      await rt.close();
+      ({ rt, client } = await w.start());
+      // The next start merges it: the press was not lost.
+      await rt.merge.retryWaiting();
+      await w.host.settle();
+      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(true);
+      expect((await rt.store.mergeRecord.forTask(task.id))?.state).toBe("merged");
+      expect(
+        (await client.projectPullRequests(project.id)).waiting.map((r) => r.number),
+      ).not.toContain(pr.number);
+    } finally {
+      release();
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 120_000);
+
   it("Merge on Forerunner's docs pull request, then Quit: the closing window says it finishes a merge and that quitting now means pressing Merge again; the process is asked to end only once GitHub merged it", async () => {
     const w = await world("quitdocs");
     const { rt, client } = await w.start();

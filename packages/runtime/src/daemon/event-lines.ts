@@ -856,11 +856,21 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
       return `Context compression: ${s("warning")}`;
     // sk-stopfix (W8j-sgfu-laterow): the skills read that runs once the session is listed. A
     // read that failed never says the project has none: the session has the last list read.
+    // U-112 (W8j-sg-skillreadwait): a run's own read (its task named) is said only when GitHub
+    // is slow to answer it, before the run's start line.
     case SKILLS_READING_EVENT:
-      return "Reading the project's skills.";
+      return s("taskId")
+        ? `Waiting for GitHub to read the project's skills before ${taskName(p)} starts.`
+        : "Reading the project's skills.";
     case SKILLS_READ_EVENT: {
       const count = n("count");
       const on = `${count} ${count === 1 ? "skill" : "skills"}`;
+      if (s("taskId")) {
+        if (p.readFailed !== true) return `Read the project's skills for ${taskName(p)}.`;
+        return count > 0
+          ? `Could not read the project's skills now; ${taskName(p)} starts with the ${on} read before.`
+          : `Could not read the project's skills now; ${taskName(p)} starts without them.`;
+      }
       if (p.readFailed === true)
         return count > 0
           ? `Could not read the project's skills now; the session has the ${on} read before.`

@@ -215,11 +215,17 @@ export interface CriticLoopDeps {
    * session's set, `sessionSkills`). `forTask`: those a task's run would be given now (its
    * price before it runs). A review quotes the work's and the critic's texts after its
    * criteria; its price holds them. Absent: a review quotes none.
+   * U-112 (W8j-sg-skillreadwait): `price` asks for them as a price reads them (the project's
+   * last read, never a wait for GitHub); without it, they are read now.
    */
   skills?: {
-    forReview(projectId: string): Promise<readonly SkillEntry[]>;
+    forReview(projectId: string, o?: { price?: boolean }): Promise<readonly SkillEntry[]>;
     forWork?(projectId: string, names: readonly string[]): Promise<readonly SkillEntry[]>;
-    forTask?(task: TaskRow, specialist?: string): Promise<readonly SkillEntry[]>;
+    forTask?(
+      task: TaskRow,
+      specialist?: string,
+      o?: { price?: boolean },
+    ): Promise<readonly SkillEntry[]>;
     tool: ToolSpec;
     book: RunSkillBook;
   };
@@ -446,10 +452,12 @@ export class CriticLoop implements CriticPort {
     const project = await this.deps.store.project.get(task.project_id);
     // skills-agents (SK-31), F24 part B: the review's skills section (the texts of the skills
     // the task's run would be given and the critic's own) is input of every review call.
+    // U-112 (W8j-sg-skillreadwait): as a price reads them (the Start dialog, the runner's room
+    // for the review), never with a wait for GitHub.
     const work = await this.deps.skills
-      ?.forTask?.(task, name ?? undefined)
+      ?.forTask?.(task, name ?? undefined, { price: true })
       .catch((): SkillEntry[] => []);
-    const skills = await this.reviewSkillsFor(task.project_id, work ?? []);
+    const skills = await this.reviewSkillsFor(task.project_id, work ?? [], { price: true });
     return this.service.reviewCallUsdMicro(tier, project?.settings ?? null, skills?.tokens ?? 0);
   }
 
@@ -463,11 +471,16 @@ export class CriticLoop implements CriticPort {
   async reviewSkillsFor(
     projectId: string | null | undefined,
     work: readonly SkillEntry[] = [],
+    o: { price?: boolean } = {},
   ): Promise<ReviewSkills | null> {
     const port = this.deps.skills;
     if (!port || !projectId) return null;
     const usable = (s: SkillEntry) => s.folder !== null && isSkillName(s.name);
-    const critic = (await port.forReview(projectId).catch((): SkillEntry[] => [])).filter(usable);
+    const critic = (
+      await port
+        .forReview(projectId, o.price ? { price: true } : undefined)
+        .catch((): SkillEntry[] => [])
+    ).filter(usable);
     const texts = reviewSkillTexts(reviewSkillList(work.filter(usable), critic));
     if (!texts.length) return null;
     const quoted = new Set(texts.map((t) => t.name));

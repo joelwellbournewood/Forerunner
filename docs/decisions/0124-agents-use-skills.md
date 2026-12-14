@@ -184,6 +184,7 @@ by its planned specialist makes (before: two reads, two fetches).
 Still open (W8j-sg-skillreadwait): when GitHub does not answer, the run's start waits for the
 repository read and the fetch to fail before it uses the copy's last fetch, and the session log
 does not say so; neither the wait with GitHub held nor a shorter wait has been measured or built.
+Answered by the amendment of 2026-12-14 (U-112) below: the wait is said, not shortened.
 
 ## Amendment 2026-12-05 (skills-find): find and fetch skills from sources you trust; their scripts run where the run may run commands
 
@@ -628,3 +629,71 @@ Alternatives considered for this amendment:
 - **Let a criterion that keeps a file as it was win over the skill, or judge only the file.**
   Rejected: either half alone loops (the plan's criterion sends the work back for following the
   skill, or the skill sends it back for following the plan), so item 50 states both halves.
+
+## Amendment 2026-12-14 (U-112): a start never waits for GitHub in silence (point 5)
+
+Point 5 reads the project's skills from GitHub at every start and every run's start. With
+GitHub slow, the person waited for that read with nothing on screen (W8j-stf-startgate,
+W8j-sg-skillreadwait):
+
+- **Start.** Every start's check (POST /sessions through the start gate, chat, the phone, a
+  kept start) priced the skills with `SkillCatalog.forPrice`, which did the project's first read
+  since the daemon started when none had ended. Start answered only once GitHub had: 20 s in
+  one probe, about a minute when GitHub hangs, with no session row. The sk-stopfix amendment's
+  "the Start dialog's check reads the price from the last read" held only once a read had ended.
+- **The Start dialog.** Its check waited for the same read, and its helper line (the review's
+  price, `reviewCallUsdMicro`) read the skills again from GitHub at every call.
+- **A run's start.** Each run reads the skills again (point 5). While GitHub was slow, the row
+  said "picks the next task", the log said nothing, and a read that failed was never said.
+
+Decided:
+
+1. **A start pressed never waits for that read.** Its check prices from what is kept: the last
+   read, or nothing yet, which leaves the repository skills' listing out of the start's figure
+   (the figures after the session's own read have it). If no read is going on, the
+   check starts one. The
+   session's own read (the sk-stopfix amendment) then says it on the session's row ("Skills app ·
+   reads the project's skills") and in its log ("Reading the project's skills."). When GitHub
+   gives up, the log says "Could not read the project's skills now; the session goes on without
+   them." (or "has the 2 skills read before.").
+2. **The Start dialog waits for it at most `LIST_WAIT_MS` (3 s)**, as long as the skills list
+   (`GET /skills`) waits. After that it prices from what is kept, and the read goes on.
+3. **A review's price reads the skills as a price does** (`forPrice` without a wait: the last
+   read). This covers the dialog's helper line and the runner's room for the review. The review
+   itself still reads them fresh, as before.
+4. **A run's own read is said when it takes more than 3 s** (`RUN_SKILLS_SAID_AFTER_MS`, the same
+   wait). The log says `Waiting for GitHub to read the project's skills before "Task" starts.`,
+   and the row says "reads the project's skills" until the read ends. Then the log says
+   `Read the project's skills for "Task".`. If the repository could not be read, it says
+   `Could not read the project's skills now; "Task" starts with the 2 skills read before.` or
+   `... "Task" starts without them.`. A read that ends within 3 s says nothing, as before.
+
+Unchanged: what a run reads when GitHub answers (the default branch's head, one fetch, cached by
+the head commit); one read per session start and one per run (`skills-read-once.test.ts`); and the
+time limits of each GitHub step (the repository read, the fetch). A read nobody waits for anymore
+still ends on its own limits and keeps its list for the next price.
+
+Tests: `apps/ui/test/real-daemon-stop-window.test.ts` "U-112". Each case drives the real daemon
+through the UI client, with the stand-in git host's repository read held on a gate:
+
+- (f) POST /sessions answers "started" while the read is held. The row and the log say the
+  session reads the project's skills, no model call is made, and once GitHub gives up the log says
+  the session goes on without them. On 04149e7e the press had not answered after 15 s.
+- (g) The dialog's check answers within 15 s with the plan and a budget, and the Start then
+  starts the session at once. On 04149e7e the check had not answered.
+- (h) The run's read is held, with GitHub's git unreachable too. The log says the task waits for
+  GitHub, the row says it reads the project's skills, no task has started and no model call is
+  made. Once GitHub gives up, the log says the task starts without them. On 04149e7e the log
+  never said it.
+
+Alternatives considered:
+
+- **Shorter limits for the read.** Rejected again, as in the sk-stopfix amendment. No evidence
+  says the limits are wrong: a slow GitHub is not an error, and the person can stop the session.
+- **Let a start pressed wait up to 3 s, as the dialog does.** Rejected: the press already has a
+  row that says what it waits for. A wait before that row is the silence this amendment removes.
+- **Skip the run's read when the session's read is recent.** Rejected: a merge made after the
+  session started must still reach the next run (point 5). This amendment changes only what is
+  said, not what is read.
+- **Say every run's read, also a quick one.** Rejected: one line per task with nothing to wait
+  for is noise in the log.

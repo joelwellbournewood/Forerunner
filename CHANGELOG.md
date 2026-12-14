@@ -92,6 +92,22 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- Start no longer waits for GitHub with nothing on screen. Before, when GitHub was slow to give
+  the project's skills, Start answered only once GitHub had: 20 seconds in one test, about a
+  minute when GitHub hangs. Now the session starts at once, its row says "reads the project's
+  skills", and its log says "Reading the project's skills.". When GitHub gives up, the log says
+  the session goes on without them (U-112, ADR 0124).
+- The Start dialog's figures now come within a few seconds while GitHub is slow to give the
+  project's skills. Before, the dialog waited for GitHub, and the review price under it read the
+  skills from GitHub again (U-112, ADR 0124).
+- A task whose skills GitHub is slow to give now says so before it starts: 'Waiting for GitHub to
+  read the project's skills before "X" starts.', then whether they were read. If they could not
+  be read, it says the task starts with the skills read before, or without them. Before, the
+  row said "picks the next task" and the log said nothing (U-112, ADR 0124).
+- Merge pressed just before Quit, while GitHub was slow, is no longer lost without a word. Quit
+  now waits for the press and says "Finishing a merge on GitHub; Forerunner quits when it is
+  done.", and the next start merges the pull request. Before, Forerunner quit at once and the pull
+  request still waited (U-112, ADR 0111).
 - The chat now knows about a docs pull request merged with Merge on the Overview. Before, it
   said "Nothing has been merged yet today" two minutes after such a merge, and while the docs
   pull request waited it did not know about it, though the header said "and the docs one". The

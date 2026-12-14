@@ -22,7 +22,8 @@
  * for at most `HELD_AT_MOST_MS` and then cut with no word now count here, each with what quitting
  * at once leaves: a Merge (`merge`: a task's pull request, whose approval is on its merge record
  * and which the next start finishes; `merge_again`: a docs or take-out pull request merged as it
- * is, which nothing records, so the person presses Merge again), a repository the Inbox's answer
+ * is, which nothing records, so the person presses Merge again; U-112: also any Merge press until
+ * its approval is written, `ProjectPullRequests.merge`), a repository the Inbox's answer
  * creates (`repo`: the answer stays unapplied and the next start finishes it, finding the
  * repository it made), the first plan's documents pull request (`docs`: the next start sends
  * them again), and a Take this work out pressed on a Tasks row (`take_out`: pressed again).
