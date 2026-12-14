@@ -1227,7 +1227,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   - `apps/ui/test/real-daemon-merge.test.ts` and `apps/ui/test/project-overview.test.tsx`
     ("F18 (U-107)": the clashing row, the press, the closed answer; fifth round: the background
     close reads as closed, through the UI's client and on the Overview; sixth round: the checks
-    row read with the UI's client after the check passed); the Reject words in
+    row read with the UI's client after the check passed; the join (J2): the fake daemon gives a
+    docs or a take-out row the daemon's checks words and keeps its Merge); the Reject words in
     `apps/ui/test/inbox.test.tsx`, `home.test.tsx`, `project.test.tsx`,
     `real-daemon-tasks.test.ts` and `packages/runtime/test/project-status.test.ts`.
   - `packages/runtime/test/dependent-branches-merge.test.ts` ("a chain that stops at one pull

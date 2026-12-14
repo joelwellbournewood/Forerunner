@@ -5015,5 +5015,9 @@ included); `test/real-daemon-tasks.test.ts` "U-105 (F13)" and "U-105 (F6)", and
   they pass." (the daemon's words, shown as the row's sentence; round 6: it said "#5's checks
   are still running: ...", which the row kept after the check had passed or failed). The UI's
   client reads it in `real-daemon-merge.test.ts` "F18 round 6 (U-107)", also after the check has
-  passed, and the next Merge merges it. The fake daemon does not carry these words (a test sets
-  the row's sentence through `pullRequestMergeOutcome`). The phone reads neither.
+  passed, and the next Merge merges it. The fake daemon carries these words too: its
+  `waiting_checks` outcome (`pullRequestMergeOutcome`) leaves a docs or take-out row
+  `left_to_you` with this sentence and its Merge, as the daemon's press does (the join, J2;
+  before, it gave such a row a task's "#5 merges when its checks pass." and no Merge). Test:
+  `project-overview.test.tsx` "F18 (U-107), the join", for a docs and a take-out row. The phone
+  reads neither.

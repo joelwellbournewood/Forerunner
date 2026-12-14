@@ -1779,6 +1779,35 @@ describe("w8-repo-guide, wave 8", () => {
     expect(within(files).getByTestId("merge-answer")).not.toHaveTextContent(/Merged/);
     expect(within(files).queryByTestId("merge-error")).toBeNull();
   });
+
+  // The join (J2): the fake daemon's checks outcome on a docs or a take-out row, as the daemon's
+  // press leaves it (`docsChecksRunningSentence`, state left_to_you): nothing merges such a pull
+  // request by itself, so the row says so and keeps its Merge. Before, the fake gave it a task's
+  // "#5 merges when its checks pass." with no Merge.
+  for (const kind of ["docs", "take_out"] as const)
+    it(`F18 (U-107), the join: a ${kind === "docs" ? "docs" : "take-out"} pull request whose Merge found its checks still running says it was not merged and keeps its Merge, as the daemon's row does`, async () => {
+      const user = userEvent.setup();
+      const harness = createHarness();
+      harness.daemon.state.pullRequests.proj_atlas = {
+        waiting: [
+          kind === "docs"
+            ? docsRow(5)
+            : { ...docsRow(5), kind, taskId: "task_1", title: "Take out: Add the page" },
+        ],
+        error: null,
+      };
+      harness.daemon.state.pullRequestMergeOutcome = { state: "waiting_checks" };
+      renderApp("/projects/proj_atlas", harness, liveEvents(harness));
+      const files = await screen.findByTestId("your-files");
+      await user.click(await within(files).findByTestId("pr-merge", {}, ANSWER));
+      expect(
+        await within(files).findByTestId("pr-merge-sentence", {}, { timeout: 10_000 }),
+      ).toHaveTextContent(
+        /^#5 was not merged: its checks were still running\. Press Merge again once they pass\.$/,
+      );
+      expect(within(files).getByTestId("pr-merge")).toBeEnabled();
+      expect(within(files).queryByText(/merges when its checks pass/)).toBeNull();
+    });
 });
 
 describe("w8i-carried-minor, wave 8", () => {

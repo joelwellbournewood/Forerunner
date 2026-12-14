@@ -216,6 +216,7 @@ import {
   policyChangeWords,
 } from "@forerunner/runtime/daemon/credential-policy-view";
 import {
+  docsChecksRunningSentence,
   docsEmptyClosedSentence,
   docsRebuiltSentence,
 } from "@forerunner/runtime/daemon/docs-rebuild-words";
@@ -1167,7 +1168,9 @@ export interface FakeDaemonState {
    * (the merge step left it to the person). `after`: the pull requests of the same click it
    * merges after. A `waiting_checks` outcome is the first one's checks still running: it says
    * "#N merges when its checks pass.", and the ones after it wait their turn with a sentence
-   * (`mergesAfterSentence`), as the daemon's view says them; neither is merging any more.
+   * (`mergesAfterSentence`), as the daemon's view says them; neither is merging any more. On a
+   * docs or take-out row it is the daemon's `left_to_you` with "#N was not merged: its checks
+   * were still running. Press Merge again once they pass." and its Merge (the join, J2).
    */
   pullRequestMerges: Record<
     string,
@@ -12481,7 +12484,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           continue;
         }
         const outcome = state.pullRequestMergeOutcome;
-        if (outcome?.state === "waiting_checks") {
+        if (outcome?.state === "waiting_checks" && (row.kind === "docs" || row.kind === "take_out"))
+          // The join (J2), as the daemon's press: a docs or take-out pull request has no task, so
+          // nothing merges it once its checks pass; the row says so and keeps its Merge.
+          row.merge = {
+            state: "left_to_you",
+            canMerge: true,
+            sentence: docsChecksRunningSentence(m.number),
+            first: [],
+          };
+        else if (outcome?.state === "waiting_checks") {
           // The first one's checks run; each later one waits its turn behind it (not merging).
           row.merge = {
             state: "waiting_checks",
