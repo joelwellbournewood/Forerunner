@@ -392,6 +392,14 @@ export function SetupPage() {
     },
     [client],
   );
+  // U-106 join review: the Done step's link to Settings → Sandbox (Docker) finishes the
+  // assistant as Start using Forerunner does, with or without a first key: the person reached
+  // the last step, and the assistant must not open again at the next start.
+  const finishOnLeave = () => {
+    if (leaving.current.finished) return;
+    leaving.current.finished = true;
+    void client.setupFinish().catch(() => undefined);
+  };
 
   // The opening step is picked once, from the first read; the person moves on from there.
   const picked = useRef(false);
@@ -795,9 +803,10 @@ export function SetupPage() {
                 </>
               ) : null}{" "}
               {/* The Start dialog's link to the place every step names. Leaving the assistant
-                  through it finishes the assistant, as the sidebar does (U-049). */}
+                  through it finishes the assistant, as Start using Forerunner does. */}
               <Link
                 to="/settings#sandbox"
+                onClick={finishOnLeave}
                 className="text-blue-700 hover:underline dark:text-blue-300"
               >
                 Open Settings → Sandbox (Docker)

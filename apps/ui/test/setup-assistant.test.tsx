@@ -414,6 +414,44 @@ describe("U-106: the Done step says where the Docker sandbox stands", () => {
     expect(screen.queryByTestId("setup-page")).not.toBeInTheDocument();
   });
 
+  /**
+   * U-106 join review: with no first key added here (a subscription found at start, GitHub
+   * skipped), nothing needed a restart, so leaving through the link sent no finish and the
+   * assistant opened again at the next start. The person reached the last step: the link
+   * finishes the assistant as Start using Forerunner does.
+   */
+  it("the link to Settings → Sandbox (Docker) with no new key finishes the assistant: it does not open again at the next start", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({
+      setup: {
+        ...FRESH.setup,
+        credentials: { anthropicApiKey: false, github: false, subscription: true },
+      },
+      sandbox: { state: "image_missing", platform: "linux" },
+    });
+    const first = renderApp("/", harness);
+    await screen.findByTestId("setup-page");
+    await user.click(screen.getByTestId("setup-next"));
+    await screen.findByTestId("setup-anthropic-input");
+    await user.click(screen.getByTestId("setup-next"));
+    await screen.findByTestId("setup-github-input");
+    await user.click(screen.getByTestId("setup-next"));
+    const line = await within(await screen.findByTestId("setup-done")).findByTestId(
+      "setup-done-sandbox",
+    );
+    await user.click(within(line).getByRole("link", { name: "Open Settings → Sandbox (Docker)" }));
+    expect(
+      await within(await screen.findByTestId("sandbox-settings")).findByTestId("sandbox-download"),
+    ).toHaveTextContent("Download the sandbox (about 640 MB)");
+    await waitFor(() => expect(postedCalls(harness, "/setup/finish")).toHaveLength(1));
+    // The next start: the app stays where it opens, not on the assistant.
+    first.unmount();
+    renderApp("/settings", harness);
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(screen.queryByTestId("setup-page")).not.toBeInTheDocument();
+  });
+
   it("Windows without Docker: install Docker Desktop, with its page", async () => {
     const { done } = await toDoneWith({ state: "not_installed", platform: "windows" });
     expect(await within(done).findByTestId("setup-done-sandbox")).toHaveTextContent(
