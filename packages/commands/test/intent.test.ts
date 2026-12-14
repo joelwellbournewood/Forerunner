@@ -1014,7 +1014,8 @@ describe("U-105 (F13): goOnTaskOf reads the task a line goes on with", () => {
     for (const line of [
       "go on with it",
       "carry on with that one",
-      "go ahead with the task, thanks",
+      "continue with the task, thanks",
+      "let's go on with that",
     ])
       expect(goOnAfterClaimOf(line, [title]), line).toBe("");
     for (const line of [
@@ -1024,6 +1025,20 @@ describe("U-105 (F13): goOnTaskOf reads the task a line goes on with", () => {
       "what did you change?",
     ])
       expect(goOnAfterClaimOf(line, [title]), line).toBeNull();
+  });
+
+  it("join review: words that only point after 'go ahead' or 'proceed' answer the model's proposal, not a paused task; the title after them still counts", () => {
+    const title = "Add a short note on the season page to README.md";
+    for (const line of [
+      "go ahead with that",
+      "go ahead with the task, thanks",
+      "Let's go ahead with it",
+      "proceed with it",
+      "ok, proceed with that one",
+    ])
+      expect(goOnAfterClaimOf(line, [title]), line).toBeNull();
+    expect(goOnAfterClaimOf(`go ahead with "${title}"`, [title])).toBe(title);
+    expect(goOnAfterClaimOf(`proceed with "${title}"`, [title])).toBe(title);
   });
 
   it("review: words that point at a task without naming it are no name", () => {

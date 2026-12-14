@@ -249,7 +249,7 @@ export function fixTasksAskOf(text: string): FixTasksAsk | null {
 
 /** U-105 (F13): the words that ask to go on with something. */
 const GO_ON_RE =
-  /^(?<before>.*?)(?:^|[,;.!:]\s*|\s+(?:and|so|then)\s+)(?:(?:please|now|so|then|ok|okay)\s+)*(?:go\s+on|carry\s+on|keep\s+going|continue|proceed|resume|unpause|pick\s+up)(?:\s+(?:with|on|working\s+on))?\s+(?<rest>.+)$/i;
+  /^(?<before>.*?)(?:^|[,;.!:]\s*|\s+(?:and|so|then)\s+)(?:(?:please|now|so|then|ok|okay)\s+)*(?<verb>go\s+on|carry\s+on|keep\s+going|continue|proceed|resume|unpause|pick\s+up)(?:\s+(?:with|on|working\s+on))?\s+(?<rest>.+)$/i;
 /** A clause that only tells (what the person did or saw), never asks for a change. */
 const TELLS_RE =
   /^(?:i|i['’](?:ve|m|d)|we|we['’](?:ve|re)|it|it['’]s|that|that['’]s|this|the|my|our|thanks|thank\s+you|got\s+it|done|seen|checked|looks|fine|good|great|perfect|nice)\b/i;
@@ -309,6 +309,11 @@ export function titleHoldsWords(title: string, words: string): boolean {
  * tell; null for a question, text carrying the data envelope, or a line that asks for more first.
  */
 function goOnRest(text: string): string | null {
+  return goOnParts(text)?.rest ?? null;
+}
+
+/** `goOnRest` with the verb that asks to go on ("go on", "continue", "proceed", …). */
+function goOnParts(text: string): { verb: string; rest: string } | null {
   if (text.includes(DATA_ENVELOPE_OPEN) || text.includes(DATA_ENVELOPE_CLOSE)) return null;
   const line = text
     .trim()
@@ -320,7 +325,7 @@ function goOnRest(text: string): string | null {
   const before = (m.groups.before ?? "").split(SPLIT_RE).map(clean).filter(Boolean);
   if (before.some((c) => !FILLER_RE.test(c) && (!TELLS_RE.test(c) || ASKS_MORE_RE.test(c))))
     return null;
-  return m.groups.rest ?? "";
+  return { verb: m.groups.verb ?? "", rest: m.groups.rest ?? "" };
 }
 
 /**
@@ -365,26 +370,36 @@ export function goOnTaskOf(text: string, titles: readonly string[] = []): string
 const POINTER_RE =
   /^(?:it|that|this|(?:that|this|the)\s+(?:one|task)|the\s+paused\s+(?:one|task))$/i;
 
+/** The words after the verb, without "now", "thanks" and the like after them. */
+function bareRest(rest: string): string {
+  let bare = rest.trim();
+  while (GO_ON_TAIL_RE.test(bare)) bare = bare.replace(GO_ON_TAIL_RE, "");
+  return bare;
+}
+
 /**
  * U-105 join review: the task a "go on" line names that `goOnTaskOf` leaves to the model
  * ('go ahead with "X"', 'Let's continue with "X"'), as `goOnTaskOf` reads it; "" when its words
  * only point ("go on with it", "carry on with that one"); null for a line that asks for more, a
  * question or no going on. The conversation agent reads it only after the claim guard put
  * "Nothing changed" in place of the model's answer: then the one task the person paused that
- * the line names is read back as its Resume.
+ * the line names is read back as its Resume. Words that only point count after "go on", "carry
+ * on", "continue" and the like, not after "go ahead" or "proceed": those answer what the model
+ * proposed ("Shall I add the criterion?" then "go ahead with that"), not a paused task.
  */
 export function goOnAfterClaimOf(text: string, titles: readonly string[] = []): string | null {
-  const loose = text
-    .replace(
-      /(^|[,;.!:]\s*)(?:let['’]?s|let\s+us)\s+(?=go|carry|keep|continue|proceed|resume|pick)/i,
-      "$1",
-    )
-    .replace(/\bgo\s+ahead\b/i, "go on");
+  const unlet = text.replace(
+    /(^|[,;.!:]\s*)(?:let['’]?s|let\s+us)\s+(?=go|carry|keep|continue|proceed|resume|pick)/i,
+    "$1",
+  );
+  const loose = unlet.replace(/\bgo\s+ahead\b/i, "go on");
   const rest = goOnRest(loose);
   if (rest === null) return null;
-  let bare = rest.trim();
-  while (GO_ON_TAIL_RE.test(bare)) bare = bare.replace(GO_ON_TAIL_RE, "");
-  if (POINTER_RE.test(bare)) return "";
+  if (POINTER_RE.test(bareRest(rest))) {
+    // "go ahead" is no verb of its own: a line that points only after it has none here.
+    const own = goOnParts(unlet);
+    return own && !/^proceed$/i.test(own.verb) && POINTER_RE.test(bareRest(own.rest)) ? "" : null;
+  }
   return goOnTaskOf(loose, titles);
 }
 
