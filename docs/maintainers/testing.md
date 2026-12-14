@@ -933,8 +933,8 @@ real one (`sleep 0.2; exec /usr/bin/git "$@"`). At 0.2 s a start the old case fa
 same line with the same message (3.9 s; CI 3.7 s); at 0.7 s the first-fail case's last look
 failed too ("refused" still unreadable: the read it waited for had started before the sign-in
 worked). With the fix both pass at 0, 0.2 and 0.7 s. Known: the file's first case reads through
-the composed runtime with the app's 3 s wait and fails from 0.3 s a start (its first read is 11
-git starts); it passed in every saved Windows log (4 to 5 s a run).
+the composed runtime with the app's 3 s wait and fails from 0.25 s a start (its first read is
+11 git starts); it passed in every saved Windows log (4 to 5 s a run).
 
 ## Known issues
 
@@ -3345,10 +3345,13 @@ docs scaffold to the press (12.7 s at 6995f6c1 on Windows, about 2 s on Linux), 
 write fell between the start of the window and the press. The press writes nothing to the status
 issue (`ProjectPullRequests.close` and `closedAtPress` never reach the board), and 894b872f's
 `inProcessFetch` changes nothing here: none of the case's calls carries a signal, and without one
-it returns `app.request`'s answer as it was. Reproduced on Linux with the case on one CPU beside
-14 busy loops (the timer's comment and body writes, `PATCH .../issues/comments/1011` and
-`.../issues/2`, after the Close), and with no slowing by starting the window as the timer fell due
-(the same writes before the Close, where CI had the body's).
+it returns `app.request`'s answer as it was. Reproduced on Linux once with the case on one CPU
+beside 14 busy loops (the timer's comment and body writes, `PATCH .../issues/comments/1011` and
+`.../issues/2`, after the Close); that depends on the machine's timing, and on the reviewer's
+machine 16 slowed runs at 7 to 15 busy loops all passed. The sure way is the second: no slowing,
+with the window started as the timer fell due (the same writes before the Close). The timer's
+write sends the comment, then the body, so a window can start between the two: on CI only the
+body's write was inside it.
 
 The case's world now sets `FORERUNNER_STATUS_BODY_MS=0` (the body is rebuilt with each status
 write, so no timer is left), and the case waits for `rt.statusBoard.settled()` before it starts
