@@ -1,22 +1,33 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { appDirs, ForerunnerError, join, run } from "@forerunner/platform";
+import { appDirs, ForerunnerError, join, run, SystemClock } from "@forerunner/platform";
 import type { SkillsView } from "@forerunner/runtime/daemon/api-types";
 import type { ModelRequest, StreamEvent } from "@forerunner/runtime/provider/types";
 import { applyProjectPlan, ProjectPlanBody } from "@forerunner/runtime/session/project-plan";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
+import { SECRET_NAMES, type SetupConfig } from "@forerunner/runtime/setup/wizard";
+import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
+import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
+import { type SkillSourceRecord, sourceId } from "../../../packages/runtime/src/skills/sources.ts";
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
 import { benchOptionsFromEnv, createRolePlayer } from "../../../testenv/src/bench/role-player.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
+import { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import { ApiError, type DaemonClient, describeError } from "../src/api/client.ts";
 import { type StreamSubscription, subscribeDaemonEvents } from "../src/api/sse.ts";
 import { currentFromLog } from "../src/lib/session-steps.ts";
-import { composeWithRolePlayer, daemonEventSource, eventually } from "./real-daemon-harness.ts";
+import {
+  composeWithRolePlayer,
+  daemonEventSource,
+  eventually,
+  type RecordingFront,
+  recordingFront,
+} from "./real-daemon-harness.ts";
 
 /**
  * The UI's own client against the real daemon (U-008 in docs/status/UPDATE-LOG.md). The screen
@@ -1236,6 +1247,146 @@ describe("skills-find, SK: the UI client against the real daemon: sources, searc
 
       expect(await client.removeSkill(fetched.key)).toEqual({ removed: "pdf" });
       expect((await client.skills()).skills.map((s) => s.name)).not.toContain("pdf");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * U-108 (W8j-skfind-httptokentest): the token rule of skill sources over real HTTP. Three
+ * servers in front of one fake git host keep the Authorization headers they received: GitHub
+ * (here `data.gitRemoteBase`, an install set up for GitHub itself, its token in the vault),
+ * another server, and the address GitHub sends a moved source to (a 302). Add, Search and Fetch
+ * from a source on GitHub send the token; a source on the other server gets none; a moved source
+ * is read without the token, so its new address never sees it. Before, git followed the redirect
+ * with the token's header and sent it to the new address.
+ */
+describe("U-108: skill sources over HTTP: the token goes only to the GitHub server it belongs to (W8j-skfind-httptokentest)", () => {
+  let work = "";
+  let host: FakeGitHost;
+  let github: RecordingFront;
+  let other: RecordingFront;
+  let movedTo: RecordingFront;
+  let token = "";
+  const skillText = (name: string, description: string) =>
+    `---\nname: ${name}\ndescription: ${description}\n---\nUse ${name}.\n`;
+
+  beforeAll(async () => {
+    work = mkdtempSync(join(tmpdir(), "fr-ui-real-u108-skills-"));
+    host = await FakeGitHost.start({ rootDir: join(work, "host"), clock: new SystemClock() });
+    other = await recordingFront(host.baseUrl);
+    movedTo = await recordingFront(host.baseUrl);
+    github = await recordingFront(host.baseUrl, {
+      "/team/old-skills.git": `${movedTo.baseUrl}/team/docx-skills.git`,
+      "/team/old-private.git": `${movedTo.baseUrl}/team/skills.git`,
+    });
+    host.createUser({ login: "team", name: "Team", email: "team@example.test" });
+    for (const [name, isPrivate, skill, description] of [
+      ["skills", true, "pdf", "Fill and read PDF forms."],
+      ["csv-skills", false, "csv", "Read CSV files."],
+      ["docx-skills", false, "docx", "Write Word documents."],
+    ] as const) {
+      await host.createRepo({
+        owner: "team",
+        name,
+        private: isPrivate,
+        defaultBranch: "main",
+        initialFiles: { [`skills/${skill}/SKILL.md`]: skillText(skill, description) },
+      });
+    }
+    token = host.createToken({ owner: "team", kind: "classic", scopes: ["repo"] }).token;
+  }, 120_000);
+  afterAll(async () => {
+    await github.close();
+    await other.close();
+    await movedTo.close();
+    await host.stop();
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  it("Add, Search and Fetch from GitHub send the token; another server and a moved source's new address never receive it", async () => {
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const vault = new MemoryVault();
+    await vault.set(SECRET_NAMES.github, token);
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        gitHost: new GitHubHost({ token, baseUrl: github.baseUrl, clock: new SystemClock() }),
+        vault,
+        tryIt: false,
+        data: { gitRemoteBase: github.baseUrl },
+        // Set up for GitHub itself: a config.json without an API base.
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "UTC",
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        } as unknown as SetupConfig,
+      },
+    );
+    try {
+      const first = await client.skillSources();
+      await client.removeSkillSource(first.sources[0]?.id ?? "");
+      const own = await client.addSkillSource("team/skills", "skills");
+      const moved = await client.addSkillSource("team/old-skills", "skills");
+      // Add takes an https address only, and these servers speak http: the other server's
+      // source goes into the list as Add writes one.
+      const file = join(rt.dirs.data, "skill-sources.json");
+      const list = JSON.parse(readFileSync(file, "utf8")) as { sources: SkillSourceRecord[] };
+      const locator = { kind: "git" as const, url: `${other.baseUrl}/team/csv-skills.git` };
+      list.sources.push({
+        id: sourceId(locator, "skills"),
+        locator,
+        folder: "skills",
+        addedAt: null,
+      });
+      writeFileSync(file, JSON.stringify(list));
+      const elsewhere = (await client.refreshSkillSources()).sources.find(
+        (s) => s.id === sourceId(locator, "skills"),
+      );
+      for (const source of [own, moved, elsewhere])
+        expect(source?.skills, `${source?.label}: ${source?.status}`).toBe(1);
+      for (const [q, from] of [
+        ["pdf", own.id],
+        ["docx", moved.id],
+        ["csv", elsewhere?.id],
+      ] as const) {
+        const found = (await client.searchSkills(q)).results;
+        expect(found.map((r) => [r.name, r.sourceId])).toEqual([[q, from]]);
+        const fetched = await client.fetchSkill({ sourceId: from ?? "", folder: q, uses: [] });
+        expect(fetched).toMatchObject({ name: q, origin: "fetched", problem: null });
+      }
+
+      // A private source that moved cannot be read without the token, and says it moved.
+      const gone = await client.addSkillSource("team/old-private", "skills");
+      expect([gone.skills, gone.status]).toEqual([
+        null,
+        "team/old-private, folder skills cannot be read now: it moved to another address.",
+      ]);
+
+      const withToken = `basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`;
+      // GitHub: every git request for its source carries the token.
+      const ownCalls = github.requests.filter((r) => r.path.startsWith("/team/skills.git/"));
+      expect(ownCalls.length).toBeGreaterThan(0);
+      expect(ownCalls.map((r) => r.authorization)).toEqual(ownCalls.map(() => withToken));
+      // Another server: read, never with the token.
+      expect(other.requests.length).toBeGreaterThan(0);
+      expect(other.requests.map((r) => r.authorization)).toEqual(other.requests.map(() => null));
+      // Where the moved source went: read, never with the token.
+      expect(movedTo.requests.length).toBeGreaterThan(0);
+      expect(movedTo.requests.map((r) => r.authorization)).toEqual(
+        movedTo.requests.map(() => null),
+      );
     } finally {
       await settleSessions(rt);
       await rt.close();

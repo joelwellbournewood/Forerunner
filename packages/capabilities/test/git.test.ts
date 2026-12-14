@@ -378,6 +378,38 @@ describe("GitOps", { timeout: 120_000 }, () => {
     });
   });
 
+  it("with noRedirects, a command that carries the token follows no redirect; others keep git's default (U-108)", async () => {
+    const envs: NodeJS.ProcessEnv[] = [];
+    const runner = async (_argv: readonly string[], opts: RunOptions = {}): Promise<RunResult> => {
+      envs.push(opts.env ?? {});
+      return {
+        code: 0,
+        signal: null,
+        stdout: "",
+        stderr: "",
+        truncated: false,
+        timedOut: false,
+        durationMs: 1,
+      };
+    };
+    const redirects = (env: NodeJS.ProcessEnv) =>
+      [...Array(Number(env.GIT_CONFIG_COUNT ?? 0)).keys()]
+        .filter((i) => env[`GIT_CONFIG_KEY_${i}`] === "http.followRedirects")
+        .map((i) => env[`GIT_CONFIG_VALUE_${i}`]);
+    const token = "ghp_noredirecttokenvalueXXXXXXXXXXXXXXXXXXXX"; // not-a-secret
+    const url = "http://127.0.0.1:1/acme/service.git";
+    const origin = "http://127.0.0.1:1";
+    const cwd = join(tmpdir(), "nope");
+    await new GitOps({ cwd, auth: { token, origin, noRedirects: true }, runner }).clone(url);
+    await new GitOps({ cwd, auth: { token, origin }, runner }).clone(url);
+    await new GitOps({ cwd, runner }).clone(url);
+    // A remote outside the token's origin gets no token, so git's own default stays.
+    await new GitOps({ cwd, auth: { token, origin, noRedirects: true }, runner }).clone(
+      "http://other.example/acme/service.git",
+    );
+    expect(envs.map(redirects)).toEqual([["false"], [], [], []]);
+  });
+
   it("scopes fetch and push to the remote's own URL, keeps local commands token-free and names a missing token", async () => {
     const calls: { argv: string[]; env: NodeJS.ProcessEnv }[] = [];
     const remote = "https://github.com/acme/service.git";

@@ -721,8 +721,12 @@ export interface ComposeOptions {
     projectsRoot?: string;
     limits?: Partial<DataLimits>;
     /**
-     * Where a repository import resolves `owner/name`, and the one origin the install's own
-     * GitHub token is sent to (ADR 0069). Default `https://github.com`; tests: the fake host.
+     * github.com's address (tests: a fake host or a closed port). Default `https://github.com`.
+     * It is where a skill source's `owner/name` is read from, and, on an install set up for
+     * GitHub itself, where a repository import resolves `owner/name` and the one origin the
+     * install's own GitHub token is sent to (ADR 0069). On an install set up for another GitHub
+     * server (`githubApiBase`), the import resolves `owner/name` there and the token goes only
+     * there (`githubTokenHome`, U-108).
      */
     gitRemoteBase?: string;
   };
@@ -2816,15 +2820,21 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   });
   // A GitHub repository import (A.3, ADR 0069) resolves its token from the vault by reference
   // (the install's own `secret:github_token` when the request names none and the URL is on the
-  // git remote base) and hands it to git through the process environment; the clone lands
-  // under `<data>/projects/<id>/repos`.
+  // GitHub server the token belongs to) and hands it to git through the process environment;
+  // the clone lands under `<data>/projects/<id>/repos`. U-108 (W8j-skfind-importtoken): that
+  // server is the one setup names (`githubTokenHome`), so `owner/name` on a company server's
+  // install is read there with its token, and github.com never receives that token.
+  const importHome = githubTokenHome({
+    githubApiBase: config?.githubApiBase,
+    gitRemoteBase: opts.data?.gitRemoteBase,
+  });
   const dataImporter = new DataImporter({
     assets: dataAssets,
     store,
     clock,
     vault,
     defaultTokenRef: `secret:${SECRET_NAMES.github}`,
-    ...(opts.data?.gitRemoteBase ? { gitRemoteBase: opts.data.gitRemoteBase } : {}),
+    ...(importHome ? { gitRemoteBase: importHome } : {}),
     // d1109-onerepo-link (OR-04): read at the import, once the runtime is composed.
     repositoryUse: { checkHere: (repos, except) => repositoryUse.checkHere(repos, except) },
   });

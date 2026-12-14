@@ -34,6 +34,14 @@ export interface GitAuth {
    * Callers derive it from the clone URL with `gitAuthFor()`.
    */
   origin?: string;
+  /**
+   * U-108 (W8j-skfind-httptokentest): git follows no redirect while it carries the token
+   * (`http.followRedirects=false`). Once git follows one, it sends the rest of the command,
+   * header and all, to the address the redirect named, on whatever host; a redirect now fails
+   * the command ("returned error: 302"). The skills reader sets it. A project's own clone, fetch
+   * and push do not: GitHub answers a renamed repository with a redirect on its own host.
+   */
+  noRedirects?: boolean;
 }
 
 /**
@@ -291,6 +299,8 @@ export class GitOps {
       // the only Authorization git sends.
       for (const k of scope.resets) Object.assign(env, gitConfigEnv(env, k, ""));
       Object.assign(env, gitConfigEnv(env, scope.key, tokenAuthHeader(this.opts.auth.token)));
+      if (this.opts.auth.noRedirects)
+        Object.assign(env, gitConfigEnv(env, "http.followRedirects", "false"));
     }
     const runner = this.opts.runner ?? run;
     if (this.opts.identity?.ready && COMMIT_MAKERS.has(args[0] ?? ""))

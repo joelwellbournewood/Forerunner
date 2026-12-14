@@ -2,6 +2,8 @@
 // declaration of `real-daemon.test.ts` before it was split into files vitest runs in
 // parallel, and is exported here unchanged. A helper keeps no state between files.
 import { mkdtempSync } from "node:fs";
+import { createServer, request as httpRequest } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appDirs, join, SimulatedClock, SystemClock } from "@forerunner/platform";
@@ -51,6 +53,76 @@ export const NO_ENGINE = {
   reason: "test: no engine",
   checkedAt: "2026-03-05T08:00:00.000Z",
 };
+
+/** One request a `recordingFront` received, with its Authorization header as it arrived. */
+export interface FrontRequest {
+  method: string;
+  path: string;
+  authorization: string | null;
+}
+
+export interface RecordingFront {
+  /** `http://127.0.0.1:<port>`: the address the daemon is given for this server. */
+  baseUrl: string;
+  /** Every request, in order. */
+  requests: FrontRequest[];
+  close(): Promise<void>;
+}
+
+/**
+ * U-108 (W8j-skfind-importtoken, W8j-skfind-httptokentest): a server on 127.0.0.1 in front of a
+ * fake git host, standing for one GitHub server (a company's, or github.com), that keeps every
+ * request's Authorization header as it arrived; the fake host's own log names only the tokens
+ * it issued. Requests go on to `target` unchanged. A path under a key of `moves` is answered
+ * with a 302 to the value with the rest of the path, as a server that moved a repository does.
+ */
+export async function recordingFront(
+  target: string,
+  moves: Record<string, string> = {},
+): Promise<RecordingFront> {
+  const requests: FrontRequest[] = [];
+  const upstream = new URL(target);
+  const server = createServer((req, res) => {
+    const path = req.url ?? "/";
+    const auth = req.headers.authorization;
+    requests.push({ method: req.method ?? "GET", path, authorization: auth ?? null });
+    const moved = Object.entries(moves).find(([from]) => path.startsWith(from));
+    if (moved) {
+      res.writeHead(302, { Location: `${moved[1]}${path.slice(moved[0].length)}` });
+      res.end();
+      return;
+    }
+    const out = httpRequest(
+      {
+        host: upstream.hostname,
+        port: upstream.port,
+        method: req.method,
+        path,
+        headers: { ...req.headers, host: upstream.host },
+      },
+      (answer) => {
+        res.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(res);
+      },
+    );
+    out.on("error", () => {
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    });
+    req.pipe(out);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    requests,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
 
 /** What a call came back with, when it is a mismatch between the screens and the daemon. */
 export function mismatch(error: unknown): string | null {

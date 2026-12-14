@@ -48,19 +48,25 @@ const run = promisify(execFile);
  */
 
 /**
- * The origin the person's GitHub token belongs to: the git remote base when one is configured,
- * else the GitHub API base's origin without "api." (api.github.com is github.com; GitHub
- * Enterprise's https://ghe/api/v3 is https://ghe; a stand-in's is its own); null when neither
- * parses.
+ * The origin the person's GitHub token belongs to: the GitHub API base's origin without "api."
+ * (GitHub Enterprise's https://ghe/api/v3 is https://ghe; a stand-in's is its own). For GitHub
+ * itself (no API base, or api.github.com) it is github.com, or the git remote base that stands
+ * for github.com in tests. Null when neither parses.
+ *
+ * U-108 (W8j-skfind-importtoken): the API base decides first. Before, a git remote base won over
+ * it, and the data import never read the API base at all, so on a company server's install an
+ * `owner/name` import sent that server's token to github.com.
  */
 export function githubTokenHome(opts: {
   githubApiBase?: string | undefined;
   gitRemoteBase?: string | undefined;
 }): string | null {
   try {
-    if (opts.gitRemoteBase) return new URL(opts.gitRemoteBase).origin;
     const api = new URL(opts.githubApiBase ?? "https://api.github.com");
-    return `${api.protocol}//${api.host.replace(/^api\./i, "")}`;
+    const host = api.host.replace(/^api\./i, "");
+    if (host.toLowerCase() === "github.com")
+      return new URL(opts.gitRemoteBase ?? "https://github.com").origin;
+    return `${api.protocol}//${host}`;
   } catch {
     return null;
   }
@@ -98,6 +104,8 @@ export interface SourceReaderDeps {
 }
 
 const DEFAULT_MAX_BYTES = 200 * 1024 * 1024;
+/** git's words for a redirect it did not follow (`http.followRedirects=false`, U-108). */
+const MOVED_RE = /returned error: 30[12378]\b/;
 
 interface StateFile {
   commit: string | null;
@@ -263,14 +271,29 @@ export class SourceReader {
     const tree = join(dir, `tmp-${tag}-files`);
     const timeoutMs = this.deps.timeoutMs ?? 120_000;
     try {
+      const auth = gitAuthFor(token, url);
       const git = new GitOps({
         cwd: clone,
-        auth: gitAuthFor(token, url),
+        // U-108 (W8j-skfind-httptokentest): with the token, git follows no redirect, which
+        // would carry the token to the address the redirect names.
+        auth: auth ? { ...auth, noRedirects: true } : undefined,
         untranslated: true,
         timeoutMs,
       });
-      // W8j-win-skfindred: no checkout (Git for Windows refuses a name like `what?.md` there).
-      await git.clone(url, { depth: 1, noCheckout: true });
+      try {
+        // W8j-win-skfindred: no checkout (Git for Windows refuses a name like `what?.md` there).
+        await git.clone(url, { depth: 1, noCheckout: true });
+      } catch (e) {
+        // A source that moved (its server answered with a redirect) is read again without the
+        // token, following the move as git does for any other address.
+        if (!auth || !MOVED_RE.test(errorMessage(e))) throw e;
+        rmSync(clone, { recursive: true, force: true });
+        await new GitOps({ cwd: clone, untranslated: true, timeoutMs })
+          .clone(url, { depth: 1, noCheckout: true })
+          .catch(() => {
+            throw new SourceProblem("it moved to another address");
+          });
+      }
       const commit = await git.headSha();
       const at = join(dir, "at", commit);
       if (!existsSync(at)) {

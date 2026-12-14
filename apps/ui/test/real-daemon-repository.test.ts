@@ -57,6 +57,8 @@ import {
   NO_ENGINE,
   pairBeforeTheRule,
   REGISTRY,
+  type RecordingFront,
+  recordingFront,
 } from "./real-daemon-harness.ts";
 
 /**
@@ -5698,5 +5700,138 @@ describe("live-early, SK: GitHub's secondary rate limit on the pull request read
       await settleSessions(rt);
       await rt.close();
     }
+  }, 120_000);
+});
+
+/**
+ * U-108 (W8j-skfind-importtoken): an install set up for a company GitHub server (setup's
+ * hand-set server, `githubApiBase`) imports repositories through the Data tab's import
+ * (POST /projects/:id/data/import). Two servers in front of one fake git host stand for the
+ * company's server and for github.com (`data.gitRemoteBase`), and keep the Authorization headers
+ * they received: the company's token went to github.com with a short name, and the company's own
+ * address got no token, so a private repository there could not be imported.
+ */
+describe("U-108: the Data tab's import on a company GitHub server sends the token to that server only (W8j-skfind-importtoken)", () => {
+  let work = "";
+  let host: FakeGitHost;
+  let company: RecordingFront;
+  let github: RecordingFront;
+  let token = "";
+  let rt: RuntimeApp;
+  let client: DaemonClient;
+  /** The header git sends with the token (Basic, GitHub's x-access-token user). */
+  const withToken = () => `basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`;
+  /** The requests a server received from `from` on, for one repository. */
+  const gitCalls = (front: RecordingFront, from: number, repo: string) =>
+    front.requests.slice(from).filter((r) => r.path.startsWith(`/${repo}.git/`));
+
+  beforeAll(async () => {
+    work = mkdtempSync(join(tmpdir(), "fr-ui-real-u108-import-"));
+    const clock = new SystemClock();
+    host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
+    company = await recordingFront(host.baseUrl);
+    github = await recordingFront(host.baseUrl);
+    host.createUser({ login: "acme", name: "Acme", email: "acme@example.test" });
+    for (const [name, isPrivate] of [
+      ["service", true],
+      ["tools", true],
+      ["site", false],
+    ] as const) {
+      await host.createRepo({
+        owner: "acme",
+        name,
+        private: isPrivate,
+        defaultBranch: "main",
+        initialFiles: { "README.md": `# ${name}\n` },
+      });
+    }
+    token = host.createToken({ owner: "acme", kind: "classic", scopes: ["repo"] }).token;
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const vault = new MemoryVault();
+    await vault.set(SECRET_NAMES.github, token);
+    ({ rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        gitHost: new GitHubHost({ token, baseUrl: company.baseUrl, clock }),
+        vault,
+        tryIt: false,
+        // github.com, where a short name was imported from before U-108.
+        data: { gitRemoteBase: github.baseUrl },
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "UTC",
+          githubApiBase: company.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        },
+      },
+    ));
+  }, 120_000);
+  afterAll(async () => {
+    await settleSessions(rt);
+    await rt.close();
+    await company.close();
+    await github.close();
+    await host.stop();
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  it("acme/service is imported from the company server with the token, and github.com receives nothing", async () => {
+    const atCompany = company.requests.length;
+    const atGithub = github.requests.length;
+    const project = await client.createProject({ name: "Service", goal: "The service" });
+    const imported = await client.importProject(project.id, {
+      source: "github",
+      locator: "acme/service",
+    });
+    expect(imported.repository).toMatchObject({
+      slug: "acme/service",
+      url: `${company.baseUrl}/acme/service.git`,
+      defaultBranch: "main",
+    });
+    expect(github.requests.slice(atGithub)).toEqual([]);
+    const calls = gitCalls(company, atCompany, "acme/service");
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.map((r) => r.authorization)).toEqual(calls.map(withToken));
+  }, 120_000);
+
+  it("a private repository by the company server's own address is imported with the token", async () => {
+    const atCompany = company.requests.length;
+    const project = await client.createProject({ name: "Tools", goal: "The tools" });
+    const imported = await client.importProject(project.id, {
+      source: "github",
+      locator: `${company.baseUrl}/acme/tools.git`,
+    });
+    expect(imported.repository).toMatchObject({
+      slug: "acme/tools",
+      url: `${company.baseUrl}/acme/tools.git`,
+    });
+    const calls = gitCalls(company, atCompany, "acme/tools");
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.map((r) => r.authorization)).toEqual(calls.map(withToken));
+  }, 120_000);
+
+  it("a public repository by its github.com address is imported without the company's token", async () => {
+    const atGithub = github.requests.length;
+    const project = await client.createProject({ name: "Site", goal: "The site" });
+    const imported = await client.importProject(project.id, {
+      source: "github",
+      locator: `${github.baseUrl}/acme/site.git`,
+    });
+    expect(imported.repository).toMatchObject({
+      slug: "acme/site",
+      url: `${github.baseUrl}/acme/site.git`,
+    });
+    const calls = github.requests.slice(atGithub);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.map((r) => r.authorization)).toEqual(calls.map(() => null));
   }, 120_000);
 });
