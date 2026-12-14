@@ -504,7 +504,7 @@ describe("w8i-fake-drift, wave 8: 'there' after a switch in this conversation (W
  * it changed, as the daemon does. Real twin: 'U-105 (F6), review: a long criterion or outcome
  * with words added at its end ...' in real-daemon-tasks.test.ts.
  */
-describe("U-105 (F6), review: the fake's Edit line quotes a long criterion and outcome from where they change", () => {
+describe("U-105 (F6), review: the fake's Edit line quotes a long criterion and outcome from where they change, and the outcome's dropped words", () => {
   it("words added at the end of the real month-filter criterion and outcome show in the line", async () => {
     const daemon = createFakeDaemon({ token: "tok" });
     const client = clientOf(daemon);
@@ -538,6 +538,16 @@ describe("U-105 (F6), review: the fake's Edit line quotes a long criterion and o
     });
     expect(outcome.change?.sentence).toBe(
       `Changed "${S}": what done looks like to "…the person said yes. The month filter shows 'All months' first and selects it when the page opens".`,
+    );
+    // Join review: old words dropped are said too, after the criteria's words.
+    const LAST = " It shows the contact email, and leader first names only if the person said yes.";
+    const both = await client.updateTask(t.id, {
+      version: await version(),
+      outcome: OUTCOME.replace(LAST, ""),
+      acceptanceCriteria: [`${MONTH}${ADDED}`, "Each club day has an Add to calendar link"],
+    });
+    expect(both.change?.sentence).toBe(
+      `Changed "${S}": a new criterion "Each club day has an Add to calendar link" and what done looks like to "…for each club day", removing "It shows the contact email, and leader first names only if…".`,
     );
   });
 });

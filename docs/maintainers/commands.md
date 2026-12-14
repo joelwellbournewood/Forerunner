@@ -1583,3 +1583,16 @@ month-filter criterion read 'the criterion "…not a style attribute" to "…not
 months' is shown first and selected when the page opens"'; before, both quotes were the criterion's
 first words, so the new words showed in neither. Tests: `apps/ui/test/real-daemon-tasks.test.ts`
 "U-105 (F6), review" (the real task's criterion and outcome, the chat route and `PUT /tasks/:id`).
+
+Join review (2026-12-14): a new outcome that drops old words says them (`outcomeWords`,
+`droppedWords`): the old words between those the two share at their end and at their start (the end
+matched first, so a dropped sentence starts at its own first word; an end mark is ignored, "day." is
+"day"), quoted from their start and cut as an old criterion is (60 characters): 'what done looks
+like to "…for each club day", removing "It shows the contact email, and leader first names only
+if…"'. Such an outcome is said last among the edit's changes, so the removed words cannot be read as
+the change after them. Before, the real run's rewrite (the calendar links, the email and the leaders
+dropped) read back with only the new words. The task check's suggestion cards (`proposalLine` in
+`packages/runtime/src/session/task-proposal.ts`) are unchanged: their change holds no old outcome.
+Tests: "U-105 (F6)" and "U-105 (F6), review" in `apps/ui/test/real-daemon-tasks.test.ts` (the real
+rewrite, a dropped last sentence through the chat route and `PUT /tasks/:id`);
+`apps/ui/test/fake-drift-w8i.test.tsx` "U-105 (F6), review" (the fake daemon's line).

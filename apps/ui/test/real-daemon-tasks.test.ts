@@ -11673,12 +11673,14 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
         'Build kite/season.html with a month filter that has an "All months" choice, shown first and selected when the page opens, plus a Next club day line.';
       const OUTCOME_SAID =
         "\"Build kite/season.html with a month filter that has an 'All months' choice, shown first and selected when the page…\"";
+      // Join review: the old words it drops are said too.
+      const GONE = 'removing "kite/season.html lists the club days with a month filter"';
       const outcome = await update({ outcome: OUTCOME });
       expect(outcome.pendingConfirmation?.readback).toBe(
-        `Change "${S}": what done looks like to ${OUTCOME_SAID}?`,
+        `Change "${S}": what done looks like to ${OUTCOME_SAID}, ${GONE}?`,
       );
       expect((await a.chat("yes")).reply).toBe(
-        `Changed "${S}": what done looks like to ${OUTCOME_SAID}.`,
+        `Changed "${S}": what done looks like to ${OUTCOME_SAID}, ${GONE}.`,
       );
       // Three added: counted, two quoted.
       const three = await update({
@@ -11846,14 +11848,25 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
       });
       expect(outcome.pendingConfirmation?.readback).toBe(`Change "${S}": ${OUTCOME_WORDS}?`);
       expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
-      // The live edit replaced the whole outcome: quoted from its start, as before.
+      // The live edit replaced the whole outcome: quoted from its start, as before. Join review:
+      // it dropped the calendar links, the email and the leaders, and the line now says that
+      // the old words go, cut as an old criterion is (60 characters).
       const rewritten = await update({
         outcome:
           'Build kite/season.html with a month filter that has an "All months" choice, shown first and selected when the page opens, plus a Next club day line.',
       });
       expect(rewritten.pendingConfirmation?.readback).toBe(
-        `Change "${S}": what done looks like to "Build kite/season.html with a month filter that has an 'All months' choice, shown first and selected when the page…"?`,
+        `Change "${S}": what done looks like to "Build kite/season.html with a month filter that has an 'All months' choice, shown first and selected when the page…", removing "kite/season.html, with its logic in a plain…"?`,
       );
+      expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
+      // Its last sentence dropped: the new words from where they change and the dropped ones.
+      const LAST =
+        " It shows the contact email, and leader first names only if the person said yes.";
+      const SHORTER = OUTCOME.replace(LAST, "");
+      const DROPPED =
+        'what done looks like to "…for each club day", removing "It shows the contact email, and leader first names only if…"';
+      const dropped = await update({ outcome: SHORTER });
+      expect(dropped.pendingConfirmation?.readback).toBe(`Change "${S}": ${DROPPED}?`);
       expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
       // The drawer's Edit (PUT /tasks/:id) says the same words; here the added words go again,
       // the old criterion cut at a word (60 characters), without a dangling "and".
@@ -11864,6 +11877,17 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
       });
       expect(edited.change?.sentence).toBe(
         `Changed "${S}": the criterion "…not a style attribute; 'All months' is shown first…" to "…not a style attribute".`,
+      );
+      // The dropped sentence through the drawer, with a criterion added: the outcome's words
+      // come last, so what goes cannot be read as the new criterion.
+      const now = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
+      const both = await a.client.updateTask(t.id, {
+        version: now?.version ?? 0,
+        outcome: SHORTER,
+        acceptanceCriteria: [...CRITERIA, "Each club day has an Add to calendar link"],
+      });
+      expect(both.change?.sentence).toBe(
+        `Changed "${S}": a new criterion "Each club day has an Add to calendar link" and ${DROPPED}.`,
       );
     } finally {
       await a.rt.close();

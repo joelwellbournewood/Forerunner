@@ -4628,12 +4628,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       task.title = b.title;
       words.push(`the title to "${b.title}"`);
     }
+    let outcomeLast = "";
     if (b.outcome !== undefined && b.outcome !== task.outcome) {
       const was = task.outcome;
       before.outcome = was;
       task.outcome = b.outcome;
-      // U-105 (F6), as the daemon's `editWords`: to what, from where it changed, cut at a word.
-      words.push(`what done looks like to ${fakeOutcomeQuote(was ?? "", b.outcome)}`);
+      // U-105 (F6), as the daemon's `editWords`: to what, from where it changed, cut at a word;
+      // join review: what it drops too, and then said last.
+      const gone = fakeDroppedWords(was ?? "", b.outcome);
+      const said = `what done looks like to ${fakeOutcomeQuote(was ?? "", b.outcome)}`;
+      if (gone) outcomeLast = `${said}, removing ${fakeWindowQuote(gone, 0, 60)}`;
+      else words.push(said);
     }
     if (
       b.acceptanceCriteria !== undefined &&
@@ -4684,6 +4689,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       task.riskTier = FULL_REVIEW_TIER;
       words.push("review level to Full review");
     }
+    if (outcomeLast) words.push(outcomeLast);
     if (!words.length && !b.note?.trim())
       return errorBody(c, 409, "conflict", `Nothing to change on "${task.title}".`);
     touch(task);
@@ -13349,6 +13355,24 @@ function fakeOutcomeQuote(was: string, now: string): string {
   const b = fakeSaidText(now);
   const a = fakeSaidText(was);
   return fakeWindowQuote(b, a && b.length > 120 ? fakeChangeFrom(a, b, 120) : 0, 120);
+}
+
+/** U-105 join review, as the daemon's `droppedWords`: the old outcome's words a change drops. */
+function fakeDroppedWords(was: string, now: string): string {
+  const a = fakeSaidText(was).split(" ").filter(Boolean);
+  const b = fakeSaidText(now).split(" ").filter(Boolean);
+  const bare = (w?: string) => w?.replace(/[.;:,!]+$/, "");
+  const same = (x?: string, y?: string) =>
+    x !== undefined && y !== undefined && bare(x) === bare(y);
+  let end = 0;
+  while (end < a.length && end < b.length && same(a[a.length - 1 - end], b[b.length - 1 - end]))
+    end++;
+  let start = 0;
+  while (start < a.length - end && start < b.length - end && same(a[start], b[start])) start++;
+  return a
+    .slice(start, a.length - end)
+    .join(" ")
+    .replace(/^[\s.;:,!]+|[\s.;:,!]+$/g, "");
 }
 
 /** U-105 (F6), as the daemon's `criteriaWords`: what an edit does to the criteria, in words. */

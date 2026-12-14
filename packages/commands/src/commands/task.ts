@@ -2360,11 +2360,46 @@ function outcomeQuote(was: string, now: string): string {
 }
 
 /**
+ * The old outcome's words a change drops (U-105 join review): what lies between the words the
+ * two share at their end and at their start, an end mark ignored ("day." is "day"), the shared
+ * end matched first so a dropped sentence starts at its own first word. Empty when nothing goes.
+ * The real run's model dropped the calendar links, the email and the leaders, and the line
+ * quoted only the new words.
+ */
+function droppedWords(was: string, now: string): string {
+  const a = saidText(was).split(" ").filter(Boolean);
+  const b = saidText(now).split(" ").filter(Boolean);
+  const same = (x?: string, y?: string) =>
+    x !== undefined && y !== undefined && x.replace(/[.;:,!]+$/, "") === y.replace(/[.;:,!]+$/, "");
+  let end = 0;
+  while (end < a.length && end < b.length && same(a[a.length - 1 - end], b[b.length - 1 - end]))
+    end++;
+  let start = 0;
+  while (start < a.length - end && start < b.length - end && same(a[start], b[start])) start++;
+  return a
+    .slice(start, a.length - end)
+    .join(" ")
+    .replace(/^[\s.;:,!]+|[\s.;:,!]+$/g, "");
+}
+
+/**
+ * A new outcome in words (U-105, F6): to what, and what it drops, quoted as an old criterion is
+ * (join review: 'what done looks like to "…for each club day", removing "It shows the contact
+ * email, and leader first names only if…"').
+ */
+function outcomeWords(was: string, now: string): { words: string; drops: boolean } {
+  const gone = droppedWords(was, now);
+  const removing = gone ? `, removing ${windowQuote(gone, 0, EDIT_OLD_CRITERION_MAX)}` : "";
+  return { words: `what done looks like to ${outcomeQuote(was, now)}${removing}`, drops: !!gone };
+}
+
+/**
  * What an edit changed, in words: "review level to Light review, priority to High"; a new
  * outcome and the criteria with their words (U-105, F6), from `task` as it was. Live (10 Dec
  * 2026) the read-back of a new outcome was only 'Change "Build kite/season.html with month
  * filter and Next club day line": what done looks like?', so the person said yes to words they
- * could not see.
+ * could not see. An outcome that drops words is said last, so what it removes reads as its own
+ * and not as the words after it (join review).
  */
 async function editWords(
   ctx: CommandContext,
@@ -2373,8 +2408,9 @@ async function editWords(
 ): Promise<string> {
   const parts: string[] = [];
   if (patch.title !== undefined) parts.push(`the title to ${quote(patch.title)}`);
-  if (patch.outcome !== undefined)
-    parts.push(`what done looks like to ${outcomeQuote(task.outcome, patch.outcome)}`);
+  const outcome =
+    patch.outcome === undefined ? undefined : outcomeWords(task.outcome, patch.outcome);
+  if (outcome && !outcome.drops) parts.push(outcome.words);
   if (patch.acceptance_criteria !== undefined)
     parts.push(...criteriaWords(task.acceptance_criteria, patch.acceptance_criteria));
   if (patch.priority !== undefined)
@@ -2394,6 +2430,7 @@ async function editWords(
     }
   }
   if (patch.specialist !== undefined) parts.push(`who does it to ${whoWords(patch.specialist)}`);
+  if (outcome?.drops) parts.push(outcome.words);
   if (parts.length <= 1) return parts.join("");
   return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }

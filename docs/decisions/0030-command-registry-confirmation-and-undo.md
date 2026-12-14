@@ -128,3 +128,11 @@ rules are unchanged.
   the change shows within the quote's length. Before, a 200-character criterion with words added
   at its end was quoted from its start, before and after alike, so the yes again covered words the
   person could not see. A cut quote does not end on "and", "the", "to" and the like.
+- (join review, 2026-12-14) A new outcome that drops old words says them too, cut as an old
+  criterion is (60 characters): 'what done looks like to "…for each club day", removing "It shows
+  the contact email, and leader first names only if…"'. What it drops is the old words between
+  those the two share at their end and at their start. Such an outcome is said after the edit's
+  other changes, so the removed words cannot be read as the change named after them. Before, the
+  real run's rewrite, which dropped the calendar links, the email and the leaders, read back with
+  only the new words. The task check's suggestion cards (`proposalLine`) are unchanged: they do
+  not hold the old outcome.

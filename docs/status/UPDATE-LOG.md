@@ -799,6 +799,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     style attribute; 'All months' is shown first and selected when the page opens"'. Before, both
     quotes started at the start and neither showed the new words. A cut quote does not end on a
     dangling "and".
+    Join review: a new outcome that drops old words says them too, cut at 60 characters, and is
+    said after the edit's other changes: 'what done looks like to "…for each club day", removing
+    "It shows the contact email, and leader first names only if…"'. Before, the real rewrite,
+    which dropped the calendar links, the email and the leaders, read back with only the new
+    words.
 - **Tests:** each failed before its fix.
   - F15: `apps/ui/test/real-daemon-merge.test.ts` "U-105 (F15)". Through the composed daemon with
     the fake GitHub: before the merge, the chat's facts name the docs pull request that waits
@@ -818,8 +823,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   - F6: `apps/ui/test/real-daemon-tasks.test.ts` "U-105 (F6)": each form through the real
     daemon's chat route (question and done line) and the drawer's `PUT /tasks/:id`. "U-105 (F6),
     review": the real task's month-filter criterion and outcome with words added at the end,
-    through the chat route and `PUT /tasks/:id`. `apps/ui/test/fake-drift-w8i.test.tsx` "U-105
-    (F6), review": the fake daemon's Edit line says the same.
+    through the chat route and `PUT /tasks/:id`; join review: the real rewrite and a dropped
+    last sentence say what they remove. `apps/ui/test/fake-drift-w8i.test.tsx` "U-105 (F6),
+    review": the fake daemon's Edit line says the same.
 - **Check in the app:**
   1. Open a project with a repository whose docs pull request waits: the Overview lists "The
      project's standard docs" with Merge, and the Done header ends "and the docs one wait for
@@ -855,7 +861,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   13. Ask to change what done looks like for the task. The question quotes the new words after
       "what done looks like to"; long words end with "…". Ask to add a sentence at the end of a
       long "what done looks like": the question quotes from a few words before the new sentence,
-      starting with "…", and shows the new sentence. Press **No**.
+      starting with "…", and shows the new sentence. Press **No**. Ask to drop the last sentence
+      of what done looks like: the question ends ', removing "<the sentence>"?' (long words end
+      with "…"). Press **No**.
   14. Ask to add words at the end of one of the task's long criteria, for example: in "<title>",
       add to the month filter criterion that 'All months' is shown first. The question shows
       the new words: 'the criterion "…<its last words>" to "…<its last words>; <the new

@@ -108,8 +108,8 @@ Problems and their status, released or not, are tracked in
 - A chat change to a task's criteria or what done looks like now says the words it changes
   ('a new criterion "…"', 'the criterion "…" to "…"', 'the criterion "…" removed', 'what done
   looks like to "…"'), in the question and after the yes; a long one is quoted from where it
-  changes, so words added at its end show. Before, it said only "what done looks like" or "the
-  criteria" (U-105, F6, ADR 0030).
+  changes, so words added at its end show, and words it drops are said too ('…, removing "…"').
+  Before, it said only "what done looks like" or "the criteria" (U-105, F6, ADR 0030).
 - Settings → Sandbox (Docker) says **ready** once Download the sandbox has finished. Before, the
   card could keep "downloading", the bar at "9 of 11 parts" and a greyed-out Check again until
   you left Settings, although its own log said the sandbox was downloaded: the background
