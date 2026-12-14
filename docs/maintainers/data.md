@@ -175,7 +175,8 @@ gitignore guard. `importZip` and `importFolder` never touch the original (A.3).
 `importGitHubRepo({ repo, tokenRef? }, projectId, opts)` (ADR 0069):
 
 1. `parseRepositorySource()` takes `owner/name` (resolved against `gitRemoteBase`, default
-   `https://github.com`) or an http(s) URL and returns owner, name, slug and a clone URL
+   `https://github.com`; the daemon passes the GitHub server the install's token belongs to,
+   below) or an http(s) URL and returns owner, name, slug and a clone URL
    without userinfo, query or fragment. A URL with credentials, a non-http scheme (ssh, scp
    form), a path without `owner/name` and a segment outside `[A-Za-z0-9_.-]` are `validation`.
 2. The token: a named `tokenRef` must be `secret:<name>` (`validation` otherwise) and is used
@@ -337,7 +338,9 @@ No ADR number was reserved for this module, so the open points are decided here:
 - Wiring in the daemon (done, ADR 0039; `runtime.md` "Files and data"): `compose.ts` builds
   `new DataAssets({ store, clock, projectsRoot: <data>/projects, limits })` and
   `new DataImporter({ assets, store, clock, vault, defaultTokenRef: "secret:github_token",
-  gitRemoteBase? })` (`ComposeOptions.data.gitRemoteBase`, default github.com), registers `registerDataTools(tools, { assets,
+  gitRemoteBase })` (`githubTokenHome` of setup's `githubApiBase` and
+  `ComposeOptions.data.gitRemoteBase`: the company server's address on an install set up for
+  one, else github.com or the address that stands for it in tests; U-108), registers `registerDataTools(tools, { assets,
   approvals })` with the hooks' `StateApprovals` into the built-in tool registry, and
   `server.ts` mounts `createDataRoutes({ assets, importer, actor: () => ({ humanId }) })` at
   the root; `ComposeOptions.data` overrides the root and the limits, `RuntimeApp.data` exposes
@@ -411,6 +414,11 @@ No ADR number was reserved for this module, so the open points are decided here:
   origin (anonymous clone of a private repository, nothing left), then cloned under
   `<data>/projects`, listed as a folder asset, linked in `repos`, audited without the token,
   and a missing reference answered 404.
+- `apps/ui/test/real-daemon-repository.test.ts` "U-108: ..." (the import through the UI's
+  client on an install set up for a company GitHub server): two recording HTTP fronts, the
+  company server and github.com, before one fake host; `owner/name` and the company server's
+  own address are read there with the token, a public repository by its github.com address
+  without it, and github.com receives nothing of the company's.
 
 Run: `pnpm vitest run --project unit packages/runtime/test/data-*.test.ts`.
 
@@ -442,9 +450,15 @@ Run: `pnpm vitest run --project unit packages/runtime/test/data-*.test.ts`.
 - The repository import does not push the migration branch or open a PR; the PR executor
   clones its own per-task worktree from the remote, so commits made in the import's checkout
   reach the remote only when a later change makes the executor reuse it (ADR 0069).
-- A GitHub Enterprise or other host is reached by a full URL; the install's default token is
-  sent only to `gitRemoteBase`'s origin, so a private repository there needs an explicit
-  `tokenRef` unless the daemon is composed with that base.
+- The install's default token is sent only to the GitHub server setup names
+  (`githubTokenHome`): on an install set up for a company server, `owner/name` is read there
+  with its token and a github.com address gets none; any other host needs an explicit
+  `tokenRef` for a private repository. Before U-108 the daemon resolved `owner/name` on
+  github.com whatever setup named, and sent the company server's token there.
+- The import's git follows a redirect on a command's first request (git's default) and sends
+  the rest of that command, token and all, to the address the redirect named. GitHub answers a
+  renamed repository that way on its own host, so the import keeps it; the skills reader turns
+  it off (`GitAuth.noRedirects`, capabilities.md).
 - `GitOps` hands the token to git through `GIT_CONFIG_*` (git 2.31+); an older git ignores it
   and clones anonymously.
 - The clone's size on disk is bounded by `gitTimeoutMs` only: the walk limits bound what the

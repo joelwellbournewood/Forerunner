@@ -288,6 +288,14 @@ Problems and their status, released or not, are tracked in
   that one say "#68 builds on #67, which is not merged yet: merge #67 first.". Another pull
   request of the same press that does not build on it keeps its plain Merge on the Overview and
   merges on its own (U-107, F25, ADR 0111).
+- On an install set up for a company GitHub server, importing a repository by its short name
+  (owner/name) on the Data tab reads it from that server with your token. Before, it was read
+  from github.com and your company token was sent there, so a private company repository did
+  not import (U-108, ADR 0069).
+- A skill source whose server answers that it moved is read again without your GitHub token,
+  and a private one that moved says "... cannot be read now: it moved to another address."
+  Before, git followed the move and sent your token to the new address, whatever server it was
+  on (U-108, ADR 0124).
 - A server a task made that opens its port and then crashes (it fails to read its config, say)
   is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
   server that never listens is no longer sent back for "it stopped before it listened (exit

@@ -6777,9 +6777,11 @@ repository import (A.3, [ADR 0069](../decisions/0069-github-repository-import.md
 `POST /projects/:id/data/import` with `source: "github"` clones `owner/name` (or an http(s)
 URL) into `<data>/projects/<id>/repos/<owner>/<name>` onto `forerunner/migration-<date>`,
 never writes the default branch, registers the checkout as one folder asset and adds the slug
-to the project's `repos`. The install's own token is sent only to the git remote base's
-origin (`ComposeOptions.data.gitRemoteBase`, default `https://github.com`; the wiring test
-points it at the fake git host); another origin needs an explicit `tokenRef`, and whichever
+to the project's `repos`. The install's own token is sent only to the GitHub server setup
+names, where `owner/name` also resolves (`githubTokenHome` in `skills/source-git.ts`: the
+server of `githubApiBase` without `api.`, else github.com, which `ComposeOptions.data.gitRemoteBase`
+stands for in tests; U-108: before, the import resolved on github.com and sent a company
+server's token there); another origin needs an explicit `tokenRef`, and whichever
 reference is used, `GitOps` scopes the header to the repository's origin so git sends it
 nowhere else. Every git command of the import runs under the importer's time limit (10
 minutes; `timeout` when hit, the half clone removed), a re-import refuses a checkout whose

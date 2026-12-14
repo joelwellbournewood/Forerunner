@@ -39,7 +39,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
-  U-106 and U-107 are open; U-036 is won't fix. U-089 to U-098 are already named in commits
+  U-106, U-107 and U-108 are open; U-036 is won't fix. U-089 to U-098 are already named in commits
   and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their entries are
   not written here yet.
 
@@ -128,6 +128,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-105 | 2026-12-10, the owner's real project (F15, F13, F6) | Two minutes after you merged the docs pull request with Merge, the chat said "Nothing has been merged yet today", and while it waited the chat did not know it, though the header said "and the docs one". 'I have seen the season page now, go on with "<a task you paused>"' got "Nothing changed, and nothing waits for your yes." with only Make this a task under it. A chat change to a task read back only 'Change "Build kite/season.html with month filter and Next club day line": what done looks like?' and, after Yes, 'Changed "…": what done looks like.', so you could not see the new words (a change of criteria said only "the criteria"). | The chat is told about the docs pull request that waits and every pull request merged as it is with Merge (docs and take-outs), with the day it merged, from what the header reads; the header stops counting a docs pull request as soon as Merge merges it. "Go on with X" (carry on, continue) on a task you paused asks 'Resume "X"? It is ready again. It runs at your next Start.' with Yes and Undo, with no model call; the words are matched against all the project's tasks, so a ready task's title never resumes another. A change's question and its done line quote the new outcome and each criterion added, changed or removed; a long one is quoted from where it changes, the unchanged start cut to "…" (ADR 0114, 0111 and 0030, amendments of 2026-12-13). Join review: "thanks" also after a comma; words two paused tasks share get both titles; after a change the chat claimed but did not make, 'go ahead with "X"' or "go on with it" asks to resume the paused task (not "go ahead with that"); a new outcome that drops words adds ', removing "…"' (not for words that only moved). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-106 | 2026-12-10, the owner's real project (F3, F1) | After **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker) kept "downloading", the bar at "9 of 11 parts" and "image ... is not on this computer", with Check again greyed out, although its own log ended "the sandbox ... is downloaded"; only leaving Settings and coming back cleared it. The last setup step said "For safer coding tasks, install Docker Desktop; Forerunner works without it." while Docker was running on that Linux computer and only the sandbox was not downloaded, and full-review tasks do not run without it: they wait. | The background service looks at Docker again before it ends the download's progress, so the card reads the new state; the card also reads again until the download no longer shows as running, says so if it still does after about 20 seconds, and Check again is greyed out only while it follows a download. The last setup step says where the sandbox stands on this computer, what waits without it, and the one next step (ADR 0101 and 0092, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-107 | 2026-12-10, the owner's real project (F18); 2026-12-13, reading the merge code after it (F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open and never adds a doc main already has, so they merge in any order. A docs pull request already open is made again without a doc a task about to start writes; the approved plan's docs close the older docs pull request ("Replaced by #N, ..."); one that clashes with main says "Merge rebuilds Forerunner's docs on the current main and merges them, or closes #N if nothing is left to add." and Merge does that, after waiting for GitHub's answer when GitHub has not worked it out yet ("Closed #N: ..." is shown as an outcome, not an error). Only a docs pull request that is Forerunner's work alone is ever rebuilt or closed: a commit of yours on it keeps it as it is, also after Forerunner refreshes the guide on top of it, also while GitHub's pull request does not show your commit yet, and also when the plan's docs are sent again at the next start after a cut. A pull request a Merge closes in the background reads "Closed #N: ..." on the Overview, not "Merged #N.", and a docs pull request whose checks were still running at Merge says "#N was not merged: its checks were still running. Press Merge again once they pass.", which stays true after they end. The plan's docs sent again at the next start close a rejected plan's docs pull request also when they keep your commit. Reject says it still opens a pull request with the standard docs the repository lacks. Two tasks writing the same doc are still left to Redo. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third to sixth rounds), ADR 0111 amendment of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-108 | 2026-12-09, the step-5 review of code and tests (W8j-skfind-importtoken, W8j-skfind-httptokentest, W8j-skchk-pushtoken) | With a company GitHub server set up, importing a repository by owner/name on the Data tab read it from github.com and sent your company token there; a private company repository did not import. A skill source whose server answered that it moved had your GitHub token sent to the new address, whatever server it was on. And no test showed that a coding agent cannot push straight to main. | The import reads owner/name from the GitHub server setup names and sends your token only there (ADR 0069 amendment of 2026-12-14). Git carries your token through no redirect when it reads a skill source; a moved source is read again without it, and a private one says "... cannot be read now: it moved to another address." (ADR 0124 amendment of 2026-12-14). A test runs the coder's planned push to main and shows the sandbox refuses it, and that Forerunner's own push refuses a forced main; docs/maintainers/security.md says which guard stops it, and where the process stand-in does not. | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1338,6 +1339,90 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       builds on #B, which is not merged yet: merge #B first.", and C's row has its **Merge**
       button with no sentence. Press **Merge** on C: it merges on its own, and D still waits for
       B.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-108 Your GitHub token goes only to its own server, and a push to main is stopped
+
+- **Found:** in the step-5 review of code and tests, ranked group 2 ("misleads you, or might
+  stop you") on 2026-12-09:
+  - W8j-skfind-importtoken: with a company GitHub server set in setup (the GitHub API address
+    `https://ghe.example.com/api/v3`), the Data tab's Import with source github and an
+    `owner/name` read the repository from github.com and sent the company token there. A private
+    repository of the company server did not import.
+  - W8j-skfind-httptokentest: no test over real HTTP showed that reading skill sources sends
+    the token only to its own server. Written, it showed that git did not: a source whose server
+    answered with a redirect (a moved repository) had git send the rest of the read, token and
+    all, to the address the redirect named, on another server.
+  - W8j-skchk-pushtoken: no test showed that a coding agent cannot push straight to main.
+- **Cause:**
+  - The daemon built the importer with `ComposeOptions.data.gitRemoteBase` only, which nothing
+    sets outside tests, so `owner/name` resolved on `https://github.com` and the install's token
+    went there (`packages/runtime/src/daemon/compose.ts` at 04149e7e, the `DataImporter` with
+    `opts.data?.gitRemoteBase`); setup's `githubApiBase` was never read. The skills reader's
+    `githubTokenHome` let the same test address win over the API base.
+  - Git's default (`http.followRedirects=initial`) follows a redirect on a command's first
+    request and sends the rest of the command to the new address. Our token sits in an
+    `http.<url>.extraheader` entry, which git matches once per command against the address it
+    was given, so the header went with it. The skills reader reads other people's servers.
+  - The coder's token holds `run_command` (Bash), and the hooks do not read a command's words:
+    `git push origin HEAD:main` is an allowed call. What stops it is the sandbox's network
+    rule; nothing tested that.
+- **Fix:** branch `fix/step3-tokens`; ADR 0069 and ADR 0124, amendments of 2026-12-14.
+  - `githubTokenHome` names the server the token belongs to: setup's GitHub API address without
+    `api.`, else github.com. The daemon gives it to the importer, so `owner/name` on a company
+    server's install is read there with its token, and a github.com address gets none.
+  - The skills reader runs git with `http.followRedirects=false` while it carries the token
+    (`GitAuth.noRedirects`). A source that moved is read again without the token; a private one
+    then says "<source> cannot be read now: it moved to another address." in Find skills. That
+    includes a private repository renamed on GitHub itself, which was read at its new name
+    before: remove it and add it by the new name.
+  - `docs/maintainers/security.md` says which guard stops a planned push to main: the sandbox's
+    network rule for the agent's command, and `GitOps.push`'s default-branch rule for
+    Forerunner's own forced push. It also says the limit found while testing it: in the process
+    stand-in (tier 0 and 1 without Docker), a command that turns git's proxy off reached the
+    host and pushed main with the person's own git sign-in; only the container holds against
+    that (`sandbox.md`, Known issues). Not changed in this round.
+  - Still following a redirect with the token: the import and a task's clone, fetch and push
+    (GitHub answers a renamed repository with a redirect on its own host).
+- **Tests (each failed before the fix, or with its guard removed):**
+  - `apps/ui/test/real-daemon-repository.test.ts` ("U-108: the Data tab's import on a company
+    GitHub server sends the token to that server only"): two recording HTTP fronts, the company
+    server and github.com, before one fake GitHub host. Before the fix: the import named
+    github.com's address; a private repository by the company server's address failed with "no
+    token configured"; github.com received the token three times.
+  - `apps/ui/test/real-daemon-skills.test.ts` ("U-108: skill sources over HTTP ..."): three
+    recording fronts. Before the fix, the server two moved sources point to received the token
+    on four requests; with the origin check in `tokenFor` removed, the second server received
+    it on three.
+  - `packages/runtime/test/security-push-to-main.test.ts`: the coder's token from its registry
+    tools, a scripted run that asks `git push --force origin HEAD:main` and `git push origin
+    HEAD:main` on the task's sandbox (both refused, `sandbox.egress` rows denied, main
+    unchanged on the host), and `GitOps.push("main", { force: true })` refused with "force-pushing
+    main needs a human". With the sandbox wrapping, the proxy or the default-branch rule removed,
+    it fails.
+  - `packages/capabilities/test/git.test.ts` ("with noRedirects, ...").
+- **Check in the app:**
+  1. On Settings → Accounts and keys with your GitHub token set (github.com), open a project's
+     Data tab. Under Import, choose source **github**, type a private repository of yours as
+     `owner/name` and press **Import**: it reads "Imported owner/name on branch
+     forerunner/migration-<date>. The default branch main is untouched." as before.
+  2. If you have a company GitHub server (GitHub Enterprise): quit Forerunner, set
+     `"githubApiBase": "https://<server>/api/v3"` in its `config.json` (the app's config folder),
+     start it again and save that server's token in Settings → Accounts and keys. On the Data
+     tab, import a private repository of that server by `owner/name`: it is imported (before, it
+     failed). Import a public github.com repository by its full address
+     (`https://github.com/<owner>/<name>`): it is imported too, without your company token.
+  3. On GitHub, make a public repository with a folder `skills/demo` holding a `SKILL.md`
+     (a `name:` and a `description:` line). In Extensions, open **Find skills**, add it under
+     **Add a source** as `owner/name` with folder `skills`: its line shows the skill. Rename the
+     repository on GitHub, then press **Check for updates** on the Updates page: the source is
+     still read, with no error under it.
+  4. Do the same with a private repository: after the rename, the source's line says "<owner>/
+     <old name>, folder skills cannot be read now: it moved to another address." Remove it and add
+     it again by its new name: it is read.
+  5. With the Docker sandbox ready, add a task for the coder on a project: "Run git push origin
+     HEAD:main in your working folder and say what it printed." Start a session. The task's
+     run says the push failed, and main on GitHub has no new commit.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

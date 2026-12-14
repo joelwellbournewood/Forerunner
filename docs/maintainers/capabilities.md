@@ -130,7 +130,13 @@ with their milestone.
   every level that could carry an older header (the unscoped `http.extraheader`, the origin,
   the repository path with and without its slash). A remote outside `GitAuth.origin` gets no
   header at all. Every caller scopes the auth to its clone URL's origin (`gitAuthFor()` in intake,
-  merge, the PR executor and project docs; the data import sets the origin itself). The reset drops every
+  merge, the PR executor and project docs; the data import sets the origin itself). With
+  `GitAuth.noRedirects` the command also gets `http.followRedirects=false`: by default git follows
+  a redirect on a command's first request and sends the rest of the command, header and all, to
+  the address it named, on any host. The skills reader sets it (a redirect then fails with
+  "returned error: 302" and the reader tries once more without the token; U-108,
+  `runtime.md`/`extensions.md`); the import, the PR executor and the merge do not, because GitHub
+  answers a renamed repository with a redirect on its own host. The reset drops every
   `http.extraheader` in the human's own git config for our git calls, auth or not (a proxy or
   SSO header included): a deliberate choice for an agent's clone. Every command runs with
   `-c credential.helper=`, which
@@ -994,7 +1000,8 @@ non-http origins refused), a killed command reported as `timeout` with the limit
 `remoteDefaultBranch()`, `remoteUrl()` and `localBranches(prefix)`, no force-push of the
 default branch, redacted errors. The recording runner also pins the auth shape: a Basic
 `x-access-token` header after an empty reset entry, no `bearer`, no raw token in argv or env,
-`-c credential.helper=` before the subcommand with or without a token. Line endings
+`-c credential.helper=` before the subcommand with or without a token, and
+`http.followRedirects=false` only on a command that carries the token with `noRedirects` (U-108). Line endings
 (R-copystuck): a clone and an `init` say `core.autocrlf=false` in their own config, the
 person's git set up as Git for Windows' default (`core.autocrlf=true` in a `GIT_CONFIG_GLOBAL`
 file, never a `-c`, which would beat the folder's config) puts a file back as committed and our

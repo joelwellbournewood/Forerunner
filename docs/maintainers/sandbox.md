@@ -573,6 +573,13 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   the source filter) is still the only place that decides.
 - The process sandbox is a stand-in: no filesystem isolation, no socket filtering, no cgroup
   limits (cpus/memoryMb/pidsLimit are ignored and documented as container-only).
+- In the process stand-in the egress rule holds for a well-behaved client only: the proxy is
+  set through the environment and `HOME` is kept, so a command that turns git's proxy off
+  (`git -c remote.origin.proxy= push origin HEAD:main`, tried for U-108) reached the git host
+  and pushed main with the person's own git sign-in (their credential helper). A plain
+  `git push` is refused ("forerunner egress: host not allowed") and audited
+  (`security-push-to-main.test.ts`). The container is the guard against a command that sets
+  out to get around the proxy; tier 2 and above never use the stand-in.
 - `killTree` on Linux falls back to the direct pid for non-detached children (see
   platform-notes); the container path kills through `docker rm -f` and the in-container
   `timeout`, so this only concerns the process sandbox.
