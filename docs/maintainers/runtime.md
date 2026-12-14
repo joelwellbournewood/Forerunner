@@ -1994,9 +1994,11 @@ to a docs branch recorded its head, so a guide refresh on top of the person's ow
 status issue switch's `refreshGuide`, through `refreshIntakeGuide` or `scaffoldInCopy` in place)
 made the branch Forerunner's again, and the next rebuild force-pushed over that commit. Now a
 push records its head only when it covered the whole branch (`docsPushCovers`,
-`loop/task-docs.ts`): a branch made fresh from the default branch (the plan's docs at approval
-and at a rebuild, a new scaffold, a scaffold rebuild), or one whose head on GitHub, read just
-before the commit (`git.resolveRef("origin/<branch>")`), was still Forerunner's recorded head.
+`loop/task-docs.ts`, for the scaffold's pushes; the plan's docs push always replaces the
+whole branch and records its head directly): a branch made fresh from the default branch (the
+plan's docs at approval and at a rebuild, a new scaffold, a scaffold rebuild), or one whose
+head on GitHub, read just before the commit (`git.resolveRef("origin/<branch>")`), was still
+Forerunner's recorded head.
 Otherwise the record is dropped (`recordDocsHead(..., null)`) and that pull request keeps the
 old way for good. Every rebuild's force-push carries an explicit lease, the recorded head
 (`GitOps.push` with `lease`: `--force-with-lease=<branch>:<sha>`), and stops unless that head is
@@ -2019,7 +2021,9 @@ its lease taken out: at `writeDocsAsPullRequest` for Q3 and Q3b, at `scaffoldOnB
   GitHub's head of the branch (`getBranchHead`) is not the recorded head, or nothing is
   recorded, it pushes nothing and returns that pull request as the outcome: the card records
   it, and no second pull request opens. Otherwise it pushes with the recorded head as the lease.
-  The record goes through `docsPushCovers`.
+  The push replaces the whole branch with one commit made fresh from the default branch, so its
+  head is recorded as Forerunner's (round 6: no `docsPushCovers` call, which always agreed
+  there).
 - *Closes.* `closeEmptyDocsPr` (`loop/task-docs.ts`, both rebuilds) takes `{ branch, lease }`
   and closes only while `getBranchHead` is still the lease; otherwise it writes nothing and
   returns false, and the rebuild reads `stopped`. `closeReplacedScaffoldPrs` checks the same.
@@ -2037,11 +2041,13 @@ its lease taken out: at `writeDocsAsPullRequest` for Q3 and Q3b, at `scaffoldOnB
   them as `closed`, so the Overview says "Closed #N: main already has everything it added."
   instead of "Merged #N.".
 - *Checks still running.* A docs or take-out row whose Merge found a check still running
-  (`checks_pending`) says "#N's checks are still running: press Merge again once they pass."
-  (`docsChecksRunningSentence`). Nothing merges such a pull request unattended: `mergeAsIs` has
-  no session, so it does not wait for checks; the watcher's retry pass takes only task merge
-  records; and the app never turns on GitHub's auto-merge. Before, the row said "#N merges when
-  its checks pass.", which was not true.
+  (`checks_pending`) says "#N was not merged: its checks were still running. Press Merge again
+  once they pass." (`docsChecksRunningSentence`; round 6: it said "#N's checks are still
+  running: ...", which the row kept after the check had passed or failed, since the sentence is
+  stored at the press and kept until the next one). Nothing merges such a pull request
+  unattended: `mergeAsIs` has no session, so it does not wait for checks; the watcher's retry
+  pass takes only task merge records; and the app never turns on GitHub's auto-merge. Before,
+  the row said "#N merges when its checks pass.", which was not true.
 
 The round-5 cases in `intake-docs-own-head.test.ts`:
 - the resumed write with and without the person's push;
@@ -2053,10 +2059,45 @@ The round-5 cases in `intake-docs-own-head.test.ts`:
 - the background close through the route;
 - S3 (default branch `trunk`) and S6 (more than 200 newer approval cards).
 
-Not covered: a push that lands between the resumed write's read and its push. The lease refuses
-it, and the start logs the failure. Also not covered: a write cut before it pushed anything; a
-scaffold refresh that rewrites a description the person edited; an empty repository's Reject
-words; and two tests tasks (below).
+Not covered: a write cut before it pushed anything; a scaffold refresh that rewrites a
+description the person edited; an empty repository's Reject words; and two tests tasks (below).
+
+**The kept write, a refused push and a failed look** (F18, round 6).
+- *The kept write closes the replaced scaffold.* `writeDocsAsPullRequest`'s kept path (`keep`)
+  calls `closeReplacedScaffoldPrs` before it returns, as the other paths do. Before, a cut after
+  GitHub opened the plan's docs pull request and before that close, then the person's push,
+  left the rejection's scaffold pull request open beside it, and merging the scaffold's first
+  left the plan's with "resolve the conflict on GitHub".
+- *A refused push keeps the pull request.* In a resumed write, when the push fails and
+  `getBranchHead` is no longer the recorded head (someone pushed between the look and the push,
+  and the lease refused it), the write ends through `keep`: the card and `summary_cache.docs`
+  name the open pull request. Before, `writeDocs` fell back to this computer's folder with git's
+  words while the pull request was open on GitHub.
+- *A failed look.* `openDocsPrOn` failing (GitHub's list of open pull requests) no longer fails
+  the write: it logs, takes the recorded head as the push's lease and pushes; the
+  `createPullRequest` fallback then finds the open pull request. With nothing recorded the push
+  uses git's bare lease, as before round 5.
+
+Round-6 cases in `intake-docs-own-head.test.ts`: CHECKS after the pass and after a failure, each
+followed by a Merge through the routes (also `apps/ui/test/real-daemon-merge.test.ts` "F18 round
+6"); RESUME-KEPT-SCAFFOLD and its control (the person pushed to the scaffold too); RLR; the
+failed listing with and without the person's earlier push; SETTLE (below).
+
+Still not covered after round 6:
+- `docsClosed` lives in memory: after a restart of the daemon alone, before the Overview reads
+  it, the Overview says "Merged #N." again (the desktop app restarts both together).
+- The kept write's card lists (drafted, from the templates, kept) come from a fresh branch on
+  the current main, not from the pull request.
+- CONC calls `DocsRepair.rebuild` twice directly; no case races a task start and a Merge press
+  at the routes.
+- The layered head checks are each redundant alone. One at a time, taking out
+  `rebuildDocsPullRequest`'s lease check (M10), `rebuildScaffoldPr`'s (M11), `rebuild`'s
+  re-read of the project (M13) or `rebuildNow`'s `own` (M22) fails no test (checked again in
+  round 6: 36 of 36 pass each time). CONC pins the pairs M10+M13 and M10+M22. No case pins M11
+  with M13 or M22 (there is no CONC on a scaffold pull request). `settled` after a rebuild is not
+  pinned either: in the fake, the merge's own head reads absorb the lag.
+- A failed look plus the person's earlier push: the lease refuses the push and the commit
+  stays, but the card falls back to this computer's folder with git's words.
 
 **Merge waits for GitHub's answer** (F18, round 4). GitHub answers `mergeable: null` for a moment
 after main or the branch moved, and the press read that as "no clash", merged as it was, and the
@@ -2065,7 +2106,12 @@ reads the pull request again with the settle waits (`answered`, 1, 2, 4 and 8 s;
 its `mergeSettleMs`) while it answers `null`, and rebuilds on `false`. It also rebuilds, whatever
 GitHub says, a docs pull request that adds or changes a doc a started task writes
 (`docsStartedTasksWrite`: tasks with a branch or a pull request, not merged), so a docs pull
-request closed when that task started and reopened later does not merge the doc first. When
+request closed when that task started and reopened later does not merge the doc first. Round
+6 pins the wait: SETTLE in `intake-docs-own-head.test.ts` has GitHub answer `unknown` to three
+reads (`host.ops.lazyNullReads = 3`, set back to 1 after: the row's read, the press's own view
+and the first read in `beforeMerge`), and the press must answer "Rebuilt #N on main; merging
+it." and merge; with `answered` replaced by one read it answers "Merging #N as it is on GitHub
+now." and fails. When
 GitHub says the clash only at the merge itself, the background merge rebuilds once and merges
 again (`ProjectPullRequests.merge`, `merge_again`); a pull request it may not rebuild keeps the
 conflict's words. A row a press left (its checks were running) reads the clash again on each
@@ -4483,7 +4529,9 @@ was provided and pull request head did not match` and 422, with no example messa
 409 (read again on 14 Dec 2026, F18 round 4: unchanged; and in round 5: still unchanged, and
 the page now also documents `PUT .../pulls/{n}/merge-async`, whose 202 only queues the merge
 and which says "Branch protection rules and repository rules are not run at this stage", so it
-answers nothing about strict either; Forerunner does not call it); "About protected branches"
+answers nothing about strict either; Forerunner does not call it; read once more in round 6:
+the same six codes, still no example body and no word about strict or a branch behind its
+base); "About protected branches"
 (https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 says only that with strict checks "the branch must be up to date with the base branch before
 merging"; GraphQL's `MergeStateStatus` has `BEHIND` ("The head ref is out of date.",

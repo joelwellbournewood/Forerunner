@@ -630,6 +630,54 @@ describe("the UI client against the real daemon: Merge in the app (merge-in-app,
     }
   }, 120_000);
 
+  it("F18 round 6 (U-107): Merge on a docs pull request whose check still runs: the UI's client reads a row that stays true once the check has passed, and the next Merge merges it", async () => {
+    const NAME = "docs-checks";
+    await host.createRepo({
+      owner: "alice",
+      name: NAME,
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": "# checks\n" },
+    });
+    const repo = { owner: "alice", name: NAME };
+    const project = await pairBeforeTheRule(rt, client, {
+      name: "Docs checks",
+      goal: "A page",
+      repos: [`alice/${NAME}`],
+    });
+    const docsRow = async () =>
+      (await client.projectPullRequests(project.id)).waiting.find((w) => w.kind === "docs");
+    await eventually(
+      async () => (await docsRow()) !== undefined,
+      "the scaffold's docs pull request",
+      async () => JSON.stringify(await client.projectPullRequests(project.id)),
+      30_000,
+    );
+    const number = (await docsRow())?.number ?? 0;
+    const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() });
+    const check = async (state: "pending" | "success") => {
+      const sha = (await github.getPullRequest(repo, number)).head.sha;
+      const res = await fetch(`${host.baseUrl}/repos/alice/${NAME}/statuses/${sha}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ state, context: "ci/build" }),
+      });
+      expect(res.status).toBe(201);
+    };
+    const words = `#${number} was not merged: its checks were still running. Press Merge again once they pass.`;
+    await check("pending");
+    expect((await client.mergePullRequest(project.id, number)).state).toBe("queued");
+    await rt.pullRequests.idle();
+    expect((await docsRow())?.merge).toMatchObject({ canMerge: true, sentence: words });
+    await check("success");
+    expect((await docsRow())?.merge).toMatchObject({ canMerge: true, sentence: words });
+    expect((await github.getPullRequest(repo, number)).merged).toBe(false);
+    await client.mergePullRequest(project.id, number);
+    await rt.pullRequests.idle();
+    expect((await github.getPullRequest(repo, number)).merged).toBe(true);
+    expect(await docsRow()).toBeUndefined();
+  }, 120_000);
+
   it("the merge mode is a setting per repository project: 'Merge automatically after review' asks a yes and the GET says the mode", async () => {
     const project = await pairBeforeTheRule(rt, client, {
       name: "Auto",

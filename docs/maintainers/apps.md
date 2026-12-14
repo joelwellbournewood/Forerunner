@@ -4958,5 +4958,9 @@ a step of 8,274 pass the line at 28,452, below the old one at 30,482).
   `pullRequestsClosed`. Test: `project-overview.test.tsx` "a docs pull request the Merge's
   background closes reads as closed, not merged". The real daemon's case is
   `real-daemon-merge.test.ts` "F18 round 5 (U-107)". A docs row whose Merge found a check still
-  running now says "#5's checks are still running: press Merge again once they pass." (the
-  daemon's words, shown as the row's sentence). The phone reads neither.
+  running now says "#5 was not merged: its checks were still running. Press Merge again once
+  they pass." (the daemon's words, shown as the row's sentence; round 6: it said "#5's checks
+  are still running: ...", which the row kept after the check had passed or failed). The UI's
+  client reads it in `real-daemon-merge.test.ts` "F18 round 6 (U-107)", also after the check has
+  passed, and the next Merge merges it. The fake daemon does not carry these words (a test sets
+  the row's sentence through `pullRequestMergeOutcome`). The phone reads neither.

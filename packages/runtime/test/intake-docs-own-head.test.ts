@@ -29,9 +29,12 @@ const CLASH = (n: number) =>
 const CONFLICTS = (n: number) =>
   `#${n} conflicts with main: resolve the conflict on GitHub, then merge it.`;
 const REBUILT = (n: number) => `Rebuilt #${n} on main; merging it.`;
-/** A docs pull request's row after a Merge that found a check still running (F18 round 5). */
-const CHECKS_RUNNING = (n: number) =>
-  `#${n}'s checks are still running: press Merge again once they pass.`;
+/**
+ * A docs pull request's row after a Merge that found a check still running (F18 round 5). Round
+ * 6: said in the past, so it stays true once the check has passed or failed.
+ */
+const CHECKS_WERE_RUNNING = (n: number) =>
+  `#${n} was not merged: its checks were still running. Press Merge again once they pass.`;
 /** What Forerunner says on a docs pull request it rebuilt, closed or replaced. */
 const REBUILT_OR_CLOSED = /Rebuilt on main|Closed by Forerunner|Replaced by #/;
 
@@ -40,8 +43,8 @@ const sentenceOf = async (w: World, n: number) => (await w.row(n))?.merge?.sente
 const testingOnMain = (w: World) =>
   w.github.getFile(REPO, "docs/testing.md", "main").then((f) => f?.content ?? null);
 
-/** A check still running on the pull request's head (a CI job reports "pending"). */
-async function checkRunning(w: World, n: number) {
+/** A CI job reports `state` for its check on the pull request's head. */
+async function checkState(w: World, n: number, state: "pending" | "success" | "failure") {
   const token = w.host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
   const res = await fetch(`${w.host.baseUrl}/repos/${FULL}/statuses/${await head(w, n)}`, {
     method: "POST",
@@ -50,10 +53,13 @@ async function checkRunning(w: World, n: number) {
       Accept: "application/vnd.github+json",
       "content-type": "application/json",
     },
-    body: JSON.stringify({ state: "pending", context: "ci/build" }),
+    body: JSON.stringify({ state, context: "ci/build" }),
   });
   expect(res.status).toBe(201);
 }
+
+/** A check still running on the pull request's head (a CI job reports "pending"). */
+const checkRunning = (w: World, n: number) => checkState(w, n, "pending");
 
 describe("F18 round 4: a person's commit on a docs branch makes it theirs, also after Forerunner's guide refresh on top", {
   timeout: 180_000,
@@ -169,7 +175,7 @@ describe("F18 round 4: Merge on Forerunner's own docs pull request waits for Git
     expect((await w.press(docsPr.number)).state).toBe("queued");
     expect((await w.github.getPullRequest(REPO, docsPr.number)).merged).toBe(false);
     rows.push(await sentenceOf(w, docsPr.number));
-    expect(rows[0]).toBe(CHECKS_RUNNING(docsPr.number));
+    expect(rows[0]).toBe(CHECKS_WERE_RUNNING(docsPr.number));
     w.host.ops.lazyMergeability = true;
     await w.host.seedCommit(FULL, { "docs/testing.md": PERSONS_TESTING }, "Add testing notes");
     await w.host.settle();
@@ -190,7 +196,7 @@ describe("F18 round 4: Merge on Forerunner's own docs pull request waits for Git
     const docsPr = await w.approve();
     await checkRunning(w, docsPr.number);
     await w.press(docsPr.number);
-    expect(await sentenceOf(w, docsPr.number)).toBe(CHECKS_RUNNING(docsPr.number));
+    expect(await sentenceOf(w, docsPr.number)).toBe(CHECKS_WERE_RUNNING(docsPr.number));
     await w.host.seedCommit(FULL, { "docs/testing.md": PERSONS_TESTING }, "Add testing notes");
     await w.host.settle();
     expect(await sentenceOf(w, docsPr.number)).toBe(CLASH(docsPr.number));
@@ -352,8 +358,11 @@ async function planCard(w: World) {
     kind: "approval",
     project_id: w.project.id,
   } as never);
+  // The approved one (after a Reject, the project has the rejected card too).
   const row = rows.find(
-    (r) => (r.change_card as JsonObject | null)?.key === intakeKey(w.project.id),
+    (r) =>
+      (r.change_card as JsonObject | null)?.key === intakeKey(w.project.id) &&
+      (r.change_card as JsonObject | null)?.outcome === "approved",
   );
   if (!row) throw new Error("no plan card");
   return row;
@@ -622,38 +631,63 @@ describe("F18 round 5: two rebuilds of one docs pull request at once", { timeout
   });
 });
 
-/** The pull request's checks passed (the CI job reports "success" on its head). */
-async function checkPassed(w: World, n: number) {
-  const token = w.host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
-  const res = await fetch(`${w.host.baseUrl}/repos/${FULL}/statuses/${await head(w, n)}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ state: "success", context: "ci/build" }),
-  });
-  expect(res.status).toBe(201);
-}
-
 describe("F18 round 5: a docs pull request whose checks still run says what the person does next", {
   timeout: 180_000,
 }, () => {
-  it("CHECKS: Merge while a check runs leaves the row saying to press Merge again; the check passes and nothing merges it by itself; the next Merge merges it", async () => {
+  /** The docs pull request's row on the Overview's list (the route), or null. */
+  const routeRow = async (w: World, n: number) =>
+    (await w.viewRoute()).waiting.find((r) => r.number === n)?.merge ?? null;
+
+  it("CHECKS: Merge while a check runs leaves the row saying it was not merged and to press Merge again; the check passes, nothing merges it by itself and the row is still true; the next Merge merges it", async () => {
     const w = await world({ mainHasPlaceholder: false, draftsTesting: true, testers: [] });
     const docsPr = await w.approve();
     await checkRunning(w, docsPr.number);
-    expect((await w.press(docsPr.number)).state).toBe("queued");
-    expect(await sentenceOf(w, docsPr.number)).toBe(CHECKS_RUNNING(docsPr.number));
-    await checkPassed(w, docsPr.number);
+    expect((await w.pressRoute(docsPr.number)).state).toBe("queued");
+    expect(await routeRow(w, docsPr.number)).toMatchObject({
+      state: "left_to_you",
+      canMerge: true,
+      sentence: CHECKS_WERE_RUNNING(docsPr.number),
+    });
+    await checkState(w, docsPr.number, "success");
     await w.rt.pullRequests.idle();
     await w.host.settle();
     expect((await w.github.getPullRequest(REPO, docsPr.number)).merged).toBe(false);
-    expect(await sentenceOf(w, docsPr.number)).toBe(CHECKS_RUNNING(docsPr.number));
-    await w.press(docsPr.number);
+    // Round 6: true after the pass too (it was not merged; its checks were running then).
+    expect(await routeRow(w, docsPr.number)).toMatchObject({
+      canMerge: true,
+      sentence: CHECKS_WERE_RUNNING(docsPr.number),
+    });
+    expect(await w.pressRoute(docsPr.number)).toEqual({
+      state: "queued",
+      sentence: `Merging #${docsPr.number} as it is on GitHub now.`,
+      order: [docsPr.number],
+    });
     expect((await w.github.getPullRequest(REPO, docsPr.number)).merged).toBe(true);
-    expect(await w.row(docsPr.number)).toBeUndefined();
+    expect(await routeRow(w, docsPr.number)).toBeNull();
+  });
+
+  it("CHECKS (round 6): the check fails after that Merge: the row is still true, and the next Merge says which check failed and merges nothing", async () => {
+    const w = await world({ mainHasPlaceholder: false, draftsTesting: true, testers: [] });
+    const docsPr = await w.approve();
+    await checkRunning(w, docsPr.number);
+    await w.pressRoute(docsPr.number);
+    await checkState(w, docsPr.number, "failure");
+    await w.rt.pullRequests.idle();
+    await w.host.settle();
+    expect(await routeRow(w, docsPr.number)).toMatchObject({
+      canMerge: true,
+      sentence: CHECKS_WERE_RUNNING(docsPr.number),
+    });
+    expect(await w.pressRoute(docsPr.number)).toEqual({
+      state: "queued",
+      sentence: `Merging #${docsPr.number} as it is on GitHub now.`,
+      order: [docsPr.number],
+    });
+    expect((await w.github.getPullRequest(REPO, docsPr.number)).merged).toBe(false);
+    expect(await routeRow(w, docsPr.number)).toMatchObject({
+      state: "left_to_you",
+      sentence: `A check failed on #${docsPr.number} (ci/build): fix it, or merge it on GitHub.`,
+    });
   });
 });
 
@@ -711,5 +745,223 @@ describe("F18 round 5: small boundaries of the rebuild", { timeout: 180_000 }, (
     await w.runTask(TESTS_TITLE);
     expect((await w.comments(docsPr.number)).join("\n")).toContain("Rebuilt on main");
     expect(await w.prFiles(docsPr.number)).not.toContain("docs/testing.md");
+  });
+});
+
+/**
+ * What a cut leaves (the state `resumeCutDocs` is for): the plan applied, its documents' write
+ * under way, no docs recorded on the approved card.
+ */
+async function cutDocsWrite(w: World) {
+  const row = await planCard(w);
+  const { docs: _docs, ...card } = (row.change_card ?? {}) as JsonObject;
+  await w.rt.store.humanRequest.patch(row.id, {
+    change_card: { ...card, [DOCS_SENDING_KEY]: w.clock.nowIso() } as never,
+  });
+}
+
+const RUNBOOK = "# Runbook\n\nThe person's own runbook, pushed on GitHub.\n";
+
+describe("F18 round 6: a resumed write that keeps the person's commit still replaces the rejection's docs pull request", {
+  timeout: 180_000,
+}, () => {
+  /**
+   * Draft a new plan and Approve, cut after GitHub opened the plan's docs pull request and before
+   * the rejection's was closed (Quit now, a crash: the close is the write's last step on GitHub).
+   */
+  async function approveCutBeforeTheScaffoldClose(w: World) {
+    const intake = w.rt.intake as unknown as Record<string, unknown>;
+    intake.closeReplacedScaffoldPrs = async () => undefined;
+    await w.draftNewPlan("approve");
+    delete intake.closeReplacedScaffoldPrs;
+    const plan = await w.intakePr();
+    if (!plan) throw new Error("the plan opened no docs pull request");
+    await cutDocsWrite(w);
+    return plan;
+  }
+
+  it("RESUME-KEPT-SCAFFOLD: Reject opens the scaffold's docs pull request; a new plan is approved and cut after GitHub opened its docs pull request; the person pushes to it; the next start keeps the person's commit, closes the scaffold's with Replaced by, and merging what is open leaves nothing to resolve", async () => {
+    const w = await world({
+      mainHasPlaceholder: false,
+      draftsTesting: true,
+      plans: 2,
+      testers: [],
+    });
+    await w.intake("Reject");
+    const [scaffold] = await w.open();
+    if (!scaffold) throw new Error("the rejection opened no docs pull request");
+    const plan = await approveCutBeforeTheScaffoldClose(w);
+    expect((await w.open()).map((p) => p.number).sort()).toEqual(
+      [scaffold.number, plan.number].sort(),
+    );
+    const pushed = await w.personPushes(plan.head.ref, { "docs/notes.md": NOTES });
+    await w.restart();
+    expect(await w.rt.intake.resumeCutDocs()).toBe(1);
+    await w.host.settle();
+    expect(await branchHead(w, plan.head.ref)).toBe(pushed);
+    expect((await w.github.getPullRequest(REPO, scaffold.number)).state).toBe("closed");
+    expect(await w.comments(scaffold.number)).toContain(
+      `Replaced by #${plan.number}, the project's docs from the approved plan.`,
+    );
+    expect(((await planCard(w)).change_card as JsonObject).docs).toMatchObject({
+      target: "repository",
+      prUrl: plan.htmlUrl,
+    });
+    const open = await w.open();
+    expect(open.map((p) => p.number)).toEqual([plan.number]);
+    for (const p of open) await w.pressRoute(p.number);
+    expect((await w.github.getPullRequest(REPO, plan.number)).merged).toBe(true);
+    expect(await notesOn(w, "main")).toBe(NOTES);
+    expect((await w.viewRoute()).waiting).toEqual([]);
+  });
+
+  it("the same, and the person pushed to the scaffold's docs pull request too: it stays open as it is, with no Replaced by comment", async () => {
+    const w = await world({
+      mainHasPlaceholder: false,
+      draftsTesting: true,
+      plans: 2,
+      testers: [],
+    });
+    await w.intake("Reject");
+    const [scaffold] = await w.open();
+    if (!scaffold) throw new Error("the rejection opened no docs pull request");
+    const plan = await approveCutBeforeTheScaffoldClose(w);
+    const theirs = await w.personPushes(scaffold.head.ref, { "docs/runbook.md": RUNBOOK });
+    const pushed = await w.personPushes(plan.head.ref, { "docs/notes.md": NOTES });
+    await w.restart();
+    expect(await w.rt.intake.resumeCutDocs()).toBe(1);
+    await w.host.settle();
+    expect((await w.github.getPullRequest(REPO, scaffold.number)).state).toBe("open");
+    expect(await branchHead(w, scaffold.head.ref)).toBe(theirs);
+    expect((await w.comments(scaffold.number)).join("\n")).not.toMatch(REBUILT_OR_CLOSED);
+    expect(await branchHead(w, plan.head.ref)).toBe(pushed);
+  });
+});
+
+describe("F18 round 6: a resumed write the person's push overtakes", { timeout: 180_000 }, () => {
+  it("RLR: the person pushes between the next start's look at the docs branch and its push: the lease refuses the push, the person's commit stays, and the card and the Overview name the open pull request, not this computer's folder", async () => {
+    const w = await world({ mainHasPlaceholder: false, draftsTesting: true, testers: [] });
+    const docsPr = await w.approve();
+    await cutDocsWrite(w);
+    await w.restart();
+    type Head = (repo: unknown, ref: string) => Promise<string | null>;
+    const host = (w.rt.intake as unknown as { deps: { gitHost: { getBranchHead: Head } } }).deps
+      .gitHost;
+    const read = host.getBranchHead.bind(host);
+    let pushed: string | null = null;
+    // The person's push lands right after the write read GitHub's head of the branch.
+    host.getBranchHead = async (repo, ref) => {
+      const sha = await read(repo, ref);
+      if (pushed === null && ref === docsPr.head.ref)
+        pushed = await w.personPushes(ref, { "docs/notes.md": NOTES });
+      return sha;
+    };
+    try {
+      expect(await w.rt.intake.resumeCutDocs()).toBe(1);
+    } finally {
+      delete (host as Partial<typeof host>).getBranchHead;
+    }
+    await w.host.settle();
+    expect(pushed).not.toBeNull();
+    expect(await branchHead(w, docsPr.head.ref)).toBe(pushed);
+    expect(await notesOn(w, docsPr.head.ref)).toBe(NOTES);
+    expect((await w.github.listPullRequests(REPO, { state: "all" })).map((p) => p.number)).toEqual([
+      docsPr.number,
+    ]);
+    expect(((await planCard(w)).change_card as JsonObject).docs).toMatchObject({
+      target: "repository",
+      prUrl: docsPr.htmlUrl,
+    });
+    const docs = (await w.rt.store.project.mustGet(w.project.id)).summary_cache?.docs as JsonObject;
+    expect(docs).toMatchObject({ pr_url: docsPr.htmlUrl });
+    expect(docs.error).toBeUndefined();
+  });
+});
+
+describe("F18 round 6: Merge waits for GitHub's answer before it decides", {
+  timeout: 180_000,
+}, () => {
+  it("SETTLE: the first Merge waits for a check; main moves; GitHub answers unknown to the row's read, the press's own read and the first read before the merge: the press waits for the answer, says it rebuilt the pull request, and merges it", async () => {
+    const w = await world({
+      mainHasPlaceholder: false,
+      draftsTesting: true,
+      testers: [],
+      mergeSettleMs: [10, 10, 10, 10],
+    });
+    const docsPr = await w.approve();
+    await checkRunning(w, docsPr.number);
+    expect((await w.press(docsPr.number)).state).toBe("queued");
+    w.host.ops.lazyMergeability = true;
+    w.host.ops.lazyNullReads = 3;
+    try {
+      await w.host.seedCommit(FULL, { "docs/testing.md": PERSONS_TESTING }, "Add testing notes");
+      await w.host.settle();
+      expect(await sentenceOf(w, docsPr.number)).not.toMatch(/resolve the conflict on GitHub/);
+      expect(await w.press(docsPr.number)).toEqual({
+        state: "queued",
+        sentence: REBUILT(docsPr.number),
+        order: [docsPr.number],
+      });
+    } finally {
+      w.host.ops.lazyNullReads = 1;
+    }
+    expect((await w.github.getPullRequest(REPO, docsPr.number)).merged).toBe(true);
+    expect(await testingOnMain(w)).toBe(PERSONS_TESTING);
+  });
+});
+
+describe("F18 round 6: a resumed write whose look for its open pull request fails", {
+  timeout: 180_000,
+}, () => {
+  /** The next start's write, GitHub's list of the docs branch's open pull requests failing once. */
+  async function resumeListingFailsOnce(w: World, branch: string) {
+    type List = (repo: unknown, q?: { state?: string; head?: string }) => Promise<unknown>;
+    const host = (w.rt.intake as unknown as { deps: { gitHost: { listPullRequests: List } } }).deps
+      .gitHost;
+    const list = host.listPullRequests.bind(host);
+    let failed = 0;
+    host.listPullRequests = async (repo, q) => {
+      if (!failed && q?.state === "open" && q.head === branch) {
+        failed += 1;
+        throw new Error("GitHub answered 502 Bad Gateway");
+      }
+      return list(repo, q);
+    };
+    try {
+      expect(await w.rt.intake.resumeCutDocs()).toBe(1);
+    } finally {
+      delete (host as Partial<typeof host>).listPullRequests;
+    }
+    await w.host.settle();
+    expect(failed).toBe(1);
+  }
+
+  it("GitHub's list of open pull requests fails once at the next start: the docs still go to the one pull request, pushed over Forerunner's recorded head, and the card names it", async () => {
+    const w = await world({ mainHasPlaceholder: false, draftsTesting: true, testers: [] });
+    const docsPr = await w.approve();
+    await cutDocsWrite(w);
+    await w.restart();
+    await resumeListingFailsOnce(w, docsPr.head.ref);
+    expect((await w.github.listPullRequests(REPO, { state: "all" })).map((p) => p.number)).toEqual([
+      docsPr.number,
+    ]);
+    expect(((await planCard(w)).change_card as JsonObject).docs).toMatchObject({
+      target: "repository",
+      prUrl: docsPr.htmlUrl,
+    });
+  });
+
+  it("the same, and the person had pushed to the pull request before that start: the push's lease (Forerunner's recorded head) refuses it and the person's commit stays", async () => {
+    const w = await world({ mainHasPlaceholder: false, draftsTesting: true, testers: [] });
+    const docsPr = await w.approve();
+    await cutDocsWrite(w);
+    const pushed = await w.personPushes(docsPr.head.ref, { "docs/notes.md": NOTES });
+    await w.restart();
+    await resumeListingFailsOnce(w, docsPr.head.ref);
+    expect(await branchHead(w, docsPr.head.ref)).toBe(pushed);
+    expect(await notesOn(w, docsPr.head.ref)).toBe(NOTES);
+    expect((await w.github.listPullRequests(REPO, { state: "all" })).map((p) => p.number)).toEqual([
+      docsPr.number,
+    ]);
   });
 });

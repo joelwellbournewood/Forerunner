@@ -34,8 +34,10 @@ export function docsEmptyClosedSentence(
 /**
  * F18 (U-107, round 5): the row of a docs (or take-out) pull request whose Merge found a check
  * still running. Nothing merges such a pull request unattended (it has no task), so the row says
- * what the person does next.
+ * what the person does next. Round 6: the row keeps it until the next press, so it says what was
+ * true at the press, and stays true once the check has passed or failed (the next press then
+ * merges, or says which check failed).
  */
 export function docsChecksRunningSentence(number: number): string {
-  return `#${number}'s checks are still running: press Merge again once they pass.`;
+  return `#${number} was not merged: its checks were still running. Press Merge again once they pass.`;
 }

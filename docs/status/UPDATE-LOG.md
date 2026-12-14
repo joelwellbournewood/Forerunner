@@ -124,7 +124,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-103 | 2026-12-10, the owner's real project (F8/F7, task Q) | A researcher with a CHF 0.48 budget read about 20 pages, then "stopped at its budget ... after spending CHF 0.36", and the Inbox said "It stopped before it wrote anything."; Continue started a run that read the same pages again and stopped the same way. A long page was read from its start only, under a note that said "only the first 2048 KiB" were read when far less had been. | Every step is priced as it will be billed: the step that stops offering web search is priced with nothing cached, at the size it will have then, and usually comes before the wrap-up (after a step that reads more than any before it, such as the first, it can be the wrap-up itself, still priced in full); the money kept to finish grows with what the run has read, also after a slow step, so the run is told to wrap up while it can still write (one step that reads several times more than all before it, on a small budget, can still stop it at its budget). Web search on an API key needs a budget of about CHF 0.47 for a research task that writes a file. The run that goes on is told what every paused run since the task last finished did: the pages it read (address and title), the pages it could not read, its searches, its note or, after a hard stop, its last words, and the files it changed; it reads a page again only for a passage it needs. The researcher writes its answer file early and adds to it while it reads. A long page comes in parts, each with a note saying where it was cut and how to read on (ADR 0112 and ADR 0107, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill, with grades 80 to 93: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed) and a wrong time planted in a committed file was overwritten by every run; pages broke the house-style skill; tests broke the kite-tests skill the person's Redo note asked for; research whose main ask was only marked unverified passed. And every accepted task read "Reviewed", although the critic had written down points such as "no Apple source for opening an .ics file on an iPhone" or "the page was not tried in a browser", and an earlier serious finding written down again on the accept was stored as fixed. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted, and a link a check makes is never followed. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote. Part B: the reviewer gets the text of each skill the task's run had, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too, and its own skills guide the review. Your notes for the task, typed with a button or given in chat in your own words, and the note you type in Start for the session the work was done in, reach it as asks to check. Your skills and notes come before the plan's wording, so a task no longer goes back and forth between the two. Part C: the row says "Accepted, with 2 points from the critic" and the drawer lists the points (at most three, then "and N more in the review"); notes are not counted; an accept that writes an earlier serious finding down again does not mark it fixed; the drawer says only what the work was read against (ADR 0104, 0028, 0042 and 0124, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-107 | 2026-12-10, the owner's real project (F18); 2026-12-13, reading the merge code after it (F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open and never adds a doc main already has, so they merge in any order. A docs pull request already open is made again without a doc a task about to start writes; the approved plan's docs close the older docs pull request ("Replaced by #N, ..."); one that clashes with main says "Merge rebuilds Forerunner's docs on the current main and merges them, or closes #N if nothing is left to add." and Merge does that, after waiting for GitHub's answer when GitHub has not worked it out yet ("Closed #N: ..." is shown as an outcome, not an error). Only a docs pull request that is Forerunner's work alone is ever rebuilt or closed: a commit of yours on it keeps it as it is, also after Forerunner refreshes the guide on top of it, also while GitHub's pull request does not show your commit yet, and also when the plan's docs are sent again at the next start after a cut. A pull request a Merge closes in the background reads "Closed #N: ..." on the Overview, not "Merged #N.", and a docs pull request whose checks still run says "press Merge again once they pass". Reject says it still opens a pull request with the standard docs the repository lacks. Two tasks writing the same doc are still left to Redo. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third, fourth and fifth rounds), ADR 0111 amendment of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-107 | 2026-12-10, the owner's real project (F18); 2026-12-13, reading the merge code after it (F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open and never adds a doc main already has, so they merge in any order. A docs pull request already open is made again without a doc a task about to start writes; the approved plan's docs close the older docs pull request ("Replaced by #N, ..."); one that clashes with main says "Merge rebuilds Forerunner's docs on the current main and merges them, or closes #N if nothing is left to add." and Merge does that, after waiting for GitHub's answer when GitHub has not worked it out yet ("Closed #N: ..." is shown as an outcome, not an error). Only a docs pull request that is Forerunner's work alone is ever rebuilt or closed: a commit of yours on it keeps it as it is, also after Forerunner refreshes the guide on top of it, also while GitHub's pull request does not show your commit yet, and also when the plan's docs are sent again at the next start after a cut. A pull request a Merge closes in the background reads "Closed #N: ..." on the Overview, not "Merged #N.", and a docs pull request whose checks were still running at Merge says "#N was not merged: its checks were still running. Press Merge again once they pass.", which stays true after they end. The plan's docs sent again at the next start close a rejected plan's docs pull request also when they keep your commit. Reject says it still opens a pull request with the standard docs the repository lacks. Two tasks writing the same doc are still left to Redo. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third to sixth rounds), ADR 0111 amendment of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -371,6 +371,14 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     - a pull request closed by a Merge's background read "Merged #N." on the Overview;
     - a docs pull request whose checks still ran said "#N merges when its checks pass.", though
       nothing merges it by itself.
+
+    The sixth review (2026-12-14) found that the fifth round's new row, "#N's checks are still
+    running: press Merge again once they pass.", stayed after the check had passed or failed.
+    It also found that the plan's docs sent again at a start, when they kept the person's
+    commit, left the rejected plan's docs pull request open beside them, so merging that one
+    first left the plan's with "resolve the conflict on GitHub" (rare: Reject, a new plan, a cut
+    in a short window, the person's push, then the scaffold merged first). And no test failed
+    when Merge's wait for GitHub's answer was taken out.
   - **F25:** found on 2026-12-13 by reading the merge code after the real project, not in it:
     when Merge on a chain stops at #N, every pull request after #N in the merge order read "#M
     builds on #N, which is not merged yet: merge #N first.", also one that builds only on pull
@@ -402,10 +410,15 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     background close kept no sentence, so the Overview read the row's going as a merge. A docs
     pull request has no task, so the watcher's retry never merges it after its checks pass,
     and `mergeAsIs` does not wait for them.
+  - F18, sixth round: the checks sentence is stored at the press and kept until the next one,
+    so words in the present tense went stale. The kept path of a resumed write
+    (`writeDocsAsPullRequest`) returned before `closeReplacedScaffoldPrs`. A push the lease
+    refused, or a failed list of open pull requests, made the write fail and fall back to this
+    computer's folder.
   - F25: `mergeApproved` in `packages/runtime/src/loop/merge.ts` gave the builds-on sentence to
     every record after the one that stopped, without looking at what each one builds on.
-- **Fix:** `fix/step3-merging`, ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third,
-  fourth and fifth rounds), ADR 0111 amendment of 2026-12-13.
+- **Fix:** `fix/step3-merging`, ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third to
+  sixth rounds), ADR 0111 amendment of 2026-12-13.
   - F18, when a docs pull request is opened or updated: it leaves out a standard doc that a
     planned task writes: the one its specialist's instructions name (the tester:
     docs/testing.md) or one its title, outcome or criteria name by path (such as "Add a short
@@ -446,8 +459,20 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     - Rebuilds of a project run one at a time.
     - The Overview says "Closed #N: main already has everything it added." for a pull request
       a Merge closed in the background.
-    - A docs pull request whose checks still run says "#N's checks are still running: press
-      Merge again once they pass."
+    - A docs pull request whose checks still run says it was not merged and to press Merge
+      again once they pass (sixth round, below).
+  - F18, sixth round:
+    - The row after a Merge that found a check running reads "#N was not merged: its checks
+      were still running. Press Merge again once they pass." It stays true once the check has
+      passed (the next Merge merges) or failed (the next Merge says "A check failed on #N
+      (<check>): fix it, or merge it on GitHub.").
+    - The plan's docs sent again at a start that keep the person's commit close the project's
+      older docs pull request with "Replaced by #N, ...", as the other paths do; one someone
+      pushed to stays open.
+    - A push the person makes while they are sent again stays, and the card and the Overview
+      name the open pull request instead of this computer's folder. A failed list of open pull
+      requests no longer stops the write: it pushes with Forerunner's recorded head as the
+      lease, so a commit someone pushed on top of it is not replaced.
   - F18, Reject: the plan card's Reject now says what a rejection still does: on a repository
     "Nothing from this plan is written. Forerunner opens a pull request with any standard docs
     the repository lacks. You can draft a new plan later from the project page." (on a folder
@@ -461,7 +486,15 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     to, a task that changes another doc in passing, and a task that adds its own AGENTS.md while
     main has none, or edits inside Forerunner's part of it. Fifth round, also left as they are:
     a write that started but pushed nothing before the cut; a scaffold refresh that rewrites a
-    description the person edited; the Reject words of an empty repository.
+    description the person edited; the Reject words of an empty repository. Sixth round, also
+    left as they are: the Overview's "Closed #N: ..." line is kept in memory, so after a restart
+    of the background service alone it can read "Merged #N." again (the app restarts both
+    together); the card of docs sent again lists what a fresh write on the current main would
+    hold, not what the pull request holds; the case of two rebuilds at once calls them directly,
+    not through a task start and a Merge; the head checks that guard a rebuild are each covered
+    by another, and the tests pin only some pairs (ADR 0058, sixth round, point 6); and when the
+    list of open pull requests fails and the person had pushed before the start, the person's
+    commit stays but the card says the docs went to this computer.
   - F25: only a pull request whose task builds on the stopped one, directly or through another
     not merged yet, reads "builds on". Any other waits for your Merge like any accepted pull
     request: the Overview shows its Merge with no sentence, and its Merge merges it on its own.
@@ -506,9 +539,22 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     - the background close read through the route;
     - S3: a default branch named trunk;
     - S6: more than 200 newer approval cards.
+  - `packages/runtime/test/intake-docs-own-head.test.ts`, sixth round:
+    - CHECKS: the row after the check passed, then Merge merges; and after the check failed,
+      then Merge says which check failed (both through the routes);
+    - RESUME-KEPT-SCAFFOLD: Reject, a new plan approved and cut before the scaffold's close, the
+      person's push, the next start: the scaffold is closed with "Replaced by #N, ...", the
+      person's commit stays, and merging what is open leaves nothing to resolve; and the same
+      with the person's push on the scaffold too: it stays open;
+    - RLR: the person's push lands between the start's look and its push;
+    - the list of open pull requests failing once at the start, with and without the person's
+      earlier push;
+    - SETTLE: GitHub answers "unknown" to three reads; Merge waits, answers "Rebuilt #N on
+      main; merging it." and merges (it fails with one read in place of the wait).
   - `apps/ui/test/real-daemon-merge.test.ts` and `apps/ui/test/project-overview.test.tsx`
     ("F18 (U-107)": the clashing row, the press, the closed answer; fifth round: the background
-    close reads as closed, through the UI's client and on the Overview); the Reject words in
+    close reads as closed, through the UI's client and on the Overview; sixth round: the checks
+    row read with the UI's client after the check passed); the Reject words in
     `apps/ui/test/inbox.test.tsx`, `home.test.tsx`, `project.test.tsx`,
     `real-daemon-tasks.test.ts` and `packages/runtime/test/project-status.test.ts`.
   - `packages/runtime/test/dependent-branches-merge.test.ts` ("a chain that stops at one pull
@@ -567,21 +613,31 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       docs pull request still has your commit and docs/notes.md and no "Rebuilt" comment, and
       its row says nothing about rebuilding.
   11. Create a project with a brief on a repository and approve the plan. While the Inbox says
-      the docs are being written, choose **Quit now** from the app's menu. Once the docs pull
-      request is on GitHub, push a commit of your own to its branch that adds docs/notes.md, then
-      start the app again. The docs pull request still has your commit and docs/notes.md, it is
-      the only docs pull request on GitHub, and the plan card in the Inbox links it. (If the
-      write finished before Quit now, the pull request is there with no cut: skip the rest of
-      this step.)
+      the docs are being written, quit the app: a window opens that says "Finishing the
+      project's documents on GitHub; Forerunner quits when it is done." Watch the repository's
+      pull requests on GitHub, and press **Quit now** in that window as soon as the docs pull
+      request appears. This step needs Quit now pressed after GitHub opened the pull request and
+      before the app finished: that window is short. Then push a commit of your own to the docs
+      pull request's branch that adds docs/notes.md, and start the app again. The docs pull
+      request still has your commit and docs/notes.md, it is the only docs pull request on
+      GitHub, and the plan card in the Inbox links it. If you had rejected a first plan of this
+      project (its docs pull request still open) and approved the second, that first docs pull
+      request is now closed with "Replaced by #N, the project's docs from the approved plan.".
+      (If the window closed by itself, or no pull request was on GitHub when you pressed Quit
+      now, the cut did not land there: skip the rest of this step.)
   12. With a Forerunner docs pull request open, add on main on GitHub every file it adds, one of
       them in your own words. Press **Merge** on its row at once, before the row changes. If
       the answer is "Merging #N as it is on GitHub now." and the row then goes, the line under
       the list says "Closed #N: main already has everything it added." (never "Merged #N."),
       and the pull request on GitHub is closed with Forerunner's comment.
   13. On a repository whose pull requests run a check (a GitHub Actions workflow), press
-      **Merge** on a Forerunner docs pull request while its check still runs. The row says "#N's
-      checks are still running: press Merge again once they pass." Once the check has passed,
-      it is still open. Press **Merge** again: it merges.
+      **Merge** on a Forerunner docs pull request while its check still runs. The row says "#N
+      was not merged: its checks were still running. Press Merge again once they pass." Once
+      the check has passed, the row says the same and the pull request is still open. Press
+      **Merge** again: it merges. On another project, do the same with a check that fails: once
+      it has failed, the row still says "#N was not merged: ...". Press **Merge** again: the row
+      says "A check failed on #N (<the check's name>): fix it, or merge it on GitHub." and
+      nothing is merged.
   14. On a project with tasks A, B built on A, C built on A, and D built on B and C, made in that
       order and all accepted, push a commit of your own to B's branch on GitHub, then press
       **Merge** on D.

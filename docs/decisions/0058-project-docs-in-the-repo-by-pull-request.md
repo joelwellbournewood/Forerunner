@@ -370,7 +370,10 @@ Decided:
    this project and GitHub's head of the branch is not the head Forerunner recorded (or nothing
    is recorded), nothing is pushed. That pull request is the outcome: the card records it, and no
    second pull request opens. Otherwise the branch is replaced with the recorded head as the
-   force-push's lease. The head is recorded only through `docsPushCovers`.
+   force-push's lease. (Amended in the sixth round: this said the head "is recorded only
+   through `docsPushCovers`", which always agrees for a fresh branch. The push replaces the
+   whole branch with one commit made fresh from the default branch, so its head is recorded as
+   Forerunner's; the call is gone and the behaviour is the same.)
 2. **A close reads GitHub's branch.** `closeEmptyDocsPr` and the close of a replaced scaffold
    pull request go ahead only while GitHub's head of the branch (`getBranchHead`) is still the
    recorded head. Otherwise the pull request stays open with no comment, and the rebuild reads
@@ -383,8 +386,10 @@ Decided:
    sentence) for a docs pull request a Merge closed in the background. The Overview's line says
    "Closed #N: main already has everything it added." instead of "Merged #N.". The fake daemon
    answers the same way.
-5. **A docs row whose checks still run says what to do.** The row reads "#N's checks are still
-   running: press Merge again once they pass.". This changes the words, not the behaviour:
+5. **A docs row whose checks still run says what to do.** The row reads "#N was not merged:
+   its checks were still running. Press Merge again once they pass." (amended in the sixth
+   round: it read "#N's checks are still running: press Merge again once they pass.", which the
+   row kept after the check had passed or failed). This changes the words, not the behaviour:
    enabling auto-merge on GitHub, or a retry for pull requests with no task, would be a larger
    change, and the person's press already merges once the checks pass.
 6. What the tests show (`intake-docs-own-head.test.ts`):
@@ -403,6 +408,72 @@ Decided:
 7. Still known limits, left as they are: a write that started but pushed nothing before the
    cut; a scaffold refresh that rewrites a description the person edited; the Reject words of an
    empty repository; two tests tasks that write the same doc. A push that lands between the
-   resumed write's read of the branch and its own push is refused by the lease, and the start
-   then logs the failure. No test drives that window.
+   resumed write's read of the branch and its own push is refused by the lease. (Amended in the
+   sixth round: the start did not only log it; the card fell back to this computer's folder
+   with git's words while the pull request was open on GitHub. The sixth round keeps the pull
+   request instead, and the case RLR drives that window.)
 
+## Amendment (2026-12-14, step 3 of the real-project round, sixth round): words that stay true after a press, the kept write closes the replaced docs, Merge's wait pinned (F18, U-107)
+
+The review of the fifth round found:
+
+- The row "#N's checks are still running: press Merge again once they pass." is stored at the
+  press and kept until the next press, so it stayed after the check had passed or failed. The
+  fifth round's CHECKS case asserted it after the pass.
+- A resumed write that keeps the person's commit (point 1 of the fifth round) returned before
+  the close of a replaced scaffold pull request. A cut after GitHub opened the plan's docs pull
+  request and before that close, then the person's push, left both open, and merging the
+  scaffold's first left the plan's with "resolve the conflict on GitHub".
+- Merge's wait for GitHub's answer (`DocsRepair.beforeMerge`, `answered`) could be replaced by
+  one read and every test still passed.
+- Smaller: point 1 of the fifth round named `docsPushCovers` as if it guarded the resumed
+  write's record; a push the person made between the resumed write's look at the branch and its
+  own push sent the card to this computer's folder with git's words while the pull request was
+  open; and a failed look for the open pull request failed the whole docs write.
+
+Decided:
+
+1. **Words that stay true.** The row reads "#N was not merged: its checks were still running.
+   Press Merge again once they pass." It says what was true at the press, so it is still true
+   once the check has passed (the next Merge merges) or failed (the next Merge answers "Merging
+   #N as it is on GitHub now." and the row then says "A check failed on #N (ci/build): fix it,
+   or merge it on GitHub."). The view does not read the checks again: that is one more read per
+   row for words that are already true.
+2. **The kept write closes the replaced scaffold too.** Before it returns the open pull request,
+   it closes this project's own scaffold docs pull request with "Replaced by #N, ..." through
+   the same close (`closeReplacedScaffoldPrs`), whose checks keep a scaffold someone pushed to.
+3. **A push the lease refuses keeps the pull request.** In a resumed write, when the push fails
+   and GitHub's head of the branch is no longer the recorded head, the write ends as the kept
+   one: the card and the Overview name the open pull request, and the person's commit stays.
+4. **A failed look does not stop the write.** When listing the open pull requests on the branch
+   fails, the write goes on to the push with the recorded head as its lease (with nothing
+   recorded, git's bare lease, as before the fifth round).
+5. What the tests show (`intake-docs-own-head.test.ts`, through the composed daemon, its routes
+   and the fake GitHub):
+   - CHECKS after the pass and after a failure, each followed by a Merge, through the routes;
+     `real-daemon-merge.test.ts` "F18 round 6" reads the row with the UI's own client;
+   - RESUME-KEPT-SCAFFOLD (the scaffold is closed with "Replaced by #N, ...", the person's
+     commit stays, and merging what is open leaves nothing to resolve) and its control (the
+     person pushed to the scaffold too: it stays open);
+   - RLR (the person's push lands between the look and the push);
+   - the failed listing, with and without the person's earlier push;
+   - SETTLE: GitHub answers "unknown" to three reads (the row's, the press's own, and the first
+     before the merge); the press waits, says "Rebuilt #N on main; merging it." and merges. With
+     one read instead of the wait it fails.
+6. Still known limits, added to point 7 of the fifth round:
+   - The view's `closed` lives in memory. After a restart of the daemon alone, before the
+     Overview reads it, the Overview says "Merged #N." again. The app restarts both together.
+   - The kept write's card lists (drafted, from the templates, kept) are worked out on the
+     current main, not read from the pull request.
+   - CONC drives two `DocsRepair.rebuild` calls directly, not a task start racing a Merge at the
+     routes.
+   - The layered head checks are each redundant alone. Taking out one of these fails no test:
+     the plan's rebuild lease check (`rebuildDocsPullRequest`), the scaffold's
+     (`rebuildScaffoldPr`), the project's re-read in `rebuild`, or `rebuildNow`'s `own`. CONC
+     fails when the plan's lease check goes with either of the last two. Nothing pins the
+     scaffold's lease check with them (there is no CONC on a scaffold pull request). The wait
+     after a rebuild (`settled`) is not pinned either: in the fake, the merge's own head reads
+     absorb the lag.
+   - When the look for the open pull request fails and the person had pushed before the start,
+     the lease refuses the push and the person's commit stays, but the card falls back to this
+     computer's folder with git's words.

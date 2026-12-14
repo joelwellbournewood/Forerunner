@@ -219,9 +219,15 @@ Problems and their status, released or not, are tracked in
 - A docs pull request that Merge closes after it started (GitHub showed the clash only at the
   merge, and main had everything it added) now reads "Closed #3: main already has everything it
   added." on the Overview. It read "Merged #3." (U-107, F18).
-- A docs pull request whose checks still run after Merge says "#3's checks are still running:
-  press Merge again once they pass." It said "#3 merges when its checks pass.", but nothing
-  merges a docs pull request by itself (U-107, F18).
+- A docs pull request whose checks were still running at Merge says "#3 was not merged: its
+  checks were still running. Press Merge again once they pass.", which stays true once the
+  checks have passed or failed. It said "#3 merges when its checks pass.", but nothing merges a
+  docs pull request by itself (U-107, F18).
+- The plan's docs, sent again when the app starts after a cut, also close the docs pull request
+  of a plan you rejected before (as the approval does) when they keep your commit on the plan's
+  pull request. A commit you push while they are being sent again stays, and the plan card links
+  the open pull request instead of saying the docs went to this computer. A failed look-up on
+  GitHub no longer stops them (U-107, F18, ADR 0058).
 - Reject on a plan says what it still does: on a repository "Nothing from this plan is written.
   Forerunner opens a pull request with any standard docs the repository lacks.". It said
   "Nothing is written.", and the project page's "You rejected the plan. Nothing was written."

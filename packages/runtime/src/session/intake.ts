@@ -65,7 +65,6 @@ import {
   type DocsRebuild,
   docsHeadOf,
   docsOpenTasksWrite,
-  docsPushCovers,
   ownDocsHead,
   recordDocsHead,
 } from "../loop/task-docs.ts";
@@ -3368,33 +3367,61 @@ export class IntakeService {
     // commit Forerunner recorded, with that commit as the force-push's lease; once anyone else
     // pushed to it (or nothing was recorded), nothing is pushed and that pull request is the
     // outcome, as it is on GitHub.
-    const resumed = !opts.rebuild && onHost ? await this.openDocsPrOn(project, repo, branch) : null;
-    const recorded = resumed
-      ? docsHeadOf(await this.deps.store.project.mustGet(project.id), branch)
-      : null;
-    if (resumed && (!recorded || (await host.getBranchHead(repo, branch)) !== recorded)) {
+    // Round 6: a failed look for that pull request does not fail the write: it goes on to the
+    // push, whose lease (the recorded head) still refuses to replace anyone else's commit.
+    let unlooked = false;
+    const resumed =
+      !opts.rebuild && onHost
+        ? await this.openDocsPrOn(project, repo, branch).catch((e: unknown) => {
+            unlooked = true;
+            this.logger.warn("intake docs: open pull request not looked up; pushing with a lease", {
+              projectId: project.id,
+              error: redact(cut(errorMessage(e))),
+            });
+            return null;
+          })
+        : null;
+    const recorded =
+      resumed || unlooked
+        ? docsHeadOf(await this.deps.store.project.mustGet(project.id), branch)
+        : null;
+    const keep = async (pr: { number: number; htmlUrl: string }): Promise<IntakeDocsOutcome> => {
       this.logger.info("intake docs pull request kept as it is on GitHub", {
         projectId: project.id,
-        prUrl: resumed.htmlUrl,
+        prUrl: pr.htmlUrl,
       });
-      return { target: "repository", repo: fullName, branch, prUrl: resumed.htmlUrl, ...r };
-    }
+      // Round 6: one docs pull request at a time here too. The cut may have come before the
+      // close below; the close's own checks keep a scaffold pull request someone pushed to.
+      await this.closeReplacedScaffoldPrs(project, repo, pr.number).catch((e: unknown) =>
+        this.logger.warn("the scaffold's docs pull request was not closed", {
+          projectId: project.id,
+          error: errorMessage(e),
+        }),
+      );
+      return { target: "repository", repo: fullName, branch, prUrl: pr.htmlUrl, ...r };
+    };
+    if (resumed && (!recorded || (await host.getBranchHead(repo, branch)) !== recorded))
+      return keep(resumed);
     const lease = opts.rebuild?.lease ?? recorded;
-    await git.push(branch, {
-      force: onHost,
-      defaultBranch: info.defaultBranch,
-      ...(lease ? { lease } : {}),
-    });
-    // F18 (U-107, round 3): the head this push left (`ownDocsHead`): the branch was made fresh
-    // from the default branch (round 5: and a branch GitHub had was replaced only over
-    // Forerunner's own commit), so it is Forerunner's work alone.
-    const now = await this.deps.store.project.mustGet(project.id);
-    await recordDocsHead(
-      this.deps.store,
-      project.id,
-      branch,
-      docsPushCovers(now, branch, { fresh: true, hostHead: null }) ? commit.sha : null,
-    );
+    try {
+      await git.push(branch, {
+        force: onHost,
+        defaultBranch: info.defaultBranch,
+        ...(lease ? { lease } : {}),
+      });
+    } catch (e) {
+      // Round 6: someone pushed between that look and this push, and the lease refused it: the
+      // pull request is kept as it is on GitHub, as above (before, the card fell back to this
+      // computer's folder with git's words while the pull request was open on GitHub).
+      const now = resumed ? await host.getBranchHead(repo, branch).catch(() => recorded) : null;
+      if (resumed && now !== recorded) return keep(resumed);
+      throw e;
+    }
+    // F18 (U-107, round 3): the head this push left (`ownDocsHead`). The push replaced the whole
+    // branch with one commit Forerunner made fresh from the default branch (round 5: a branch
+    // GitHub had only over Forerunner's own recorded commit, the lease), so the record is
+    // Forerunner's work alone.
+    await recordDocsHead(this.deps.store, project.id, branch, commit.sha);
     // W8a-left-20, W8b-left-1: the guide is rendered from the project's facts, not from a
     // template, so it is listed apart; the name is the one the guide and the board write.
     const name = guideNameOf(project.name);

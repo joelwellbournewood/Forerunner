@@ -1075,6 +1075,7 @@ export class ProjectPullRequests {
           this.docs.set(row.url, {
             state: "left_to_you",
             // F18 round 5: nothing merges it when its checks pass (it has no task to retry).
+            // Round 6: kept until the next press, so its words stay true once the checks end.
             sentence:
               out.status === "checks_pending" ? docsChecksRunningSentence(number) : out.sentence,
           });
