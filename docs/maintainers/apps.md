@@ -5028,3 +5028,39 @@ included); `test/real-daemon-tasks.test.ts` "U-105 (F13)" and "U-105 (F6)", and
   before, it gave such a row a task's "#5 merges when its checks pass." and no Merge). Test:
   `project-overview.test.tsx` "F18 (U-107), the join", for a docs and a take-out row. The phone
   reads neither.
+
+## Four rough edges on the main screens (U-111, 2026-12-14, [ADR 0102](../decisions/0102-core-experience-round-decisions.md), [ADR 0112](../decisions/0112-a-budget-stop-is-a-clean-pause.md))
+
+- **A waiting plan shows once.** `IntakeBanner`'s pending branch links **Open the plan** to the
+  plan's card (`/inbox#card-<requestId>` from `GET /projects/:id/intake`; `/inbox` when the
+  daemon names none). `ProjectPage` keeps the intake view it reads and passes the card's id to
+  `SummaryTab` (`planCardId`, only while the state is `pending` and the project is open);
+  `needsYouCards` (exported from `SummaryTab.tsx`) leaves that card out of the Overview's Needs
+  you. Home's Needs you is unchanged. Tests: `project-overview.test.tsx` "U-111: the Overview a
+  new project opens on", `project.test.tsx` (the banner's link), and the real daemon's
+  `real-daemon-tasks.test.ts` "U-111 (W8j-lce-plan-answer)" (the intake route names the card the
+  Inbox lists, and `needsYouCards` leaves it out).
+- **The folder by its name.** `FolderPath` takes an optional `name` (shown in place of the path,
+  with the path as its `title`; Copy path and Open folder use the path; a refused clipboard shows
+  the path to select). `folderNameOf(card, path)` (in `FolderPath.tsx`) gives the linked folder's
+  own name when the path is the project's `repos[0]`, else "<project name>'s folder". The
+  Overview's Your files and the Files tab (only for a project without a repository; the tab reads
+  the store's project card) pass it; a repository's copy, a task's folder, the preview folder and
+  Local only keep their paths. Tests: `project-overview.test.tsx` "U-111" and "names the folder".
+  The installed-app window check (`scripts/desktop-window-check.mjs`, "Open folder hands the
+  project's folder to the file manager") reads the path from the name's `title`; so does the
+  bench's smoke journey (`scripts/bench/journeys/smoke.cjs`, `overviewFolder` in
+  `smoke-checks.cjs`), which also checks that the name is "Quote page's folder" (it compared
+  the visible text with the path, so it failed once the screen was right).
+- **Open Settings on a row paused at an outer limit.** `TaskActionKey` gains `open_settings`
+  ("Open Settings": "Opens Settings, where you raise the limit that paused it."). `actionsFor`
+  offers `["open_settings", "edit", "cancel"]` (the row hides Edit) when the daemon's
+  `display.blocker` is a `budget` card with `settings` set; `TasksTab` navigates there. A budget
+  card without `settings` (the task's own budget, the question after a pause that got no
+  further) keeps Answer. The fake daemon's task displays come from the runtime's `taskDisplay`, so
+  it carries `settings` with no change of its own. Tests: `tasks.test.tsx` "U-111: a task paused
+  at a limit no answer lifts", and `real-daemon-budgets.test.ts` "a task paused at this month's
+  cap offers Open Settings, not Answer (U-111)".
+- **The phone.** No phone screen shows the Tasks rows, the Overview, the plan banner or the
+  folder; its Inbox lists the plan card once, as before. The stop line (runtime.md, U-111) reaches
+  the phone's Session screen as event text through the state service, unchanged in form.

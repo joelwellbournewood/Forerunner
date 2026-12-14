@@ -96,6 +96,21 @@ Problems and their status, released or not, are tracked in
   stopped waiting for a slow read of a project's repository (after 3 s), that read went on
   after Quit; on Windows the folder then could not be moved or deleted until it ended. Quit
   now waits for the read to end (ci-win-skillsauth).
+- While a plan waits for approval, the project's Overview shows it once: the line above the
+  tabs, whose button now reads **Open the plan** and opens the plan's card in the Inbox. Before,
+  **Needs you** listed it again with **Answer**, and the line's **Open** went to the whole Inbox
+  (U-111, W8j-lce-plan-answer, ADR 0102).
+- **Your files** on the Overview and the **Files** tab name the project's folder ("Atlas's
+  folder", or the name of a folder you linked) instead of a long path ending in the project's
+  id; the full path shows when you point at it, and **Copy path** and **Open folder** use it
+  (U-111, W8j-lce-folder-id, ADR 0102).
+- A task paused at this month's cap or the project's budget offers **Open Settings** and
+  **Cancel** on the Tasks tab. Before, it offered **Answer**, which opened a card with nothing
+  to answer (U-111, W8j-lce-captask-answer, ADR 0112).
+- After **Stop now** while the critic reviewed a task, the session's log and result say that
+  its finished work is kept and the next Start only reviews it ('It keeps its work on this
+  computer; your next Start reviews it without running it again.'). Before, they said only
+  that it was "ready to continue" (U-111, W8j-lce-stopkept-words, ADR 0112).
 - The chat now knows about a docs pull request merged with Merge on the Overview. Before, it
   said "Nothing has been merged yet today" two minutes after such a merge, and while the docs
   pull request waited it did not know about it, though the header said "and the docs one". The

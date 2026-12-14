@@ -243,9 +243,11 @@ describe("Project page", () => {
       expect(screen.getByTestId("intake-banner")).toHaveTextContent(
         "Waiting for you: approve the plan.",
       );
+      // U-111 (W8j-lce-plan-answer): the button says what it opens, and opens the plan's card
+      // (before: "Open" to the whole Inbox).
       expect(
-        within(screen.getByTestId("intake-banner")).getByRole("link", { name: "Open" }),
-      ).toHaveAttribute("href", "/inbox");
+        within(screen.getByTestId("intake-banner")).getByRole("link", { name: "Open the plan" }),
+      ).toHaveAttribute("href", "/inbox#card-req_intake");
     }, 15_000);
 
     // Sibling of the review of fix/progress-navigation (bench, --provider none): the banner kept

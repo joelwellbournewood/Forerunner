@@ -387,6 +387,9 @@ export function TasksTab({
           : "/inbox",
       );
     }
+    // U-111 (W8j-lce-captask-answer): the Settings place its card links (the project's budget is
+    // under Other settings).
+    if (key === "open_settings") return navigate(displayOf(task).blocker?.settings ?? "/settings");
     if (key === "take_out") return setTakingOut(task);
     setPending({ task, action: key });
   };

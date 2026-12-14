@@ -85,7 +85,8 @@ export function ProjectPage() {
   const store = useUiStore();
   const cached = useUiState((s) => s.projects.find((p) => p.id === id) ?? null);
   const project = useAsync((signal) => client.project(id, signal), [client, id]);
-  const intake = useIntakeStatus(id).data?.state ?? null;
+  const intakeView = useIntakeStatus(id).data;
+  const intake = intakeView?.state ?? null;
   const [startOpen, setStartOpen] = useState(false);
   const [repoOpen, setRepoOpen] = useState(false);
   // sk-carried-nc (W8j-rvpw-crashrunning): whether a run is known now (the service answers).
@@ -299,7 +300,14 @@ export function ProjectPage() {
         </details>
       </nav>
       <div className="min-h-0 flex-1" data-testid={`tab-panel-${tab}`}>
-        {tab === "summary" ? <SummaryTab projectId={id} project={view} /> : null}
+        {tab === "summary" ? (
+          <SummaryTab
+            projectId={id}
+            project={view}
+            // U-111 (W8j-lce-plan-answer): the plan card the banner shows is not listed again.
+            planCardId={!closed && intake === "pending" ? (intakeView?.requestId ?? null) : null}
+          />
+        ) : null}
         {tab === "sessions" ? <SessionsTab projectId={id} project={view} /> : null}
         {tab === "plan" ? <PlanTab projectId={id} project={view} /> : null}
         {tab === "tasks" ? (

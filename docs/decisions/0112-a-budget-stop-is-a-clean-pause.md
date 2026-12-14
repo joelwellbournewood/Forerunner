@@ -795,3 +795,20 @@ CHF 0.36", the Inbox card said "It stopped before it wrote anything.", and Conti
    (`budget-pause.test.ts`, "F7"), task Q's shape now wraps up at CHF 0.16 of CHF 0.37, reads 17
    pages instead of 20, writes its file and is reviewed: CHF 0.26 for the run, every call within
    its worst case. Before, the same replay spent CHF 0.37 (more than its cap) and wrote nothing.
+
+## Amendment 2026-12-14 (U-111, step 3 'step3-overview'): what the row offers, and the kept review's words
+
+1. **A pause at an outer limit is not answered.** The card of a task paused at this month's
+   cap, the project's budget or the subscription's share offers only **Cancel task**, with
+   **Open Settings** (`outerLimitHold`). The Tasks row offered **Answer**, which opened that card
+   (W8j-lce-captask-answer). The row's blocker now carries the card's Settings link
+   (`TaskDisplay.blocker.settings`), and the row and the drawer offer **Open Settings** ("Opens
+   Settings, where you raise the limit that paused it.") and **Cancel**. A pause at the task's own
+   budget, whose card offers Continue, keeps **Answer**.
+2. **The review-only pass says so after Stop now.** A task whose review was cut by Stop now (or
+   whose push was) keeps its work for the review-only pass (amendment of 2026-11-09). The stop's
+   log line and the session's result now say it in the restart's words ('It keeps its work on
+   this computer; your next Start reviews it without running it again.'), from the same check
+   the next Start uses (`reviewWaitsFor`), instead of "It is ready again." and "is ready to
+   continue" (W8j-lce-stopkept-words). The line stays within the log's 200 characters: a long
+   title is cut first.

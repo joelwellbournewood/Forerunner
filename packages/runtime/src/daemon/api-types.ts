@@ -486,6 +486,14 @@ export const TaskDisplay = z.object({
        * Absent: the card's own options apply.
        */
       goAhead: z.boolean().optional(),
+      /**
+       * U-111 (W8j-lce-captask-answer): a `budget` card for a limit no answer lifts (this month's
+       * cap, the project's budget, the subscription's share; `outerLimitHold`) offers only Open
+       * Settings and Cancel task, so the Tasks tab offers Open Settings (this link) and Cancel,
+       * never Answer. Absent for a card that asks (the task's own budget) and from an older
+       * service.
+       */
+      settings: z.string().optional(),
     })
     .nullable(),
   /**

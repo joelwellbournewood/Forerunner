@@ -419,12 +419,18 @@ describe("Stop now while the critic reviews a task (design §4.9, phase C review
     expect((view?.display as Json | undefined)?.label).toBe("Ready");
     const check = (await (await req(`/projects/${project.id}/start-check`)).json()) as Json;
     expect((check.runnable as Json[]).map((t) => t.taskId)).toContain(task.id);
-    // The session's result and log say so; Stop now keeps what it wrote (ADR 0102).
-    expect(String(first.summary)).toContain('"Contact page" is ready to continue.');
+    // The session's result and log say so; Stop now keeps what it wrote (ADR 0102). U-111
+    // (W8j-lce-stopkept-words): they say the finished work is kept and the next Start only
+    // reviews it (before: "is ready to continue" and "It is ready again.").
+    expect(String(first.summary)).toContain(
+      '"Contact page" keeps its work on this computer; your next Start reviews it without running it again.',
+    );
     const lines = ((await (await req(`/sessions/${sessionId}/events`)).json()) as Json[])
       .filter((e) => e.audience === "person")
       .map((e) => String(e.text));
-    expect(lines.join("\n")).toContain('during "Contact page". It is ready again.');
+    expect(lines.join("\n")).toContain(
+      'during "Contact page". It keeps its work on this computer; your next Start reviews it without running it again.',
+    );
     expect(readFileSync(join(workspace, "contact.html"), "utf8")).toBe(
       "<p>Write to the club.</p>\n",
     );

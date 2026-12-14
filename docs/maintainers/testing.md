@@ -3004,7 +3004,10 @@ done, and a Start the dialog keeps disabled is a finding with the dialog's reaso
 held, the journey pressed a disabled Start and ended on a 30 s click timeout before its files
 and chat checks; reproduced on the stand-in with `FORERUNNER_BENCH_ASK=page skeleton`). The page
 check accepts a stylesheet and a script in their own files or inline, and fails on a link to a
-file that was not written (`pageParts`). `smoke.cjs` runs only as a script; required, it gives
+file that was not written (`pageParts`). The Overview's folder is read as the person sees it
+since U-111 (`overviewFolder`): the path from the name's `title`, and the name itself ("Quote
+page's folder", not the path); before, the journey compared the visible text with the path and
+failed on a screen that was right. `smoke.cjs` runs only as a script; required, it gives
 its steps (`pressStart`, `runSession`, `planShown`, `askChat`) to a scratch walk of one of them.
 `scripts/bench/journeys/session-engine.cjs
 <bench> <label>` walks the session engine's acceptance (core-experience design §4): a 7-task chain
@@ -3325,9 +3328,9 @@ modules); no later describe there reads it.
 | `real-daemon-core.test.ts` | every screen's read call in the shape the screen parses, GET /health, the setup assistant's profile, your agent's name, Settings → Sandbox (Docker) (and GET /sandbox right after a download's stream ends, or while the daemon re-checks after it, U-106), Claude credentials (no key, keys and the subscription, limits, the chooser, research on the web), your own devices and records (another computer, refused settings keys and starts, a project this computer does not have) and the words routes and commands say | 49 | 193 | 74 |
 | `real-daemon-sessions.test.ts` | sessions (Start, Stop, Stop all, Cancel, the Sessions list, the session page, continuations and what a session that ended says) | 29 | 74 | 36 |
 | `real-daemon-quit.test.ts` | Quit and the service stopping (what Quit waits for and says, a push or a sync it cuts short, the daemon starting again) | 6 | 12 | 19 |
-| `real-daemon-tasks.test.ts` | tasks and chat (the Tasks tab, the task drawer, checks, dependencies, briefs and plans, the Inbox's cards and answers, the conversation; U-105: a paused task gone on with, an edit's words) | 51 | 186 | 76 |
+| `real-daemon-tasks.test.ts` | tasks and chat (the Tasks tab, the task drawer, checks, dependencies, briefs and plans, the Inbox's cards and answers, the conversation; U-105: a paused task gone on with, an edit's words; U-111: the plan card the Overview's banner opens, the words after Stop now during a review) | 51 | 186 | 76 |
 | `real-daemon-start-check.test.ts` | the money a start needs (the start check, the estimates and the plan card's figure, the start line, the month's cap before a start) | 18 | 33 | 25 |
-| `real-daemon-budgets.test.ts` | budgets and caps (a pause at a budget, the month's cap, the CHF the person sets at the day's rate, what was spent) | 31 | 66 | 29 |
+| `real-daemon-budgets.test.ts` | budgets and caps (a pause at a budget, the month's cap, the CHF the person sets at the day's rate, what was spent; U-111: a pause at the month's cap offers Open Settings) | 31 | 66 | 29 |
 | `real-daemon-merge.test.ts` | Merge in the app (the press, its refusals, a pull request closed or merged on GitHub before it; U-105: a docs pull request merged with the app's Merge in what the chat is told; U-107: Forerunner's docs pull request rebuilt on main, closed, or left while its checks ran; both joined: a closed docs pull request in what the chat is told) | 8 | 38 | 105 |
 | `real-daemon-takeout.test.ts` | Open this version and Take this work out, and the lines that write to the person's work across a restart | 3 | 8 | 33 |
 | `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create) | 28 | 60 | 55 |

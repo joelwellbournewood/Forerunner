@@ -68,3 +68,38 @@ running session if its promise has room, else it waits for the person's next Sta
 line says so after its own sentence ('"X" is ready again. It runs at your next Start.'), and its
 dialog's explanation too ("Ready to run: the running session takes it if it fits, else your next
 Start."); none says a session will pick it up.
+
+## Amendment 2026-12-14 (U-111, step 3 'step3-overview'): four rough edges on the main screens
+
+Seen with the real model on the owner's project; each changes what a point above shows, not what
+it decides.
+
+1. **Point 1, the Overview shows a waiting plan once** (W8j-lce-plan-answer). The banner above
+   the tabs says "Waiting for you: approve the plan." with **Open the plan**, which opens that
+   card in the Inbox (`/inbox#card-<id>`; before: **Open** to the whole Inbox). The Overview's
+   **Needs you** leaves that card out while the banner shows it (`needsYouCards`, the card
+   `GET /projects/:id/intake` names); before, the same plan was listed again with **Answer**.
+   Home's Needs you, which has no banner, still lists it.
+2. **Point 1, Your files names the folder** (W8j-lce-folder-id). The Overview's Your files and
+   the Files tab show the folder by a name the person knows: "Atlas's folder" for the folder
+   Forerunner keeps (its path ends in the project's id), or the folder's own name for a folder
+   the person linked. The full path is on hover, in **Copy path** and in **Open folder**; where
+   the clipboard refuses, the path is shown to select. A repository project's copy, a task's
+   folder and the Local only folder keep their paths.
+3. **Point 2, a pause no answer lifts offers Open Settings** (W8j-lce-captask-answer). A task
+   paused at this month's cap, the project's budget or the subscription's share has a card that
+   offers only **Open Settings** and **Cancel task**. Its row and drawer offer **Open Settings**
+   (to the same place the card links: Settings, or Other settings for the project's budget),
+   **Edit** in the drawer, and **Cancel**; before, **Answer** opened a card with nothing to
+   answer. The daemon names the link on the row's blocker (`blocker.settings`, from
+   `outerLimitHold`); a card that asks (the task's own budget, the question after a pause that
+   got no further) keeps **Answer**.
+4. **Point 3, Stop now says the finished work is kept** (W8j-lce-stopkept-words). When Stop now
+   cuts a task whose work is finished and kept for its review (ADR 0112's review-only pass), the
+   session's log line and its result say so in the words a restart's Update uses: 'Stopped by
+   you during "X". It keeps its work on this computer; your next Start reviews it without
+   running it again.' and '"X" keeps its work on this computer; your next Start reviews it
+   without running it again.' (with the pull request when its push opened one). Before, they
+   said only "It is ready again." and '"X" is ready to continue.', as for a task whose work was
+   cut off. A task cut off while it worked keeps the old words. The Tasks row still reads
+   "Ready", and chat's facts still list it under "Not reached" (open, W8j-rvcr-readyopenpr).

@@ -17,7 +17,7 @@ import {
   prWaitsResultLine,
 } from "./github-wait.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "./money-words.ts";
-import { namesOf } from "./recovery.ts";
+import { keptHereSentence, namesOf } from "./recovery.ts";
 import {
   MONTH_CAP_STOP,
   outerLimitPassed,
@@ -76,6 +76,13 @@ export interface LastSessionOutcome {
   needsYou: NamedTask[];
   /** Ready tasks the session did not get to (the budget, a stop), or that became ready late. */
   leftOver: NamedTask[];
+  /**
+   * U-111 (W8j-lce-stopkept-words): those of `leftOver` whose finished work is kept for its
+   * review (`reviewWaitsFor`: Stop now cut the review or the push), with the pull request their
+   * push opened. The next Start only reviews them, so the result says so (`keptHereSentence`),
+   * never "ready to continue". Absent when none (and in results written before).
+   */
+  reviewKept?: (NamedTask & { prUrl: string | null })[];
   /**
    * w8-github-feed (W8c-left-7): ready tasks left to another Forerunner, whose announcement on
    * GitHub covers them (`by`, its GitHub login): they wait while it works on them, and the next
@@ -810,11 +817,21 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       if (why.length) return [...why, ...others];
       // Ready tasks that wait for a credential are said by the wait's sentence, not as ready
       // to continue (U-078: they start by themselves).
-      if (o.leftOver.length && !o.credentialWait)
+      if (o.leftOver.length && !o.credentialWait) {
+        // U-111 (W8j-lce-stopkept-words): a task whose finished work is kept for its review says
+        // so, as a restart's Update does; the rest are ready to continue.
+        const kept = (o.reviewKept ?? []).filter((k) => o.leftOver.some((t) => t.id === k.id));
+        const rest = o.leftOver.filter((t) => !kept.some((k) => k.id === t.id));
         return [
-          `${namesOf(titlesOf(o.leftOver))} ${plural(o.leftOver.length, "is", "are")} ready to continue.`,
+          ...(rest.length
+            ? [`${namesOf(titlesOf(rest))} ${plural(rest.length, "is", "are")} ready to continue.`]
+            : []),
+          ...(kept.length
+            ? [keptHereSentence(kept.map((k) => ({ title: k.title, pr_url: k.prUrl })))]
+            : []),
           ...others,
         ];
+      }
       return others;
     },
   },

@@ -39,7 +39,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
-  U-106 and U-107 are open; U-036 is won't fix. U-089 to U-098 are already named in commits
+  U-106, U-107 and U-111 are open; U-036 is won't fix. U-089 to U-098 are already named in commits
   and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their entries are
   not written here yet.
 
@@ -128,6 +128,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-105 | 2026-12-10, the owner's real project (F15, F13, F6) | Two minutes after you merged the docs pull request with Merge, the chat said "Nothing has been merged yet today", and while it waited the chat did not know it, though the header said "and the docs one". 'I have seen the season page now, go on with "<a task you paused>"' got "Nothing changed, and nothing waits for your yes." with only Make this a task under it. A chat change to a task read back only 'Change "Build kite/season.html with month filter and Next club day line": what done looks like?' and, after Yes, 'Changed "…": what done looks like.', so you could not see the new words (a change of criteria said only "the criteria"). | The chat is told about the docs pull request that waits and every pull request merged as it is with Merge (docs and take-outs), with the day it merged, from what the header reads; the header stops counting a docs pull request as soon as Merge merges it. "Go on with X" (carry on, continue) on a task you paused asks 'Resume "X"? It is ready again. It runs at your next Start.' with Yes and Undo, with no model call; the words are matched against all the project's tasks, so a ready task's title never resumes another. A change's question and its done line quote the new outcome and each criterion added, changed or removed; a long one is quoted from where it changes, the unchanged start cut to "…" (ADR 0114, 0111 and 0030, amendments of 2026-12-13). Join review: "thanks" also after a comma; words two paused tasks share get both titles; after a change the chat claimed but did not make, 'go ahead with "X"' or "go on with it" asks to resume the paused task (not "go ahead with that"); a new outcome that drops words adds ', removing "…"' (not for words that only moved). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-106 | 2026-12-10, the owner's real project (F3, F1) | After **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker) kept "downloading", the bar at "9 of 11 parts" and "image ... is not on this computer", with Check again greyed out, although its own log ended "the sandbox ... is downloaded"; only leaving Settings and coming back cleared it. The last setup step said "For safer coding tasks, install Docker Desktop; Forerunner works without it." while Docker was running on that Linux computer and only the sandbox was not downloaded, and full-review tasks do not run without it: they wait. | The background service looks at Docker again before it ends the download's progress, so the card reads the new state; the card also reads again until the download no longer shows as running, says so if it still does after about 20 seconds, and Check again is greyed out only while it follows a download. The last setup step says where the sandbox stands on this computer, what waits without it, and the one next step (ADR 0101 and 0092, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-107 | 2026-12-10, the owner's real project (F18); 2026-12-13, reading the merge code after it (F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open and never adds a doc main already has, so they merge in any order. A docs pull request already open is made again without a doc a task about to start writes; the approved plan's docs close the older docs pull request ("Replaced by #N, ..."); one that clashes with main says "Merge rebuilds Forerunner's docs on the current main and merges them, or closes #N if nothing is left to add." and Merge does that, after waiting for GitHub's answer when GitHub has not worked it out yet ("Closed #N: ..." is shown as an outcome, not an error). Only a docs pull request that is Forerunner's work alone is ever rebuilt or closed: a commit of yours on it keeps it as it is, also after Forerunner refreshes the guide on top of it, also while GitHub's pull request does not show your commit yet, and also when the plan's docs are sent again at the next start after a cut. A pull request a Merge closes in the background reads "Closed #N: ..." on the Overview, not "Merged #N.", and a docs pull request whose checks were still running at Merge says "#N was not merged: its checks were still running. Press Merge again once they pass.", which stays true after they end. The plan's docs sent again at the next start close a rejected plan's docs pull request also when they keep your commit. Reject says it still opens a pull request with the standard docs the repository lacks. Two tasks writing the same doc are still left to Redo. A docs pull request Forerunner closes is no longer counted in the header or told to the chat as waiting. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third to sixth rounds, and the join with U-105), ADR 0111 amendment of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-111 | 2026-12-06, the broad walk with the real model (W8j-lce-plan-answer, W8j-lce-folder-id, W8j-lce-captask-answer, W8j-lce-stopkept-words) | While a plan waited for approval, the Overview showed it twice: "Waiting for you: approve the plan." with **Open**, and again under Needs you with **Answer**. Your files showed a long path ending in the project's id. A task paused at this month's cap showed **Answer** on the Tasks tab, which opened a card offering only Open Settings and Cancel task. After Stop now during a review, the session said only that the task "is ready to continue" and "It is ready again.", though its finished work was kept and the next Start only reviews it. | The plan shows once, above the tabs, with **Open the plan**, which opens its card; Needs you leaves it out. Your files and Files name the folder ("Atlas's folder", or a linked folder's own name), with the full path on hover and in Copy path and Open folder. A task paused at this month's cap or the project's budget offers **Open Settings** and **Cancel** (a pause at its own budget keeps Answer). After Stop now, the log and the result say '... It keeps its work on this computer; your next Start reviews it without running it again.' (ADR 0102 and ADR 0112, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1370,6 +1371,102 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       builds on #B, which is not merged yet: merge #B first.", and C's row has its **Merge**
       button with no sentence. Press **Merge** on C: it merges on its own, and D still waits for
       B.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-111 Four rough edges on the main screens
+
+- **Found:** 2026-12-06, the broad walk with the real model (live-broad, triage
+  wf_09904a24-fe4); the owner added the four to this round on 2026-12-09.
+  - W8j-lce-plan-answer: while the plan waited for approval, the Overview showed it twice: the
+    line above the tabs, "Waiting for you: approve the plan." with **Open** (to the whole
+    Inbox), and under **Needs you** the same card again with **Answer**.
+  - W8j-lce-folder-id: **Your files** showed the folder as its full path,
+    ".../forerunner/projects/01a24ad4-.../workspace", which ends in the project's id.
+  - W8j-lce-captask-answer: a task paused at this month's cap read "Paused before this month's
+    cap ran out" with **Answer** on the Tasks tab; Answer opened its card, which offers only
+    **Open Settings** and **Cancel task**: nothing to answer.
+  - W8j-lce-stopkept-words: after **Stop now** while the critic reviewed a task, the session's
+    result said '"X" is ready to continue.' and its log 'Stopped by you during "X". It is ready
+    again.', as for a task whose work was cut off; nothing said its finished work was kept and
+    that the next Start only reviews it.
+- **Cause (at 04149e7e):**
+  - W8j-lce-plan-answer: `ProjectCards` in `apps/ui/src/pages/project/SummaryTab.tsx` (line
+    266) listed every open card of the project, the plan card the banner already showed
+    included; the banner's button went to `/inbox` (`IntakeBanner.tsx`, line 118).
+  - W8j-lce-folder-id: `SummaryTab.tsx` (line 523) passed only the path to `FolderPath`, which
+    showed it as it is (`FolderPath.tsx`, line 52); Forerunner's own folder for a project is
+    named by the project's id.
+  - W8j-lce-captask-answer: `actionsFor` (`apps/ui/src/lib/task-actions.ts`, line 98) gave every
+    budget card Answer, Edit and Cancel; the daemon's row did not say that the card was for a
+    limit no answer lifts.
+  - W8j-lce-stopkept-words: the stop's log line was fixed text (`runner.ts`, line 5219: 'during
+    "X". It is ready again.') and the result said "is ready to continue." for every task left
+    over (`result.ts`, line 815), without the check the next Start uses (`reviewWaitsFor`),
+    which knew the work was kept for its review.
+- **Fix:** branch `fix/step3-overview`; ADR 0102 and ADR 0112, amendments of 2026-12-14.
+  - The banner's button is **Open the plan** and opens the plan's card in the Inbox; the
+    Overview's **Needs you** leaves out the card the banner shows. Home's Needs you, which has
+    no banner, still lists it.
+  - **Your files** and the **Files** tab name the folder: "Atlas's folder" for the folder
+    Forerunner keeps for the project, the folder's own name for a folder you linked. The full
+    path shows when you point at the name, and **Copy path** and **Open folder** use it (where
+    the clipboard refuses, the path is shown to select). A repository's copy keeps its path.
+  - The daemon's task row names the card's Settings link for a pause at this month's cap, the
+    project's budget or the subscription's share; the row offers **Open Settings** ("Opens
+    Settings, where you raise the limit that paused it.") and **Cancel**, the drawer also
+    **Edit**. A pause at the task's own budget, whose card offers Continue, keeps **Answer**.
+  - After **Stop now**, when the task's finished work is kept for its review, the log says
+    'Stopped by you during "X". It keeps its work on this computer; your next Start reviews it
+    without running it again.' and the result '"X" keeps its work on this computer; your next
+    Start reviews it without running it again.' (with the pull request when its push opened
+    one), the words a restart's Update uses. A task cut off while it worked keeps "It is ready
+    again." and "is ready to continue". A project closed into another drops the kept sentence
+    from its last result, as it drops "is ready to continue".
+  - The phone shows none of the four screens; its Session screen shows the new stop line as it
+    shows every log line.
+- **Tests:** `apps/ui/test/real-daemon-tasks.test.ts` ("Stop now while the critic reviews":
+  the result and the log line through the real daemon, and the next Start reviews with no
+  second work run; "U-111 (W8j-lce-plan-answer)": the card the intake route names is the one the
+  Inbox lists, and Needs you leaves it out), `apps/ui/test/real-daemon-budgets.test.ts` ("a task
+  paused at this month's cap offers Open Settings, not Answer (U-111)"),
+  `apps/ui/test/tasks.test.tsx` ("U-111: a task paused at a limit no answer lifts": the row,
+  the drawer, where Open Settings goes, and a pause at the task's own budget keeping Answer),
+  `apps/ui/test/project-overview.test.tsx` ("U-111: the Overview a new project opens on": the
+  plan once, the folder by its name with Copy path and the Files tab, a linked folder),
+  `apps/ui/test/project.test.tsx` (the banner's link),
+  `packages/runtime/test/continuity-cancel.test.ts` (the stop's words) and
+  `packages/runtime/test/session-list.test.ts` (a closed project's last result). The bench's
+  smoke journey (`scripts/bench/journeys/smoke.cjs`) reads the Overview's folder as the person
+  sees it: the path from the name's hover text, and the name "Quote page's folder"
+  (`scripts/bench-scripts.test.ts` "U-111: Your files shows the folder by its name"); it compared
+  the visible text with the path and so failed on the fixed screen.
+  On `--provider bench` (2026-12-14) the journey passed 24 of 25 checks before ("the Overview
+  shows the project's folder under Your files: Quote page's folder") and 26 of 26 after.
+- **Check in the app:**
+  1. Make a new project without a repository and give it a brief. When the line above the tabs
+     reads "Waiting for you: approve the plan.", its button reads **Open the plan**, and the
+     Overview's **Needs you** does not list the plan. Click **Open the plan**: the Inbox opens
+     at the plan's card. (Home's **Needs you** still lists it with **Answer**.)
+  2. On that project's Overview, **Your files** reads "<project name>'s folder", with no long
+     path and no id. Point at it: the full path shows. Click **Copy path** and paste it
+     somewhere: it is the full path. In the desktop app, **Open folder** opens it. Open
+     **Files**: the folder has the same name.
+  3. Link a project to a folder of your own (New project, a local folder): its **Your files**
+     shows the folder's own name (for example "quote-site").
+  4. In Settings, set this month's cap just above what this month has spent, and start a task
+     that costs more. When it pauses ("Paused before this month's cap ran out"), its row on the
+     **Tasks** tab offers **Open Settings** and **Cancel**, not **Answer**; point at Open
+     Settings: "Opens Settings, where you raise the limit that paused it." Click it: Settings
+     opens. Open the task: the drawer offers **Open Settings**, **Edit** and **Cancel**. Raise
+     the cap again afterwards.
+  5. Start a task and press **Stop now** while the critic reviews it (the session page says it
+     is being reviewed). The session's log ends 'Stopped by you during "<task>". It keeps its
+     work on this computer; your next Start reviews it without running it again.', and its
+     result says '"<task>" keeps its work on this computer; your next Start reviews it without
+     running it again.', with no "ready to continue". Press **Start**: the session reviews the
+     task without running the specialist again, and it ends Done.
+  6. Press **Stop now** while a task is still being worked on (before its review): the log
+     still says 'Stopped by you during "<task>". It is ready again.'
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

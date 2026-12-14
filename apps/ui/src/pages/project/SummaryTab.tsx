@@ -15,7 +15,7 @@ import type {
 } from "../../api/client.ts";
 import { describeError } from "../../api/client.ts";
 import { ExternalLink } from "../../components/ExternalLink.tsx";
-import { FolderPath } from "../../components/FolderPath.tsx";
+import { FolderPath, folderNameOf } from "../../components/FolderPath.tsx";
 import { ReadAloud } from "../../components/ReadAloud.tsx";
 import { Button, buttonClassName, ErrorBanner, Loading } from "../../components/ui.tsx";
 import { nextLineNow, RUN_NOT_KNOWN_LABEL } from "../../lib/run-known.ts";
@@ -56,7 +56,16 @@ export function withKeys(lines: readonly string[]): { text: string; key: string 
  * session. No stage, no queue form with types and priorities, no Peers in solo mode, no zero
  * counts.
  */
-export function SummaryTab({ projectId, project }: { projectId: string; project?: ProjectCard }) {
+export function SummaryTab({
+  projectId,
+  project,
+  planCardId = null,
+}: {
+  projectId: string;
+  project?: ProjectCard;
+  /** The plan card the banner above the tabs shows (U-111), left out of Needs you. */
+  planCardId?: string | null;
+}) {
   // OJ-06 (d1109-onerepo-join, fixup): a project closed into another (or removed) runs nothing,
   // so its Overview offers no note for a next session and no research setting to change; a
   // joined project's decisions moved with its work, so its own list would read "No decisions
@@ -69,7 +78,7 @@ export function SummaryTab({ projectId, project }: { projectId: string; project?
   const [otherRows, setOtherRows] = useState<ProjectPullRequestView[]>([]);
   return (
     <div className="space-y-6" data-testid="summary-tab">
-      <ProjectCards projectId={projectId} />
+      <ProjectCards projectId={projectId} planCardId={planCardId} />
       <WorkingNow projectId={projectId} />
       <SummaryCard projectId={projectId} project={project} onOtherRows={setOtherRows} />
       <OnGitHub view={onGitHub} />
@@ -249,8 +258,23 @@ function OnGitHub({ view }: { view: OnGitHubView | null }) {
   );
 }
 
+/**
+ * The cards Needs you lists: this project's open Inbox cards, without the plan card the banner
+ * above the tabs already shows with Open the plan (U-111, W8j-lce-plan-answer: before, a plan
+ * waiting for approval was shown twice, there and here with Answer).
+ */
+export function needsYouCards(
+  requests: readonly HumanRequestView[],
+  projectId: string,
+  planCardId: string | null,
+): HumanRequestView[] {
+  return requests.filter(
+    (r) => r.status === "open" && r.projectId === projectId && r.id !== planCardId,
+  );
+}
+
 /** This project's open Inbox cards, one line each with Answer (design §3.4 "Needs you"). */
-function ProjectCards({ projectId }: { projectId: string }) {
+function ProjectCards({ projectId, planCardId }: { projectId: string; planCardId: string | null }) {
   const client = useClient();
   const humanId = useUiState((s) => s.me?.id ?? null);
   const count = useUiState((s) => s.blockingCount);
@@ -262,9 +286,7 @@ function ProjectCards({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (count >= 0) reload();
   }, [count, reload]);
-  const open: HumanRequestView[] = (inbox.data?.requests ?? []).filter(
-    (r) => r.status === "open" && r.projectId === projectId,
-  );
+  const open = needsYouCards(inbox.data?.requests ?? [], projectId, planCardId);
   if (open.length === 0) return null;
   return (
     <section data-testid="overview-needs-you" aria-labelledby="overview-needs-you-title">
@@ -520,7 +542,7 @@ function SummaryCard({
             Your files
           </h2>
           <div className="mt-1 space-y-1 text-sm">
-            <FolderPath path={project.folder} />
+            <FolderPath path={project.folder} name={folderNameOf(project, project.folder)} />
             {changed.length > 0 ? (
               <p data-testid="changed-files">
                 Changed by the last session:{" "}

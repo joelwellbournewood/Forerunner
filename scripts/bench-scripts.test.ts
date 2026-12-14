@@ -20,6 +20,7 @@ import { projectNameFor } from "./bench/journeys/names.cjs";
 import {
   agentsDone,
   allDone,
+  overviewFolder,
   pageLinks,
   pageParts,
   planCardTasks,
@@ -577,6 +578,44 @@ describe("bench: the smoke journey's checks on structure and states", () => {
         ["index.html"],
       ),
     ).toEqual({ css: [], js: [], missing: ["css/main.css", "main.js"] });
+  });
+
+  /**
+   * U-111 (W8j-lce-folder-id): the Overview's Your files shows the folder by a name a person
+   * knows ("Quote page's folder") and keeps the full path on hover (the `title`). The journey
+   * compared the visible text with the path, so it failed on a screen that was right.
+   */
+  it("U-111: Your files shows the folder by its name, with the project's folder on hover", () => {
+    const folder = "/tmp/frbench/smoke/home/data/projects/01a24ad4-2ab1-71d0/workspace";
+    const name = "Quote page's folder";
+    // The screen since U-111: the name, the path on hover.
+    const now = overviewFolder({ title: folder, text: name }, folder, name);
+    expect(now.path).toEqual({ ok: true, detail: folder });
+    expect(now.name).toEqual({ ok: true, detail: name });
+    // The screen before U-111: the path itself, which ends in the project's id.
+    const before = overviewFolder({ title: null, text: folder }, folder, name);
+    expect(before.path.ok).toBe(true);
+    expect(before.name).toEqual({ ok: false, detail: `"${folder}", not "${name}"` });
+    // Another folder on hover, or nothing shown at all.
+    const other = overviewFolder({ title: "/home/alice/elsewhere", text: name }, folder, name);
+    expect(other.path).toEqual({ ok: false, detail: "/home/alice/elsewhere" });
+    const none = overviewFolder({ title: null, text: "" }, folder, name);
+    expect(none.path).toEqual({ ok: false, detail: "no folder shown" });
+    expect(none.name).toEqual({ ok: false, detail: "no folder shown" });
+    // A folder the person linked shows its own name.
+    const linked = overviewFolder(
+      { title: "/home/alice/Sites/quote-site", text: "quote-site" },
+      "/home/alice/Sites/quote-site",
+      "quote-site",
+    );
+    expect([linked.path.ok, linked.name.ok]).toEqual([true, true]);
+  });
+
+  it("smoke.cjs reads the folder's path from its title and checks the name a project without a repository shows", () => {
+    const script = readFileSync(join(BENCH, "journeys", "smoke.cjs"), "utf8");
+    expect(script).toContain('.getAttribute("title")');
+    expect(script).toMatch(/overviewFolder\(onScreen, workspace, `\$\{PROJECT\}'s folder`\)/);
+    expect(script).not.toContain("shownFolder.trim() === workspace");
   });
 });
 

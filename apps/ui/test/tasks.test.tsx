@@ -2913,3 +2913,105 @@ describe("w8i-words-nc, wave 8: a dependency change on a task planned for you (W
     expect(screen.getByTestId("task-moved-sentence")).not.toHaveTextContent(/next Start/);
   });
 });
+
+// U-111 (W8j-lce-captask-answer, seen with the real model): a task paused at this month's cap
+// offered Answer on its row, which opened a card that asks nothing (Open Settings and Cancel
+// task). The row and the drawer offer what the card offers: Open Settings, to raise that limit.
+describe("U-111: a task paused at a limit no answer lifts", () => {
+  const capCard = (source: "month" | "project", taskId: string, title: string) =>
+    ({
+      id: `req_cap_${source}`,
+      projectId: "proj_atlas",
+      projectName: "Atlas",
+      taskId,
+      taskTitle: title,
+      sessionId: "sess_1",
+      kind: "approval",
+      why: `"${title}" paused before ${source === "month" ? "this month's cap" : "the project's budget"} ran out.`,
+      steps: [],
+      options: ["Cancel task"],
+      blocking: true,
+      risk: "medium",
+      changeCard: {
+        key: "task:budget_stop",
+        task_id: taskId,
+        task_title: title,
+        source,
+        cap_usd_micro: 187_500_000,
+        spent_usd_micro: 420_000,
+        continue_usd_micro: null,
+        stopped_by: "budget",
+        resets_at: "2026-12-01T00:00:00.000Z",
+        chf_per_usd: 0.8,
+        applied_at: null,
+      },
+      status: "open",
+      answer: null,
+      createdAt: "2026-11-02T09:00:00.000Z",
+      version: 1,
+    }) as never;
+
+  it("at this month's cap the row offers Open Settings and Cancel, never Answer; Open Settings opens Settings", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_cap", "Write the guide", { status: "needs_human" });
+    harness.daemon.state.requests.unshift(capCard("month", "t_cap", "Write the guide"));
+    renderApp("/projects/proj_atlas/tasks", harness);
+    const row = await rowOf("t_cap");
+    expect(within(row).getByTestId("task-status")).toHaveTextContent(
+      "Paused before this month's cap ran out",
+    );
+    expect(actionsOf(row)).toEqual(["Open Settings", "Cancel"]);
+    expect(within(row).getByTestId("action-open_settings")).toHaveAttribute(
+      "title",
+      "Opens Settings, where you raise the limit that paused it.",
+    );
+    await user.click(within(row).getByTestId("action-open_settings"));
+    expect(await screen.findByTestId("settings-accounts")).toBeInTheDocument();
+  });
+
+  it("at the project's budget the drawer offers Open Settings with its line, to the project's budget in Settings", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_proj", "Write the menu", { status: "needs_human" });
+    harness.daemon.state.requests.unshift(capCard("project", "t_proj", "Write the menu"));
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("t_proj")).getByTestId("task-title"));
+    const drawer = await screen.findByTestId("task-drawer");
+    const actions = await within(drawer).findByTestId("drawer-actions");
+    expect(
+      within(actions)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Open Settings", "Edit", "Cancel"]);
+    expect(within(drawer).getByTestId("drawer-explain-open_settings")).toHaveTextContent(
+      "Opens Settings, where you raise the limit that paused it.",
+    );
+    expect(
+      (await harness.client.tasks("proj_atlas")).find((t) => t.id === "t_proj")?.display?.blocker,
+    ).toMatchObject({ settings: "/settings#other-settings" });
+  });
+
+  it("a task paused at its own budget keeps Answer: its card asks how to go on (Continue)", async () => {
+    const harness = createHarness();
+    addTask(harness, "t_own", "Write the about page", { status: "needs_human" });
+    harness.daemon.state.requests.unshift({
+      ...(capCard("month", "t_own", "Write the about page") as object),
+      id: "req_own",
+      options: ["Continue (CHF 0.40 more)", "Cancel task"],
+      changeCard: {
+        key: "task:budget_stop",
+        task_id: "t_own",
+        source: "task_budget",
+        cap_usd_micro: 500_000,
+        spent_usd_micro: 520_000,
+        continue_usd_micro: 500_000,
+        chf_per_usd: 0.8,
+        applied_at: null,
+      },
+    } as never);
+    renderApp("/projects/proj_atlas/tasks", harness);
+    const row = await rowOf("t_own");
+    expect(actionsOf(row)).toEqual(["Answer", "Cancel"]);
+  });
+});

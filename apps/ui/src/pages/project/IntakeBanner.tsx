@@ -115,8 +115,15 @@ export function IntakeBanner({ projectId, pollMs }: { projectId: string; pollMs?
         data-state="pending"
       >
         Waiting for you: approve the plan.
-        <Link to="/inbox" className={buttonClassName("primary")} data-testid="intake-open">
-          Open
+        {/* U-111 (W8j-lce-plan-answer): the one place the Overview shows the plan, and its
+            button opens the plan's card (before: "Open" to the whole Inbox, and the Overview's
+            Needs you showed the same card again with Answer). */}
+        <Link
+          to={view.requestId ? `/inbox#card-${encodeURIComponent(view.requestId)}` : "/inbox"}
+          className={buttonClassName("primary")}
+          data-testid="intake-open"
+        >
+          Open the plan
         </Link>
       </div>
     );

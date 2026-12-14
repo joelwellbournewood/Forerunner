@@ -160,6 +160,21 @@ describe("d1109-sessions, run C: the words of the Sessions list (SL-3)", () => {
     ).toBe("Did 2 tasks.\nCHF 0.40.");
   });
 
+  // U-111 (W8j-lce-stopkept-words): a result's kept-review sentence promises the next Start of
+  // this project; a project closed into another drops it, as its "ready to continue" one.
+  it("withoutReadyClause drops the kept-review sentence too (U-111)", () => {
+    expect(
+      withoutReadyClause(
+        'Stopped by you. "Write the Contact page" keeps its work on this computer; your next Start reviews it without running it again. Less than CHF 0.01.',
+      ),
+    ).toBe("Stopped by you. Less than CHF 0.01.");
+    expect(
+      withoutReadyClause(
+        '"A" and "B" keep their work in pull requests #4 and #5; your next Start reviews them without running them again.\nCHF 0.40.',
+      ),
+    ).toBe("CHF 0.40.");
+  });
+
   it("a long title is shortened at a word, never past 100 characters and never mid-word", () => {
     const long = [
       "Build the random quote page in index.html, styles.css and script.js with a fallback",
