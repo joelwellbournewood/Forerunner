@@ -151,9 +151,11 @@ import {
   skillNameOfClaim,
   skillRefusalOf,
   skillScriptsLine,
+  skillTooLongLine,
   specialistLabel,
   USE_SKILL_TOOL,
 } from "../skills/index.ts";
+import { workSkillTexts } from "../skills/work.ts";
 import { pricingFor as tablePricingFor } from "../wiring/billing-ports.ts";
 import {
   sitesCover,
@@ -1505,10 +1507,20 @@ export class LoopTaskExecutor implements TaskExecutor {
       this.deps.onEvent?.(task.id, { type: "warning", message: runSkills.refused });
       return { outcome: "needs_human", summary: runSkills.refused, costUsdMicro: 0 };
     }
-    brief.skills = runSkills.skills.map((s) => ({ name: s.name, description: s.description }));
-    // SK-9, SK-10: the Run row keeps the run's skills and the listing's tokens, from its insert
-    // to its end (an error's end too), so the fold takes the listing's price out of the sample.
-    const skillsArtifact = runSkillsArtifact(runSkills.skills);
+    // U-109 (ADR 0124 amendment 2026-12-14): the brief quotes each skill's text, within the
+    // review's caps, so the work follows them whether or not the model reads them; each secret
+    // value handed to a run is scrubbed from the quote, as from use_skill's answer.
+    const briefSkills = workSkillTexts(
+      runSkills.skills,
+      (text) => this.deps.driver.redactKnown?.(text) ?? text,
+    );
+    brief.skills = briefSkills;
+    // SK-9, SK-10: the Run row keeps the run's skills and the listing's tokens (U-109: with the
+    // quote), from its insert to its end (an error's end too), so the fold takes their price out
+    // of the sample.
+    const skillsArtifact = runSkillsArtifact(
+      runSkills.skills.map((s, i) => ({ ...s, ...briefSkills[i] })),
+    );
     // 'web-search' (the owner's decision of 2026-11-02): Anthropic's web search on the API key,
     // for an entry that names `cc:WebSearch` and reads pages (a search alone sources nothing),
     // on a provider that runs it, while the key and the project's lists are not refused and the
@@ -1721,6 +1733,9 @@ export class LoopTaskExecutor implements TaskExecutor {
     // left out, in the same words as the run's events.
     if (skillsArtifact.length)
       ctx.onStep?.({ kind: "skills", skills: runSkillsOf({ artifacts: skillsArtifact }) });
+    // U-109: each skill too long to give in the brief, on a line of its own.
+    for (const s of briefSkills)
+      if (s.text === null) ctx.onStep?.({ kind: "skill_note", text: skillTooLongLine(s.name) });
     // skills-run fixup (SK-3): the person's lines, not Details (before: a `note`, a Details line).
     for (const line of runSkills.dropped) ctx.onStep?.({ kind: "skill_note", text: line });
     // R-lateusage: usage a killed SDK run reports after it returned, added to its Run row once

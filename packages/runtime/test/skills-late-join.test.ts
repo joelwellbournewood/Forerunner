@@ -14,7 +14,12 @@ import type { ModelRequest } from "../src/provider/types.ts";
 import { skillPlaceWords } from "../src/skills/record.ts";
 import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../src/skills/review.ts";
 import { listingTokens } from "../src/skills/tokens.ts";
+import { workSkillTexts } from "../src/skills/work.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
+
+/** U-109: the run line's last sentence when the agent got its skills' whole text. */
+const ONE_FULL = "The agent got the skill's full text.";
+const EACH_FULL = "The agent got each skill's full text.";
 
 /**
  * F20 (the real project of 10 December; ADR 0124's amendment of 2026-12-10): a skill the person
@@ -244,7 +249,7 @@ describe("F20: a skill added after the plan joins the task's next run, the criti
       expect((await call("GET", `/tasks/${taskId}`)).skills).toEqual(["kite-house-style"]);
       const ran = await start(projectId);
       expect(runLines(ran)).toEqual([
-        `Skills for this run, ${from(versions["kite-house-style"] ?? "")}: kite-house-style.`,
+        `Skills for this run, ${from(versions["kite-house-style"] ?? "")}: kite-house-style. ${ONE_FULL}`,
       ]);
       expect(((await call("GET", `/tasks/${taskId}`)).task as Json).status).toBe("done");
 
@@ -289,7 +294,7 @@ describe("F20: a skill added after the plan joins the task's next run, the criti
       const reviewsBefore = first.criticCalls.length;
       const redone = await start(projectId);
       expect(runLines(redone)).toEqual([
-        `Skills for this run, ${from(versions["kite-house-style"] ?? "")}: kite-house-style, kite-tests.`,
+        `Skills for this run, ${from(versions["kite-house-style"] ?? "")}: kite-house-style, kite-tests. ${EACH_FULL}`,
       ]);
       expect(redone.join("\n")).not.toContain("kite-style-notes");
       // The tester's brief lists both and offers them; the notes are not listed.
@@ -324,7 +329,7 @@ describe("F20: a skill added after the plan joins the task's next run, the criti
       });
       const ran = await start(projectId);
       expect(runLines(ran)).toEqual([
-        `Skills for this run, ${from(versions["kite-house-style"] ?? "")}: kite-house-style, kite-tests.`,
+        `Skills for this run, ${from(versions["kite-house-style"] ?? "")}: kite-house-style, kite-tests. ${EACH_FULL}`,
       ]);
       const brief = skillsPart(second.specialistCalls, TITLE);
       expect(brief).toContain(listed("kite-tests"));
@@ -423,7 +428,7 @@ describe("F20 fixup: a late skill reaches every part a split adds, a run the lad
   const told = (c: ModelRequest | undefined) =>
     JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
   const both = (version: string) =>
-    `Skills for this run, from ${skillPlaceWords(`${bare}, folder skills`)} at ${version}: kite-house-style, kite-tests.`;
+    `Skills for this run, from ${skillPlaceWords(`${bare}, folder skills`)} at ${version}: kite-house-style, kite-tests. ${EACH_FULL}`;
 
   it("a split's parts, a ladder's stand-in and the Start dialog's figure all take kite-tests, fetched after the plan; kite-style-notes, left out, stays out", async () => {
     const rt0 = await composeOn(home, "2026-12-10T08:00:00Z");
@@ -488,8 +493,9 @@ describe("F20 fixup: a late skill reaches every part a split adds, a run the lad
       // After the plan: kite-tests, for the tester and the coder.
       await fetch("kite-tests", ["tester", "coder"]);
       const entries = await rt.skills.catalog.forProject(splitP);
+      // U-109: the run's brief quotes the skills' text too.
       const listing = (names: string[]) =>
-        listingTokens(entries.filter((e) => names.includes(e.name)));
+        listingTokens(workSkillTexts(entries.filter((e) => names.includes(e.name))));
       // F24 part B: the review quotes the run's skills and the critic's own (the house style).
       const quotedTokens = (names: string[]) =>
         reviewSkillsTokens(
@@ -646,7 +652,7 @@ describe("F20 fixup: a skills read that fails as the plan is stored lets no skil
   const told = (c: ModelRequest | undefined) =>
     JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
   const line = (version: string, names: string) =>
-    `Skills for this run, from ${skillPlaceWords(`${bare}, folder skills`)} at ${version}: ${names}.`;
+    `Skills for this run, from ${skillPlaceWords(`${bare}, folder skills`)} at ${version}: ${names}. ${names.includes(",") ? EACH_FULL : ONE_FULL}`;
 
   /**
    * The first daemon: the project, the team's skills as a source, kite-house-style fetched for

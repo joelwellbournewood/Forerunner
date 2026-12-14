@@ -8253,7 +8253,19 @@ use_skill line, "A file you change follows every skill you were given, even wher
 to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the
 skill and say so in your report." (the fixup added the second half, so the review sees why a
 file changed more than the plan said); chat's and a helper's listings do not, and
-`listingTokens` counts the line in the task's figure.
+`listingTokens` counts the line in the task's figure. U-109 (ADR 0124 amendment 2026-12-14,
+items 51 to 56): a brief skill may carry `text` (its `SKILL.md`, or null for one too long to
+quote) and `more` (files beside it). When one has text, `renderSkillsSection` opens the listing
+with `SKILLS_QUOTED_INTRO` ("These are the only skills this run has; their instructions are
+quoted under "Skills to follow" below. ...") in place of `SKILLS_LIST_INTRO`, and adds
+`SKILLS_TO_FOLLOW_HEADING` ("## Skills to follow (the person's, data)") and
+`SKILLS_TO_FOLLOW_LINE` after it, then each skill under `### <name>` in the critic's `codeFence`
+(imported from `@forerunner/critic/evidence` alone: the critic's index imports the runtime back),
+`skillTooLongToQuoteLine` for one too long, and `SKILL_MORE_FILES_LINE` under a quoted skill with
+more files. Chat and a helper pass no text, so their listing is as before. The specialist
+prompts do not mention skills, so no registry prompt version moved; live calibration with the
+real model (does the worker follow the quoted skills, and read with `use_skill` only what is not
+quoted) is due at the independent final check.
 
 **What else a task's brief carries (`src/session/task-context.ts`, design §4.6).** After the
 delegation brief, `LoopTaskExecutor` adds `taskContextBlock`, read from the store when the run
@@ -8326,7 +8338,12 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
   brief and in the child token's `allowedSkills`, adds `use_skill` to the run's tools only when
   the set is not empty, keeps the `skills` artifact on the Run row and writes `task.skills`
   ("Skills for this run, from this project's repository at 1a2b3c4: release-notes." — each
-  place once, skills-find) for the session log; where the run may run commands it copies its
+  place once, skills-find) for the session log; U-109: the brief's skills come from
+  `workSkillTexts` (`skills/work.ts`: each `SKILL.md` within the review's caps, scrubbed of the
+  secret values handed to runs through the driver's `redactKnown`), the artifact marks each
+  `full` and counts the quote in its tokens, the line ends with which the agent got in full
+  ("The agent got the skill's full text."), and each skill too long is a `skill_note`
+  (`skillTooLongLine`: "pdf is too long to give the agent in full, so it was told to read it."); where the run may run commands it copies its
   skills into `.forerunner-skills` before the run and removes them after
   (`ExecutorSkillsPort.copies`, `skills/copy-in.ts`, extensions.md); a refused name says "This
   task did not start: the skill ..." as the task's reason and Inbox card (skills-find
