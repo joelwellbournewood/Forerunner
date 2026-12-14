@@ -4900,6 +4900,20 @@ that wait for the person to merge" and "Already merged or closed on GitHub"; whe
 not answer they are listed as before ("Pull requests of finished tasks"). Before, the chat said
 a PR merged five minutes earlier still waited (live, 2026-11-02). Test: `conversation.test.ts`
 ("a pull request the person merged is said to be merged").
+U-105 (F15, 2026-12-13): the pull requests no task and no merge record speak for are named too,
+from what the header reads (`ConversationDeps.docsPullRequests`, composed over
+`ProjectPullRequests.docsFacts`, never a GitHub read): the docs ones the last listing offered with
+Merge ("Waiting for your Merge (the project's docs, no task): "The project's standard docs" <url>:
+press Merge on the Overview."; the header's "and the docs one") and the pull requests merged as
+they are with the app's Merge, the newest 10, with the day in the person's zone ("Merged (the
+project's docs, no task): "..." <url>, merged 10 Dec"; a take-out reads "Merged (takes a task's
+work out of main): ..."). `docsLines` in `project-facts.ts` words both; `filesBlock` puts the
+waiting line before "Merged:" and the merged lines after it, and files_list says the same lines
+(`ReadToolDeps.docsPullRequests`). Before, the facts read only the tasks' merge records: live
+(10 Dec 2026) the docs pull request #65 was merged with Merge and two minutes later the chat said
+"Nothing has been merged yet today", and while it waited the header said "and the docs one" and
+the facts named no such pull request. Test: `apps/ui/test/real-daemon-merge.test.ts` "U-105 (F15)"
+(the facts and the header before and after the merge, files_list, and after a restart).
 `docsDirsFor(project)` lists where the chat's docs search reads the set (spec J.1, ADR 0061),
 in order and without cloning or fetching: a local folder the project is linked to (an absolute
 `repos[0]`, spec A.4), this install's docs clone `<worktreeRoot>/<project id>` (made by the
@@ -4909,6 +4923,26 @@ writes such a project's set to the workspace and the list carries both; the sear
 first root win on the same repo-relative path.
 
 ### Conversation agent (`src/conversation/agent.ts`)
+
+**A paused task gone on with (U-105, F13, 2026-12-13).** After the parser found no command and
+before the model is called, `pausedTaskGoneOn` reads the line with the commands package's
+`goOnTaskOf` ("go on / carry on / continue / keep going with X", after a clause that tells
+something, never a question), with the project's task titles: X is matched against all of the
+project's tasks, as `findTask` does (a title said in full is that task, else the one task whose
+title holds X as whole words, `titleHoldsWords`). When that one task is paused by the person
+(waiting for them with no card of its own), the turn composes `task.resume` for it, the same
+read-back as 'resume "X"' ('Resume "X"? It is ready again. It runs at your next Start.') with Yes
+and Undo, and no model call, so no "Make this a task" under it. A task that is not paused, words
+that name none or two, words that only point ("the next task") and a line that asks for more ("...
+and also add a line to it") go to the model as before. The titles are read only for a line that asks
+to go on (`asksToGoOn`). Review fix-up (2026-12-13): before, only the paused tasks were searched, so
+'go on with "Write the season page"', a ready task, read back the paused "Write the season page
+tests", and "go on with the next task" the task whose title holds "Next". Live (10 Dec 2026) "I have
+seen the season page now, go on with "Add a short note ..."" went to the model, which asked in
+words, and the claim guard's reply was `NOTHING_CHANGED_ASKS_REPLY` with only "Make this a task"
+under it. Tests: `apps/ui/test/real-daemon-tasks.test.ts` "U-105: what the chat says about a paused
+task and a changed criterion (F13, F6)" (with the two "U-105 (F13), review" cases) and
+`apps/ui/test/chat.test.tsx` "U-105 (F13)".
 
 **Recall: chat looks up anything recorded (d1109-chat-recall, ADR 0114; U-092).** Two read-only
 tools beside the four of `read-tools.ts`, registered after them on every turn (the tool list goes
@@ -11757,6 +11791,14 @@ brief's GitHub sections as a separate figure (see the area's report).
   `apps/ui/test/real-daemon-repository.test.ts` "the header's docs count holds across a restart" (a
   compose twice) and `test/project.test.tsx` "w8-feed-tail, wave 8" (both headers' exact text; the
   fake daemon passes its listing's docs count as `docsWaiting`).
+  U-105 (F15, 2026-12-13): the same file keeps the docs pull requests by number, URL and title
+  (`docs`) and the pull requests merged as they are with the app's Merge (`merged`: docs and
+  take-outs, with `kind` and `at`, the newest 20, `MERGED_AS_IS_KEPT`; `now` dep for the time),
+  which no merge record keeps (ADR 0111); `docsFacts(projectId)` reads them for the chat's facts.
+  `keepMergedAsIs` runs when such a Merge answers merged: the row leaves the docs that wait at once,
+  so the header stops counting a merged docs pull request without waiting for the next listing
+  (before, it said "and the docs one" until the Overview listed again). A file of before has neither field and
+  reads as none. `docsCounted` still fires only when the count changed.
 - `daemon/held-by-others.ts` (fixup-w8-feed-tail, W8d-left-9, 2026-11-29): `heldByOthers` reads
   the status board's last good read (no GitHub call) with the runner's own rule (the task's path
   hints, `matchAnnounced`'s `all`; a Waiting for Merge line holds nothing) and gives the ready

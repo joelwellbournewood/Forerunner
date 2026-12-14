@@ -247,6 +247,119 @@ export function fixTasksAskOf(text: string): FixTasksAsk | null {
   return null;
 }
 
+/** U-105 (F13): the words that ask to go on with something. */
+const GO_ON_RE =
+  /^(?<before>.*?)(?:^|[,;.!:]\s*|\s+(?:and|so|then)\s+)(?:(?:please|now|so|then|ok|okay)\s+)*(?:go\s+on|carry\s+on|keep\s+going|continue|proceed|resume|unpause|pick\s+up)(?:\s+(?:with|on|working\s+on))?\s+(?<rest>.+)$/i;
+/** A clause that only tells (what the person did or saw), never asks for a change. */
+const TELLS_RE =
+  /^(?:i|i['’](?:ve|m|d)|we|we['’](?:ve|re)|it|it['’]s|that|that['’]s|this|the|my|our|thanks|thank\s+you|got\s+it|done|seen|checked|looks|fine|good|great|perfect|nice)\b/i;
+/** Words that ask for more than going on: such a line is the chat model's. */
+const ASKS_MORE_RE =
+  /\b(?:but|should|must|need|needs|have\s+to|has\s+to|please|can|could|would|will|instead|also|first|before|after|change|add|remove|delete|set|make|cancel|stop|pause|don['’]?t|do\s+not|not\s+yet)\b/i;
+/** What may stand after the task in such a line. */
+const GO_ON_TAIL_RE = /\s+(?:now|then|please|again|for\s+me|thanks|thank\s+you|as\s+planned)$/i;
+/** Words that point at a task without naming it ("the next task", "the other one"). */
+const POINTS_RE =
+  /^(?:(?:the|my|our|this|that|next|last|first|second|previous|other|another|remaining|rest|same|current|paused|held|waiting|one|ones|it|these|those|them|both|all|task|tasks)(?:\s+|$))+$/i;
+
+/**
+ * U-105 (F13): the task named in the words after "go on with" or "resume": a title quoted, also
+ * after "the task" or before "task" ('the task "X"', 'the "X" task'), else the words with "the"
+ * and "task" dropped; "now", "again", "please" and the like after it are no part of it (review:
+ * 'continue with "X" now' looked for a task named '"X" now'). Null for quoted words followed by
+ * anything else.
+ */
+function saidTaskOf(raw: string): { name: string; quoted: boolean } | null {
+  let rest = raw.trim();
+  while (GO_ON_TAIL_RE.test(rest)) rest = rest.replace(GO_ON_TAIL_RE, "");
+  const body = rest.replace(/^(?:the\s+)?(?:task\s+|aufgabe\s+)?(?=["“'‘])/i, "");
+  // A title in double quotes ends at the next double quote; in single ones, at the last (a
+  // title may hold an apostrophe: 'go on with 'Write the club's page'').
+  const quoted = /^["“]([^"”]+)["”](.*)$/.exec(body) ?? /^['‘](.+)['’](.*)$/.exec(body);
+  if (!quoted) {
+    const name = taskName(rest);
+    return name ? { name, quoted: false } : null;
+  }
+  const tail = (quoted[2] ?? "").trim().replace(/^(?:task|aufgabe)\b/i, "");
+  if (tail.replace(/[\s.!]+/g, "")) return null;
+  const name = (quoted[1] ?? "").trim();
+  return name.length >= 2 ? { name, quoted: true } : null;
+}
+
+/** Words folded for a whole-word match: lower case, anything but letters and digits a space. */
+function foldWords(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/**
+ * U-105 (F13), review: whether a task's title holds the words as whole words ("season page
+ * tests" in "Write the season page tests", never "page" in "pages"), case and punctuation aside.
+ */
+export function titleHoldsWords(title: string, words: string): boolean {
+  const w = foldWords(words);
+  return !!w && ` ${foldWords(title)} `.includes(` ${w} `);
+}
+
+/**
+ * U-105 (F13): the words after "go on with" when the line asks only that, after clauses that only
+ * tell; null for a question, text carrying the data envelope, or a line that asks for more first.
+ */
+function goOnRest(text: string): string | null {
+  if (text.includes(DATA_ENVELOPE_OPEN) || text.includes(DATA_ENVELOPE_CLOSE)) return null;
+  const line = text
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[.!]+$/, "");
+  if (!line || line.length > 500 || line.includes("?")) return null;
+  const m = GO_ON_RE.exec(line);
+  if (!m?.groups) return null;
+  const before = (m.groups.before ?? "").split(SPLIT_RE).map(clean).filter(Boolean);
+  if (before.some((c) => !FILLER_RE.test(c) && (!TELLS_RE.test(c) || ASKS_MORE_RE.test(c))))
+    return null;
+  return m.groups.rest ?? "";
+}
+
+/**
+ * U-105 (F13), review: whether a line asks only to go on with something (`goOnTaskOf` without
+ * the task): the conversation agent reads the project's titles only for such a line.
+ */
+export function asksToGoOn(text: string): boolean {
+  return goOnRest(text) !== null;
+}
+
+/**
+ * U-105 (F13): the task a line asks to go on with ("go on with "X"", "carry on with the README
+ * task", "continue with X"), after clauses that only tell ("I have seen the season page now, go
+ * on with "X""), read without a model call; null for any other line: a question, a line that
+ * asks for anything more, words that point at a task without naming it ("the next task"), or
+ * text carrying the data envelope. Only the task's name as said (quotes, "the" and "task"
+ * dropped); the conversation agent reads back a Resume when it names one task the person paused.
+ * Live (10 Dec 2026) such a line went to the chat model, which asked in words instead of calling
+ * the resume, and the person got "Nothing changed ...". `titles` are the project's task titles:
+ * unquoted words that are one of them, or two or more whole words of one, are its name whatever
+ * words they hold (review: the real title "Add a short note on the season page to README.md"
+ * starts with "Add", a word that elsewhere asks for more).
+ */
+export function goOnTaskOf(text: string, titles: readonly string[] = []): string | null {
+  const rest = goOnRest(text);
+  const said = rest === null ? null : saidTaskOf(rest);
+  if (!said || (!said.quoted && POINTS_RE.test(said.name))) return null;
+  if (said.quoted) return said.name;
+  const name = said.name;
+  const known = titles.some(
+    (t) =>
+      foldWords(t) === foldWords(name) ||
+      (foldWords(name).includes(" ") && titleHoldsWords(t, name)),
+  );
+  if (known) return name;
+  // Unquoted, the task's name is the rest: one that goes on ("..., and add ...") is no name.
+  if (/[,;:]|\b(?:and|then|but|also|so)\b/i.test(name) || ASKS_MORE_RE.test(name)) return null;
+  return name;
+}
+
 /** The project a "fix the tasks of X" line names, undefined for none; null for a task's name. */
 function projectNameOf(raw: string | undefined): string | null | undefined {
   const name = (raw ?? "")
@@ -693,6 +806,9 @@ export class IntentParser {
       /^zu\s+(?:dem\s+|der\s+)?(.+?)\s+wechseln$/i.exec(c);
     const m = en ?? de;
     if (!m?.[1]) return null;
+    // U-105 (F13), review: "continue with the next task" points at a task and names no project;
+    // the line is the chat model's (the parser's resume leaves it too).
+    if (!isProjectPronoun(m[1]) && POINTS_RE.test(m[1].trim())) return null;
     // l4-chat-answers (L4-chat-104): "open it", "switch to that project" mean the project this
     // conversation switched to, else ask which; a pronoun is never matched against names (live
     // check 4: "open it" switched to Site, whose name holds "it").
@@ -1096,7 +1212,11 @@ export class IntentParser {
     }
     const resume = /^(?:resume|unpause|continue\s+with|fortsetzen)\s+(.+)$/i.exec(c);
     if (resume) {
-      const task = ref(resume[1]);
+      // U-105 (F13), review: 'continue with "X" now', "resume the README task again"; words that
+      // only point ("continue with the next task") name no task, so the line is the model's.
+      const said = saidTaskOf(resume[1] ?? "");
+      if (said && !said.quoted && POINTS_RE.test(said.name)) return null;
+      const task = said?.name ?? ref(resume[1]);
       return task ? { command: { name: "task.resume", params: { task } } } : null;
     }
     const reopen = /^(?:reopen|re-open|redo|undo\s+the\s+cancel(?:lation)?\s+of)\s+(.+)$/i.exec(c);

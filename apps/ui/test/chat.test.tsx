@@ -368,6 +368,37 @@ describe("Quick chat", () => {
     expect(seed.status).toBe("ready");
     expect(seedFromMessage("ok").title).toBe("ok (from chat)");
   });
+
+  it("U-105 (F13): 'go on with \"X\"' on a task you paused shows the Resume read-back with Yes and No, and no Make this a task; Yes makes it ready", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const { state } = harness.daemon;
+    const task = state.tasks.find((t) => t.title === "Decide the versioning scheme");
+    if (!task) throw new Error("fixture task missing");
+    task.status = "needs_human";
+    state.taskMeta.pausedByPerson.add(task.id);
+    renderApp("/projects/proj_atlas/chat", harness);
+    const input = await screen.findByTestId("chat-input");
+    await waitFor(() => expect(input).toBeEnabled());
+    await user.type(input, 'I have seen the page now, go on with "Decide the versioning scheme"');
+    await user.click(screen.getByTestId("chat-send"));
+    // Before (the owner's run, 10 Dec 2026): "Nothing changed, and nothing waits for your yes.
+    // ..." with only "Make this a task" under the line.
+    const confirmation = await screen.findByTestId("pending-confirmation");
+    expect(confirmation).toHaveTextContent(
+      'Resume "Decide the versioning scheme"? It is ready again. It runs at your next Start.',
+    );
+    expect(within(screen.getByTestId("chat-human")).queryByTestId("make-task")).toBeNull();
+    await user.click(within(confirmation).getByTestId("confirm-yes"));
+    await waitFor(() => expect(screen.getAllByTestId("chat-agent")).toHaveLength(2));
+    expect(screen.getAllByTestId("chat-agent")[1]).toHaveTextContent(
+      '"Decide the versioning scheme" is ready again. It runs at your next Start.',
+    );
+    expect(state.tasks.find((t) => t.id === task.id)?.status).toBe("ready");
+    expect(
+      screen.getAllByTestId("chat-human").every((h) => !within(h).queryByTestId("make-task")),
+    ).toBe(true);
+  });
 });
 
 describe("Talk shows the conversation of the project on screen (design §3.9)", () => {

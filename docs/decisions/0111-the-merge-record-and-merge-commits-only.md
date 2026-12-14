@@ -682,3 +682,14 @@ Decided in the review of the fix (same day):
    waits came after the checks wait, so with a short poll the last merge calls and their audit
    rows came after the session's time was up. A merge outside a session keeps the waits of point
    1 (its run's own limit is ten minutes).
+
+## Amendment (2026-12-13, the real project, U-105): the merges as it is are kept beside the docs count
+
+A docs pull request and a take-out pull request merge as they are (`mergeAsIs`) and get no merge
+record; that stays. On the real project the chat therefore never learned that the docs pull
+request #65 was merged with Merge (ADR 0114's amendment of the same day). Decided: when such a
+Merge answers merged, the daemon keeps the pull request's number, address, title, kind and the
+time beside the header's docs count (`<projectsRoot>/<id>/docs-waiting.json`, the newest 20),
+with the docs pull requests the last listing offered by name, and takes it out of the docs that
+wait at once, so the header and the chat say it is merged before the Overview lists again. It is
+read for what the chat is told only; no merge, card or Redo reads it.

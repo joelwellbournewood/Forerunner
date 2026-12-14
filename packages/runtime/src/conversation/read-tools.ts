@@ -7,10 +7,12 @@ import type { ToolResult, ToolSpec } from "../agent/tools.ts";
 import { githubLimitWords } from "../github-limit-words.ts";
 import {
   cancelledPullRequests,
+  docsLines,
   donePullRequests,
   earlierTitlesOf,
   lastSessionNow,
   prList,
+  type RepositoryFacts,
   repositoryNameOf,
   tasksBlock,
 } from "./project-facts.ts";
@@ -51,6 +53,12 @@ export interface ReadToolDeps {
    * demand), never by a turn's facts. Absent: files_list says nothing of the host.
    */
   openPullRequests?: (projectId: string) => Promise<readonly string[] | null>;
+  /**
+   * U-105 (F15): the docs pull requests the header counts and those merged as they are with the
+   * app's Merge (`ConversationDeps.docsPullRequests`): files_list names them as the facts do.
+   * Absent: not named.
+   */
+  docsPullRequests?: (projectId: string) => Pick<RepositoryFacts, "docsWaiting" | "mergedAsIs">;
   /**
    * w8i-words-nc (W8h-st2-grouped): compose's `forgetGoneKeptWork`, run before tasks_list and
    * session_last read a project (`ConversationDeps.keptWorkSweep`).
@@ -365,7 +373,12 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
       const project = await projectOf(deps, input.project);
       if (typeof project === "string") return err(project);
       const folder = (await deps.folderOf?.(project.id)) ?? null;
-      const prs = await hostPullRequestLines(deps, project);
+      // U-105 (F15): the docs pull requests and the merges as it is, as the facts name them.
+      const docs =
+        deps.docsPullRequests && repositoryNameOf(project)
+          ? docsLines(deps.docsPullRequests(project.id), deps.recall?.timeZone)
+          : { waiting: [], merged: [] };
+      const prs = [...(await hostPullRequestLines(deps, project)), ...docs.waiting, ...docs.merged];
       if (!folder)
         return ok(
           [`${project.name} has no folder yet: nothing written.`, ...prs].join("\n"),

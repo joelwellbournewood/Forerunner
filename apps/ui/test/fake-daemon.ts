@@ -1265,7 +1265,14 @@ export interface FakeDaemonState {
   /** l4-selftasks-carried (L4f-left-6): the paths of the GET requests, in order. */
   gets: string[];
   /** `keptAt` (L4a-left-5): chat's start is kept for the credential's reset at that time. */
-  pendingConfirmation: { id: string; readback: string; keptAt?: string; words?: string } | null;
+  pendingConfirmation: {
+    id: string;
+    readback: string;
+    keptAt?: string;
+    words?: string;
+    /** U-105 (F13): the paused task a "go on with "X"" line's Yes resumes. */
+    resumeTaskId?: string;
+  } | null;
   /**
    * As the daemon (review of l4-chat-answers): the line the parser's "Which project: …?" asked
    * about; the option pressed next (a project's name alone) finishes it.
@@ -4606,17 +4613,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       words.push(`the title to "${b.title}"`);
     }
     if (b.outcome !== undefined && b.outcome !== task.outcome) {
-      before.outcome = task.outcome;
+      const was = task.outcome;
+      before.outcome = was;
       task.outcome = b.outcome;
-      words.push("what done looks like");
+      // U-105 (F6), as the daemon's `editWords`: to what, from where it changed, cut at a word.
+      words.push(`what done looks like to ${fakeOutcomeQuote(was ?? "", b.outcome)}`);
     }
     if (
       b.acceptanceCriteria !== undefined &&
       JSON.stringify(b.acceptanceCriteria) !== JSON.stringify(task.acceptanceCriteria)
     ) {
       before.acceptanceCriteria = task.acceptanceCriteria;
+      words.push(...fakeCriteriaWords(task.acceptanceCriteria, b.acceptanceCriteria));
       task.acceptanceCriteria = b.acceptanceCriteria;
-      words.push("the criteria");
     }
     if (b.priority !== undefined && b.priority !== task.priority) {
       before.priority = task.priority;
@@ -6752,6 +6761,39 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (state.pendingConfirmation && lower === "yes") {
       const confirmed = state.pendingConfirmation;
       state.pendingConfirmation = null;
+      // U-105 (F13), as the daemon's task.resume from the chat: the task is ready again, with
+      // the change's sentence and its Undo.
+      const resumed = confirmed.resumeTaskId
+        ? state.tasks.find((t) => t.id === confirmed.resumeTaskId)
+        : undefined;
+      if (resumed) {
+        const from = resumed.status;
+        resumed.status = "ready";
+        state.taskMeta.pausedByPerson.delete(resumed.id);
+        resumed.reason = "Resumed by you";
+        touch(resumed);
+        const sentence = `"${resumed.title}" is ready again. It runs at your next Start.`;
+        const entry = pushChange({
+          commands: [
+            { name: "task.resume", params: { task: resumed.id, project: resumed.projectId } },
+          ],
+          before: { task_id: resumed.id, status: from, title: resumed.title },
+          after: { task_id: resumed.id, status: "ready", title: resumed.title },
+          scope: "project",
+          projectId: resumed.projectId,
+          source: "chat",
+          wordsUsed: confirmed.words ?? line,
+          sentence,
+          reversible: true,
+        });
+        return {
+          ...base,
+          reply: sentence,
+          actions: [
+            { kind: "task.resume", summary: sentence, id: confirmed.id, undoToken: entry.id },
+          ],
+        };
+      }
       // l4-starts-carried (L4a-left-5), as the daemon: a start kept for the credential's reset
       // starts no session now; the wait reads as the person's kept Start (Cancel drops it).
       if (confirmed.keptAt && turnProject) {
@@ -6825,6 +6867,36 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         ...base,
         reply:
           'Yes to what? Nothing is waiting for your yes. Say what you want done, for example "run it now" to start a session.',
+      };
+    }
+    // U-105 (F13), as the daemon's `goOnTaskOf` with a task the person paused: 'go on with "X"'
+    // after words that only tell is read back as the Resume, with no model call.
+    const goOn = /(?:^|[,;.!]\s*)(?:go\s+on|carry\s+on|continue)\s+with\s+"([^"]+)"[.!]?$/i.exec(
+      line,
+    );
+    const pausedTask =
+      goOn && turnProject
+        ? state.tasks.find(
+            (t) =>
+              t.projectId === turnProject &&
+              t.status === "needs_human" &&
+              t.title.toLowerCase() === (goOn[1] ?? "").trim().toLowerCase(),
+          )
+        : undefined;
+    if (pausedTask) {
+      const id = nextId("confirm");
+      const readback = `Resume "${pausedTask.title}"? It is ready again. It runs at your next Start.`;
+      state.pendingConfirmation = { id, readback, words: line, resumeTaskId: pausedTask.id };
+      return {
+        ...base,
+        reply: readback,
+        pendingConfirmation: {
+          id,
+          readback,
+          estimate: money(0),
+          commands: ["task.resume"],
+          decision: "needs_yes",
+        },
       };
     }
     // "stop everything" is Stop all and "resume" lifts it, as the daemon's session.stop (scope
@@ -13170,6 +13242,86 @@ const SESSION_TASKS: Record<string, SessionTaskView[]> = {
     },
   ],
 };
+
+/** U-105 (F6), as the daemon's `saidText` (packages/commands task.ts). */
+function fakeSaidText(text: string): string {
+  return text
+    .replace(/\s+/g, " ")
+    .replace(/\s+([:;,.])/g, "$1")
+    .trim()
+    .replace(/"/g, "'")
+    .replace(/[.;:,!]+$/, "");
+}
+
+/**
+ * U-105 (F6), as the daemon's `windowQuote`: said text quoted from `from`, "…" in front when that
+ * is not its start, cut at a word with "…" (never on a dangling "and").
+ */
+function fakeWindowQuote(t: string, from: number, max: number): string {
+  if (t.length <= max) return `"${t}"`;
+  const lead = from > 0 ? "…" : "";
+  const body = t.slice(from);
+  if (lead.length + body.length <= max) return `"${lead}${body}"`;
+  const room = max - lead.length - 1;
+  const cut = body.slice(0, room);
+  const space = cut.lastIndexOf(" ");
+  const kept = (space > room / 2 ? cut.slice(0, space) : cut)
+    .replace(/\s+(?:and|or|but|the|a|an|to|of|with|in|on|for|by|at|from)$/i, "")
+    .replace(/[\s.;:,]+$/, "");
+  return `"${lead}${kept}…"`;
+}
+
+/** U-105 (F6), as the daemon's `saidQuote`: words quoted from their start. */
+function fakeSaidQuote(text: string, max: number): string {
+  return fakeWindowQuote(fakeSaidText(text), 0, max);
+}
+
+/** U-105 (F6), as the daemon's `changeFrom`: where a quote starts to show what changed. */
+function fakeChangeFrom(before: string, after: string, limit: number): number {
+  let i = 0;
+  const n = Math.min(before.length, after.length);
+  while (i < n && before[i] === after[i]) i++;
+  let from = i > 0 ? after.lastIndexOf(" ", i - 1) + 1 : 0;
+  if (from + 30 <= limit) return 0;
+  for (let k = 0; k < 3 && from > 1; k++) from = after.lastIndexOf(" ", from - 2) + 1;
+  return from;
+}
+
+/** U-105 (F6), as the daemon's `outcomeQuote`. */
+function fakeOutcomeQuote(was: string, now: string): string {
+  const b = fakeSaidText(now);
+  const a = fakeSaidText(was);
+  return fakeWindowQuote(b, a && b.length > 120 ? fakeChangeFrom(a, b, 120) : 0, 120);
+}
+
+/** U-105 (F6), as the daemon's `criteriaWords`: what an edit does to the criteria, in words. */
+function fakeCriteriaWords(before: readonly string[], after: readonly string[]): string[] {
+  const was = before.map((c) => c.trim()).filter(Boolean);
+  const next = after.map((c) => c.trim()).filter(Boolean);
+  const added = next.filter((c) => !was.includes(c));
+  const removed = was.filter((c) => !next.includes(c));
+  const list = (items: readonly string[]) => {
+    const said = items.slice(0, 2).map((c) => fakeSaidQuote(c, 100));
+    return items.length > 2
+      ? `${said.join(", ")} and ${items.length - 2} more`
+      : said.join(" and ");
+  };
+  if (!added.length && !removed.length) return ["the order of the criteria"];
+  if (added.length === 1 && removed.length === 1) {
+    // As the daemon's `changedCriterionWords`: each from where the words change.
+    const a = fakeSaidText(removed[0] ?? "");
+    const b = fakeSaidText(added[0] ?? "");
+    const limits = [...(a.length > 60 ? [60] : []), ...(b.length > 100 ? [100] : [])];
+    const from = limits.length ? fakeChangeFrom(a, b, Math.min(...limits)) : 0;
+    return [`the criterion ${fakeWindowQuote(a, from, 60)} to ${fakeWindowQuote(b, from, 100)}`];
+  }
+  const parts: string[] = [];
+  if (added.length === 1) parts.push(`a new criterion ${list(added)}`);
+  else if (added.length > 1) parts.push(`${added.length} new criteria: ${list(added)}`);
+  if (removed.length === 1) parts.push(`the criterion ${list(removed)} removed`);
+  else if (removed.length > 1) parts.push(`${removed.length} criteria removed: ${list(removed)}`);
+  return parts;
+}
 
 export interface RunningFakeDaemon {
   url: string;

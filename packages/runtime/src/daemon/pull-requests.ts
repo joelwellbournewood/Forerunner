@@ -181,7 +181,37 @@ export interface ProjectPullRequestsDeps {
    * lifts in the list's sentence ("... until 5 March 14:05, so the pull requests are not listed.").
    */
   timeZone?: () => Promise<string | undefined>;
+  /** U-105 (F15): now, for when a pull request merged as it is was merged. Absent: the system clock. */
+  now?: () => string;
 }
+
+/**
+ * U-105 (F15): a docs pull request the last listing offered with Merge, as the header counts it
+ * (`docsWaiting`).
+ */
+export interface DocsPullRequestFact {
+  number: number;
+  url: string;
+  title: string;
+}
+
+/**
+ * U-105 (F15): a pull request merged as it is with the app's Merge (Forerunner's docs, or a
+ * take-out): no merge record keeps it (ADR 0111), so this does, with when it merged.
+ */
+export interface MergedAsIsFact extends DocsPullRequestFact {
+  kind: "docs" | "take_out";
+  at: string;
+}
+
+/** U-105 (F15): what the chat is told of the pull requests no merge record speaks for. */
+export interface DocsFacts {
+  waiting: DocsPullRequestFact[];
+  merged: MergedAsIsFact[];
+}
+
+/** The merges as it is kept per project, the newest last: the chat names at most these. */
+const MERGED_AS_IS_KEPT = 20;
 
 /** "Open this version" of a waiting pull request (merged-actions), as `ProjectDocs` has it. */
 export interface PullRequestPreviewPort {
@@ -393,6 +423,11 @@ export class ProjectPullRequests {
   private readonly running = new Set<Promise<unknown>>();
   /** W8a-left-8: the docs pull requests the last listing offered with Merge, by project. */
   private readonly docsOffered = new Map<string, number>();
+  /**
+   * U-105 (F15): those docs pull requests by name, and the merges as it is done with the app's
+   * Merge, by project (kept beside the count, `DOCS_WAITING_FILE`).
+   */
+  private readonly docsKept = new Map<string, DocsFacts>();
   /** A docs pull request's Merge (it has no record): its outcome until the row is gone. */
   private readonly docs = new Map<
     string,
@@ -428,6 +463,21 @@ export class ProjectPullRequests {
     return kept;
   }
 
+  /**
+   * U-105 (F15): the docs pull requests the header counts (the last listing's, by name) and the
+   * pull requests merged as they are with the app's Merge (docs and take-outs, which no merge
+   * record keeps), as the chat's facts name them; from what is kept, never a GitHub read. Live
+   * (10 Dec 2026) the docs pull request #65 was merged with Merge and two minutes later the chat
+   * said "Nothing has been merged yet today": its facts read only the tasks' merge records.
+   */
+  docsFacts(projectId: string): DocsFacts {
+    const known = this.docsKept.get(projectId);
+    if (known) return known;
+    const kept = this.readDocsFacts(projectId);
+    this.docsKept.set(projectId, kept);
+    return kept;
+  }
+
   private docsWaitingFile(projectId: string): string | null {
     const root = this.deps.projectsRoot;
     return root ? join(root, projectId, DOCS_WAITING_FILE) : null;
@@ -444,26 +494,90 @@ export class ProjectPullRequests {
     }
   }
 
+  /** U-105 (F15): the kept docs pull requests and merges as it is; none in a file of before. */
+  private readDocsFacts(projectId: string): DocsFacts {
+    const f = this.docsWaitingFile(projectId);
+    const none: DocsFacts = { waiting: [], merged: [] };
+    if (!f || !existsSync(f)) return none;
+    try {
+      const raw = JSON.parse(readFileSync(f, "utf8")) as { docs?: unknown; merged?: unknown };
+      const fact = (x: unknown): DocsPullRequestFact | null => {
+        const o = x as Partial<MergedAsIsFact> | null;
+        return o &&
+          typeof o.number === "number" &&
+          typeof o.url === "string" &&
+          typeof o.title === "string"
+          ? { number: o.number, url: o.url, title: o.title }
+          : null;
+      };
+      const waiting = (Array.isArray(raw.docs) ? raw.docs : [])
+        .map(fact)
+        .filter((x): x is DocsPullRequestFact => !!x);
+      const merged: MergedAsIsFact[] = [];
+      for (const x of Array.isArray(raw.merged) ? raw.merged : []) {
+        const base = fact(x);
+        const o = x as Partial<MergedAsIsFact>;
+        if (base && (o.kind === "docs" || o.kind === "take_out") && typeof o.at === "string")
+          merged.push({ ...base, kind: o.kind, at: o.at });
+      }
+      return { waiting, merged };
+    } catch {
+      return none;
+    }
+  }
+
   /**
    * The listing's docs count, kept on disk when it changed (one small write, no GitHub read).
    * w8i-redo-minor-a (W8h-wr7-doneline, W8d-left-8): a changed count tells the project's screens
    * (`docsCounted`), so the header reads it again with this listing's count; before, the header
    * kept the count of the listing before until something else made it read again.
    */
-  private keepDocsWaiting(projectId: string, n: number): void {
-    if (this.docsWaiting(projectId) === n) return;
+  private keepDocsWaiting(
+    projectId: string,
+    waiting: readonly DocsPullRequestFact[],
+    merged: readonly MergedAsIsFact[] = this.docsFacts(projectId).merged,
+  ): void {
+    const n = waiting.length;
+    const was = this.docsFacts(projectId);
+    const counted = this.docsWaiting(projectId) !== n;
+    // U-105 (F15): the docs pull requests by name too, and the merges as it is.
+    const named =
+      JSON.stringify(was.waiting) !== JSON.stringify(waiting) ||
+      JSON.stringify(was.merged) !== JSON.stringify(merged);
+    if (!counted && !named) return;
     this.docsOffered.set(projectId, n);
-    this.deps.docsCounted?.(projectId);
+    this.docsKept.set(projectId, { waiting: [...waiting], merged: [...merged] });
+    if (counted) this.deps.docsCounted?.(projectId);
     const f = this.docsWaitingFile(projectId);
     if (!f) return;
     try {
       mkdirSync(dirname(f), { recursive: true });
       const tmp = `${f}.tmp`;
-      writeFileSync(tmp, `${JSON.stringify({ v: 1, docsWaiting: n })}\n`);
+      writeFileSync(tmp, `${JSON.stringify({ v: 1, docsWaiting: n, docs: waiting, merged })}\n`);
       renameSync(tmp, f);
     } catch (e) {
       this.logger.warn("docs count not kept", { projectId, error: errorMessage(e) });
     }
+  }
+
+  /**
+   * U-105 (F15): a pull request merged as it is with the app's Merge is kept with when it merged
+   * (no merge record keeps it), and a docs one no longer counts as waiting at once, so the header
+   * and the chat say it is merged before the Overview lists again.
+   */
+  private keepMergedAsIs(projectId: string, row: ProjectPullRequestView): void {
+    if (row.kind !== "docs" && row.kind !== "take_out") return;
+    const was = this.docsFacts(projectId);
+    const at = this.deps.now?.() ?? new Date().toISOString();
+    const merged = [
+      ...was.merged.filter((m) => m.url !== row.url),
+      { number: row.number, url: row.url, title: row.title, kind: row.kind, at },
+    ].slice(-MERGED_AS_IS_KEPT);
+    this.keepDocsWaiting(
+      projectId,
+      was.waiting.filter((w) => w.url !== row.url),
+      merged,
+    );
   }
 
   /**
@@ -802,7 +916,9 @@ export class ProjectPullRequests {
     await this.attachPreview(project.id, prs, rows);
     this.keepDocsWaiting(
       project.id,
-      rows.filter((r) => r.kind === "docs" && r.merge?.canMerge !== false).length,
+      rows
+        .filter((r) => r.kind === "docs" && r.merge?.canMerge !== false)
+        .map((r) => ({ number: r.number, url: r.url, title: r.title })),
     );
     return { repository, waiting: rows, error: null, errorKind: null, mode: modeView };
   }
@@ -965,6 +1081,7 @@ export class ProjectPullRequests {
         });
         if (out.status === "merged") {
           this.docs.delete(row.url);
+          this.keepMergedAsIs(project.id, row);
           // merged-actions: the task's row reads "Taken out in #9".
           if (row.kind === "take_out") await this.deps.takeOuts?.merged(project.id, row.number);
         } else this.docs.set(row.url, { state: "left_to_you", sentence: out.sentence });
