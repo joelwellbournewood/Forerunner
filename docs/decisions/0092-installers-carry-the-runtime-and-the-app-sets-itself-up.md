@@ -215,6 +215,9 @@ Sandbox (Docker)'s Check again, the card's source looked at afresh), and adds "�
 sandbox is ready." or "✗ The Docker sandbox is not ready yet." to its list; while not ready,
 the state, what waits and the one next step for this computer (ADR 0101's amendment of the
 same date), with the Start dialog's link to Settings → Sandbox (Docker); leaving the assistant
-through that link finishes it, as any other way out does. It starts no download itself: Finish
+through that link finishes it, as Start using Forerunner does, with or without a first key (the
+person reached the last step; the sidebar still finishes it only after a first key, U-049).
+Before the second round of the join review it finished only after a first key, so with none the
+assistant opened again at the next start. It starts no download itself: Finish
 restarts the service after a first key, and the restarted service knows nothing of a download
 the earlier one started.

@@ -110,6 +110,10 @@ Problems and their status, released or not, are tracked in
   now say the task is paused and ask 'Resume "X"? …' with Yes, when the chat's answer would
   otherwise have been "Nothing changed, and nothing waits for your yes." Before, that line stood
   alone with Make this a task under it (U-105, F13, ADR 0114).
+- "Go ahead with that" or "proceed with it", said after the chat proposed a change of its own,
+  no longer asks to resume a paused task the line never named. When the chat claims that change
+  without making it, the answer is "Nothing changed, …" again. Before, with one task paused, it
+  asked 'Resume "X"? …' about that task (U-105, F13, ADR 0114).
 - 'continue with "X" now' and "continue with the README task now" now ask to resume the task
   they name. Before, they answered 'Not done: no task matches …' (U-105, F13).
 - A chat change to a task's criteria or what done looks like now says the words it changes
@@ -117,18 +121,27 @@ Problems and their status, released or not, are tracked in
   looks like to "…"'), in the question and after the yes; a long one is quoted from where it
   changes, so words added at its end show, and words it drops are said too ('…, removing "…"').
   Before, it said only "what done looks like" or "the criteria" (U-105, F6, ADR 0030).
+- A new "what done looks like" whose words only moved no longer says ', removing "…"' about
+  words it still holds. Before, 'shows dates and the email' to 'shows the dates and email' read
+  ', removing "dates and the"' (U-105, F6, ADR 0030).
 - Settings → Sandbox (Docker) says **ready** once Download the sandbox has finished. Before, the
   card could keep "downloading", the bar at "9 of 11 parts" and a greyed-out Check again until
   you left Settings, although its own log said the sandbox was downloaded: the background
   service ended the download's progress before it had looked at Docker again. It now looks
   first, and the card reads again until the download no longer shows as running; if it still
   does after about 20 seconds, the card says so and Check again works (U-106).
+- Settings → Sandbox (Docker) no longer keeps a red "network error" under a card that says
+  ready when the download's progress broke off and the card followed the download again
+  (U-106, ADR 0101).
 - The last setup step says where the Docker sandbox stands on this computer (Docker missing,
   not running, the sandbox not downloaded, or ready), that full-review tasks wait until it is
   ready while other tasks run, and the one next step for this computer (Docker or Podman on
   Linux, Docker Desktop on Windows), with a link to Settings → Sandbox (Docker). Before, it said
   "For safer coding tasks, install Docker Desktop; Forerunner works without it." whatever was
   installed (U-106).
+- Leaving the last setup step through **Open Settings → Sandbox (Docker)** finishes the setup
+  assistant, with or without a new key. Before, when no key was added there, the assistant
+  opened again the next time Forerunner started (U-106, ADR 0092).
 - Continue on a research task that paused at its budget no longer starts over. The run that goes
   on is told the pages every paused run since the task last finished read (address and title),
   the pages they could not read, their searches, their notes, the last words of a run that

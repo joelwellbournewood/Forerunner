@@ -148,7 +148,9 @@ the image `ghcr.io/<owner>/forerunner-runner:1.0.4` not downloaded).
   still shows as downloading: click Check again."; Check again is disabled only while the card
   follows a download, never because of a state it read. It follows a download that runs and
   one the daemon is still re-checking (`pulling` with the download done), and follows the same
-  download again after its stream dropped.
+  download again after its stream dropped; following it again clears the dropped stream's error
+  (second round of the join review: after a connection reset, "network error" stayed under a
+  card that had followed again and said ready).
 - **The setup assistant's Done step** (ADR 0092) said "For safer coding tasks, install Docker
   Desktop; Forerunner works without it." as fixed text. Both halves misled: Docker ran and only
   the image was missing, and full-review tasks wait for the sandbox (item 3) instead of running

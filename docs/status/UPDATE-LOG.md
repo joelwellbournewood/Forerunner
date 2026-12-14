@@ -125,7 +125,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-102 | 2026-12-10, the owner's real project (F19) | Merge on a pull request that builds on others merged the first one, then stopped: the next read "changed after the review", lost its Merge button and got an Inbox card, although nothing had changed on it and GitHub said it merges cleanly. | Right after a merge into main, GitHub refuses the next merge for a moment. Forerunner now reads the pull request again, and while it is still the reviewed one it waits a few seconds and merges it, and the chain goes on. If GitHub is still not ready, the row and the session log say "GitHub was still updating #67 after a change to main: press Merge on the Overview in a moment." and the row keeps its Merge button. GitHub's "not mergeable" in that moment is checked the same way; a real conflict is named with its files. Stop all and Quit during those seconds stop the merge before GitHub is asked again (ADR 0111, amendment 2026-12-10). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-103 | 2026-12-10, the owner's real project (F8/F7, task Q) | A researcher with a CHF 0.48 budget read about 20 pages, then "stopped at its budget ... after spending CHF 0.36", and the Inbox said "It stopped before it wrote anything."; Continue started a run that read the same pages again and stopped the same way. A long page was read from its start only, under a note that said "only the first 2048 KiB" were read when far less had been. | Every step is priced as it will be billed: the step that stops offering web search is priced with nothing cached, at the size it will have then, and usually comes before the wrap-up (after a step that reads more than any before it, such as the first, it can be the wrap-up itself, still priced in full); the money kept to finish grows with what the run has read, also after a slow step, so the run is told to wrap up while it can still write (one step that reads several times more than all before it, on a small budget, can still stop it at its budget). Web search on an API key needs a budget of about CHF 0.47 for a research task that writes a file. The run that goes on is told what every paused run since the task last finished did: the pages it read (address and title), the pages it could not read, its searches, its note or, after a hard stop, its last words, and the files it changed; it reads a page again only for a passage it needs. The researcher writes its answer file early and adds to it while it reads. A long page comes in parts, each with a note saying where it was cut and how to read on (ADR 0112 and ADR 0107, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-104 | 2026-12-10, the owner's real project (F24) | The reviewer accepted work that missed the brief or a skill, with grades 80 to 93: the kite club's tests rewrote kite/events.js and nine calendar files while other tests read them (about 1 run in 30 failed) and a wrong time planted in a committed file was overwritten by every run; pages broke the house-style skill; tests broke the kite-tests skill the person's Redo note asked for; research whose main ask was only marked unverified passed. And every accepted task read "Reviewed", although the critic had written down points such as "no Apple source for opening an .ics file on an iPhone" or "the page was not tried in a browser", and an earlier serious finding written down again on the accept was stored as fixed. | Part A: every check of a review runs inside a watch of the task's folder. A file a check changed or deleted is put back as it was, so the reviewer reads the committed work; a file the review could not see before the check is never deleted, and a link a check makes is never followed. A test run that writes into the project is a finding the code makes: it sends the work back when the task added or edited a test or one of the files written, and is told, not blamed, otherwise. "See what was checked" lists every file a check wrote. Part B: the reviewer gets the text of each skill the task's run had, answers for each one, and sends back work that breaks one, with the skill named; a skill on only for the specialist, or switched on after the session started, reaches it too, and its own skills guide the review. Your notes for the task, typed with a button or given in chat in your own words, and the note you type in Start for the session the work was done in, reach it as asks to check. Your skills and notes come before the plan's wording, so a task no longer goes back and forth between the two. Part C: the row says "Accepted, with 2 points from the critic" and the drawer lists the points (at most three, then "and N more in the review"); notes are not counted; an accept that writes an earlier serious finding down again does not mark it fixed; the drawer says only what the work was read against (ADR 0104, 0028, 0042 and 0124, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-105 | 2026-12-10, the owner's real project (F15, F13, F6) | Two minutes after you merged the docs pull request with Merge, the chat said "Nothing has been merged yet today", and while it waited the chat did not know it, though the header said "and the docs one". 'I have seen the season page now, go on with "<a task you paused>"' got "Nothing changed, and nothing waits for your yes." with only Make this a task under it. A chat change to a task read back only 'Change "Build kite/season.html with month filter and Next club day line": what done looks like?' and, after Yes, 'Changed "…": what done looks like.', so you could not see the new words (a change of criteria said only "the criteria"). | The chat is told about the docs pull request that waits and every pull request merged as it is with Merge (docs and take-outs), with the day it merged, from what the header reads; the header stops counting a docs pull request as soon as Merge merges it. "Go on with X" (carry on, continue) on a task you paused asks 'Resume "X"? It is ready again. It runs at your next Start.' with Yes and Undo, with no model call; the words are matched against all the project's tasks, so a ready task's title never resumes another. A change's question and its done line quote the new outcome and each criterion added, changed or removed; a long one is quoted from where it changes, the unchanged start cut to "…" (ADR 0114, 0111 and 0030, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-105 | 2026-12-10, the owner's real project (F15, F13, F6) | Two minutes after you merged the docs pull request with Merge, the chat said "Nothing has been merged yet today", and while it waited the chat did not know it, though the header said "and the docs one". 'I have seen the season page now, go on with "<a task you paused>"' got "Nothing changed, and nothing waits for your yes." with only Make this a task under it. A chat change to a task read back only 'Change "Build kite/season.html with month filter and Next club day line": what done looks like?' and, after Yes, 'Changed "…": what done looks like.', so you could not see the new words (a change of criteria said only "the criteria"). | The chat is told about the docs pull request that waits and every pull request merged as it is with Merge (docs and take-outs), with the day it merged, from what the header reads; the header stops counting a docs pull request as soon as Merge merges it. "Go on with X" (carry on, continue) on a task you paused asks 'Resume "X"? It is ready again. It runs at your next Start.' with Yes and Undo, with no model call; the words are matched against all the project's tasks, so a ready task's title never resumes another. A change's question and its done line quote the new outcome and each criterion added, changed or removed; a long one is quoted from where it changes, the unchanged start cut to "…" (ADR 0114, 0111 and 0030, amendments of 2026-12-13). Join review: "thanks" also after a comma; words two paused tasks share get both titles; after a change the chat claimed but did not make, 'go ahead with "X"' or "go on with it" asks to resume the paused task (not "go ahead with that"); a new outcome that drops words adds ', removing "…"' (not for words that only moved). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-106 | 2026-12-10, the owner's real project (F3, F1) | After **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker) kept "downloading", the bar at "9 of 11 parts" and "image ... is not on this computer", with Check again greyed out, although its own log ended "the sandbox ... is downloaded"; only leaving Settings and coming back cleared it. The last setup step said "For safer coding tasks, install Docker Desktop; Forerunner works without it." while Docker was running on that Linux computer and only the sandbox was not downloaded, and full-review tasks do not run without it: they wait. | The background service looks at Docker again before it ends the download's progress, so the card reads the new state; the card also reads again until the download no longer shows as running, says so if it still does after about 20 seconds, and Check again is greyed out only while it follows a download. The last setup step says where the sandbox stands on this computer, what waits without it, and the one next step (ADR 0101 and 0092, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
@@ -793,6 +793,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     example "…".'); before, the line went to the model. 'Go ahead with "X"', 'Let's continue
     with "X"' and "go on with it" (one task paused), which go to the model, answer '"X" is
     paused.' with its Resume question when the chat would otherwise say "Nothing changed, ...".
+    Second round of the join review: "go ahead with that" or "proceed with it" (words that only
+    point) answer what the chat itself proposed ("Shall I add the criterion?"), so they keep
+    "Nothing changed, ..." when the chat claims a change it did not make; before, they got '"X"
+    is paused. Resume "X"?' about a task the line never meant. "Go on with that" and a line that
+    names the paused task still ask to resume it.
   - F6: the question, the done line and the change card quote what changed: 'what done looks
     like to "…"' (cut at a word with "…" past 120 characters), 'a new criterion "…"', 'the
     criterion "<old>" to "<new>"', 'the criterion "…" removed', '3 new criteria: "…", "…" and 1
@@ -808,7 +813,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     said after the edit's other changes: 'what done looks like to "…for each club day", removing
     "It shows the contact email, and leader first names only if…"'. Before, the real rewrite,
     which dropped the calendar links, the email and the leaders, read back with only the new
-    words.
+    words. Second round: words that only moved are not said as removed (before, 'shows dates and
+    the email' to 'shows the dates and email' read ', removing "dates and the"').
 - **Tests:** each failed before its fix.
   - F15: `apps/ui/test/real-daemon-merge.test.ts` "U-105 (F15)". Through the composed daemon with
     the fake GitHub: before the merge, the chat's facts name the docs pull request that waits
@@ -823,8 +829,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     quote then "task", the title unquoted, a quote then "now", and a few words of the title then
     "task now" read back the resume. "U-105 (F13), join review": words two paused tasks share are
     answered with both titles and no model call; the model's claim after 'go ahead with "X"', 'Let's
-    continue with "X"' and "go on with it" reads back the Resume. `apps/ui/test/chat.test.tsx`
-    "U-105 (F13)": the screen shows the question with Yes and no Make this a task.
+    continue with "X"' and "go on with it" reads back the Resume; after the chat's own proposal,
+    "go ahead with that" and "proceed with it" keep "Nothing changed, ...", while "go on with
+    that" and 'go ahead with "X"' read back the Resume. `apps/ui/test/chat.test.tsx` "U-105
+    (F13)": the screen shows the question with Yes and no Make this a task, for the live line and
+    for it with ", thanks".
     `packages/commands/test/intent.test.ts` "U-105 (F13)": the lines `goOnTaskOf` reads and those it
     leaves to the model, and the parser's "one task by name" case ('continue with "X" now',
     "continue with the next task").
@@ -832,8 +841,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     daemon's chat route (question and done line) and the drawer's `PUT /tasks/:id`. "U-105 (F6),
     review": the real task's month-filter criterion and outcome with words added at the end,
     through the chat route and `PUT /tasks/:id`; join review: the real rewrite and a dropped
-    last sentence say what they remove. `apps/ui/test/fake-drift-w8i.test.tsx` "U-105 (F6),
-    review": the fake daemon's Edit line says the same.
+    last sentence say what they remove; "U-105 (F6), join review": words that only move say no
+    'removing'. `apps/ui/test/fake-drift-w8i.test.tsx` "U-105 (F6), review": the fake daemon's
+    Edit line says the same.
 - **Check in the app:**
   1. Open a project with a repository whose docs pull request waits: the Overview lists "The
      project's standard docs" with Merge, and the Done header ends "and the docs one wait for
@@ -866,7 +876,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       comes; press **No**. With one task paused, type: go ahead with "<its title>". The reply
       never ends at "Nothing changed, and nothing waits for your yes.": either the Resume
       question comes, after '"<its title>" is paused.' when the chat's own answer said it was
-      done, or the chat answers in words. Press **No**.
+      done, or the chat answers in words. Press **No**. Still with one task paused, ask
+      something the chat answers with a proposal, for example: should "<another task's title>"
+      also check that the page shows the dates? When it asks whether to add it, type: go ahead
+      with that. The reply is about that change (a question with Yes and No, the change done,
+      or "Nothing changed, ..."), never '"<the paused task>" is paused.'. Press **No** if a
+      question comes.
   11. In Chat, ask to add a criterion to a task, for example: Add to "<a task's title>" the
       criterion: the month filter has an All months choice, shown first. The question names the
       new criterion in quotes, 'Change "<title>": a new criterion "…"?'. Press **Yes**: the done
@@ -878,7 +893,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       long "what done looks like": the question quotes from a few words before the new sentence,
       starting with "…", and shows the new sentence. Press **No**. Ask to drop the last sentence
       of what done looks like: the question ends ', removing "<the sentence>"?' (long words end
-      with "…"). Press **No**.
+      with "…"). Press **No**. Ask to change what done looks like by only moving its words (for
+      example "shows dates and the email" to "shows the dates and email"): the question has no
+      ', removing'. Press **No**.
   14. Ask to add words at the end of one of the task's long criteria, for example: in "<title>",
       add to the month filter criterion that 'All months' is shown first. The question shows
       the new words: 'the criterion "…<its last words>" to "…<its last words>; <the new
@@ -923,7 +940,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     follows a download. Settings opened while the service still looks at Docker after a
     download follows it to its end too (before, the card followed only a download still
     running and kept "downloading"), and a progress stream that drops while the same download
-    runs is followed again from where it stopped (join review).
+    runs is followed again from where it stopped (join review). Second round: once it is
+    followed again, the error of a stream that broke off (a connection reset) is cleared;
+    before, "network error" stayed under a card that said ready.
   - The last setup step looks at the sandbox as Check again does and adds "✓ The Docker sandbox
     is ready." or "✗ The Docker sandbox is not ready yet." to its list. While not ready it says
     the state in the card's words, "Full-review tasks run their tests and builds in the Docker
@@ -932,7 +951,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     or Podman on Linux, "click Download the sandbox (about 638 MB) in Settings → Sandbox
     (Docker)" when only the sandbox is missing), with **Get Docker Desktop** when Docker is not
     installed on Windows, and the Start dialog's link **Open Settings → Sandbox (Docker)**
-    (leaving the assistant through it finishes the assistant, as the sidebar does, U-049). The
+    (leaving the assistant through it finishes the assistant, as **Start using Forerunner**
+    does, with or without a first key; second round of the join review: before, it finished
+    only after a first key, so with none the assistant opened again at the next start). The
     Docker sentence left the money line. The step starts no download itself: Finish restarts
     the background service after a first key, and the restarted service would know nothing of
     it.
@@ -943,9 +964,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   ends (U-106)": the real service with a re-check 200 ms slow, a download that worked and one
   that failed, and Settings opened during the re-check), `apps/ui/test/settings-sandbox.test.tsx`
   ("U-106: ...", with the stand-in service answering "pulling" once, or always, after the
-  stream, Settings opened during the re-check, and a stream that drops),
+  stream, Settings opened during the re-check, and a stream that drops, cleanly or with an
+  error that must not stay once the card follows again),
   `apps/ui/test/setup-assistant.test.tsx` ("U-106: the Done step says where the Docker sandbox
-  stands": Linux and Windows, each state, and the link to Settings) and
+  stands": Linux and Windows, each state, and the link to Settings, which finishes the
+  assistant with or without a new key: it does not open again at the next start) and
   `apps/ui/test/real-daemon-setup-cap.test.ts` ("U-106: ...", the real service's answer).
 - **Check in the app:**
   1. On a computer with Docker running and the sandbox not downloaded (Linux: `docker rmi
@@ -968,14 +991,19 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      the sandbox**. While it runs, **Check again** is greyed out. When the log says "the
      sandbox ... is downloaded", within a second or two the badge says **ready**, the bar is
      gone, the headline reads "Ready: full-review tasks run in ..." and **Check again** can be
-     clicked, without leaving Settings. (To see it once more: `docker rmi` the image, click
-     **Check again**, **Download the sandbox**, open another page while it runs and come back
-     to Settings: the card follows the download to its end and says **ready** by itself.)
+     clicked, without leaving Settings, and no red error line stays under the card. (To see
+     it once more: `docker rmi` the image, click **Check again**, **Download the sandbox**,
+     open another page while it runs and come back to Settings: the card follows the download
+     to its end and says **ready** by itself.)
   4. Go back to the last setup step (Settings → Accounts and keys, **Open the setup
      assistant**): its list reads "✓ The Docker sandbox is ready." with no "Next:" line.
   5. On Windows without Docker Desktop, the last setup step says "Docker is not installed on
      this computer." with "Next: install Docker Desktop and start it, then Check again in
      Settings → Sandbox (Docker)." and a **Get Docker Desktop** link that opens the browser.
+  6. On a fresh install (or a new data folder) where Claude is already connected when the
+     assistant opens (a Claude subscription found) and the sandbox is not downloaded, add no
+     key, skip GitHub, and on the last step click **Open Settings → Sandbox (Docker)**. Quit
+     Forerunner from the tray and open it again: it does not open on the setup assistant.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

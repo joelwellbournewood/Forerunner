@@ -4963,7 +4963,11 @@ no "Make this a task" (the turn is no notice). The guard still logs what it caug
 Before, the reply was the guard's line alone. A line that asks for more, and "it" with two paused
 tasks, keep the guard's line. Test: "U-105 (F13), join review: a 'go on' line the app leaves to
 the model ..." in `apps/ui/test/real-daemon-tasks.test.ts` (the model's claim and its ask in
-words, on every call of the turn).
+words, on every call of the turn). Second join review: "go ahead with that" or "proceed with it"
+(words that only point after "go ahead" or "proceed") keep the guard's line too, since they answer
+the model's own proposal ("Shall I add the criterion?"); "go on with that" and a line that names
+the paused task still read back its Resume (test "U-105 (F13), join review: 'go ahead with that'
+...").
 
 **Recall: chat looks up anything recorded (d1109-chat-recall, ADR 0114; U-092).** Two read-only
 tools beside the four of `read-tools.ts`, registered after them on every turn (the tool list goes

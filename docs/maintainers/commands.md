@@ -1525,9 +1525,10 @@ checked it. Continue with the short note task now"), and returns X: a title in d
 single quotes as written, else the words with "the", "task" and a trailing "now", "please",
 "again" or "thanks" dropped, with or without a comma before it ('go on with "X", thanks': join
 review; before, the comma sent the line to the model). Null for a question, a line in the data
-envelope, a line over 500 characters, a clause before the verb that asks for something ("change the title, go on with ..."), a tail after X
-that is not a filler ("... and also add a line to it", "... and then the README") and a name
-with a comma, "and", "then", "but" or "also" in it. It is not a parser pattern: the
+envelope, a line over 500 characters, a clause before the verb that asks for something ("change
+the title, go on with ..."), a tail after X that is not a filler ("... and also add a line to
+it", "... and then the README") and a name with a comma, "and", "then", "but" or "also" in it.
+It is not a parser pattern: the
 conversation agent reads it only after the parser found no command, and acts only when X names
 exactly one task among all of the project's tasks and that task is paused (runtime.md, "A paused
 task gone on with"). Live (10 Dec 2026) such a line went to the model, which asked in words; the
@@ -1562,6 +1563,15 @@ with "now" or "thanks" after them); null for a question, a line that asks for mo
 add a line ... to it") and "the next task". The conversation agent reads it only after the claim
 guard put "Nothing changed" in place of the model's answer (runtime.md, "A paused task gone on
 with"). Tests: `test/intent.test.ts` "join review: after the claim guard, ...".
+Words that only point count only after "go on", "carry on", "continue" and the other verbs of
+`GO_ON_RE`, not after "go ahead" or "proceed" (null): those answer what the model proposed
+("Shall I add the criterion?" then "go ahead with that"), and read as the one paused task's Resume
+they gave '"X" is paused. Resume "X"?' about a task the line never meant (second join review).
+`goOnParts` gives `goOnRest`'s words with the verb (`GO_ON_RE`'s `verb` group); the pointer test
+runs on the line before "go ahead" is read as "go on". A title after "go ahead" or "proceed" still
+counts. Tests: `test/intent.test.ts` "join review: words that only point after 'go ahead' or
+'proceed' ..."; `apps/ui/test/real-daemon-tasks.test.ts` "U-105 (F13), join review: 'go ahead
+with that' ...".
 
 **task.update's words (`editWords`, `criteriaWords`, `saidQuote` in `src/commands/task.ts`, F6).**
 The read-back, the done sentence and the change card's new value quote what changed: 'what done
@@ -1605,3 +1615,9 @@ dropped) read back with only the new words. The task check's suggestion cards (`
 Tests: "U-105 (F6)" and "U-105 (F6), review" in `apps/ui/test/real-daemon-tasks.test.ts` (the real
 rewrite, a dropped last sentence through the chat route and `PUT /tasks/:id`);
 `apps/ui/test/fake-drift-w8i.test.tsx` "U-105 (F6), review" (the fake daemon's line).
+Second join review: when every one of those words is still in the new outcome (words that only
+moved: 'shows dates and the email' to 'shows the dates and email' read ', removing "dates and
+the"' before), nothing is said as removed; the words are compared without end marks and case. Tests:
+"U-105 (F6), join review: an outcome whose words only move ..." in
+`apps/ui/test/real-daemon-tasks.test.ts` (`PUT /tasks/:id`) and its fake twin in
+`apps/ui/test/fake-drift-w8i.test.tsx`.

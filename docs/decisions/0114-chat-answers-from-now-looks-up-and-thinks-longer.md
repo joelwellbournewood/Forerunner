@@ -421,8 +421,7 @@ it. Decided:
    "please" or "thanks" after it (also after a comma, 'go on with "X", thanks'), and a title said
    unquoted, read as the task's name even when the title holds a word that elsewhere asks for
    more ("Add a short note ..."); the parser's "resume X" and "continue with X" drop the same
-   trailing words ('continue with "X" now' looked for a task
-   named '"X" now').
+   trailing words ('continue with "X" now' looked for a task named '"X" now').
    (Join review, 2026-12-14.) Words that two or more paused tasks share are answered without the
    model, with their titles, as 'resume "X"' refuses words that fit several tasks: '2 paused
    tasks match "season page": "…" and "…". Say more of the title, for example "…".' Before, the
@@ -431,3 +430,8 @@ it. Decided:
    continue with "X"', "go on with it" when exactly one task is paused) that names exactly one
    task the person paused is answered '"X" is paused.' with that task's Resume read-back, Yes and
    No. Before, the reply was "Nothing changed, ..." with only "Make this a task" under it.
+   (Join review, second round, 2026-12-14.) Words that only point ("it", "that", "the task")
+   count after "go on", "carry on", "continue" and the like, not after "go ahead" or "proceed":
+   those answer what the model proposed ("Shall I add the criterion?", then "go ahead with
+   that"), and read as the paused task's Resume they asked about a task the line never meant.
+   They keep the guard's "Nothing changed, ...". A title after "go ahead" still counts.

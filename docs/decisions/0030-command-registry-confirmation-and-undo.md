@@ -135,4 +135,6 @@ rules are unchanged.
   other changes, so the removed words cannot be read as the change named after them. Before, the
   real run's rewrite, which dropped the calendar links, the email and the leaders, read back with
   only the new words. The task check's suggestion cards (`proposalLine`) are unchanged: they do
-  not hold the old outcome.
+  not hold the old outcome. (Second round of the join review.) Nothing is said as removed when
+  every one of those words is still in the new outcome: before, words that only moved ('shows
+  dates and the email' to 'shows the dates and email') read ', removing "dates and the"'.
