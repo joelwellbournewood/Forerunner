@@ -921,8 +921,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   ("U-106: ...", with the stand-in service answering "pulling" once, or always, after the
   stream, Settings opened during the re-check, and a stream that drops),
   `apps/ui/test/setup-assistant.test.tsx` ("U-106: the Done step says where the Docker sandbox
-  stands": Linux and Windows, each state, and the link to Settings) and `apps/ui/test/real-daemon-setup-cap.test.ts`
-  ("U-106: ...", the real service's answer).
+  stands": Linux and Windows, each state, and the link to Settings) and
+  `apps/ui/test/real-daemon-setup-cap.test.ts` ("U-106: ...", the real service's answer).
 - **Check in the app:**
   1. On a computer with Docker running and the sandbox not downloaded (Linux: `docker rmi
      ghcr.io/<owner>/forerunner-runner:<version>`), open Settings → Accounts and keys, click
@@ -933,13 +933,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      in Settings → Sandbox (Docker)." On Linux the step names no Docker Desktop, and nowhere
      does it say "works without it". The link **Open Settings → Sandbox (Docker)** at its end
      opens that card in Settings, with **Download the sandbox (about 638 MB)**.
-  2. Stop Docker (Linux: `sudo systemctl stop docker.socket docker.service`, or stop the
-     `dockerd` you started by hand; stopping `docker` alone leaves `docker.socket` on, and
-     the step's own `docker info` starts Docker again; Windows: quit Docker Desktop) and go to
-     the last step again: "Docker is installed but not running." and "Next: start Docker, then
-     Check again in Settings → Sandbox (Docker)." ("start Docker Desktop, ..." on Windows).
-     Start Docker again (Linux: `sudo systemctl start docker.socket docker.service`, or start
-     `dockerd` again).
+  2. On a computer without Podman, stop Docker (Linux: `sudo systemctl stop docker.socket
+     docker.service`, or stop the `dockerd` you started by hand; stopping `docker` alone leaves
+     `docker.socket` on, and the check itself starts Docker again; Windows: quit Docker
+     Desktop) and go to the last step again: "Docker is installed but not running." and "Next:
+     start Docker, then Check again in Settings → Sandbox (Docker)." ("start Docker Desktop,
+     ..." on Windows). Start Docker again (Linux: `sudo systemctl start docker.socket
+     docker.service`, or start `dockerd` again).
   3. Click **Start using Forerunner**, open Settings → Sandbox (Docker) and click **Download
      the sandbox**. While it runs, **Check again** is greyed out. When the log says "the
      sandbox ... is downloaded", within a second or two the badge says **ready**, the bar is
@@ -948,8 +948,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      **Check again**, **Download the sandbox**, open another page while it runs and come back
      to Settings: the card follows the download to its end and says **ready** by itself.)
   4. Go back to the last setup step (Settings → Accounts and keys, **Open the setup
-     assistant**): its list reads "✓ The
-     Docker sandbox is ready." with no "Next:" line.
+     assistant**): its list reads "✓ The Docker sandbox is ready." with no "Next:" line.
   5. On Windows without Docker Desktop, the last setup step says "Docker is not installed on
      this computer." with "Next: install Docker Desktop and start it, then Check again in
      Settings → Sandbox (Docker)." and a **Get Docker Desktop** link that opens the browser.
