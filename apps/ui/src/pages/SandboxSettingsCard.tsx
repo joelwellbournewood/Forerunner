@@ -125,6 +125,8 @@ export function SandboxSettingsCard() {
               if (next.pull.id !== attached.current) break;
               await pause(statusRereadDelay(refollows), controller.signal);
               if (controller.signal.aborted) return;
+              // U-106 join review: the dropped stream's error is over once it is followed again.
+              setError(null);
               follow(lastSeq.current, refollows + 1);
               return;
             }

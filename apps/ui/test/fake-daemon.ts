@@ -678,8 +678,10 @@ export interface FakeDaemonOptions {
   /**
    * U-106 join review: the first events stream of a download drops after its first two entries
    * while the download keeps running; a stream opened again gives the rest and the end.
+   * `"with an error"`: the first stream's body fails after those entries (a connection reset:
+   * `TypeError("network error")`) instead of ending cleanly.
    */
-  sandboxDropFirstStream?: boolean;
+  sandboxDropFirstStream?: boolean | "with an error";
 }
 
 /** `GET /sandbox` as the daemon words it, from the same words module. */
@@ -7920,6 +7922,20 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // The connection drops after two entries; the download itself keeps running.
       sandboxStreamDropped = true;
       const sent = state.sandboxEntries.filter((e) => e.seq > after && e.seq <= 2);
+      if (options.sandboxDropFirstStream === "with an error") {
+        const text = sent
+          .map((e) => `event: sandbox.pull\ndata: ${JSON.stringify(e)}\nid: ${e.seq}\n\n`)
+          .join("");
+        // The entries are read first; the next read fails (an error drops what is queued).
+        let pulls = 0;
+        const body = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (pulls++ === 0) controller.enqueue(new TextEncoder().encode(text));
+            else controller.error(new TypeError("network error"));
+          },
+        });
+        return new Response(body, { headers: { "content-type": "text/event-stream" } });
+      }
       return streamSSE(c, async (stream) => {
         for (const e of sent)
           await stream.writeSSE({

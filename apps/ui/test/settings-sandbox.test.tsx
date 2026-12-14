@@ -194,6 +194,31 @@ describe("Settings: Sandbox (Docker)", () => {
     expect(harness.daemon.state.sandboxStreamsAfter).toEqual([0, 2]);
   });
 
+  /**
+   * U-106 join review: the stream drops with an error (a connection reset), not a clean end. The
+   * card showed the error, followed the same download again and ended ready, with the dropped
+   * stream's error still under it. Following again clears it.
+   */
+  it("U-106: the stream drops with an error while the download still runs: followed again, ready, and no error left", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({
+      sandbox: { state: "image_missing", platform: "linux" },
+      sandboxDropFirstStream: "with an error",
+    });
+    renderApp("/settings", harness);
+    const card = await screen.findByTestId("sandbox-settings");
+    await user.click(await within(card).findByTestId("sandbox-download"));
+    await waitFor(() =>
+      expect(within(card).getByTestId("sandbox-state")).toHaveTextContent("ready"),
+    );
+    expect(within(card).getByTestId("sandbox-progress-log")).toHaveTextContent(
+      "the sandbox ghcr.io/test-owner/forerunner-runner:1.0.5 is downloaded",
+    );
+    expect(harness.daemon.state.sandboxStreamsAfter).toEqual([0, 2]);
+    expect(within(card).queryByTestId("sandbox-error")).toBeNull();
+    expect(card).not.toHaveTextContent("network error");
+  });
+
   it("a source checkout's local image: the build command, no Download", async () => {
     renderApp(
       "/settings",
