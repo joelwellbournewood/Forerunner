@@ -953,8 +953,11 @@ afterAll then failed with "could not remove 1 test home(s)" (EBUSY on the projec
   "alpha was fetched": the list after the merge shared a read that had fetched before it). With
   every start delayed alike the case fails from 0.24 s a start (0.22 s passes), at the first
   list ("expected [] to deeply equal [ 'beta-notes' ]": a first read, with the copy's making,
-  is about 24 git starts, not 11); with beta at 0.15 s and alpha at 0.45 to 0.6 s it fails at
-  "alpha was fetched", at 0.7 s with "expected [] ..." after the merge. The case now waits for
+  is 12 git starts: the clone, six calls that set up the copy, `remote get-url`,
+  `fetch --prune`, `rev-parse`, `ls-tree` and one `cat-file`, counted in two runs with a `git`
+  first on `PATH` that logs each start's argv, then runs the real one); with beta at 0.15 s and
+  alpha at 0.45 to 0.6 s it fails at "alpha was fetched", at 0.7 s with "expected [] ..." after
+  the merge. The case now waits for
   the reads themselves (`rt.skills.catalog.forProject`, which shares a read going on or makes
   one) before the merge and before each list whose rows it checks, and checks a list it does
   not wait for only for what it promises (the last read's list, or "still being read" for a

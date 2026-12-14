@@ -218,3 +218,13 @@ w6-android-inbox (revise 74): finding 4, the stand-in's failure rates (8/20, 4/2
   (download-artifact fetched docker/build-push-action's record). Fixed in d8e3fb4, with the
   sums, the dispatch trigger and the version check (`scripts/release-version.mjs`; the
   committed version is `1.0.0-rc.2`) after two reviews. Re-test: the rc.2 tag.
+
+## Open review findings of 2026-12-14 (ci-win-skillsauth: Quit waits for a skills read)
+
+Found by the fix's review and left as they are; no code was changed for them. Nothing here stops
+work.
+
+- Git that a skill source or the skill library starts inside a request (Find skills, Fetch, Check for updates, Update: `packages/runtime/src/skills/source-git.ts`, `skills/fetch.ts`) is not waited for by `RuntimeApp.close` (`daemon/compose.ts`); the server's stop (`daemon/server.ts`) waits at most 3 s for the response.
+- `RepoSkills.close` (`skills/repo.ts`) has no time limit of its own: a read whose fetch hangs (30 s) or whose first read clones the copy (5 min) holds Quit until `EXIT_DEADLINE_MS` (8 s, `cli/main.ts`), and `process.exit` then runs without the closes after it, as with the copy refreshes' wait before it.
+- `RepoSkills.close` marks the reads closed only when `RuntimeApp.close` reaches it, so a read asked during the waits before it (a list, a run's skills) still starts; it is waited for, so nothing is left running, and Quit only takes longer.
+- After the close, a project with a list kept on disk reads as `unreachable` (its kept list, "cannot be read now"), not as `REPO_READ_CLOSING` ("Forerunner is closing"), which only a project with nothing kept gets (`RepoSkills.read`, `skills/repo.ts`).

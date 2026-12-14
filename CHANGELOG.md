@@ -279,12 +279,13 @@ Problems and their status, released or not, are tracked in
   docs pull request by itself (U-107, F18).
 - The plan's docs, sent again when the app starts after a cut, also close the docs pull request
   of a plan you rejected before (as the approval does) when they keep your commit on the plan's
-  pull request. A commit you push while they are being sent again stays, and the plan card links
-  the open pull request instead of saying the docs went to this computer. A failed look-up on
-  GitHub no longer stops them, except on a docs branch Forerunner has no record of: there
-  nothing is sent to GitHub, so a commit you pushed stays, and the docs are written to this
-  computer instead: the plan card says they went to this computer, with GitHub's words (on a
-  project you took over, the Overview offers Try again) (U-107, F18, ADR 0058).
+  pull request. A commit you push while they are being sent again stays, and Forerunner keeps
+  the open docs pull request as the plan's instead of writing the docs to this computer. A
+  failed look-up on GitHub no longer stops them, except on a docs branch Forerunner has
+  no record of: there nothing is sent to GitHub, so a commit you pushed stays, and the docs are
+  written to this computer instead. On a project you took over whose default branch on GitHub
+  still names the other project, the Overview and Docs then say the docs pull request could not
+  be opened, with Try again (U-107, F18, ADR 0058).
 - Reject on a plan says what it still does: on a repository "Nothing from this plan is written.
   Forerunner opens a pull request with any standard docs the repository lacks.". It said
   "Nothing is written.", and the project page's "You rejected the plan. Nothing was written."

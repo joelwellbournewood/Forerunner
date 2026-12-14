@@ -1146,14 +1146,17 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     - The plan's docs sent again at a start that keep the person's commit close the project's
       older docs pull request with "Replaced by #N, ...", as the other paths do; one someone
       pushed to stays open.
-    - A push the person makes while they are sent again stays, and the card and the Overview
-      name the open pull request instead of this computer's folder. A failed list of open pull
+    - A push the person makes while they are sent again stays, and Forerunner keeps the open
+      pull request as the plan's (the stored card and the project's record name it) instead of
+      writing the docs to this computer. A failed list of open pull
       requests no longer stops the write: it pushes with Forerunner's recorded head as the
       lease, so a commit someone pushed on top of it is not replaced. With no head recorded for
       the branch, the write stops there as in the fifth round and pushes nothing: the docs are
-      written to this computer instead, and the plan card says they went to this computer, with
-      GitHub's words (on a project taken over from another, the Overview offers Try again). (J1,
-      at the join: it pushed with git's bare lease, which replaced the person's commit.)
+      written to this computer instead (the stored card keeps GitHub's words; no screen shows
+      them). On a project taken over from another whose default branch on GitHub still names
+      that project, the Overview and Docs say the docs pull request could not be opened, with
+      Try again. (J1, at the join: it pushed with git's bare lease, which replaced the person's
+      commit.)
   - F18 with U-105 (the join's review): a docs pull request Forerunner closes itself (replaced
     by the approved plan's docs with "Replaced by #N, ...", or left with nothing to add when a
     task starts or at Merge) leaves the header's count and what the chat is told at once.
@@ -1183,14 +1186,15 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     not through a task start and a Merge; the head checks that guard a rebuild are each covered
     by another, and the tests pin only some pairs (ADR 0058, sixth round, point 6); and when the
     list of open pull requests fails and the person had pushed before the start, the person's
-    commit stays but the card says the docs went to this computer. Named at the join (J3), also
+    commit stays but the docs are written to this computer, as if the pull request could not be
+    opened. Named at the join (J3), also
     left as they are:
     - After a Merge that found a failed check, the row keeps "A check failed on #N (...): fix
       it, or merge it on GitHub." after the check is run again and passes, until the next
       Merge or a restart. Merge still merges it.
     - When GitHub's list of open pull requests fails twice in one resent write (before the push
-      and again after GitHub refuses a second pull request on the branch), the plan card says
-      the docs went to this computer, with GitHub's refusal, while the pull request is open
+      and again after GitHub refuses a second pull request on the branch), the docs are written
+      to this computer (the stored card keeps GitHub's refusal) while the pull request is open
       with Forerunner's push on it.
     - A push that git reports as failed although it reached GitHub leaves that docs pull
       request not counted as Forerunner's own: a later clash with main keeps "resolve the

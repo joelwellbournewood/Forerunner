@@ -4359,7 +4359,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ...(opts.startServices !== false ? { start: (req: StartRequest) => personStart(req) } : {}),
     // The draft ended (filed or failed): the screens re-read the project's status sentence.
     onDrafted: (projectId) => events.emit("project", { id: projectId }),
-    // U-105 with U-107: the docs pull request the approved plan's replaced stops counting at once.
+    // U-105 with U-107: when the approved plan's docs pull request replaces an older one (closed
+    // with "Replaced by #N"), the header and the chat stop counting the closed one at once.
     docsClosed: (projectId, url) => pullRequests.docsClosedHere(projectId, url),
   });
   // F18 (U-107, round 3): Forerunner's own docs pull requests rebuilt at a task's start (the PR
