@@ -54,6 +54,7 @@ import {
   type FirstCallGate,
   firstCallGate,
   gatedFetch,
+  inProcessFetch,
   NO_ENGINE,
   REGISTRY,
   WAITING_CALL,
@@ -3095,7 +3096,7 @@ describe("d1109-run-visible, run C", () => {
         platform: null,
         shellVersion: null,
       },
-      (input, init) => Promise.resolve(app.request(input, init)),
+      inProcessFetch(app),
     );
     return { rt, client, gated, home };
   }

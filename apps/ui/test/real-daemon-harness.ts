@@ -29,7 +29,13 @@ import {
   createRolePlayer,
 } from "../../../testenv/src/bench/role-player.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
-import { ApiError, createClient, type DaemonClient, isRouteMissing } from "../src/api/client.ts";
+import {
+  ApiError,
+  createClient,
+  type DaemonClient,
+  type FetchLike,
+  isRouteMissing,
+} from "../src/api/client.ts";
 import { type EventSourceFactory, type EventSourceLike, SseParser } from "../src/api/sse.ts";
 
 export const REGISTRY = fileURLToPath(new URL("../../../evals/registry", import.meta.url));
@@ -63,6 +69,66 @@ export const YES_TO_WHAT_L4 =
 
 /** A model call that waits an hour of simulated time that never passes: a task that runs. */
 export const WAITING_CALL = { ttftMs: 3_600_000, text: "never sent" };
+
+/**
+ * The UI client's fetch over a daemon app in this process, with the request's signal carried as
+ * a connection carries it: an abort after the answer came cancels the answer's body, as a
+ * dropped connection does, so the daemon's stream ends, and the reader gets the abort as from a
+ * browser's fetch; an abort before the answer came fails the fetch, as a browser's does.
+ * `app.request` alone ignores an abort once it has answered: a stream a case aborted ran on in
+ * the daemon (W8h-wf6-ssetest's CI run: an /events stream sent heartbeats for the rest of the
+ * file, and a session's stream read the store after the case had closed it, "sqlite database is
+ * closed"). A client whose case aborts a stream uses this.
+ */
+export function inProcessFetch(app: ReturnType<typeof createDaemonApp>["app"]): FetchLike {
+  return async (input, init) => {
+    const res = await app.request(input, init);
+    const signal = init?.signal;
+    if (!signal) return res;
+    if (signal.aborted) {
+      void res.body?.cancel(signal.reason).catch(() => undefined);
+      throw signal.reason;
+    }
+    if (!res.body) return res;
+    const reader = res.body.getReader();
+    let ended = false;
+    let out: ReadableStreamDefaultController<Uint8Array> | null = null;
+    const drop = () => {
+      if (ended) return;
+      ended = true;
+      out?.error(signal.reason);
+      void reader.cancel(signal.reason).catch(() => undefined);
+    };
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        out = c;
+      },
+      async pull(c) {
+        const next = await reader.read().catch((error: unknown) => ({ error }));
+        if (ended) return;
+        if ("error" in next) {
+          ended = true;
+          c.error(next.error);
+        } else if (next.done) {
+          ended = true;
+          c.close();
+        } else c.enqueue(next.value);
+        if (ended) signal.removeEventListener("abort", drop);
+      },
+      cancel(reason) {
+        ended = true;
+        signal.removeEventListener("abort", drop);
+        return reader.cancel(reason);
+      },
+    });
+    signal.addEventListener("abort", drop, { once: true });
+    return new Response(body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: res.headers,
+    });
+  };
+}
 
 /**
  * The UI client against a real daemon whose first specialist run waits until it is stopped.
@@ -108,7 +174,7 @@ export async function composeWithWaitingRun(
       platform: null,
       shellVersion: null,
     },
-    (input, init) => Promise.resolve(app.request(input, init)),
+    inProcessFetch(app),
   );
   return { rt, client, provider, home };
 }
@@ -390,7 +456,7 @@ export async function composeWithRolePlayer(
       platform: null,
       shellVersion: null,
     },
-    (input, init) => Promise.resolve(app.request(input, init)),
+    inProcessFetch(app),
   );
   return {
     rt,
@@ -493,7 +559,7 @@ export async function goneDesktopsWorld(homes: string[], open: RuntimeApp[]) {
         platform: null,
         shellVersion: null,
       },
-      (input, init) => Promise.resolve(app.request(input, init)),
+      inProcessFetch(app),
     );
   };
   const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-wfx-data-"));
@@ -589,7 +655,7 @@ export async function goneDesktopsWorld(homes: string[], open: RuntimeApp[]) {
       platform: null,
       shellVersion: null,
     },
-    (input, init) => Promise.resolve(deskDaemon.app.request(input, init)),
+    inProcessFetch(deskDaemon.app),
   );
   // Seen lately: the bar says what runs there, with no "last seen".
   const seen = await client.running();

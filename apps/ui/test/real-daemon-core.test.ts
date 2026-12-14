@@ -84,6 +84,7 @@ import {
   firstCallGate,
   gatedFetch,
   goneDesktopsWorld,
+  inProcessFetch,
   mismatch,
   NO_ENGINE,
   REGISTRY,
@@ -9540,9 +9541,7 @@ describe("w8f-own-devices-tail, wave 8: a name or zone saved in setup reaches ev
         shellVersion: null,
       };
       const windowOf = () => {
-        const client = createClient(config, (input, init) =>
-          Promise.resolve(app.request(input, init)),
-        );
+        const client = createClient(config, inProcessFetch(app));
         return { client, store: createStore(config, memoryStorage()) };
       };
       const a = windowOf();
@@ -10878,6 +10877,7 @@ describe("w8f-words-fake fixup, wave 8: a screen left open hears when the other 
     const w = await twoDesktops();
     const ac = new AbortController();
     const frames: { event: string; data: string }[] = [];
+    const listening = w.desk.events.listenerCount(RUN_CHANGED_EVENT);
     try {
       const res = await w.client.raw({
         method: "GET",
@@ -10920,6 +10920,16 @@ describe("w8f-words-fake fixup, wave 8: a screen left open hears when the other 
         "the project's project.changed frame (10 s)",
         async () => JSON.stringify(frames.map((f) => f.event)),
         10_000,
+      );
+      // The screen closes: its stream ends on the daemon at once (W8h-wf6-ssetest's CI run: an
+      // abort reached no in-process stream, so this one sent its heartbeat for the rest of the
+      // file).
+      ac.abort();
+      await eventually(
+        async () => w.desk.events.listenerCount(RUN_CHANGED_EVENT) <= listening,
+        "the daemon's /events stream to end once the screen drops it (5 s)",
+        async () => `${w.desk.events.listenerCount(RUN_CHANGED_EVENT)} listening`,
+        5_000,
       );
     } finally {
       ac.abort();
@@ -10979,6 +10989,16 @@ describe("w8f-words-fake fixup, wave 8: a screen left open hears when the other 
         "the project's change (15 s)",
         async () => JSON.stringify(projects),
         15_000,
+      );
+      // The page closes while the session still runs: its stream ends on the daemon at once, so
+      // nothing of it reads the store after the case closes it (W8h-wf6-ssetest's CI run: the
+      // abort reached no in-process stream, whose next tick read the closed store).
+      ac.abort();
+      await eventually(
+        async () => w.desk.events.listenerCount("session") <= listening,
+        "the daemon's session stream to end once the page drops it (5 s)",
+        async () => `${w.desk.events.listenerCount("session")} listening`,
+        5_000,
       );
     } finally {
       w.desk.events.off(RUN_CHANGED_EVENT, onRun);

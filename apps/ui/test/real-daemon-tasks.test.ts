@@ -57,6 +57,7 @@ import {
   composeWithRolePlayer,
   DefinitionReader,
   eventually,
+  inProcessFetch,
   NO_ENGINE,
   ONE_PIXEL_PNG,
   REGISTRY,
@@ -6044,7 +6045,7 @@ describe("d1109-chat-depth, run C", () => {
         platform: null,
         shellVersion: null,
       },
-      (input, init) => Promise.resolve(app.request(input, init)),
+      inProcessFetch(app),
     );
     const me = await client.me();
     const agentId = (await client.agents())[0]?.id ?? "";

@@ -1309,6 +1309,13 @@ own case failed there only); one case runs the walk with Windows' `relative` so 
 too. A runtime module the fake daemon needs takes its types from `@forerunner/state` with
 `import type`, or moves the value it needs into a module with no Node imports.
 
+A real-daemon case that aborts a stream it opened through the client gives that client
+`inProcessFetch(app)` (`test/real-daemon-harness.ts`; the harness's own worlds use it), not
+`(input, init) => app.request(input, init)`: `app.request` ignores an abort once it has answered, so
+the daemon's stream ran on after the case and a session's stream read the store the case had closed
+("sqlite database is closed" in the Windows UI run at 6995f6c1). `testing.md`, "A stream a case
+drops", has the measurements.
+
 Every doc comment in apps/ui/src sits on its member (w8i-redo-minor-b, W8i-rw-jsdoc): a block
 followed at once by another documents nothing in the editor. SummaryTab.tsx's Overview doc is on
 `SummaryTab` and its On GitHub doc on `OnGitHub`, `withKeys` and `ON_GITHUB_CHANGED` keep their

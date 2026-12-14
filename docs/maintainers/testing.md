@@ -3276,6 +3276,38 @@ the same text byte for byte under the same describe path; the counts of `expect`
 in total and per describe; and every helper in the harness is the old text with `export ` put before
 it (one signature was re-wrapped by the formatter to fit the line).
 
+### A stream a case drops (CI run of 6995f6c1, 2026-12-14)
+
+"UI unit tests (windows-latest)" at 6995f6c1 passed all 2454 cases and failed one hook: the
+`afterAll` of "the session page's own stream hears the other computer go quiet (W8h-wf6-ssetest)"
+(three `rt.close()` and `removeHomes`) ran past vitest's 10 s hook limit. Measured on Linux with the
+36-character TMPDIR: that hook takes 12 to 30 ms alone on one core, 51 to 72 ms with a busy loop on
+the same core, 16 to 35 ms in the whole file and 42 ms in the whole suite; no close is over 10 ms, a
+second close does nothing, no child process is left and no file under the homes is open once the
+three have closed. Of the about 1100 closes in a partial suite run the longest was 443 ms (a guide
+refresh it waits for, in another file). At 0e96d318 the hook took 32 to 47 ms alone on one core and
+47 ms in the whole file. In the CI log the case ended at 04:17:29.6 and the next describe began at
+04:17:42.9 (0.36 to 0.64 s in five earlier Windows runs); in the same window the other two workers
+wrote nothing for 5.1 s and then 7.3 s, and the one case that overlapped it took 17.8 s (5.3 to
+8.0 s on Windows before). The runner stalled for about 13 s, and the hook ran inside the stall. No limit
+was raised. What can stretch this hook on a Windows runner is file work during such a stall:
+`rmSync`'s retries sleep in the thread (up to 5.5 s for one file that stays held), and the last of
+the three SQLite connections to close writes back its WAL and deletes the `-wal` and `-shm` files.
+
+The same log has "sqlite database is closed" from `server.ts`'s session stream (04:17:24 in the
+"W8h-od3-stale" describe, which shares the world, and 04:38:14 in
+`real-daemon-session-log-money.test.ts`). An in-process client (`app.request`) ignores the request's
+signal once the answer came, so a case's `abort()` never reached the daemon's stream: an `/events`
+stream sent its heartbeat for the rest of the file, and a session's stream, whose session ended or
+still ran, read the store on its next tick after the case had closed it. The product does not do
+this: `fr daemon` stops the server first (`startDaemon().stop()` ends every stream, `closeStreams`)
+and closes the runtime after. `inProcessFetch(app)` in the harness carries the signal as a
+connection does (an abort cancels the answer's body, which ends the daemon's stream, and the reader
+gets the abort); the harness's worlds and every client whose case aborts a stream use it. Both
+"W8h-od3-stale" cases now wait for the daemon's stream to end after the abort (5 s); before the
+change both failed there ("1 listening" and "4 listening"). The tasks file's "a dropped stream does
+not stop a turn" now drops the chat stream for real, and passes.
+
 ## CI checks no local test can make (phase F2)
 
 Two jobs close gaps the bench cannot: every walk drives the UI in Chromium, and no machine of the
