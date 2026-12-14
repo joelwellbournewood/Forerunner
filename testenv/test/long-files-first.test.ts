@@ -1,0 +1,167 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join, toPosix } from "@forerunner/platform/paths";
+import { describe, expect, it } from "vitest";
+import { BaseSequencer, type TestSpecification, type Vitest } from "vitest/node";
+import { LONG_FILES, LongFilesFirst, repoPath } from "../src/long-files-first.ts";
+
+const REPO = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
+
+/** The root config's unit project's include and exclude, as regular expressions. */
+const UNIT_INCLUDE = [
+  /^packages\/[^/]+\/test\/(.+\/)?[^/]+\.test\.ts$/,
+  /^services\/[^/]+\/test\/(.+\/)?[^/]+\.test\.ts$/,
+  /^testenv\/test\/(.+\/)?[^/]+\.test\.ts$/,
+  /^evals\/test\/(.+\/)?[^/]+\.test\.ts$/,
+  /^scripts\/(.+\/)?[^/]+\.test\.ts$/,
+  /^apps\/mobile\/e2e\/(.+\/)?[^/]+\.test\.ts$/,
+];
+const UNIT_EXCLUDE = [/\.integration\.test\.ts$/, /(^|\/)node_modules\//, /(^|\/)dist\//];
+const INTEGRATION_INCLUDE = [/^packages\/[^/]+\/test\/(.+\/)?[^/]+\.integration\.test\.ts$/];
+
+/** Every .ts file under the include roots, relative to the repository, with `/`. */
+function repoFiles(): string[] {
+  const SKIP = new Set(["node_modules", ".git", "dist", "target", "gen", "coverage"]);
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of readdirSync(join(REPO, dir), { withFileTypes: true })) {
+      if (SKIP.has(e.name)) continue;
+      const rel = join(dir, e.name);
+      if (e.isDirectory()) walk(rel);
+      else if (e.isFile() && e.name.endsWith(".ts")) out.push(toPosix(rel));
+    }
+  };
+  for (const top of [
+    "packages",
+    "services",
+    "testenv",
+    "evals",
+    "scripts",
+    join("apps", "mobile", "e2e"),
+  ])
+    walk(top);
+  return out.sort();
+}
+const FILES = repoFiles();
+const UNIT = FILES.filter(
+  (f) => UNIT_INCLUDE.some((re) => re.test(f)) && !UNIT_EXCLUDE.some((re) => re.test(f)),
+);
+const INTEGRATION = FILES.filter((f) => INTEGRATION_INCLUDE.some((re) => re.test(f)));
+
+/** What a sequencer reads of vitest: the root, the shard, and each file's size (no results). */
+function vitestOf(shard?: { index: number; count: number }): Vitest {
+  return {
+    config: { root: REPO, shard },
+    cache: {
+      getFileTestResults: () => undefined,
+      getFileStats: (key: string) => ({
+        size: statSync(join(REPO, key.slice(key.indexOf(":") + 1))).size,
+      }),
+    },
+  } as unknown as Vitest;
+}
+function specsOf(project: string, files: string[]): TestSpecification[] {
+  const config = { sequence: { groupOrder: 0 }, isolate: true };
+  return files.map(
+    (f) =>
+      ({
+        moduleId: join(REPO, f),
+        project: { name: project, config },
+      }) as unknown as TestSpecification,
+  );
+}
+const pathOf = (s: TestSpecification) => repoPath(REPO, s.moduleId);
+/** The matrix's shard number as ci.yml writes it. */
+const SHARD = ["$", "{{ matrix.shard }}"].join("");
+const LONGEST_FIRST = Object.entries(LONG_FILES)
+  .sort((a, b) => b[1] - a[1])
+  .map(([f]) => f);
+
+describe('the unit files that take longest start first (testing.md, "The CI jobs and why they are split")', () => {
+  it("the root config's unit project includes what this test walks, and its sequencer is LongFilesFirst", async () => {
+    const root = (await import("../../vitest.config.ts")).default as {
+      test: {
+        sequence: { sequencer: unknown };
+        projects: { test: { name: string; include: string[]; exclude: string[] } }[];
+      };
+    };
+    expect(root.test.sequence.sequencer).toBe(LongFilesFirst);
+    const unit = root.test.projects.find((p) => p.test.name === "unit")?.test;
+    expect(unit?.include).toEqual([
+      "packages/*/test/**/*.test.ts",
+      "services/*/test/**/*.test.ts",
+      "testenv/test/**/*.test.ts",
+      "evals/test/**/*.test.ts",
+      "scripts/**/*.test.ts",
+      "apps/mobile/e2e/**/*.test.ts",
+    ]);
+    expect(unit?.exclude).toEqual(["**/*.integration.test.ts", "**/node_modules/**", "**/dist/**"]);
+    expect(UNIT.length).toBeGreaterThan(600);
+  });
+
+  it("every listed file is a unit file of the repository, and the list is in seconds measured on CI", () => {
+    for (const [f, seconds] of Object.entries(LONG_FILES)) {
+      expect(UNIT, f).toContain(f);
+      expect(seconds, f).toBeGreaterThanOrEqual(100);
+    }
+  });
+
+  it("vitest's own order starts a short file that runs for minutes after hundreds of larger ones; LongFilesFirst starts the listed files first, longest first, and keeps vitest's order for the rest", async () => {
+    const specs = specsOf("unit", UNIT);
+    const base = (await new BaseSequencer(vitestOf()).sort(specs)).map(pathOf);
+    expect(base.indexOf("packages/runtime/test/intake-docs-orders.test.ts")).toBeGreaterThan(300);
+
+    const ours = (await new LongFilesFirst(vitestOf()).sort(specs)).map(pathOf);
+    expect(ours.slice(0, LONGEST_FIRST.length)).toEqual(LONGEST_FIRST);
+    expect(ours.slice(LONGEST_FIRST.length)).toEqual(base.filter((f) => !(f in LONG_FILES)));
+    expect([...ours].sort()).toEqual([...UNIT].sort());
+  });
+
+  it("another project keeps its place and its order; the listed files move only inside the unit project", async () => {
+    expect(INTEGRATION.length).toBeGreaterThan(0);
+    const specs = [...specsOf("unit", UNIT), ...specsOf("integration", INTEGRATION)];
+    const base = await new BaseSequencer(vitestOf()).sort(specs);
+    const ours = await new LongFilesFirst(vitestOf()).sort(specs);
+    const projects = (list: TestSpecification[]) => list.map((s) => s.project.name);
+    expect(projects(ours)).toEqual(projects(base));
+    const of = (list: TestSpecification[], name: string) =>
+      list.filter((s) => s.project.name === name).map(pathOf);
+    expect(of(ours, "integration")).toEqual(of(base, "integration"));
+    expect(of(ours, "unit").slice(0, LONGEST_FIRST.length)).toEqual(LONGEST_FIRST);
+  });
+
+  it("ci.yml's Windows unit jobs run shards 1 to N of N, and those N shards hold every unit file once", async () => {
+    const yml = readFileSync(join(REPO, ".github", "workflows", "ci.yml"), "utf8");
+    const start = yml.indexOf("\n  unit-windows:\n");
+    expect(start).toBeGreaterThan(0);
+    const rest = yml.slice(start + 1);
+    const next = rest.slice(1).search(/\n {2}[a-z][a-z-]*:\n/);
+    const job = next < 0 ? rest : rest.slice(0, next + 1);
+    const count = Number(/--shard=\$\{\{ matrix\.shard \}\}\/(\d+)\n/.exec(job)?.[1]);
+    expect(count).toBeGreaterThanOrEqual(3);
+    expect(job).toContain(`name: unit tests ${SHARD} of ${count} (windows-latest)\n`);
+    expect(job).toContain(`run: pnpm test:unit --shard=${SHARD}/${count}\n`);
+    expect(job).toContain(
+      `        shard: [${Array.from({ length: count }, (_, i) => i + 1).join(", ")}]\n`,
+    );
+    expect(job).toContain(`name: test-logs-windows-unit-${SHARD}\n`);
+
+    const specs = specsOf("unit", UNIT);
+    const seen: string[] = [];
+    for (let index = 1; index <= count; index += 1) {
+      const shard = (await new LongFilesFirst(vitestOf({ index, count })).shard(specs)).map(pathOf);
+      expect(shard.length, `shard ${index}`).toBeGreaterThanOrEqual(
+        Math.floor(UNIT.length / count),
+      );
+      expect(shard.length, `shard ${index}`).toBeLessThanOrEqual(Math.ceil(UNIT.length / count));
+      seen.push(...shard);
+    }
+    expect(seen.sort()).toEqual([...UNIT].sort());
+  });
+
+  it("a path is relative to the root, with / on every OS", () => {
+    expect(repoPath(REPO, join(REPO, "packages", "runtime", "test", "x.test.ts"))).toBe(
+      "packages/runtime/test/x.test.ts",
+    );
+  });
+});

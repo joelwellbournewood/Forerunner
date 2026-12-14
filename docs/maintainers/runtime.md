@@ -2152,7 +2152,9 @@ refresh on the plan's, the rejection's and the creation's docs pull request; Mer
 answers `unknown` (`host.ops.lazyNullReads`), a row left by a press, the clash said only at the
 merge, a docs pull request closed and reopened; the closed answer through the route and the
 rebuilt description; someone's push, and another install's docs pull request on the same
-repository. `intake-docs-orders-added.test.ts` adds every order of the person's commit (P)
+repository. `intake-docs-orders-pushed.test.ts` (the second describe of
+`intake-docs-orders-added.test.ts` until 2026-12-14, a file of its own for CI's Windows time:
+testing.md, "The CI jobs and why they are split") adds every order of the person's commit (P)
 before the switch's refresh (G), a tests task added and run (X) before its merge (T): 6 orders,
 from an approved and from a rejected plan, 12 cases.
 

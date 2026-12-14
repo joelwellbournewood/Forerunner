@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { LongFilesFirst } from "./testenv/src/long-files-first.ts";
 
 // Three projects:
 //  unit        - no network, fake provider only, runs on every PR on Windows and Linux
@@ -16,6 +17,9 @@ export default defineConfig({
     // and the run removes it at its end. Named here, at the root, it runs once per vitest run
     // whatever `--project` picks (vitest runs the root's global setup for every project).
     globalSetup: ["testenv/src/test-tmp-global-setup.ts"],
+    // The unit files that take longest start first, then vitest's own order: largest file first
+    // (testenv/src/long-files-first.ts; testing.md, "The CI jobs and why they are split").
+    sequence: { sequencer: LongFilesFirst },
     projects: [
       {
         test: {

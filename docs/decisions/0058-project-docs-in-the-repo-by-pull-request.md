@@ -333,9 +333,10 @@ Decided:
    start, the person's own doc on main and Merge, and a plan's approval; Merge while GitHub
    answers "unknown", a row left by a press, the clash said only at the merge, and a docs pull
    request closed and reopened all end merged; someone else's push and another install's docs
-   pull request on the same repository are never touched. `intake-docs-orders-added.test.ts`
-   adds every order of the person's commit before the refresh and a tests task before its merge
-   (6 orders, from an approved and a rejected plan: 12 cases).
+   pull request on the same repository are never touched. `intake-docs-orders-pushed.test.ts`
+   (part of `intake-docs-orders-added.test.ts` until 2026-12-14) adds every order of the
+   person's commit before the refresh and a tests task before its merge (6 orders, from an
+   approved and a rejected plan: 12 cases).
 5. Still known limits: point 7 of the third round, and one more noise, left as it is: a task's
    start rebuilds Forerunner's own docs pull request whose branch only lacks a doc main got
    since (one force-push and one comment, nothing lost), because telling that apart from a

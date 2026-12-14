@@ -3233,27 +3233,39 @@ counters live in the daemon process and start again with it.
 
 `.github/workflows/ci.yml` runs these jobs side by side on every push and pull request. Every
 test step that ran before 5 December 2026 still runs once per push, with the same command; on
-Windows the unit tests run in two halves.
+Windows the unit tests run in three shards (two from 5 to 14 December).
 
 | Job | Runs | Limit |
 | --- | --- | --- |
 | `check (ubuntu-latest)` | Install, Lint, Typecheck, Unit tests (`pnpm test:unit`), Integration tests, the phase 3 and 4 gate harnesses and the nine scenarios, the live harness offline tests, the prompt-injection suite, the secret scan (repository and test logs), the docs check (pull requests only), the link check, the schema doc check. It has the Postgres service and `FORERUNNER_TEST_PG`, which only the integration tests read. | 45 min |
 | `app tests (ubuntu-latest)` | Install, App tests (`pnpm --filter @forerunner/ui test && pnpm --filter @forerunner/approvals-web test`), a secret scan of the test logs. No Postgres. | 45 min |
 | `check (windows-latest)` | Install, the preinstalled PostgreSQL started, Typecheck, Integration tests, the phase 3 and 4 gate harnesses and the nine scenarios, the live harness offline tests, the prompt-injection suite, the secret scan (repository and test logs). | 60 min |
-| `unit tests 1 of 2 (windows-latest)` and `unit tests 2 of 2 (windows-latest)` | Install, `pnpm test:unit --shard=1/2` or `--shard=2/2`, a secret scan of the test logs. No Postgres. Both run to their end when the other fails. | 60 min |
+| `unit tests 1 of 3 (windows-latest)`, `unit tests 2 of 3 (windows-latest)` and `unit tests 3 of 3 (windows-latest)` | Install, `pnpm test:unit --shard=1/3`, `--shard=2/3` or `--shard=3/3`, a secret scan of the test logs. No Postgres. Each runs to its end when another fails. | 60 min |
 | `gitleaks`, `dependency audit`, `sandbox and runner image`, `full-review task in the Docker sandbox` | As before (see "CI checks no local test can make" for the last). | 10 to 30 min |
 
 Each test job has its own "Upload test logs" step with its own artifact name (`test-logs-ubuntu`,
 `test-logs-ubuntu-app-tests`, `test-logs-windows`, `test-logs-windows-unit-1`,
-`test-logs-windows-unit-2`). The step uploads only the `.forerunner-dev` logs and `test-results/`
-that the job left; in the runs measured on 5 December, before and after the split, there were
-none, so no artifact was made. The secret scan with `--logs` reads the log folders of the machine
-it runs on, so each job that runs tests scans its own. vitest's `--shard` sorts the unit files by a
-hash of their path and cuts the sorted list in two: the two halves hold every file once (317 and
-317 of 634 at e01c51ba, 319 and 319 of 638 at 8b716ba4). The same file set always splits the same
-way; adding or removing files can move a file near the cut to the other half.
-`packages/voice/test/local-helpers.test.ts`, 317th of 634 at e01c51ba, ran in `unit tests 1 of 2`;
-after four unit files were added it is 320th of 638 and runs in `unit tests 2 of 2`.
+`test-logs-windows-unit-2`, `test-logs-windows-unit-3`). The step uploads only the `.forerunner-dev`
+logs and `test-results/` that the job left; in the runs measured on 5 December, before and after
+the split, there were none, so no artifact was made. The secret scan with `--logs` reads the log
+folders of the machine it runs on, so each job that runs tests scans its own. vitest's `--shard`
+sorts the unit files by a hash of their path and cuts the sorted list into as many parts as there
+are shards: the parts hold every file once (with two shards, 317 and 317 of 634 at e01c51ba, 319
+and 319 of 638 at 8b716ba4; with three, 229, 228 and 228 of 685 on 2026-12-14, below). The same
+file set always splits the same way; adding or removing files can move a file near a cut to the
+next part. `packages/voice/test/local-helpers.test.ts`, 317th of 634 at e01c51ba, ran in
+`unit tests 1 of 2`; after four unit files were added it was 320th of 638 and ran in
+`unit tests 2 of 2`.
+
+Inside a job vitest runs up to three files at a time on these runners (in the logs of the Windows
+unit jobs no more than three files ever overlap), each file on one worker, and a worker takes the
+next file when it is free. The order is the root config's sequencer, `LongFilesFirst`
+(`testenv/src/long-files-first.ts`, since 14 December): the files in its `LONG_FILES` list first,
+longest first, then the rest in vitest's own order, which without a results cache (CI never has one)
+is the largest file in bytes first. The list holds every unit file that took 100 s or more on
+windows-latest in run 49380677015, with its seconds there. `testenv/test/long-files-first.test.ts`
+checks that every listed file is a unit file, the order, and that ci.yml's shards 1 to N of N hold
+every unit file once.
 
 Why the split. Until 5 December the Linux checks were one job with a 45-minute limit and the
 Windows checks one job with a 60-minute limit:
@@ -3277,13 +3289,14 @@ Windows checks one job with a 60-minute limit:
   slow runners and 1121 to 1554 on faster ones (runs 47466899711, 47515603675 and 47497609655;
   241 to 356 on Linux: it runs git many times).
 
-Now the longest jobs are `app tests (ubuntu-latest)` (about 29 minutes on the slowest runner
-measured: 27.2 plus about 1.5 to set up; 30% slower still fits in 45) and `unit tests 2 of 2
-(windows-latest)`, the half that holds `dependent-branches-merge.test.ts`. That job lasts 1.3 to
-1.7 minutes longer than the file (runs below), so about 36 minutes if the file takes its slowest
-time, 2081 seconds; 30% slower is about 47, under 60. The Linux unit tests stay in one step:
-their job fits with room. The first three runs after the split that ran to their end took, in
-minutes (the longest file of the job in seconds):
+After that split (5 December) the longest jobs were `app tests (ubuntu-latest)` (about 29 minutes on
+the slowest runner measured: 27.2 plus about 1.5 to set up; 30% slower still fits in 45) and `unit
+tests 2 of 2 (windows-latest)`, the half that held `dependent-branches-merge.test.ts`. That job
+lasted 1.3 to 1.7 minutes longer than the file (runs below), so about 36 minutes if the file takes
+its slowest time, 2081 seconds; 30% slower is about 47, under 60 (the unit tests are three shards
+since 14 December: "Three Windows unit shards" below). The Linux unit tests stay in one step: their
+job fits with room. The first three runs after the split that ran to their end took, in minutes (the
+longest file of the job in seconds):
 
 | Run (commit) | `app tests (ubuntu-latest)` | `unit tests 2 of 2` | `unit tests 1 of 2` | `check (ubuntu-latest)` | `check (windows-latest)` |
 | --- | --- | --- | --- | --- | --- |
@@ -3298,9 +3311,130 @@ goes where `FORERUNNER_TEST_PG` is set. When a job's slowest measured run times 
 `timeout-minutes`, split the job (another `--shard`, or another job), never raise the limit.
 `--shard` divides files, not cases: a job is never shorter than its longest file. That was
 `real-daemon.test.ts` for `app tests (ubuntu-latest)` until it was split (below) and is
-`dependent-branches-merge.test.ts` for
-`unit tests 2 of 2 (windows-latest)` (482nd of 638 in hash order at 8b716ba4, far from the cut
-after 319); when either nears its limit, split the file.
+`dependent-branches-merge.test.ts` for `unit tests 3 of 3 (windows-latest)` (517th of 685 in
+hash order on 2026-12-14, past the cut after 457; 482nd of 638 at 8b716ba4, in the second of two
+shards); when either nears its limit, split the file. A shard is also never shorter than the
+start of its longest file plus that file's time, so a unit file that takes 100 s or more on
+windows-latest goes into `LONG_FILES` (`testenv/src/long-files-first.ts`) with the seconds it took
+there and the run it was read from, and a file split in two goes in as its halves. Changing the
+number of shards means changing the job's `name`, the matrix, `--shard` and this section
+together; `testenv/test/long-files-first.test.ts` reads the three from ci.yml.
+
+### Three Windows unit shards (CI run of 2d9dab5f, 2026-12-14)
+
+In run 49380677015 (2d9dab5f, every check green) `unit tests 1 of 2 (windows-latest)` took 41.1
+minutes; 30% more is 53.4, near its 60. Every job of that run, in minutes (job time from the
+job's start to its end; for a test job, its test step and vitest's summary of it):
+
+| Job | Job id | Limit | Job | Test step | vitest Duration (s) | Sum of file times (s) | Longest file (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `check (ubuntu-latest)` | 151978170305 | 45 | 19.4 | 13.9 (unit) | 832.5 | 1512.4 | `dependent-branches-merge.test.ts` 231.7 |
+| `app tests (ubuntu-latest)` | 151978170960 | 45 | 12.1 | 10.9 | 645.7 (UI) and 6.4 | 1623.7 | `two-installs-feed-tail.test.ts` 250.0 |
+| `check (windows-latest)` | 151978170998 | 60 | 14.6 | 2.7 integration, 6.8 scenarios | 160.5 and 404.8 | | `10-two-people.scenario.test.ts` 117.6 |
+| `unit tests 1 of 2 (windows-latest)` | 151978170729 | 60 | 41.1 | 38.2 | 2279.3 | 4804.9 | `intake-docs-orders-added.test.ts` 1282.7 |
+| `unit tests 2 of 2 (windows-latest)` | 151978170841 | 60 | 24.0 | 23.1 | 1380.6 | 3102.9 | `dependent-branches-merge.test.ts` 1374.0 |
+| `gitleaks` | 151978170765 | 10 | 1.0 | | | | |
+| `dependency audit` | 151978171253 | 10 | 0.3 | | | | |
+| `sandbox and runner image` | 151978170847 | 30 | 2.0 | | | | |
+| `full-review task in the Docker sandbox` | 151978171047 | 30 | 2.7 | | | | |
+
+The same jobs in the three green runs before it (894b872f's `unit tests 1 of 2` failed one case;
+every file ran), and the slowest of the four times 1.3:
+
+| Job (limit) | f4a314a6, 49155246835 | 6995f6c1, 49210757799 | 894b872f, 49232097036 | 2d9dab5f, 49380677015 | Slowest × 1.3 |
+| --- | --- | --- | --- | --- | --- |
+| `check (ubuntu-latest)` (45) | 21.9 | 19.3 | 24.3 | 19.4 | 31.6 |
+| `app tests (ubuntu-latest)` (45) | 12.5 | 13.4 | 8.6 | 12.1 | 17.4 |
+| `check (windows-latest)` (60) | 8.8 | 13.2 | 11.9 | 14.6 | 19.0 |
+| `unit tests 1 of 2 (windows-latest)` (60) | 12.6 | 21.5 | 22.2 | 41.1 | 53.4 |
+| `unit tests 2 of 2 (windows-latest)` (60) | 25.3 | 28.8 | 36.1 | 24.0 | 46.9 |
+| the four short jobs (10 to 30) | 0.3 to 1.9 | 0.2 to 2.4 | 0.5 to 1.9 | 0.3 to 2.7 | at most 3.5 |
+
+Only `unit tests 1 of 2` was near its limit. Its file times did not grow alone: the three
+intake-docs order files of the merging rounds took 1282.7, 764.5 and 534.3 s
+(`intake-docs-orders-added.test.ts`, `intake-docs-orders.test.ts`,
+`intake-docs-no-conflict.test.ts`; 212.9, 93.8 and 64.2 s on Linux in `check (ubuntu-latest)`:
+their cases run git many times, six to eight times slower on windows-latest). What made the
+shard long was when they started. vitest starts a project's files largest first when it has no
+results cache, and these files are small (9896, 3685 and 30292 bytes), so the first two started
+997 and 1196 s into the shard. From 20:30:00, when the last other file ended, to 20:47:14 only
+those two ran (the second ended at 20:41:55). Over the shard, one file ran alone for 444 s and two
+for 1134 s of its 2279.
+
+How the shards were chosen. A schedule of three workers, each file taking its measured time plus
+1.8 s and starting in the sequencer's order, gives each of the eight measured shard Durations of
+the four runs within −8% to +6% (six within 1%). vitest's shard cut is computed from the paths
+(sha1 of each path from the root, sorted, cut in N), the same on both systems: computed for the
+683 files of 2d9dab5f it gives exactly the 342 and 341 files of the two logs. At 2d9dab5f's file
+times, the longest shard and the longest job with the 30% margin on a runner 1.37 times slower
+(894b872f's runner against 2d9dab5f's, the sum over files of more than 20 s; the median file was
+1.20 times slower and `dependent-branches-merge.test.ts` 1.50) plus 3 minutes of setup (1.0 to
+3.1 measured):
+
+| Layout | Longest shard (min) | Job with the margin, runner 1.37 (1.5) times slower |
+| --- | --- | --- |
+| two shards, vitest's order (before) | 37.4 | 70.6 (76.9) |
+| three shards | 30.8 | 58.7 (63.9) |
+| four shards | 28.6 | 54.9 (59.7) |
+| three shards, round 4 of the added orders in its own file | 28.0 | 53.8 (58.5) |
+| three shards, the longest files first | 24.0 | 46.7 (50.7) |
+| three shards, round 4 in its own file and the longest files first (now) | 22.9 | 44.7 (48.6) |
+
+With three shards alone, all three order files and `pr-executor.test.ts` (379.2 s) are in shard 1
+and still start late. Now `intake-docs-orders-added.test.ts` (round 3, 1028.4 s of the 1282.7)
+and `intake-docs-orders.test.ts` are in shard 1 (183rd and 137th of 685 in hash order),
+`intake-docs-orders-pushed.test.ts` (round 4, 254.3 s; its describe moved word for word with the
+two starts it reads) in shard 2 (282nd), and every shard starts its listed files first. Predicted
+at 2d9dab5f's file times:
+
+| Shard | Files | Sum of file times (s) | Listed files in it (s) | Predicted Duration (min; in size order) | Job with the margin, runner 1.37 (1.5) times slower |
+| --- | --- | --- | --- | --- | --- |
+| 1 of 3 | 229 | 3657 | `intake-docs-orders-added` 1028, `intake-docs-orders` 765, `intake-docs-no-conflict` 534, `pr-executor` 379, `budget-pause` 121 | 22.6 (28.0) | 44.2 (48.0) |
+| 2 of 3 | 228 | 1420 | `intake-docs-orders-pushed` 254, `loop-research-budget` 101 | 10.2 (12.6) | 22.0 (23.7) |
+| 3 of 3 | 228 | 2832 | `dependent-branches-merge` 1374, `intake-docs-own-head` 476, `merge-record` 128, `loop-merge` 112 | 22.9 (22.9) | 44.7 (48.6) |
+
+Shard 3 is bound by `dependent-branches-merge.test.ts` alone: 2081 s on the slowest runner
+measured (December), 37.7 minutes with setup, 49 with the margin. It is the next file to split
+when cases are added to it. Cases added to the intake-docs order tables go to the file of their
+round; a round that grows past about 600 s on windows-latest is split by its starts or orders the
+same way, each part with only what it sets up, and its parts go into `LONG_FILES`.
+
+`vitest list --shard` lists every file whatever the shard, so the shard lists were checked
+another way: `testenv/test/long-files-first.test.ts` cuts the 685 unit files with the sequencer
+vitest uses, for the N that ci.yml names, and finds each file in exactly one shard (229, 228 and
+228). The 52 cases of the two order files pass alone: 39 in 176 s and 13 in 47 s on the 4-CPU
+development machine under `/tmp/frbench/heavy.lock` with the 36-character TMPDIR.
+
+No output for 17 minutes. The log of job 151978170729 is one file of 24,423 lines that GitHub
+stores in blocks; a view of its first blocks ends at 20:27:33, the start of the next block. The
+output did not stop: after 20:27:34 the two order files wrote 801 stdout and 148 stderr lines up to
+20:47:10, case by case. vitest's default reporter prints a file's line, with its slow cases under
+it, only when the file ends, so between 20:30:00 and 20:47:14 the only result line was
+`intake-docs-orders.test.ts`'s at 20:41:55.
+
+"[vitest-pool]: Timeout terminating forks worker". vitest stops each file's worker when the file
+ends and logs this line when the stop has not finished 10 s later (`teardownTimeout`). It came
+10.7 s after the summary, for the last file, and the step ended 0.3 s after it. Nothing of the
+intake-docs worlds is left running: a probe of three cases (an approved plan, a rejected one, and
+the person's commit with the status issue switch) found the same handles in the worker after
+`closeWorlds` as before the world (four pipes), no child process, and nothing new in the run's temp
+folder. What runs in that window is vitest's close, which calls each global setup's teardown before
+it waits for the workers; ours removes the run's temp folder with `rmSync`, which blocks vitest's
+main process, so it cannot take the worker's answer or its exit until the folder is gone. On the
+4-CPU development machine, shard 1 of 3 (229 files, 2703 cases passed, Duration 300.8 s, the listed
+files started first) left about 21,700 entries in the run's temp folder; from the summary to
+vitest's exit took 2.5 s, and the folder went in that time. The 10.7 s of job 151978170729 is four
+times that; the order files' git and file work took six to eight times as long on windows-latest as
+on Linux (above). The same line ends every Windows UI unit job measured (15.6 to 24.5 s after the
+summary, for `apps/ui/test/test-tmp.test.ts`): the timer of 10 s starts when the last file ends,
+before the summary, so it fired 5.6 to 14.5 s late at the least: the main process was busy. It costs
+those seconds once per job, and no case is cut by it.
+
+The Desktop app workflow's `UI unit tests (windows-latest)` (60 minutes) took 42.5 minutes at
+f4a314a6 (run 49155246821, job 151211153310), 27.9, 36.8 and 30.9 at 6995f6c1, 894b872f and
+2d9dab5f (the first two failed one hook and one case); 42.5 times 1.3 is 55.3. It is not split
+yet. Its longest file, `two-installs-feed-tail.test.ts`, took 1334.6 s at f4a314a6; two shards of
+that suite are predicted at 20.1 and 22.3 minutes of tests at f4a314a6's file times.
 
 ### The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)
 
