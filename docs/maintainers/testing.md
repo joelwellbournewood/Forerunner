@@ -4309,11 +4309,13 @@ chat, the phone's Start); the journey shows it in the app.
   `.claude/skills/release-notes/SKILL.md` to the stand-in GitHub's default branch, makes a project
   on that repository, checks the Extensions page lists release-notes under the project, on for
   every agent, runs a coder task and reads the session log ("Skills for this run, from this
-  project's repository at <commit>: release-notes." and "Read the release-notes skill.") and the model
-  calls (the brief lists it, `use_skill` offered), unticks the coder in Use in and runs again (the
-  brief says none and no log line names a skill), switches the skill off and runs again, and
-  writes `<bench>/steps/<label>-skills.json` with each check. A repository is one project, so each
-  walk needs a fresh bench (`--fresh`).
+  project's repository at <commit>: release-notes. The agent got the skill's full text." and
+  "Read the release-notes skill.") and the model calls (the brief lists it, `use_skill` offered,
+  and since U-109 the coder's first request quotes release-notes' SKILL.md whole, in a `text`
+  fence under "### release-notes" in "## Skills to follow (the person's, data)"), unticks the
+  coder in Use in and runs again (the brief says none and no log line names a skill), switches
+  the skill off and runs again, and writes `<bench>/steps/<label>-skills.json` with each check.
+  A repository is one project, so each walk needs a fresh bench (`--fresh`).
 - **The UI's fake daemon** (`apps/ui/test/fake-daemon.ts`) serves `GET /skills`,
   `PUT /skills/:key/uses` and `POST /skills/:key/toggle` with the runtime's own
   `skills/uses.ts` and `skills/view.ts` (the row's words and the checks of a Use in change), so

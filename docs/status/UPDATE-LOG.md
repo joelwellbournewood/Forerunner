@@ -1429,7 +1429,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      reads **On**.
   4. Extensions → Skills → **Find skills**: search "pdf"; under **Use in**, untick **All
      projects**, tick this project and only **the coder**, and press **Fetch** on pdf (as in
-     U-099, steps 8 to 10). Start a coder task in this project. The log says "pdf is too long
+     U-099, steps 8 to 10). If pdf already reads **Fetched** (U-099's step 10 on this install),
+     it has no **Fetch**: close the dialog and use its **Use in** under Extensions instead (on
+     pdf's row in the Skills group: tick this project, keep only **the coder** ticked, press
+     **Save**). Start a coder task in this project. The log says "pdf is too long
      to give the agent in full, so it was told to read it." and the run's line names only the
      skills the agent got in full ("The agent got the full text of house-style."). A "Read the
      pdf skill." line follows when the agent reads it.
