@@ -103,6 +103,9 @@ Problems and their status, released or not, are tracked in
   this a task under it. It is asked only when the words name that one task among all the
   project's tasks: a ready task's title never resumes a paused task whose title starts the same
   (U-105, F13, ADR 0114).
+- "Go on with the season page" when two paused tasks fit those words now names both and asks
+  for more of the title, as a task command does. Before, the line went to the model (U-105,
+  F13, ADR 0114).
 - 'continue with "X" now' and "continue with the README task now" now ask to resume the task
   they name. Before, they answered 'Not done: no task matches …' (U-105, F13).
 - A chat change to a task's criteria or what done looks like now says the words it changes

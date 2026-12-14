@@ -644,6 +644,33 @@ export function withoutCardTalk(reply: string, readback: string): string {
   return kept.join(" ").trim();
 }
 
+/**
+ * U-105 (F13): the tasks a "go on with" line's words name, as `findTask` matches them: the one
+ * whose title they say in full (`exact`), else those whose titles hold them as whole words.
+ */
+function tasksNamed<T extends { title: string }>(
+  said: string,
+  tasks: readonly T[],
+): { hits: T[]; exact: boolean } {
+  const folded = said.trim().toLowerCase();
+  const exact = tasks.filter((t) => t.title.trim().toLowerCase() === folded);
+  if (exact.length) return { hits: exact, exact: true };
+  return { hits: tasks.filter((t) => titleHoldsWords(t.title, said)), exact: false };
+}
+
+/**
+ * U-105 join review: the answer when a "go on with" line's words fit two or more paused tasks,
+ * worded as `findTask`'s refusal ('2 paused tasks match "season page": "…" and "…". Say more of
+ * the title, for example "…".').
+ */
+function severalPausedWords(p: { several: string[]; said: string }): string {
+  const named = p.several.slice(0, 3).map((t) => `"${t}"`);
+  const more = p.several.length > 3 ? ` and ${p.several.length - 3} more` : "";
+  const list =
+    named.length === 2 && !more ? `${named[0]} and ${named[1]}` : `${named.join(", ")}${more}`;
+  return `${p.several.length} paused tasks match "${p.said}": ${list}. Say more of the title, for example ${named[0]}.`;
+}
+
 /** The changes this conversation made, newest first (their change log ids). */
 function changesOf(turns: readonly TranscriptTurn[]): string[] {
   const out: string[] = [];
@@ -1656,6 +1683,7 @@ export class ConversationAgent {
       // changed, and nothing waits for your yes. ..." with only "Make this a task" under it. Any
       // other task, or a line that asks for more, goes to the model as before.
       const paused = await this.pausedTaskGoneOn(line, lineTurn.activeProjectId, req.humanId);
+      if (paused && "several" in paused) return finish(severalPausedWords(paused), []);
       if (paused) {
         const commands = [{ name: "task.resume", params: { task: paused.id } }];
         const r = await this.deps.commands.compose(commands, lineTurn);
@@ -3345,24 +3373,35 @@ export class ConversationAgent {
     line: string,
     projectId: string | null,
     humanId: string,
-  ): Promise<{ id: string } | null> {
+  ): Promise<{ id: string } | { several: string[]; said: string } | null> {
     if (!projectId || !asksToGoOn(line)) return null;
-    const { store } = this.deps;
-    const tasks = await store.task.forProject(projectId, {}, { limit: 2000 });
+    const tasks = await this.deps.store.task.forProject(projectId, {}, { limit: 2000 });
     const said = goOnTaskOf(
       line,
       tasks.map((t) => t.title),
     );
     if (!said) return null;
-    const folded = said.trim().toLowerCase();
-    const exact = tasks.filter((t) => t.title.trim().toLowerCase() === folded);
-    const hits = exact.length ? exact : tasks.filter((t) => titleHoldsWords(t.title, said));
-    const hit = hits.length === 1 ? hits[0] : undefined;
-    if (hit?.status !== "needs_human") return null;
-    const carded = (await store.humanRequest.open({ humanId }, { limit: 500 })).some(
-      (r) => r.task_id === hit.id && !isChatOnlyCard(r),
-    );
-    return carded ? null : { id: hit.id };
+    const { hits, exact } = tasksNamed(said, tasks);
+    if (hits.length === 1) {
+      const paused = await this.pausedOf(hits, humanId);
+      return paused[0] ? { id: paused[0].id } : null;
+    }
+    // Join review: words two or more paused tasks share are answered with their titles, as
+    // `findTask`'s refusal names its matches (before, the line went to the model).
+    if (exact || hits.length < 2) return null;
+    const paused = await this.pausedOf(hits, humanId);
+    return paused.length > 1 ? { several: paused.map((t) => t.title), said } : null;
+  }
+
+  /** Those of `tasks` the person paused: waiting for them with no card of their own. */
+  private async pausedOf<T extends { id: string; status: string }>(
+    tasks: readonly T[],
+    humanId: string,
+  ): Promise<T[]> {
+    const held = tasks.filter((t) => t.status === "needs_human");
+    if (!held.length) return [];
+    const cards = await this.deps.store.humanRequest.open({ humanId }, { limit: 500 });
+    return held.filter((t) => !cards.some((r) => r.task_id === t.id && !isChatOnlyCard(r)));
   }
 
   /**

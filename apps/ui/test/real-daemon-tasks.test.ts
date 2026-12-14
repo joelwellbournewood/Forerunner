@@ -11764,6 +11764,46 @@ describe("U-105: what the chat says about a paused task and a changed criterion 
     }
   }, 60_000);
 
+  it("U-105 (F13), join review: 'go on with' words two paused tasks share are answered with both titles, as a task command's refusal names them, with no model call", async () => {
+    const a = await world();
+    try {
+      const make = async (title: string, pause: boolean) => {
+        const t = await a.client.createTask(a.project.id, {
+          title,
+          outcome: `${title}, done`,
+          acceptanceCriteria: [],
+          riskTier: 1,
+          priority: "normal",
+          status: "ready",
+        });
+        if (pause) {
+          const row = (await a.client.tasks(a.project.id)).find((x) => x.id === t.id);
+          await a.client.taskAction(t.id, { version: row?.version ?? 0, action: "pause" });
+        }
+      };
+      await make("Write the season page", false);
+      await make("Write the season page tests", true);
+      await make("Write the season page draft", true);
+      // Before: the line went to the model, as it does when the words name one ready task too.
+      const before = a.chatCalls.length;
+      const r = await a.chat("go on with the season page");
+      expect(r.reply).toBe(
+        '2 paused tasks match "season page": "Write the season page tests" and "Write the season page draft". Say more of the title, for example "Write the season page tests".',
+      );
+      expect(r.pendingConfirmation ?? null).toBeNull();
+      expect(a.chatCalls.length).toBe(before);
+      // More of the title picks one.
+      const one = await a.chat("go on with the season page draft");
+      expect(one.pendingConfirmation?.readback, one.reply).toBe(
+        'Resume "Write the season page draft"? It is ready again. It runs at your next Start.',
+      );
+      expect(a.chatCalls.length).toBe(before);
+      expect((await a.chat("no")).reply).toBe("Cancelled; nothing was changed.");
+    } finally {
+      await a.rt.close();
+    }
+  }, 60_000);
+
   it("U-105 (F13), review: other ways to say 'go on with' the paused task read back its Resume with no model call: the task quoted after 'the task', a quote then 'task', the title unquoted, a quote then 'now', a few words of the title then 'task now'", async () => {
     const a = await world();
     try {

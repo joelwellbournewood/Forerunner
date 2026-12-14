@@ -787,7 +787,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     before "task", a title said unquoted even when it starts with a word such as "Add", and "now",
     "again", "please" or "thanks" after the title, also after a comma (join review), are read; the
     parser's "resume X" / "continue with X" drops those trailing words too (before, 'continue
-    with "X" now' answered 'Not done: no task matches ""X" now"').
+    with "X" now' answered 'Not done: no task matches ""X" now"'). Join review: words that two
+    or more paused tasks share are answered with both titles, as a task command's refusal
+    names them ('2 paused tasks match "season page": "…" and "…". Say more of the title, for
+    example "…".'); before, the line went to the model.
   - F6: the question, the done line and the change card quote what changed: 'what done looks
     like to "…"' (cut at a word with "…" past 120 characters), 'a new criterion "…"', 'the
     criterion "<old>" to "<new>"', 'the criterion "…" removed', '3 new criteria: "…", "…" and 1
@@ -816,10 +819,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     more, go to the model. "U-105 (F13), review" (two cases): a ready task's exact title, two titles
     that share the words and "the next task" go to the model; the task quoted after "the task", a
     quote then "task", the title unquoted, a quote then "now", and a few words of the title then
-    "task now" read back the resume. `apps/ui/test/chat.test.tsx` "U-105 (F13)": the screen shows
-    the question with Yes and no Make this a task. `packages/commands/test/intent.test.ts` "U-105
-    (F13)": the lines `goOnTaskOf` reads and those it leaves to the model, and the parser's "one
-    task by name" case ('continue with "X" now', "continue with the next task").
+    "task now" read back the resume. "U-105 (F13), join review": words two paused tasks share are
+    answered with both titles and no model call. `apps/ui/test/chat.test.tsx` "U-105 (F13)": the
+    screen shows the question with Yes and no Make this a task.
+    `packages/commands/test/intent.test.ts` "U-105 (F13)": the lines `goOnTaskOf` reads and those it
+    leaves to the model, and the parser's "one task by name" case ('continue with "X" now',
+    "continue with the next task").
   - F6: `apps/ui/test/real-daemon-tasks.test.ts` "U-105 (F6)": each form through the real
     daemon's chat route (question and done line) and the drawer's `PUT /tasks/:id`. "U-105 (F6),
     review": the real task's month-filter criterion and outcome with words added at the end,
@@ -851,7 +856,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   10. Type the line of step 7 with the title of a ready task. The chat answers in words; no
       Resume question comes. If a ready task's title is the start of the paused task's title
       (for example "Write the season page" and "Write the season page tests"), type the line with
-      the ready task's title: no Resume question for the paused task comes.
+      the ready task's title: no Resume question for the paused task comes. Pause two tasks whose
+      titles share words (for example "Write the season page tests" and "Write the season page
+      draft") and type: go on with the season page. The reply names both paused tasks and asks
+      for more of the title; type: go on with the season page draft. The Resume question for it
+      comes; press **No**.
   11. In Chat, ask to add a criterion to a task, for example: Add to "<a task's title>" the
       criterion: the month filter has an All months choice, shown first. The question names the
       new criterion in quotes, 'Change "<title>": a new criterion "…"?'. Press **Yes**: the done

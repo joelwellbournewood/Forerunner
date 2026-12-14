@@ -4944,6 +4944,15 @@ under it. Tests: `apps/ui/test/real-daemon-tasks.test.ts` "U-105: what the chat 
 task and a changed criterion (F13, F6)" (with the two "U-105 (F13), review" cases) and
 `apps/ui/test/chat.test.tsx` "U-105 (F13)".
 
+Join review (2026-12-14): words that two or more paused tasks share (no title said in full) are
+answered in place of the model call with their titles, worded as `findTask`'s refusal
+(`severalPausedWords`: '2 paused tasks match "season page": "Write the season page tests" and
+"Write the season page draft". Say more of the title, for example "Write the season page
+tests".'); "the paused tasks" are those waiting for the person with no card of their own
+(`pausedOf`), matched as above (`tasksNamed`). Words that fit one paused and one ready task still go
+to the model. Before, such a line went to the model. Test: "U-105 (F13), join review: 'go on with'
+words two paused tasks share ..." in `apps/ui/test/real-daemon-tasks.test.ts`.
+
 **Recall: chat looks up anything recorded (d1109-chat-recall, ADR 0114; U-092).** Two read-only
 tools beside the four of `read-tools.ts`, registered after them on every turn (the tool list goes
 to the model sorted by name, so the cached prefix holds): `recall {words?, also?, kinds?, from?,

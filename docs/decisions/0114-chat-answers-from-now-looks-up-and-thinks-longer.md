@@ -423,3 +423,7 @@ it. Decided:
    more ("Add a short note ..."); the parser's "resume X" and "continue with X" drop the same
    trailing words ('continue with "X" now' looked for a task
    named '"X" now').
+   (Join review, 2026-12-14.) Words that two or more paused tasks share are answered without the
+   model, with their titles, as 'resume "X"' refuses words that fit several tasks: '2 paused
+   tasks match "season page": "…" and "…". Say more of the title, for example "…".' Before, the
+   line went to the model.
