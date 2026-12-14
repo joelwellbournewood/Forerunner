@@ -5041,7 +5041,10 @@ included); `test/real-daemon-tasks.test.ts` "U-105 (F13)" and "U-105 (F6)", and
   the store's project card) pass it; a repository's copy, a task's folder, the preview folder and
   Local only keep their paths. Tests: `project-overview.test.tsx` "U-111" and "names the folder".
   The installed-app window check (`scripts/desktop-window-check.mjs`, "Open folder hands the
-  project's folder to the file manager") reads the path from the name's `title`.
+  project's folder to the file manager") reads the path from the name's `title`; so does the
+  bench's smoke journey (`scripts/bench/journeys/smoke.cjs`, `overviewFolder` in
+  `smoke-checks.cjs`), which also checks that the name is "Quote page's folder" (it compared
+  the visible text with the path, so it failed once the screen was right).
 - **Open Settings on a row paused at an outer limit.** `TaskActionKey` gains `open_settings`
   ("Open Settings": "Opens Settings, where you raise the limit that paused it."). `actionsFor`
   offers `["open_settings", "edit", "cancel"]` (the row hides Edit) when the daemon's

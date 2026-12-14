@@ -144,7 +144,27 @@ function pageParts(html, files) {
   };
 }
 
+/**
+ * The Overview's Your files (design §3.4, U-071): the project's folder. Since U-111
+ * (W8j-lce-folder-id) it shows a name a person knows ("Quote page's folder", or a linked folder's
+ * own name) with the full path on hover, the `title`; a screen without a title shows the path
+ * itself. `shown`: the element's `title` and visible text. `path`: the path is the project's
+ * folder; `name`: the visible text is `name`, not the path that ends in the project's id.
+ */
+function overviewFolder(shown, folder, name) {
+  const text = (shown.text ?? "").trim();
+  const path = (shown.title ?? "").trim() || text;
+  return {
+    path: { ok: !!path && path === folder, detail: path || "no folder shown" },
+    name: {
+      ok: !!text && text === name,
+      detail: !text ? "no folder shown" : text === name ? text : `"${text}", not "${name}"`,
+    },
+  };
+}
+
 module.exports = {
+  overviewFolder,
   planCardTasks,
   titlesMissing,
   replyNamesTask,

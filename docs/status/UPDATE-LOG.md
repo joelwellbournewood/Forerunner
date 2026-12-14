@@ -1403,7 +1403,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   plan once, the folder by its name with Copy path and the Files tab, a linked folder),
   `apps/ui/test/project.test.tsx` (the banner's link),
   `packages/runtime/test/continuity-cancel.test.ts` (the stop's words) and
-  `packages/runtime/test/session-list.test.ts` (a closed project's last result).
+  `packages/runtime/test/session-list.test.ts` (a closed project's last result). The bench's
+  smoke journey (`scripts/bench/journeys/smoke.cjs`) reads the Overview's folder as the person
+  sees it: the path from the name's hover text, and the name "Quote page's folder"
+  (`scripts/bench-scripts.test.ts` "U-111: Your files shows the folder by its name"); it compared
+  the visible text with the path and so failed on the fixed screen.
+  On `--provider bench` (2026-12-14) the journey passed 24 of 25 checks before ("the Overview
+  shows the project's folder under Your files: Quote page's folder") and 26 of 26 after.
 - **Check in the app:**
   1. Make a new project without a repository and give it a brief. When the line above the tabs
      reads "Waiting for you: approve the plan.", its button reads **Open the plan**, and the

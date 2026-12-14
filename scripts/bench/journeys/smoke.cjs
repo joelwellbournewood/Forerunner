@@ -33,6 +33,7 @@ const {
   until,
 } = require("../recorder.cjs");
 const {
+  overviewFolder,
   planCardTasks,
   titlesMissing,
   replyNamesTask,
@@ -655,23 +656,33 @@ async function files(projectId) {
 
 /**
  * Design §3.4 "Your files" and §3.10 Files: the app shows where the work is (U-071, U-059). The
- * Overview names the project's folder, and the Files tab lists the page the work wrote (whatever
- * it is called, so it runs on the real model too).
+ * Overview names the project's folder ("Quote page's folder", its path on hover: U-111), and the
+ * Files tab lists the page the work wrote (whatever it is called, so it runs on the real model
+ * too).
  */
 async function yourFiles(page, projectId) {
   const workspace = result.workspace;
   const written = result.workspaceFiles ?? [];
   await openProject(page, projectId, "summary");
   await step(page, "overview with your files");
-  const shownFolder = await page
-    .getByTestId("folder-path")
-    .first()
-    .innerText()
-    .catch(() => "");
+  // U-111 (W8j-lce-folder-id): the name a person knows is shown, the full path is on hover.
+  const folderPath = page.getByTestId("folder-path").first();
+  const text = await folderPath.innerText().catch(() => "");
+  const onScreen = {
+    text,
+    title: text ? await folderPath.getAttribute("title").catch(() => null) : null,
+  };
+  // The journey's project has no repository: Forerunner's own folder, named after the project.
+  const folder = overviewFolder(onScreen, workspace, `${PROJECT}'s folder`);
   check(
     "the Overview shows the project's folder under Your files",
-    shownFolder.trim() === workspace,
-    shownFolder.trim() || "no folder shown",
+    folder.path.ok,
+    folder.path.detail,
+  );
+  check(
+    "the Overview names the folder by the project's name, not by its path (U-111)",
+    folder.name.ok,
+    folder.name.detail,
   );
   await openProject(page, projectId, "files");
   await step(page, "files tab");

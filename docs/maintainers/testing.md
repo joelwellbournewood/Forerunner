@@ -2925,7 +2925,10 @@ done, and a Start the dialog keeps disabled is a finding with the dialog's reaso
 held, the journey pressed a disabled Start and ended on a 30 s click timeout before its files
 and chat checks; reproduced on the stand-in with `FORERUNNER_BENCH_ASK=page skeleton`). The page
 check accepts a stylesheet and a script in their own files or inline, and fails on a link to a
-file that was not written (`pageParts`). `smoke.cjs` runs only as a script; required, it gives
+file that was not written (`pageParts`). The Overview's folder is read as the person sees it
+since U-111 (`overviewFolder`): the path from the name's `title`, and the name itself ("Quote
+page's folder", not the path); before, the journey compared the visible text with the path and
+failed on a screen that was right. `smoke.cjs` runs only as a script; required, it gives
 its steps (`pressStart`, `runSession`, `planShown`, `askChat`) to a scratch walk of one of them.
 `scripts/bench/journeys/session-engine.cjs
 <bench> <label>` walks the session engine's acceptance (core-experience design §4): a 7-task chain
