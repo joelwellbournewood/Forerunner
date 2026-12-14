@@ -168,7 +168,7 @@ describe("F18: the plan's docs pull request never conflicts with a task of the s
 const isDocsRef = (ref: string) => /^fr\/(intake-.+-docs|docs-scaffold)/.test(ref);
 const REPLACED = (n: number) => `Replaced by #${n}, the project's docs from the approved plan.`;
 const CLASH = (n: number) =>
-  `#${n} clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them.`;
+  `#${n} clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them, or closes #${n} if nothing is left to add.`;
 /** E (U-107): what the Reject choice says on a repository project's plan card. */
 const REJECT_EXPLAIN =
   "Nothing from this plan is written. Forerunner opens a pull request with any standard docs the repository lacks. You can draft a new plan later from the project page.";
@@ -373,7 +373,7 @@ describe("F18 round 3: no docs pull request of Forerunner's conflicts with a tas
     expect((await w.github.getPullRequest(REPO, scaffold.number)).mergeable).toBe(false);
     expect((await w.row(scaffold.number))?.merge?.sentence).toBe(CLASH(scaffold.number));
     expect(await w.press(scaffold.number)).toEqual({
-      state: "refused",
+      state: "closed",
       sentence: `Closed #${scaffold.number}: main already has everything it added.`,
       order: [],
     });

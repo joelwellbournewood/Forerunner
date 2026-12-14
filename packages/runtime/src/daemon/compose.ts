@@ -597,7 +597,8 @@ export interface ComposeOptions {
   /**
    * F19 (tests): the merge's waits while GitHub refuses it with the pull request still at the
    * head being merged ("Base branch was modified"; `MergePrToolDeps.hostSettleMs`); default
-   * `HOST_SETTLE_MS`, 15 s in all.
+   * `HOST_SETTLE_MS`, 15 s in all. F18 round 4: also `DocsRepair`'s waits for GitHub to work out
+   * whether a docs pull request merges.
    */
   mergeSettleMs?: readonly number[];
   /** Injected Headroom port (tests); otherwise the adapter from FORERUNNER_HEADROOM_* (ADR 0003). */
@@ -3855,6 +3856,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // it on main first (`DocsRepair`, made once the intake exists).
     docsRepair: {
       own: (project, pr) => docsRepair.own(project, pr),
+      beforeMerge: (project, pr) => docsRepair.beforeMerge(project, pr),
       rebuild: (project, pr) => docsRepair.rebuild(project, pr),
     },
     // fixup-w8-feed-tail (W8d-left-8): the header's docs count survives a restart.
@@ -4364,6 +4366,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     repoFor: repoOfProject,
     docs,
     intake,
+    // F18 round 4: the waits for GitHub's answer are the merge step's (tests shorten them).
+    ...(opts.mergeSettleMs ? { settleMs: opts.mergeSettleMs } : {}),
   });
 
   // GitHub Projects mirror: the host comes from the vault by the secret reference in the

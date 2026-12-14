@@ -284,3 +284,56 @@ is approved, and a doc the person put on main while a docs pull request still ad
 8. Not chosen: rebuilding a docs pull request somebody else pushed to (their commit would be
    dropped); closing the scaffold's docs pull request at a task's start instead of rebuilding it
    (its other docs would go too); dropping the rejection's scaffold (spec G.5 asks for it).
+
+## Amendment (2026-12-14, step 3 of the real-project round, fourth round): only Forerunner's work is rebuilt, and Merge waits for GitHub's answer (F18, U-107)
+
+The review of the third round found two holes and a few untrue words:
+
+- Point 1 recorded the head after *every* push. A guide refresh (the status issue switch, or a
+  session's end) pushes on top of an open docs pull request's branch, so on top of a commit the
+  person pushed there it recorded a head that held the person's commit, and the next rebuild
+  force-pushed over it. The force-push's lease was also the bare one, which compares with the
+  remote-tracking ref the rebuild's own fetch had just moved, so it guarded nothing.
+- Point 4 read GitHub's answer once. Right after main or the branch moves GitHub answers
+  "unknown" for a moment; the press took that for "no clash", merged as it was, and the row then
+  said "resolve the conflict on GitHub" for a pull request Forerunner had made alone.
+
+Decided:
+
+1. **A head is recorded only when Forerunner's push covered the whole branch**: a branch made
+   fresh from the default branch (the plan's docs at approval and at a rebuild, a new scaffold, a
+   scaffold rebuild), or one whose head on GitHub, read just before the commit, was still the
+   head Forerunner recorded. Otherwise the record is dropped, and that pull request keeps the
+   earlier behaviour for good (point 1 of the third round). Every rebuild's force-push names its
+   lease, the recorded head, and the rebuild stops unless the pull request's head is that one, so
+   a commit pushed in between makes git refuse the push.
+2. **Merge waits for GitHub's answer.** While GitHub answers "unknown", the press reads the pull
+   request again with the waits of ADR 0111's amendment of 2026-12-10 (1, 2, 4 and 8 s) before
+   it decides. A docs pull request that adds or changes a doc a task already started writes is
+   rebuilt without it whatever GitHub says (that task's pull request would conflict once it
+   merged; a docs pull request closed when the task started and reopened later is one). When
+   GitHub says the clash only at the merge itself, the merge rebuilds once and tries again. A row
+   left after a press (its checks were running) reads the clash again, so it says the clash once
+   main moves.
+3. **The words say what Merge does.** The row says "#N clashes with main: Merge rebuilds
+   Forerunner's docs on the current main and merges them, or closes #N if nothing is left to
+   add." A press that closes it answers as an outcome, not a refusal (the Overview shows it as a
+   Close's line): "Closed #N: main already has everything it added.", or, when a doc it added is
+   left to an open task, "Closed #N: main has the rest, and docs/testing.md is left to the task
+   that writes it."; the comment on GitHub says the same. A rebuilt pull request's description
+   lists what it carries now, with its "Left to the tasks that write them" line. The project facts
+   the model reads say "(none yet: the plan was rejected, so none of its tasks were written)".
+4. What the tests show (`intake-docs-own-head.test.ts`, through the composed daemon, a real PR
+   executor and the fake GitHub): the person's commit, then the switch's guide refresh, on the
+   plan's, the rejection's and the creation's docs pull request, stays through a tests task's
+   start, the person's own doc on main and Merge, and a plan's approval; Merge while GitHub
+   answers "unknown", a row left by a press, the clash said only at the merge, and a docs pull
+   request closed and reopened all end merged; someone else's push and another install's docs
+   pull request on the same repository are never touched. `intake-docs-orders-added.test.ts`
+   adds every order of the person's commit before the refresh and a tests task before its merge
+   (6 orders, from an approved and a rejected plan: 12 cases).
+5. Still known limits: point 7 of the third round, and one more noise, left as it is: a task's
+   start rebuilds Forerunner's own docs pull request whose branch only lacks a doc main got
+   since (one force-push and one comment, nothing lost), because telling that apart from a
+   branch that removes the doc (Forerunner's scaffold removes its untouched status template) is
+   not a one-line condition.

@@ -4,9 +4,12 @@
  * exactly what the daemon says (design §5: one sentence, what happens, no internal codes).
  */
 
-/** The row before the press: what Merge does about the clash. */
+/**
+ * The row before the press: what Merge does about the clash. Round 4: it says the other outcome
+ * too, so the row is true when the rebuild finds nothing left to add and closes the pull request.
+ */
 export function docsClashSentence(number: number, base: string): string {
-  return `#${number} clashes with ${base}: Merge rebuilds Forerunner's docs on the current ${base} and merges them.`;
+  return `#${number} clashes with ${base}: Merge rebuilds Forerunner's docs on the current ${base} and merges them, or closes #${number} if nothing is left to add.`;
 }
 
 /** The press's answer once that docs pull request was rebuilt. */
@@ -14,7 +17,16 @@ export function docsRebuiltSentence(number: number, base: string): string {
   return `Rebuilt #${number} on ${base}; merging it.`;
 }
 
-/** The press's answer when the rebuild left nothing to add, so the pull request was closed. */
-export function docsEmptyClosedSentence(number: number, base: string): string {
-  return `Closed #${number}: ${base} already has everything it added.`;
+/**
+ * The press's answer when the rebuild left nothing to add, so the pull request was closed. Round
+ * 4: the docs it added that are left to the open tasks that write them are named.
+ */
+export function docsEmptyClosedSentence(
+  number: number,
+  base: string,
+  left: readonly string[] = [],
+): string {
+  if (!left.length) return `Closed #${number}: ${base} already has everything it added.`;
+  const one = left.length === 1;
+  return `Closed #${number}: ${base} has the rest, and ${left.join(", ")} ${one ? "is" : "are"} left to the ${one ? "task that writes it" : "tasks that write them"}.`;
 }

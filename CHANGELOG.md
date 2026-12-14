@@ -197,10 +197,20 @@ Problems and their status, released or not, are tracked in
   docs/testing.md taken out of it before the task starts. When the docs from an approved plan
   open, the project's older docs pull request is closed with "Replaced by #4, the project's docs
   from the approved plan.". A docs pull request that clashes with main says "#3 clashes with
-  main: Merge rebuilds Forerunner's docs on the current main and merges them.", and Merge does
-  that ("Rebuilt #3 on main; merging it."), keeping every doc main has, or closes it when main
-  already has everything it added. A docs pull request someone else pushed to is left as it is.
+  main: Merge rebuilds Forerunner's docs on the current main and merges them, or closes #3 if
+  nothing is left to add.", and Merge does that ("Rebuilt #3 on main; merging it."), keeping
+  every doc main has, or closes it when main already has everything it added ("Closed #3: main
+  has the rest, and docs/testing.md is left to the task that writes it.", shown as the press's
+  outcome, not as an error). A docs pull request someone else pushed to is left as it is.
   Two tasks that write the same doc are still left to Redo (U-107, F18, ADR 0058).
+- A commit you push to one of Forerunner's docs pull requests is never dropped. A guide refresh
+  that added Forerunner's commit on top of yours made that pull request look like Forerunner's
+  alone again, so a later rebuild could replace your commit; now only a docs pull request that is
+  Forerunner's work alone is rebuilt or closed, and the rebuild's push is refused if anyone
+  pushed in between. Merge on a docs pull request right after main changed no longer merges it
+  as it is and then says "resolve the conflict on GitHub": it waits for GitHub to work out the
+  clash and rebuilds it first. A rebuilt docs pull request's description lists what it carries
+  now (U-107, F18, ADR 0058).
 - Reject on a plan says what it still does: on a repository "Nothing from this plan is written.
   Forerunner opens a pull request with any standard docs the repository lacks.". It said
   "Nothing is written.", and the project page's "You rejected the plan. Nothing was written."

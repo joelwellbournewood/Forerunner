@@ -177,7 +177,7 @@ describe("the chat is told the plan's state on every turn (design §3.9)", () =>
       "(none yet: the plan from the brief writes them once it is approved)",
     );
     expect((await world("rejected")).sent).toContain(
-      "(none yet: the plan was rejected, so nothing was written)",
+      "(none yet: the plan was rejected, so none of its tasks were written)",
     );
     for (const w of [drafting, pending]) expect(w.sent).not.toContain("(no tasks yet)");
   });

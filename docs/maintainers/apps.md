@@ -4936,3 +4936,15 @@ a step of 8,274 pass the line at 28,452, below the old one at 30,482).
   written." (before, "Nothing was written.", which a rejection's docs pull request made untrue).
   Tests that pin the words: `inbox.test.tsx`, `home.test.tsx`, `project.test.tsx`,
   `real-daemon-tasks.test.ts`.
+- **Round 4 (2026-12-14).** The row's sentence is now "#N clashes with main: Merge rebuilds
+  Forerunner's docs on the current main and merges them, or closes #N if nothing is left to
+  add.", and a row left after a press (its checks were running) says it too once main moves.
+  A press that closes the docs pull request answers `state: "closed"` (a new value of
+  `PullRequestMergeAnswer.state`), which `SummaryTab` shows as the status line a Close shows
+  (`pr-close-answer`), not as an error: "Closed #N: main already has everything it added.", or
+  "Closed #N: main has the rest, and docs/testing.md is left to the task that writes it." when a
+  doc it added is left to an open task. The fake daemon's `closed` rebuild answers the same; test
+  `project-overview.test.tsx` "F18 (U-107)"; the real daemon's cases are
+  `real-daemon-merge.test.ts` "F18 round 4 (U-107)" (the UI's client reads the closed answer)
+  and `packages/runtime/test/intake-docs-own-head.test.ts` ("what a closed docs pull request and
+  its press say"). The phone reads no pull request view or merge answer.

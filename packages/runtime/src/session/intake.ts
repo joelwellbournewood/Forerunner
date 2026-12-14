@@ -63,6 +63,7 @@ import {
 import {
   closeEmptyDocsPr,
   type DocsRebuild,
+  docsHeadOf,
   docsOpenTasksWrite,
   ownDocsHead,
   recordDocsHead,
@@ -3286,8 +3287,10 @@ export class IntakeService {
     // W15B-13: no request id in what is written on GitHub; kept for the caller's signature.
     _requestId: string,
     // F18 (U-107, round 3): the open pull request is being rebuilt (`rebuildDocsPullRequest`):
-    // its branch is replaced and one comment says what it carries now.
-    opts: { rebuild?: boolean } = {},
+    // its branch is replaced and one comment says what it carries now. Round 4: on that pull
+    // request's own branch, with the commit Forerunner recorded as the force-push's lease, and its
+    // description made true again.
+    opts: { rebuild?: { branch: string; lease: string; number: number; htmlUrl: string } } = {},
   ): Promise<IntakeDocsOutcome> {
     const host = this.deps.gitHost;
     const info = await host.getRepo(repo);
@@ -3341,7 +3344,7 @@ export class IntakeService {
     // so no first plan finds its own intake pull request open: the set always starts from the
     // default branch, and the comment on an open one ("Updated by Forerunner from the project's
     // brief: ...") is gone with the branch that wrote it.
-    const branch = await this.intakeBranchFor(host, repo, git, project);
+    const branch = opts.rebuild?.branch ?? (await this.intakeBranchFor(host, repo, git, project));
     await git.createBranch(branch, `origin/${info.defaultBranch}`);
     // F18: the plan's tasks branch from the default branch, not from this pull request: a
     // standard doc one of them writes is left to it, so the two never change the same file
@@ -3359,31 +3362,60 @@ export class IntakeService {
     // default branch (before: the push was refused as not a fast-forward and no pull request
     // opened). Never the default branch.
     const onHost = await git.hasRef(`origin/${branch}`);
-    await git.push(branch, { force: onHost, defaultBranch: info.defaultBranch });
-    // F18 (U-107, round 3): the head this push left (`ownDocsHead`).
+    await git.push(branch, {
+      force: onHost,
+      defaultBranch: info.defaultBranch,
+      ...(opts.rebuild ? { lease: opts.rebuild.lease } : {}),
+    });
+    // F18 (U-107, round 3): the head this push left (`ownDocsHead`): the branch was made fresh
+    // from the default branch, so it is Forerunner's work alone.
     await recordDocsHead(this.deps.store, project.id, branch, commit.sha);
     // W8a-left-20, W8b-left-1: the guide is rendered from the project's facts, not from a
     // template, so it is listed apart; the name is the one the guide and the board write.
     const name = guideNameOf(project.name);
     const isGuide = (p: string) => p === "AGENTS.md" || p === "CLAUDE.md";
     const guideFiles = [...r.written, ...r.scaffolded].filter(isGuide);
+    const body = `The standard doc set drafted from the project brief by Forerunner.\n\nDrafted: ${
+      r.written.filter((p) => !isGuide(p)).join(", ") || "none"
+    }\nFrom the templates: ${r.scaffolded.filter((p) => !isGuide(p)).join(", ") || "none"}${
+      guideFiles.length
+        ? `\nThe repository guide, from the project's facts: ${guideFiles.join(", ")}`
+        : ""
+    }\nKept as they were: ${r.kept.join(", ") || "none"}${
+      left.length ? `\nLeft to the tasks that write them: ${left.join(", ")}` : ""
+    }${
+      // d1109-onerepo-link: a take-over's docs pull request says whose the repository is now.
+      r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, name)}` : ""
+    }\n\nOpened by Forerunner.\n\n${
+      // L4-github-111: the hidden mark names the project (the branch no longer carries its id).
+      forerunnerMarker({ project: project.id })
+    }`;
+    if (opts.rebuild) {
+      // F18 round 4: the rebuilt pull request's description lists what it carries now, and one
+      // comment says it was rebuilt.
+      await host.updatePullRequest(repo, opts.rebuild.number, { body });
+      await host.commentOnPullRequest(
+        repo,
+        opts.rebuild.number,
+        `Rebuilt on ${info.defaultBranch} from the approved plan: ${docSetWords(r)}.${
+          left.length ? `\nLeft to the tasks that write them: ${left.join(", ")}` : ""
+        }`,
+      );
+      await this.closeReplacedScaffoldPrs(project, repo, opts.rebuild.number).catch((e: unknown) =>
+        this.logger.warn("the scaffold's docs pull request was not closed", {
+          projectId: project.id,
+          error: errorMessage(e),
+        }),
+      );
+      this.logger.info("intake docs pull request rebuilt", {
+        projectId: project.id,
+        prUrl: opts.rebuild.htmlUrl,
+      });
+      return { target: "repository", repo: fullName, branch, prUrl: opts.rebuild.htmlUrl, ...r };
+    }
     const opening = host.createPullRequest(repo, {
       title: `docs: project doc set for "${name}"`,
-      body: `The standard doc set drafted from the project brief by Forerunner.\n\nDrafted: ${
-        r.written.filter((p) => !isGuide(p)).join(", ") || "none"
-      }\nFrom the templates: ${r.scaffolded.filter((p) => !isGuide(p)).join(", ") || "none"}${
-        guideFiles.length
-          ? `\nThe repository guide, from the project's facts: ${guideFiles.join(", ")}`
-          : ""
-      }\nKept as they were: ${r.kept.join(", ") || "none"}${
-        left.length ? `\nLeft to the tasks that write them: ${left.join(", ")}` : ""
-      }${
-        // d1109-onerepo-link: a take-over's docs pull request says whose the repository is now.
-        r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, name)}` : ""
-      }\n\nOpened by Forerunner.\n\n${
-        // L4-github-111: the hidden mark names the project (the branch no longer carries its id).
-        forerunnerMarker({ project: project.id })
-      }`,
+      body,
       head: branch,
       base: info.defaultBranch,
     });
@@ -3402,14 +3434,6 @@ export class IntakeService {
       if (!mine) throw e;
       return mine;
     });
-    if (opts.rebuild)
-      await host.commentOnPullRequest(
-        repo,
-        pr.number,
-        `Rebuilt on ${info.defaultBranch} from the approved plan: ${docSetWords(r)}.${
-          left.length ? `\nLeft to the tasks that write them: ${left.join(", ")}` : ""
-        }`,
-      );
     // F18 (U-107, round 3): one docs pull request at a time. This project's own scaffold docs
     // pull request (the one a rejected plan or the creation opened) is replaced by this one,
     // which holds every file it added except a doc an open task writes; left open, the two add
@@ -3464,16 +3488,23 @@ export class IntakeService {
    */
   async rebuildDocsPullRequest(
     projectId: string,
-    pr: { number: number; htmlUrl: string },
+    pr: {
+      number: number;
+      htmlUrl: string;
+      head: { ref: string; sha: string };
+      base: { ref: string };
+    },
+    words: { left?: readonly string[] } = {},
   ): Promise<DocsRebuild> {
+    // F18 round 4: the project's own plan cards, every one of them (before: the newest 200
+    // approval cards of all projects, so an older project's card could be missed).
     const rows = await this.deps.store.humanRequest.list(
-      { kind: "approval", human_id: this.deps.human.id },
+      { kind: "approval", human_id: this.deps.human.id, project_id: projectId },
       {
         orderBy: [
           { column: "created_at", direction: "desc" },
           { column: "id", direction: "desc" },
         ],
-        limit: 200,
       },
     );
     const row = rows.find((r) => {
@@ -3491,11 +3522,17 @@ export class IntakeService {
     const project = await this.deps.store.project.get(projectId);
     const repo = project ? repoRefOf(project.repos[0]) : null;
     if (!row || !parsed.success || !project || !repo) return "stopped";
+    // F18 round 4: the force-push's lease, the commit Forerunner recorded (and the caller saw).
+    const lease = docsHeadOf(project, pr.head.ref);
+    if (!lease || lease !== pr.head.sha) return "stopped";
     const docs = await this.writeDocsAsPullRequest(project, repo, parsed.data.docs, row.id, {
-      rebuild: true,
+      rebuild: { branch: pr.head.ref, lease, number: pr.number, htmlUrl: pr.htmlUrl },
     });
     if (docs.target === "repository" && !docs.prUrl) {
-      await closeEmptyDocsPr(this.deps.gitHost, repo, pr.number);
+      await closeEmptyDocsPr(this.deps.gitHost, repo, pr.number, {
+        base: pr.base.ref,
+        left: words.left ?? [],
+      });
       return "closed";
     }
     await this.recordDocsOutcome(project, docs);

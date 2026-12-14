@@ -970,6 +970,11 @@ function RepositoryFiles({
       if (answer.state === "refused") {
         setPressed(null);
         setMergeError(answer.sentence);
+      } else if (answer.state === "closed") {
+        // F18 round 4: Forerunner's docs pull request had nothing left to add and was closed:
+        // an outcome, said in the ordinary line Close uses, not as an error.
+        setPressed(null);
+        setCloseAnswer({ number: pr.number, sentence: answer.sentence, closed: true });
       } else setPressed({ order: answer.order, sentence: answer.sentence, before: prs.data });
       reload();
     } catch (e) {

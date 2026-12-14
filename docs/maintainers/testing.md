@@ -383,7 +383,8 @@ event (a deleted head closes the PR), PRs whose base moved are recomputed silent
 `GET /pulls/:n`, at creation and after ref changes. With `host.ops.lazyMergeability = true` (W15-07)
 it is worked out as GitHub does: after the head or base moved, the first `GET /pulls/:n` answers
 `mergeable: null` (`unknown`) and starts it, a later read has the value, and a merge always works
-it out first. `PUT /pulls/:n/merge` refuses with `405
+it out first; `host.ops.lazyNullReads = N` (F18 round 4, default 1) makes the first N reads answer
+`null`. `PUT /pulls/:n/merge` refuses with `405
 Pull Request is not mergeable` when the PR is closed, merged or conflicting, `409` when `sha`
 does not match the head, and, with `host.ops.baseModifiedRefusals = N` (F19), `405 Base branch was
 modified. Review and try the merge again.` for the next N calls after its base moved; with

@@ -1700,7 +1700,7 @@ describe("w8-repo-guide, wave 8", () => {
             state: "ready",
             canMerge: true,
             sentence:
-              "#5 clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them.",
+              "#5 clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them, or closes #5 if nothing is left to add.",
             first: [],
           },
         },
@@ -1712,7 +1712,7 @@ describe("w8-repo-guide, wave 8", () => {
     const files = await screen.findByTestId("your-files");
     const item = await within(files).findByTestId("pr-waiting");
     expect(within(item).getByTestId("pr-merge-sentence")).toHaveTextContent(
-      /^#5 clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them\.$/,
+      /^#5 clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them, or closes #5 if nothing is left to add\.$/,
     );
     await user.click(within(item).getByTestId("pr-merge"));
     expect(await within(files).findByTestId("merge-answer", {}, ANSWER)).toHaveTextContent(
@@ -1725,7 +1725,8 @@ describe("w8-repo-guide, wave 8", () => {
     expect(within(files).getByTestId("merge-answer")).toHaveTextContent(/^Merged #5\.$/);
   });
 
-  it("F18 (U-107): a clashing docs pull request with nothing left to add is closed by the press, which says so, and its row goes", async () => {
+  // Round 4: the closing is an outcome, said in the ordinary line (the one Close uses), not in red.
+  it("F18 (U-107): a clashing docs pull request with nothing left to add is closed by the press, which says so in the ordinary line, and its row goes", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     harness.daemon.state.pullRequests.proj_atlas = {
@@ -1736,7 +1737,7 @@ describe("w8-repo-guide, wave 8", () => {
             state: "ready",
             canMerge: true,
             sentence:
-              "#5 clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them.",
+              "#5 clashes with main: Merge rebuilds Forerunner's docs on the current main and merges them, or closes #5 if nothing is left to add.",
             first: [],
           },
         },
@@ -1747,12 +1748,14 @@ describe("w8-repo-guide, wave 8", () => {
     renderApp("/projects/proj_atlas", harness);
     const files = await screen.findByTestId("your-files");
     await user.click(await within(files).findByTestId("pr-merge", {}, ANSWER));
-    expect(await within(files).findByTestId("merge-error", {}, ANSWER)).toHaveTextContent(
+    expect(await within(files).findByTestId("pr-close-answer", {}, ANSWER)).toHaveTextContent(
       /^Closed #5: main already has everything it added\.$/,
     );
+    expect(within(files).getByTestId("pr-close-answer")).toHaveAttribute("role", "status");
     expect(await within(files).findByTestId("prs-none", {}, { timeout: 10_000 })).toHaveTextContent(
       "No pull request waits for you.",
     );
+    expect(within(files).queryByTestId("merge-error")).toBeNull();
     expect(within(files).queryByTestId("merge-answer")).toBeNull();
   });
 });

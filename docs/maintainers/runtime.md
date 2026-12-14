@@ -1956,16 +1956,19 @@ every push to one of its docs branches (the plan's `writeDocsAsPullRequest` and
   scaffold docs pull request of the project (the creation-time one, the one after a rejected
   plan) is closed with the comment "Replaced by #N, the project's docs from the approved plan."
 - *Merge on an own docs pull request GitHub reports as conflicting* (`ProjectPullRequests.merge`,
-  its `docsRepair` dep): the press rebuilds it, then merges it as before (`mergeAsIs`) and
-  answers "Rebuilt #N on main; merging it."; the row says beforehand "#N clashes with main: Merge
-  rebuilds Forerunner's docs on the current main and merges them." (`daemon/docs-rebuild-words.ts`,
-  which the UI's fake daemon imports; the listing reads `getPullRequest` for an own docs row
-  only). One left with nothing to add is closed with the comment "Closed by Forerunner: main
-  already has everything this pull request added." and the press is refused with "Closed #N:
-  main already has everything it added." (the answer is queued or refused; the Overview shows a
-  refusal as the press's error line). A docs pull request someone else pushed to is merged as it
-  is, and the row then says "#N conflicts with main: resolve the conflict on GitHub, then merge
-  it." as before.
+  its `docsRepair` dep, `DocsRepair.beforeMerge` since round 4): the press rebuilds it, then
+  merges it as before (`mergeAsIs`) and answers "Rebuilt #N on main; merging it."; the row says
+  beforehand "#N clashes with main: Merge rebuilds Forerunner's docs on the current main and
+  merges them, or closes #N if nothing is left to add." (`daemon/docs-rebuild-words.ts`, which
+  the UI's fake daemon imports; the listing reads `getPullRequest` for an own docs row only).
+  One left with nothing to add is closed with the comment "Closed by Forerunner: main already
+  has everything this pull request added." (or, when a doc it added is left to an open task,
+  "Closed by Forerunner: main has the rest, and docs/testing.md is left to the task that writes
+  it.") and the press answers `state: "closed"` with "Closed #N: main already has everything it
+  added." (or "Closed #N: main has the rest, and docs/testing.md is left to the task that writes
+  it."); the Overview shows it as the status line it shows for a Close (`pr-close-answer`). A
+  docs pull request someone else pushed to is merged as it is, and the row then says "#N
+  conflicts with main: resolve the conflict on GitHub, then merge it." as before.
 
 The rebuild is each pull request's own: the plan's (`IntakeService.rebuildDocsPullRequest`)
 writes the approved card's docs again on a branch fresh from `origin/<default>`
@@ -1985,6 +1988,44 @@ and a guide refresh (19 orders, from an approved and from a rejected plan: 38 ca
 pinned); the round-2 orders moved to `intake-docs-orders.test.ts`, the shared world to
 `intake-docs-world.ts`; `apps/ui/test/real-daemon-merge.test.ts` has the row and the press
 through the UI's client.
+
+**Only a branch that is Forerunner's work alone is rebuilt** (F18, round 4). Before, every push
+to a docs branch recorded its head, so a guide refresh on top of the person's own commit (the
+status issue switch's `refreshGuide`, through `refreshIntakeGuide` or `scaffoldInCopy` in place)
+made the branch Forerunner's again, and the next rebuild force-pushed over that commit. Now a
+push records its head only when it covered the whole branch (`docsPushCovers`,
+`loop/task-docs.ts`): a branch made fresh from the default branch (the plan's docs at approval
+and at a rebuild, a new scaffold, a scaffold rebuild), or one whose head on GitHub, read just
+before the commit (`git.resolveRef("origin/<branch>")`), was still Forerunner's recorded head.
+Otherwise the record is dropped (`recordDocsHead(..., null)`) and that pull request keeps the
+old way for good. Every rebuild's force-push carries an explicit lease, the recorded head
+(`GitOps.push` with `lease`: `--force-with-lease=<branch>:<sha>`), and stops unless that head is
+the one the listing showed: before, the bare `--force-with-lease` compared with the
+remote-tracking ref the rebuild's own fetch had just moved, so a commit pushed in between was
+overwritten. The plan's rebuild now writes on the pull request's own branch, updates its
+description (both rebuilds: the "Left to the tasks that write them" line included) and lists the
+project's own approval cards with no limit (before, the newest 200 of every project's).
+
+**Merge waits for GitHub's answer** (F18, round 4). GitHub answers `mergeable: null` for a moment
+after main or the branch moved, and the press read that as "no clash", merged as it was, and the
+row then said "conflicts with main: resolve the conflict on GitHub". `DocsRepair.beforeMerge`
+reads the pull request again with the settle waits (`answered`, 1, 2, 4 and 8 s; compose passes
+its `mergeSettleMs`) while it answers `null`, and rebuilds on `false`. It also rebuilds, whatever
+GitHub says, a docs pull request that adds or changes a doc a started task writes
+(`docsStartedTasksWrite`: tasks with a branch or a pull request, not merged), so a docs pull
+request closed when that task started and reopened later does not merge the doc first. When
+GitHub says the clash only at the merge itself, the background merge rebuilds once and merges
+again (`ProjectPullRequests.merge`, `merge_again`); a pull request it may not rebuild keeps the
+conflict's words. A row a press left (its checks were running) reads the clash again on each
+listing, so it says the clash, not the press's old sentence, once main moves under it.
+`intake-docs-own-head.test.ts` has each case: the person's commit then the switch's guide
+refresh on the plan's, the rejection's and the creation's docs pull request; Merge while GitHub
+answers `unknown` (`host.ops.lazyNullReads`), a row left by a press, the clash said only at the
+merge, a docs pull request closed and reopened; the closed answer through the route and the
+rebuilt description; someone's push, and another install's docs pull request on the same
+repository. `intake-docs-orders-added.test.ts` adds every order of the person's commit (P)
+before the switch's refresh (G), a tests task added and run (X) before its merge (T): 6 orders,
+from an approved and from a rejected plan, 12 cases.
 
 Not covered, and left to the conflict card and Redo: two tasks that write the same standard doc
 (two tests tasks, both docs/testing.md) both start from main, so the second to merge conflicts.
@@ -4387,7 +4428,7 @@ step 3, 13 Dec 2026; no repository setting was changed to find out). The "Merge 
 reference (https://docs.github.com/en/rest/pulls/pulls?apiVersion=2022-11-28#merge-a-pull-request)
 lists 200, 403, 404, `405 Method Not Allowed if merge cannot be performed`, `409 Conflict if sha
 was provided and pull request head did not match` and 422, with no example message for 405 or
-409; "About protected branches"
+409 (read again on 14 Dec 2026, F18 round 4: unchanged); "About protected branches"
 (https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 says only that with strict checks "the branch must be up to date with the base branch before
 merging"; GraphQL's `MergeStateStatus` has `BEHIND` ("The head ref is out of date.",
@@ -5701,7 +5742,9 @@ after one is read back" below). The system prompt
   plan is approved or when none was asked for. The empty task list below it says why it is
   empty in the same terms (`emptyTasksLine`): "(none yet: the plan from the brief writes them
   once it is approved)" while drafted or waiting, "(none yet: planning failed, so nothing was
-  written)", "(none yet: the plan was rejected, so nothing was written)", and "(no tasks yet)"
+  written)", "(none yet: the plan was rejected, so none of its tasks were written)" (F18 round 4:
+  before, "nothing was written", though a rejection on a repository still opens a docs pull
+  request; a project-facts line, so no prompt version changes), and "(no tasks yet)"
   only when no plan was asked for (before, "(no tasks yet)" stood next to the plan block and only
   the reply rules kept the model from repeating it). `CHAT_PLAN_RULES` (in the stable system part
   after the role prompt, like the retrieval and open-request rules) tells the model to say where

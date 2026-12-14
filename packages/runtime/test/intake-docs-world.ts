@@ -8,6 +8,7 @@ import type { TaskRow } from "@forerunner/state";
 import { FakeGitHost } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
 import { expect } from "vitest";
+import { PullRequestMergeAnswer } from "../src/daemon/api-types.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { requestView } from "../src/daemon/views.ts";
@@ -32,9 +33,14 @@ export const TESTS_TITLE = "Add node --test tests for the season data";
 export const TESTS2_TITLE = "Add node --test tests for the calendar files";
 /** The package.json scripts added to main one by one, each a new fact of the guide's checks. */
 export const SCRIPTS = ["test", "lint", "build", "format", "check", "e2e"];
-/** docs/testing.md as the tester writes it on a main without the file (`runTask`). */
-export const TESTER_TESTING =
-  "# Testing\n\n## Commands\n\n`node --test` from the repository root.\n\n## Layers\n\nUnit: kite/test/data.test.js checks the nine lines.\n";
+/** The Layers line a tests task writes in docs/testing.md: its own words (`runTask`). */
+export const testerLayers = (title: string) =>
+  `## Layers\n\nUnit: "${title}" checks the nine lines.`;
+/** docs/testing.md as the tester of `title` writes it on a main without the file (`runTask`). */
+export const testerTesting = (title: string) =>
+  `# Testing\n\n## Commands\n\n\`node --test\` from the repository root.\n\n${testerLayers(title)}\n`;
+/** docs/testing.md as the plan's tests task writes it on a main without the file. */
+export const TESTER_TESTING = testerTesting(TESTS_TITLE);
 
 const roots: string[] = [];
 const hosts: FakeGitHost[] = [];
@@ -56,6 +62,8 @@ export interface WorldOptions {
   testers?: readonly string[];
   /** How many plans the planner drafts (one per Draft a new plan after a Reject). */
   plans?: number;
+  /** The waits for GitHub's answers after a push or a refused merge (compose's `mergeSettleMs`). */
+  mergeSettleMs?: readonly number[];
 }
 
 /** The planner's reply, shaped as the real project's: a coder task, the testers' tasks, docs. */
@@ -162,6 +170,7 @@ export async function world(o: WorldOptions) {
       identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
       appVersion: "0.1.0-test",
       startServices: false,
+      ...(o.mergeSettleMs ? { mergeSettleMs: o.mergeSettleMs } : {}),
     });
     apps.push(rt);
     const { app, token } = createDaemonApp(rt);
@@ -310,18 +319,24 @@ export async function world(o: WorldOptions) {
       await host.settle();
     },
     /**
-     * A task's run, as a session runs it: the real PR executor with the composed task-start step
-     * (`beforeBranch`, compose's wiring), the work written in its folder as the tester's
-     * instructions say (the command under Commands, what the tests cover under Layers), then
-     * the task accepted with its merge record (ADR 0111), as the critic's accept leaves it.
+     * A task's run, as a session runs it: the real PR executor with the composed daemon's own
+     * task-start step (`beforeBranch` as compose's `prExecutor` made it, so the wiring to
+     * `RuntimeApp.docsRepair` is what runs), the work written in its folder as the tester's
+     * instructions say (the command under Commands, what its own tests cover under Layers: each
+     * task's words differ), then the task accepted with its merge record (ADR 0111), as the
+     * critic's accept leaves it.
      */
     async runTask(title: string, t: { writesTesting?: boolean } = {}) {
       const task = await w.task(title);
+      const composed = (
+        rt.executor as unknown as { deps: { beforeBranch?: (t: TaskRow) => Promise<void> } }
+      ).deps.beforeBranch;
+      if (!composed) throw new Error("the composed executor has no task-start step");
       const writes = async (dir: string) => {
         const testing = join(dir, "docs", "testing.md");
         const was = existsSync(testing) ? readFileSync(testing, "utf8") : null;
         const commands = "## Commands\n\n`node --test` from the repository root.";
-        const layers = "## Layers\n\nUnit: kite/test/data.test.js checks the nine lines.";
+        const layers = testerLayers(title);
         await mkdir(join(dir, "docs"), { recursive: true });
         await mkdir(join(dir, "kite", "test"), { recursive: true });
         if (t.writesTesting !== false)
@@ -359,8 +374,8 @@ export async function world(o: WorldOptions) {
         worktreeRoot: join(dirs.worktrees, "runs"),
         token: ghToken,
         identity,
-        // compose's wiring (`prExecutor`): the task-start step of `RuntimeApp.docsRepair`.
-        beforeBranch: (task) => rt.docsRepair.beforeTaskBranch(task),
+        // compose's own task-start step (`prExecutor`), which calls `RuntimeApp.docsRepair`.
+        beforeBranch: (task) => composed(task),
       });
       runs += 1;
       const session = await rt.store.session.insert({
@@ -446,6 +461,18 @@ export async function world(o: WorldOptions) {
       await host.settle();
       return answer;
     },
+    /**
+     * The Overview's Merge through the daemon's route (`POST /projects/:id/pull-requests/:n/merge`),
+     * its answer read with the schema the app reads it with; its merges run to the end.
+     */
+    async pressRoute(n: number) {
+      const res = await req(`/projects/${project.id}/pull-requests/${n}/merge`, { method: "POST" });
+      expect(res.status).toBe(200);
+      const answer = PullRequestMergeAnswer.parse(await res.json());
+      await rt.pullRequests.idle();
+      await host.settle();
+      return answer;
+    },
     async row(n: number) {
       const view = await rt.pullRequests.view(await rt.store.project.mustGet(project.id));
       return view.waiting.find((r) => r.number === n);
@@ -477,6 +504,91 @@ export async function world(o: WorldOptions) {
       const out = await rt.docs.refreshGuide(await rt.store.project.mustGet(project.id));
       await host.settle();
       return out;
+    },
+    /**
+     * Settings, "Status issue on GitHub" switched off for the project (the command the Settings
+     * row sends, `POST /commands/execute`): the guide's status fact changes, and the daemon
+     * refreshes the guide in the background (compose's `statusIssueChanged`), on the open docs
+     * pull request when there is one. Waits until that refresh has recorded its check.
+     */
+    async statusIssueOff() {
+      const before = (await rt.store.project.mustGet(project.id)).summary_cache?.docs as
+        | { guide_at?: unknown }
+        | undefined;
+      const res = await req("/commands/execute", {
+        method: "POST",
+        body: JSON.stringify({
+          commands: [
+            {
+              name: "settings.set",
+              params: { key: "status_issue", value: false, project: project.id },
+            },
+          ],
+          wordsUsed: "Settings: project.status_issue to false",
+          source: "ui",
+          projectId: project.id,
+        }),
+      });
+      expect(((await res.json()) as { status: string }).status).toBe("done");
+      for (let i = 0; i < 400; i += 1) {
+        const docs = (await rt.store.project.mustGet(project.id)).summary_cache?.docs as
+          | { guide_at?: unknown }
+          | undefined;
+        if (docs?.guide_at && docs.guide_at !== before?.guide_at) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      await host.settle();
+    },
+    /** Someone pushes a commit of their own to `branch` on GitHub (the person, a colleague). */
+    async personPushes(branch: string, files: Record<string, string>, message = "My notes") {
+      await host.seedCommit(FULL, files, message, branch);
+      await host.settle();
+      return (await github.getBranchHead(REPO, branch)) as string;
+    },
+    /**
+     * Another Forerunner install (rule 11): Bob, a collaborator on alice/app, with a home, a
+     * token and a project of his own on the same repository, composed as this one is.
+     */
+    async otherInstall() {
+      host.createUser({ login: "bob", name: "Bob", email: "bob@example.test" });
+      host.addCollaborator(FULL, "bob");
+      const bobToken = host.createToken({ owner: "bob", kind: "classic", scopes: ["repo"] }).token;
+      const bobHome = mkdtempSync(join(tmpdir(), "fr-intake-docs-bob-"));
+      roots.push(bobHome);
+      const bobEnv = { FORERUNNER_HOME: bobHome, FORERUNNER_MERGE_CHECKS_WAIT_MS: "0" };
+      const bobVault = new MemoryVault();
+      await bobVault.set(SECRET_NAMES.github, bobToken);
+      const bobState = `sqlite:${join(bobHome, "state.sqlite")}`;
+      const bob = await composeRuntime({
+        env: bobEnv,
+        dirs: appDirs({ env: bobEnv }),
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "UTC",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: bobState,
+        },
+        clock,
+        stateUrl: bobState,
+        vault: bobVault,
+        provider: new ScriptedProvider([], clock),
+        registryDir: REGISTRY,
+        identity: { humanName: "Bob", timezone: "Europe/Zurich", agentName: "Bob's agent" },
+        appVersion: "0.1.0-test",
+        startServices: false,
+      });
+      apps.push(bob);
+      const bobProject = await bob.store.project.insert({
+        name: "Bob's app",
+        goal: "Bob's own page",
+        repos: [FULL],
+        settings: { members: [bob.agent.id] },
+      });
+      return { rt: bob, project: bobProject };
     },
   };
   return w;

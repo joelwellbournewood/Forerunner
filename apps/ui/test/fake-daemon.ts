@@ -1187,7 +1187,8 @@ export interface FakeDaemonState {
    * with main, by `<project id>#<number>` (a test sets it, with the row's sentence
    * `docsClashSentence`), as the daemon's `DocsRepair` leaves it: `rebuilt` answers "Rebuilt #N
    * on main; merging it." and merges as usual; `closed` (nothing was left to add) takes the row
-   * away and is refused with "Closed #N: main already has everything it added."
+   * away and answers `closed` (round 4: an outcome, not a refusal) with "Closed #N: main already
+   * has everything it added."
    */
   pullRequestDocsRebuild: Record<string, "rebuilt" | "closed">;
   /** w8-github-feed: the 'On GitHub' block by project (`GET /projects/:id/github`). */
@@ -12357,7 +12358,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       prs.waiting = prs.waiting.filter((r) => r.number !== number);
       emit("project.changed", { id });
       return c.json({
-        state: "refused",
+        state: "closed",
         sentence: docsEmptyClosedSentence(number, "main"),
         order: [],
       });

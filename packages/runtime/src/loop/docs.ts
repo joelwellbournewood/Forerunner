@@ -83,7 +83,9 @@ import type {
 import {
   closeEmptyDocsPr,
   type DocsRebuild,
+  docsHeadOf,
   docsOpenTasksWrite,
+  docsPushCovers,
   recordDocsHead,
 } from "./task-docs.ts";
 
@@ -1080,14 +1082,18 @@ export class ProjectDocs implements ProjectDocsPort {
   /**
    * The scaffold's write on the branch `checkout` gave (the copy's lock is held). `rebuild`
    * (F18, U-107 round 3: `rebuildScaffoldPr`): the copy is on the default branch with the open
-   * pull request's branch name, and the write replaces that branch with a lease, said in one
-   * comment.
+   * pull request's branch name, and the write replaces that branch, said in one comment, its
+   * description made true again (round 4). Round 4: the force-push's lease is the commit
+   * Forerunner recorded (`rebuild.lease`), so a commit anyone pushed since makes it fail; and the
+   * commit pushed is recorded as Forerunner's only when the branch was made fresh from the default
+   * branch or GitHub's head of it was still Forerunner's (`docsPushCovers`), else the record is
+   * dropped: an update on top of a person's commit never makes that commit Forerunner's.
    */
   private async scaffoldOnBranch(
     project: ProjectRow,
     target: ProjectRepoTarget,
     out: Awaited<ReturnType<ProjectDocs["checkout"]>>,
-    opts: { rebuild?: boolean } = {},
+    opts: { rebuild?: { lease: string } } = {},
   ): Promise<DocsScaffoldOutcome> {
     const info = { name: project.name, goal: project.goal, repos: project.repos };
     const { git, dir, existingPr, first, foreign, branch } = out;
@@ -1135,6 +1141,9 @@ export class ProjectDocs implements ProjectDocsPort {
       };
     }
     const remote = await git.hasRef(`origin/${branch}`);
+    // F18 (U-107, round 4): GitHub's head of the branch as just fetched, before anything is
+    // written on it, for `docsPushCovers` below.
+    const hostHead = remote ? await git.resolveRef(`origin/${branch}`) : null;
     // C4L-2: a take-over while this project's own scaffold pull request is open. The branch is
     // rebuilt on the default branch with the files it added (a person's edits on it included),
     // so the pull request's only change to the marker is the replaced one, and it merges.
@@ -1216,15 +1225,29 @@ export class ProjectDocs implements ProjectDocsPort {
       const commit = await git.commitAll(`${words.title}\n\n${words.list}`);
       // D-L4-24: a branch this project owns that GitHub already has (a merged or closed pull
       // request's, or the open one rebuilt) is replaced with a lease on the head just fetched;
-      // never the default branch (GitOps refuses), never a branch of another's.
+      // never the default branch (GitOps refuses), never a branch of another's. F18 round 4: a
+      // rebuild's lease is the commit Forerunner recorded, not whatever the fetch found.
       await git.push(branch, {
         force: remote && (rebuilt || !existingPr),
         defaultBranch: target.base,
+        ...(opts.rebuild ? { lease: opts.rebuild.lease } : {}),
       });
-      // F18 (U-107, round 3): the head this push left, so a later rebuild knows the branch is
-      // still only Forerunner's (`ownDocsHead`).
-      await recordDocsHead(this.deps.store, project.id, branch, commit.sha);
+      // F18 (U-107, rounds 3 and 4): the head this push left is Forerunner's own (`ownDocsHead`)
+      // only when its work is the whole branch: made fresh from the default branch (no open pull
+      // request: `checkout` started it there; a rebuild), or GitHub's head was still Forerunner's
+      // recorded one. Otherwise the record goes: that pull request is the person's too.
+      const now = (await this.deps.store.project.get(project.id)) ?? project;
+      const covers = docsPushCovers(now, branch, {
+        fresh: !existingPr || !!opts.rebuild,
+        hostHead,
+      });
+      await recordDocsHead(this.deps.store, project.id, branch, covers ? commit.sha : null);
+      // The project it is for in the hidden mark (W15-01, W15-08), never as visible text.
+      const body = `${words.body}${notes}\n\nExisting files were left as they are${res.existing.length ? ` (${res.existing.join(", ")})` : ""}. Opened by Forerunner.\n\n${docsPrMarker(project)}`;
       if (existingPr) {
+        // F18 round 4: a rebuilt pull request's description lists what it carries now.
+        if (opts.rebuild)
+          await this.deps.host.updatePullRequest(target.repo, existingPr.number, { body });
         await this.deps.host.commentOnPullRequest(
           target.repo,
           existingPr.number,
@@ -1235,8 +1258,7 @@ export class ProjectDocs implements ProjectDocsPort {
       } else {
         const pr = await this.deps.host.createPullRequest(target.repo, {
           title: words.title,
-          // The project it is for in the hidden mark (W15-01, W15-08), never as visible text.
-          body: `${words.body}${notes}\n\nExisting files were left as they are${res.existing.length ? ` (${res.existing.join(", ")})` : ""}. Opened by Forerunner.\n\n${docsPrMarker(project)}`,
+          body,
           head: branch,
           base: target.base,
         });
@@ -1319,9 +1341,19 @@ export class ProjectDocs implements ProjectDocsPort {
    * pull request is closed with one comment. The caller has checked that the head is still
    * Forerunner's own last push (`ownDocsHead`): nobody else's commit is ever dropped.
    */
-  async rebuildScaffoldPr(project: ProjectRow, pr: PullRequestInfo): Promise<DocsRebuild> {
+  async rebuildScaffoldPr(
+    project: ProjectRow,
+    pr: PullRequestInfo,
+    words: { left?: readonly string[] } = {},
+  ): Promise<DocsRebuild> {
     const target = await this.deps.repoFor(project);
     if (!target || !isScaffoldBranch(pr.head.ref)) return "stopped";
+    // F18 round 4: the force-push's lease, the commit Forerunner recorded (and the caller saw).
+    const lease = docsHeadOf(
+      (await this.deps.store.project.get(project.id)) ?? project,
+      pr.head.ref,
+    );
+    if (!lease || lease !== pr.head.sha) return "stopped";
     return this.withCopy(project.id, async () => {
       const out = await this.checkout(project, target, pr.head.ref, {
         ours: (p) => p.number === pr.number,
@@ -1330,13 +1362,16 @@ export class ProjectDocs implements ProjectDocsPort {
       const { git, dir } = out;
       try {
         if (out.foreign || !out.existingPr || out.first) return "stopped";
-        const res = await this.scaffoldOnBranch(project, target, out, { rebuild: true });
+        const res = await this.scaffoldOnBranch(project, target, out, { rebuild: { lease } });
         const wrote =
           res.created.length + (res.updated?.length ?? 0) + (res.removed?.length ?? 0) > 0 ||
           res.marker?.status === "created" ||
           res.marker?.status === "replaced";
         if (wrote) return "rebuilt";
-        await closeEmptyDocsPr(this.deps.host, target.repo, pr.number);
+        await closeEmptyDocsPr(this.deps.host, target.repo, pr.number, {
+          base: target.base,
+          left: words.left ?? [],
+        });
         return "closed";
       } finally {
         await this.settle(git, dir, target).catch((err: unknown) =>
@@ -1572,6 +1607,8 @@ export class ProjectDocs implements ProjectDocsPort {
           defaultBranch: target.base,
         });
         const before = readGuidePart(dir);
+        // F18 (U-107, round 4): GitHub's head of the branch as just fetched (`docsPushCovers`).
+        const hostHead = await git.resolveRef(`origin/${branch}`);
         const res: ScaffoldResult = { created: [], existing: [], updated: [], removed: [] };
         for (const [file, next] of [
           [GUIDE_FILE, (was: string | null) => applyGuide(was, facts)],
@@ -1596,7 +1633,16 @@ export class ProjectDocs implements ProjectDocsPort {
         });
         const commit = await git.commitAll(`${words.title}\n\n${words.list}`);
         await git.push(branch, { defaultBranch: target.base });
-        await recordDocsHead(this.deps.store, project.id, branch, commit.sha);
+        // F18 (U-107, round 4): this commit goes on top of the branch as GitHub has it; it is
+        // Forerunner's own head only when that branch was still only Forerunner's work. On top of
+        // anyone else's commit the record goes, so the pull request is never rebuilt over it.
+        const now = (await this.deps.store.project.get(project.id)) ?? project;
+        await recordDocsHead(
+          this.deps.store,
+          project.id,
+          branch,
+          docsPushCovers(now, branch, { fresh: false, hostHead }) ? commit.sha : null,
+        );
         await this.deps.host.commentOnPullRequest(target.repo, pr.number, words.comment);
         return true;
       } finally {

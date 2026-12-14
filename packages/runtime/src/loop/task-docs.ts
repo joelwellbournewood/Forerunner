@@ -72,6 +72,29 @@ export async function docsOpenTasksWrite(
 }
 
 /**
+ * F18 (U-107, round 4): `docsTasksWrite` of the project's tasks whose branch exists already (a
+ * run made it: the task names its branch or its pull request) and whose work has not reached the
+ * default branch: the docs a docs pull request merged now would make those branches conflict on.
+ * A task not started yet makes its branch from the default branch later, with whatever merged.
+ */
+export async function docsStartedTasksWrite(
+  store: Pick<StateStore, "task" | "mergeRecord">,
+  projectId: string,
+): Promise<string[]> {
+  const tasks = await store.task.forProject(projectId, {}, { limit: 2000 });
+  const started: TaskRow[] = [];
+  for (const task of tasks) {
+    if (!task.branch && !task.pr_url) continue;
+    if (task.pr_url) {
+      const record = await store.mergeRecord.forTask(task.id);
+      if (record?.state === "merged" && record.pr_url === task.pr_url) continue;
+    }
+    started.push(task);
+  }
+  return docsTasksWrite(started);
+}
+
+/**
  * F18 (U-107, round 3): the commit Forerunner last pushed to each of the project's docs branches
  * (`summary_cache.docs_heads`, branch to commit), kept apart from `summary_cache.docs`, which the
  * scaffold's record replaces whole. A docs pull request is Forerunner's to rebuild or close only
@@ -100,21 +123,48 @@ export function ownDocsHead(
   return !!sha && sha === pr.head.sha;
 }
 
-/** Records `sha` as the commit Forerunner pushed to `branch` (read fresh, other keys kept). */
+/**
+ * Records `sha` as the commit Forerunner pushed to `branch` (read fresh, other keys kept); null
+ * forgets the branch's record. F18 round 4: a push records its commit only when Forerunner's
+ * work is the whole branch (`docsPushCovers`); a push on top of anyone else's commit forgets it,
+ * so that pull request is never rebuilt, closed or replaced again.
+ */
 export async function recordDocsHead(
   store: Pick<StateStore, "project">,
   projectId: string,
   branch: string,
-  sha: string,
+  sha: string | null,
 ): Promise<void> {
   const current = await store.project.get(projectId);
   if (!current) return;
   const cache = (current.summary_cache ?? {}) as JsonObject;
   const was = cache[DOCS_HEADS_KEY];
   const heads = was && typeof was === "object" && !Array.isArray(was) ? (was as JsonObject) : {};
+  if (sha === null && !(branch in heads)) return;
+  const { [branch]: _old, ...rest } = heads;
   await store.project.patch(projectId, {
-    summary_cache: { ...cache, [DOCS_HEADS_KEY]: { ...heads, [branch]: sha } } as never,
+    summary_cache: {
+      ...cache,
+      [DOCS_HEADS_KEY]: sha === null ? rest : { ...rest, [branch]: sha },
+    } as never,
   });
+}
+
+/**
+ * F18 (U-107, round 4): whether a push to `branch` makes it Forerunner's work alone: the branch
+ * was made fresh from the default branch (`fresh`: a new branch, a rebuild, a closed pull
+ * request's branch replaced), or GitHub's head of it, as fetched before the commit
+ * (`hostHead`), is still the commit Forerunner recorded (`docsHeadOf`). A push on top of anyone
+ * else's commit does not.
+ */
+export function docsPushCovers(
+  project: Pick<ProjectRow, "summary_cache">,
+  branch: string,
+  at: { fresh: boolean; hostHead: string | null },
+): boolean {
+  if (at.fresh) return true;
+  const recorded = docsHeadOf(project, branch);
+  return !!recorded && recorded === at.hostHead;
 }
 
 /**
@@ -125,12 +175,33 @@ export async function recordDocsHead(
  */
 export type DocsRebuild = "rebuilt" | "closed" | "stopped";
 
-/** The comment a docs pull request closed with nothing left to add carries. */
-export const EMPTY_DOCS_PR_COMMENT =
-  "Closed by Forerunner: main already has everything this pull request added.";
+/**
+ * A rebuild as the person's Merge reads it (F18 round 4): its outcome, and the docs the pull
+ * request added that are left to the open tasks that write them (said when it is closed).
+ */
+export interface DocsRebuildDone {
+  outcome: DocsRebuild;
+  left: readonly string[];
+}
+
+/**
+ * The comment a docs pull request closed with nothing left to add carries, naming its base
+ * branch and (F18 round 4) the docs it added that are left to the open tasks that write them.
+ */
+export function emptyDocsPrComment(base: string, left: readonly string[] = []): string {
+  if (!left.length)
+    return `Closed by Forerunner: ${base} already has everything this pull request added.`;
+  const one = left.length === 1;
+  return `Closed by Forerunner: ${base} has the rest, and ${left.join(", ")} ${one ? "is" : "are"} left to the ${one ? "task that writes it" : "tasks that write them"}.`;
+}
 
 /** Closes a docs pull request that has nothing left to add, with one comment saying so. */
-export async function closeEmptyDocsPr(host: GitHost, repo: RepoRef, number: number) {
-  await host.commentOnPullRequest(repo, number, EMPTY_DOCS_PR_COMMENT);
+export async function closeEmptyDocsPr(
+  host: GitHost,
+  repo: RepoRef,
+  number: number,
+  words: { base: string; left?: readonly string[] },
+) {
+  await host.commentOnPullRequest(repo, number, emptyDocsPrComment(words.base, words.left));
   await host.updatePullRequest(repo, number, { state: "closed" });
 }
