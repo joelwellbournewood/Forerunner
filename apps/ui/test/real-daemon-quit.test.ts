@@ -1,9 +1,20 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { appDirs, ForerunnerError, join, run, SystemClock } from "@forerunner/platform";
+import { appDirs, ForerunnerError, isInside, join, run, SystemClock } from "@forerunner/platform";
 import type { HealthView } from "@forerunner/runtime/daemon/api-types";
 import { composeRuntime, type RuntimeApp } from "@forerunner/runtime/daemon/compose";
+import { MERGE_PRESS_LOST_FILE } from "@forerunner/runtime/daemon/pull-requests";
 import { createDaemonApp, SHUTDOWN_DELAY_MS } from "@forerunner/runtime/daemon/server";
 import { latestWorkRun, pendingOfRun } from "@forerunner/runtime/session/review-pending";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
@@ -13,6 +24,7 @@ import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
 import { PUSH_HELD_FILE } from "../../../packages/capabilities/src/githost/pr-executor.ts";
+import { EXIT_DEADLINE_MS } from "../../../packages/runtime/src/cli/main.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
 import { benchOptionsFromEnv, createRolePlayer } from "../../../testenv/src/bench/role-player.ts";
@@ -1648,6 +1660,249 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
       await w.host.stop();
     }
   }, 120_000);
+
+  /**
+   * The join of U-112 and ci-win-skillsauth (2026-12-14): Quit while a Merge is held by a slow
+   * GitHub (U-112: Quit waits for the press and keeps the press GitHub gave up on) and while a
+   * read of the project's skills runs a slow git in this computer's copy of the repository
+   * (ci-win-skillsauth: the close waits for that read). Both must hold together: the lost press
+   * is kept before the process is asked to end, the close returns only once the read's git has
+   * ended (no process with its working folder under the app's home is left), well within the
+   * `fr daemon` stop's bound (`EXIT_DEADLINE_MS`), and after the restart the row says the Merge
+   * did not go through. The slow git is a `git` first on `PATH` that holds a fetch in the copy
+   * until the case lets it go; the probe reads `/proc/<pid>/cwd`, so the case runs on Linux.
+   */
+  it.skipIf(process.platform !== "linux")(
+    "U-112 with ci-win-skillsauth: Quit while GitHub holds a Merge and a skills read runs a slow git in the project's copy: the lost press is kept, the close ends only after that git, within the exit bound, and the restart's row says the Merge did not go through",
+    async () => {
+      const w = await world("quitboth");
+      await w.host.seedCommit(
+        w.full,
+        {
+          ".claude/skills/release-notes/SKILL.md":
+            "---\nname: release-notes\ndescription: Writes the release notes.\n---\nList each change.\n",
+        },
+        "Add a skill",
+        "main",
+      );
+      // The slow git: a fetch run in the project's copy waits for the gate file.
+      const shim = join(w.work, "slow-git");
+      mkdirSync(shim, { recursive: true });
+      const realGit = (await run(["sh", "-c", "command -v git"])).stdout.trim();
+      writeFileSync(
+        join(shim, "git"),
+        [
+          "#!/bin/sh",
+          'case " $* " in *" fetch "*)',
+          '  case "$(pwd -P)" in "$FR_SLOW_DIR"|"$FR_SLOW_DIR"/*)',
+          '    : > "$FR_SLOW_MARK"; n=0',
+          '    while [ ! -e "$FR_SLOW_GATE" ] && [ "$n" -lt 1200 ]; do sleep 0.05; n=$((n+1)); done ;;',
+          "  esac ;;",
+          "esac",
+          'exec "$FR_REAL_GIT" "$@"',
+          "",
+        ].join("\n"),
+        { mode: 0o755 },
+      );
+      const mark = join(w.work, "fetch-held");
+      const gate = join(w.work, "fetch-go");
+      const savedPath = process.env.PATH;
+      const slowEnv = ["FR_SLOW_DIR", "FR_SLOW_MARK", "FR_SLOW_GATE", "FR_REAL_GIT"] as const;
+      const unslow = () => {
+        process.env.PATH = savedPath;
+        for (const k of slowEnv) delete process.env[k];
+      };
+      /** Processes whose working folder is under `dir` (Linux: /proc/<pid>/cwd). */
+      const processesUnder = (dir: string): string[] => {
+        const root = realpathSync(dir);
+        const found: string[] = [];
+        for (const pid of readdirSync("/proc")) {
+          if (!/^\d+$/.test(pid)) continue;
+          let cwd: string;
+          try {
+            cwd = readlinkSync(join("/proc", pid, "cwd"));
+          } catch {
+            continue;
+          }
+          if (cwd !== root && !isInside(root, cwd)) continue;
+          let cmd = "";
+          try {
+            cmd = readFileSync(join("/proc", pid, "cmdline"), "utf8")
+              .replace(/\0/g, " ")
+              .trim();
+          } catch {
+            // ended meanwhile
+          }
+          found.push(`${pid} ${cmd} (in ${cwd})`);
+        }
+        return found;
+      };
+      process.env.FR_REAL_GIT = realGit;
+      process.env.PATH = `${shim}:${savedPath ?? ""}`;
+      let { rt, client } = await w.start();
+      let fail: () => void = () => undefined;
+      let failed = false;
+      const listing = new Promise<void>((resolve) => {
+        fail = () => {
+          failed = true;
+          resolve();
+        };
+      });
+      let listingHeld = false;
+      const lostLine =
+        "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again.";
+      const home = join(w.work, "home");
+      try {
+        const project = await client.createProject({
+          name: "Quit both",
+          goal: "A page",
+          repos: [w.full],
+        });
+        // The project's first skills read makes this computer's copy of the repository.
+        expect(
+          (await rt.skills.catalog.forProject(project.id))
+            .filter((e) => e.projectId === project.id)
+            .map((e) => e.name),
+        ).toEqual(["release-notes"]);
+        const copy = rt.docs.copyDir(project.id);
+        expect(existsSync(join(copy, ".git"))).toBe(true);
+        const task = await rt.store.task.insert({
+          project_id: project.id,
+          title: "Add the page",
+          outcome: "The page is there",
+          acceptance_criteria: ["works"],
+          risk_tier: 1,
+          status: "done",
+          priority: 1,
+          depends_on: [],
+          budget_usd_micro: 1_000_000,
+          est_cost_usd_micro: 0,
+          actual_cost_usd_micro: 0,
+          attempt: 0,
+          reason: "critic accepted",
+          author_agent: rt.agent.id,
+        });
+        const dir = join(w.work, `wt-${task.id}`);
+        const git = new GitOps({ cwd: dir, identity, auth: { token: w.token } });
+        await git.clone(w.host.cloneUrl(w.full));
+        await git.createBranch("fr/page", "origin/main");
+        writeFileSync(join(dir, "page.ts"), 'export const page = "page";\n');
+        await git.commitAll("Add page.ts");
+        await git.push("fr/page");
+        const pr = await w.gitHost.createPullRequest(w.repo, {
+          title: "Add the page",
+          body: "",
+          head: "fr/page",
+          base: "main",
+        });
+        await rt.store.task.patch(task.id, { pr_url: pr.htmlUrl, branch: "fr/page" });
+        await rt.store.mergeRecord.pin({
+          task_id: task.id,
+          project_id: project.id,
+          agent_id: rt.agent.id,
+          pr_number: pr.number,
+          pr_url: pr.htmlUrl,
+          reviewed_head_sha: pr.head.sha,
+          author_agent: rt.agent.id,
+        });
+        const rowOf = async () =>
+          (await client.projectPullRequests(project.id)).waiting.find((r) => r.number === pr.number)
+            ?.merge;
+        expect(await rowOf()).toMatchObject({ canMerge: true, sentence: null });
+        // A skills read now runs a fetch in the copy that git holds (a slow GitHub).
+        process.env.FR_SLOW_DIR = realpathSync(copy);
+        process.env.FR_SLOW_MARK = mark;
+        process.env.FR_SLOW_GATE = gate;
+        const order: string[] = [];
+        const reading = rt.skills.catalog.forProject(project.id).then((entries) => {
+          order.push("read ended");
+          return entries;
+        });
+        reading.catch(() => undefined);
+        await eventually(
+          async () => existsSync(mark),
+          "the skills read's fetch to start in the copy",
+          async () => `processes in the copy: ${processesUnder(copy).join("; ")}`,
+          30_000,
+        );
+        // The probe sees the held git in the copy (so an empty probe after the close means it).
+        expect(processesUnder(copy).length).toBeGreaterThan(0);
+        // GitHub hangs on the pull-request listing from the press on, then gives up.
+        const spy = vi.spyOn(w.gitHost, "listPullRequests").mockImplementation(async () => {
+          listingHeld = true;
+          await listing;
+          throw new ForerunnerError(
+            "provider_error",
+            `GitHub API at ${w.host.baseUrl} did not answer in time`,
+            { retryable: true, details: { reason: "github_did_not_answer" } },
+          );
+        });
+        try {
+          const pressed = client.mergePullRequest(project.id, pr.number);
+          await eventually(
+            async () => listingHeld,
+            "the press to ask GitHub for the pull requests",
+            async () => `held ${listingHeld}`,
+            30_000,
+          );
+          const q = await quit(rt, { released: () => failed });
+          expect(q.answer).toMatchObject({ stopping: true, finishing: "merge_again" });
+          fail();
+          expect(await pressed).toMatchObject({ state: "refused" });
+          await eventually(
+            async () => q.ended.length > 0,
+            "Quit to ask the process to end once the press ended",
+            async () => JSON.stringify((await q.health()).closing),
+            30_000,
+          );
+          // The lost press is kept before the process is asked to end; the read still runs.
+          expect(
+            existsSync(join(rt.dirs.data, "projects", project.id, MERGE_PRESS_LOST_FILE)),
+          ).toBe(true);
+          expect(order).toEqual([]);
+        } finally {
+          fail();
+          spy.mockRestore();
+        }
+        // What `fr daemon` does once Quit asks the process to end (cli/main.ts `shutdown`).
+        const started = Date.now();
+        const closing = rt.close().then(() => {
+          order.push("closed");
+        });
+        await Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 1_000))]);
+        expect(order, "the close ended while the skills read's git ran in the copy").toEqual([]);
+        writeFileSync(gate, "");
+        await closing;
+        const closeMs = Date.now() - started;
+        expect(order).toEqual(["read ended", "closed"]);
+        expect(closeMs).toBeLessThan(EXIT_DEADLINE_MS);
+        expect(
+          processesUnder(home),
+          "a process still has its working folder in the app's home after the close",
+        ).toEqual([]);
+        // The read ended with what it read: the runtime was still open for it.
+        expect(
+          (await reading).filter((e) => e.projectId === project.id).map((e) => e.name),
+        ).toEqual(["release-notes"]);
+        unslow();
+        ({ rt, client } = await w.start());
+        // After the restart the row offers Merge and says the Merge did not go through.
+        expect(await rowOf()).toMatchObject({
+          state: "left_to_you",
+          canMerge: true,
+          sentence: lostLine,
+        });
+        expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(false);
+      } finally {
+        fail();
+        writeFileSync(gate, "");
+        unslow();
+        await rt.close();
+        await w.host.stop();
+      }
+    },
+    120_000,
+  );
 
   it("Merge on Forerunner's docs pull request, then Quit: the closing window says it finishes a merge and that quitting now means pressing Merge again; the process is asked to end only once GitHub merged it", async () => {
     const w = await world("quitdocs");

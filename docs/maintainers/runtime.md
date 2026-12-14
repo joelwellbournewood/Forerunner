@@ -8377,12 +8377,20 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
 - **Quit** (`RuntimeApp.close`, ci-win-skillsauth): after the copy's refreshes the close waits
   for every project's skills read going on (`RepoSkills.close`; `GET /skills` stops waiting for
   a read after `LIST_WAIT_MS` and the read goes on), with the store still open, and no read
-  starts after it (one asked then gives the last read, or says the project's skills are not
-  read because Forerunner is closing). Before, such a read went on running git in the project's
-  copy after the runtime had closed; on Windows the test home could not be removed (CI job
-  151631306331). The close stops no read: each ends within its git's own limits, and the
+  starts after it (one asked then gives the last read since the daemon started; with none, the
+  list kept on disk as out of reach, or, with none kept either, says the project's skills are
+  not read because Forerunner is closing). Before, such a read went on running git in the
+  project's copy after the runtime had closed; on Windows the test home could not be removed
+  (CI job 151631306331). The close stops no read: each ends within its git's own limits, and the
   daemon's stop within `EXIT_DEADLINE_MS`. Case: `skills-find-repo.test.ts` "Quit while a
-  project's skills are read".
+  project's skills are read". With U-112 (joined 2026-12-14): Quit waits for a Merge press
+  first (`finishing`, before the close), so a press GitHub gave up on is kept
+  (`merge-press-lost.json`) before the close begins, and the close then waits for the skills
+  read; `apps/ui/test/real-daemon-quit.test.ts` "U-112 with ci-win-skillsauth" holds both (a
+  Merge whose pull-request listing hangs, a skills read whose fetch a slow `git` on `PATH` holds
+  in the copy) and checks, on Linux, that no process has its working folder under the app's home
+  once the close returns, that the close stays within `EXIT_DEADLINE_MS`, and that the row says
+  the Merge did not go through after the restart.
 
 ### Skills for every agent (skills-agents, [ADR 0124](../decisions/0124-agents-use-skills.md) amendment 2026-12-05)
 
