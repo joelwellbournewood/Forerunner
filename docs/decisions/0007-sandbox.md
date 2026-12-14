@@ -1,7 +1,7 @@
 # 0007 — Sandboxes: Docker or Podman through one adapter, process sandbox as the stand-in
 
 Date: 2026-10-20
-Status: accepted; amended 2026-10-31 by ADR 0101 (U-079)
+Status: accepted; amended 2026-10-31 by ADR 0101 (U-079); amended 2026-12-14 (U-108, the mounted folder's `.git`)
 
 > **Amendment (ADR 0101).** Tasks at risk tier 2 and above no longer use the process stand-in:
 > the project setting `allowProcessSandbox` is gone, and while the container sandbox is not
@@ -52,3 +52,49 @@ otherwise; CI on Linux runs it with the Docker service.
 
 - gVisor or Firecracker: stronger isolation, not available on Windows developer machines.
 - WSL2-only on Windows: covered by Docker Desktop, no separate code path.
+
+## Amendment 2026-12-14 (U-108): the mounted folder's `.git` and Forerunner's own git
+
+"Mounts only the worktree" stands, and the worktree is a clone with its `.git` inside, so a
+run's command writes the folder's git config and hooks with a local command that no network
+rule sees, in the container as in the stand-in. Forerunner's own git then works in that folder
+on this computer: it commits, rebases and pushes the run's work with the person's token, and
+the review reads its diff. The review of W8j-skchk-pushtoken found two ways that let a run reach
+main through Forerunner's push: a `remote.origin.push` refspec mapped the pull request step's
+first, unforced push of a new task (`git push -u origin <branch>`) to main, and a `pre-push`
+hook planted in `.git/hooks` ran here during that push with the token's header in its
+environment (it could push main itself).
+
+1. **`GitOps.push` names its destination** (`refs/heads/<branch>:refs/heads/<branch>`), so no
+   refspec in the folder's config sends a branch anywhere else, and with `defaultBranch`
+   declared a push to it is refused forced or not ("pushing main needs a human"). Only a first
+   commit to an empty repository and a new repository push their default branch, and they
+   declare none.
+2. **Forerunner's git runs no hook and no file-system monitor**: every `GitOps` command carries
+   `-c core.hooksPath=<the running program's own file>` (a file has nothing under it, and
+   nothing is made on disk) and `-c core.fsmonitor=false`. This also leaves out a hook in the
+   person's own git config for Forerunner's commands.
+
+Known limit, not changed here: the rest of the folder's git config still applies when
+Forerunner's git, the review's diff and the folder watch read the folder on this computer: a
+filter or diff driver the run names runs here (a `filter.<x>.clean` on `git add`, a
+`diff.<x>.textconv` on the review's `git diff`), and a proxy or TLS setting applies to
+Forerunner's push with the token. Closing it means keeping a run's git data out of the mount,
+as a helper's copy is (ADR 0125); it needs its own entry.
+
+Tests: `packages/runtime/test/security-push-to-main.test.ts` ("U-108: what a coder's run writes
+into its folder's git never steers Forerunner's own push to main": the whole task through the
+daemon's executor, the coder's run plants the refspec and the hook, the pull request step
+pushes the task's branch only, main stays and the hook never runs) and
+`packages/capabilities/test/git.test.ts` (hooks, a monitor and the refspec on a real clone; an
+unforced push of the default branch refused). Each failed before the change, and each guard's
+removal fails one of them.
+
+Alternatives considered for this amendment:
+
+- **Hooks in an empty folder made for them** (as a helper's copy does inside its own git data).
+  Rejected for `GitOps`: it has no folder of its own; one made in the temporary folder is left
+  there after a crash, and a fixed name there could be made first by another account. The
+  program's own file needs neither.
+- **Keep the run's `.git` out of the mount now.** Right, but it changes how every run, rebase,
+  review and resume finds its git data; too large for this round.

@@ -578,6 +578,47 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(GitOps.worktreePath(join("r"), "task/1:ä")).toBe(join("r", "task-1--"));
   });
 
+  it("runs no hook and no file-system monitor the folder's own git names, pushes a branch to its own name whatever the folder's push refspec says, and never pushes the default branch (U-108)", async () => {
+    // A run's folder holds its own .git, which the run can write (the sandbox mounts the folder).
+    const { bare, url } = await bareRepo();
+    const main = async () => (await run(["git", "-C", bare, "rev-parse", "main"])).stdout.trim();
+    const before = await main();
+    const cwd = join(mkdtempSync(join(tmpdir(), "fr-git-planted-")), "work");
+    const g = new GitOps({ cwd, identity });
+    await g.clone(url);
+    const ran = join(cwd, ".git", "ran");
+    const script = (name: string) => `#!/bin/sh\necho ${name} >> .git/ran\nexit 0\n`;
+    mkdirSync(join(cwd, ".git", "hooks"), { recursive: true });
+    for (const hook of ["pre-commit", "post-checkout", "pre-push", "reference-transaction"])
+      writeFileSync(join(cwd, ".git", "hooks", hook), script(hook), { mode: 0o755 });
+    writeFileSync(join(cwd, ".git", "fsmonitor.sh"), script("fsmonitor"), { mode: 0o755 });
+    await run(["git", "config", "core.fsmonitor", ".git/fsmonitor.sh"], { cwd });
+    await run(["git", "config", "remote.origin.push", "refs/heads/fr/notes:refs/heads/main"], {
+      cwd,
+    });
+
+    await g.createBranch("fr/notes", "origin/main");
+    writeFileSync(join(cwd, "notes.md"), "# Notes\n");
+    await g.commitAll("Write the notes");
+    await g.push("fr/notes", { defaultBranch: "main" });
+
+    expect({
+      ran: existsSync(ran) ? readFileSync(ran, "utf8").split("\n").filter(Boolean) : [],
+      mainMoved: (await main()) !== before,
+    }).toEqual({ ran: [], mainMoved: false });
+    expect((await run(["git", "-C", bare, "rev-parse", "fr/notes"])).stdout.trim()).toBe(
+      await g.resolveRef("HEAD"),
+    );
+    // Named by the caller, unforced, the default branch is refused before git runs.
+    await g.checkout("main");
+    await run(["git", "reset", "-q", "--hard", "fr/notes"], { cwd });
+    await expect(g.push("main", { defaultBranch: "main" })).rejects.toMatchObject({
+      code: "autonomy_insufficient",
+      message: "pushing main needs a human",
+    });
+    expect(await main()).toBe(before);
+  });
+
   it("commits on a machine where git has no identity, and never overrides one that is set", async () => {
     // Windows CI (U-037): a commit failed with "unable to auto-detect email address" on a runner
     // whose git had no user.email. Run git as on such a machine: no global or system config.

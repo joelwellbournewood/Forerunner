@@ -153,6 +153,13 @@ to import (W8j-skfind-importtoken).
    reader uses the same function, which now lets the API base decide first; before, a git
    remote base won over it.
 
+7. **No hook sees the token** (the review of W8j-skchk-pushtoken). Item 3's environment is
+   inherited by every hook git runs, and a task's folder is a clone whose `.git` a run can write
+   (the sandbox mounts the folder): a `pre-push` hook planted there ran during the pull request
+   step's push with the header in its environment and pushed main itself. Every `GitOps`
+   command now runs with no hook and no file-system monitor, and a push names its destination
+   (ADR 0007, amendment of 2026-12-14).
+
 Known limit: the import's git, like the PR executor's clone, fetch and push, follows a redirect
 on the first request of a command (git's default) and then sends the rest of that command,
 token and all, to the address the redirect named. GitHub answers a renamed repository with a

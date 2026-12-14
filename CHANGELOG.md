@@ -296,6 +296,11 @@ Problems and their status, released or not, are tracked in
   and a private one that moved says "... cannot be read now: it moved to another address."
   Before, git followed the move and sent your token to the new address, whatever server it was
   on (U-108, ADR 0124).
+- A coding task's run can no longer get its work pushed to main. A run could write a push rule
+  or a hook into its folder's own git; Forerunner's push of the task's work then went to main,
+  or the hook ran on your computer during that push with your GitHub token. Forerunner now
+  pushes a task's branch only to the branch of the same name, never pushes the default branch,
+  and runs no git hook (U-108, ADR 0007).
 - A server a task made that opens its port and then crashes (it fails to read its config, say)
   is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
   server that never listens is no longer sent back for "it stopped before it listened (exit

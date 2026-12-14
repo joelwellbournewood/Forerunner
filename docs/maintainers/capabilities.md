@@ -107,7 +107,10 @@ with their milestone.
   sources' reader does, since a checkout on Windows refuses a whole tree that holds one name like
   `what?.md`: W8j-win-skfindred), fetch, branch, commit, rebase onto
   the base before a PR (conflicts are reported by file and the rebase aborted, leaving the tree
-  clean), push with `--force-with-lease` only when asked and never on the default branch,
+  clean), push with `--force-with-lease` only when asked and never on the default branch
+  (U-108: the branch goes to the remote branch of its own name, `refs/heads/<b>:refs/heads/<b>`,
+  so a push refspec in the folder's config never sends it elsewhere, and with `defaultBranch`
+  declared a push to it is refused forced or not: "pushing main needs a human"),
   `isAncestor(base, of)` (has the base moved past the branch; any git failure throws rather
   than reading as "moved"), changed files, log, `remoteDefaultBranch()` (from
   `refs/remotes/origin/HEAD`; `validation` for an empty repository) and
@@ -144,7 +147,13 @@ with their milestone.
   system default) or any other helper is never asked for, never given and never told to
   erase a credential, so git uses exactly our token and the human's store is untouched. A
   consequence: a tokenless clone of a private repository no longer borrows the human's saved
-  credentials; it fails with `provider_auth` "no token configured for <origin>".
+  credentials; it fails with `provider_auth` "no token configured for <origin>". Every command
+  also runs with `-c core.hooksPath=<the running program's own file>` and
+  `-c core.fsmonitor=false` (U-108): no hook and no file-system monitor runs, neither one a
+  run's command planted in its folder's `.git` (the sandbox mounts the whole folder; a planted
+  `pre-push` hook ran on this computer during our push, the token's header in its
+  environment) nor one in the person's own config. A file has nothing under it, so no hook is
+  found, and nothing is made on disk.
   `GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS=""`, `SSH_ASKPASS=""` and `GCM_INTERACTIVE=never`
   keep it from prompting. Every command runs with `-c core.autocrlf=false -c core.safecrlf=false`
   (files byte for byte as committed, on both platforms), and every folder our git makes says the
@@ -1001,7 +1010,12 @@ non-http origins refused), a killed command reported as `timeout` with the limit
 default branch, redacted errors. The recording runner also pins the auth shape: a Basic
 `x-access-token` header after an empty reset entry, no `bearer`, no raw token in argv or env,
 `-c credential.helper=` before the subcommand with or without a token, and
-`http.followRedirects=false` only on a command that carries the token with `noRedirects` (U-108). Line endings
+`http.followRedirects=false` only on a command that carries the token with `noRedirects` (U-108).
+On a real clone whose `.git` holds a `pre-commit`, `post-checkout`, `pre-push` and
+`reference-transaction` hook, a `core.fsmonitor` script and `remote.origin.push
+refs/heads/fr/notes:refs/heads/main` (what a run can write), a branch, commit and push run none
+of them, the branch lands under its own name, main stays, and an unforced push of the declared
+default branch is refused (U-108). Line endings
 (R-copystuck): a clone and an `init` say `core.autocrlf=false` in their own config, the
 person's git set up as Git for Windows' default (`core.autocrlf=true` in a `GIT_CONFIG_GLOBAL`
 file, never a `-c`, which would beat the folder's config) puts a file back as committed and our

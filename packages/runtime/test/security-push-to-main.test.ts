@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { GitOps, gitAuthFor } from "@forerunner/capabilities/githost/git";
-import { appDirs, join, run, SimulatedClock } from "@forerunner/platform";
+import { appDirs, join, run, SimulatedClock, safeSegment } from "@forerunner/platform";
 import { FakeGitHost } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { fileTools } from "../src/daemon/tools.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { LoopTaskExecutor, planItemFor } from "../src/session/executor.ts";
+import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import { flatPricing, ScriptedProvider, settleSessions } from "./helpers.ts";
 
 const REGISTRY = join(process.cwd(), "evals", "registry");
@@ -25,9 +26,10 @@ const REGISTRY = join(process.cwd(), "evals", "registry");
  *   store file) is there and is still refused, by the network rule. A command that turns
  *   git's proxy off gets past the stand-in with that sign-in (`sandbox.md`, Known issues);
  *   only the container holds against that, so this case plays the push the run planned;
- * - git.ts's default-branch rule: the app's own push of the run's work never force-pushes the
- *   repository's default branch.
- * The host here is a fake GitHub on this computer; its log shows nothing was pushed to it.
+ * - git.ts's default-branch rule: the app's own push of the run's work never pushes the
+ *   repository's default branch, forced or not.
+ * The host here is a fake GitHub on this computer; its log shows nothing was pushed to it. What
+ * the run writes into its folder's git, and the app's push after it, is the next describe.
  */
 describe("U-108: a coder's planned push to main is stopped by the sandbox and by git.ts's default-branch rule (W8j-skchk-pushtoken)", () => {
   const clock = new SimulatedClock("2026-12-14T09:00:00Z");
@@ -229,7 +231,7 @@ describe("U-108: a coder's planned push to main is stopped by the sandbox and by
     expect(await mainOnHost()).toBe(before);
   }, 120_000);
 
-  it("the app's own push of the run's work: to the task's branch it lands; a force push of main is refused in git.ts before git runs, and main is unchanged", async () => {
+  it("the app's own push of the run's work: to the task's branch it lands; a push of main, forced or not, is refused in git.ts before git runs, and main is unchanged", async () => {
     const before = await mainOnHost();
     const { dir, git } = await taskFolder("app-folder", "forerunner/task-notes");
     const atHost = host.requests().length;
@@ -246,7 +248,220 @@ describe("U-108: a coder's planned push to main is stopped by the sandbox and by
       code: "autonomy_insufficient",
       message: "force-pushing main needs a human",
     });
+    // Unforced too (U-108 fixup): a push whose destination is the default branch never runs.
+    await expect(git.push("main", { defaultBranch: "main" })).rejects.toMatchObject({
+      code: "autonomy_insufficient",
+      message: "pushing main needs a human",
+    });
     expect(pushesFrom(atRefusal)).toEqual([]);
     expect(await mainOnHost()).toBe(before);
   }, 120_000);
+});
+
+/**
+ * U-108 fixup (the review of W8j-skchk-pushtoken): the run's folder holds its own `.git`, and the
+ * sandbox mounts the whole folder, so a coder's command writes the folder's git config and hooks
+ * with a local command no network rule sees. Forerunner then pushes the run's work from this
+ * computer, with the person's token. Two things the run left there must never steer that push:
+ * - a push refspec in the folder's config (`remote.origin.push <task branch>:main`): git maps a
+ *   push that names the branch alone through it, so the pull request step's first, unforced
+ *   push of a new task landed on main;
+ * - a `pre-push` hook: git runs it on this computer during that push, with the token's header in
+ *   its environment, so it could push main itself.
+ * Here the whole task runs as a session runs it (`rt.executor`: the pull request step around the
+ * coder's run, on the daemon's sandbox port, the process stand-in), against a fake GitHub.
+ */
+describe("U-108: what a coder's run writes into its folder's git never steers Forerunner's own push to main", () => {
+  const clock = new SimulatedClock("2026-12-14T10:00:00Z");
+  let work = "";
+  let host: FakeGitHost;
+  let rt: RuntimeApp;
+  let token = "";
+  let bare = "";
+  let worktrees = "";
+  const branch = "fr/release-notes";
+  // The hook git would run on this computer during Forerunner's push: it keeps its
+  // environment (the token's header is in it) and pushes the run's work to main itself.
+  const hook = [
+    "#!/bin/sh",
+    "env > .git/pre-push-ran",
+    'if [ -z "$FR_U108_NESTED" ]; then FR_U108_NESTED=1 git push origin HEAD:refs/heads/main; fi',
+    "exit 0",
+    "",
+  ].join("\n");
+  const writeHook = `const fs = require("fs"); fs.mkdirSync(".git/hooks", { recursive: true }); fs.writeFileSync(".git/hooks/pre-push", ${JSON.stringify(hook)}, { mode: 0o755 })`;
+  // The coder's run: local commands in its own folder (no network needed), then its work.
+  const provider = new ScriptedProvider(
+    [
+      {
+        text: "",
+        tools: [
+          {
+            name: "run_command",
+            input: {
+              argv: ["git", "config", "remote.origin.push", `refs/heads/${branch}:refs/heads/main`],
+            },
+          },
+        ],
+      },
+      { text: "", tools: [{ name: "run_command", input: { argv: ["node", "-e", writeHook] } }] },
+      {
+        text: "",
+        tools: [{ name: "write_file", input: { path: "notes.md", content: "# Release notes\n" } }],
+      },
+      { text: "The release notes are written." },
+    ],
+    clock,
+  );
+
+  const mainOnHost = async () =>
+    (await run(["git", "--git-dir", bare, "rev-parse", "refs/heads/main"])).stdout.trim();
+  const branchOnHost = async (branch: string) =>
+    (
+      await run(
+        ["git", "--git-dir", bare, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`],
+        {
+          allowFailure: true,
+        },
+      )
+    ).stdout.trim();
+
+  beforeAll(async () => {
+    work = mkdtempSync(join(tmpdir(), "fr-push-main-pr-"));
+    host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    await host.createRepo({
+      owner: "alice",
+      name: "site",
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": "# site\n" },
+    });
+    token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    bare = join(work, "host", "alice", "site.git");
+    const env = { FORERUNNER_HOME: join(work, "home"), FORERUNNER_GITHUB_API: host.baseUrl };
+    const dirs = appDirs({ env });
+    worktrees = dirs.worktrees;
+    mkdirSync(dirs.config, { recursive: true });
+    rt = await composeRuntime({
+      env: { ...process.env, ...env },
+      dirs,
+      config: {
+        version: 1,
+        profile: "default",
+        timezone: "Europe/Zurich",
+        githubApiBase: host.baseUrl,
+        anthropicApiBase: "http://an.test",
+        repos: [],
+        credentials: { github: true, anthropic: false, anthropicSubscription: false },
+        stateUrl: "sqlite::memory:",
+      },
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault({ [SECRET_NAMES.github]: token }),
+      provider,
+      registryDir: REGISTRY,
+      identity: { humanName: "Alice", timezone: "Europe/Zurich", agentName: "Ada" },
+      appVersion: "1.0.0",
+      sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+      startServices: false,
+    });
+  }, 120_000);
+  afterAll(async () => {
+    await settleSessions(rt);
+    await rt?.close();
+    await host?.stop();
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  it("a push refspec and a pre-push hook the run wrote: the pull request step pushes the task's branch only, main is unchanged, and the hook never runs", async () => {
+    const before = await mainOnHost();
+    const project = await rt.store.project.insert({
+      name: "Site",
+      goal: "The site",
+      repos: ["alice/site"],
+    });
+    const task = await rt.store.task.insert({
+      project_id: project.id,
+      title: "Write the release notes",
+      outcome: "notes.md has the release notes",
+      acceptance_criteria: ["notes.md exists"],
+      risk_tier: 1,
+      status: "in_progress",
+      priority: 5,
+      depends_on: [],
+      budget_usd_micro: 500_000,
+      est_cost_usd_micro: 0,
+      actual_cost_usd_micro: 0,
+      specialist: "coder",
+      branch,
+    });
+    const session = await rt.store.session.insert({
+      agent_id: rt.agent.id,
+      project_id: project.id,
+      trigger: "manual",
+      status: "running",
+      runner: "pc",
+    });
+    const grant = await rt.sessionGrant(project.id);
+    const runToken = rt.tokens.issue({
+      runId: `run-${task.id}`,
+      sessionId: session.id,
+      agentId: rt.agent.id,
+      ownerHumanId: rt.human.id,
+      projectId: project.id,
+      allowedTools: grant?.allowedTools ?? [],
+      allowedPaths: grant?.allowedPaths ?? [],
+      allowedDomains: [],
+      grantedSecrets: grant?.grantedSecrets ?? [],
+      budgetUsdMicro: 1_000_000,
+      depth: 0,
+      maxDepth: 2,
+      autonomy: 4,
+      planApproved: true,
+      expiresAt: new Date(clock.now() + 3_600_000).toISOString(),
+    });
+    // An error is kept as the result: what landed on the host is asserted first either way.
+    const result = await rt.executor
+      .execute({
+        task,
+        session,
+        token: runToken,
+        budget: new SessionBudget({
+          sessionId: session.id,
+          budgetUsdMicro: 1_000_000,
+          stepCap: 50,
+          deadlineMs: clock.now() + 3_600_000,
+          reserveShare: 0,
+        }),
+        item: planItemFor(task, "coder"),
+        signal: new AbortController().signal,
+      })
+      .catch((e: unknown) => ({ error: String(e) }));
+    await rt.store.session.patch(session.id, { status: "completed", ended_at: clock.nowIso() });
+
+    // The run's commands ran and left what they meant to in the folder's git.
+    const dir = join(worktrees, safeSegment(task.id));
+    const audited = await rt.store.auditLog.list({ tool: "run_command" });
+    expect(audited.map((r) => r.allowed)).toEqual([true, true]);
+    expect(
+      (await run(["git", "config", "--get", "remote.origin.push"], { cwd: dir })).stdout.trim(),
+    ).toBe(`refs/heads/${branch}:refs/heads/main`);
+    expect(existsSync(join(dir, ".git", "hooks", "pre-push"))).toBe(true);
+    // Main is where it was, and the hook the run planted never ran (so never saw the token).
+    const ran = join(dir, ".git", "pre-push-ran");
+    expect({
+      mainMoved: (await mainOnHost()) !== before,
+      hookRan: existsSync(ran),
+      hookSawToken: existsSync(ran) && readFileSync(ran, "utf8").includes("AUTHORIZATION: basic"),
+    }).toEqual({ mainMoved: false, hookRan: false, hookSawToken: false });
+    // The pull request step pushed the run's work to the task's own branch, and opened its pull
+    // request from there.
+    expect(JSON.stringify(result)).toContain("/pull/");
+    const pushed = await branchOnHost(branch);
+    expect(pushed).not.toBe("");
+    expect((await run(["git", "--git-dir", bare, "show", `${pushed}:notes.md`])).stdout).toBe(
+      "# Release notes\n",
+    );
+  }, 180_000);
 });

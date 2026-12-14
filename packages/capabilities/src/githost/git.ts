@@ -225,6 +225,13 @@ export const UNTRANSLATED_ENV: Readonly<Record<string, string>> = {
 };
 /** The name git commits under when the person never set one (the address is `EMAIL`'s). */
 const FALLBACK_NAME = "Forerunner";
+/**
+ * U-108: where Forerunner's own git looks for hooks (`core.hooksPath`): the running program's
+ * own file, on every platform. Git looks for `<it>/pre-push` and the like, and a file has
+ * nothing under it, so no hook is ever found. Nothing is made on disk or left behind, and no
+ * one can put a hook there, as they could in a folder made for it in the temporary folder.
+ */
+const NO_HOOKS = process.execPath;
 
 export interface RebaseResult {
   ok: boolean;
@@ -248,7 +255,16 @@ export class GitOps {
     // the helper list from every config level (Git Credential Manager from Git for Windows'
     // system config included): git never offers the human's cached credential in place of
     // ours, never stores ours, and never erases theirs when a request fails.
+    // U-108 (review of W8j-skchk-pushtoken): no hook and no file-system monitor runs. A run's
+    // folder holds its own `.git`, which its commands can write (the sandbox mounts the folder);
+    // git ran a `pre-push` hook planted there on this computer during our push, with the
+    // token's header in its environment, and `core.fsmonitor` on every commit. `NO_HOOKS` is
+    // a file, so no hook can be put under it.
     argv.push(
+      "-c",
+      `core.hooksPath=${NO_HOOKS}`,
+      "-c",
+      "core.fsmonitor=false",
       "-c",
       "credential.helper=",
       "-c",
@@ -726,6 +742,14 @@ export class GitOps {
    * (F18 round 4, with `force`): the commit the remote branch must still be at, so the push is
    * refused when anyone pushed to it since (`--force-with-lease=<branch>:<lease>`); without it
    * the lease is the remote-tracking ref, which a fetch just before moves to whatever is there.
+   *
+   * U-108 (review of W8j-skchk-pushtoken): the branch goes to the branch of the same name on the
+   * remote (`refs/heads/<branch>:refs/heads/<branch>`), so a push refspec in the folder's own
+   * config (`remote.origin.push`, which a run can write: its folder's `.git` is in the sandbox)
+   * never sends it anywhere else; with only the name, git mapped the task's branch to main. With
+   * `defaultBranch` declared, a push to it is refused forced or not ("pushing main needs a
+   * human"); only a first commit to an empty repository (`ensureBaseBranch`) or a new one
+   * (`repo-create`) pushes its default branch, and they declare none.
    */
   async push(
     branch: string,
@@ -737,8 +761,11 @@ export class GitOps {
         `force-pushing ${branch} needs the repository's default branch declared (defaultBranch), so a default branch is never forced`,
       );
     }
-    if (opts.force && opts.defaultBranch && branch === opts.defaultBranch) {
-      throw new ForerunnerError("autonomy_insufficient", `force-pushing ${branch} needs a human`);
+    if (opts.defaultBranch && branch === opts.defaultBranch) {
+      throw new ForerunnerError(
+        "autonomy_insufficient",
+        `${opts.force ? "force-pushing" : "pushing"} ${branch} needs a human`,
+      );
     }
     const remote = opts.remote ?? "origin";
     if (this.opts.neverPush?.length) {
@@ -748,7 +775,7 @@ export class GitOps {
           details: { cause: NEVER_PUSHED_CAUSE, paths: held.slice(0, 20) },
         });
     }
-    const args = ["push", "-u", remote, branch];
+    const args = ["push", "-u", remote, `refs/heads/${branch}:refs/heads/${branch}`];
     if (opts.force)
       args.splice(
         1,
