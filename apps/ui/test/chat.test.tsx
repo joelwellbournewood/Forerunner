@@ -380,10 +380,7 @@ describe("Quick chat", () => {
     renderApp("/projects/proj_atlas/chat", harness);
     const input = await screen.findByTestId("chat-input");
     await waitFor(() => expect(input).toBeEnabled());
-    await user.type(
-      input,
-      'I have seen the page now, go on with "Decide the versioning scheme", thanks',
-    );
+    await user.type(input, 'I have seen the page now, go on with "Decide the versioning scheme"');
     await user.click(screen.getByTestId("chat-send"));
     // Before (the owner's run, 10 Dec 2026): "Nothing changed, and nothing waits for your yes.
     // ..." with only "Make this a task" under the line.
@@ -401,6 +398,28 @@ describe("Quick chat", () => {
     expect(
       screen.getAllByTestId("chat-human").every((h) => !within(h).queryByTestId("make-task")),
     ).toBe(true);
+  });
+
+  it("U-105 (F13), join review: the same line with ', thanks' after the title shows the same Resume read-back, and no Make this a task", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const { state } = harness.daemon;
+    const task = state.tasks.find((t) => t.title === "Decide the versioning scheme");
+    if (!task) throw new Error("fixture task missing");
+    task.status = "needs_human";
+    state.taskMeta.pausedByPerson.add(task.id);
+    renderApp("/projects/proj_atlas/chat", harness);
+    const input = await screen.findByTestId("chat-input");
+    await waitFor(() => expect(input).toBeEnabled());
+    await user.type(
+      input,
+      'I have seen the page now, go on with "Decide the versioning scheme", thanks',
+    );
+    await user.click(screen.getByTestId("chat-send"));
+    expect(await screen.findByTestId("pending-confirmation")).toHaveTextContent(
+      'Resume "Decide the versioning scheme"? It is ready again. It runs at your next Start.',
+    );
+    expect(within(screen.getByTestId("chat-human")).queryByTestId("make-task")).toBeNull();
   });
 });
 
