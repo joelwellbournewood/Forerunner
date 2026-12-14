@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "@forerunner/platform";
+import { toPosix } from "@forerunner/platform/paths";
 import { describe, expect, it } from "vitest";
+import { BaseSequencer, type TestSpecification, type Vitest } from "vitest/node";
 
 const REPO = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 
@@ -50,7 +52,11 @@ describe("w8i-redo-tests, wave 8: the Desktop app workflow's unit tests run besi
 
   it("job ui-unit runs the UI and approvals-web unit tests on ubuntu-22.04 and windows-latest, within 60 minutes, with no needs", () => {
     expect(unit, "no job ui-unit in desktop.yml").not.toBe("");
-    expect(unit).toContain("os: [ubuntu-22.04, windows-latest]");
+    expect(matrixOf(unit).map((leg) => leg.os)).toEqual([
+      "ubuntu-22.04",
+      "windows-latest",
+      "windows-latest",
+    ]);
     expect(unit).toContain(["runs-on: $", "{{ matrix.os }}"].join(""));
     expect(unit).toContain("fail-fast: false");
     expect(unit).toContain("timeout-minutes: 60");
@@ -60,8 +66,110 @@ describe("w8i-redo-tests, wave 8: the Desktop app workflow's unit tests run besi
       "Approvals web unit tests (jsdom, fake state service on 127.0.0.1)",
     ]);
     expect(unit).toContain("run: pnpm install --frozen-lockfile");
-    expect(unit).toContain("run: pnpm --filter @forerunner/ui test\n");
+    expect(unit).toContain(`run: pnpm --filter @forerunner/ui test --shard=${SHARD}/${SHARDS}\n`);
     expect(unit).toContain("run: pnpm --filter @forerunner/approvals-web test");
+  });
+});
+
+/** The matrix's shard and shard count as desktop.yml writes them. */
+const SHARD = ["$", "{{ matrix.shard }}"].join("");
+const SHARDS = ["$", "{{ matrix.shards }}"].join("");
+
+/** A job's `matrix: include:` entries, each with its keys and values (`- os: x`, `  shard: 1`). */
+function matrixOf(job: string): Record<string, string>[] {
+  const block = job.match(/^ {6}matrix:\n {8}include:\n((?: {10}.+\n)+)/m)?.[1] ?? "";
+  const legs: Record<string, string>[] = [];
+  for (const line of block.split("\n")) {
+    const m = line.match(/^ {10}(- | {2})([a-z]+): (.+)$/);
+    if (!m) continue;
+    if (m[1] === "- ") legs.push({});
+    const leg = legs.at(-1);
+    if (leg && m[2] && m[3]) leg[m[2]] = m[3];
+  }
+  return legs;
+}
+
+/** The UI's test files as its vitest include finds them (`test/**`, `.test.ts(x)`), from `UI`. */
+function uiTestFiles(): string[] {
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of readdirSync(join(UI, dir), { withFileTypes: true })) {
+      const rel = join(dir, e.name);
+      if (e.isDirectory() && e.name !== "node_modules") walk(rel);
+      else if (e.isFile() && /\.test\.tsx?$/.test(e.name)) out.push(toPosix(rel));
+    }
+  };
+  walk("test");
+  return out.sort();
+}
+const UI = join(REPO, "apps", "ui");
+
+/**
+ * ci-win-margin (2026-12-14; testing.md, "The CI jobs and why they are split"): the Desktop app
+ * workflow's `UI unit tests (windows-latest)` took 42.55 of its 60 minutes at f4a314a6 (run
+ * 49155246821, job 151211153310), 55.3 with the 30% margin that section asks for. On
+ * windows-latest the UI files now run in two jobs, vitest's `--shard=1/2` and `--shard=2/2`
+ * (predicted at f4a314a6's file times: 20.1 and 22.3 minutes of tests; the second is
+ * `two-installs-feed-tail.test.ts` alone, 1334.6 s). ubuntu-22.04 runs every file in one job.
+ * vitest's shard cut sorts the files by a hash of their path from the config's root and cuts the
+ * list, so the two shards hold every UI file once whatever files are added.
+ */
+describe("ci-win-margin: the Windows UI unit tests run in two shards that hold every UI file once", () => {
+  const yml = readFileSync(join(REPO, ".github", "workflows", "desktop.yml"), "utf8");
+  const unit = jobOf(yml, "ui-unit");
+
+  it("the matrix is ubuntu-22.04 in one job and windows-latest in shards 1 and 2 of 2, and each job's name says which", () => {
+    expect(matrixOf(unit)).toEqual([
+      { os: "ubuntu-22.04", shard: "1", shards: "1" },
+      { os: "windows-latest", shard: "1", shards: "2" },
+      { os: "windows-latest", shard: "2", shards: "2" },
+    ]);
+    // `UI unit tests (ubuntu-22.04)`, `UI unit tests 1 of 2 (windows-latest)`, `... 2 of 2 ...`.
+    const name = [
+      "    name: UI unit tests$",
+      "{{ matrix.shards > 1 && format(' {0} of {1}', matrix.shard, matrix.shards) || '' }} ($",
+      "{{ matrix.os }})\n",
+    ].join("");
+    expect(unit).toContain(name);
+  });
+
+  it("each job runs its shard of the UI files, and the approvals web tests run once per system", () => {
+    expect(unit).toContain(`run: pnpm --filter @forerunner/ui test --shard=${SHARD}/${SHARDS}\n`);
+    const approvals = unit.slice(unit.indexOf("- name: Approvals web unit tests")).split("\n");
+    expect(approvals[1]).toBe("        if: matrix.shard == 1");
+    expect(approvals[2]).toBe("        run: pnpm --filter @forerunner/approvals-web test");
+    // One `shard: 1` per system in the matrix, so the approvals web tests run on both.
+    const firsts = matrixOf(unit)
+      .filter((leg) => leg.shard === "1")
+      .map((leg) => leg.os);
+    expect(firsts.sort()).toEqual(["ubuntu-22.04", "windows-latest"]);
+  });
+
+  it("the UI's vitest config finds test/**/*.test.ts(x) from apps/ui, and every system's shards hold every UI file once", async () => {
+    const config = readFileSync(join(UI, "vitest.config.ts"), "utf8");
+    expect(config).toContain('include: ["test/**/*.test.tsx", "test/**/*.test.ts"],');
+    expect(config).not.toMatch(/\bsequencer\b|\bshard\b|\broot:/);
+    const files = uiTestFiles();
+    expect(files.length).toBeGreaterThan(150);
+    const specs = files.map((f) => ({ moduleId: join(UI, f) }) as unknown as TestSpecification);
+    for (const os of ["ubuntu-22.04", "windows-latest"]) {
+      const legs = matrixOf(unit).filter((leg) => leg.os === os);
+      const count = legs.length;
+      expect(legs.map((leg) => Number(leg.shards))).toEqual(legs.map(() => count));
+      expect(legs.map((leg) => Number(leg.shard))).toEqual(legs.map((_, i) => i + 1));
+      const seen: string[] = [];
+      for (let index = 1; index <= count; index += 1) {
+        // What vitest's BaseSequencer reads for the cut: the root (apps/ui, where pnpm runs the
+        // UI's test script) and the shard.
+        const ctx = { config: { root: UI, shard: { index, count } } } as unknown as Vitest;
+        const shard = await new BaseSequencer(ctx).shard(specs);
+        const label = `${os} shard ${index}`;
+        expect(shard.length, label).toBeGreaterThanOrEqual(Math.floor(files.length / count));
+        expect(shard.length, label).toBeLessThanOrEqual(Math.ceil(files.length / count));
+        seen.push(...shard.map((s) => toPosix(s.moduleId.slice(UI.length + 1))));
+      }
+      expect(seen.sort(), os).toEqual(files);
+    }
   });
 });
 
