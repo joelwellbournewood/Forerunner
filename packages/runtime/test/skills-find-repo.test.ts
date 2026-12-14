@@ -411,7 +411,11 @@ describe("skills-find, SK: the skills list is never held up by one slow project,
       "refused",
     ]);
     // The repositories can be read again: the next look lists their skills, and none of them is
-    // said to be unreadable any more.
+    // said to be unreadable any more. ci-win-skillsmemo: a list's reads may go on after its
+    // 300 ms (on a slow computer the refused copy's one git start did), so the case waits for
+    // them before the change: the reads it waits for next are made after it, never shared with
+    // a read that started while the repositories could not be read.
+    await Promise.all(w.projects.map((p) => w.repo.read(p)));
     w.state.gone = null;
     w.state.noCopy = false;
     w.state.refused = null;
@@ -504,13 +508,22 @@ describe("skills-find, SK: the skills list is never held up by one slow project,
   }, 30_000);
 
   it("keeps one view per project, and none for a project that is gone", async () => {
+    // ci-win-skillsmemo: a list waits at most 300 ms and its reads go on after it; a view is
+    // kept only when a read has its head's files. On the Windows runner both reads outlasted
+    // both lists (memoSize() was 0, and the second list shared the first one's reads, so the
+    // new head was never read). The case waits for the reads themselves, as the hang case's
+    // setup does: a read still going on is shared, one done is made again.
     const w = world();
     await w.catalog.all();
+    await Promise.all(w.projects.map((p) => w.repo.read(p)));
     put(w.repos.fast.seed, ".claude/skills/more/SKILL.md", md("more", "More."));
     git(w.repos.fast.seed, "add", "-A");
     git(w.repos.fast.seed, "commit", "-m", "more");
     git(w.repos.fast.seed, "push", "origin", "HEAD:main");
     await w.catalog.all();
+    await Promise.all(w.projects.map((p) => w.repo.read(p)));
+    // The fast project was read at its new head: still one view for it, not one per head.
+    expect(w.repo.last("fast")?.skills.map((s) => s.name)).toEqual(["fast-notes", "more"]);
     expect(w.repo.memoSize()).toBe(2);
     w.projects.splice(
       w.projects.findIndex((p) => p.id === "slow"),

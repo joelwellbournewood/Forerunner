@@ -912,6 +912,30 @@ slashes (`testenv/src/githost/cgi.ts`, `fake-git-host.ts`'s GH007 hook,
 `packages/capabilities/test/git-auth.integration.test.ts`,
 `apps/ui/test/real-daemon-quit.test.ts`).
 
+### A list that stops waiting (`packages/runtime/test/skills-find-repo.test.ts`)
+
+CI job 151458168495 (Windows, unit tests 1 of 2, on 894b872f, which changed no runtime file):
+"keeps one view per project, and none for a project that is gone" failed with "expected +0 to
+be 2" for `memoSize()` (ci-win-skillsmemo). `SkillCatalog.all()` waits at most `listWaitMs`
+(300 ms in these cases, 3 s in the app) and its reads go on after it; `RepoSkills` keeps a view
+only once a read has its head's files. On the runner each git start costs 150 ms or more, so
+both reads outlasted both lists, and the second list shared the first list's reads (the new
+head was never read). The list itself was right: both projects were in `reading` ("still being
+read"), never "no skills". W8j-win-skfindred (0e86b11e) fixed the hang case's setup for the
+same reason. The rule: a case that checks what a read found waits for the reads themselves
+(`repo.read(p)`: shares a read still going on, makes a new one otherwise), never for a list's
+wait, and waits for them before it changes what a read sees, so the reads after the change are
+new ones. What the list says while a read goes on is checked by the cases that hold a read on a
+gate, late on every computer.
+
+To reproduce without changing a file, put a `git` first on `PATH` that sleeps, then runs the
+real one (`sleep 0.2; exec /usr/bin/git "$@"`). At 0.2 s a start the old case failed at the
+same line with the same message (3.9 s; CI 3.7 s); at 0.7 s the first-fail case's last look
+failed too ("refused" still unreadable: the read it waited for had started before the sign-in
+worked). With the fix both pass at 0, 0.2 and 0.7 s. Known: the file's first case reads through
+the composed runtime with the app's 3 s wait and fails from 0.3 s a start (its first read is 11
+git starts); it passed in every saved Windows log (4 to 5 s a run).
+
 ## Known issues
 
 - Scenario 2 (`02-email-task.scenario.test.ts`) read the agent's `email.send` audit rows
