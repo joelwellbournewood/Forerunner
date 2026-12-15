@@ -1740,8 +1740,12 @@ leaves no folder, a tree Windows can hold is checked out as before, `pathsCannot
 fetch, and the executor's `needs_human` with no specialist run, no folder, no pull request and no
 branch; and "the names check leaves what git refuses on every computer to git" (`.` and `..`
 paths never listed, `windowsUnsafePaths` still flags them; red before: `../escape.txt`,
-`a/../b.txt`, `a/./b.txt` and `./c.txt` were listed). On the Windows unit shards it also runs Git for Windows' own clone of that tree, which
-fails with "invalid path" (the reason for the refusal). Before: the clone succeeded off Windows
+`a/../b.txt`, `a/./b.txt` and `./c.txt` were listed). On the Windows unit shards it also runs
+Git for Windows' own clone of that tree, which fails with "invalid path" (the reason for the
+refusal); the case runs that clone with `allowFailure`, since `run` throws on a non-zero exit
+before its code and words could be read (seen with a tree Linux git refuses at checkout,
+`git~1/config`: `ShellError` at exit 128 without it, green with it, red again when the clone
+succeeds). Before: the clone succeeded off Windows
 with these rules and the executor ran the specialist. Review of U-110: a task folder made before
 such a name reached the default branch: the next run waits with the names, no specialist run, no
 cost, the folder and its file kept and the name not checked out (red with the `origin/<base>` check

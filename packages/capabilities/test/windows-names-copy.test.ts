@@ -267,7 +267,11 @@ describe("U-110: a repository with names Windows cannot hold (W8j-wf-wincopy)", 
     "Git for Windows itself refuses the checkout of such a tree: the clone fails after fetching (the reason for the refusal below)",
     async () => {
       const { root, bare } = await plumbedRepo(NAMES);
-      const r = await run(["git", "clone", "-q", bare, join(root, "plain")]);
+      // The failing clone is the point: without allowFailure `run` throws at exit 128 before
+      // the code and the words are read (review of the CI fix on 4775831f).
+      const r = await run(["git", "clone", "-q", bare, join(root, "plain")], {
+        allowFailure: true,
+      });
       expect(r.code).not.toBe(0);
       expect(r.stderr).toMatch(/invalid path/i);
     },
