@@ -15,6 +15,98 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-15 01:54 UTC (U-111 and U-112 joined; Windows CI split; step 3 at 20 of 27)
+
+**Head: this status note**, on top of the join of U-111 and U-112 (`merge/step3-ow`) and the
+Windows CI split (`fix/ci-win-margin`). It goes to `claude/nifty-knuth-f9udt0` with the next push.
+
+- **The work branch after the 13 Dec note: 2d9dab5f**, pushed at 2026-12-14 20:06 UTC. CI on it:
+  all 16 checks done at 20:47 UTC, 15 passed and "no installers from a red run" skipped as
+  designed; the installers were built (Desktop app run 49380677035). Since f4a314a6 it holds:
+  - U-105 (chat; F15, F13, F6): the chat knows about a docs pull request that Merge merged (no
+    more "Nothing has been merged yet today"); 'go on with "X"' on a paused task asks 'Resume
+    "X"? It is ready again. It runs at your next Start.' with Yes and Undo; a change's question
+    and its done line quote the new words.
+  - U-106 (sandbox; F3, F1): Settings → Sandbox (Docker) stops saying "downloading" when the
+    download ends; the setup's last step says where the sandbox stands and what waits without it.
+  - U-107 (merging; F18, F25): the plan's docs pull request leaves a doc a planned task writes to
+    that task ("Left to the tasks that write them: docs/testing.md"), so the two merge in any
+    order; when a chain stops, only the pull requests that build on the stopped one say so. For
+    a strict "branch is not up to date" refusal GitHub documents only the 405, so nothing was
+    decided on its words; Forerunner brings the branch up to date when it can read the rule
+    (ADR 0111).
+  - Windows test fixes, nothing a person sees: 894b872f (a stream a case drops ends in the
+    daemon; the UI job's closing hook had timed out on Windows at 6995f6c1), 861509b5 and
+    d9059d0e (two cases now wait for the reads and for the status board; red on Windows at
+    894b872f).
+  - d12c59dd (red on Windows at 90042934): Quit waits for a skills read going on, so no git is
+    left running in a project's folder of the app (on Windows that folder could not be moved or
+    deleted until the read ended).
+- **This push:**
+  - U-111 (Overview): a plan waiting for approval shows once, above the tabs, with **Open the
+    plan**; your files name the folder ("Atlas's folder"), with the full path on hover; a task
+    paused at this month's cap or the project's budget offers **Open Settings** and **Cancel**;
+    after Stop now the log says the task keeps its work and the next Start reviews it without
+    running it again.
+  - U-112 (silent waits): a start's session starts at once and its row says "reads the
+    project's skills"; the Start dialog waits at most 3 s for that read; a task's start that
+    waits longer says 'Waiting for GitHub to read the project's skills before "X" starts.'; Quit
+    waits for a Merge from the press ("Finishing a merge on GitHub; Forerunner quits when it is
+    done.") and the next start merges it; if GitHub gives up, the row says after the restart
+    "The Merge you pressed before quitting did not go through: GitHub did not answer. Press
+    Merge again."
+  - Where U-112 meets the Quit fix: the case "U-112 with ci-win-skillsauth" in
+    `apps/ui/test/real-daemon-quit.test.ts` quits while GitHub hangs on a Merge and a skills read
+    runs a slow git. The lost press is kept before the process is asked to end, the close waits
+    for that git, and after the restart the row says the Merge did not go through. No fault was
+    found; two reviews and a checker accepted the join.
+  - Windows CI in more shards (`docs/maintainers/testing.md`): `unit tests 1 of 2
+    (windows-latest)` took 41.1 of its 60 minutes on 2d9dab5f (53.4 with 30% more). The unit
+    tests are now three shards, the longest files first: at most 44.7 minutes predicted with the
+    margin (48.6 on a runner 1.5 times slower). The Desktop app's `UI unit tests
+    (windows-latest)` took 42.55 minutes on f4a314a6 (55.3 by the 1.3 rule); it is now two
+    shards, 27.8 and 30.7 minutes predicted with the margin. The first CI run of this push
+    measures them.
+  - From the reviews of the join and of the split: the U-112 case where GitHub gives up now
+    checks that Quit keeps the lost press before the process is asked to end (red with POST
+    /shutdown not waiting); the join case's slow git is plain git until the case names the
+    project's copy; testing.md's margins and rounding say their one rule each.
+  - Step 3: 20 of 27 done (the 12 findings of the real project, the reviewer's skills with F24,
+    and the seven rough edges: U-111's four and U-112's three).
+- **Not in this push:**
+  - U-109 (agents may skip skills the person switched on): a task's run gets its skills' text in
+    its brief. Accepted by its check on `fix/step3-skills` (de3ccbd8).
+  - U-108 (the GitHub token: pushtoken, importtoken, httptokentest) on `fix/step3-tokens` and
+    U-110 (GitHub's request limit, a plan check that needs another task's file, Windows file
+    names) on `fix/step3-github`: both in their third fix round. U-108's second round (19344537)
+    had a hole its review found: a push address with line breaks, which a run can write into its
+    folder's git config, could make Git LFS run a command that sees the token. It was never
+    pushed; the third round (4bdda6f3) refuses such an address.
+- **Money:** real-model money for checks, USD 5.20 of the USD 100. No allowance reading from the
+  owner this week; work pauses at the owner's 92% line; the next weekly reset is Sunday
+  2026-12-20 at about 05:00 UTC.
+- **Next:** join U-108, U-109 and U-110, each with every suite. Then step 4, the independent
+  final check (real model up to USD 73): it must see a task budget and the monthly cap stop work
+  midway, and it calibrates critic 1.7.0, project-manager 1.2.0, coder 1.2.0 and tester 1.3.0
+  with the real model. Then step 5, the hand-over, about Wednesday 2026-12-23.
+- **Known limits, each written down where named:**
+  - Quit and skills (`docs/status/BLOCKERS.md`, "Open review findings of 2026-12-14"): git that
+    Find skills, Fetch, Check for updates or Update starts inside a request is not waited for at
+    Quit; a skills read has no time limit of its own, so a hung fetch holds Quit until the 8 s
+    exit deadline; a read asked during Quit's earlier waits still starts (and is waited for);
+    after the close, a project with no read since the daemon started and a list kept on disk
+    reads as unreachable.
+  - Merging (ADR 0058, the limits named at the join, J3): in a repository whose checks
+    run only on pushes to main, Merge never merges a pull request ("its checks were still
+    running"), and the person merges it on GitHub; after a Merge that found a failed check, the
+    row keeps "A check failed on #N ..." after the check passes, until the next press or a
+    restart of the daemon.
+  - Windows CI (`docs/maintainers/testing.md`): `dependent-branches-merge.test.ts` alone bounds
+    unit shard 3 (2081 s on the slowest runner measured, 49 minutes with the margin) and is the
+    next file to split when cases are added to it; `two-installs-feed-tail.test.ts` alone bounds
+    UI shard 2 (30.7 minutes with the margin) and is split by its describes when it nears the
+    limit.
+
 ## Status at 2026-12-13 20:46 UTC (F24 merged and CI green; the medium findings being fixed)
 
 **Head: this status note**, on top of f4a314a6. F24 (the reviewer accepted real misses, U-104)
