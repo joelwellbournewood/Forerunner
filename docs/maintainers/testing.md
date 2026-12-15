@@ -3588,12 +3588,15 @@ second close does nothing, no child process is left and no file under the homes 
 three have closed. Of the about 1100 closes in a partial suite run the longest was 443 ms (a guide
 refresh it waits for, in another file). At 0e96d318 the hook took 32 to 47 ms alone on one core and
 47 ms in the whole file. In the CI log the case ended at 04:17:29.6 and the next describe began at
-04:17:42.9 (0.36 to 0.64 s in five earlier Windows runs); in the same window the other two workers
-wrote nothing for 5.1 s and then 7.3 s, and the one case that overlapped it took 17.8 s (5.3 to
-8.0 s on Windows before). The runner stalled for about 13 s, and the hook ran inside the stall. No limit
-was raised. What can stretch this hook on a Windows runner is file work during such a stall:
-`rmSync`'s retries sleep in the thread (up to 5.5 s for one file that stays held), and the last of
-the three SQLite connections to close writes back its WAL and deletes the `-wal` and `-shm` files.
+04:17:42.9 (0.36 to 0.64 s in five earlier Windows runs). In the same window the worker running
+`real-daemon-tasks.test.ts` wrote nothing for 5.2 s and then 7.3 s, the one running
+`two-installs-feed-tail.test.ts` wrote nothing from 04:17:29.2 to 04:17:46.9 (17.7 s; at most 7.4 s
+in those five runs), and the one case that overlapped the window took 17.8 s (5.3 to 8.0 s on
+Windows before). All three workers were slow or silent at once. The runner stalled for about 13 s,
+and the hook ran inside the stall. No limit was raised. What can stretch this hook on a Windows
+runner is file work during such a stall: `rmSync`'s retries sleep in the thread (up to 5.5 s for one
+file that stays held), and the last of the three SQLite connections to close writes back its WAL and
+deletes the `-wal` and `-shm` files.
 
 The same log has "sqlite database is closed" from `server.ts`'s session stream (04:17:24 in the
 "W8h-od3-stale" describe, which shares the world, and 04:38:14 in
