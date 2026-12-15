@@ -3266,5 +3266,6 @@ not answer:
   what it changed before you push its branch yourself."
 - If your own git sends GitHub's addresses to ssh (an `insteadOf` rule in your git config, such
   as `url."git@github.com:".insteadOf https://github.com/`), Forerunner's clones, fetches and
-  pushes go over ssh with your own key, and your token is not sent with them; the token still
-  opens the pull request.
+  pushes go over ssh with your own key, and your token is not sent with them (with that rule in a
+  file your config includes with `includeIf`, a clone leaves it in your own ssh command's
+  environment, sent nowhere); the token still opens the pull request.
