@@ -133,7 +133,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-110 | Reading the code in earlier reviews (W8j-lce-paidlimit, W8j-wf-wincopy); 2026-12-06, the test bench (X-6, scenario 10) | When GitHub's rate limit refused the pull request of a finished task, the task was marked failed ("GitHub's limit on changes is reached until ..., so this run stopped."), though its paid work was done; running it again paid twice. A plan's task whose checks named a file only another task of the plan writes (the sitemap naming index.html) ran before that task and was sent back on every run. On Windows, a repository with a name Windows cannot hold (`CON.txt`, `what?.md`, `readme.md` beside `README.md`) got a half-written copy: the Files tab, the docs and every task of that project failed. | GitHub's limit keeps the work on this computer and the task is done: its row says "Accepted · pull request opens once GitHub's limit lifts", and your next Start after that time opens the pull request with no model call. Such a task waits for the task that writes the file, when the file is not on the default branch yet; the plan card shows "after ...". Where two tasks would wait for each other (pages that link each other), the check says which task the file comes from instead (ADR 0055 amendment of 2026-12-14). On Windows no copy is made of such a repository: the Files tab and the task's Inbox card name the files and say to rename them in the repository, and nothing is paid (ADR 0113 amendment of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-111 | 2026-12-06, the broad walk with the real model (W8j-lce-plan-answer, W8j-lce-folder-id, W8j-lce-captask-answer, W8j-lce-stopkept-words) | While a plan waited for approval, the Overview showed it twice: "Waiting for you: approve the plan." with **Open**, and again under Needs you with **Answer**. Your files showed a long path ending in the project's id. A task paused at this month's cap showed **Answer** on the Tasks tab, which opened a card offering only Open Settings and Cancel task. After Stop now during a review, the session said only that the task "is ready to continue" and "It is ready again.", though its finished work was kept and the next Start only reviews it. | The plan shows once, above the tabs, with **Open the plan**, which opens its card; Needs you leaves it out. Your files and Files name the folder ("Atlas's folder", or a linked folder's own name), with the full path on hover and in Copy path and Open folder. A task paused at this month's cap or the project's budget offers **Open Settings** and **Cancel** (a pause at its own budget keeps Answer). After Stop now, the log and the result say '... It keeps its work on this computer; your next Start reviews it without running it again.' (ADR 0102 and ADR 0112, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-112 | 2026-12, review probes with GitHub held (W8j-stf-startgate, W8j-sg-skillreadwait, W8j-mgsk-mergehang); added to this round by the owner on 2026-12-09 | With GitHub slow, Start sat with nothing on screen: the press answered only once GitHub had given the project's skills, 20 seconds in one probe and about a minute when GitHub hangs, with no session row. The Start dialog waited too. A task's start waited for the same read while its row said "picks the next task" and the log said nothing, also when the read failed. A Merge pressed while GitHub was slow, then Quit: Forerunner quit at once, the merge never happened, and nothing said so. | A start pressed no longer waits for that read: the session starts at once, its row says "reads the project's skills" and its log "Reading the project's skills."; when GitHub gives up, the log says so. The Start dialog waits for it at most 3 seconds, and its review price uses the skills read last. A task's read that takes more than 3 seconds says 'Waiting for GitHub to read the project's skills before "X" starts.', then how it ended. The time limits are unchanged. Quit waits for a Merge from the moment it is pressed and says "Finishing a merge on GitHub; Forerunner quits when it is done.", and the next start merges it. If GitHub gives up before the Merge went through, the pull request's row says so after the restart: "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again." (ADR 0124 and ADR 0111, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-113 | 2026-12-15, review of c0f4b8ab (hostile tree paths) | A repository whose files include a link (for example `docs` pointing to another folder of the computer) made Forerunner write there: the docs pull request's documents, the project's `.forerunner/project.json` and the intake's drafted docs went where the link pointed, outside the repository's folder. Never seen in use. | Forerunner writes no file through a link a repository tracks, nor outside its folder or into its `.git` folder: the documents behind such a link are left out, and the docs pull request (or its comment) names them: "Not written: `docs/overview.md`, ... Forerunner writes no file outside the repository's folder, into its .git folder or through a link." | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-113 | 2026-12-15, review of c0f4b8ab (hostile tree paths) | A repository whose files include a link (for example `docs` pointing to another folder of the computer) made Forerunner write there: the docs pull request's documents, the project's `.forerunner/project.json` and the intake's drafted docs went where the link pointed, outside the repository's folder. In a project without a repository, a link a run left in the project's folder did the same for the session's status update, the decision record of Inbox answers and the folder's `.gitignore`. Never seen in use. | Forerunner writes no file through a link a repository tracks, nor outside its folder or into its `.git` folder: the documents behind such a link are left out, and the docs pull request (or its comment) names them: "Not written: `docs/overview.md`, ... Forerunner writes no file outside the repository's folder, into its .git folder or through a link." In a project's folder the status update and the answers are not written through a link (the session's log says why, under Details) and the session's work is still committed. | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1598,12 +1598,18 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   `packages/runtime/test/data-import-github.test.ts`: no repository tree makes Forerunner write,
   rename or delete anything outside its folder, on any computer). Git checks out a link the
   repository tracks as a link on Linux and macOS (on Windows, with the right to make links).
+  The review of f24dcfac found three more writers of the same kind in a project's folder
+  without a repository, which a run in the sandbox writes, so a link there can be one a run
+  left.
 - **Cause (at c0f4b8ab):** each writer joined a fixed or listed name to the copy and wrote it,
   following any link on the way.
   - Since 1.0.0: the docs scaffold (`scaffoldDocs`, `packages/memory/src/docs.ts`), the
     install marker (`writeInstallMarker`, `sources/marker.ts`) and the intake's doc write
     (`writeDocSet`, `session/intake.ts`) made a doc, or `.forerunner/project.json`, wherever a
-    linked `docs` or `.forerunner` (or a dangling link) pointed.
+    linked `docs` or `.forerunner` (or a dangling link) pointed. Up to 1.0.4 the session's
+    status update (`writeStatusUpdate`) also wrote `docs/status.md` into a copy of the
+    repository for the status pull request, through a linked `docs`; since C-57 a repository's
+    status is kept in the app, so that route was already gone at c0f4b8ab.
   - Not in a release: the guide part appended through a linked `AGENTS.md` (`scaffoldDocs` and
     the guide refresh, `refreshIntakeGuide`); the take-over's rebuild (`rebuildForTakeOver`)
     wrote a file the scaffold branch added under a linked folder of the default branch; the
@@ -1612,21 +1618,66 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     Windows, Local only's walk (`keepLocalOnlyFromCheckout`, `dropKeptSame`) read a name with a
     backslash (`..\x`) as a path out of the copy. The data folder's `.gitignore` line went
     through a linked `.gitignore`, but no route passes a worktree to it.
+  - Not in a release either (before U-037 no run worked in a project's folder): in a project
+    without a repository, the session's status update (`writeStatusUpdate`, from
+    `statusInFolder`), the Inbox answers' decision record (`writeAnswersToDecisionDoc`,
+    `session/person-questions.ts`) and the folder's `.gitignore` (`ensureWorkspaceGitignore`,
+    `githost/pr-executor.ts`, whose `existsSync` says no for a dangling link) were written
+    beyond a link a run left at `docs`, `docs/status.md`, `docs/decisions` or `.gitignore`.
 - **Fix:** one guard in `packages/platform/src/tree-paths.ts` (`writableTreePath`,
   `linkOnTheWay`), asked before each write; a name it refuses is left out and named with
   `notWrittenSentence` in the docs pull request's body or comment. The marker reports
   `linked`; the skills copy refuses with "`.forerunner-skills` in the working folder is a link,
-  and Forerunner copies nothing through a link", which the run's warning carries. Ordinary
-  repositories get the same files as before.
-- **Tests:** `packages/platform/test/tree-paths.test.ts`, `packages/capabilities/test/git.test.ts`
-  (Local only, with `path.win32`), `packages/memory/test/docs.test.ts`,
-  `packages/runtime/test/docs-scaffold.test.ts` (the scaffold, the take-over's rebuild and the
-  guide refresh, over real git on the stand-in), `packages/runtime/test/intake.test.ts`,
-  `packages/runtime/test/skills-copy-in.test.ts` and `packages/runtime/test/data-import.test.ts`;
-  each failed before the fix with the outside file written or removed.
-- **Still open** (`docs/status/BLOCKERS.md`): a run in the sandbox can rewrite the files
-  Forerunner keeps in its task folder's `.git` (the Local only marker, the `.git` file), which
-  Forerunner then follows on this computer.
+  and Forerunner copies nothing through a link", which the run's warning carries. In a project's
+  folder, the status update is refused and the session's log says, under **Details**: 'The
+  status update was not written: "docs" in the project's folder is a link, and Forerunner writes
+  no file through a link. Remove the link and the next session writes the status again.'; the
+  session's work is still committed. The answers are refused with 'The answers were not written
+  to the decision record: "docs" in the project's folder is a link, and Forerunner writes no file
+  through a link.', kept as the task's `doc_error`, which no screen shows yet (the task is still
+  done and the next run's brief carries the answers). A `.gitignore` link counts as the folder's
+  `.gitignore`. Ordinary repositories and folders get the same files as before. One repository
+  layout changes: with `CLAUDE.md` a link to `AGENTS.md`, `AGENTS.md` gets the guide part and
+  the docs pull request says "Not written: `CLAUDE.md`. ..."; before, the import line went
+  through the link into `AGENTS.md` itself, which then imported itself.
+- **Tests** (where each is red on the code before its fix):
+  - `packages/platform/test/tree-paths.test.ts`: the module is new, so at c0f4b8ab the file
+    fails only on its missing import. It walks Windows' rules with `path.win32` on every
+    computer: its first case shows that the join the walk used at c0f4b8ab puts
+    `Local only/..\..\notes.txt` beside the copy, and that the new check refuses it.
+  - `packages/capabilities/test/git.test.ts`, Local only (real git, no `path.win32`): "dropKeptSame
+    never compares or removes a pair whose path leads out of the copy" is red at c0f4b8ab on every
+    computer (run again 2026-12-15 on Linux). The whole-route backslash case is red only on
+    Windows: on Linux it passes at c0f4b8ab too (run 2026-12-15), since a backslash is a plain
+    character there. It has not been seen red on Windows yet; the Windows unit job runs it once
+    this is pushed.
+  - `packages/runtime/test/docs-scaffold.test.ts` (over real git on the stand-in): the scaffold,
+    the take-over's rebuild and the guide refresh cases are red at c0f4b8ab with the outside file
+    written. The case "a scaffold branch whose tree holds '..' and '.git' names never reaches the
+    take-over's rebuild" pins what git already refuses: green before and after.
+  - `packages/memory/test/docs.test.ts` (scaffold through links), `packages/runtime/test/intake.test.ts`,
+    `packages/runtime/test/skills-copy-in.test.ts` and `packages/runtime/test/data-import.test.ts`:
+    red at c0f4b8ab with the outside file written or removed. The `CLAUDE.md` link to
+    `AGENTS.md` (`docs.test.ts`, added with the review of f24dcfac) is red at c0f4b8ab with
+    `AGENTS.md` starting "@AGENTS.md".
+  - The project's folder, red at f24dcfac with the file beyond the link written or made:
+    `packages/memory/test/docs.test.ts` (the status through a linked `docs` and through a
+    `docs/status.md` link, dangling or not), `packages/runtime/test/loop-docs.test.ts` (the
+    session's end with `docs` or `.gitignore` a link a run left; the first also red at 2e850d44
+    on the session's work left uncommitted), `packages/runtime/test/person-questions-daemon.test.ts`
+    (answers through the composed daemon) and `packages/capabilities/test/pr-executor.test.ts`
+    (a run's start).
+- **Still open** (`docs/status/BLOCKERS.md`):
+  - A run in the sandbox can rewrite the files Forerunner keeps in its task folder's `.git` (the
+    Local only marker, the `.git` file, or `.git/info` made a link), which Forerunner then
+    follows on this computer.
+  - A new project whose repository tracks every standard doc behind links (a linked `docs`, and
+    `AGENTS.md` and `CLAUDE.md` links) gets nothing written, so no docs pull request opens and
+    nothing says why; only a take-over says it ("left no marker"). The owner's choice: a line on
+    the project's page naming what was left out, or a docs pull request that holds only that
+    sentence.
+  - `treePathUnder` does not fold the code points HFS+ ignores (`.g‌it`); see
+    `docs/maintainers/platform-notes.md`, "Tree paths".
 - **Check in the app** (Linux or macOS):
   1. Make an empty folder `/tmp/fr-outside`. In a repository of your own on GitHub, add a link
      `docs` to it (`ln -s /tmp/fr-outside docs`, commit and push to the default branch).
@@ -1636,6 +1687,14 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      repository's folder, into its .git folder or through a link." The pull request changes no
      file under `docs/`.
   3. `/tmp/fr-outside` is still empty. Remove the link from the repository afterwards.
+  4. Make a project without a repository and let a session finish one task. Open the project's
+     folder (**Files**, **Open folder**), rename its `docs` folder to `docs-kept` and make a link in its place
+     (`ln -s /tmp/fr-outside docs`). Add a small task and press **Start**.
+  5. When the session ends, open it and tick **Details**: the log has "The status update was not
+     written: "docs" in the project's folder is a link, and Forerunner writes no file through a
+     link. Remove the link and the next session writes the status again." `/tmp/fr-outside` is
+     still empty, and `git log` in the project's folder shows the session's commit ("Did ...").
+     Remove the link and rename `docs-kept` back to `docs`.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-109 Agents may skip the skills you switched on

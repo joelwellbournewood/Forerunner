@@ -167,7 +167,11 @@ rules?)` is where a tree path lands under `dir`, or null when it would land anyw
 flags (a backslash is a folder break there, ":" a drive or a stream, a trailing dot or space is
 dropped so ".git." is ".git") or the short name `git~1`; the joined path must also be
 `strictlyInside(dir, abs, rules)` once resolved (not `dir` itself, not above it, not on another
-drive, capitals folded on Windows). `rules` is node's own `path` by default; a test passes
+drive, capitals folded on Windows). It does not fold the code points HFS+ ignores in a name:
+".g\u200cit" (a zero-width non-joiner inside) passes both rule sets, though HFS+ reads it as
+".git". Git's `core.protectHFS` (on by default on macOS) refuses such names at checkout and APFS
+does not ignore them, so no copy holds one today; a writer that takes names from elsewhere does
+not rely on this check alone for them. `rules` is node's own `path` by default; a test passes
 `path.win32` or `path.posix`, so Windows' rules are walked on Linux. Off Windows a backslash and
 a ":" are plain characters, as git there keeps them (`ab:c.txt` is written as before).
 `linkOnTheWay(dir, abs)` names the first name from `dir` down to `abs` a write cannot go
@@ -179,7 +183,9 @@ not strictly inside `dir` is refused as ".". `writableTreePath(dir, treePath)` i
 `notes/x.md`. Forerunner writes no file outside the repository's folder, into its .git folder or
 through a link."), at most five names, each a code span so a name carries no link. Used by capabilities' Local only walk (`keepLocalOnlyFromCheckout`,
 `dropKeptSame`) and by the writers in memory and runtime that join a tree's path or a fixed name
-onto a copy (memory.md, runtime.md). Tests: `test/tree-paths.test.ts` (Windows' and Linux's
+onto a copy (memory.md, runtime.md), and `linkOnTheWay` by the writers into a project's folder,
+where a run in the sandbox can leave a link (the status, the decision record and the folder's
+`.gitignore`; U-113). Tests: `test/tree-paths.test.ts` (Windows' and Linux's
 rules on every computer; real links off Windows).
 
 ### Errors (`src/errors.ts`)
