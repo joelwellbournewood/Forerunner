@@ -3236,26 +3236,28 @@ counters live in the daemon process and start again with it.
 
 `.github/workflows/ci.yml` runs these jobs side by side on every push and pull request. Every
 test step that ran before 5 December 2026 still runs once per push, with the same command; on
-Windows the unit tests run in three shards (two from 5 to 14 December). The Desktop app
+Windows the unit tests run in three shards (two from 5 to 14 December), and on Linux in their own
+job since 15 December ("The Linux unit tests in their own job" below). The Desktop app
 workflow's jobs are held to the same rule; its Windows UI unit tests run in two shards since 14
 December ("Two Windows UI unit shards" below).
 
 | Job | Runs | Limit |
 | --- | --- | --- |
-| `check (ubuntu-latest)` | Install, Lint, Typecheck, Unit tests (`pnpm test:unit`), Integration tests, the phase 3 and 4 gate harnesses and the nine scenarios, the live harness offline tests, the prompt-injection suite, the secret scan (repository and test logs), the docs check (pull requests only), the link check, the schema doc check. It has the Postgres service and `FORERUNNER_TEST_PG`, which only the integration tests read. | 45 min |
+| `check (ubuntu-latest)` | Install, Lint, Typecheck, Integration tests, the phase 3 and 4 gate harnesses and the nine scenarios, the live harness offline tests, the prompt-injection suite, the secret scan (repository and test logs), the docs check (pull requests only), the link check, the schema doc check. It has the Postgres service and `FORERUNNER_TEST_PG`, which only the integration tests read. | 45 min |
+| `unit tests (ubuntu-latest)` | Install, Unit tests (`pnpm test:unit`, every unit file), a secret scan of the test logs. No Postgres. | 45 min |
 | `app tests (ubuntu-latest)` | Install, App tests (`pnpm --filter @forerunner/ui test && pnpm --filter @forerunner/approvals-web test`), a secret scan of the test logs. No Postgres. | 45 min |
 | `check (windows-latest)` | Install, the preinstalled PostgreSQL started, Typecheck, Integration tests, the phase 3 and 4 gate harnesses and the nine scenarios, the live harness offline tests, the prompt-injection suite, the secret scan (repository and test logs). | 60 min |
 | `unit tests 1 of 3 (windows-latest)`, `unit tests 2 of 3 (windows-latest)` and `unit tests 3 of 3 (windows-latest)` | Install, `pnpm test:unit --shard=1/3`, `--shard=2/3` or `--shard=3/3`, a secret scan of the test logs. No Postgres. Each runs to its end when another fails. | 60 min |
 | `gitleaks`, `dependency audit`, `sandbox and runner image`, `full-review task in the Docker sandbox` | As before (see "CI checks no local test can make" for the last). | 10 to 30 min |
 
 Each test job has its own "Upload test logs" step with its own artifact name (`test-logs-ubuntu`,
-`test-logs-ubuntu-app-tests`, `test-logs-windows`, `test-logs-windows-unit-1`,
-`test-logs-windows-unit-2`, `test-logs-windows-unit-3`). The step uploads only the `.forerunner-dev`
-logs and `test-results/` that the job left; in the runs measured on 5 December, before and after
-the split, there were none, so no artifact was made. The secret scan with `--logs` reads the log
-folders of the machine it runs on, so each job that runs tests scans its own. vitest's `--shard`
-sorts the unit files by a hash of their path and cuts the sorted list into as many parts as there
-are shards: the parts hold every file once (with two shards, 317 and 317 of 634 at e01c51ba, 319
+`test-logs-ubuntu-unit`, `test-logs-ubuntu-app-tests`, `test-logs-windows`,
+`test-logs-windows-unit-1`, `test-logs-windows-unit-2`, `test-logs-windows-unit-3`). The step
+uploads only the `.forerunner-dev` logs and `test-results/` that the job left; in the runs
+measured on 5 December, before and after the split, there were none, so no artifact was made. The
+secret scan with `--logs` reads the log folders of the machine it runs on, so each job that runs
+tests scans its own. vitest's `--shard` sorts the unit files by a hash of their path and cuts the
+sorted list into as many parts as there are shards: the parts hold every file once (with two shards, 317 and 317 of 634 at e01c51ba, 319
 and 319 of 638 at 8b716ba4; with three, 229, 228 and 228 of 685 on 2026-12-14, 230, 229 and
 229 of 688 on 2026-12-15 and 230, 230 and 230 of 690 at the U-108 join that day, below). The same
 file set always splits the same way; adding or removing files can move a file near a cut to the
@@ -3302,9 +3304,11 @@ the slowest runner measured: 27.2 plus about 1.5 to set up; 30% slower still fit
 tests 2 of 2 (windows-latest)`, the half that held `dependent-branches-merge.test.ts`. That job
 lasted 1.3 to 1.7 minutes longer than the file (runs below), so about 36 minutes if the file takes
 its slowest time, 2081 seconds; 30% slower is about 47, under 60 (the unit tests are three shards
-since 14 December: "Three Windows unit shards" below). The Linux unit tests stay in one step: their
-job fits with room. The first three runs after the split that ran to their end took, in minutes (the
-longest file of the job in seconds):
+since 14 December: "Three Windows unit shards" below). The Linux unit tests stayed in one step of
+`check (ubuntu-latest)` while that job fit with room; on 15 December it no longer did, and they
+moved to a job of their own, still one step ("The Linux unit tests in their own job" below). The
+first three runs after the split that ran to their end took, in minutes (the longest file of the
+job in seconds):
 
 | Run (commit) | `app tests (ubuntu-latest)` | `unit tests 2 of 2` | `unit tests 1 of 2` | `check (ubuntu-latest)` | `check (windows-latest)` |
 | --- | --- | --- | --- | --- | --- |
@@ -3333,7 +3337,11 @@ seconds and the run they were read from (the `dependent-branches-merge` parts: r
 where six unlisted files took 100 s or more, "Windows unit 3 of 3 split"). Changing the number of
 shards means
 changing the job's `name`, the matrix, `--shard` and this section together;
-`testenv/test/long-files-first.test.ts` reads the three from ci.yml.
+`testenv/test/long-files-first.test.ts` reads the three from ci.yml. The Linux unit tests are one
+job, `unit tests (ubuntu-latest)`, every unit file in one step; when its slowest run times 1.3
+comes near its 45 minutes it gets `--shard` the same way, and the test's check of that job (one
+`pnpm test:unit` with no `--shard`, and no job but it and the Windows shards running the unit
+tests) changes with it, to find each file in exactly one Linux shard as it does for Windows.
 
 ### Three Windows unit shards (CI run of 2d9dab5f, 2026-12-14)
 
@@ -3690,8 +3698,9 @@ the 41 unit files of 20 s or more in both runs took a median 1.77 times as long
 (`dependent-branches-merge.test.ts` 1.76, 1309.8 to 2310.1 s, its slowest time measured; it took
 1121 to 2081 s before). `check (ubuntu-latest)` has about as little room left as unit 3 of 3 (37.9
 of its 45 with the margin, 7.1 minutes, against 7.6); its log was not read for this change, so this
-section says nothing of what made it long (19.4 minutes at 2d9dab5f, 18.40 at 72de8ccb). The other
-jobs above are 28.5 minutes or less with the margin.
+section says nothing of what made it long (19.4 minutes at 2d9dab5f, 18.40 at 72de8ccb; "The Linux
+unit tests in their own job" below reads it). The other jobs above are 28.5 minutes or less with the
+margin.
 
 The split. The file is three since 2026-12-15, cut by whole describes; each line of the describes is
 as it was (a diff against c0f4b8ab's file shows no changed line), and only the import lines and the
@@ -3756,6 +3765,56 @@ unlisted unit files took 100 s or more on this slower runner (`git.test.ts` 104.
 would change the three predictions by 0.2 s at most (shard 2: 1297.48 to 1297.63 s; shards 1 and
 3 by 0.01 s or less). They are not listed: the list's rule reads run 49380677015, where the six
 took 39.1 to 96.0 s.
+
+### The Linux unit tests in their own job (CI run of c0f4b8ab, 2026-12-15)
+
+In run 49549365505 (c0f4b8ab, every check green) `check (ubuntu-latest)` (job 152559117154) took
+29.13 minutes, 13:19:04 to 13:48:12 UTC; 30% more is 37.9, near its 45. It took 19.3 to 24.3
+minutes in the four runs of "Three Windows unit shards" and 18.40 at 72de8ccb. Its steps, measured
+from its log (each from its start to the next step's start), in minutes: set up 0.23 (11.6 s of it
+the Postgres service container), checkout 0.77, pnpm, Node and Install 0.14, Lint 0.35, Typecheck
+1.36, Unit tests 21.59, the helper image's pull 0.06, Integration tests 1.20, the gate harnesses and
+the nine scenarios 2.51, the live harness offline tests 0.64, the prompt-injection suite 0.18, and
+the secret scan, link check, schema doc, log upload and the job's end 0.09 (the docs check runs on
+pull requests only). The unit step's vitest summary: 690 files (4 skipped), Duration 1291.96 s,
+test time 2544.00 s and import 1196.18 s summed over the workers. It is bound by the sum, not by
+one file: the longest, `dependent-branches-merge.test.ts` (424.6 s; three files since "Windows
+unit 3 of 3 split"), started with the step and ended at 13:29:08, and the last file ended at
+13:43:28. The step took 13.9 minutes at 2d9dab5f (Duration 832.5 s, 1512.4 s of test time, 683
+files). Mostly the runner made the difference: the files measured on Linux in both runs took 1.65
+to 2.14 times as long at c0f4b8ab (`dependent-branches-merge.test.ts` 231.7 to 424.6 s; the
+intake-docs order files 212.9, 93.8 and 64.2 to 350.9, 200.5 and 120.8 s, rounds 3 and 4 summed as
+one file then), as the Windows shards of that run were slower than 72de8ccb's.
+
+The unit tests moved to a job of their own, `unit tests (ubuntu-latest)` (`unit-linux` in ci.yml),
+with the same step and command, `pnpm test:unit`, every unit file. It has what the step needs and
+what every test job has: checkout with `fetch-depth: 0`, pnpm, Node and Install; after the tests a
+secret scan of this machine's test logs (`pnpm secrets:scan --logs`) and the log upload as
+`test-logs-ubuntu-unit`, as the Windows unit jobs do. No Postgres service and no
+`FORERUNNER_TEST_PG`: no unit file reads it (six `*.integration.test.ts` files do), and the Windows
+unit jobs have run without it since 5 December. Every other step stays in `check (ubuntu-latest)`,
+which keeps its name, its Postgres service and the scan of the repository. Nothing waits for a
+ci.yml job by name: the Desktop app workflow's `installers (every test job passed)` needs only that
+workflow's `build`, `ui-unit` and `window`, and on 2026-12-15 GitHub's API listed no protected
+branch and no ruleset for the repository. `testenv/test/long-files-first.test.ts` checks that
+`unit-linux` runs `pnpm test:unit` with no `--shard`, scans and uploads its logs, that
+`check (ubuntu-latest)` keeps its name, and that only `unit-linux` and `unit-windows` have a step
+that runs `pnpm test:unit`; with the step put back into `check-linux` it fails.
+
+Predictions at this run's step times (not measured runs), the job with the margin being the
+predicted job times 1.3:
+
+| Job | Predicted (min) | With the margin (min) | Limit |
+| --- | --- | --- | --- |
+| `check (ubuntu-latest)` | 7.54 (29.13 less the unit step) | 9.8 | 45 |
+| `unit tests (ubuntu-latest)` | 22.6 (the unit step's 21.59, plus 1.02: set up without the Postgres container 0.04, checkout, pnpm, Node and Install 0.91, the log scan, upload and the job's end 0.07) | 29.4 | 45 |
+
+One job, not shards: 29.4 of 45 is not near the limit, and it reaches 45 with the margin when the
+unit step takes 33.6 minutes, 1.56 times this run's. The jobs run side by side, so a run still
+lasts as long as its longest job (here `unit tests 3 of 3 (windows-latest)`, 40.28 minutes, before
+its split). When
+the job comes near its limit it gets `--shard` as "How to change it" says; the step is bound by the
+sum of its files' times, so two shards would each take about half of it.
 
 ### The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)
 

@@ -18,10 +18,13 @@ env:
   PNPM_VERSION: 10.28.0
 
 jobs:
-  # The Linux checks run as two jobs side by side, each under its 45 minutes (testing.md,
+  # The Linux checks run as three jobs side by side, each under its 45 minutes (testing.md,
   # "The CI jobs and why they are split"). In one job they took 37.4 and 39.9 minutes on a normal
   # runner, and a slow runner ran out of time: the same commit's App tests took 19.6 and then
-  # 25.7 minutes. App tests are now their own job, below.
+  # 25.7 minutes. App tests are their own job since 5 December, and the unit tests since
+  # 15 December: at c0f4b8ab (run 49549365505) this job took 29.13 minutes, 21.59 of them unit
+  # tests; 30% more is 37.9, near its 45 (testing.md, "The Linux unit tests in their own job").
+  # Its name stays the one earlier runs and the docs know it by.
   check-linux:
     name: check (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -57,8 +60,6 @@ jobs:
         run: pnpm lint && pnpm lint:paths
       - name: Typecheck
         run: pnpm typecheck
-      - name: Unit tests (fake provider, no network)
-        run: pnpm test:unit
       # The helper container case (never cut) needs buildpack-deps:bookworm-scm. Docker Hub's pull
       # limit (429) made it skip; this pulls it with retries, from Google's mirror when Docker Hub
       # refuses, and the integration step below fails instead of skipping when it still cannot run.
@@ -100,6 +101,45 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-logs-ubuntu
+          path: |
+            .forerunner-dev/**/*.log
+            test-results/
+          if-no-files-found: ignore
+
+  # `pnpm test:unit` on Linux: every unit file, in one step, as it ran in check (ubuntu-latest)
+  # until 15 December. The step is bound by the sum of the files' times, not by one file: at
+  # c0f4b8ab (run 49549365505) its 690 files took 2544 s of test time and 1196 s of import,
+  # summed over the workers, in a Duration of 1292 s; the longest took 425 s. Predicted at that
+  # run's times (a prediction, not a measured run): 22.6 minutes, 29.4 with the 30% margin, of
+  # 45. When that comes near 45, the job gets --shard as the Windows unit jobs have (testing.md,
+  # "The Linux unit tests in their own job"). No Postgres: no unit test reads FORERUNNER_TEST_PG.
+  unit-linux:
+    name: unit tests (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Unit tests (fake provider, no network)
+        run: pnpm test:unit
+      # The scan reads this machine's log folders, so the job that runs the tests scans them.
+      - name: Secret scan (test logs)
+        run: pnpm secrets:scan --logs
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-ubuntu-unit
           path: |
             .forerunner-dev/**/*.log
             test-results/

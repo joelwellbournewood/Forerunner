@@ -73,6 +73,15 @@ function specsOf(project: string, files: string[]): TestSpecification[] {
 const pathOf = (s: TestSpecification) => repoPath(REPO, s.moduleId);
 /** The matrix's shard number as ci.yml writes it. */
 const SHARD = ["$", "{{ matrix.shard }}"].join("");
+const CI_YML = () => readFileSync(join(REPO, ".github", "workflows", "ci.yml"), "utf8");
+/** One job of ci.yml: its text from `  <id>:` to the next job. */
+function ciJob(yml: string, id: string): string {
+  const start = yml.indexOf(`\n  ${id}:\n`);
+  expect(start, id).toBeGreaterThan(0);
+  const rest = yml.slice(start + 1);
+  const next = rest.slice(1).search(/\n {2}[a-z][a-z-]*:\n/);
+  return next < 0 ? rest : rest.slice(0, next + 1);
+}
 const LONGEST_FIRST = Object.entries(LONG_FILES)
   .sort((a, b) => b[1] - a[1])
   .map(([f]) => f);
@@ -131,12 +140,7 @@ describe('the unit files that take longest start first (testing.md, "The CI jobs
   });
 
   it("ci.yml's Windows unit jobs run shards 1 to N of N, and those N shards hold every unit file once", async () => {
-    const yml = readFileSync(join(REPO, ".github", "workflows", "ci.yml"), "utf8");
-    const start = yml.indexOf("\n  unit-windows:\n");
-    expect(start).toBeGreaterThan(0);
-    const rest = yml.slice(start + 1);
-    const next = rest.slice(1).search(/\n {2}[a-z][a-z-]*:\n/);
-    const job = next < 0 ? rest : rest.slice(0, next + 1);
+    const job = ciJob(CI_YML(), "unit-windows");
     const count = Number(/--shard=\$\{\{ matrix\.shard \}\}\/(\d+)\n/.exec(job)?.[1]);
     expect(count).toBeGreaterThanOrEqual(3);
     expect(job).toContain(`name: unit tests ${SHARD} of ${count} (windows-latest)\n`);
@@ -157,6 +161,24 @@ describe('the unit files that take longest start first (testing.md, "The CI jobs
       seen.push(...shard);
     }
     expect(seen.sort()).toEqual([...UNIT].sort());
+  });
+
+  it("ci.yml's Linux unit job runs every unit file in one run, and check (ubuntu-latest), which keeps its name, no longer runs them", () => {
+    const yml = CI_YML();
+    const job = ciJob(yml, "unit-linux");
+    expect(job).toContain("    name: unit tests (ubuntu-latest)\n");
+    expect(job).toContain("    runs-on: ubuntu-latest\n");
+    expect(job).toContain("        run: pnpm test:unit\n");
+    expect(job).toContain("        run: pnpm secrets:scan --logs\n");
+    expect(job).toContain("          name: test-logs-ubuntu-unit\n");
+    expect(ciJob(yml, "check-linux")).toContain("    name: check (ubuntu-latest)\n");
+    // The jobs with a step that runs the unit tests: the Linux one (every file, above) and the
+    // Windows shards (every file once across them, above). No job runs them twice on one system.
+    const jobs = yml.slice(yml.indexOf("\njobs:\n"));
+    const runners = [...jobs.matchAll(/\n {2}([a-z][a-z-]*):\n/g)]
+      .map((m) => m[1] ?? "")
+      .filter((id) => /^ +run: pnpm test:unit\b/m.test(ciJob(jobs, id)));
+    expect(runners).toEqual(["unit-linux", "unit-windows"]);
   });
 
   it("a path is relative to the root, with / on every OS", () => {
