@@ -331,6 +331,279 @@ if (ready.engine === null) {
 }
 
 /**
+ * U-114: the task folder's own git, inside the real container. The folder is bound at /work with
+ * its .git, and the sandbox binds that .git again, read-only, over /work/.git: a command there
+ * reads the folder's history and changes (git status, diff, log) but cannot change the git
+ * settings or the records that Forerunner's own git reads on this computer after the run.
+ * Before, a run could set `filter.*`, `core.fsmonitor` or `gpg.program` there, or write
+ * Forerunner's Local only marker, and Forerunner's git then ran or followed them as the person.
+ *
+ * The image needs git, npm and node: Debian's Node image (the slim one has no git; the runner
+ * image has all three). Pulled like the helper case's image, from Google's mirror of Docker
+ * Hub's library when Docker Hub refuses; skips visibly, with the reason, when neither answers.
+ */
+const GIT_IMAGE = "node:22-bookworm";
+
+async function prepareGitImage(engine: "docker" | "podman" | null): Promise<string | null> {
+  if (!engine) return ready.reason;
+  const inspect = await run([engine, "image", "inspect", GIT_IMAGE], {
+    allowFailure: true,
+    timeoutMs: 30_000,
+  });
+  if (inspect.code === 0) return null;
+  const pull = await run([engine, "pull", GIT_IMAGE], { allowFailure: true, timeoutMs: 600_000 });
+  if (pull.code === 0) return null;
+  const mirrored = `mirror.gcr.io/library/${GIT_IMAGE}`;
+  const again = await run([engine, "pull", mirrored], { allowFailure: true, timeoutMs: 600_000 });
+  const tagged =
+    again.code === 0
+      ? await run([engine, "tag", mirrored, GIT_IMAGE], { allowFailure: true, timeoutMs: 30_000 })
+      : again;
+  return tagged.code === 0
+    ? null
+    : `image pull failed: ${pull.stderr.trim().slice(-300)}; mirror: ${tagged.stderr.trim().slice(-300)}`;
+}
+
+let gitImageMissing: string | null = "not probed";
+try {
+  gitImageMissing = await prepareGitImage(ready.engine);
+} catch (e) {
+  gitImageMissing = errorMessage(e);
+}
+
+/** Git on this computer, with an identity of its own (the test's global config is empty). */
+async function hostGit(cwd: string, args: readonly string[]): Promise<string> {
+  const r = await run(
+    ["git", "-c", "user.name=Forerunner test", "-c", "user.email=test@forerunner.invalid", ...args],
+    { cwd, timeoutMs: 60_000 },
+  );
+  return r.stdout;
+}
+
+/** A task folder as Forerunner's clone leaves it: a repository with one commit. */
+async function taskFolder(root: string, files: Record<string, string>): Promise<string> {
+  const fs = await import("node:fs");
+  const worktree = join(root, "task");
+  fs.mkdirSync(worktree, { recursive: true });
+  await hostGit(worktree, ["init", "-q", "-b", "main"]);
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(join(worktree, ...rel.split("/").slice(0, -1)), { recursive: true });
+    fs.writeFileSync(join(worktree, ...rel.split("/")), text);
+  }
+  await hostGit(worktree, ["add", "-A"]);
+  await hostGit(worktree, ["commit", "-q", "-m", "base"]);
+  return worktree;
+}
+
+const READ_ONLY = /Read-only file system|Device or resource busy/;
+
+describe.skipIf(ready.engine === null || gitImageMissing !== null)(
+  `U-114: the task folder's git is read-only in the container (${ready.engine === null ? `skipped: ${ready.reason}` : (gitImageMissing ?? ready.engine)})`,
+  () => {
+    const engine = ready.engine ?? "docker";
+    const limits = { cpus: 1, memoryMb: 1024, pidsLimit: 256, timeoutMs: 120_000 };
+
+    it("git status, diff and log work; every write to .git fails; the work tree is the run's to write", async () => {
+      const fs = await import("node:fs");
+      const { GitOps } = await import("@forerunner/capabilities");
+      const root = await mkdtemp(join(tmpdir(), "fr-int-git-"));
+      try {
+        const worktree = await taskFolder(root, { "README.md": "base\n" });
+        const gitDir = join(worktree, ".git");
+        const configBefore = fs.readFileSync(join(gitDir, "config"), "utf8");
+        const headBefore = (await hostGit(worktree, ["rev-parse", "HEAD"])).trim();
+        const sb = await ContainerSandbox.create({
+          engine,
+          image: GIT_IMAGE,
+          worktree,
+          limits,
+          network: { mode: "none" },
+          taskId: "int-git-ro",
+          user: hostUser(),
+          env: { HOME: "/tmp" },
+        });
+        try {
+          // The work tree: a command writes there as before.
+          const edit = await sb.run(["sh", "-c", "echo more >> README.md && echo new > new.txt"]);
+          expect(edit.code, edit.stderr).toBe(0);
+
+          // Git's reads: what changed, the history.
+          const status = await sb.run(["git", "status", "--short"]);
+          expect(status.code, status.stderr).toBe(0);
+          expect(status.stdout).toContain(" M README.md");
+          expect(status.stdout).toContain("?? new.txt");
+          const diff = await sb.run(["git", "diff"]);
+          expect(diff.code, diff.stderr).toBe(0);
+          expect(diff.stdout).toContain("+more");
+          const history = await sb.run(["git", "log", "--oneline", "-1"]);
+          expect(history.code, history.stderr).toBe(0);
+          expect(history.stdout).toContain("base");
+
+          // Every write to .git fails, and says why. Git's own writes come first, while .git is
+          // still there for them to write to; moving and removing .git come last. `quiet`: git
+          // 2.39's stash takes the index lock quietly and returns 1 without a word when it
+          // cannot (the checks on this computer below show it stashed nothing).
+          const writes: { what: string; argv: string[]; quiet?: true }[] = [
+            { what: "git config", argv: ["git", "config", "x.y", "z"] },
+            {
+              what: "an append to .git/config",
+              argv: [
+                "sh",
+                "-c",
+                "printf '[core]\\n\\tfsmonitor = touch /work/pwned\\n' >> .git/config",
+              ],
+            },
+            {
+              what: "the Local only marker",
+              argv: ["sh", "-c", "echo '{}' > .git/forerunner-local-only.json"],
+            },
+            {
+              what: "a hook",
+              argv: ["sh", "-c", "echo 'touch /work/pwned' > .git/hooks/pre-commit"],
+            },
+            { what: "git add", argv: ["git", "add", "README.md"] },
+            {
+              what: "git commit",
+              argv: [
+                "git",
+                "-c",
+                "user.name=run",
+                "-c",
+                "user.email=run@forerunner.invalid",
+                "commit",
+                "-q",
+                "-am",
+                "from the run",
+              ],
+            },
+            { what: "git stash", argv: ["git", "stash"], quiet: true },
+            { what: "git checkout", argv: ["git", "checkout", "--", "README.md"] },
+            { what: "mv .git", argv: ["mv", ".git", "gitaway"] },
+            { what: "rm -rf .git", argv: ["rm", "-rf", ".git"] },
+          ];
+          // Each one is tried, so a failure lists every write that went through.
+          const wentThrough: string[] = [];
+          for (const { what, argv, quiet } of writes) {
+            const r = await sb.run(argv);
+            const out = `${r.stdout}${r.stderr}`.trim();
+            const refused = r.code !== 0 && (READ_ONLY.test(out) || (quiet === true && out === ""));
+            const said = out.split("\n").at(-1) ?? "";
+            if (!refused) wentThrough.push(`${what} (exit ${r.code}${said ? `: ${said}` : ""})`);
+          }
+          expect(wentThrough, "writes to .git that were not refused").toEqual([]);
+        } finally {
+          await sb.destroy();
+        }
+
+        // On this computer: the git folder as it was, the run's work in the folder.
+        expect(fs.lstatSync(gitDir).isDirectory()).toBe(true);
+        expect(fs.readFileSync(join(gitDir, "config"), "utf8")).toBe(configBefore);
+        expect(fs.existsSync(join(gitDir, "forerunner-local-only.json"))).toBe(false);
+        expect(fs.existsSync(join(gitDir, "hooks", "pre-commit"))).toBe(false);
+        expect(fs.existsSync(join(worktree, "gitaway"))).toBe(false);
+        expect((await hostGit(worktree, ["rev-parse", "HEAD"])).trim()).toBe(headBefore);
+        expect(fs.existsSync(join(gitDir, "refs", "stash"))).toBe(false);
+        expect(await hostGit(worktree, ["stash", "list"])).toBe("");
+        expect(fs.readFileSync(join(worktree, "README.md"), "utf8")).toBe("base\nmore\n");
+        expect(fs.readFileSync(join(worktree, "new.txt"), "utf8")).toBe("new\n");
+        // Forerunner's own commit on this computer takes the work, and nothing ran.
+        const git = new GitOps({
+          cwd: worktree,
+          identity: { name: "Forerunner test", email: "test@forerunner.invalid" },
+        });
+        const committed = await git.commitAll("Forerunner's commit of the run");
+        expect(committed.committed).toBe(true);
+        expect(fs.existsSync(join(worktree, "pwned"))).toBe(false);
+      } finally {
+        await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      }
+    }, 240_000);
+
+    it("npm install with a husky-style prepare script exits 0; a prepare that runs git config itself fails", async () => {
+      const fs = await import("node:fs");
+      const root = await mkdtemp(join(tmpdir(), "fr-int-git-npm-"));
+      try {
+        // A hook installer as husky (9.x) is at `prepare`: it sets core.hooksPath with git and,
+        // when git refuses, prints git's words and ends without failing the install. Checked
+        // against husky 9.1.7 itself in this container (U-114): npm install exits 0 the same way.
+        const installer = [
+          "#!/usr/bin/env node",
+          'const { spawnSync } = require("node:child_process");',
+          'const fs = require("node:fs");',
+          "if (!fs.existsSync('.git')) { process.stdout.write(\".git can't be found\"); process.exit(0); }",
+          'const r = spawnSync("git", ["config", "core.hooksPath", ".husky/_"], { encoding: "utf8" });',
+          'if (r.status == null) process.stdout.write("git command not found");',
+          "else if (r.status) process.stdout.write(String(r.stderr));",
+          'else { fs.mkdirSync(".husky/_", { recursive: true }); fs.writeFileSync(".husky/_/.gitignore", "*"); }',
+          "",
+        ].join("\n");
+        const worktree = await taskFolder(root, {
+          "package.json": `${JSON.stringify(
+            {
+              name: "husky-style",
+              version: "1.0.0",
+              private: true,
+              scripts: { prepare: "hook-installer" },
+              devDependencies: { "hook-installer": "file:vendor/hook-installer" },
+            },
+            null,
+            2,
+          )}\n`,
+          "vendor/hook-installer/package.json": `${JSON.stringify({
+            name: "hook-installer",
+            version: "1.0.0",
+            bin: { "hook-installer": "bin.js" },
+          })}\n`,
+          "vendor/hook-installer/bin.js": installer,
+        });
+        const configBefore = fs.readFileSync(join(worktree, ".git", "config"), "utf8");
+        const sb = await ContainerSandbox.create({
+          engine,
+          image: GIT_IMAGE,
+          worktree,
+          limits,
+          network: { mode: "none" },
+          taskId: "int-git-npm",
+          user: hostUser(),
+          env: { HOME: "/tmp", npm_config_update_notifier: "false" },
+        });
+        try {
+          const install = await sb.run(["npm", "install", "--no-audit", "--no-fund"]);
+          expect(install.code, `${install.stdout}${install.stderr}`).toBe(0);
+          expect(`${install.stdout}${install.stderr}`).toContain(
+            "could not lock config file .git/config: Read-only file system",
+          );
+          expect(fs.existsSync(join(worktree, "node_modules", "hook-installer"))).toBe(true);
+
+          // A project whose own prepare runs `git config` fails its install here, with git's
+          // words: the agent's brief says git cannot change settings in the sandbox.
+          fs.writeFileSync(
+            join(worktree, "package.json"),
+            `${JSON.stringify({ name: "bare-prepare", version: "1.0.0", private: true, scripts: { prepare: "git config core.hooksPath .githooks" } }, null, 2)}\n`,
+          );
+          const bare = await sb.run(["npm", "install", "--no-audit", "--no-fund"]);
+          expect(bare.code, `${bare.stdout}${bare.stderr}`).not.toBe(0);
+          expect(`${bare.stdout}${bare.stderr}`).toContain(
+            "could not lock config file .git/config: Read-only file system",
+          );
+        } finally {
+          await sb.destroy();
+        }
+        expect(fs.readFileSync(join(worktree, ".git", "config"), "utf8")).toBe(configBefore);
+      } finally {
+        await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      }
+    }, 240_000);
+  },
+);
+
+if (ready.engine !== null && gitImageMissing !== null) {
+  describe("U-114: the task folder's git is read-only in the container", () => {
+    it.skip(`skipped: ${gitImageMissing}`, () => {});
+  });
+}
+
+/**
  * skills-find (SK-8): a run's skills, copied into its working folder (`.forerunner-skills`), are
  * there inside the real container, whose only mount is that folder; the skill's script runs there
  * with no network, the skill's store on the host is not visible, and once the run lets go of the
