@@ -3316,15 +3316,19 @@ How to change it. A new step goes in the job whose suite it belongs to; one that
 goes where `FORERUNNER_TEST_PG` is set. When a job's slowest measured run times 1.3 comes near its
 `timeout-minutes`, split the job (another `--shard`, or another job), never raise the limit.
 `--shard` divides files, not cases: a job is never shorter than its longest file. That was
-`real-daemon.test.ts` for `app tests (ubuntu-latest)` until it was split (below) and is
-`dependent-branches-merge.test.ts` for `unit tests 3 of 3 (windows-latest)` (521st of 690 in
-hash order at the U-108 join, past the cut after 460; 519th of 688 earlier on 2026-12-15, past the
-cut after 459; 517th of 685 on 2026-12-14; 482nd of 638 at 8b716ba4, in the second of two shards); when either nears its limit, split the file. A shard is
-also never shorter than the start of its longest file plus that file's time, so a unit file that
-takes 100 s or more on windows-latest goes into `LONG_FILES` (`testenv/src/long-files-first.ts`)
-with the seconds it took there and the run it was read from, and a file split in two goes in as its
-halves. Changing the number of shards means changing the job's `name`, the matrix, `--shard` and
-this section together; `testenv/test/long-files-first.test.ts` reads the three from ci.yml.
+`real-daemon.test.ts` for `app tests (ubuntu-latest)` and `dependent-branches-merge.test.ts` for
+`unit tests 3 of 3 (windows-latest)` until each was split by its describes (below; the second on
+2026-12-15, "Windows unit 3 of 3 split": of 692 files in hash order its parts are 523rd, past the
+cut after 462, in shard 3, and 259th and 285th, in shard 2; the one file was 521st of 690 at the
+U-108 join, 519th of 688 earlier that day, 517th of 685 on 2026-12-14 and 482nd of 638 at
+8b716ba4, in the second of two shards). The longest unit file is now
+`intake-docs-orders-added.test.ts` (1662.9 s at c0f4b8ab, 187th, in shard 1); when a job's longest
+file nears the job's limit, split the file. A shard is also never shorter than the start of its
+longest file plus that file's time, so a unit file that takes 100 s or more on windows-latest goes
+into `LONG_FILES` (`testenv/src/long-files-first.ts`) with the seconds it took there and the run it
+was read from, and a file that is split goes in as its parts. Changing the number of shards means
+changing the job's `name`, the matrix, `--shard` and this section together;
+`testenv/test/long-files-first.test.ts` reads the three from ci.yml.
 
 ### Three Windows unit shards (CI run of 2d9dab5f, 2026-12-14)
 
@@ -3640,6 +3644,101 @@ No predicted job breaks the 1.3 rule. Shard 3 stays bound by `dependent-branches
 alone: at its slowest time measured, 2081 s, times the local 1.023, 2129 s, its job is 50.0 minutes
 with the margin, and with the clone's assumed 112 s times 1.023, 2244 s, 52.5 minutes of its 60. It
 is still the next file to split.
+
+### Windows unit 3 of 3 split (CI run of c0f4b8ab, 2026-12-15)
+
+In run 49549365505 (c0f4b8ab, every check green) `unit tests 3 of 3 (windows-latest)` took 40.28
+minutes, 13:19:04 to 13:59:21 UTC; 30% more is 52.4, near its 60. Every ci.yml job of that run and
+the Desktop app workflow's two Windows UI unit shards of the same commit, in minutes from the job's
+start to its end (from the GitHub API's whole seconds), and the job times 1.3:
+
+| Job | Job id | Limit | Job | Job × 1.3 |
+| --- | --- | --- | --- | --- |
+| `check (ubuntu-latest)` | 152559117154 | 45 | 29.13 | 37.9 |
+| `app tests (ubuntu-latest)` | 152559116701 | 45 | 12.45 | 16.2 |
+| `check (windows-latest)` | 152559116875 | 60 | 14.73 | 19.2 |
+| `unit tests 1 of 3 (windows-latest)` | 152559117243 | 60 | 35.68 | 46.4 |
+| `unit tests 2 of 3 (windows-latest)` | 152559117587 | 60 | 16.55 | 21.5 |
+| `unit tests 3 of 3 (windows-latest)` | 152559117391 | 60 | 40.28 | 52.4 |
+| `gitleaks` | 152559116986 | 10 | 0.98 | 1.3 |
+| `dependency audit` | 152559117046 | 10 | 0.28 | 0.4 |
+| `sandbox and runner image` | 152559117378 | 30 | 1.97 | 2.6 |
+| `full-review task in the Docker sandbox` | 152559117081 | 30 | 1.88 | 2.4 |
+| `UI unit tests 1 of 2 (windows-latest)` (Desktop app workflow) | 152559115916 | 60 | 21.92 | 28.5 |
+| `UI unit tests 2 of 2 (windows-latest)` (Desktop app workflow) | 152559115953 | 60 | 17.15 | 22.3 |
+
+The three Windows unit shards, from their logs (vitest's summary, and the file times it printed):
+
+| Shard | vitest Duration (s) | Files | Sum of file times (s) | Its files of 200 s or more (s) |
+| --- | --- | --- | --- | --- |
+| 1 of 3 | 2035.17 | 230 (2 skipped) | 5457.4 | `intake-docs-orders-added` 1662.9, `intake-docs-orders` 1301.6, `intake-docs-no-conflict` 783.0, `pr-executor` 477.5 |
+| 2 of 3 | 904.15 | 230 (1 skipped) | 2088.0 | `intake-docs-orders-pushed` 524.8 |
+| 3 of 3 | 2321.39 | 230 (1 skipped) | 5023.9 | `dependent-branches-merge` 2310.1, `intake-docs-own-head` 898.1, `merge-record` 254.2, `loop-merge` 240.9 |
+
+Why unit 3 of 3. Its shard was bound by one file: `dependent-branches-merge.test.ts` (98 cases)
+took 2310.1 s of the shard's 2321.39. It started first (`LONG_FILES`) and ended at 13:59:10, the end
+of the run; the shard's other 229 files (2713.8 s) ran on the other two workers; the last of them
+ended at 13:48:43, so for the shard's last 10.5 minutes that file ran alone. Shard 1 is bound by the
+sum of its file times instead (5457.4 s on three workers, its longest file 1662.9 s); its job is
+46.4 minutes with the margin, 13.6 under its 60. The runner of this run was slower than 72de8ccb's:
+the 41 unit files of 20 s or more in both runs took a median 1.77 times as long
+(`dependent-branches-merge.test.ts` 1.76, 1309.8 to 2310.1 s, its slowest time measured; it took
+1121 to 2081 s before). `check (ubuntu-latest)` has about as little room left as unit 3 of 3 (37.9
+of its 45 with the margin, 7.1 minutes, against 7.6); its log was not read for this change, so this
+section says nothing of what made it long (19.4 minutes at 2d9dab5f, 18.40 at 72de8ccb). The other
+jobs above are 28.5 minutes or less with the margin.
+
+The split. The file is three since 2026-12-15, cut by whole describes; each line of the describes is
+as it was (a diff against c0f4b8ab's file shows no changed line), and only the import lines and the
+module-level setup differ. `chainWorld`, `identity`, `REPO`, `FULL`, the world lists and the
+module's `afterEach` moved word for word to `dependent-branches-merge-world.ts`, as
+`intake-docs-world.ts` serves the intake-docs files: it exports them, the `afterEach` body as
+`closeWorlds`, and each file calls `afterEach(closeWorlds)`. Each file imports only what its
+describes use. The 98 cases are the same 98: `vitest list` of c0f4b8ab's file and of the three files
+gives the same full names (describe and case titles). The three files pass together with
+`long-files-first.test.ts`, 31 cases in 130.8 s, 22 in 76.0 s and 45 in 171.5 s (Duration 179.0 s),
+on the 4-CPU development machine under `/tmp/frbench/heavy.lock` with the 36-character TMPDIR.
+
+| File | Describes | Cases | Seconds at c0f4b8ab | Hash order (of 692) | Shard |
+| --- | --- | --- | --- | --- | --- |
+| `dependent-branches-merge.test.ts` | "dependent branches stay true, composed (ADR 0111)", "leftovers7-tailmerge, wave 13" | 31 | 923.1 | 523rd | 3 |
+| `dependent-branches-merge-wave15.test.ts` | the five "w15-merge, wave 15" describes and the two "w15-tail, wave 15 run B" | 22 | 521.5 | 285th | 2 |
+| `dependent-branches-merge-github.test.ts` | "l3-merge, run L3", "l4-github-merge, run L4", "l4-github-carried, run L4", "f19: Merge on a chain right after main moved (GitHub's 'Base branch was modified')" | 45 | 865.5 | 259th | 2 |
+
+The seconds are the sums of the case times vitest printed under the one file in job 152559117391's
+log, for the describes each file holds now (923.1 + 521.5 + 865.5 = 2310.1). vitest printed 97 of
+the 98: the 98th, wave 15's "the command registry spells a merge card's key and its Redo's mark as
+the merge step does (W15-04)", runs no git and is under the 300 ms from which vitest prints a case.
+`LONG_FILES` has the three as 923, 865 and 522 s, read from that run; its other entries keep run
+49380677015's seconds, the list's rule.
+
+Where a file lands is its path's hash. Kept under its name, the first part stays in shard 3; the two
+new names land in shard 2, the shard with the most room (904.15 s), 28 and 54 files past the cut
+after the 231st. With 692 files the shards hold 231, 231 and 230, cut after the 231st and the 462nd
+file: `testenv/test/agentloop-fixtures.test.ts` (0.03 s at c0f4b8ab) moves from shard 2 to shard 1,
+and no other file moves. `testenv/test/long-files-first.test.ts` cuts the unit files with the
+sequencer vitest uses and finds each in exactly one of the three shards. Two other layouts were
+weighed the same way (predicted jobs with the margin for shards 2 and 3): two parts, the first three
+describes (1119.1 s) and the rest (1191.0 s, in shard 2), 30.6 and 34.6 minutes; the three parts
+with the third under a name that lands in shard 3, 25.9 and 39.3.
+
+Predicted at c0f4b8ab's file times (the schedule of three workers above, each file its measured time
+plus 1.8 s, in the sequencer's order; the job with the margin is the predicted Duration plus 3
+minutes of setup, times 1.3). The same schedule on c0f4b8ab's own cut and file times gives 1958.0,
+834.7 and 2311.9 s for the measured 2035.17, 904.15 and 2321.39 (−3.8%, −7.7%, −0.4%):
+
+| Shard | Files | Sum of file times (s) | Listed files in it (s at c0f4b8ab) | Predicted Duration (min) | Job with the margin (min) |
+| --- | --- | --- | --- | --- | --- |
+| `unit tests 1 of 3 (windows-latest)` | 231 | 5457.5 | `intake-docs-orders-added` 1662.9, `intake-docs-orders` 1301.6, `intake-docs-no-conflict` 783.0, `pr-executor` 477.5, `budget-pause` 127.2 | 32.6 | 46.3 |
+| `unit tests 2 of 3 (windows-latest)` | 231 | 3475.0 | `dependent-branches-merge-github` 865.5, `dependent-branches-merge-wave15` 521.5, `intake-docs-orders-pushed` 524.8, `loop-research-budget` 115.5 | 21.6 | 32.0 |
+| `unit tests 3 of 3 (windows-latest)` | 230 | 3636.9 | `dependent-branches-merge` 923.1, `intake-docs-own-head` 898.1, `merge-record` 254.2, `loop-merge` 240.9 | 22.6 | 33.2 |
+
+Shard 1 is now the longest, by the sum of its file times, and the split does not change it. Six
+unlisted unit files took 100 s or more on this slower runner (`git.test.ts` 104.4 and
+`githost-watcher.test.ts` 100.2 in shard 1, `loop-docs.test.ts` 131.0,
+`dependent-branches.test.ts` 113.7 and `dependent-branches-restart.test.ts` 102.9 in shard 2,
+`helpers-room.test.ts` 147.8 in shard 3; 28.2 to 83.6 s at 72de8ccb). Listed at these times they
+would change the three predictions by 0.1 s at most; they are not listed here.
 
 ### The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)
 

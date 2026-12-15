@@ -7,14 +7,21 @@ import { BaseSequencer, type TestSpecification } from "vitest/node";
  * file of 100 s or more there. `intake-docs-orders-added.test.ts` and
  * `intake-docs-orders-pushed.test.ts` were one file then (1282.7 s); the two figures are its two
  * describes' shares, the sums of the case times vitest printed under that file in the log.
+ * `dependent-branches-merge.test.ts`, `dependent-branches-merge-github.test.ts` and
+ * `dependent-branches-merge-wave15.test.ts` were one file until 2026-12-15 (1374.0 s in that run);
+ * their three figures are read from CI run 49549365505 (c0f4b8ab, 2026-12-15; testing.md,
+ * "Windows unit 3 of 3 split"), where the one file took 2310.1 s: for each, the sum of the case
+ * times vitest printed under that file for the describes it holds now.
  *
  * Paths are relative to the repository root, with `/`.
  */
 export const LONG_FILES: Readonly<Record<string, number>> = {
-  "packages/runtime/test/dependent-branches-merge.test.ts": 1374,
   "packages/runtime/test/intake-docs-orders-added.test.ts": 1028,
+  "packages/runtime/test/dependent-branches-merge.test.ts": 923,
+  "packages/runtime/test/dependent-branches-merge-github.test.ts": 865,
   "packages/runtime/test/intake-docs-orders.test.ts": 765,
   "packages/runtime/test/intake-docs-no-conflict.test.ts": 534,
+  "packages/runtime/test/dependent-branches-merge-wave15.test.ts": 522,
   "packages/runtime/test/intake-docs-own-head.test.ts": 476,
   "packages/capabilities/test/pr-executor.test.ts": 379,
   "packages/runtime/test/intake-docs-orders-pushed.test.ts": 254,

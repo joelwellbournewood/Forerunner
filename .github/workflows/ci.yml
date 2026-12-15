@@ -201,9 +201,10 @@ jobs:
   # at 2d9dab5f (run 49380677015) shard 1 of 2 took 41.1 minutes, 53.4 with testing.md's 30%
   # margin, mostly because two small intake-docs order files (3685 and 9896 bytes; 765 and
   # 1283 s) started last. Predicted at that run's file times: 22.6, 10.2 and 22.9 minutes of
-  # tests. A job is never shorter than its longest file,
-  # packages/runtime/test/dependent-branches-merge.test.ts (1121 to 2081 s on windows-latest, fast
-  # to slow runner). No Postgres: no unit test reads FORERUNNER_TEST_PG.
+  # tests. A job is never shorter than its longest file: that was
+  # packages/runtime/test/dependent-branches-merge.test.ts (1121 to 2310 s on windows-latest, fast
+  # to slow runner) until it was split in three on 2026-12-15 (testing.md, "Windows unit 3 of 3
+  # split"). No Postgres: no unit test reads FORERUNNER_TEST_PG.
   # Every shard runs to its end even when another fails (fail-fast off), as the one step did.
   unit-windows:
     name: unit tests ${{ matrix.shard }} of 3 (windows-latest)

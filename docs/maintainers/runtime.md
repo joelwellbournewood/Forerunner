@@ -4547,16 +4547,16 @@ as `sentence`; `leftOpenLine`; F19 fixup: before, the line said "GitHub was stil
 whatever GitHub had said), and the pull requests of a chain
 after it that build on it are left with "#68 builds on #67, which is not merged yet: merge #67
 first." (the others with the plain wait for the person's Merge, F25). Tests:
-`dependent-branches-merge.test.ts` ("f19: ...": one refusal after each merge, all three merge in
-order; refusals past every wait, then Merge again once GitHub is done; a real head move still
+`dependent-branches-merge-github.test.ts` ("f19: ...": one refusal after each merge, all three merge
+in order; refusals past every wait, then Merge again once GitHub is done; a real head move still
 `head_moved` at once; the fixup's `409` at the same head and "not mergeable", each once and past
 every wait, a real conflict at the merge call with its file, Stop all during a wait, its rows and
 the merge after "Allow sessions again"; a session merging by itself: its log line is the row's
-sentence, and with little time left no merge call comes after its deadline),
-`event-lines.test.ts`, `real-daemon-merge.test.ts` ("F19: ...", also after the
-daemon starts again) and `apps/ui/test/real-daemon-quit.test.ts` ("F19 fixup: ...": Quit and Stop
-all during a wait, through the real daemon and a restart); F25: "a chain that stops at one pull
-request says 'builds on' only of those that build on it ..." in the same f19 block.
+sentence, and with little time left no merge call comes after its deadline), `event-lines.test.ts`,
+`real-daemon-merge.test.ts` ("F19: ...", also after the daemon starts again) and
+`apps/ui/test/real-daemon-quit.test.ts` ("F19 fixup: ...": Quit and Stop all during a wait, through
+the real daemon and a restart); F25: "a chain that stops at one pull request says 'builds on' only
+of those that build on it ..." in the same f19 block.
 
 **Strict required status checks ("Require branches to be up to date before merging").** What
 GitHub's REST API answers when `PUT /repos/{owner}/{repo}/pulls/{n}/merge` is refused because the
@@ -4847,8 +4847,8 @@ open in Needs you after it was merged on GitHub, through restarts, and the chat 
   every chain; the press and Open this version refuse it; it leaves the list once GitHub closes it.
 - What remains (ADR 0111 amendment point 4): a merge made on GitHub's website of a dependent that
   still holds a closed dependency is not said on the closed task's record.
-Tests: `dependent-branches-merge.test.ts` "l3-merge, run L3" (the press before any poll, the retry
-that comes before the watcher read the close, the control with a poll between, a dependency
+Tests: `dependent-branches-merge-github.test.ts` "l3-merge, run L3" (the press before any poll, the
+retry that comes before the watcher read the close, the control with a poll between, a dependency
 redone and cancelled, the cards closed by a merge on GitHub and by the Overview's Merge, a card
 left open by an earlier version, a rebuild card's Merge after the merge, the moved head and its
 Update-branch counter-case; the fix-up's dependency squash- and rebase-merged before the press, a
@@ -11544,7 +11544,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   `DependentBranches.closedAtPress`, which runs `closedOnHost` with `rebuild: false`, then a
   `project` event), so its Tasks row reads closed right after the press. An open one or one
   merged on GitHub is left to the watcher's poll; a failed read is logged and left too. Tests:
-  `dependent-branches-merge.test.ts` "l4-github-merge, run L4" (L4-github-124 (a), its
+  `dependent-branches-merge-github.test.ts` "l4-github-merge, run L4" (L4-github-124 (a), its
   counter-case, L4-github-119), `real-daemon-*.test.ts` "l4-github-merge, run L4".
 - `daemon/pull-requests.ts`: the press calls `headMovedNow` for every task of the chain;
   `isJoinedStatusPr` lists a joined project's marked open status pull request as the kept
@@ -11773,8 +11773,8 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
 - **Hosts and marker names** (L4e-left-10): `repoHostsFor` adds github.com only when no git
   remote base is set and the API base is not GitHub Enterprise's `/api/v3` form; `markerNameOf`
   cuts a long name at a word with "…".
-- Tests: "l4-github-carried, run L4" in `dependent-branches-merge.test.ts`, `l3-merge.test.ts`,
-  `chat-recall.test.ts`, `project-status.test.ts`, `repository-use.test.ts`,
+- Tests: "l4-github-carried, run L4" in `dependent-branches-merge-github.test.ts`,
+  `l3-merge.test.ts`, `chat-recall.test.ts`, `project-status.test.ts`, `repository-use.test.ts`,
   `packages/commands/test/project-join.test.ts`, `packages/capabilities/test/pr-executor.test.ts`
   and `apps/ui/test/real-daemon-*.test.ts` (Close through the client with one PATCH and a restart;
   Try again over a bare repository with a pre-receive refusal, a restart and the success).

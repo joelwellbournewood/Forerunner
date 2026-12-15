@@ -12,7 +12,7 @@ import { type LoopWorld, loopWorld } from "./loop-helpers.ts";
 
 /**
  * l3-merge, run L3 (live check 3, 2026-11-15): the words and lists of the merge side that the
- * composed tests (`dependent-branches-merge.test.ts`, "l3-merge, run L3") do not reach.
+ * composed tests (`dependent-branches-merge-github.test.ts`, "l3-merge, run L3") do not reach.
  */
 const worlds: LoopWorld[] = [];
 afterEach(async () => {
