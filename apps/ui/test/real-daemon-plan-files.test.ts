@@ -191,10 +191,10 @@ describe("U-110: the plan check before Approve (X-6)", () => {
         const rows = await client.tasks(project.id);
         for (const title of [SITEMAP, README]) {
           const row = rows.find((t) => t.title === title);
-          expect(row?.display.key, `${title}: ${JSON.stringify(row?.display)}`).toBe("waiting");
-          expect(row?.display.label).toBe(`Waiting for "${HOME}"`);
-          expect(row?.display.detail).toBe("It runs once that is done.");
-          expect(actionsFor(row?.display.key ?? "ready", row)).toEqual([
+          expect(row?.display?.key, `${title}: ${JSON.stringify(row?.display)}`).toBe("waiting");
+          expect(row?.display?.label).toBe(`Waiting for "${HOME}"`);
+          expect(row?.display?.detail).toBe("It runs once that is done.");
+          expect(actionsFor(row?.display?.key ?? "ready", row)).toEqual([
             "pause",
             "edit",
             "dependencies",
