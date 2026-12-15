@@ -119,14 +119,14 @@ details li{margin:6px 0}
 <div class="wrap">
 
 <h1>Forerunner: where we stand</h1>
-<p class="answer"><b>Step 3 of 5 is done:</b> all 27 items are in the app, and every GitHub check passed at 13:59. Before step 4, the final check with the real model, older safety holes the reviews found are being fixed, and one choice is yours. Hand-over about <b>Wednesday 23 December</b>.</p>
-<p class="stamp">Updated Tuesday 15 December 2026, 17:04 UTC. All times UTC.</p>
+<p class="answer"><b>Step 3 of 5 is done:</b> all 27 items are in the app, and every GitHub check passed at 13:59. Before step 4, the final check with the real model, the last known safety hole, in the sandbox, is being fixed. Hand-over about <b>Saturday 26 December</b>.</p>
+<p class="stamp">Updated Tuesday 15 December 2026, 23:03 UTC. All times UTC.</p>
 
 <div class="figs" role="list">
  <div class="fig" role="listitem"><div class="n">27 of 27</div><div class="l">step 3 items done, every GitHub check passed</div>
   <div class="bar" aria-label="27 of 27 done"><i style="width:100%;background:var(--green)"></i></div></div>
- <div class="fig" role="listitem"><div class="n">about 23 Dec</div><div class="l">hand-over (estimate; 21 to 29 Dec)</div></div>
- <div class="fig" role="listitem"><div class="n">about 60 h</div><div class="l">of my work left (estimate; 45 to 90)</div></div>
+ <div class="fig" role="listitem"><div class="n">about 26 Dec</div><div class="l">hand-over (estimate; 23 to 31 Dec)</div></div>
+ <div class="fig" role="listitem"><div class="n">about 80 h</div><div class="l">of my work left (estimate; 65 to 100)</div></div>
  <div class="fig" role="listitem"><div class="n">USD 5.20</div><div class="l">of USD 100 for real-model checks (measured)</div>
   <div class="bar" aria-label="USD 5.20 of 100"><i style="width:5.2%;background:var(--ink)"></i></div></div>
  <div class="fig" role="listitem"><div class="n">no reading</div><div class="l">of your Claude usage since the reset on Sun 13 Dec. I stop at 92%. Next reset Sun 20 Dec.</div></div>
@@ -134,18 +134,19 @@ details li{margin:6px 0}
 
 <div class="duo">
  <div class="box now">
-  <h2>Right now <span class="when">at 17:04</span></h2>
+  <h2>Right now <span class="when">at 23:03</span></h2>
   <ul>
-   <li><b>Joining three accepted pieces:</b> the safety fix (no name or link in a repository makes the app write outside the project's folder) and the two test-job splits, both accepted by their reviews. The safety fix's 14 changes are already on the joined copy without a conflict.</li>
-   <li><b>Next:</b> every test suite runs on the joined copy while a separate review reads it; then it goes to GitHub and its checks run. About 3 to 5 hours (estimate).</li>
-   <li><b>Measured:</b> a hole in the sandbox, known since 14 Dec. A task inside it can still change its folder's git settings, and the app then runs what they name on your computer. Your choice on the right.</li>
+   <li><b>Every GitHub check passed at 18:23</b> for the safety fix (no name or link in a repository makes the app write outside the project's folder) and the two splits of slow test jobs. The longest test job now takes 32 of its 60 minutes; before the split, one took 40.</li>
+   <li><b>Sandbox fix, started at 17:54: repaired at 22:05, now in its second review.</b> A test runs a whole task in a real container, the way you would. A hostile task tried every route found so far. Before the fix, it got five commands run on your computer and copied your Local only files into another of your folders. Now nothing of it runs and nothing is written outside the task's folder, while its ordinary work still arrives.</li>
+   <li><b>The first reviews:</b> the one trying to break out accepted it; the second found four problems. Fixed: the Windows spelling of the git folder's name, and the lost changes to a project's linked sub-repository. The fast trick that slipped one write through is closed only for Forerunner's own file tool on Linux. It stays open on Mac and Windows, and with Claude Code's own file tools on any computer. Upper-case spellings on Mac and Windows Docker cannot be tested here. These go on the hand-over's list of known limits.</li>
+   <li><b>Second look:</b> every test suite passed on the repaired fix, with every container test run in a real container. The review trying to break out accepted it again, with nothing to fix. The second review is still reading. Then I make two small changes: the new container tests will fail on GitHub instead of skipping, and the Mac step will say you don't check it.</li>
   </ul>
  </div>
  <div class="box you">
   <h2>What I need from you</h2>
-  <p class="lead">One choice; the work goes on meanwhile.</p>
+  <p class="lead">Nothing is waiting on you; the work goes on.</p>
   <ul>
-   <li><b>Fix the sandbox hole before step 4?</b> With Docker and the default settings, a task can get commands run on your computer, outside the sandbox, with your files and your GitHub sign-in. A manipulated agent can do it, and so can a hostile repository's own test script, with no model involved. The fix makes the task's git folder read-only inside the sandbox and refuses the agent's writes there: about 23 to 31 hours (estimate), so the hand-over moves to about 26 December. I recommend it. Unless you say no, I start it once the current push is on GitHub; with a no, it goes on the hand-over's list of known limits.</li>
+   <li><b>The sandbox fix is under way</b> since 17:54. Without it, a task could get commands run on your computer, outside the sandbox, with your files and your GitHub sign-in. If you would rather list it as a known limit and keep the hand-over at about 23 December, say stop.</li>
    <li><b>When you can:</b> the weekly usage figure your Claude account shows. From 90% I finish the piece in hand and stop; your line is 92%.</li>
    <li><b>Optional, before about 18 Dec:</b> (1) a second GitHub account, to try two real people on one repository; (2) your Claude login, to try paying through your subscription; (3) the final check's limit: USD 73, or USD 45 if you want to spend less. Without (1) and (2), those two stay untried.</li>
   </ul>
@@ -163,9 +164,9 @@ details li{margin:6px 0}
  <li class="done"><span class="dot"></span><div class="name">1. Money rounding fixes added</div><div class="meta">Done 10 Dec</div></li>
  <li class="done"><span class="dot"></span><div class="name">2. A real project on the installed app</div><div class="meta">Done 10 Dec · a kite club's season website · USD 3.82 · 22 findings</div></li>
  <li class="done"><span class="dot"></span><div class="name">3. Fix what it found, plus known problems</div><div class="meta">Done 15 Dec · 27 of 27 · every GitHub check passed</div></li>
- <li><span class="dot"></span><div class="name">4. Independent final check with the real model</div><div class="meta">Next, after the two safety fixes · about 20 to 23 Dec · about 33 to 60 h (estimate) · up to USD 73</div></li>
- <li><span class="dot"></span><div class="name">5. Hand-over</div><div class="meta">About Wed 23 Dec · about 8 h</div></li>
- <li class="you"><span class="dot"></span><div class="name">Your turn</div><div class="meta">From about 23 Dec: install it on Linux and Windows and try the listed steps in the app. After that, I review the phone app.</div></li>
+ <li><span class="dot"></span><div class="name">4. Independent final check with the real model</div><div class="meta">Next, after the sandbox fix · about 21 to 26 Dec · about 33 to 60 h (estimate) · up to USD 73</div></li>
+ <li><span class="dot"></span><div class="name">5. Hand-over</div><div class="meta">About Sat 26 Dec · about 8 h</div></li>
+ <li class="you"><span class="dot"></span><div class="name">Your turn</div><div class="meta">From about 26 Dec: install it on Linux and Windows and try the listed steps in the app. After that, I review the phone app.</div></li>
 </ol>
 
 <div class="board" aria-label="Step 3, one square per item">
@@ -180,7 +181,7 @@ details li{margin:6px 0}
    <i class="cell d" title="Done: a waiting plan shown twice"></i><i class="cell d" title="Done: folder path instead of the project's name"></i><i class="cell d" title="Done: nothing said the work was kept after Stop"></i><i class="cell d" title="Done: Start silent until GitHub replies"></i><i class="cell d" title="Done: silent wait for the project's skills"></i><i class="cell d" title="Done: a Merge lost at Quit"></i><i class="cell d" title="Done: Answer with nothing to answer"></i></div></div>
  </div>
 </div>
-<p class="small">Hours and dates are my middle estimates. A check on 14 Dec found step 3 had taken about 1.8 times its estimate, so the hours left assume the rest runs the same way. A week of your Claude allowance holds about 62 to 87 hours of my work (my estimate). This week's 92% line will probably come on 15 or 16 Dec; then I pause until the reset on Sunday 20 December. That puts the hand-over at about 23 December (21 to 29).</p>
+<p class="small">Hours and dates are my middle estimates. A check on 14 Dec found step 3 had taken about 1.8 times its estimate, so the hours left assume the rest runs the same way. A week of your Claude allowance holds about 62 to 87 hours of my work (my estimate). This week's 92% line will probably come on 15 or 16 Dec; then I pause until the reset on Sunday 20 December. With the sandbox fix, that puts the hand-over at about 26 December (23 to 31).</p>
 
 <section class="band">
  <h2>Step 3, item by item</h2>
@@ -266,7 +267,7 @@ details li{margin:6px 0}
 
 <section class="band">
  <details><summary>Log, newest first</summary><ul>
-  <li><b>15 Dec.</b> The 7 rough edges and the split of the slow Windows check jobs went to GitHub at 05:04; every check passed at 05:28, so 20 of 27 are done. The coder/main fix passed review at 06:05 after a fifth round. The skills and GitHub fixes went to GitHub at 09:50; three Windows test jobs failed on two faults in tests. Fixed, reviewed, and sent with the coder/main fix at 13:18; every check passed at 13:59, so all 27 are done.</li>
+  <li><b>15 Dec.</b> The 7 rough edges and the split of the slow Windows check jobs went to GitHub at 05:04; every check passed at 05:28, so 20 of 27 are done. The coder/main fix passed review at 06:05 after a fifth round. The skills and GitHub fixes went to GitHub at 09:50; three Windows test jobs failed on two faults in tests. Fixed, reviewed, and sent with the coder/main fix at 13:18; every check passed at 13:59, so all 27 are done. The safety fix for names and links in a repository passed its third review and went to GitHub at 17:50, with two more splits of slow test jobs; every check passed at 18:23. The sandbox fix started at 17:54.</li>
   <li><b>14 Dec.</b> Chat, sandbox and setup fixes passed review and went to GitHub. A Windows check found a real fault in Quit; fixed and accepted the same day. Merging pushed with it at 20:06; every check passed at 20:48, so 13 of 27 are done. The 7 rough edges passed review.</li>
   <li><b>13 Dec.</b> Work resumed after the weekly reset. The research budget and Continue fixes pushed at 11:57, the reviewer fix at 19:45; every GitHub check green on both. Seven more fixes started at 19:26.</li>
   <li><b>10 Dec.</b> Money rounding fixes added. The real project ran in one morning for USD 3.82, with 22 findings. Step 3 began; its first two fixes pushed at 15:57. Paused for the weekly reset.</li>
