@@ -3800,9 +3800,16 @@ workflow's `build`, `ui-unit` and `window`, and on 2026-12-15 GitHub's API liste
 branch and no ruleset for the repository. `testenv/test/long-files-first.test.ts` checks that
 `unit-linux` runs `pnpm test:unit` with no `--shard`, scans and uploads its logs, that
 `check (ubuntu-latest)` keeps its name, and that only `unit-linux` and `unit-windows` have a step
-whose run text holds `pnpm test:unit` or `vitest run --project unit`, on the `run:` line, in a
-`run: |` block or after `&&`; with the step put back into `check-linux` in any of those forms it
-fails.
+whose run text holds `pnpm test:unit` or `vitest run --project unit` (or `--project=unit`). The
+pnpm form counts with `run` (`pnpm run test:unit`) and with pnpm's own options before the script
+(`pnpm -w test:unit`, `pnpm --filter <name> test:unit`, `pnpm -C <dir> test:unit`). It is found
+anywhere in the run text: on the `run:` line (after `&&` too), or in a `run: |` or `run: >` block,
+whose header may carry chomping and indentation indicators and a comment
+(`run: | # the unit tests`). The test puts the step back into `check-linux` five ways and checks
+that the check finds each: in a `run: |` block, in that block
+under the header `run: | # the unit tests`, as `pnpm typecheck && pnpm test:unit`, as
+`pnpm typecheck && pnpm -w test:unit`, and as `pnpm typecheck && pnpm exec vitest run --project
+unit`.
 
 Predictions at this run's step times (not measured runs), the job with the margin being the
 predicted job times 1.3:

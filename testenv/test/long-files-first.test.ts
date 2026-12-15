@@ -82,6 +82,11 @@ function ciJob(yml: string, id: string): string {
   const next = rest.slice(1).search(/\n {2}[a-z][a-z-]*:\n/);
   return next < 0 ? rest : rest.slice(0, next + 1);
 }
+/**
+ * A `run: |` or `run: >` block's header: its indicators (chomping, indentation), then a comment
+ * or nothing.
+ */
+const BLOCK_HEADER = /^[|>](?:[+-]?[1-9]?|[1-9][+-])(?:\s+#.*)?$/;
 /** Each step's `run:` text in one job: the rest of its line, or the lines of a `run: |` block. */
 function runTexts(job: string): string[] {
   const lines = job.split("\n");
@@ -91,7 +96,7 @@ function runTexts(job: string): string[] {
     if (!m) return;
     const indent = (m[1] ?? "").length;
     const head = m[2] ?? "";
-    if (!/^[|>][+-]?$/.test(head)) {
+    if (!BLOCK_HEADER.test(head)) {
       out.push(head);
       return;
     }
@@ -104,8 +109,13 @@ function runTexts(job: string): string[] {
   });
   return out;
 }
-/** A command that runs the unit tests: `pnpm test:unit`, or the vitest command it stands for. */
-const UNIT_RUN = /\bpnpm (?:run )?test:unit(?![\w:-])|\bvitest run\b.*--project[ =]unit(?![\w-])/;
+/**
+ * A command that runs the unit tests: `pnpm test:unit` or `pnpm run test:unit`, with any of pnpm's
+ * own options before the script (`-w`, `--filter <name>`, `-C <dir>`), or the vitest command it
+ * stands for.
+ */
+const UNIT_RUN =
+  /\bpnpm(?:\s+-\S+(?:\s+[^\s-]\S*)?)*\s+(?:run\s+)?test:unit(?![\w:-])|\bvitest run\b.*--project[ =]unit(?![\w-])/;
 /** The ids of ci.yml's jobs with a step whose run text, anywhere in it, runs the unit tests. */
 function unitTestJobs(yml: string): string[] {
   const jobs = yml.slice(yml.indexOf("\njobs:\n"));
@@ -206,18 +216,23 @@ describe('the unit files that take longest start first (testing.md, "The CI jobs
     // The jobs with a step that runs the unit tests: the Linux one (every file, above) and the
     // Windows shards (every file once across them, above). No job runs them twice on one system.
     expect(unitTestJobs(yml)).toEqual(["unit-linux", "unit-windows"]);
-    // A step is found however its run text holds the command: in a `run: |` block, after &&, or
-    // as the vitest command `pnpm test:unit` stands for.
+    // A step is found however its run text holds the command: in a `run: |` block (its header with
+    // a comment too), after &&, with pnpm's own options before the script, or as the vitest
+    // command `pnpm test:unit` stands for.
     const typecheck = "        run: pnpm typecheck\n";
     const checkLinux = ciJob(yml, "check-linux");
     expect(checkLinux).toContain(typecheck);
     for (const run of [
       "        run: |\n          pnpm typecheck\n          pnpm test:unit\n",
+      "        run: | # the unit tests\n          pnpm typecheck\n          pnpm test:unit\n",
       "        run: pnpm typecheck && pnpm test:unit\n",
+      "        run: pnpm typecheck && pnpm -w test:unit\n",
       "        run: pnpm typecheck && pnpm exec vitest run --project unit\n",
     ]) {
       const mutated = yml.replace(checkLinux, () => checkLinux.replace(typecheck, run));
-      expect(unitTestJobs(mutated), run).toEqual(["check-linux", "unit-linux", "unit-windows"]);
+      expect
+        .soft(unitTestJobs(mutated), run)
+        .toEqual(["check-linux", "unit-linux", "unit-windows"]);
     }
   });
 
