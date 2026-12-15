@@ -3517,8 +3517,12 @@ job's start to its end (test step and vitest's summary as above), and the job ti
 | `unit tests 1 of 3 (windows-latest)` (60) | 152281338454 | 19.12 | 17.92 | 1068.4 | 229 | 2865.5 | `intake-docs-orders-added` 885.6, `intake-docs-orders` 684.8, `intake-docs-no-conflict` 414.6, `pr-executor` 229.5 | 24.9 |
 | `unit tests 2 of 3 (windows-latest)` (60) | 152281338933 | 10.95 | 9.88 | 589.8 | 228 | 1389.1 | `intake-docs-orders-pushed` 345.3 | 14.2 |
 | `unit tests 3 of 3 (windows-latest)` (60) | 152281338856 | 23.02 | 22.00 | 1315.6 | 228 | 2805.2 | `dependent-branches-merge` 1309.8, `intake-docs-own-head` 496.2 | 29.9 |
-| `UI unit tests 1 of 2 (windows-latest)` (60) | 152281338797 | 20.07 | 19.28 | 1142.4 (and 11.3 approvals web) | 83 | 2923.9 | `two-installs` 904.6, `real-daemon-repository` 396.5, `real-daemon-github-waits` 318.6, `real-daemon-skills` 305.2, `real-daemon-sessions` 241.6, `real-daemon-budgets` 220.6 | 26.1 |
+| `UI unit tests 1 of 2 (windows-latest)` (60) | 152281338797 | 20.07 | 19.28 | 1142.4 (and 11.3 approvals web) | 83 | 2958.6 | `two-installs` 904.6, `real-daemon-repository` 396.5, `real-daemon-github-waits` 318.6, `real-daemon-skills` 305.2, `real-daemon-sessions` 241.6, `real-daemon-budgets` 220.6 | 26.1 |
 | `UI unit tests 2 of 2 (windows-latest)` (60) | 152281338788 | 18.63 | 18.02 | 1071.9 | 83 | 2991.0 | `two-installs-feed-tail` 934.2, `real-daemon-merge` 662.7, `real-daemon-tasks` 276.2, `real-daemon-core` 203.8, `real-daemon-takeout` 200.0 | 24.2 |
+
+The sums are of each shard's own test step: the UI 1/2 job's later approvals-web step logs
+`test/app.test.tsx`, `test/chat.test.tsx` and `test/shell.test.tsx` under the same names as UI
+files, so a file's time is read from its own step.
 
 The other jobs of the two runs, with the job times 1.3 in brackets: `check (ubuntu-latest)` 18.40
 (23.9), `check (windows-latest)` 12.80 (16.6), `app tests (ubuntu-latest)` 13.00 (16.9),
@@ -3529,8 +3533,8 @@ installers 0.78 to 2.38 (at most 3.1). Every unit file of 100 s or more in the t
 `two-installs.test.ts`, which is not among the three largest files of its shard: its first output
 came 239 s after vitest's start. The schedule of three workers above (each file its measured time
 plus 1.8 s, in the sequencer's order for the unit shards and in size order for the UI shards), on
-72de8ccb's own cut and file times, gives the five Durations within −0.9% to +2.3% (1093.2, 601.7,
-1311.6, 1131.9 and 1066.4 s).
+72de8ccb's own cut and file times, gives the five Durations within −0.9% to +2.3% (1092.7, 600.4,
+1311.6, 1131.9 and 1065.9 s).
 
 After the join of U-109 and U-110 the unit suite has 688 files and the UI suite 168. vitest's cut
 gives 230, 229 and 229 unit files: `packages/runtime/test/plan-files.test.ts` and
@@ -3568,7 +3572,7 @@ with 3 minutes of setup for a unit shard and 1.3 for a UI shard, as above):
 | `unit tests 1 of 3 (windows-latest)` | 230 | 2871 | 18.3 | 27.6 (36.4, 39.5) |
 | `unit tests 2 of 3 (windows-latest)` | 229 | 1391 | 10.0 | 16.9 (21.8, 23.5) |
 | `unit tests 3 of 3 (windows-latest)` | 229 | 2843 (2918) | 21.9 (23.1) | 32.3 (42.8, 46.5); with the 75 s, 33.9 (45.1, 49.0) |
-| `UI unit tests 1 of 2 (windows-latest)` | 84 | 3139 | 19.0 | 26.4 (35.6, 38.8) |
+| `UI unit tests 1 of 2 (windows-latest)` | 84 | 3174 | 19.2 | 26.7 (35.9, 39.2) |
 | `UI unit tests 2 of 2 (windows-latest)` | 84 | 3062 | 18.2 | 25.3 (34.1, 37.1) |
 
 No job is near its limit, so the 1.3 rule asks for no new shard. Shard 3 stays bound by
