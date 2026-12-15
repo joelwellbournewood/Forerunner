@@ -319,8 +319,15 @@ checkout did: a private repository's Git LFS files are downloaded during it (rev
 first version checked out without it, and such a copy failed). Round 2 of that review: git-lfs
 took the token only about four checkouts in five, here and before U-110, because the token's
 config left an empty entry on a second key for the repository's address and git-lfs picks one
-of the two at random; that entry is gone, so git-lfs always gets the token (`tokenScope`,
-capabilities.md). Still open (BLOCKERS.md): a later checkout in a folder that exists runs
-without the token, so a Git LFS file that reaches the default branch after the copy was made
-fails there. (`GitOps.clone` and `pathsCannotHold`, capabilities.md; the copy, runtime.md; the
-sentence, platform-notes.md.)
+of the two at random; that entry is gone, so git-lfs gets the token on every checkout, unless
+the person's own git config sets an extraheader at or inside the repository's address
+(`tokenScope`, capabilities.md). Still open (BLOCKERS.md), both older than U-110: a later
+checkout in a folder that exists runs without the token, so a Git LFS file that reaches the
+default branch after the copy was made fails there; and git-lfs also sends a header the
+person's own git config sets at the repository's address (git does not). Written as `<repo>/`,
+it goes beside the token on every LFS request, and a server that takes only one Authorization
+header, as the test stand-in does, refuses every such checkout (40 of 40 in probes on
+2026-12-14 and 15); written as `<repo>`, git-lfs now and then sends it in place of the token,
+and 5 to 13 of 40 checkouts failed; written at an address inside the repository's
+(`<repo>/info/lfs`), it replaces the token on every LFS request. (`GitOps.clone` and
+`pathsCannotHold`, capabilities.md; the copy, runtime.md; the sentence, platform-notes.md.)

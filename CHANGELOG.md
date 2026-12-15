@@ -112,8 +112,14 @@ Problems and their status, released or not, are tracked in
   task folder. Before, about one in five failed at their first LFS file ("smudge filter lfs
   failed"), because Git LFS sometimes read a setting for the repository's address that had no
   GitHub token (U-110, ADR 0113). Still open (BLOCKERS.md): an LFS file that reaches the default
-  branch after the copy or the task folder was made fails there, and so, now and then, does a
-  copy of a repository for which your own git config sets an `http.<url>.extraheader`.
+  branch after the copy or the task folder was made fails there. And if your own git config sets
+  an `http.<url>.extraheader` for the repository's address, Git LFS sends that header as well.
+  Set for the address with a trailing slash, it goes beside the token on every LFS request, and
+  a server that accepts only one Authorization header (as our tests' stand-in for GitHub does;
+  GitHub itself is not tested) refuses every LFS download. Set for the address without one, Git
+  LFS now and then sends it in place of the token, and that copy or task folder fails at its
+  first LFS file. Set for an address inside the repository's, such as `.../info/lfs`, it takes
+  the token's place on every LFS request.
 - The chat now knows about a docs pull request merged with Merge on the Overview. Before, it
   said "Nothing has been merged yet today" two minutes after such a merge, and while the docs
   pull request waited it did not know about it, though the header said "and the docs one". The

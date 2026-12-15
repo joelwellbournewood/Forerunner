@@ -1406,12 +1406,20 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     Off Windows nothing changes. The checkout after the download carries your GitHub token as
     the download does, so the Git LFS files of a private repository still come with the copy
     (review of U-110: the first version of this fix checked out without it). Git LFS now gets
-    the token on every such copy: before, it took it only about four times in five, also before
-    U-110, and the other copies failed at their first LFS file (round 2 of the review). Still
-    open (BLOCKERS.md): a Git LFS file that reaches the default branch after the copy or the
-    task folder was made is not downloaded into it: the checkout that would bring it there runs
-    without the token and fails. And if your own git config sets an `http.<url>.extraheader`
-    for the repository's address, Git LFS still uses that one instead of the token now and then.
+    the token on every such copy, unless your own git config sets a header for the repository's
+    address or one inside it (below): before, it took it only about four times in five, also
+    before U-110, and the other copies failed at their first LFS file (round 2 of the review).
+    Still open (BLOCKERS.md), both also before U-110: a Git LFS file that reaches the default
+    branch after the copy or the task folder was made is not downloaded into it: the checkout
+    that would bring it there runs without the token and fails. And if your own git config sets
+    an `http.<url>.extraheader` for the repository's address, Git LFS sends that header as well
+    (git itself does not). Set for the address with a trailing slash, it goes beside the token
+    on every Git LFS request, and a server that accepts only one Authorization header, as the
+    tests' stand-in for GitHub does, refuses every Git LFS download (whether GitHub does is not
+    tested). Set for the address without one, Git LFS now and then sends it in place of the
+    token, and that copy or task folder fails (5 to 13 of 40 in probes). Set for an address
+    inside the repository's, such as `.../info/lfs`, it takes the token's place on every Git LFS
+    request.
 - **Tests:** `apps/ui/test/real-daemon-github-limit.test.ts` ("U-110: GitHub's rate limit on
   the pull request of a finished, paid task": the stand-in GitHub answers its primary limit,
   403 with `x-ratelimit-remaining: 0`, on the pull request's open; also after a restart),
@@ -1478,13 +1486,15 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      the Files tab shows the repository's files. Open the task's card in the Inbox, press **Try
      again**, then press **Start**: the task runs.
   8. On Linux or macOS, the same repository gets its copy and its tasks run as before.
-  9. Git LFS (on any computer with Git LFS; Git for Windows has it): in a clone of a private
-     test repository, run `git lfs track "*.bin"`, add a small file `logo.bin`, commit it with
-     `.gitattributes` and push. Make a project linked to that repository, add five small tasks
-     (for example "Add a line to README.md saying who maintains it", numbered 1 to 5) and press
-     **Start**: all five run and open their pull requests, and none stops with "smudge filter
-     lfs failed" or "Git credentials ... not found". The project's Files tab shows `logo.bin`.
-     (Before round 2 of the review, about one task folder in five failed there.)
+  9. Git LFS (on any computer with Git LFS, whose own git config sets no
+     `http.<url>.extraheader`: `git config --get-regexp extraheader` prints nothing; Git for
+     Windows has Git LFS): in a clone of a private test repository, run `git lfs track "*.bin"`,
+     add a small file `logo.bin`, commit it with `.gitattributes` and push. Make a project
+     linked to that repository, add five small tasks (for example "Add a line to README.md
+     saying who maintains it", numbered 1 to 5) and press **Start**: all five run and open their
+     pull requests, and none stops with "smudge filter lfs failed" or "Git credentials ... not
+     found". The project's Files tab shows `logo.bin`. (Before round 2 of the review, about one
+     task folder in five failed there.)
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

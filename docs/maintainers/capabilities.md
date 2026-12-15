@@ -137,10 +137,14 @@ with their milestone.
   written at the repository's address without the token. Review of U-110 (round 2): an empty
   entry on `<repo>` as well made git-lfs send no token about one checkout in five ("Git
   credentials for ... not found", "smudge filter lfs failed"). Two limits remain with Git LFS
-  only, both older than U-110 and seen in a probe on 2026-12-14: a header the human's own git
-  config puts on `<repo>/` is sent by git-lfs beside ours (40 of 40 LFS requests), and one on
-  `<repo>` is a key git-lfs may pick in place of ours (5 of 40 clones failed); git's own
-  requests carried neither. A remote outside `GitAuth.origin` gets no header at all. Every
+  only, both older than U-110 and seen in probes on 2026-12-14 and 15 (BLOCKERS.md, "A header
+  in the person's own git config"): a header the human's own git config puts on `<repo>/` is
+  sent by git-lfs beside ours on every LFS request (80 of 80), so a server that takes one
+  Authorization header, as the stand-in does, refused all 40 clones; and one on `<repo>` is a
+  key git-lfs may pick in place of ours (5 to 13 of 40 clones failed); one on an address inside
+  the repository's (`<repo>/info/lfs`) matches the LFS request better than ours and replaces it
+  every time (20 of 20 checkouts failed); git's own requests carried none of them. A remote
+  outside `GitAuth.origin` gets no header at all. Every
   caller scopes the auth to its clone URL's origin (`gitAuthFor()` in intake, merge, the PR
   executor and project docs; the data import sets the origin itself). The reset drops every
   `http.extraheader` in the human's own git config for our git calls, auth or not (a proxy or
