@@ -1285,8 +1285,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     U-107" (two cases, through the daemon's chat route: "Replaced by #N" after Reject, Draft a
     new plan and Approve, and a task's start that closes the rejection's docs pull request with
     nothing left; the same, before the listing, after it and after a restart).
-  - `packages/runtime/test/dependent-branches-merge.test.ts` ("a chain that stops at one pull
-    request says 'builds on' only of those that build on it ...", F25).
+  - `packages/runtime/test/dependent-branches-merge-github.test.ts` since 2026-12-15 ("a chain
+    that stops at one pull request says 'builds on' only of those that build on it ...", F25).
 - **Check in the app:** where a step says "refresh the guide", either add a script to
   package.json on main on GitHub and start a short session, or (always available) open
   Settings, Advanced, Other settings and turn **Status issue on GitHub** off for the project:
@@ -2264,8 +2264,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   A session that merges by itself says the row's own words in its log (before, the log said
   "GitHub was still updating it" whatever GitHub had said, and both said "press Merge again",
   although nobody had pressed it), and in a session those seconds end inside the session's time.
-- **Tests:** `packages/runtime/test/dependent-branches-merge.test.ts` ("f19: ...", with a session
-  that merges by itself: its log line is the row's words, and no merge call after its deadline),
+- **Tests:** `packages/runtime/test/dependent-branches-merge-github.test.ts` since 2026-12-15
+  ("f19: ...", with a session that merges by itself: its log line is the row's words, and no merge
+  call after its deadline),
   `apps/ui/test/real-daemon-merge.test.ts` ("F19: ..."), `apps/ui/test/real-daemon-quit.test.ts`
   ("F19 fixup: ...": Quit and Stop all through the real daemon and a restart),
   `testenv/test/githost.test.ts` (the fake GitHub's refusals) and

@@ -1221,8 +1221,10 @@ no "Lesson:" line, and the commit message no markdown (L-19). The dependent bran
 the testenv fake GitHub (squash, rebase and close as GitHub makes them) are
 `packages/runtime/test/dependent-branches.test.ts` (no replay after a squash, the merge commit
 and marker of one dependency, a redo on a fresh branch, the PR words),
-`dependent-branches-merge.test.ts` (composed with the runner, the merge step and the watcher)
-and `dependent-branches-restart.test.ts`; `git.test.ts` has `noFastForward` and
+`dependent-branches-merge.test.ts`, `dependent-branches-merge-wave15.test.ts` and
+`dependent-branches-merge-github.test.ts` (composed with the runner, the merge step and the
+watcher; one file until 2026-12-15) and `dependent-branches-restart.test.ts`; `git.test.ts` has
+`noFastForward` and
 `rebaseOntoFrom`. What each of the conflict request's options does, answered
 through the daemon's route with the strings the Inbox shows and followed by the task's next
 run, is `packages/runtime/test/pr-answers.test.ts` (U-028). Like `git.test.ts` it spawns dozens of git processes, so both

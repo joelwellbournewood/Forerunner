@@ -3269,7 +3269,9 @@ next file when it is free. The order is the root config's sequencer, `LongFilesF
 (`testenv/src/long-files-first.ts`, since 14 December): the files in its `LONG_FILES` list first,
 longest first, then the rest in vitest's own order, which without a results cache (CI never has one)
 is the largest file in bytes first. The list holds every unit file that took 100 s or more on
-windows-latest in run 49380677015, with its seconds there. `testenv/test/long-files-first.test.ts`
+windows-latest in run 49380677015, with its seconds there, except that
+`dependent-branches-merge.test.ts` (1374.0 s there) is in it as its three parts, with their seconds
+from run 49549365505 ("Windows unit 3 of 3 split"). `testenv/test/long-files-first.test.ts`
 checks that every listed file is a unit file, the order, and that ci.yml's shards 1 to N of N hold
 every unit file once.
 
@@ -3324,9 +3326,12 @@ U-108 join, 519th of 688 earlier that day, 517th of 685 on 2026-12-14 and 482nd 
 8b716ba4, in the second of two shards). The longest unit file is now
 `intake-docs-orders-added.test.ts` (1662.9 s at c0f4b8ab, 187th, in shard 1); when a job's longest
 file nears the job's limit, split the file. A shard is also never shorter than the start of its
-longest file plus that file's time, so a unit file that takes 100 s or more on windows-latest goes
-into `LONG_FILES` (`testenv/src/long-files-first.ts`) with the seconds it took there and the run it
-was read from, and a file that is split goes in as its parts. Changing the number of shards means
+longest file plus that file's time, so `LONG_FILES` (`testenv/src/long-files-first.ts`) holds
+every unit file that took 100 s or more on windows-latest in the run it is read from, run
+49380677015, with the seconds it took there; a file that is split goes in as its parts, with the
+seconds and the run they were read from (the `dependent-branches-merge` parts: run 49549365505,
+where six unlisted files took 100 s or more, "Windows unit 3 of 3 split"). Changing the number of
+shards means
 changing the job's `name`, the matrix, `--shard` and this section together;
 `testenv/test/long-files-first.test.ts` reads the three from ci.yml.
 
@@ -3690,10 +3695,12 @@ jobs above are 28.5 minutes or less with the margin.
 
 The split. The file is three since 2026-12-15, cut by whole describes; each line of the describes is
 as it was (a diff against c0f4b8ab's file shows no changed line), and only the import lines and the
-module-level setup differ. `chainWorld`, `identity`, `REPO`, `FULL`, the world lists and the
-module's `afterEach` moved word for word to `dependent-branches-merge-world.ts`, as
-`intake-docs-world.ts` serves the intake-docs files: it exports them, the `afterEach` body as
-`closeWorlds`, and each file calls `afterEach(closeWorlds)`. Each file imports only what its
+module-level setup differ. `chainWorld`, `identity`, `REPO`, `FULL`, the lists of roots, hosts
+and worlds, and the module's `afterEach` moved word for word to `dependent-branches-merge-world.ts`,
+as `intake-docs-world.ts` serves the intake-docs files. It exports `chainWorld`, `identity`,
+`REPO`, `FULL`, `roots` (one case adds a folder of its own to it) and the `afterEach` body as
+`closeWorlds`; the lists of hosts and worlds stay inside the module, and only `chainWorld` and
+`closeWorlds` touch them. Each file calls `afterEach(closeWorlds)` and imports only what its
 describes use. The 98 cases are the same 98: `vitest list` of c0f4b8ab's file and of the three files
 gives the same full names (describe and case titles). The three files pass together with
 `long-files-first.test.ts`, 31 cases in 130.8 s, 22 in 76.0 s and 45 in 171.5 s (Duration 179.0 s),
@@ -3710,7 +3717,12 @@ log, for the describes each file holds now (923.1 + 521.5 + 865.5 = 2310.1). vit
 the 98: the 98th, wave 15's "the command registry spells a merge card's key and its Redo's mark as
 the merge step does (W15-04)", runs no git and is under the 300 ms from which vitest prints a case.
 `LONG_FILES` has the three as 923, 865 and 522 s, read from that run; its other entries keep run
-49380677015's seconds, the list's rule.
+49380677015's seconds, the list's rule. The two runs' runners differ: in run 49549365505 the ten
+other entries took 1.05 to 2.15 times their listed seconds (median 1.66), so the list mixes a
+faster runner's seconds with a slower one's. Only the order inside a shard reads them, and at run
+49549365505's own seconds only shard 2's would change (`intake-docs-orders-pushed.test.ts`,
+524.8 s, before `dependent-branches-merge-wave15.test.ts`, 521.5 s); the predictions below are
+the same to 0.01 s either way.
 
 Where a file lands is its path's hash. Kept under its name, the first part stays in shard 3; the two
 new names land in shard 2, the shard with the most room (904.15 s), 28 and 54 files past the cut
@@ -3718,9 +3730,12 @@ after the 231st. With 692 files the shards hold 231, 231 and 230, cut after the 
 file: `testenv/test/agentloop-fixtures.test.ts` (0.03 s at c0f4b8ab) moves from shard 2 to shard 1,
 and no other file moves. `testenv/test/long-files-first.test.ts` cuts the unit files with the
 sequencer vitest uses and finds each in exactly one of the three shards. Two other layouts were
-weighed the same way (predicted jobs with the margin for shards 2 and 3): two parts, the first three
-describes (1119.1 s) and the rest (1191.0 s, in shard 2), 30.6 and 34.6 minutes; the three parts
-with the third under a name that lands in shard 3, 25.9 and 39.3.
+weighed the same way, each with the real cut of its own file names (predicted jobs with the margin
+for shards 2 and 3; shard 1 stays 46.3): two parts, the first three describes (1119.1 s) and the
+rest (1191.0 s) as `dependent-branches-merge-github.test.ts`, 259th of 691, in shard 2, 30.6 and
+34.6 minutes; the three parts with the third as `dependent-branches-merge-f19.test.ts`, 682nd, in
+shard 3, 25.9 and 39.3 (there `verification.test.ts`, first after the cut, moves to shard 2; every
+name that lands in shard 3 gives the same).
 
 Predicted at c0f4b8ab's file times (the schedule of three workers above, each file its measured time
 plus 1.8 s, in the sequencer's order; the job with the margin is the predicted Duration plus 3
@@ -3738,7 +3753,9 @@ unlisted unit files took 100 s or more on this slower runner (`git.test.ts` 104.
 `githost-watcher.test.ts` 100.2 in shard 1, `loop-docs.test.ts` 131.0,
 `dependent-branches.test.ts` 113.7 and `dependent-branches-restart.test.ts` 102.9 in shard 2,
 `helpers-room.test.ts` 147.8 in shard 3; 28.2 to 83.6 s at 72de8ccb). Listed at these times they
-would change the three predictions by 0.1 s at most; they are not listed here.
+would change the three predictions by 0.2 s at most (shard 2: 1297.48 to 1297.63 s; shards 1 and
+3 by 0.01 s or less). They are not listed: the list's rule reads run 49380677015, where the six
+took 39.1 to 96.0 s.
 
 ### The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)
 
@@ -4225,8 +4242,8 @@ integration test's).
 `host.ops.pullHeadLag = N` makes the fake GitHub show a pull request's old head for its next N
 reads after a push to its branch, while the branch ref and a merge pinned to a sha see the new one,
 as GitHub's pull request follows a push a moment late. Off (0) by default; the press's tests in
-`dependent-branches-merge.test.ts` and `real-daemon-merge.test.ts` ("l4-github-merge, run L4") turn
-it on. The bench has no switch for it.
+`dependent-branches-merge-github.test.ts` and `real-daemon-merge.test.ts` ("l4-github-merge, run
+L4") turn it on. The bench has no switch for it.
 
 ## The fake GitHub's "Base branch was modified" (F19, 10 Dec 2026)
 
@@ -4236,7 +4253,7 @@ was modified. Review and try the merge again.`, while the pull request's head st
 as GitHub answers for a moment after another merge into main. A call pinned to a head that is not
 the branch's still gets the `409` first. Off (0) by default; setting it back to 0 means GitHub is
 done (no pull request refuses any more). Tests: `githost.test.ts` (the fake itself),
-`dependent-branches-merge.test.ts` ("f19: Merge on a chain right after main moved") and
+`dependent-branches-merge-github.test.ts` ("f19: Merge on a chain right after main moved") and
 `real-daemon-merge.test.ts` ("F19: Merge on B of a chain ..."). The bench has no switch for it.
 
 GitHub's other answers in that window (F19 fixup, review of the fix): `host.ops.notMergeableRefusals
@@ -4246,9 +4263,9 @@ Pull Request is not mergeable` while its reads still say it merges (`PullData.no
 request's own head with `409 Head branch was modified. Review and try the merge again.` (one count
 for the whole host). Both are checked after the `409` of a head that does not match and after
 `baseModifiedRefusals`; off (0) by default, and 0 again means GitHub is done. Tests:
-`githost.test.ts`, `dependent-branches-merge.test.ts` (in "f19: ...": each refused once, each
-refused past every wait, a real conflict at the merge call said with its files, Stop all during
-a wait)
+`githost.test.ts`, `dependent-branches-merge-github.test.ts` (in "f19: ...": each refused once,
+each refused past every wait, a real conflict at the merge call said with its files, Stop all
+during a wait)
 and `apps/ui/test/real-daemon-quit.test.ts` ("F19 fixup: ..."): Quit and Stop all during a wait,
 `mergeSettleMs` of 20 s so the stop is what ends the wait.
 

@@ -11,7 +11,10 @@ import { BaseSequencer, type TestSpecification } from "vitest/node";
  * `dependent-branches-merge-wave15.test.ts` were one file until 2026-12-15 (1374.0 s in that run);
  * their three figures are read from CI run 49549365505 (c0f4b8ab, 2026-12-15; testing.md,
  * "Windows unit 3 of 3 split"), where the one file took 2310.1 s: for each, the sum of the case
- * times vitest printed under that file for the describes it holds now.
+ * times vitest printed under that file for the describes it holds now. That run's runner was
+ * slower: the ten other entries took 1.05 to 2.15 times their seconds here (median 1.66). Only the
+ * order inside a shard reads these seconds; at that run's own, only shard 2's order would differ
+ * (`intake-docs-orders-pushed.test.ts`, 524.8 s, before `dependent-branches-merge-wave15.test.ts`).
  *
  * Paths are relative to the repository root, with `/`.
  */
