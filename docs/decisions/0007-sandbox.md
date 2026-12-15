@@ -89,7 +89,10 @@ environment (it could push main itself).
    (`lfsTokenEnv`; git-lfs picks one of an address's two spellings at random and reads an empty
    value as no header, so the layout git gets sent no token on about one upload in three).
    Git-lfs there reads none of the folder's config files, its `.lfsconfig` or its hooks, so no
-   LFS setting a run writes there chooses where the token goes or runs a command. That clean
+   LFS setting a run writes there chooses where the token goes or runs a command. The person's own
+   `http.<url>.extraheader` at or below the repository's Git LFS address (`<repo>/info/lfs`) can
+   still reach git-lfs on the upload, beside or instead of the token, and the upload can then fail
+   (open in `docs/status/BLOCKERS.md`, "A header in the person's own git config"). That clean
    repository, with the push URL check of item 4, is the guard: the `-c lfs.url` and
    `-c lfs.pushurl` pins only repeat the address git-lfs derives from the push URL in a
    repository with no other LFS setting, and removing them fails no test. When the

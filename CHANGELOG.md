@@ -395,7 +395,9 @@ Problems and their status, released or not, are tracked in
   upload-pack, ssh, proxy or helper command) and an alternate refs command do not run then. Your
   token goes only with an address that, after your own git's insteadOf rules, is your GitHub server
   over http(s): if your git sends GitHub to ssh, Forerunner clones, fetches and pushes over ssh with
-  your own key. It pushes nothing when any push address of the folder's remote holds a line break or
+  your own key (with that rule in a file your git config includes with includeIf, a clone leaves
+  your token in your own ssh command's environment, sent nowhere). It pushes nothing when any push
+  address of the folder's remote holds a line break or
   another control character. It uploads a task's files kept in Git LFS itself before the push; when
   the task's commits hold Git LFS pointers it cannot upload (Git LFS is not installed, a file's
   content is not on your computer, the repository's .lfsconfig keeps them on another server, or the
