@@ -7,8 +7,11 @@ import { MemoryVault } from "@forerunner/vault";
 import { describe, expect, it } from "vitest";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
+import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import { intakeCardOf } from "../src/lib/intake-card.ts";
+import { actionsFor } from "../src/lib/task-actions.ts";
+import { needsYouCards } from "../src/pages/project/SummaryTab.tsx";
 import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
 
 /**
@@ -159,8 +162,55 @@ describe("U-110: the plan check before Approve (X-6)", () => {
       expect(after[HOME]).toEqual([]);
       expect(after[ABOUT]).toEqual([]);
       expect(after[CONTACT]).toEqual([]);
+      // The join with U-111 (merge/step3-sg): the plan the check changed is shown once, by the
+      // banner's Open the plan (the intake route names this card); Needs you leaves it out.
+      const me = await client.me();
+      const plan = await client.intakeStatus(project.id);
+      expect(plan.requestId).toBe(card.id);
+      expect(
+        needsYouCards((await client.inbox(me.id)).requests, project.id, plan.requestId),
+      ).toEqual([]);
 
-      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+      // Every worker's model call waits here, so no task is done while the rows are read.
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const stream = w.provider.stream.bind(w.provider);
+      w.provider.stream = (req) =>
+        detectRole(req).role === "specialist"
+          ? (async function* () {
+              await held;
+              yield* stream(req);
+            })()
+          : stream(req);
+      try {
+        await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+        // A task that waits for the task writing its file says so on its row, with no Answer
+        // (there is nothing to answer), and the Overview's Next never calls it ready.
+        const rows = await client.tasks(project.id);
+        for (const title of [SITEMAP, README]) {
+          const row = rows.find((t) => t.title === title);
+          expect(row?.display.key, `${title}: ${JSON.stringify(row?.display)}`).toBe("waiting");
+          expect(row?.display.label).toBe(`Waiting for "${HOME}"`);
+          expect(row?.display.detail).toBe("It runs once that is done.");
+          expect(actionsFor(row?.display.key ?? "ready", row)).toEqual([
+            "pause",
+            "edit",
+            "dependencies",
+            "cancel",
+          ]);
+        }
+        const summary = await client.projectSummary(project.id);
+        const next = summary.next ?? summary.nextSteps;
+        for (const title of [SITEMAP, README])
+          for (const line of next.filter((l) => l.includes(title)))
+            expect(line).toBe(`"${title}": Waiting for "${HOME}"`);
+        // Nothing waits for an answer: no card of the project is open.
+        expect(needsYouCards((await client.inbox(me.id)).requests, project.id, null)).toEqual([]);
+      } finally {
+        release();
+      }
       await runEveryTaskOnce(w, project.id);
     } finally {
       await settleSessions(rt);

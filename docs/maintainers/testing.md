@@ -4785,7 +4785,13 @@ shards do).
 planner stand-in's pages plan give the sitemap and the README the checks that named a sibling's
 file in CI 47653778539 ("sitemap.xml exists and names index.html", "README.md explains how to open
 index.html in a browser"), both waiting on nothing, as a real plan can. Used by
-`apps/ui/test/real-daemon-plan-files.test.ts` (X-6). Without it the plan is as before.
+`apps/ui/test/real-daemon-plan-files.test.ts` (X-6). Without it the plan is as before. The join
+with U-111 (merge/step3-sg) is in the first case: the changed plan is shown once (the intake
+route names the card the Inbox lists; Needs you leaves it out), and after Approve, with every
+worker call held, the sitemap and README rows read 'Waiting for "Create the home page in
+index.html"' ("It runs once that is done.") with Pause, Edit, Change what it waits for and
+Cancel, no Answer; the Overview's Next never calls them ready, and no card of the project is
+open. A mutation that gave a waiting row Answer turned the case red.
 
 Review of U-110: `FORERUNNER_BENCH_PLAN=sibling-loop` makes the pages plan's pages name each other
 (home: "index.html links about.html and contact.html"; about and contact: "about.html links
