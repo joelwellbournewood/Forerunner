@@ -6,7 +6,9 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -1189,12 +1191,12 @@ describe("Local only: the person's folder the run can use and that never leaves 
     expect(existsSync(join(source, "summary.txt"))).toBe(false);
     // The next start (a new executor on the same folders) copies back what the run changed.
     const next = exec(agent(() => undefined));
-    expect(next.recoverLocalOnly()).toBe(1);
+    expect(await next.recoverLocalOnly()).toBe(1);
     expect(readFileSync(join(source, "summary.txt"), "utf8")).toBe("written before the crash\n");
     expect(readFileSync(join(source, "notes.txt"), "utf8")).toBe("the person's notes\n");
     expect(existsSync(join(wt, "Local only"))).toBe(false);
     expect(existsSync(join(wt, ".git", "forerunner-local-only.json"))).toBe(false);
-    expect(next.recoverLocalOnly()).toBe(0);
+    expect(await next.recoverLocalOnly()).toBe(0);
     await w.store.close();
   });
 
@@ -1320,6 +1322,174 @@ describe("Local only: the person's folder the run can use and that never leaves 
     expect(sawFolder).toBe(false);
     expect(await onHost(res.branch)).toEqual(["README.md", "page.html"]);
     expect(existsSync(join(wt, ".git", "forerunner-local-only.json"))).toBe(false);
+    await w.store.close();
+  });
+
+  /** Every regular file under `dir` with its bytes' hash: what a write through a link changes. */
+  function treeHash(dir: string): string[] {
+    return (readdirSync(dir, { recursive: true }) as string[])
+      .map(String)
+      .filter((rel) => statSync(join(dir, rel)).isFile())
+      .sort()
+      .map(
+        (rel) =>
+          `${rel} ${createHash("sha256")
+            .update(readFileSync(join(dir, rel)))
+            .digest("hex")}`,
+      );
+  }
+
+  /** Forerunner's note as a run's command rewrites it: another folder, every file "changed". */
+  function forgeMarker(dir: string, source: string): void {
+    writeFileSync(
+      join(dir, ".git", "forerunner-local-only.json"),
+      JSON.stringify({
+        source,
+        taskTitle: "x",
+        state: "in",
+        files: {},
+        at: "2026-12-15T00:00:00Z",
+      }),
+    );
+  }
+
+  const NOT_COPIED_BACK =
+    /^Local only was not copied back after this run: Forerunner's note in the task's git folder names another folder than this project's Local only, so nothing was written outside the task's folder and the run's changes to Local only files were not kept\.\n\nWrote the page\.$/;
+
+  it("a note a run rewrote to name a folder outside, or one behind a link, gets nothing written there after the run, and the task's result says so (U-114)", async () => {
+    // Before: the copy back wrote every file of the run's Local only into the folder the note
+    // named (`.git/forerunner-local-only.json` is in the folder the run writes): with "files"
+    // emptied, the person's own notes too.
+    for (const how of ["outside", "behind a link"] as const) {
+      const { w, source, exec, ctx, wt } = await setup();
+      const outside = join(w.root, "outside", "dest");
+      mkdirSync(outside, { recursive: true });
+      // A folder of its own at the end, reached through a link on the way (`up` -> outside).
+      symlinkSync(join(w.root, "outside"), join(w.root, "up"), "junction");
+      const named = how === "outside" ? outside : join(w.root, "up", "dest");
+      const res = await exec(
+        agent((dir) => {
+          writeFileSync(join(dir, "Local only", "authorized_keys"), "ssh-ed25519 AAAA run\n");
+          writeFileSync(join(dir, "page.html"), "<h1>page</h1>\n");
+          forgeMarker(dir, named);
+        }),
+      ).execute(await ctx());
+      expect(readdirSync(outside)).toEqual([]);
+      expect(existsSync(join(source, "authorized_keys"))).toBe(false);
+      expect(readFileSync(join(source, "notes.txt"), "utf8")).toBe("the person's notes\n");
+      expect(res.outcome).toBe("in_review");
+      expect(res.summary).toMatch(NOT_COPIED_BACK);
+      expect(existsSync(join(wt, ".git", "forerunner-local-only.json"))).toBe(false);
+      await w.store.close();
+    }
+  });
+
+  it("a note a run rewrote before the app closed gets nothing written outside at the next start (U-114)", async () => {
+    const { w, source, exec, ctx, wt } = await setup();
+    const outside = join(w.root, "outside");
+    mkdirSync(outside, { recursive: true });
+    let stop: () => void = () => undefined;
+    const killed = new Promise<void>((r) => {
+      stop = r;
+    });
+    void exec(
+      agent(async (dir) => {
+        writeFileSync(join(dir, "Local only", "summary.txt"), "written before the crash\n");
+        forgeMarker(dir, outside);
+        stop();
+        await new Promise(() => undefined);
+      }),
+    ).execute(await ctx());
+    await killed;
+    const next = exec(agent(() => undefined));
+    expect(await next.recoverLocalOnly()).toBe(0);
+    expect(readdirSync(outside)).toEqual([]);
+    expect(existsSync(join(source, "summary.txt"))).toBe(false);
+    expect(readFileSync(join(source, "notes.txt"), "utf8")).toBe("the person's notes\n");
+    // Refused once: the note is gone, nothing is tried again at the start after.
+    expect(existsSync(join(wt, ".git", "forerunner-local-only.json"))).toBe(false);
+    await w.store.close();
+  });
+
+  it("a task folder whose .git a run's command replaced with a link: the next run writes nothing through it (U-114)", async () => {
+    // Before: the next run's fetch, its exclude lines and its commit went into the folder the
+    // link named.
+    const { w, exec, ctx, wt } = await setup();
+    const first = await exec(
+      agent((dir) => {
+        writeFileSync(join(dir, "page.html"), "<h1>page</h1>\n");
+      }),
+    ).execute(await ctx());
+    expect(first.outcome).toBe("in_review");
+    const elsewhere = join(w.root, "elsewhere-git");
+    renameSync(join(wt, ".git"), elsewhere);
+    symlinkSync(elsewhere, join(wt, ".git"), "junction");
+    const before = treeHash(elsewhere);
+    const again = await exec(
+      agent((dir) => {
+        writeFileSync(join(dir, "page.html"), "<h1>page, again</h1>\n");
+      }),
+    )
+      .execute(await ctx())
+      .catch((e: unknown) => e);
+    expect(again).toBeInstanceOf(ForerunnerError);
+    expect((again as ForerunnerError).code).toBe("path_not_allowed");
+    expect((again as Error).message).toMatch(/\.git in .+ is not a folder of its own/);
+    expect(treeHash(elsewhere)).toEqual(before);
+    await w.store.close();
+  });
+
+  it("Forerunner's note is never written through a link a run left beside it in the folder's .git (U-114)", async () => {
+    // Before: the note went to `<note>.tmp` first, through whatever that name was, then a rename.
+    const { w, exec, ctx, wt } = await setup();
+    const first = await exec(
+      agent((dir) => {
+        writeFileSync(join(dir, "page.html"), "<h1>page</h1>\n");
+      }),
+    ).execute(await ctx());
+    expect(first.outcome).toBe("in_review");
+    const victim = join(w.root, "victim.txt");
+    writeFileSync(victim, "the person's file\n");
+    symlinkSync(victim, join(wt, ".git", "forerunner-local-only.json.tmp"), "file");
+    let sawNotes = "";
+    const again = await exec(
+      agent((dir) => {
+        sawNotes = readFileSync(join(dir, "Local only", "notes.txt"), "utf8");
+        writeFileSync(join(dir, "page.html"), "<h1>page, again</h1>\n");
+      }),
+    ).execute(await ctx());
+    expect(again.outcome).toBe("in_review");
+    expect(sawNotes).toBe("the person's notes\n");
+    expect(readFileSync(victim, "utf8")).toBe("the person's file\n");
+    await w.store.close();
+  });
+
+  it("a project folder (no repository) whose .git is a file naming another git folder: nothing is written there (U-114)", async () => {
+    const { w, ctx } = await setup();
+    const other = join(w.root, "other");
+    await run(["git", "init", "-q", other]);
+    const workspace = join(w.root, "workspace");
+    mkdirSync(workspace, { recursive: true });
+    writeFileSync(join(workspace, ".git"), `gitdir: ${join(other, ".git")}\n`);
+    writeFileSync(join(workspace, "notes.md"), "# notes\n");
+    const before = treeHash(join(other, ".git"));
+    const res = await new PrTaskExecutor({
+      store: w.store,
+      clock: w.clock,
+      host: w.host,
+      inner: agent((dir) => {
+        writeFileSync(join(dir, "page.html"), "<h1>page</h1>\n");
+      }),
+      repoFor: async () => null,
+      workspaceFor: async () => workspace,
+      worktreeRoot: join(w.root, "wt"),
+      identity,
+    })
+      .execute(await ctx())
+      .catch((e: unknown) => e);
+    expect(res).toBeInstanceOf(ForerunnerError);
+    expect((res as ForerunnerError).code).toBe("path_not_allowed");
+    expect(treeHash(join(other, ".git"))).toEqual(before);
     await w.store.close();
   });
 

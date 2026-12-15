@@ -398,6 +398,42 @@ describe("project docs at session end (spec G.5)", () => {
     },
   );
 
+  // U-114 (ADR 0126 item 3): a run's command can replace the project folder's `.git` with a link
+  // to another repository of this computer. Before: the session's end set `core.autocrlf` in that
+  // repository's config, added Forerunner's exclude lines to it and committed the session's work
+  // into it.
+  it("a run that replaces the project folder's .git with a link: the session's end runs no git through it and writes nothing where it points (U-114)", async () => {
+    const w = await loopWorld({ replies: [submitReply({ grade: 91 }), closingReply()] });
+    const { root } = await bareRepo();
+    const { docs } = await docsFor(w, root, null);
+    const workspace = join(root, "projects", w.project, WORKSPACE_DIR);
+    const elsewhere = join(root, "elsewhere");
+    await run(["git", "init", "-q", elsewhere]);
+    const gitDir = join(elsewhere, ".git");
+    const config = readFileSync(join(gitDir, "config"), "utf8");
+    const files = (readdirSync(gitDir, { recursive: true }) as string[]).map(String).sort();
+    const inner = doneExecutor(w);
+    const linking: TaskExecutor = {
+      async execute(ctx) {
+        mkdirSync(workspace, { recursive: true });
+        symlinkSync(gitDir, join(workspace, ".git"), "junction");
+        writeFileSync(join(workspace, "notes.md"), "# notes\n");
+        return inner.execute(ctx);
+      },
+    };
+    const task = await w.addTask("Add clamp", { risk_tier: 1 });
+    const result = await w.start(w.runner(linking, { docs }));
+    expect(result.completed).toEqual([task.id]);
+    expect(readFileSync(join(gitDir, "config"), "utf8")).toBe(config);
+    expect((readdirSync(gitDir, { recursive: true }) as string[]).map(String).sort()).toEqual(
+      files,
+    );
+    // The status is the folder's own file and is still written; the commit is not made.
+    const written = w.events.find((e) => e.type === "docs.status_written")?.payload;
+    expect(written).toMatchObject({ location: "data_dir", path: STATUS_DOC, commit: null });
+    await w.close();
+  });
+
   it("a session that touched no task writes nothing, and a failing write never fails the session", async () => {
     // The task is reviewed before it is done (ADR 0104: tier 0 is the light review).
     const w = await loopWorld({ replies: [submitReply(), closingReply()] });

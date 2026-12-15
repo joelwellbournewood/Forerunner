@@ -723,8 +723,20 @@ with their milestone.
   `COMMAND_CACHE_PATTERNS` (`@forerunner/platform` `command-caches.ts`: `__pycache__/`,
   `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `.DS_Store`, `Thumbs.db`) under
   the line `COMMAND_CACHES_EXCLUDE_HEAD` to the same `.git/info/exclude` (idempotent, the
-  person's `.gitignore` untouched, false without a git folder). The PR executor calls it in every
-  task clone and in a workspace, the runtime in the docs clone, the project folder's session
+  person's `.gitignore` untouched, false without a git folder). Both write only into a `.git`
+  that is a folder of its own (U-114, ADR 0126 item 3): a `.git` link or a `gitdir:` file, which a
+  run's command can put in a task folder, and a link at `.git/info` or `.git/info/exclude` are
+  refused with `path_not_allowed` ("The .git in <folder> is not a folder of its own ...;
+  Forerunner writes nothing through it.", `gitNotOwnFolderSentence`; "... has a link at
+  info/exclude; ..."); before, the lines went into `<path>/info/exclude` of the folder the file
+  named, or where the link pointed. Only the skills copy (`SkillCopies.copyIn`, runtime.md)
+  passes `{ linkedWorktree: true }`, so a person's own linked worktree (a `.git` file) gets its
+  line in the repository's common folder, as before; a `.git` link is refused there too.
+  `refuseForeignGit(dir)` is the same check alone: `executeIn` and `inWorkspace` (and the
+  runtime's session commit in a project's folder, `statusInFolder`) ask it before any git
+  command of Forerunner's in the folder, so a task folder or a workspace whose `.git` a
+  run replaced fails with `path_not_allowed` and nothing is written where it points. The PR
+  executor calls it in every task clone and in a workspace, the runtime in the docs clone, the project folder's session
   commit and `pushWorkspace` (repo-create); never in this computer's copy, which is the
   person's. A file of these names the repository already tracks stays tracked (git's excludes
   never hide a tracked file). Installs (`node_modules/`, `.venv/`) are not in the list: some
@@ -770,8 +782,24 @@ with their milestone.
   U-113, review of 8d3b8014), and a file the person changed since the copy in keeps their version while the
   agent's is kept beside it (`besideName`: "notes (from Write the page).txt"); the worktree's
   copy and the marker are removed. `keptBesideSentence` is put first in the task's result
-  summary (never the PR body or the commit). `recoverLocalOnly()` (compose, at the start) and
-  the next run recover a copy a crash left by the same rules (`recoverLocalOnlyCopies`). The
+  summary (never the PR body or the commit). The marker is in the task folder's `.git`, which a
+  run's command can write (U-114, ADR 0126 item 3), so `copyLocalOnlyBack(worktree,
+  expectedSource)` takes the project's own folder as `localOnlyFor` finds it now and copies back
+  only when the marker's `source` resolves to it: a marker naming another folder (outside, or a
+  path through a link), or a project with no Local only folder now, gets nothing written
+  anywhere, the copy and the marker removed, and `refused` set to `localOnlyRefusedSentence`
+  ("Local only was not copied back after this run: Forerunner's note in the task's git folder
+  names another folder than this project's Local only, so nothing was written outside the task's
+  folder and the run's changes to Local only files were not kept."), which goes into the task's
+  result where `keptBesideSentence` would (`withLocalOnly` looks the folder up before its first
+  copy back). Before, the copy back went into whatever folder the marker named. The marker is
+  read only through a `.git` that is a folder of its own (`gitDirOf` uses `lstat`), and written
+  through a temporary file made new (`wx`, a name a run left there removed first), so a link at
+  `.git` or beside the marker gets nothing written where it points. `recoverLocalOnly()` (async;
+  compose awaits it at the start) and the next run recover a copy a crash left by the same rules
+  (`recoverLocalOnlyCopies(root, expectedFor)`: the expected folder is the one of the task whose
+  folder it is, by the store; a refused copy is removed with a warning in the log only, since no
+  task result is being written then). The
   worktree excludes both folders (only the try's when the repository tracks a folder named Local
   only), `inWorkspace` excludes the try's, the executor's GitOps sets `neverPush`, and the
   changed files leave them out. A task branch whose HEAD tracks anything under `Local only/` (the

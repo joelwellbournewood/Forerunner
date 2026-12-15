@@ -89,6 +89,33 @@ folder, and the review's try wrote its sample input through a link a run left at
    the files inside are another repository's, which git keeps out of the outer commit too. A
    gitlink the branch already has (the project's own submodule, or one the run committed or
    staged itself) keeps the pointer it has; Forerunner's commit does not move it.
+3. **What Forerunner keeps in the folder's `.git` steers no write outside the folder.** A command
+   writes the mounted `.git` where no file tool may (item 1 covers the tools only), so Forerunner
+   treats its own files there as the run's words, not its own:
+   - the Local only note (`.git/forerunner-local-only.json`) names the folder the run's Local
+     only files go back into. `copyLocalOnlyBack` now takes the project's own Local only folder,
+     as Forerunner finds it at that moment (`localOnlyFor`), and copies back only when the
+     note's folder is that one. Another folder, a path to it through a link, or a project with no
+     Local only folder now: nothing is written anywhere, the task folder's copy and the note are
+     removed, and the task's result says "Local only was not copied back after this run:
+     Forerunner's note in the task's git folder names another folder than this project's Local
+     only, so nothing was written outside the task's folder and the run's changes to Local only
+     files were not kept." (where the "kept beside" sentence of U-113 goes). At the start
+     (`recoverLocalOnly`, which before did not know the project) the expected folder is the one
+     of the task whose folder it is, looked up in the store; a refused copy there is removed with a
+     log line;
+   - the note is read only through a `.git` that is a folder of its own (`lstat`), and written
+     through a new temporary file (a name a run left beside it is removed first), so a link at
+     `.git` or at `forerunner-local-only.json.tmp` gets nothing written where it points;
+   - the exclude lines (`excludeNeverPushed`, `excludeCommandCaches`) go only into a `.git` that
+     is a folder of its own, and never through a link at `.git/info` or `.git/info/exclude`
+     (`path_not_allowed`: "The .git in <folder> is not a folder of its own (a link, or a file
+     naming another git folder); Forerunner writes nothing through it.");
+   - the pull request step refuses a task folder or a workspace whose `.git` is a link or a
+     `gitdir:` file before its first git command there (`refuseForeignGit`), and so does the
+     session's commit in a project's folder at the session's end (its status file is still
+     written), so git does not follow it either. The skills copy alone still follows a `.git` file (a person's own linked
+     worktree keeps its exclude line where git reads it); a task folder is checked before its run.
 
 ## Consequences
 
@@ -111,8 +138,27 @@ folder, and the review's try wrote its sample input through a link a run left at
   checks out another commit in it (`git add -A` did); the run's own `git add` of it still does.
 - `status()` lists untracked files one by one, so its output can be long; it reads up to 512 MB,
   as `nestedRepositories` does.
+- A run's changes to Local only files are lost when the note was refused: the copy is removed,
+  not kept for the person to look at. Keeping it would leave a folder no later step reads; the
+  task's result says what happened. At the start the refusal is in the log only (no task result
+  is being written then).
+- A task folder whose `.git` a run's command replaced with a link or a `gitdir:` file cannot be
+  worked in again: its next run fails with `path_not_allowed` and the sentence above. Removing
+  the task's folder under Forerunner's data folder clears it: the next run clones it again.
+- The note's check is by path, as `localOnlyFor` returns it: if the person moves the project's
+  copy between a run's start and its end (or a restart), the run's Local only changes are not
+  copied back.
 
 ## Alternatives considered
+
+- **Keep the Local only note outside the folder** (beside Forerunner's own task records). The
+  check against the project's folder closes the same route with no new place to clean up; the
+  note's other fields (the files' hashes at the copy in) still come from the folder's `.git`,
+  and a run that rewrites them only changes which of its own files are copied back or kept
+  beside, inside the project's own Local only folder.
+- **Read a task folder's git folder from Forerunner's own record, not its `.git`**, so a
+  `gitdir:` file need not be refused: task folders are Forerunner's own clones and never linked
+  worktrees, so a `.git` that is not a folder can only be a run's, and refusing it is simpler.
 
 - **Keep the run's git data out of the folder, as a helper's copy is (ADR 0125).** Every
   `GitOps` call and each `existsSync(".git")` in the pull request step would need to name an

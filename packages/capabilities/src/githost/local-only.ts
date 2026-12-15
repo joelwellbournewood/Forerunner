@@ -22,6 +22,7 @@ import {
   ForerunnerError,
   isInside,
   join,
+  linkOnTheWay,
   log,
   resolve,
   treePathUnder,
@@ -100,27 +101,79 @@ export const LOCAL_ONLY_MARKER = "forerunner-local-only.json";
 
 const logger = log("local-only");
 
-/** The `.git` folder of a clone; null when there is none (or it is a `gitdir:` file). */
+/**
+ * The `.git` folder of a clone, never through a link (U-114, ADR 0126 item 3: a run's command can
+ * put a link there, and Forerunner's note and exclude lines would go where it points); null when
+ * there is none, or when it is a link or a `gitdir:` file.
+ */
 function gitDirOf(dir: string): string | null {
   const g = join(dir, ".git");
   try {
-    return statSync(g).isDirectory() ? g : null;
+    return lstatSync(g).isDirectory() ? g : null;
   } catch {
     return null;
   }
 }
 
+/** U-114: why Forerunner writes nothing into the git of a folder whose `.git` is not its own. */
+export function gitNotOwnFolderSentence(dir: string): string {
+  return `The .git in ${dir} is not a folder of its own (a link, or a file naming another git folder); Forerunner writes nothing through it.`;
+}
+
+/**
+ * U-114: the `info/exclude` file of `gitDir`, which Forerunner adds its lines to; refused when a
+ * link is on the way (`.git/info` or `.git/info/exclude` a run's command made one), so nothing
+ * goes where it points.
+ */
+function excludeFileOf(dir: string, gitDir: string): string {
+  const file = join(gitDir, "info", "exclude");
+  const at = linkOnTheWay(gitDir, file);
+  if (at !== null)
+    throw new ForerunnerError(
+      "path_not_allowed",
+      `The .git in ${dir} has a link at ${at}; Forerunner writes nothing through it.`,
+    );
+  return file;
+}
+
+/**
+ * U-114 (ADR 0126 item 3): throws `path_not_allowed` when `dir` has a `.git` that is not a folder
+ * of its own (a link, a `gitdir:` file), before any git command of Forerunner's runs there: git
+ * would follow it, and so would Forerunner's own writes. No `.git` at all is no refusal.
+ */
+export function refuseForeignGit(dir: string): void {
+  const g = join(dir, ".git");
+  let st: ReturnType<typeof lstatSync>;
+  try {
+    st = lstatSync(g);
+  } catch {
+    return;
+  }
+  if (!st.isDirectory())
+    throw new ForerunnerError("path_not_allowed", gitNotOwnFolderSentence(dir));
+}
+
 /**
  * The git folder whose `info/exclude` git reads for the work at `dir`: its `.git` folder, or for
  * a linked worktree (a `.git` file, `gitdir: <path>`) its repository's common folder, where git
- * reads `info/` for every worktree (skills-agents, W8j-skfind-gitexclude). Null with no git.
+ * reads `info/` for every worktree (skills-agents, W8j-skfind-gitexclude). Null with no git. Only
+ * `linkedWorktree` (a run's skills copy in a person's own folder) follows a `.git` file; any other
+ * `.git` that is not a folder of its own, a link included, is refused (U-114): Forerunner's task
+ * folders, copies and project folders are its own clones, and a run's command can plant one.
  */
-function excludeGitDirOf(dir: string): string | null {
+function excludeGitDirOf(dir: string, linkedWorktree = false): string | null {
   const own = gitDirOf(dir);
   if (own) return own;
   const file = join(dir, ".git");
+  let st: ReturnType<typeof lstatSync>;
   try {
-    if (!statSync(file).isFile()) return null;
+    st = lstatSync(file);
+  } catch {
+    return null;
+  }
+  if (!linkedWorktree || !st.isFile())
+    throw new ForerunnerError("path_not_allowed", gitNotOwnFolderSentence(dir));
+  try {
     const m = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(file, "utf8"));
     if (!m?.[1]) return null;
     const linked = resolve(dir, m[1]);
@@ -150,13 +203,12 @@ function excludeGitDirOf(dir: string): string | null {
 export function excludeNeverPushed(
   dir: string,
   folders: readonly string[] = NEVER_PUSHED,
-  opts: { dropOthers?: boolean } = {},
+  opts: { dropOthers?: boolean; linkedWorktree?: boolean } = {},
 ): boolean {
-  const gitDir = excludeGitDirOf(dir);
+  const gitDir = excludeGitDirOf(dir, opts.linkedWorktree);
   if (!gitDir) return false;
-  const info = join(gitDir, "info");
-  mkdirSync(info, { recursive: true });
-  const file = join(info, "exclude");
+  const file = excludeFileOf(dir, gitDir);
+  mkdirSync(dirname(file), { recursive: true });
   const had = existsSync(file) ? readFileSync(file, "utf8") : "";
   const wanted = new Set(folders.map((f) => `/${f}/`));
   const stale = new Set(
@@ -191,12 +243,14 @@ export const COMMAND_CACHES_EXCLUDE_HEAD =
  * wrote are kept); false when the clone has no git. For a clone or a folder Forerunner commits
  * in, never this computer's copy of a repository, which is the person's own.
  */
-export function excludeCommandCaches(dir: string): boolean {
-  const gitDir = excludeGitDirOf(dir);
+export function excludeCommandCaches(
+  dir: string,
+  opts: { linkedWorktree?: boolean } = {},
+): boolean {
+  const gitDir = excludeGitDirOf(dir, opts.linkedWorktree);
   if (!gitDir) return false;
-  const info = join(gitDir, "info");
-  mkdirSync(info, { recursive: true });
-  const file = join(info, "exclude");
+  const file = excludeFileOf(dir, gitDir);
+  mkdirSync(dirname(file), { recursive: true });
   const had = existsSync(file) ? readFileSync(file, "utf8") : "";
   const lines = new Set(had.split(/\r?\n/).map((l) => l.trim()));
   const missing = COMMAND_CACHE_PATTERNS.filter((l) => !lines.has(l));
@@ -379,8 +433,12 @@ function readMarker(worktree: string): CopyInMarker | null {
 function writeMarker(worktree: string, m: CopyInMarker): void {
   const file = markerFile(worktree);
   if (!file) throw new ForerunnerError("not_found", `not a git worktree: ${worktree}`);
-  writeFileSync(`${file}.tmp`, JSON.stringify(m), "utf8");
-  renameSync(`${file}.tmp`, file);
+  // U-114: a name a run's command left at `<marker>.tmp` (a link to a file of the person's) is
+  // removed, never written through; `wx` makes the file new.
+  const tmp = `${file}.tmp`;
+  rmSync(tmp, { recursive: true, force: true });
+  writeFileSync(tmp, JSON.stringify(m), { encoding: "utf8", flag: "wx" });
+  renameSync(tmp, file);
 }
 
 function dropMarker(worktree: string): void {
@@ -468,6 +526,26 @@ export interface LocalOnlyCopyBack {
   skipped: string[];
   /** The task title the marker recorded (the beside names carry it). */
   taskTitle: string;
+  /**
+   * U-114: the sentence for the task's result when nothing was copied back because the marker
+   * named another folder than the project's own Local only folder (`localOnlyRefusedSentence`).
+   */
+  refused?: string;
+}
+
+/** The start of the sentence a task's result carries when Local only was not copied back. */
+export const LOCAL_ONLY_NOT_COPIED_BACK = "Local only was not copied back after this run";
+
+/**
+ * U-114 (ADR 0126 item 3): why a run's Local only copy was not copied back. `expected` is the
+ * project's own Local only folder, null when it has none on this computer now.
+ */
+export function localOnlyRefusedSentence(expected: string | null): string {
+  const why =
+    expected === null
+      ? "this project has no Local only folder on this computer now"
+      : "Forerunner's note in the task's git folder names another folder than this project's Local only";
+  return `${LOCAL_ONLY_NOT_COPIED_BACK}: ${why}, so nothing was written outside the task's folder and the run's changes to Local only files were not kept.`;
 }
 
 /** `<task title>` as a part of a file name on Windows and Linux: no `<>:"/\|?*`, at most 50. */
@@ -684,8 +762,17 @@ function writeWhole(from: string, to: string): void {
  * The run's changes copied back into the project's Local only folder by the rules above, then
  * the worktree's copy and the marker removed. Null when the worktree holds no copy in. A copy
  * in that never finished (`copying`) only has its partial copy removed: no run used it.
+ *
+ * U-114 (ADR 0126 item 3): the marker is in the folder's `.git`, which a run's command can
+ * write, so the folder it names is checked against `expectedSource`, the project's own Local only
+ * folder as Forerunner finds it now (null: none). Another folder, a path through a link to the
+ * same one, or none expected: nothing is written anywhere, the copy and the marker are removed,
+ * and `refused` says so.
  */
-export function copyLocalOnlyBack(worktree: string): LocalOnlyCopyBack | null {
+export function copyLocalOnlyBack(
+  worktree: string,
+  expectedSource: string | null,
+): LocalOnlyCopyBack | null {
   const marker = readMarker(worktree);
   if (!marker) return null;
   const local = join(worktree, LOCAL_ONLY_DIR);
@@ -695,6 +782,18 @@ export function copyLocalOnlyBack(worktree: string): LocalOnlyCopyBack | null {
     skipped: [],
     taskTitle: marker.taskTitle,
   };
+  if (expectedSource === null || resolve(marker.source) !== resolve(expectedSource)) {
+    logger.warn(
+      "Local only: the note names another folder than the project's; nothing copied back",
+      {
+        expected: expectedSource !== null,
+      },
+    );
+    out.refused = localOnlyRefusedSentence(expectedSource);
+    rmSync(local, { recursive: true, force: true });
+    dropMarker(worktree);
+    return out;
+  }
   if (marker.state === "in") {
     const { files, skipped } = regularFilesUnder(local);
     out.skipped = skipped;
@@ -787,8 +886,16 @@ export function keptBesideSentence(back: LocalOnlyCopyBack | null): string | nul
 /**
  * At the daemon's start: every worktree under `worktreeRoot` that holds a copy in (the app was
  * closed or crashed during a run) is copied back by the same rules. Returns how many were.
+ * `expectedFor` names the project's own Local only folder for a worktree (by its folder's name;
+ * null: no task or project by that name, or no Local only folder now), and a marker that names
+ * another is refused (U-114, `copyLocalOnlyBack`: the copy and the marker are removed, and a log
+ * line says so). When `expectedFor` itself fails, the worktree is left as it is, for the next
+ * start.
  */
-export function recoverLocalOnlyCopies(worktreeRoot: string): number {
+export async function recoverLocalOnlyCopies(
+  worktreeRoot: string,
+  expectedFor: (worktreeName: string) => Promise<string | null>,
+): Promise<number> {
   let names: string[];
   try {
     names = readdirSync(worktreeRoot);
@@ -800,7 +907,14 @@ export function recoverLocalOnlyCopies(worktreeRoot: string): number {
     const dir = join(worktreeRoot, name);
     try {
       if (!hasLocalOnlyCopy(dir)) continue;
-      const back = copyLocalOnlyBack(dir);
+      const back = copyLocalOnlyBack(dir, await expectedFor(name));
+      if (back?.refused) {
+        logger.warn("Local only: a run's copy not copied back at the start", {
+          worktree: name,
+          why: back.refused,
+        });
+        continue;
+      }
       n++;
       logger.info("Local only: a run's copy recovered at the start", {
         worktree: name,

@@ -3492,7 +3492,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // merged-copy: a run's Local only copy the app left when it closed or crashed during the run
   // is copied back now, before any session starts.
   try {
-    executor.recoverLocalOnly();
+    // U-114: into each project's own Local only folder only (`localOnlyFor` above).
+    await executor.recoverLocalOnly();
   } catch (e) {
     logger.warn("Local only copies not recovered at the start", { error: errorMessage(e) });
   }

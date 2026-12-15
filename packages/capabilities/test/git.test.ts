@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   symlinkSync,
   utimesSync,
@@ -24,8 +25,11 @@ import {
   tokenHeaderKey,
 } from "../src/githost/git.ts";
 import {
+  copyLocalOnlyBack,
   dropKeptSame,
+  excludeCommandCaches,
   excludeNeverPushed,
+  hasLocalOnlyCopy,
   isNeverPushed,
   keepLocalOnlyFromCheckout,
   NEVER_PUSHED,
@@ -1766,5 +1770,97 @@ describe("U-114: a repository a run makes inside the task folder stays inert", (
     expect((await run(["git", "ls-tree", "HEAD", "sub"], { cwd: dir })).stdout).toContain(pointer);
     expect(await g.stagedFiles()).toEqual([]);
     expect(t.ran()).toBe("");
+  });
+});
+
+/**
+ * U-114 (ADR 0126 item 3): a run's command can replace the folder's `.git` with a link, or with
+ * a file that names another git folder (`gitdir: <path>`). Forerunner's own writes there (its
+ * exclude lines, its Local only note) never go through either.
+ */
+describe("U-114: Forerunner writes nothing through a .git that is not a folder of its own", () => {
+  /** A clone at `<root>/a` and a git folder elsewhere, with what is in its `info/`. */
+  async function folders() {
+    const root = mkdtempSync(join(tmpdir(), "fr-gitlink-"));
+    const elsewhere = join(root, "elsewhere");
+    await run(["git", "init", "-q", elsewhere]);
+    const dir = join(root, "a");
+    mkdirSync(dir, { recursive: true });
+    const info = () => readdirSync(join(elsewhere, ".git", "info")).sort();
+    return { root, dir, elsewhere: join(elsewhere, ".git"), info };
+  }
+
+  it("the exclude lines refuse a .git link and a .git file; a skills copy in a linked worktree still gets its line", async () => {
+    for (const kind of ["link", "file"] as const) {
+      const f = await folders();
+      const had = f.info();
+      if (kind === "link") symlinkSync(f.elsewhere, join(f.dir, ".git"), "junction");
+      else writeFileSync(join(f.dir, ".git"), `gitdir: ${f.elsewhere}\n`);
+      const sentence =
+        /^The \.git in .+ is not a folder of its own \(a link, or a file naming another git folder\); Forerunner writes nothing through it\.$/;
+      expect(() => excludeNeverPushed(f.dir)).toThrow(sentence);
+      expect(() => excludeCommandCaches(f.dir)).toThrow(sentence);
+      expect(f.info()).toEqual(had);
+      expect(existsSync(join(f.elsewhere, "info", "exclude"))).toBe(had.includes("exclude"));
+      if (had.includes("exclude"))
+        expect(readFileSync(join(f.elsewhere, "info", "exclude"), "utf8")).not.toContain(
+          "Forerunner",
+        );
+    }
+    // A person's own linked worktree (skills copy in, W8j-skfind-gitexclude): still followed.
+    const { url } = await bareRepo();
+    const root = mkdtempSync(join(tmpdir(), "fr-linked-"));
+    const main = join(root, "main");
+    await new GitOps({ cwd: main, identity }).clone(url);
+    await run(["git", "worktree", "add", "-q", join(root, "wt"), "-b", "side"], { cwd: main });
+    expect(
+      excludeNeverPushed(join(root, "wt"), [".forerunner-skills"], { linkedWorktree: true }),
+    ).toBe(true);
+    expect(readFileSync(join(main, ".git", "info", "exclude"), "utf8")).toContain(
+      "/.forerunner-skills/",
+    );
+  });
+
+  it("the exclude lines refuse a link at .git/info or .git/info/exclude", async () => {
+    for (const at of ["info", "info/exclude"] as const) {
+      const root = mkdtempSync(join(tmpdir(), "fr-infolink-"));
+      const dir = join(root, "a");
+      await run(["git", "init", "-q", dir]);
+      const outside = join(root, "outside");
+      mkdirSync(outside, { recursive: true });
+      writeFileSync(join(outside, "exclude"), "# the person's\n");
+      const planted = join(dir, ".git", ...at.split("/"));
+      rmSync(planted, { recursive: true, force: true });
+      symlinkSync(
+        at === "info" ? outside : join(outside, "exclude"),
+        planted,
+        at === "info" ? "junction" : "file",
+      );
+      const sentence = new RegExp(
+        `^The \\.git in .+ has a link at ${at}; Forerunner writes nothing through it\\.$`,
+      );
+      expect(() => excludeNeverPushed(dir)).toThrow(sentence);
+      expect(() => excludeCommandCaches(dir)).toThrow(sentence);
+      expect(readFileSync(join(outside, "exclude"), "utf8")).toBe("# the person's\n");
+    }
+  });
+
+  it("Forerunner's Local only note is never read or removed through a .git link", async () => {
+    const f = await folders();
+    const outside = join(f.root, "outside");
+    mkdirSync(outside, { recursive: true });
+    const project = join(f.root, "project", "Local only");
+    mkdirSync(project, { recursive: true });
+    writeFileSync(
+      join(f.elsewhere, "forerunner-local-only.json"),
+      JSON.stringify({ source: project, taskTitle: "x", state: "in", files: {}, at: "x" }),
+    );
+    symlinkSync(f.elsewhere, join(f.dir, ".git"), "junction");
+    mkdirSync(join(f.dir, "Local only"), { recursive: true });
+    writeFileSync(join(f.dir, "Local only", "x.txt"), "the run's\n");
+    expect(hasLocalOnlyCopy(f.dir)).toBe(false);
+    expect(copyLocalOnlyBack(f.dir, project)).toBeNull();
+    expect(readdirSync(project)).toEqual([]);
+    expect(existsSync(join(f.elsewhere, "forerunner-local-only.json"))).toBe(true);
   });
 });

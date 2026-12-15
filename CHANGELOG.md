@@ -488,6 +488,12 @@ Problems and their status, released or not, are tracked in
   stays allowed. Forerunner's own git no longer looks into a git repository the run made inside
   its folder, so a program that repository's own settings name does not run either; the files
   in such a repository stay in the task's folder and are not part of the pull request (U-114).
+- A run that rewrites the note Forerunner keeps in its folder's `.git` no longer gets its Local
+  only files copied into another folder of this computer: they go back only into the project's
+  own Local only folder, and when the note names another, nothing is copied back and the task's
+  result says "Local only was not copied back after this run: ...". A `.git` that a run replaced
+  with a link or with a file naming another git folder is refused before Forerunner writes there
+  or runs git in that folder (U-114).
 - Dependencies moved to their patched releases: cross-spawn 7.1 (command injection when a batch
   file is started on Windows, GHSA-ghv9-86vm-4v8m; it comes with the MCP SDK, and Forerunner
   starts connector processes itself), react-router 7.18.5 or later (GHSA-2rq8-3rm6-2w8f,

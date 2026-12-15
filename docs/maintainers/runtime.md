@@ -5182,7 +5182,12 @@ id or a raw instant, since plain `git log` shows it to the person: L3-run-11, re
 since the executor commits only a baseline before each run and the last task's files stayed uncommitted (live, 2026-11-02).
 A status write that fails, such as the refusal of a link a run left at `docs` (U-113), still
 leaves the session's work committed; the failure is thrown after the commit, so the session's
-log says "The status update was not written: ..." and no `docs.status_written` follows. Every
+log says "The status update was not written: ..." and no `docs.status_written` follows. A
+project folder whose `.git` a run's command replaced with a link or a `gitdir:` file gets no git
+command at the session's end (`refuseForeignGit` before `git.init` and `pinLineEndings`; U-114,
+ADR 0126 item 3: before, `core.autocrlf`, the exclude lines and the session's commit went into
+the repository the link named): the status file is still written, the commit is not made
+(`commit: null`), and the log says "the session's work was not committed in the folder". Every
 docs write on a repository first makes sure the default branch exists (`ensureBaseBranch`, ADR
 0106): an empty repository gets the doc set as its first commit there (`scaffoldProject`
 answers `firstCommit: true`, `branch` the default branch, no PR; `summary_cache.docs.first_commit`).
@@ -8524,7 +8529,13 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
   run's warning event carries), and the removal at the run's end and the sweep at the next start
   never remove through one (review of c0f4b8ab; before, the copy removed `<target>/<run key>`
   and wrote the skill there; `skills-copy-in.test.ts`, with a junction, which Windows makes
-  without any right);
+  without any right). Its line in `.git/info/exclude` (`excludeNeverPushed(workDir, ...,
+  { linkedWorktree: true })`) still reaches a person's own linked worktree through its `.git`
+  file, the one caller that follows one; a `.git` link, or a link at `.git/info` or
+  `.git/info/exclude`, is refused (U-114, capabilities.md), and the run's warning says so. In a
+  task folder `executeIn` has refused a `.git` that is not a folder of its own before the run;
+  a `.git` file a run's command leaves there is followed for this one line only until the next
+  run's check;
   `inOtherRunsCopy(path, runId)` is checked by the hooks for every tool's path fields and by the
   daemon tools (`list_dir` leaves other runs' copies out).
 - **After-start lines** (`skills/agents.ts`): `afterSessionCause` reads the audit rows since the
@@ -9171,8 +9182,10 @@ default branch as the host has it after every merge, not only at a session's end
 its real path ends in its own name; U-113, review of 8d3b8014: a `statSync` followed a link there,
 and each run's Local only files were copied back where it pointed); the PR executor copies the
 folder into the task's worktree before the inner run and back after it, removes the worktree's
-copy, and recovers one a crash left at the next run and at compose (`executor.recoverLocalOnly()`
-before any session starts). The review never sees it: the copy is gone by then,
+copy, and recovers one a crash left at the next run and at compose (`await
+executor.recoverLocalOnly()` before any session starts; since U-114 only into the project's own
+folder as `localOnlyFor` finds it then, never the folder the note in the task folder's `.git`
+names, which a run's command can rewrite: capabilities.md, ADR 0126 item 3). The review never sees it: the copy is gone by then,
 `projectFileList`, `untestedFiles` and `pagesToTry` skip it, and the worktree's exclude keeps it
 out of the critic's untracked list. The merge step's GitOps (`loop/merge.ts`, bringing the base
 in) sets `neverPush` too. The brief's git lines (`executor.ts` `gitConstraints`,

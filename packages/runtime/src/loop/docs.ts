@@ -32,6 +32,7 @@ import {
   plainFolder,
   type RepoRef,
   readForerunnerMarker,
+  refuseForeignGit,
   regularFilesUnder,
   resolveGitToken,
   sameFolderName,
@@ -1568,6 +1569,10 @@ export class ProjectDocs implements ProjectDocsPort {
         identity: this.deps.identity ?? WORKSPACE_IDENTITY,
         untranslated: true,
       });
+      // U-114 (ADR 0126 item 3): a `.git` a run's command replaced with a link or a `gitdir:`
+      // file is refused before any git command, so no config, exclude line or commit goes where
+      // it points; the status above is the folder's own file and stays written.
+      refuseForeignGit(dir);
       if (!existsSync(join(dir, ".git"))) await git.init("main");
       // W15-11: a project folder made before git.init pinned our line endings says so too; a
       // failure is logged, never fatal (the commit goes on).

@@ -102,7 +102,9 @@ export class SkillCopies {
     key: string,
     skills: readonly SkillToCopy[],
   ): Record<string, string> {
-    excludeNeverPushed(workDir, [SKILLS_COPY_DIR]);
+    // A person's own linked worktree (`.git` file) keeps its line where git reads it; a `.git`
+    // link is refused (U-114).
+    excludeNeverPushed(workDir, [SKILLS_COPY_DIR], { linkedWorktree: true });
     const rel: Record<string, string> = {};
     for (const s of skills) {
       const into = join(root, s.name);

@@ -36,6 +36,7 @@ import {
   LOCAL_ONLY_DIR,
   NEVER_PUSHED,
   recoverLocalOnlyCopies,
+  refuseForeignGit,
   underNeverPushed,
 } from "./local-only.ts";
 import { pushFailedWords, pushFailure } from "./push-words.ts";
@@ -1730,9 +1731,16 @@ export class PrTaskExecutor implements TaskExecutor {
   /**
    * At the daemon's start (merged-copy): a run's Local only copy that was never copied back (the
    * app closed or crashed during the run) is copied back now, by the same rules. Returns how many.
+   * U-114 (ADR 0126 item 3): only into the project's own Local only folder as `localOnlyFor`
+   * finds it now, for the task whose folder it is; a note naming another folder is refused.
    */
-  recoverLocalOnly(): number {
-    return recoverLocalOnlyCopies(this.deps.worktreeRoot);
+  async recoverLocalOnly(): Promise<number> {
+    const folderFor = this.deps.localOnlyFor;
+    return recoverLocalOnlyCopies(this.deps.worktreeRoot, async (name) => {
+      if (!folderFor) return null;
+      const task = await this.deps.store.task.get(name);
+      return task && safeSegment(task.id) === name ? folderFor(task) : null;
+    });
   }
 
   /**
@@ -1752,10 +1760,15 @@ export class PrTaskExecutor implements TaskExecutor {
   ): TaskExecutor {
     const folderFor = this.deps.localOnlyFor;
     if (!folderFor) return inner;
-    const back = () => {
+    // U-114 (ADR 0126 item 3): every copy back goes only into the project's own folder as found
+    // here (`source`), never the one the note in the folder's `.git` names; a note naming another
+    // is refused and the task's result says so.
+    const back = (source: string | null) => {
       try {
-        const words = keptBesideSentence(copyLocalOnlyBack(dir));
-        if (words) this.localOnlyWords.set(task.id, words);
+        const b = copyLocalOnlyBack(dir, source);
+        const words = b?.refused ?? keptBesideSentence(b);
+        const had = this.localOnlyWords.get(task.id);
+        if (words) this.localOnlyWords.set(task.id, had ? `${had} ${words}` : words);
       } catch (e) {
         // The marker stays: the next run or the next start copies back by the same rules.
         this.logger.warn("Local only not copied back", { taskId: task.id, error: errorMessage(e) });
@@ -1763,8 +1776,8 @@ export class PrTaskExecutor implements TaskExecutor {
     };
     return {
       execute: async (c) => {
-        if (hasLocalOnlyCopy(dir)) back();
         const source = await folderFor(task);
+        if (hasLocalOnlyCopy(dir)) back(source);
         if (!source) return inner.execute(c);
         if ((await git.trackedUnder("HEAD", [LOCAL_ONLY_DIR]))?.length) {
           const why = "Local only: the task's branch has a folder of that name; none copied in";
@@ -1784,13 +1797,13 @@ export class PrTaskExecutor implements TaskExecutor {
             taskId: task.id,
             error: errorMessage(e),
           });
-          back();
+          back(source);
           return inner.execute(c);
         }
         try {
           return await inner.execute(c);
         } finally {
-          back();
+          back(source);
         }
       },
     };
@@ -1835,6 +1848,9 @@ export class PrTaskExecutor implements TaskExecutor {
     ran: { paid: boolean },
   ): Promise<TaskExecutionResult> {
     const { task } = ctx;
+    // U-114 (ADR 0126 item 3): a `.git` a run's command replaced with a link or a `gitdir:` file
+    // is refused before any git command, so neither git nor Forerunner writes through it.
+    refuseForeignGit(dir);
     let branch = task.branch || this.deps.branchFor?.(task) || taskBranchName(task);
     mkdirSync(this.deps.worktreeRoot, { recursive: true });
     const auth = gitAuthFor(await resolveGitToken(this.deps.token), target.clone);
@@ -3904,6 +3920,9 @@ export class PrTaskExecutor implements TaskExecutor {
   private async inWorkspace(ctx: ExecuteCtx, dir: string): Promise<TaskExecutionResult> {
     const { task } = ctx;
     mkdirSync(dir, { recursive: true });
+    // U-114: a `.git` that is not a folder of its own (a run's command can leave one) is refused
+    // before git or Forerunner writes through it.
+    refuseForeignGit(dir);
     // The workspace's own commits (a baseline per run) never depend on the person's git
     // setup: many machines have no user.name / user.email, and git refuses to commit without
     // them (found by Windows CI).
