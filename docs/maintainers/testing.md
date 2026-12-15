@@ -3256,7 +3256,8 @@ the split, there were none, so no artifact was made. The secret scan with `--log
 folders of the machine it runs on, so each job that runs tests scans its own. vitest's `--shard`
 sorts the unit files by a hash of their path and cuts the sorted list into as many parts as there
 are shards: the parts hold every file once (with two shards, 317 and 317 of 634 at e01c51ba, 319
-and 319 of 638 at 8b716ba4; with three, 229, 228 and 228 of 685 on 2026-12-14, below). The same
+and 319 of 638 at 8b716ba4; with three, 229, 228 and 228 of 685 on 2026-12-14 and 230, 229 and
+229 of 688 on 2026-12-15, below). The same
 file set always splits the same way; adding or removing files can move a file near a cut to the
 next part. `packages/voice/test/local-helpers.test.ts`, 317th of 634 at e01c51ba, ran in
 `unit tests 1 of 2`; after four unit files were added it was 320th of 638 and ran in
@@ -3316,14 +3317,14 @@ goes where `FORERUNNER_TEST_PG` is set. When a job's slowest measured run times 
 `timeout-minutes`, split the job (another `--shard`, or another job), never raise the limit.
 `--shard` divides files, not cases: a job is never shorter than its longest file. That was
 `real-daemon.test.ts` for `app tests (ubuntu-latest)` until it was split (below) and is
-`dependent-branches-merge.test.ts` for `unit tests 3 of 3 (windows-latest)` (517th of 685 in
-hash order on 2026-12-14, past the cut after 457; 482nd of 638 at 8b716ba4, in the second of two
-shards); when either nears its limit, split the file. A shard is also never shorter than the
-start of its longest file plus that file's time, so a unit file that takes 100 s or more on
-windows-latest goes into `LONG_FILES` (`testenv/src/long-files-first.ts`) with the seconds it took
-there and the run it was read from, and a file split in two goes in as its halves. Changing the
-number of shards means changing the job's `name`, the matrix, `--shard` and this section
-together; `testenv/test/long-files-first.test.ts` reads the three from ci.yml.
+`dependent-branches-merge.test.ts` for `unit tests 3 of 3 (windows-latest)` (519th of 688 in
+hash order on 2026-12-15, past the cut after 459; 517th of 685 on 2026-12-14; 482nd of 638 at
+8b716ba4, in the second of two shards); when either nears its limit, split the file. A shard is
+also never shorter than the start of its longest file plus that file's time, so a unit file that
+takes 100 s or more on windows-latest goes into `LONG_FILES` (`testenv/src/long-files-first.ts`)
+with the seconds it took there and the run it was read from, and a file split in two goes in as its
+halves. Changing the number of shards means changing the job's `name`, the matrix, `--shard` and
+this section together; `testenv/test/long-files-first.test.ts` reads the three from ci.yml.
 
 ### Three Windows unit shards (CI run of 2d9dab5f, 2026-12-14)
 
@@ -3406,10 +3407,11 @@ round; a round that grows past about 600 s on windows-latest is split by its sta
 same way, each part with only what it sets up, and its parts go into `LONG_FILES`.
 
 `vitest list --shard` lists every file whatever the shard, so the shard lists were checked
-another way: `testenv/test/long-files-first.test.ts` cuts the 685 unit files with the sequencer
+another way: `testenv/test/long-files-first.test.ts` cuts the unit files with the sequencer
 vitest uses, for the N that ci.yml names, and finds each file in exactly one shard (229, 228 and
-228). The 52 cases of the two order files pass alone: 39 in 176 s and 13 in 47 s on the 4-CPU
-development machine under `/tmp/frbench/heavy.lock` with the 36-character TMPDIR.
+228 of 685 on 2026-12-14; 230, 229 and 229 of 688 on 2026-12-15, below). The 52 cases of the two
+order files pass alone: 39 in 176 s and 13 in 47 s on the 4-CPU development machine under
+`/tmp/frbench/heavy.lock` with the 36-character TMPDIR.
 
 No output for 17 minutes. The log of job 151978170729 is one file of 24,423 lines that GitHub
 stores in blocks; a view of its first blocks ends at 20:27:33, the start of the next block. The
@@ -3495,13 +3497,85 @@ every file, and the approvals web tests. Jobs `installers` and `drop-unchecked` 
 whole: GitHub gives a matrix job one result, success only when all three jobs succeeded.
 `scripts/desktop-workflow.test.ts` pins the matrix and the commands, and cuts the UI files with
 vitest's `BaseSequencer` for each system's shards: every UI file is in exactly one shard (83 and 83
-on windows-latest, 166 on ubuntu-22.04). The two lists of the table are that cut (the same 83 and 83
-files), and pnpm hands `--shard` to vitest:
+on windows-latest, 166 on ubuntu-22.04, on 2026-12-14; 84 and 84, 168, on 2026-12-15, below). The
+two lists of the table are the cut of 2026-12-14 (the same 83 and 83 files), and pnpm hands
+`--shard` to vitest:
 `pnpm --filter @forerunner/ui test --shard=1/2 test/test-tmp.test.ts` runs that one file, and
 `--shard=2/2` runs none. When `two-installs-feed-tail.test.ts` nears the limit, it is split by its
 describes, as the real-daemon files were. At its slowest time (1334.6 s, 22.2 minutes) shard 2's job
 is 30.7 minutes with the margin: 22.3 minutes predicted Duration, plus 1.3, times 1.3, the table's
 figure.
+
+### The first run of the split, and the shards after the U-109 and U-110 join (2026-12-15)
+
+The first run with three Windows unit shards and two Windows UI unit shards was 72de8ccb's (CI run
+49468081690, Desktop app run 49468081702, every check green). Its shard jobs, in minutes from the
+job's start to its end (test step and vitest's summary as above), and the job times 1.3:
+
+| Job (limit) | Job id | Job | Test step | vitest Duration (s) | Files | Sum of file times (s) | Its files of 200 s or more (s) | Job × 1.3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `unit tests 1 of 3 (windows-latest)` (60) | 152281338454 | 19.12 | 17.92 | 1068.4 | 229 | 2865.5 | `intake-docs-orders-added` 885.6, `intake-docs-orders` 684.8, `intake-docs-no-conflict` 414.6, `pr-executor` 229.5 | 24.9 |
+| `unit tests 2 of 3 (windows-latest)` (60) | 152281338933 | 10.95 | 9.88 | 589.8 | 228 | 1389.1 | `intake-docs-orders-pushed` 345.3 | 14.2 |
+| `unit tests 3 of 3 (windows-latest)` (60) | 152281338856 | 23.02 | 22.00 | 1315.6 | 228 | 2805.2 | `dependent-branches-merge` 1309.8, `intake-docs-own-head` 496.2 | 29.9 |
+| `UI unit tests 1 of 2 (windows-latest)` (60) | 152281338797 | 20.07 | 19.28 | 1142.4 (and 11.3 approvals web) | 83 | 2923.9 | `two-installs` 904.6, `real-daemon-repository` 396.5, `real-daemon-github-waits` 318.6, `real-daemon-skills` 305.2, `real-daemon-sessions` 241.6, `real-daemon-budgets` 220.6 | 26.1 |
+| `UI unit tests 2 of 2 (windows-latest)` (60) | 152281338788 | 18.63 | 18.02 | 1071.9 | 83 | 2991.0 | `two-installs-feed-tail` 934.2, `real-daemon-merge` 662.7, `real-daemon-tasks` 276.2, `real-daemon-core` 203.8, `real-daemon-takeout` 200.0 | 24.2 |
+
+The other jobs of the two runs, with the job times 1.3 in brackets: `check (ubuntu-latest)` 18.40
+(23.9), `check (windows-latest)` 12.80 (16.6), `app tests (ubuntu-latest)` 13.00 (16.9),
+`UI unit tests (ubuntu-22.04)` 12.78 (16.6), `tauri build (windows-latest)` 18.25 (23.7),
+`tauri build (ubuntu-22.04)` 7.95 (10.3), and the four short jobs, the desktop window check and the
+installers 0.78 to 2.38 (at most 3.1). Every unit file of 100 s or more in the three shards is in
+`LONG_FILES`, and each shard started its listed files first. `UI unit tests 1 of 2` is bound by
+`two-installs.test.ts`, which is not among the three largest files of its shard: its first output
+came 239 s after vitest's start. The schedule of three workers above (each file its measured time
+plus 1.8 s, in the sequencer's order for the unit shards and in size order for the UI shards), on
+72de8ccb's own cut and file times, gives the five Durations within −0.9% to +2.3% (1093.2, 601.7,
+1311.6, 1131.9 and 1066.4 s).
+
+After the join of U-109 and U-110 the unit suite has 688 files and the UI suite 168. vitest's cut
+gives 230, 229 and 229 unit files: `packages/runtime/test/plan-files.test.ts` and
+`packages/runtime/test/skills-brief-text.test.ts` are new in shard 1,
+`packages/capabilities/test/windows-names-copy.test.ts` is new in shard 3, and
+`packages/capabilities/test/security-email.test.ts` moved from shard 1 to shard 2 (the cuts are
+after the 230th and the 459th file in hash order). The UI cut gives 84 and 84:
+`real-daemon-plan-files.test.ts` is new in shard 1 and `real-daemon-wincopy.test.ts` in shard 2, and
+no file moved. The Windows times taken for the files that are new or grew (local times on the
+4-CPU development machine under `/tmp/frbench/heavy.lock` with the 36-character TMPDIR):
+
+- `real-daemon-skills.test.ts` (two cases added): 305.2 s times its local growth, 46.09 to 54.43 s
+  of test time: 360 s. `real-daemon-github-limit.test.ts` (one case grew): 172.8 s times 39.92 /
+  33.82: 204 s.
+- `real-daemon-plan-files.test.ts` (new, 20.04 s locally) and `real-daemon-wincopy.test.ts` (new,
+  4.92 s): eight times their local time, the top of the six to eight times of git-heavy cases above:
+  160 and 39 s.
+- The three new unit files took 2.0 s of test time locally together; at eight times, 0.1 s
+  (`plan-files`), 7.9 s (`skills-brief-text`) and 7.8 s plus 30 s for the case of
+  `windows-names-copy.test.ts` that runs only on Windows (a clone that Git for Windows refuses):
+  38 s.
+- `dependent-branches-merge.test.ts`: U-110's clone now clones without a checkout, reads the tree's
+  names and then checks out, four more git starts for each clone that checks out; the file makes 187
+  such clones. Locally it took 338.2 s of test time, and 370.5 s with the old clone put back: no
+  slowdown measured, within the machine's noise. The table gives it 1309.8 s and, in brackets,
+  1384.8 s: 75 s more, 0.1 s for each added git start on windows-latest, an assumption, not a
+  measurement.
+
+Predicted at 72de8ccb's file times with these, and the job with the margin on a runner as fast as
+72de8ccb's and on one 1.37 and 1.5 times slower ((predicted Duration × that factor + setup) × 1.3,
+with 3 minutes of setup for a unit shard and 1.3 for a UI shard, as above):
+
+| Shard | Files | Sum of file times (s) | Predicted Duration (min) | Job with the margin, runner as 72de8ccb's (1.37, 1.5 times slower) |
+| --- | --- | --- | --- | --- |
+| `unit tests 1 of 3 (windows-latest)` | 230 | 2871 | 18.3 | 27.6 (36.4, 39.5) |
+| `unit tests 2 of 3 (windows-latest)` | 229 | 1391 | 10.0 | 16.9 (21.8, 23.5) |
+| `unit tests 3 of 3 (windows-latest)` | 229 | 2843 (2918) | 21.9 (23.1) | 32.3 (42.8, 46.5); with the 75 s, 33.9 (45.1, 49.0) |
+| `UI unit tests 1 of 2 (windows-latest)` | 84 | 3139 | 19.0 | 26.4 (35.6, 38.8) |
+| `UI unit tests 2 of 2 (windows-latest)` | 84 | 3062 | 18.2 | 25.3 (34.1, 37.1) |
+
+No job is near its limit, so the 1.3 rule asks for no new shard. Shard 3 stays bound by
+`dependent-branches-merge.test.ts` alone: at its slowest time measured, 2081 s, its job is 49.0
+minutes with the margin (34.7 minutes plus 3, times 1.3), and with 112 s more for the clone (the
+75 s on a runner 1.5 times slower, the same assumption), 2193 s, 51.4 minutes of its 60. It is still
+the next file to split.
 
 ### The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)
 
