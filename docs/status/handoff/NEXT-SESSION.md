@@ -15,6 +15,69 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-15 08:13 UTC (U-109 and U-110 joined; step 3 at 24 of 27 once CI is green)
+
+**Head: this status note**, on top of the join of U-109 and U-110 (`merge/step3-sg`) onto
+72de8ccb. It goes to `claude/nifty-knuth-f9udt0` with the next push.
+
+- **The work branch after the 01:54 note: 72de8ccb** (U-111, U-112 and the Windows CI split). CI
+  on it (runs 49468081690 and 49468081702, started 05:04 UTC): all 18 checks done at 05:27 UTC,
+  17 passed and "no installers from a red run" skipped as designed; the installers were built.
+- **This push:**
+  - U-109 (agents may skip skills the person switched on), `fix/step3-skills` at de3ccbd8: a
+    task's specialist gets the text of each skill the task has in its instructions when it
+    starts, so it follows them without choosing to read them; the session log says which skills
+    it got in full.
+  - U-110, `fix/step3-github` at 145b45e1: a paid task whose pull request GitHub's limit refuses
+    is done with its work kept, and the next Start after the limit opens the pull request with no
+    model call; a task whose check names a file another task of the plan writes waits for that
+    task; on Windows a repository with names Windows cannot hold makes no broken copy, and the
+    Files tab names the files to rename.
+  - Where they meet the work already joined (no fault found; each pinned by a real-daemon case):
+    - U-109 with U-112 (13ebfd05, `apps/ui/test/real-daemon-skills.test.ts`): a run whose skills
+      read holds past the wait, or gives up on starts with the skills read before, still quotes
+      release-notes in its first request, and the log says the wait, the read and the full text in
+      that order. A change to the read's fallback to the copy's last fetch
+      (`RepoSkills.readRepository` in `packages/runtime/src/skills/repo.ts`) turned the second case
+      red.
+    - U-110 with U-107 and U-112 (da7b0888, `real-daemon-github-limit.test.ts`): the paid task
+      kept for GitHub's limit is not listed as a pull request waiting; after the limit it opens one
+      pull request, Merge merges it once, and the start check lists no pull request waiting.
+    - U-110 with U-111 (484be438 and 35281715, `real-daemon-plan-files.test.ts`): a task the plan
+      check made wait reads 'Waiting for "..."' and "It runs once that is done.", offers Pause,
+      Edit, Change what it waits for and Cancel, no Answer, and makes no Needs-you card. The
+      Overview's Next shows three lines, the ready tasks before the waiting ones, so the case
+      pauses the about and contact pages and the styles while the home page runs: Next then names
+      the sitemap's and the README's wait the same way. A change that gave a waiting row Answer
+      turned the case red, and so did one that worded a waiting task as Ready in Next (the first
+      version of this check never ran: the waiting tasks were in Next's "and 3 more").
+    - U-110's token scope: every git call with the token on 72de8ccb goes through `GitOps.git`;
+      `git-auth.integration.test.ts` (a header the person set for the repository's address loses
+      on clone, push and fetch) passed alone, 5 of 5. No new case was needed.
+  - From the review of the join (ae6ded9b): U-109's step 4 says to make sure the project is
+    ticked; testing.md's skills journey line says what the journey checks; ADR 0113 says Git LFS
+    gets the token on every such checkout. From the check of the join (346d0177): testing.md's
+    file times for UI shard 1 come from its own step (a later approvals-web step logs three files
+    under the same names), so its sum is 2958.6 s and its predicted sum after the join 3174 s.
+  - Windows CI (`docs/maintainers/testing.md`, "The first run of the split"): on 72de8ccb the
+    unit shards took 19.12, 10.95 and 23.02 minutes and the UI shards 20.07 and 18.63 (the slowest
+    29.9 with 30% more, of 60). After this join the unit suite is 688 files (230, 229 and 229) and
+    the UI suite 168 (84 and 84). Predicted at 72de8ccb's file times, the longest job is 33.9
+    minutes with the margin (49.0 on a runner 1.5 times slower): no new shard.
+  - Step 3: 24 of 27 done once CI is green on this push (U-109's one and U-110's three added to
+    the 20).
+- **Not in this push:** U-108 (the GitHub token: pushtoken, importtoken, httptokentest) on
+  `fix/step3-tokens`, accepted by review at 8d0b7380 (06:07 UTC). Its join onto this branch,
+  `merge/step3-t` (66abf2e8), is in progress; it merged this branch at 7b077f58, which this head
+  replaces.
+- **Money:** this join spent no real-model money (every case uses the fake provider).
+- **Next:** finish U-108's join on this head with every suite, then step 4 as the 01:54 note
+  says.
+- **Known limit, Windows CI:** `dependent-branches-merge.test.ts` alone bounds unit shard 3: at
+  its slowest time measured (2081 s) the job is 49.0 minutes with the margin, and 51.4 of its 60
+  with an assumed 112 s more for U-110's clone (four more git starts on each of its 187 clones that
+  check out; locally no slowdown was measured). It is the next file to split.
+
 ## Status at 2026-12-15 01:54 UTC (U-111 and U-112 joined; Windows CI split; step 3 at 20 of 27)
 
 **Head: this status note**, on top of the join of U-111 and U-112 (`merge/step3-ow`) and the
