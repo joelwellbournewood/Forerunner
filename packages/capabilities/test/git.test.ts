@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   statSync,
@@ -315,6 +316,83 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(readFileSync(join(dir, "Local only", "notes (yours).txt"), "utf8")).toBe("mine\n");
     expect(existsSync(join(dir, "Local only", "same (yours).txt"))).toBe(false);
     expect(readFileSync(join(dir, "Local only", "same.txt"), "utf8")).toBe("shared\n");
+  });
+
+  it("a tree whose Local only holds a '..' folder moves no file outside the copy: git refuses that path on every computer, so nothing of the person's is in its way (CI on 4775831f)", async () => {
+    // The walk joined each name of `Local only/../../outside.txt` onto the copy and renamed a
+    // file it found there: the person's file beside the copy became "outside (yours).txt". A
+    // hostile server can serve such a tree (git fsck flags it); git refuses to check it out on
+    // every computer. On Windows the copy's name check (U-110) stopped it first so far.
+    const { bare, url } = await bareRepo();
+    const root = mkdtempSync(join(tmpdir(), "fr-wt-"));
+    const dir = join(root, "copy");
+    const copy = new GitOps({ cwd: dir, identity });
+    await copy.clone(url);
+    excludeNeverPushed(dir);
+    mkdirSync(join(dir, "Local only"), { recursive: true });
+    writeFileSync(join(dir, "Local only", "notes.txt"), "mine\n");
+    writeFileSync(join(root, "outside.txt"), "the person's, beside the copy\n");
+    const g = async (args: string[], input?: string) => {
+      const r = await run(["git", "-C", bare, ...args], input === undefined ? {} : { input });
+      expect(r.code, r.stderr).toBe(0);
+      return r.stdout.trim();
+    };
+    // A raw tree object, as `git mktree` would refuse it (written from a file: binary).
+    const scratch = mkdtempSync(join(tmpdir(), "fr-trees-"));
+    let trees = 0;
+    const rawTree = async (entries: { mode: string; name: string; sha: string }[]) => {
+      const body = join(scratch, `tree-${++trees}`);
+      writeFileSync(
+        body,
+        Buffer.concat(
+          entries.map((e) =>
+            Buffer.concat([Buffer.from(`${e.mode} ${e.name}\0`), Buffer.from(e.sha, "hex")]),
+          ),
+        ),
+      );
+      return g(["hash-object", "-w", "-t", "tree", "--literally", body]);
+    };
+    const text = await g(["hash-object", "-w", "--stdin"], "the team's\n");
+    const deep = await rawTree([{ mode: "100644", name: "outside.txt", sha: text }]);
+    const up = await rawTree([{ mode: "40000", name: "..", sha: deep }]);
+    const localOnly = await rawTree([
+      { mode: "40000", name: "..", sha: up },
+      { mode: "100644", name: "notes.txt", sha: text },
+    ]);
+    const readme = await g(["rev-parse", "main:README.md"]);
+    const top = await rawTree([
+      { mode: "40000", name: "Local only", sha: localOnly },
+      { mode: "100644", name: "README.md", sha: readme },
+    ]);
+    const parent = await g(["rev-parse", "main"]);
+    const commit = await g([
+      "-c",
+      "user.name=Hostile",
+      "-c",
+      "user.email=h@example.test",
+      "commit-tree",
+      top,
+      "-p",
+      parent,
+      "-m",
+      "hostile",
+    ]);
+    await g(["update-ref", "refs/heads/main", commit]);
+    await copy.fetch();
+    expect(await copy.trackedUnder("origin/main", ["Local only"])).toEqual([
+      "Local only/../../outside.txt",
+      "Local only/notes.txt",
+    ]);
+    const kept = await keepLocalOnlyFromCheckout(copy, dir, "origin/main");
+    // Only the person's own file in the repository's way is kept aside.
+    expect(kept).toEqual([{ path: "Local only/notes.txt", kept: "Local only/notes (yours).txt" }]);
+    expect(readdirSync(root).sort()).toEqual(["copy", "outside.txt"]);
+    expect(readFileSync(join(root, "outside.txt"), "utf8")).toBe("the person's, beside the copy\n");
+    // Git refuses the checkout itself, and nothing beside the copy changes then either.
+    await expect(copy.createBranch("main", "origin/main", { keepIgnored: true })).rejects.toThrow(
+      /checkout -B main/,
+    );
+    expect(readdirSync(root).sort()).toEqual(["copy", "outside.txt"]);
   });
 
   it("passes the token to git through the environment, never on the command line", async () => {

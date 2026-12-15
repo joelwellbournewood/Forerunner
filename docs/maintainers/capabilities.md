@@ -750,7 +750,10 @@ with their milestone.
   W8; runtime.md `switchCopy`): `keepLocalOnlyFromCheckout(git, dir, ref)` renames, before a
   checkout of `ref`, each file or folder of the person's under `Local only/` that a file `ref`
   tracks would replace (the file at the path, a file where a folder goes, a folder where a file
-  goes; a path HEAD tracks is the repository's and left to git; links moved as links) to
+  goes; a path HEAD tracks is the repository's and left to git; links moved as links; a path
+  with a ".", ".." or empty name skipped, since git refuses to check it out on every computer
+  and walking ".." would leave the copy and rename a file beside it, found with the CI fix on
+  4775831f) to
   `yoursName` ("notes (yours).txt", "data (yours)"), returning `KeptYours[]`; `dropKeptSame`
   drops a kept file the checked-out one matches byte for byte; `localOnlyTakenLine(kept)` is the
   Files tab's sentence. `GitOps.createBranch(name, from, { keepIgnored })` adds
@@ -761,7 +764,9 @@ with their milestone.
   own commit refused at the push; a link out of the folder, a junction on Windows, never
   followed; a run killed after the copy in recovered; a task branch that tracks a folder named
   Local only gets none and its PR keeps the repository's) and `test/git.test.ts` "a push never
-  carries Local only" and "a checkout never replaces the person's ignored file".
+  carries Local only", "a checkout never replaces the person's ignored file" and "a tree whose
+  Local only holds a '..' folder moves no file outside the copy" (a raw tree served by the
+  remote; nothing beside the copy moves, and git refuses the checkout).
 - `MemoryGitHost` (`memory.ts`) is an in-memory implementation of the contract for unit tests
   of callers. It reads owner and repository names whatever their case, as GitHub does (kept
   under the lower-cased `owner/name`, answered with the name as made; `listRepos` by owner the

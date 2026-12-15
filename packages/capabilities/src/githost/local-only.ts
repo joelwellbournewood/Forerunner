@@ -465,8 +465,10 @@ export interface KeptYours {
  * word, and the person's Local only files are ignored ones: a repository that started tracking
  * `Local only/notes.txt` (a collaborator's commit on GitHub) took the person's own notes.txt.
  * A path the copy's HEAD tracks is the repository's own and is left to git (a change the person
- * made to one stops the checkout). Links are moved as links, never followed. The checkout then
- * runs with `keepIgnored`, so anything still in the way stops it instead of being lost.
+ * made to one stops the checkout). Links are moved as links, never followed. A tracked path
+ * with a ".", ".." or empty name is skipped: git refuses to check it out anyway, and the walk
+ * must never leave the copy. The checkout then runs with `keepIgnored`, so anything still in
+ * the way stops it instead of being lost.
  */
 export async function keepLocalOnlyFromCheckout(
   git: GitOps,
@@ -481,6 +483,10 @@ export async function keepLocalOnlyFromCheckout(
   const kept: KeptYours[] = [];
   for (const path of incoming) {
     const parts = path.split("/");
+    // A name git refuses in any checkout on every computer (".", "..", empty: a hostile remote
+    // can still serve such a tree): nothing of the person's is in its way, and walking ".."
+    // would lead out of the copy and rename a file beside it.
+    if (parts.some((p) => p === "" || p === "." || p === "..")) continue;
     for (let i = 1; i <= parts.length; i++) {
       const q = parts.slice(0, i).join("/");
       const abs = join(dir, ...parts.slice(0, i));
