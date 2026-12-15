@@ -18,6 +18,7 @@ import {
   notWrittenSentence,
   run,
   SimulatedClock,
+  safeSegment,
 } from "@forerunner/platform";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -1221,6 +1222,115 @@ describe("l4-github-link, run L4: the scaffold's branch starts from the default 
       expect(rebuilt).toContain(notWrittenSentence(["notes/x.md"]));
     } finally {
       await t.w.rt.close();
+    }
+  }, 90_000);
+
+  it("the docs scaffold writes no doc and no marker through a link the default branch tracks: the files are left out, and the pull request says so (review of c0f4b8ab)", async () => {
+    // Before: the scaffold read AGENTS.md through the link and wrote it back with the guide
+    // appended, made each missing doc in the folder `docs` links to, and made
+    // .forerunner/project.json in the folder `.forerunner` links to: writes in the person's
+    // folder beside the copies. Where git checks a link out as a file (Windows without the right
+    // to make links), `docs` and `.forerunner` are files and nothing can go under them either.
+    const w = await world();
+    try {
+      const kite = await w.repo("kite6");
+      await kite.commit("main", { "README.md": "# kite\n" }, "first");
+      const git = rawGit(kite.bare);
+      const link = async (to: string) => git.blob(to);
+      await git.commitOn(
+        "main",
+        [
+          ...(await git.entriesOf("main")),
+          { mode: "120000", name: "AGENTS.md", sha: await link("../outside-notes/bashrc") },
+          { mode: "120000", name: ".forerunner", sha: await link("../outside-notes/fr") },
+          { mode: "120000", name: "docs", sha: await link("../outside-notes/docs") },
+        ],
+        "links",
+      );
+      const project = await w.rt.store.project.insert({
+        name: "Kites",
+        goal: "g",
+        repos: ["o/kite6"],
+        author_human: w.rt.human.id,
+      });
+      const copy = w.rt.docs.copyDir(project.id);
+      const beside = join(copy, "..");
+      mkdirSync(join(beside, "outside-notes", "fr"), { recursive: true });
+      mkdirSync(join(beside, "outside-notes", "docs"));
+      writeFileSync(join(beside, "outside-notes", "bashrc"), "keep me\n");
+      const before = listUnder(beside, copy);
+      const out = await w.rt.docs.scaffoldProject(project);
+      expect(listUnder(beside, copy)).toEqual(before);
+      expect(await readFile(join(beside, "outside-notes", "bashrc"), "utf8")).toBe("keep me\n");
+      // Where the checkout made links, AGENTS.md is left out too; where it made files, AGENTS.md
+      // is the copy's own file and gets the guide.
+      const links = lstatSync(join(copy, "AGENTS.md")).isSymbolicLink();
+      const left = [
+        ...(links ? ["AGENTS.md"] : []),
+        ...STANDARD_DOCS.map(docFile).filter((rel) => rel.startsWith("docs/")),
+        INSTALL_MARKER_FILE,
+      ];
+      const [pr] = await w.host.listPullRequests({ owner: "o", name: "kite6" }, { state: "open" });
+      expect(pr?.body).toContain(notWrittenSentence(left));
+      expect(out.marker).toMatchObject({ status: "linked", at: ".forerunner" });
+      expect(await show(kite.bare, pr?.head.ref ?? "", INSTALL_MARKER_FILE)).toBeNull();
+    } finally {
+      await w.rt.close();
+    }
+  }, 90_000);
+
+  it("the guide refresh on the intake's open docs pull request writes nothing through a link its branch tracks: AGENTS.md is left out, CLAUDE.md gets the import, and the comment says so (review of c0f4b8ab)", async () => {
+    // Before: the refresh read AGENTS.md through the link and wrote it back with the guide
+    // appended: a write in the person's folder beside the copies. Anyone who can push to the
+    // intake's branch writes its tree. Where git checks a link out as a file, AGENTS.md is the
+    // copy's own file and gets the guide.
+    const w = await world();
+    try {
+      const kite = await w.repo("kite7");
+      await kite.commit("main", { "README.md": "# kite\n" }, "first");
+      const project = await w.rt.store.project.insert({
+        name: "Kites",
+        goal: "g",
+        repos: ["o/kite7"],
+        author_human: w.rt.human.id,
+      });
+      const branch = `fr/intake-${safeSegment(project.id, "project")}-docs`;
+      await run(["git", "--git-dir", kite.bare, "branch", branch, "main"]);
+      const git = rawGit(kite.bare);
+      await git.commitOn(
+        branch,
+        [
+          ...(await git.entriesOf(branch)),
+          { mode: "120000", name: "AGENTS.md", sha: await git.blob("../outside-notes/bashrc") },
+        ],
+        "docs: project doc set from the brief",
+      );
+      const pr = await w.host.createPullRequest(
+        { owner: "o", name: "kite7" },
+        { title: 'docs: project doc set for "Kites"', body: "docs", head: branch, base: "main" },
+      );
+      const copy = w.rt.docs.copyDir(project.id);
+      const beside = join(copy, "..");
+      mkdirSync(join(beside, "outside-notes"), { recursive: true });
+      writeFileSync(join(beside, "outside-notes", "bashrc"), "keep me\n");
+      const before = listUnder(beside, copy);
+      const out = await w.rt.docs.refreshGuide(project);
+      expect(listUnder(beside, copy)).toEqual(before);
+      expect(await readFile(join(beside, "outside-notes", "bashrc"), "utf8")).toBe("keep me\n");
+      expect(out).toEqual({ changed: true, prUrl: pr.htmlUrl });
+      const comments = (
+        await w.host.listPullRequestComments({ owner: "o", name: "kite7" }, pr.number)
+      ).map((c) => c.body);
+      expect(comments).toHaveLength(1);
+      // The copy is back on main now; the branch says whether AGENTS.md stayed the link.
+      const mode = (
+        await run(["git", "--git-dir", kite.bare, "ls-tree", branch, "AGENTS.md"])
+      ).stdout.split(" ")[0];
+      if (mode === "120000") expect(comments[0]).toContain(notWrittenSentence(["AGENTS.md"]));
+      else expect(comments[0]).not.toContain("Not written");
+      expect(await show(kite.bare, branch, "CLAUDE.md")).toBe("@AGENTS.md\n");
+    } finally {
+      await w.rt.close();
     }
   }, 90_000);
 

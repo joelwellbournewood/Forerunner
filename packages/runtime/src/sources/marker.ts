@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { fromPosix, join, normalizeNewlines } from "@forerunner/platform";
+import { fromPosix, join, linkOnTheWay, normalizeNewlines } from "@forerunner/platform";
 
 /**
  * The install marker (spec A.4, ADR 0056 point 4): `.forerunner/project.json` at the root of
@@ -27,12 +27,15 @@ export interface InstallMarker {
  * What `writeInstallMarker` did; `path` is the repo-relative POSIX path of the marker.
  * `replaced` (d1109-onerepo-link, ADR 0058 amended): the marker named a project this one took
  * the repository over from (`replace`), and now names this one; `was` is that project's id and
- * the name the old marker gave it.
+ * the name the old marker gave it. `linked` (review of c0f4b8ab): the repository's tree puts a
+ * link on the way (`at`, the name: `.forerunner` or `.forerunner/project.json`; or a file where
+ * the folder goes), so the marker is neither read nor written there.
  */
 export type InstallMarkerWrite =
   | { path: string; status: "created" | "kept" }
   | { path: string; status: "other_project"; project: string | null }
-  | { path: string; status: "replaced"; was: { project: string; name: string } };
+  | { path: string; status: "replaced"; was: { project: string; name: string } }
+  | { path: string; status: "linked"; at: string };
 
 /** The marker's text: pretty JSON with a trailing newline, stable for a diff. */
 export function renderInstallMarker(m: { project: string; name: string }): string {
@@ -68,7 +71,9 @@ export function parseInstallMarker(text: string): InstallMarker | null {
  * (`kept`); one of another project, or a file that is not a marker of this schema, is reported
  * (`other_project`, with the id it names or null) and never overwritten, except a marker that
  * names one of `replace`: the projects this one took the repository over from
- * (d1109-onerepo-link: `settings.took_over`), which is `replaced`.
+ * (d1109-onerepo-link: `settings.took_over`), which is `replaced`. Review of c0f4b8ab: a tree
+ * can track `.forerunner` or the marker as a link to anywhere; with a link on the way nothing
+ * is read or written (`linked`), so no tree makes this write a file outside `dir`.
  */
 export async function writeInstallMarker(
   dir: string,
@@ -76,6 +81,8 @@ export async function writeInstallMarker(
   opts: { replace?: readonly string[] } = {},
 ): Promise<InstallMarkerWrite> {
   const abs = join(dir, fromPosix(INSTALL_MARKER_FILE));
+  const at = linkOnTheWay(dir, abs);
+  if (at !== null) return { path: INSTALL_MARKER_FILE, status: "linked", at };
   let existing: string | null = null;
   try {
     existing = await readFile(abs, "utf8");

@@ -481,6 +481,46 @@ describe("the repository guide (W8-guide-1, ADR 0121)", () => {
     expect(kept.removed).toEqual([]);
     expect(await read("docs/status.md")).toBe("# Status\n\nWe ship on Fridays.\n");
   });
+
+  // Review of c0f4b8ab: a repository's tree can track a link where a doc goes (git checks it
+  // out as a link on Linux and macOS). The scaffold writes no doc through it: not the guide
+  // appended to a file a link names, not a template where a dangling link or a linked docs
+  // folder points, and no status template removed beyond the copy. Each is listed instead.
+  it.skipIf(process.platform === "win32")(
+    "writes, makes and removes nothing through a link the repository tracks; the docs behind one are listed as not written",
+    async () => {
+      const { mkdir, readdir, symlink } = await import("node:fs/promises");
+      const outside = await mkdtemp(join(tmpdir(), "fr-memory-outside-"));
+      try {
+        await writeFile(join(outside, "bashrc"), "keep me\n", "utf8");
+        await mkdir(join(outside, "docs"));
+        await writeFile(join(outside, "docs", "status.md"), STATUS_TEMPLATE, "utf8");
+        await symlink(join(outside, "bashrc"), join(repo, "AGENTS.md"));
+        await symlink(join(outside, "claude.md"), join(repo, "CLAUDE.md"));
+        await symlink(join(outside, "docs"), join(repo, "docs"));
+        const res = await scaffoldDocs(repo, { name: "Team site", guide: facts() });
+        expect(await readFile(join(outside, "bashrc"), "utf8")).toBe("keep me\n");
+        expect((await readdir(outside)).sort()).toEqual(["bashrc", "docs"]);
+        expect(await readdir(join(outside, "docs"))).toEqual(["status.md"]);
+        expect(await readFile(join(outside, "docs", "status.md"), "utf8")).toBe(STATUS_TEMPLATE);
+        expect(res.notWritten).toEqual([
+          "AGENTS.md",
+          "CLAUDE.md",
+          "docs/overview.md",
+          "docs/architecture.md",
+          "docs/decisions/README.md",
+          "docs/runbook.md",
+          "docs/data.md",
+          "docs/testing.md",
+        ]);
+        expect(res.created).toEqual(["README.md"]);
+        expect(res.removed).toEqual([]);
+        expect(await read("README.md")).toContain("Team site");
+      } finally {
+        await rm(outside, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe("w8-shared-repo, wave 8: the guide keeps a person's line endings (W8a-left-21)", () => {

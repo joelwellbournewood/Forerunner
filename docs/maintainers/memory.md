@@ -324,7 +324,18 @@ request's older branch also passes the docs the default branch has gained since 
 gets Forerunner's part appended to a person's file or replaced in place (`applyGuide`, between
 `GUIDE_START` and `GUIDE_END`), `CLAUDE.md` gets `@AGENTS.md` once (`applyGuideImport`); the
 result names them in `updated`. Forerunner's untouched status template (`STATUS_TEMPLATE`, compared
-after line endings) is taken out (`removed`); a `docs/status.md` a person wrote stays.
+after line endings) is taken out (`removed`); a `docs/status.md` a person wrote stays. **No doc
+goes through a link the repository's tree tracks** (review of c0f4b8ab): a tree can hold
+`AGENTS.md`, `docs/` or a doc as a link to anywhere (git checks it out as one on Linux and
+macOS), and before, the guide was read through such a link and written back with its part
+appended, a template was made wherever a dangling link or a linked `docs/` pointed, and the
+status template was removed through a linked `docs/`. Right before each write the scaffold asks
+platform's `writableTreePath` (`tree-paths.ts`); a doc with a link (or a file where a folder
+goes) on the way is neither read nor written and is listed in `notWritten`, which the runtime's
+docs pull requests name with `notWrittenSentence`. A doc found existing through a link is still
+only listed in `existing` (nothing is written). `removeStatusTemplate` removes nothing through a
+link either. Pinned by `test/docs.test.ts` ("writes, makes and removes nothing through a link
+the repository tracks", real links, skipped on Windows where making one needs a right).
 `checkDocDrift(repoDir, { changedFiles, tasksChanged?, adrWorthy? })` returns the docs that should
 have changed, for the critic at tier 2+ (never `docs/status.md`, never the guide, which Forerunner
 writes itself): `docs/architecture.md` when files

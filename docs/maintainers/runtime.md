@@ -1908,7 +1908,12 @@ title, outcome or criteria name by path ("Add a short note to README.md"; a long
 kite/README.md does not count). A task counts unless it is cancelled, done with no pull request,
 or merged (its merge record `merged` for its pull request, also when merged on GitHub).
 `writeDocSet` neither drafts nor scaffolds them (`scaffoldDocs`' `skip`), and the pull request body says
-"Left to the tasks that write them: docs/testing.md" (the stored outcome is unchanged). The
+"Left to the tasks that write them: docs/testing.md" (the stored outcome is unchanged). Nor does
+it write a drafted doc with a link of the repository's tree on the way (`writableTreePath`,
+review of c0f4b8ab: a linked `docs/` made the drafts wherever it pointed): those, the
+scaffold's `notWritten` and a `linked` marker go in one "Not written: …" sentence
+(`notWrittenSentence`) in the pull request body and a rebuild's comment (`intake.test.ts`,
+links made as tree entries, so on every computer). The
 scaffold's own docs pull request (`ProjectDocs.scaffoldOnBranch`) passes the same list as
 `skip` and names those still missing on the pull request the same way (F18 fixup): the guide
 refresh at each session's end (`refreshGuide`) comes there whenever the plan's docs pull request
@@ -1927,7 +1932,9 @@ just made from the default branch the check finds nothing. For a guide file `ski
 created": an existing one is still brought up to date (`scaffoldDocs`). The plan's docs pull
 request needs no such check: it is always built from `origin/<default>` as GitHub has it then
 (the approval, Try again and a cut write sent again alike), and its later guide refresh
-(`refreshIntakeGuide`) changes only AGENTS.md and CLAUDE.md, which its branch already holds. A
+(`refreshIntakeGuide`) changes only AGENTS.md and CLAUDE.md, which its branch already holds (a
+guide file its branch's tree makes a link is neither read nor written, and the comment names it:
+review of c0f4b8ab). A
 scaffold never removes or overwrites a file its branch holds for this rule (the guide's part and
 the untouched status template are its own, as before). `intake-docs-orders.test.ts` runs
 every order of the person's merges of Forerunner's docs pull requests, the tests task's merge and
@@ -7610,7 +7617,13 @@ normalisation. Rows are `source` and `source_candidate` (`packages/state`, migra
   (`sources/marker.ts`: `{ schema: 1, project, name }`, `renderInstallMarker`,
   `parseInstallMarker`, `writeInstallMarker`, which keeps this project's and never overwrites
   another's), on the scaffold's branch and pull request for a repository and in the workspace
-  without one (ADR 0058 amendment of 2026-10-25); the intake's doc write carries it too.
+  without one (ADR 0058 amendment of 2026-10-25); the intake's doc write carries it too. With a
+  link of the repository's tree on the way (`.forerunner` or the marker itself, or a file where
+  the folder goes; platform's `linkOnTheWay`, review of c0f4b8ab) the marker is neither read nor
+  written: `{ status: "linked", at }`. Before, a dangling marker link or a linked `.forerunner`
+  made the file wherever it pointed. The docs pull requests name it with the docs left out
+  (`notWrittenSentence`), and `docsPullRequestNamesProject` and `scaffoldLeftNoMarker` count it
+  as no marker naming the project, as they do another project's.
 - **Duplicates, never twice.** Every candidate has a `key` (`locators.ts`):
   `github:<owner>/<name>` lower-cased for a repository, whatever the spelling
   (`owner/name`, `.git`, `github.com/…`, `https://…/tree/…`, `git@…:…`, `ssh://…`), and

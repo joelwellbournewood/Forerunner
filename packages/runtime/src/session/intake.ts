@@ -28,8 +28,10 @@ import {
   join,
   log,
   normalizeNewlines,
+  notWrittenSentence,
   redact,
   safeSegment,
+  writableTreePath,
 } from "@forerunner/platform";
 import type {
   HumanRequestRow,
@@ -3327,7 +3329,11 @@ export class IntakeService {
     docs: Record<string, string>,
   ): Promise<Extract<IntakeDocsOutcome, { target: "workspace" }>> {
     const dir = this.workspaceDir(project.id);
-    const { left: _left, ...r } = await writeDocSet(dir, docs, project, null);
+    const {
+      left: _left,
+      notWritten: _notWritten,
+      ...r
+    } = await writeDocSet(dir, docs, project, null);
     return { target: "workspace", dir, ...r };
   }
 
@@ -3366,7 +3372,7 @@ export class IntakeService {
     // An empty repository (just created on GitHub): the approved doc set is its first commit
     // on the default branch, with nothing to review it against (ADR 0106). Before, the branch
     // below failed ("'origin/main' is not a commit") and the docs went to a folder nobody read.
-    let first: Omit<Awaited<ReturnType<typeof writeDocSet>>, "left"> | null = null;
+    let first: Omit<Awaited<ReturnType<typeof writeDocSet>>, "left" | "notWritten"> | null = null;
     await ensureBaseBranch({
       git,
       cloneUrl: info.cloneUrl,
@@ -3376,17 +3382,20 @@ export class IntakeService {
       ...(auth ? { auth } : {}),
       ...(this.deps.identity ? { identity: this.deps.identity } : {}),
       first: async (scratch) => {
-        const { left: _left, ...set } = await writeDocSet(
-          scratch,
-          docs,
-          project,
-          info.defaultBranch,
-        );
+        // A new folder for an empty repository: no tree, so no link, is in it.
+        const {
+          left: _left,
+          notWritten: _notWritten,
+          ...set
+        } = await writeDocSet(scratch, docs, project, info.defaultBranch);
         first = set;
         return "docs: start the repository with the project's doc set\n\nThe repository was empty; Forerunner made this first commit from the approved plan so the project's work has a branch to start from.";
       },
     });
-    const firstSet = first as Omit<Awaited<ReturnType<typeof writeDocSet>>, "left"> | null;
+    const firstSet = first as Omit<
+      Awaited<ReturnType<typeof writeDocSet>>,
+      "left" | "notWritten"
+    > | null;
     if (firstSet)
       return {
         target: "repository",
@@ -3405,7 +3414,7 @@ export class IntakeService {
     // F18: the plan's tasks branch from the default branch, not from this pull request: a
     // standard doc one of them writes is left to it, so the two never change the same file
     // (the person may merge this pull request before the tasks, after them, or never).
-    const { left, ...r } = await writeDocSet(dir, docs, project, info.defaultBranch, {
+    const { left, notWritten, ...r } = await writeDocSet(dir, docs, project, info.defaultBranch, {
       leaveOut: await docsOpenTasksWrite(this.deps.store, project.id),
     });
     const commit = await git.commitAll(
@@ -3502,6 +3511,9 @@ export class IntakeService {
     }\nKept as they were: ${r.kept.join(", ") || "none"}${
       left.length ? `\nLeft to the tasks that write them: ${left.join(", ")}` : ""
     }${
+      // Review of c0f4b8ab: what a link of the repository's tree kept out, named.
+      notWritten.length ? `\n\n${notWrittenSentence(notWritten)}` : ""
+    }${
       // d1109-onerepo-link: a take-over's docs pull request says whose the repository is now.
       r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, name)}` : ""
     }\n\nOpened by Forerunner.\n\n${
@@ -3517,7 +3529,7 @@ export class IntakeService {
         opts.rebuild.number,
         `Rebuilt on ${info.defaultBranch} from the approved plan: ${docSetWords(r)}.${
           left.length ? `\nLeft to the tasks that write them: ${left.join(", ")}` : ""
-        }`,
+        }${notWritten.length ? `\n\n${notWrittenSentence(notWritten)}` : ""}`,
       );
       await this.closeReplacedScaffoldPrs(project, repo, opts.rebuild.number).catch((e: unknown) =>
         this.logger.warn("the scaffold's docs pull request was not closed", {
@@ -3733,7 +3745,9 @@ export function docSetWords(r: {
  * writes it, never over another project's. F18: a doc in `leaveOut` (one an open task of the
  * project writes, `docsOpenTasksWrite` in `loop/task-docs.ts`) is neither drafted nor
  * scaffolded; `left` lists those the set would have written (drafted, or missing and so from
- * the template).
+ * the template). Review of c0f4b8ab: a doc with a link of the repository's tree on the way
+ * (`docs/` or the doc itself; `writableTreePath`) is never written; `notWritten` names it with
+ * the scaffold's own and the marker, once each, for the pull request.
  */
 async function writeDocSet(
   dir: string,
@@ -3748,9 +3762,11 @@ async function writeDocSet(
   scaffolded: string[];
   marker: InstallMarkerWrite;
   left: string[];
+  notWritten: string[];
 }> {
   const written: string[] = [];
   const kept: string[] = [];
+  const notWritten: string[] = [];
   const leaveOut = opts.leaveOut ?? [];
   const left: string[] = [];
   const info = { name: project.name, goal: project.goal, repos: project.repos };
@@ -3766,6 +3782,10 @@ async function writeDocSet(
     }
     if (leaveOut.includes(rel)) {
       left.push(rel);
+      continue;
+    }
+    if (!writableTreePath(dir, rel)) {
+      notWritten.push(rel);
       continue;
     }
     await mkdir(join(dir, fromPosix(rel.slice(0, rel.lastIndexOf("/") + 1) || ".")), {
@@ -3800,7 +3820,19 @@ async function writeDocSet(
     { project: project.id, name: project.name },
     { replace: tookOverOf(project)?.projects ?? [] },
   );
-  return { written, kept, scaffolded: scaffold.created, marker, left: left.sort() };
+  const out = [
+    ...notWritten,
+    ...(scaffold.notWritten ?? []),
+    ...(marker.status === "linked" ? [marker.path] : []),
+  ];
+  return {
+    written,
+    kept,
+    scaffolded: scaffold.created,
+    marker,
+    left: left.sort(),
+    notWritten: [...new Set(out)],
+  };
 }
 
 /** True when the file at `abs` is exactly what the creation-time scaffold wrote for `rel`. */

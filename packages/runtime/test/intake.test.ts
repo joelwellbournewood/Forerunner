@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import {
   forerunnerMarker,
@@ -6,7 +14,7 @@ import {
   MemoryGitHost,
   readForerunnerMarker,
 } from "@forerunner/capabilities";
-import { appDirs, join, run, SimulatedClock } from "@forerunner/platform";
+import { appDirs, join, notWrittenSentence, run, SimulatedClock } from "@forerunner/platform";
 import type { JsonObject } from "@forerunner/state";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -725,6 +733,89 @@ describe("PM intake (A.2): the brief becomes docs, milestones, tasks and a first
     expect(readme.stdout).toContain("# sample (kept)");
     expect(existsSync(rt.intake.workspaceDir(projectId))).toBe(false);
     expect(await rt.store.task.list({ project_id: projectId } as never)).toHaveLength(3);
+  });
+
+  it("with a repository whose default branch tracks links where the docs folder and the marker go, the approved doc set writes nothing through them and its pull request names what it left out (review of c0f4b8ab)", async () => {
+    // Before: the drafted docs, the templates and the marker were made wherever `docs` and
+    // `.forerunner` link to (the person's folder below). Where git checks a link out as a file
+    // (Windows without the right to make links) nothing can go under them either.
+    const outside = join(home, "outside-intake");
+    mkdirSync(join(outside, "docs"), { recursive: true });
+    mkdirSync(join(outside, "fr"));
+    const linked = join(home, "linked.git");
+    await run(["git", "init", "--bare", "-b", "main", linked]);
+    const seedDir = join(home, "linked-seed");
+    await run(["git", "clone", "-q", linked, seedDir]);
+    const git = (args: string[], input?: string) =>
+      run(["git", "-c", "user.name=Seed", "-c", "user.email=seed@example.test", ...args], {
+        cwd: seedDir,
+        ...(input === undefined ? {} : { input }),
+      });
+    writeFileSync(join(seedDir, "README.md"), "# linked (kept)\n");
+    await git(["add", "README.md"]);
+    // The links as the tree holds them (mode 120000), made without a link on this computer.
+    for (const [name, to] of [
+      ["docs", join(outside, "docs")],
+      [".forerunner", join(outside, "fr")],
+    ] as const) {
+      const sha = (await git(["hash-object", "-w", "--stdin"], to)).stdout.trim();
+      await git(["update-index", "--add", "--cacheinfo", `120000,${sha},${name}`]);
+    }
+    await git(["commit", "-q", "-m", "seed"]);
+    await git(["push", "-q", "origin", "main"]);
+    await host.createRepo({ owner: "o", name: "linked", private: true, cloneUrl: linked });
+    const listed = () =>
+      readdirSync(outside, { recursive: true, encoding: "utf8" })
+        .map((p) => p.replace(/\\/g, "/"))
+        .sort();
+    const projectId = await createProject({
+      name: "Linked",
+      goal: "Keep the links",
+      brief: "An existing repository whose docs folder is a link.",
+      repos: ["o/linked"],
+    });
+    replies.push({ text: JSON.stringify(proposal()) });
+    const res = await json(
+      await req(`/projects/${projectId}/intake`, { method: "POST", body: "{}" }),
+    );
+    expect(res.docsTarget).toBe("repository");
+    const requestId = String(res.requestId);
+    await answer(requestId, "approve");
+    expect(listed()).toEqual(["docs", "fr"]);
+    const prs = await host.listPullRequests({ owner: "o", name: "linked" });
+    const intakePr = prs.find((pr) => /^fr\/intake-/.test(pr.head.ref));
+    const c = await card(requestId);
+    expect(c.docs).toMatchObject({
+      target: "repository",
+      prUrl: intakePr?.htmlUrl,
+      written: [],
+      kept: ["README.md"],
+      marker: { status: "linked", at: ".forerunner" },
+    });
+    // The drafted docs under docs/, then the templates the set would have added there, then
+    // the marker: each named once.
+    expect(intakePr?.body).toContain(
+      notWrittenSentence([
+        "docs/architecture.md",
+        "docs/data.md",
+        "docs/decisions/2026-03-05-stack.md",
+        "docs/overview.md",
+        "docs/runbook.md",
+        "docs/decisions/README.md",
+        "docs/testing.md",
+        ".forerunner/project.json",
+      ]),
+    );
+    const branch = String((c.docs as JsonObject).branch);
+    const tree = await run(["git", "ls-tree", "--name-only", branch], { cwd: linked });
+    expect(tree.stdout.split(/\r?\n/).filter(Boolean).sort()).toEqual([
+      ".forerunner",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "README.md",
+      "docs",
+    ]);
+    expect(lstatSync(join(outside, "docs")).isDirectory()).toBe(true);
   });
 
   it("with an empty repository the approved doc set is its first commit on main, with no pull request (GitHub walk, 2026-11-02)", async () => {

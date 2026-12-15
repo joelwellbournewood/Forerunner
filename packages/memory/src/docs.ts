@@ -1,5 +1,11 @@
 import * as fs from "node:fs/promises";
-import { fromPosix, join, normalizeNewlines, toPosix } from "@forerunner/platform";
+import {
+  fromPosix,
+  join,
+  normalizeNewlines,
+  toPosix,
+  writableTreePath,
+} from "@forerunner/platform";
 
 /**
  * The standard project doc set (spec G): kept in git, maintained by the PM at session end,
@@ -97,6 +103,13 @@ export interface ScaffoldResult {
   updated?: string[];
   /** Forerunner's untouched `docs/status.md` template, taken out (W8-guide-2). */
   removed?: string[];
+  /**
+   * Docs the scaffold would have written (made, or the guide changed) but left out because the
+   * repository's tree puts a link on the way (`writableTreePath`, review of c0f4b8ab): a tree
+   * can track `AGENTS.md`, `docs/` or a doc as a link to anywhere, and no doc is written through
+   * one. The docs pull request names them (`notWrittenSentence`).
+   */
+  notWritten?: string[];
 }
 
 interface DocTemplate {
@@ -232,13 +245,22 @@ async function readOrNull(p: string): Promise<string | null> {
  * and a guide file named there is only brought up to date where it exists. Forerunner's docs
  * pull requests name a doc that an open task writes (left to that task) and, on an older
  * branch, a doc the default branch already has (adding it would conflict with that one).
+ * Review of c0f4b8ab: a doc with a link on the way (a tree can track `AGENTS.md`, `docs/` or a
+ * doc as a link to anywhere) is never read through, made, changed or removed; it is listed in
+ * `notWritten`. An existing doc found through a link is still only listed as existing.
  */
 export async function scaffoldDocs(
   repoDir: string,
   project: ProjectInfo,
   opts: { skip?: readonly string[] } = {},
 ): Promise<ScaffoldResult> {
-  const out: ScaffoldResult = { created: [], existing: [], updated: [], removed: [] };
+  const out: ScaffoldResult = {
+    created: [],
+    existing: [],
+    updated: [],
+    removed: [],
+    notWritten: [],
+  };
   for (const doc of STANDARD_DOCS) {
     const rel = docFile(doc);
     const skipped = opts.skip?.includes(rel) ?? false;
@@ -246,6 +268,11 @@ export async function scaffoldDocs(
     const abs = join(repoDir, fromPosix(rel));
     if (isGuideDoc(doc)) {
       if (!project.guide) continue;
+      // Review of c0f4b8ab: never through a link the tree tracks (nor read through one).
+      if (!writableTreePath(repoDir, rel)) {
+        out.notWritten?.push(rel);
+        continue;
+      }
       const was = await readOrNull(abs);
       if (was === null && skipped) continue;
       const next = doc === GUIDE_FILE ? applyGuide(was, project.guide) : applyGuideImport(was);
@@ -262,6 +289,12 @@ export async function scaffoldDocs(
     }
     if (await exists(abs)) {
       out.existing.push(rel);
+      continue;
+    }
+    // Review of c0f4b8ab: a dangling link at the doc, or a linked docs folder, would make the
+    // file wherever the link points.
+    if (!writableTreePath(repoDir, rel)) {
+      out.notWritten?.push(rel);
       continue;
     }
     await fs.mkdir(join(repoDir, fromPosix(rel.slice(0, rel.lastIndexOf("/") + 1) || ".")), {
@@ -487,7 +520,9 @@ export const STATUS_TEMPLATE = `${frontmatter("You want to know what is done, in
  * Forerunner's status pull request filled) stays. True when it went.
  */
 export async function removeStatusTemplate(repoDir: string): Promise<boolean> {
-  const abs = join(repoDir, fromPosix(STATUS_DOC));
+  // Review of c0f4b8ab: nothing is removed through a link the tree tracks (a linked docs folder).
+  const abs = writableTreePath(repoDir, STATUS_DOC);
+  if (!abs) return false;
   const text = await readOrNull(abs);
   if (text === null || normalizeNewlines(text) !== STATUS_TEMPLATE) return false;
   await fs.rm(abs, { force: true });

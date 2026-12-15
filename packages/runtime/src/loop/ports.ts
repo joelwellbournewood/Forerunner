@@ -492,12 +492,14 @@ export interface DocsScaffoldOutcome {
   /**
    * The install marker `.forerunner/project.json` (spec A.4, ADR 0056) written beside the set:
    * `created`, `kept` when this project's was there, or `other_project` when the file names
-   * another project (its id, or null for a hand-written marker) and was left as it is.
+   * another project (its id, or null for a hand-written marker) and was left as it is, or
+   * `linked` when the repository's tree puts a link on the way and nothing was written there.
    */
   marker?:
     | { path: string; status: "created" | "kept" }
     | { path: string; status: "other_project"; project: string | null }
-    | { path: string; status: "replaced"; was: { project: string; name: string } };
+    | { path: string; status: "replaced"; was: { project: string; name: string } }
+    | { path: string; status: "linked"; at: string };
   /**
    * d1109-onerepo-link (D9): the project works on the repository together with another
    * Forerunner, so nothing was written to it (no marker, no doc set, no pull request).

@@ -170,13 +170,14 @@ export function scaffoldBranchesOf(project: Pick<ProjectRow, "id" | "name">): st
 
 /**
  * Whether a scaffold run left a docs pull request that names the project (L4-github-102): one
- * is open (or was commented on) and the marker on it is not another project's. A take-over is
+ * is open (or was commented on) and the marker on it is not another project's (nor left out
+ * for a link on its way, review of c0f4b8ab). A take-over is
  * said as landed only then (`repo.take_over`'s sentence, the Overview's line).
  */
 export function docsPullRequestNamesProject(
   out: Pick<DocsScaffoldOutcome, "prUrl" | "marker">,
 ): boolean {
-  return !!out.prUrl && out.marker?.status !== "other_project";
+  return !!out.prUrl && out.marker?.status !== "other_project" && out.marker?.status !== "linked";
 }
 
 /**
@@ -1283,9 +1284,16 @@ export class ProjectDocs implements ProjectDocsPort {
           marker.status === "created" || marker.status === "replaced" ? marker.path : null,
         guideChanges: guideChangedLines(guideBefore, readGuidePart(dir)),
       });
+      // Review of c0f4b8ab: what a hostile tree kept out (a path of the branch, a doc or the
+      // marker behind a link) is named, so the pull request never looks complete when it is not.
+      const notWritten = [
+        ...(takeOver ?? []),
+        ...(res.notWritten ?? []),
+        ...(marker.status === "linked" ? [marker.path] : []),
+      ];
       const notes = `${markerNote}${guideWords(res, removed)}${
         left.length ? `\n\nLeft to the tasks that write them: ${left.join(", ")}` : ""
-      }${takeOver?.length ? `\n\n${notWrittenSentence(takeOver)}` : ""}`;
+      }${notWritten.length ? `\n\n${notWrittenSentence(notWritten)}` : ""}`;
       const commit = await git.commitAll(`${words.title}\n\n${words.list}`);
       // D-L4-24: a branch this project owns that GitHub already has (a merged or closed pull
       // request's, or the open one rebuilt) is replaced with a lease on the head just fetched;
@@ -1662,7 +1670,9 @@ export class ProjectDocs implements ProjectDocsPort {
    * W8b-left-24: the guide on the project's own open intake docs pull request brought up to date
    * with the facts (only `AGENTS.md`'s Forerunner part and `CLAUDE.md`'s import; nothing else of
    * the doc set changes), pushed to that pull request's branch with one comment saying what
-   * changed; the facts' key is recorded so the board's next write finds the guide current.
+   * changed; the facts' key is recorded so the board's next write finds the guide current. A
+   * guide file the branch's tree puts a link on the way to is left out and named (review of
+   * c0f4b8ab).
    */
   private async refreshIntakeGuide(
     project: ProjectRow,
@@ -1687,11 +1697,18 @@ export class ProjectDocs implements ProjectDocsPort {
         // F18 (U-107, round 4): GitHub's head of the branch as just fetched (`docsPushCovers`).
         const hostHead = await git.resolveRef(`origin/${branch}`);
         const res: ScaffoldResult = { created: [], existing: [], updated: [], removed: [] };
+        // Review of c0f4b8ab: anyone who can push to the branch writes its tree; a guide file
+        // with a link on the way is neither read nor written, and the comment names it.
+        const notWritten: string[] = [];
         for (const [file, next] of [
           [GUIDE_FILE, (was: string | null) => applyGuide(was, facts)],
           [GUIDE_IMPORT_FILE, (was: string | null) => applyGuideImport(was)],
         ] as const) {
-          const abs = join(dir, fromPosix(file));
+          const abs = writableTreePath(dir, file);
+          if (!abs) {
+            notWritten.push(file);
+            continue;
+          }
           const was = existsSync(abs) ? readFileSync(abs, "utf8") : null;
           const text = next(was);
           if (text === was) continue;
@@ -1720,7 +1737,11 @@ export class ProjectDocs implements ProjectDocsPort {
           branch,
           docsPushCovers(now, branch, { fresh: false, hostHead }) ? commit.sha : null,
         );
-        await this.deps.host.commentOnPullRequest(target.repo, pr.number, words.comment);
+        await this.deps.host.commentOnPullRequest(
+          target.repo,
+          pr.number,
+          `${words.comment}${notWritten.length ? `\n\n${notWrittenSentence(notWritten)}` : ""}`,
+        );
         return true;
       } finally {
         await this.settle(git, dir, target).catch((err: unknown) =>
@@ -2101,6 +2122,12 @@ export class ProjectDocs implements ProjectDocsPort {
       this.logger.warn("install marker of another project kept", {
         projectId: project.id,
         markedFor: marker.project,
+      });
+    }
+    if (marker.status === "linked") {
+      this.logger.warn("install marker not written: the repository puts a link on its way", {
+        projectId: project.id,
+        at: marker.at,
       });
     }
     return marker;

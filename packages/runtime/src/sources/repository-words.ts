@@ -82,9 +82,10 @@ export function tookOverOf(project: Pick<ProjectRow, "settings">): TookOverFacts
 /**
  * L4-github-102: the project's last scaffold run (`summary_cache.docs`, written by the
  * scaffold) left no docs pull request that names this project: it failed, opened nothing, or
- * left another project's marker. Read only for a take-over (`overviewOf`): the Overview then
- * says GitHub still names the other project. L4i-left-8: the intake's docs write of a project
- * created with a brief records its outcome the same way (`intake_at`); false with no record.
+ * left another project's marker (or wrote none: a link on its way, review of c0f4b8ab). Read
+ * only for a take-over (`overviewOf`): the Overview then says GitHub still names the other
+ * project. L4i-left-8: the intake's docs write of a project created with a brief records its
+ * outcome the same way (`intake_at`); false with no record.
  */
 export function scaffoldLeftNoMarker(project: Pick<ProjectRow, "summary_cache">): boolean {
   const docs = (project.summary_cache as JsonObject | null | undefined)?.docs;
@@ -98,7 +99,8 @@ export function scaffoldLeftNoMarker(project: Pick<ProjectRow, "summary_cache">)
     !!marker &&
     typeof marker === "object" &&
     !Array.isArray(marker) &&
-    (marker as JsonObject).status === "other_project";
+    ((marker as JsonObject).status === "other_project" ||
+      (marker as JsonObject).status === "linked");
   return !(typeof d.pr_url === "string" && d.pr_url) || other;
 }
 
