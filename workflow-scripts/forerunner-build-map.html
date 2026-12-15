@@ -119,14 +119,14 @@ details li{margin:6px 0}
 <div class="wrap">
 
 <h1>Forerunner: where we stand</h1>
-<p class="answer"><b>Step 3 of 5:</b> fixing what the real project found, plus known problems. 20 of 27 items done; the other 7 are on GitHub since 13:18, with GitHub's checks running. Hand-over about <b>Wednesday 23 December</b>.</p>
-<p class="stamp">Updated Tuesday 15 December 2026, 13:21 UTC. All times UTC.</p>
+<p class="answer"><b>Step 3 of 5 is done:</b> all 27 items are in the app, and every GitHub check passed at 13:59. Before step 4, the final check with the real model, older safety holes the reviews found are being fixed, and one choice is yours. Hand-over about <b>Wednesday 23 December</b>.</p>
+<p class="stamp">Updated Tuesday 15 December 2026, 17:04 UTC. All times UTC.</p>
 
 <div class="figs" role="list">
- <div class="fig" role="listitem"><div class="n">20 of 27</div><div class="l">step 3 items done; the other 7 passed review</div>
-  <div class="bar" aria-label="20 done, 7 passed review"><i style="width:74.1%;background:var(--green)"></i><i style="width:25.9%;background:var(--blue)"></i></div></div>
+ <div class="fig" role="listitem"><div class="n">27 of 27</div><div class="l">step 3 items done, every GitHub check passed</div>
+  <div class="bar" aria-label="27 of 27 done"><i style="width:100%;background:var(--green)"></i></div></div>
  <div class="fig" role="listitem"><div class="n">about 23 Dec</div><div class="l">hand-over (estimate; 21 to 29 Dec)</div></div>
- <div class="fig" role="listitem"><div class="n">about 75 h</div><div class="l">of my work left (estimate; 60 to 105)</div></div>
+ <div class="fig" role="listitem"><div class="n">about 60 h</div><div class="l">of my work left (estimate; 45 to 90)</div></div>
  <div class="fig" role="listitem"><div class="n">USD 5.20</div><div class="l">of USD 100 for real-model checks (measured)</div>
   <div class="bar" aria-label="USD 5.20 of 100"><i style="width:5.2%;background:var(--ink)"></i></div></div>
  <div class="fig" role="listitem"><div class="n">no reading</div><div class="l">of your Claude usage since the reset on Sun 13 Dec. I stop at 92%. Next reset Sun 20 Dec.</div></div>
@@ -134,17 +134,18 @@ details li{margin:6px 0}
 
 <div class="duo">
  <div class="box now">
-  <h2>Right now <span class="when">at 13:21</span></h2>
+  <h2>Right now <span class="when">at 17:04</span></h2>
   <ul>
-   <li><b>The 09:50 push:</b> three Windows test jobs failed, from two faults in tests, not in what the app does for you. On Windows, Git reads a file named "a:b.txt" as drive A, and a hostile-repository test got the wrong refusal.</li>
-   <li><b>Sent to GitHub at 13:18:</b> the fixes for those, accepted by an independent review and passing every test suite here, together with the coder/main fix (3 items). GitHub's checks are running, about 40 minutes. Then they go to GitHub together with the coder/main fix (3 items). When GitHub's checks pass, all 27 are done.</li>
-   <li><b>Also found by the reviews:</b> two older places where a hostile repository could make the app write or rename a file just outside the project's folder. Being fixed separately, test first.</li>
+   <li><b>Joining three accepted pieces:</b> the safety fix (no name or link in a repository makes the app write outside the project's folder) and the two test-job splits, both accepted by their reviews. The safety fix's 14 changes are already on the joined copy without a conflict.</li>
+   <li><b>Next:</b> every test suite runs on the joined copy while a separate review reads it; then it goes to GitHub and its checks run. About 3 to 5 hours (estimate).</li>
+   <li><b>Measured:</b> a hole in the sandbox, known since 14 Dec. A task inside it can still change its folder's git settings, and the app then runs what they name on your computer. Your choice on the right.</li>
   </ul>
  </div>
  <div class="box you">
   <h2>What I need from you</h2>
-  <p class="lead">Nothing is blocking the work.</p>
+  <p class="lead">One choice; the work goes on meanwhile.</p>
   <ul>
+   <li><b>Fix the sandbox hole before step 4?</b> With Docker and the default settings, a task can get commands run on your computer, outside the sandbox, with your files and your GitHub sign-in. A manipulated agent can do it, and so can a hostile repository's own test script, with no model involved. The fix makes the task's git folder read-only inside the sandbox and refuses the agent's writes there: about 23 to 31 hours (estimate), so the hand-over moves to about 26 December. I recommend it. Unless you say no, I start it once the current push is on GitHub; with a no, it goes on the hand-over's list of known limits.</li>
    <li><b>When you can:</b> the weekly usage figure your Claude account shows. From 90% I finish the piece in hand and stop; your line is 92%.</li>
    <li><b>Optional, before about 18 Dec:</b> (1) a second GitHub account, to try two real people on one repository; (2) your Claude login, to try paying through your subscription; (3) the final check's limit: USD 73, or USD 45 if you want to spend less. Without (1) and (2), those two stay untried.</li>
   </ul>
@@ -161,25 +162,25 @@ details li{margin:6px 0}
 <ol class="route" aria-label="The plan, in order">
  <li class="done"><span class="dot"></span><div class="name">1. Money rounding fixes added</div><div class="meta">Done 10 Dec</div></li>
  <li class="done"><span class="dot"></span><div class="name">2. A real project on the installed app</div><div class="meta">Done 10 Dec · a kite club's season website · USD 3.82 · 22 findings</div></li>
- <li class="now"><span class="dot"></span><div class="name">3. Fix what it found, plus known problems</div><div class="meta">Since 10 Dec · 20 of 27 done · about 20 h left (estimate), to about 18 Dec</div></li>
- <li><span class="dot"></span><div class="name">4. Independent final check with the real model</div><div class="meta">About 20 to 23 Dec · about 33 to 60 h (estimate) · up to USD 73</div></li>
+ <li class="done"><span class="dot"></span><div class="name">3. Fix what it found, plus known problems</div><div class="meta">Done 15 Dec · 27 of 27 · every GitHub check passed</div></li>
+ <li><span class="dot"></span><div class="name">4. Independent final check with the real model</div><div class="meta">Next, after the two safety fixes · about 20 to 23 Dec · about 33 to 60 h (estimate) · up to USD 73</div></li>
  <li><span class="dot"></span><div class="name">5. Hand-over</div><div class="meta">About Wed 23 Dec · about 8 h</div></li>
  <li class="you"><span class="dot"></span><div class="name">Your turn</div><div class="meta">From about 23 Dec: install it on Linux and Windows and try the listed steps in the app. After that, I review the phone app.</div></li>
 </ol>
 
 <div class="board" aria-label="Step 3, one square per item">
  <div class="head"><b>Step 3, one square per item</b>
-  <div class="legend"><span class="k-d">done (20)</span><span class="k-r">on GitHub, checks running (7)</span></div></div>
+  <div class="legend"><span class="k-d">done (27)</span></div></div>
  <div class="groups">
   <div class="grp"><div class="gl">Found in the real project, or while fixing it · 12</div><div class="cells">
    <i class="cell d" title="Done: false refusal at Merge"></i><i class="cell d" title="Done: a late skill never reached planned tasks"></i><i class="cell d" title="Done: research task ran out of budget"></i><i class="cell d" title="Done: Continue started from nothing"></i><i class="cell d" title="Done: the reviewer accepted real misses"></i><i class="cell d" title="Done: nothing merged today"></i><i class="cell d" title="Done: go on with a paused task"></i><i class="cell d" title="Done: change read back without its words"></i><i class="cell d" title="Done: sandbox card stuck on downloading"></i><i class="cell d" title="Done: setup screen's Docker line"></i><i class="cell d" title="Done: the app's own conflict"></i><i class="cell d" title="Done: wrong lines after a chain of merges stops"></i></div></div>
   <div class="grp"><div class="gl">Known fixes · 8</div><div class="cells">
-   <i class="cell d" title="Done: a skill might not reach the reviewer"></i><i class="cell r" title="On GitHub, checks running: agents can skip skills"></i><i class="cell r" title="On GitHub, checks running: GitHub's request limit"></i><i class="cell r" title="On GitHub, checks running: a check needing unmerged work"></i><i class="cell r" title="On GitHub, checks running: Windows file names"></i><i class="cell r" title="On GitHub, checks running: token to a company server"></i><i class="cell r" title="On GitHub, checks running: token only to the skill's server"></i><i class="cell r" title="On GitHub, checks running: agent cannot change main"></i></div></div>
+   <i class="cell d" title="Done: a skill might not reach the reviewer"></i><i class="cell d" title="Done: agents can skip skills"></i><i class="cell d" title="Done: GitHub's request limit"></i><i class="cell d" title="Done: a check needing unmerged work"></i><i class="cell d" title="Done: Windows file names"></i><i class="cell d" title="Done: token to a company server"></i><i class="cell d" title="Done: token only to the skill's server"></i><i class="cell d" title="Done: agent cannot change main"></i></div></div>
   <div class="grp"><div class="gl">Rough edges you would notice · 7</div><div class="cells">
    <i class="cell d" title="Done: a waiting plan shown twice"></i><i class="cell d" title="Done: folder path instead of the project's name"></i><i class="cell d" title="Done: nothing said the work was kept after Stop"></i><i class="cell d" title="Done: Start silent until GitHub replies"></i><i class="cell d" title="Done: silent wait for the project's skills"></i><i class="cell d" title="Done: a Merge lost at Quit"></i><i class="cell d" title="Done: Answer with nothing to answer"></i></div></div>
  </div>
 </div>
-<p class="small">Hours and dates are my middle estimates. A check on 14 Dec found step 3 has taken about 1.8 times its estimate so far, so the hours left assume the rest runs the same way. A week of your Claude allowance holds about 62 to 87 hours of my work (my estimate). This week's 92% line will probably come on 15 or 16 Dec; then I pause until the reset on Sunday 20 December. That puts the hand-over at about 23 December (21 to 29).</p>
+<p class="small">Hours and dates are my middle estimates. A check on 14 Dec found step 3 had taken about 1.8 times its estimate, so the hours left assume the rest runs the same way. A week of your Claude allowance holds about 62 to 87 hours of my work (my estimate). This week's 92% line will probably come on 15 or 16 Dec; then I pause until the reset on Sunday 20 December. That puts the hand-over at about 23 December (21 to 29).</p>
 
 <section class="band">
  <h2>Step 3, item by item</h2>
@@ -207,13 +208,13 @@ details li{margin:6px 0}
   <thead><tr><th>The problem</th><th>Status</th><th>Date</th><th>Code</th></tr></thead>
   <tbody>
    <tr><td class="what">A skill switched on for every agent might not reach the reviewer.<span class="res">Fixed with the reviewer fix above.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">13 Dec</td><td class="code">critic-skillread</td></tr>
-   <tr><td class="what">Agents can skip skills you switched on: on 6 Dec the coder read 1 of its 2 skills and the tester 0 of 1.<span class="res">Now the text of each skill a task names is in the agent's first message; a very long one is still only listed.</span></td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">14 Dec</td><td class="code">skills-skip</td></tr>
-   <tr><td class="what">Paid work is marked failed when GitHub's request limit stops the pull request from opening.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">paidlimit</td></tr>
-   <tr><td class="what">A plan can give a task a check that needs another task's unmerged work. The task is then sent back again and again.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">plan-check</td></tr>
-   <tr><td class="what">On Windows, the app cannot work on a repository whose file names Windows does not allow.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">wincopy</td></tr>
-   <tr><td class="what">With a company GitHub server, importing a skill by its short name sends your token to public GitHub.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">importtoken</td></tr>
-   <tr><td class="what">Nothing yet proves your GitHub token goes only to the server a skill comes from.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">httptokentest</td></tr>
-   <tr><td class="what">Nothing yet proves a coding agent cannot change your main branch directly.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">pushtoken</td></tr>
+   <tr><td class="what">Agents can skip skills you switched on: on 6 Dec the coder read 1 of its 2 skills and the tester 0 of 1.<span class="res">Now the text of each skill a task names is in the agent's first message; a very long one is still only listed.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">skills-skip</td></tr>
+   <tr><td class="what">Paid work is marked failed when GitHub's request limit stops the pull request from opening.<span class="res">Now the task is done, its work is kept, and the pull request opens at your next Start after the limit lifts.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">paidlimit</td></tr>
+   <tr><td class="what">A plan can give a task a check that needs another task's unmerged work. The task is then sent back again and again.<span class="res">Now such a task waits for the task that writes the file, and the plan card shows it.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">plan-check</td></tr>
+   <tr><td class="what">On Windows, the app cannot work on a repository whose file names Windows does not allow.<span class="res">Now the app names the files and asks you to rename them on GitHub, instead of making a broken copy.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">wincopy</td></tr>
+   <tr><td class="what">With a company GitHub server, importing a skill by its short name sends your token to public GitHub.<span class="res">Now a short name is read from your company server, and your token never goes to public GitHub.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">importtoken</td></tr>
+   <tr><td class="what">Nothing yet proves your GitHub token goes only to the server a skill comes from.<span class="res">Now a test proves it, and a source that moved is read again without your token.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">httptokentest</td></tr>
+   <tr><td class="what">Nothing yet proves a coding agent cannot change your main branch directly.<span class="res">Now a push to your main branch is refused, and a test proves it.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">pushtoken</td></tr>
   </tbody>
  </table></div>
 
@@ -239,13 +240,13 @@ details li{margin:6px 0}
   <thead><tr><th>What you do</th><th>Now</th><th>Seen for real, and since</th></tr></thead>
   <tbody>
    <tr><td class="what"><b>Get a plan from one line, and run it</b></td><td class="st"><span class="pill p-seen">Works</span></td><td>A one-line brief gave a clear plan with costs in a minute; a change to it came back as one new card.</td></tr>
-   <tr><td class="what"><b>Stop a run, or quit</b></td><td class="st"><span class="pill p-seen">Works</span></td><td>Pressing Stop ended a task in 0.4 s. Quit from the tray warned, stopped in 3 s, and said so after reopening. Nothing says the work so far was kept (a rough edge above).</td></tr>
+   <tr><td class="what"><b>Stop a run, or quit</b></td><td class="st"><span class="pill p-seen">Works</span></td><td>Pressing Stop ended a task in 0.4 s. Quit from the tray warned, stopped in 3 s, and said so after reopening. Since 15 Dec it also says the finished work was kept (a rough edge above).</td></tr>
    <tr><td class="what"><b>See what things cost</b></td><td class="st"><span class="pill p-seen">Works</span></td><td>The Costs page, each task's figure, "Left this month" and the app's own cost record agreed every time, within a centime.</td></tr>
    <tr><td class="what"><b>Steer the work from chat</b></td><td class="st"><span class="pill p-part">Mostly</span></td><td>Budgets, pause, resume, a new task and "wait for" were read back and done, with Undo. Two misses were fixed on 14 Dec.</td></tr>
    <tr><td class="what"><b>Ask about earlier work</b></td><td class="st"><span class="pill p-part">Partly</span></td><td>3 of 5 answers right, 1 partly, 1 wrong ("nothing merged yet today"; fixed on 14 Dec). The final check asks that at least 10 of 12 such answers give their dates.</td></tr>
    <tr><td class="what"><b>Pull requests and merging</b></td><td class="st"><span class="pill p-part">Mostly</span></td><td>10 real pull requests, all merged, chains in order; one by hand on GitHub after a false refusal (fixed 10 Dec). The app's own conflict was fixed on 14 Dec.</td></tr>
    <tr><td class="what"><b>The app's reviewer</b></td><td class="st"><span class="pill p-tbt">Fixed, to try</span></td><td>It accepted real misses with grades 80 to 93. Fixed on 13 Dec; the final check tries it with the real model.</td></tr>
-   <tr><td class="what"><b>Skills you switch on</b></td><td class="st"><span class="pill p-part">Mostly</span></td><td>Every page task read the house-style skill. A skill added after the plan never reached planned tasks: fixed on 10 Dec. The fix that puts a task's skills in its agent's first message passed review; it is not in the app yet (a known fix above).</td></tr>
+   <tr><td class="what"><b>Skills you switch on</b></td><td class="st"><span class="pill p-part">Mostly</span></td><td>Every page task read the house-style skill. A skill added after the plan never reached planned tasks: fixed on 10 Dec. Since 15 Dec the text of a task's skills is in its agent's first message (a known fix above); the final check tries it.</td></tr>
    <tr><td class="what"><b>A task pauses at its budget; you press Continue</b></td><td class="st"><span class="pill p-tbt">Fixed, to try</span></td><td>The pause and its words were clear, but Continue started again from nothing. Fixed on 13 Dec.</td></tr>
    <tr><td class="what"><b>The monthly cap stops spending</b></td><td class="st"><span class="pill p-part">Partly</span></td><td>It stopped work before the first step with nothing spent. A stop in the middle of work was never reached with the real model; the final check does it.</td></tr>
    <tr><td class="what"><b>Set up the app and the sandbox</b></td><td class="st"><span class="pill p-part">Mostly</span></td><td>Clear on the installed Linux app. The setup's Docker line and the stuck "downloading" were fixed on 14 Dec.</td></tr>
@@ -265,7 +266,7 @@ details li{margin:6px 0}
 
 <section class="band">
  <details><summary>Log, newest first</summary><ul>
-  <li><b>15 Dec.</b> The 7 rough edges and the split of the slow Windows check jobs went to GitHub at 05:04; every check passed at 05:28, so 20 of 27 are done. The coder/main fix passed review at 06:05 after a fifth round. The skills and GitHub fixes went to GitHub at 09:50; three Windows test jobs failed on two faults in tests. Fixed, reviewed, and sent with the coder/main fix at 13:18.</li>
+  <li><b>15 Dec.</b> The 7 rough edges and the split of the slow Windows check jobs went to GitHub at 05:04; every check passed at 05:28, so 20 of 27 are done. The coder/main fix passed review at 06:05 after a fifth round. The skills and GitHub fixes went to GitHub at 09:50; three Windows test jobs failed on two faults in tests. Fixed, reviewed, and sent with the coder/main fix at 13:18; every check passed at 13:59, so all 27 are done.</li>
   <li><b>14 Dec.</b> Chat, sandbox and setup fixes passed review and went to GitHub. A Windows check found a real fault in Quit; fixed and accepted the same day. Merging pushed with it at 20:06; every check passed at 20:48, so 13 of 27 are done. The 7 rough edges passed review.</li>
   <li><b>13 Dec.</b> Work resumed after the weekly reset. The research budget and Continue fixes pushed at 11:57, the reviewer fix at 19:45; every GitHub check green on both. Seven more fixes started at 19:26.</li>
   <li><b>10 Dec.</b> Money rounding fixes added. The real project ran in one morning for USD 3.82, with 22 findings. Step 3 began; its first two fixes pushed at 15:57. Paused for the weekly reset.</li>
