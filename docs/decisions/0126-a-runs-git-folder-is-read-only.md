@@ -41,13 +41,17 @@ Four parts. Item 4 is the guard wherever a run has a container (Docker or Podman
 hold on every tier and driver, and are what is left where a run has none (each with the limits
 What stays open names).
 
-1. **A run's writes never land in a git folder** (`inGitFolder`, `packages/platform/src/tree-paths.ts`).
+1. **A run's file tools are refused a path in a git folder** (`inGitFolder`, `packages/platform/src/tree-paths.ts`),
+   by path everywhere; against a link swapped while they write, only Forerunner's own two
+   writers on Linux hold (below, and What stays open).
    A path is in a git folder when a name on the way is git's own folder as git reads names on
    every computer: ".git" in any capitals, followed by any dots and spaces, or Windows' short
    name "git~1", either one also followed by an NTFS stream name after a colon
    (`.git::$INDEX_ALLOCATION`, `.git:$I30:$INDEX_ALLOCATION`, which NTFS opens as the folder
    itself) (`isGitFolderName`; git refuses all of them in `git add` on Linux and macOS too,
-   `core.protectNTFS`), and with Windows' rules any short name "git~N"; as written with ".."
+   `core.protectNTFS`), each also with the code points an HFS+ disk ignores in a name left out
+   first (`.g\u200cit`, `\ufeff.git`: git's `is_hfs_dotgit`, which macOS's git refuses; since
+   the fixup's round 2), and with Windows' rules any short name "git~N"; as written with ".."
    resolved, and once the links on the way are followed, a dangling one by its text. One check,
    asked by every host-side writer a run steers:
    - the hooks (`beforeToolCall`), for every tool that is not a read: `write_file` on the loop
@@ -60,16 +64,29 @@ What stays open names).
    A check by path holds only until the write: a run's command keeps running in its container
    between tool calls, and one that swaps a link on the way (`sub`, to `real` and to `.git` in
    turn) sent `write_file sub/config` into `.git/config` (3 of 3 in the review's probe; red at
-   984fc809: `security-hooks.test.ts` and `sandbox.integration.test.ts`, "a link swapped on the
-   way"). So `write_file` and the sandbox's writer write through `writeFileInFolder`
+   984fc809: `security-hooks.test.ts`, "a link swapped on the way while a file tool writes", and
+   `sandbox.integration.test.ts`, "while a command in the container keeps swapping a link to
+   .git"). So `write_file` and the sandbox's writer write through `writeFileInFolder`
    (`tree-paths.ts`): on Linux it opens the folder and each folder on the way without following a
    link (`O_NOFOLLOW`, each name opened through the folder before it, `/proc/self/fd`), reads a
    link it meets and walks its text again (refusing one that leaves the folder or names a git
    folder), opens the file itself the same way, and before writing reads the real path of the
-   file it opened and checks it again, so a link swapped at any moment gets the write into the
-   work's folder or a refusal, never into `.git`. On macOS and Windows it walks and checks each
-   name the same way but opens by path, so a link swapped between that walk and the open is not
-   caught there (What stays open).
+   file it opened and checks it again, so on Linux a link swapped at any moment gets these two
+   writers the work's folder or a refusal, never `.git`. A swap of one link for another does not
+   tell that apart from a walk by path (the walk reads each link itself either way); a real
+   folder exchanged with a link to `.git` in one step (`renameat2` with `RENAME_EXCHANGE`) does:
+   it sends a walk by path into `.git/config` within a few writes, and the cases
+   `security-hooks.test.ts`, "a real folder exchanged with a link to .git while a file tool
+   writes", and `sandbox.integration.test.ts`, "while a command in the container keeps
+   exchanging a real folder with a link to .git", fail when the walk opens by path (`anchored`
+   false; red in the fixup's round 2) and pass with Linux's walk. On macOS and Windows it walks
+   and checks each name the same way but opens by path, so a link swapped between that walk and
+   the open is not caught there; nor are Claude Code's own Write, Edit, MultiEdit and
+   NotebookEdit on any computer, which write by path after the hooks allowed the path (What
+   stays open). The two writers write only a plain file, opened without waiting: a named pipe a
+   run leaves at the path (`mkfifo .forerunner-try/serve.cjs`, the try's fixed driver path) is
+   refused at once, where the open used to wait for a reader with the daemon's whole event loop
+   (`try-run.test.ts` and `security-hooks.test.ts`, "named pipe").
    The model is told plainly and can go on: "A git folder (.git) is read-only for a run:
    nothing was written to `.git/config`. Write the work's own files instead; git status, git
    diff and git log still read it." (`gitFolderRefusal`). The person's line in the session log
@@ -123,8 +140,8 @@ What stays open names).
    dropped; `git.test.ts`, "the project's own submodule").
 3. **What Forerunner keeps in the folder's `.git` steers no write outside the folder.** A command
    in the process stand-in, or Claude Code's Bash with host commands on, writes the folder's
-   `.git` where no file tool may (item 1 covers the tools only; in a container item 4 makes it
-   read-only), and a note written before this change is still there, so Forerunner treats its
+   `.git` itself (item 1 refuses the file tools such a path, by path; in a container item 4
+   makes it read-only), and a note written before this change is still there, so Forerunner treats its
    own files there as the run's words, not its own:
    - the Local only note (`.git/forerunner-local-only.json`) names the folder the run's Local
      only files go back into. `copyLocalOnlyBack` now takes the project's own Local only folder,
@@ -168,9 +185,12 @@ What stays open names).
    command of a run's writes a setting, hook, ref or note that Forerunner's own git reads after
    it, which closes there the known limit of ADR 0007's amendment of 2026-12-14 (a filter or diff
    driver, a monitor, a promisor remote, `core.alternateRefsCommand`, a proxy or TLS setting, a
-   `pushurl` on another server). The second mount covers the path `/work/.git` only: where the
-   folder's disk reads names in any capitals (Docker Desktop on macOS and Windows),
-   `/work/.GIT/config`, and on Windows `/work/GIT~1/config`, may reach the same folder past it;
+   `pushurl` on another server) for what the run's commands write. A file tool's write that such
+   a command redirects with a swapped link is item 1's: on a subscription Claude Code's own
+   Write still lands there (What stays open). The second mount covers the path `/work/.git`
+   only: where the folder's disk reads names in any capitals (Docker Desktop on macOS and
+   Windows, Podman machine on Windows), `/work/.GIT/config`, and on Windows
+   `/work/GIT~1/config`, may reach the same folder past it;
    that is not tried yet (What stays open). At 91871cf8 a run through the composed daemon in a real container planted
    five commands that ran on this computer at Forerunner's commit and the review's diff, and got
    the person's Local only files written into another folder of theirs; at the combined head none
@@ -291,9 +311,11 @@ In `docs/status/BLOCKERS.md` (the U-108 row and the U-114 row):
 - **A refused Local only note** loses the run's changes to Local only files; at the start the
   refusal is a log line only, and a deleted task's copy is refused too.
 - **A person's own linked worktree:** the skills copy still follows its `.git` file, by design.
-- **Docker Desktop on Windows:** the second mount of a Windows path is checked by its argv only;
-  CI has no Windows engine, so the owner's walk of U-114 proves it.
-- **Docker Desktop on macOS and Windows, other capitals:** the read-only mount is over
+- **Docker Desktop or Podman machine on Windows:** the second mount of a Windows path is
+  checked by its argv only (Podman machine shares the same NTFS folder through WSL2); CI has no
+  Windows engine, so the owner's walk of U-114 proves it.
+- **Docker Desktop on macOS and Windows, and Podman machine on Windows, other capitals:** the
+  read-only mount is over
   `/work/.git`; where the shared folder's disk reads names in any capitals, a command may write
   `/work/.GIT/config` (and on Windows `/work/GIT~1/config`) past it. No engine here or in CI is
   on such a disk; U-114's check in the app has the step that tries it.

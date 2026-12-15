@@ -103,10 +103,16 @@ model-controlled code changes at the same time, so two checks exist:
 on Linux it opens the worktree and each folder on the way with `O_NOFOLLOW`, each name through
 the folder opened before it (`/proc/self/fd/<n>/<name>`), reads a link it meets and walks its
 text again (inside the worktree, no git folder), opens the file the same way and checks the real
-path of what it opened before writing, so a link a run's command plants or swaps at any moment
-during the write cannot redirect it (it writes the work's folder or refuses with
-`path_not_allowed`). On macOS and Windows it walks and checks each name the same way, then opens
-by path: a link swapped between that walk and the open is not caught (Known issues). A link that
+path of what it opened before writing, so on Linux a link a run's command plants or swaps at
+any moment during the write cannot redirect it (it writes the work's folder or refuses with
+`path_not_allowed`; `security-hooks.test.ts` and `sandbox.integration.test.ts`, a real folder
+exchanged with a link to `.git`, which fail when the walk opens by path). On macOS and Windows it
+walks and checks each name the same way, then opens by path: a link swapped between that walk
+and the open is not caught (Known issues). It writes only a plain file, opened without waiting:
+a named pipe a run leaves at the path (the try's driver goes to a fixed one,
+`.forerunner-try/serve.cjs`) is refused at once, "sandbox path refused (not a plain file: a named
+pipe, a socket or a device)", where the open used to wait for a reader with the daemon's whole
+event loop (U-114 review, round 2; `try-run.test.ts`). A link that
 stays inside the worktree is followed and the real path is used. The process sandbox resolves its `cwd` the
 same way, because the child runs on the host. `writeWorktreeFile` writes into no git folder
 (`refuseGitFolderWrite`, platform's `inGitFolder`: ".git" in any spelling git reads as it, ".."
@@ -297,8 +303,9 @@ without hooks; a `prepare` script that runs `git config` itself fails the instal
 runs no git through a lease.
 
 The second mount covers `/work/.git` as written. On Linux a path in other capitals
-(`/work/.GIT`) is another name that does not exist; on Docker Desktop for macOS and Windows the
-shared folder's disk reads names in any capitals, so `/work/.GIT/config` (and on Windows
+(`/work/.GIT`) is another name that does not exist; on Docker Desktop for macOS and Windows, and
+on Podman machine on Windows (the same NTFS folder through WSL2), the shared folder's disk reads
+names in any capitals, so `/work/.GIT/config` (and on Windows
 `/work/GIT~1/config`) may open the folder's `.git` past the read-only mount. Not tried: no engine
 here or in CI is on such a disk (Known issues; U-114's check in the app, steps 13 to 15).
 
@@ -690,7 +697,8 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   out to get around the proxy; tier 2 and above never use the stand-in.
 - In the container a task folder's `.git` is read-only since U-114 (above): a run's command can no
   longer write the folder's git config, hooks, refs or Local only marker there, as tried on Linux;
-  on Docker Desktop for macOS and Windows a path in other capitals (`/work/.GIT/config`, on Windows
+  on Docker Desktop for macOS and Windows, and Podman machine on Windows, a path in other capitals
+  (`/work/.GIT/config`, on Windows
   `/work/GIT~1/config`) is not tried and may reach the folder's `.git` past the mount (above).
   What stays open:
   the process stand-in (tier 0 and 1 when Docker is not ready) runs commands on this computer in

@@ -7003,7 +7003,9 @@ Linux each folder on the way is opened without following a link and the opened f
 again, so a link a run's command swaps between the check and the write gets the work's folder or
 a refusal (`path_not_allowed`, the same words), never `.git`; on macOS and Windows it walks and
 checks the names and opens by path, which a swap at that moment still gets around (sandbox.md,
-Known issues). `fr daemon [--provider fake] [--port N]` starts the server; `fr status`
+Known issues). A named pipe, a socket or a device at the path is refused at once,
+"<path> is not a plain file (a named pipe, a socket or a device), so nothing was written to it."
+(before, the write waited for a reader and the daemon's event loop with it). `fr daemon [--provider fake] [--port N]` starts the server; `fr status`
 reads `daemon.json` and reports health. `--provider` is picked by `daemonProvider()` in
 `cli/main.ts` before anything is composed: none or `anthropic` injects nothing (the vault's
 credentials decide), `fake` is the echoing shim, an unknown name is refused, and the test

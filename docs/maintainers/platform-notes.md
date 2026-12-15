@@ -194,10 +194,13 @@ A run's write into a git folder (U-114, ADR 0126). `isGitFolderName(name)` is gi
 as git reads a name on every computer: ".git" in any capitals followed by any dots and spaces,
 or Windows' short name "git~1" likewise, either one also followed by a colon and anything after
 it (an NTFS stream name: `.git::$INDEX_ALLOCATION` and `.git:$I30:$INDEX_ALLOCATION` open the
-folder itself on NTFS, git's `is_ntfs_dotgit`, CVE-2019-1352). Git refuses all of them on Linux
+folder itself on NTFS, git's `is_ntfs_dotgit`, CVE-2019-1352), each read with the code points an
+HFS+ disk ignores in a name left out first (U+200C to U+200F, U+202A to U+202E, U+206A to U+206F,
+U+FEFF: `.g\u200cit` opens `.git` there; git's `is_hfs_dotgit`, CVE-2014-9390, which git refuses on
+macOS; since the U-114 fixup's round 2). Git refuses the NTFS spellings on Linux
 and macOS too
 (`core.protectNTFS` is on everywhere: `git add -A` stops with "invalid path" on `.git./config`),
-so `treePathUnder` refuses them with Linux's rules as well since U-114; "git~2" stays an
+so `treePathUnder` refuses all of these with Linux's rules as well since U-114; "git~2" stays an
 ordinary name off Windows. `inGitFolder(root, abs, rules?)` is true when a write to `abs` lands
 in a git folder under `root`: such a name between them as written (".." resolved; with Windows'
 rules also any "git~N", and "\" a folder break), or, on this computer only (`rules` is `path`),
@@ -220,21 +223,31 @@ path a moment before, into `.git/config`). It walks from `root` one name at a ti
 holds each folder open (`O_RDONLY|O_DIRECTORY|O_NOFOLLOW`) and reaches the next name through it
 (`/proc/self/fd/<n>/<name>`, as `openat` would), so no name is looked up through a link; a link
 it meets is read and its text walked instead (relative to the folder it is in, or from `root`
-when absolute and inside the real root), a folder that is missing is made, ".." goes back one
-folder and never above `root`, and a git folder name (`gitFolderName` with this computer's
-rules) or a path out of `root` is refused through `refuse("git" | "outside", rel)` (a caller's
-error, else a plain `Error` with `gitFolderRefusal`'s words). The file itself is opened with
-`O_NOFOLLOW` and no `O_TRUNC`, its real path (`readlink` of its `/proc/self/fd` entry) checked
-once more (strictly inside the real root, no git folder name), and only then cut to zero and
-written. A name that changes kind under it (a folder becomes a link: `ENOTDIR`, `ENOENT` or
+when absolute and naming the root itself or a place in it), a folder that is missing is made,
+".." goes back one folder and never above `root`, and a git folder name (`gitFolderName` with
+this computer's rules) or a path out of `root` is refused through `refuse("git" | "outside",
+rel)` (a caller's error, else a plain `Error` with `gitFolderRefusal`'s words). The file itself is
+opened with `O_NOFOLLOW`, `O_NONBLOCK` and no `O_TRUNC`; anything but a plain file is refused
+through `refuse("special", rel)` before a byte is written (a named pipe nothing reads gives
+`ENXIO` at the open, one something reads or a device fails `fstat`'s `isFile`: before, the open
+waited for a reader and stopped the daemon's event loop with it). Its real path (`readlink` of its
+`/proc/self/fd` entry) is checked once more (strictly inside the real root, no git folder name),
+and only then is it cut to zero and written. A name that changes kind under it (a folder becomes a link: `ENOTDIR`, `ENOENT` or
 `ELOOP`) is read again, at most 40 links plus one more per folder it made, then `ELOOP` ("too
 many links or changes on the way to <path>"). Where `/proc/self/fd` is missing (macOS,
 Windows) it walks and checks the same names by path and opens the file by path, with `O_TRUNC`:
 a link swapped between that walk and the open is not caught there (sandbox.md, Known issues).
-Used by `write_file` (runtime.md) and the sandbox's `writeWorktreeFile` (sandbox.md). Tests:
-runtime's `security-hooks.test.ts`, "a link swapped on the way while a file tool writes"
-(Linux), and `sandbox.integration.test.ts`, the same with the swapping command in a real
-container.
+Used by `write_file` (runtime.md) and the sandbox's `writeWorktreeFile` (sandbox.md). The option
+`anchored: false` takes the walk of macOS and Windows on Linux too (tests only). Tests:
+runtime's `security-hooks.test.ts`, "a link swapped on the way while a file tool writes" and "a
+real folder exchanged with a link to .git while a file tool writes" (Linux), and
+`sandbox.integration.test.ts`, the same with the swapping command in a real container. A swap of
+one link for another does not tell the two walks apart (each reads the link itself); the
+exchange of a real folder with a link to `.git` in one step (`renameat2` with `RENAME_EXCHANGE`,
+python3's `ctypes`; the Linux unit job needs `python3`) does: a walk by path is sent into
+`.git/config` within a few writes (each file's first case shows it), and the anchored walk never
+is, so those cases fail when `canAnchor` is lost (red in the fixup's round 2 with it forced to
+false). Named pipes: `security-hooks.test.ts` and `try-run.test.ts`, "named pipe".
 
 ### Errors (`src/errors.ts`)
 
