@@ -35,8 +35,10 @@ short:
   of a gigabyte or more; Settings shows the exact size). Those tasks run their tests and
   builds in it, isolated from your computer, so the critic sees real results. Without Docker,
   Forerunner still works: lighter tasks run in a process sandbox, and full-review tasks wait
-  (nothing fails) until Settings → Sandbox (Docker) says Ready. See "The Docker sandbox" under
-  First run.
+  (nothing fails) until Settings → Sandbox (Docker) says Ready. The process sandbox is not a
+  wall: a lighter task's commands run on your computer as you, so they can read and write any
+  of your files, not only the task's folder. With Docker or Podman ready, every task's commands
+  run in the container instead. See "The Docker sandbox" under First run.
 - Optional, for talking to your agent by voice on this PC (Windows x64 or Linux x86_64; not
   ARM): Python 3.12 (not 3.11 or older, not 3.13 yet), and for the fast option an NVIDIA
   graphics card with a current driver. Windows:

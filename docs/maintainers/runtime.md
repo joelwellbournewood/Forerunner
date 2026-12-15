@@ -9185,7 +9185,8 @@ folder into the task's worktree before the inner run and back after it, removes 
 copy, and recovers one a crash left at the next run and at compose (`await
 executor.recoverLocalOnly()` before any session starts; since U-114 only into the project's own
 folder as `localOnlyFor` finds it then, never the folder the note in the task folder's `.git`
-names, which a run's command can rewrite: capabilities.md, ADR 0126 item 3). The review never sees it: the copy is gone by then,
+names, which a run's command can rewrite in the process stand-in or with host commands; in the
+container the folder's `.git` is read-only since U-114: capabilities.md, ADR 0126 items 3 and 4). The review never sees it: the copy is gone by then,
 `projectFileList`, `untestedFiles` and `pagesToTry` skip it, and the worktree's exclude keeps it
 out of the critic's untracked list. The merge step's GitOps (`loop/merge.ts`, bringing the base
 in) sets `neverPush` too. The brief's git lines (`executor.ts` `gitConstraints`,

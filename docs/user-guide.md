@@ -43,7 +43,9 @@ In short:
 - **Docker:** tasks that get a full review run only in the Docker
   sandbox. On a PC without it they wait instead of failing; Settings → **Sandbox (Docker)** says
   what to do (below, under Sessions). The switch to Linux containers and the sandbox download
-  on a real Windows PC with Docker Desktop were not tested by CI.
+  on a real Windows PC with Docker Desktop were not tested by CI. Without Docker or Podman, a
+  lighter task's commands run on your computer as you and can read and write any of your files,
+  not only the task's folder.
 
 The phone shows notices only while the app is open, because push is not set up yet. Email and
 the cloud runner are built and pass their tests, but you are the first to run them for real.

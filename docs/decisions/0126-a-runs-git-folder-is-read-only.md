@@ -1,11 +1,12 @@
-# 0126 — A run never writes its folder's git; Forerunner's own git there stays inert
+# 0126 — A run's git folder is read-only in its sandbox and to its file tools; Forerunner's own git there stays inert
 
 Date: 2026-12-15
 Status: accepted
 
-Deciders: the session lead (the sandbox round of 2026-12-15, U-114). Notes ADR 0007 and its
-amendment of 2026-12-14 (U-108: Forerunner's own git in the mounted folder), ADR 0113 (Local
-only) and ADR 0125 (a helper's copy holds no git data).
+Deciders: the session lead (the sandbox round of 2026-12-15, U-114). Amends ADR 0007 (its
+amendment of 2026-12-14, U-108, left open what a run writes into the mounted folder's git
+config; ADR 0007's amendment of 2026-12-15 points here). Notes ADR 0113 (Local only) and ADR
+0125 (a helper's copy holds no git data).
 
 ## Context
 
@@ -23,14 +24,21 @@ folder watch lists it, and the pull request step rebases and pushes it. Git read
 - a `.git` file (`gitdir: <path>`) or a link at `.git` or `.git/info` sends Forerunner's
   exclude lines to another folder.
 
-No command is needed for the first route: before this ADR the built-in `write_file` and Claude
-Code's `Write`, `Edit` and `NotebookEdit` wrote `.git/config` like any other file of the
+A run writes them two ways. Its commands run in its container (ADR 0007), which mounted the
+whole folder at `/work`, its `.git` writable, so `git config filter.x.clean "..."`, an append to
+`.git/config`, a hook or a rewritten note there were written on this computer's disk: ADR 0007's
+amendment of 2026-12-14 (U-108) named this as its known limit. And its file tools write the
+folder on this computer, with no command at all: before this ADR the built-in `write_file` and
+Claude Code's `Write`, `Edit` and `NotebookEdit` wrote `.git/config` like any other file of the
 folder, and the review's try wrote its sample input through a link a run left at
 `.forerunner-try`. A repository the run makes inside the folder (`git init sub`, its own
 `.git/config`) is read by Forerunner's git too, once the folder tracks it: `git status`,
 `git diff HEAD` and `git add` run `git status` inside it, and so its filter.
 
 ## Decision
+
+Four parts. Item 4 is the guard wherever a run has a container (Docker or Podman); items 1 to 3
+hold on every tier and driver, and are what is left where a run has none.
 
 1. **A run's writes never land in a git folder** (`inGitFolder`, `packages/platform/src/tree-paths.ts`).
    A path is in a git folder when a name on the way is git's own folder as git reads names on
@@ -90,8 +98,10 @@ folder, and the review's try wrote its sample input through a link a run left at
    gitlink the branch already has (the project's own submodule, or one the run committed or
    staged itself) keeps the pointer it has; Forerunner's commit does not move it.
 3. **What Forerunner keeps in the folder's `.git` steers no write outside the folder.** A command
-   writes the mounted `.git` where no file tool may (item 1 covers the tools only), so Forerunner
-   treats its own files there as the run's words, not its own:
+   in the process stand-in, or Claude Code's Bash with host commands on, writes the folder's
+   `.git` where no file tool may (item 1 covers the tools only; in a container item 4 makes it
+   read-only), and a note written before this change is still there, so Forerunner treats its
+   own files there as the run's words, not its own:
    - the Local only note (`.git/forerunner-local-only.json`) names the folder the run's Local
      only files go back into. `copyLocalOnlyBack` now takes the project's own Local only folder,
      as Forerunner finds it at that moment (`localOnlyFor`), and copies back only when the
@@ -116,14 +126,40 @@ folder, and the review's try wrote its sample input through a link a run left at
      session's commit in a project's folder at the session's end (its status file is still
      written), so git does not follow it either. The skills copy alone still follows a `.git` file (a person's own linked
      worktree keeps its exclude line where git reads it); a task folder is checked before its run.
+4. **In its container, the run's git folder is read-only.** `ContainerSandbox.create` reads what
+   the folder's `.git` is without following a link (`lstat`, `taskGitFolder` in
+   `sandbox/container.ts`) and binds a folder a second time over `/work/.git`, `readonly`
+   (`relabel=private` when the folder's mount has it), right after the folder's own mount. A
+   folder with no `.git` (a helper's copy, an eval's folder) gets no second mount. A `.git` file
+   or a link (a symlink, a Windows junction) does not start the sandbox: binding it would mount
+   git data from somewhere else, so the run fails with `path_not_allowed` and words that say to
+   move the folder aside and start the task again. Git reads the folder there (`git status`,
+   `git diff` and `git log` work), and every write to it fails: `git config`, `git add`,
+   `git commit`, `git checkout -- <file>` and any write under `.git` with "Read-only file
+   system", `mv .git` and `rm -rf .git` too (a mount point), and `git stash` exits 1 with nothing
+   stashed. The agent's brief says so before it tries (`GIT_READ_ONLY_BRIEF_LINE`: "Use git only
+   to read: git add, commit, stash, checkout and config are not yours to run, and in
+   Forerunner's container they fail ... To undo a change, write the file back."), and Forerunner
+   commits the run's work on this computer as before. With Docker or Podman, then, no command of
+   a run's writes a setting, hook, ref or note that Forerunner's own git reads after it, which
+   closes there the known limit of ADR 0007's amendment of 2026-12-14 (a filter or diff driver, a
+   monitor, a promisor remote, `core.alternateRefsCommand`, a proxy or TLS setting, a `pushurl` on
+   another server). At 91871cf8 a run through the composed daemon in a real container planted
+   five commands that ran on this computer at Forerunner's commit and the review's diff, and got
+   the person's Local only files written into another folder of theirs; at the combined head none
+   ran and nothing was written (`packages/runtime/test/sandbox-git-run.integration.test.ts`).
 
 ## Consequences
 
-- A prompt-injected model can no longer plant a filter, a hook or a marker with a file tool.
-  A command the run runs (`run_command`, Claude Code's `Bash` with host commands) is not a file
-  tool: in the container the sandbox's own mount decides, and in the process stand-in (tier 0
-  and 1 without a container engine) and with `FORERUNNER_SDK_HOST_COMMANDS=1` a command still
-  writes `.git` (`docs/status/BLOCKERS.md`).
+- A prompt-injected model can no longer plant a filter, a hook or a marker with a file tool, nor,
+  in its container, with a command. A command the run runs outside a container is not a file
+  tool: in the process stand-in (tier 0 and 1 while the container sandbox is not ready) and with
+  `FORERUNNER_SDK_HOST_COMMANDS=1` a command still writes `.git` (What stays open, below).
+- In the container a run cannot commit, stash or check out a file; its brief says so, and
+  Forerunner commits its work. A hook installer that runs at `npm install` (husky 9) prints git's
+  "could not lock config file .git/config: Read-only file system" and exits 0, so the install
+  succeeds without hooks; a `prepare` script that runs `git config` itself fails the install, in
+  the container only.
 - A `.git/config` a run wrote before this change is still read; deleting old task folders
   clears it.
 - `.gitattributes` and `.lfsconfig` are files of the work tree, which the run may write: they
@@ -151,6 +187,30 @@ folder, and the review's try wrote its sample input through a link a run left at
 
 ## Alternatives considered
 
+How to keep a run's commands from writing the git data Forerunner's own git reads after them;
+three ways were weighed:
+
+- **A read-only bind of `.git` over the folder's mount (chosen, item 4).** One more `--mount` on
+  the container Forerunner already starts. Git there keeps its read commands, the folder stays a
+  repository the person can open, and nothing in `GitOps`, the pull request step, the review or
+  Git LFS changes. It costs the run's own git writes and project scripts that write git config,
+  which the brief names, and it holds only where there is a container.
+- **Move the git data out of the folder, as ADR 0125 does for a helper's copy.** A helper's copy
+  is a plain-file copy whose git data lives outside it, read by Forerunner's own patch step. For a
+  task folder, every `GitOps` call and each `existsSync(".git")` in the pull request step would
+  name an outside git folder (`--git-dir` and `--work-tree`, or a `gitdir:` file, which item 3
+  now refuses as a run's); the conflict card that tells the person to commit in the folder would
+  change; Git LFS's filters would need a new answer; and the run would lose `git status` and
+  `git diff` in its folder unless that outside folder were mounted too, read-only, which is the
+  bind again. It would not close the process stand-in either, whose commands run as the person
+  and reach an outside folder as easily. Too large for this round, and no safer in the container.
+- **Host-side refusals only (items 1 to 3 without item 4).** They close the file tools on every
+  tier, but a command is not a file tool: the hooks do not read a command's words, and refusing a
+  command by its text (`git config`, `> .git/config`, `sh -c ...`) is no guard. Without the bind,
+  the run-level case's planted commands in its container still ran on this computer.
+
+Other choices made here:
+
 - **Keep the Local only note outside the folder** (beside Forerunner's own task records). The
   check against the project's folder closes the same route with no new place to clean up; the
   note's other fields (the files' hashes at the copy in) still come from the folder's `.git`,
@@ -160,10 +220,6 @@ folder, and the review's try wrote its sample input through a link a run left at
   `gitdir:` file need not be refused: task folders are Forerunner's own clones and never linked
   worktrees, so a `.git` that is not a folder can only be a run's, and refusing it is simpler.
 
-- **Keep the run's git data out of the folder, as a helper's copy is (ADR 0125).** Every
-  `GitOps` call and each `existsSync(".git")` in the pull request step would need to name an
-  outside git folder, the conflict card that tells the person to commit in the folder would
-  change, and Git LFS's filters need a new answer. Not now.
 - **A lexical check only (`.git` as a path segment).** A link a run leaves at `.forerunner-try`
   or anywhere else in the folder (`up -> .git`) went around it; the check follows links.
 - **`diff.ignoreSubmodules=dirty` for the review's diff**, which keeps a gitlink in it: a
@@ -175,3 +231,27 @@ folder, and the review's try wrote its sample input through a link a run left at
 - **Refuse the Windows forms (".git.", "git~1") on Windows only.** On Linux they are other
   names, but `git add -A` refuses them ("invalid path") and fails the whole commit of the run's
   work, so they are refused everywhere.
+
+## What stays open
+
+In `docs/status/BLOCKERS.md` (the U-108 row and the U-114 row):
+
+- **The process stand-in.** Tier 0 and 1 tasks run their commands on this computer, in the
+  folder and as the person, while the container sandbox is not ready: a command writes `.git`
+  (and any other file the person can), and Forerunner's git then reads it. Tier 2 and above
+  never use it. Its proxy-off push (U-108) is open with it.
+- **Claude Code's Bash with host commands** (`sdk.hostCommands`,
+  `FORERUNNER_SDK_HOST_COMMANDS=1`): it runs on this computer in the task's folder, the same.
+- **A `.git/config`, a hook or a note a run wrote before this change** stays, and Forerunner's
+  git reads it; removing the task's folder clears it.
+- **`.gitattributes` and `.lfsconfig`** are the work tree's, the run's to write: they can name a
+  filter driver the person's own git config defines (`lfs`) or an LFS server, but no command of
+  the run's choosing; Forerunner pushes nothing while the branch's `.lfsconfig` names another
+  LFS server (U-108).
+- **A repository a run made in its folder:** its files are not in the pull request, and nothing
+  tells the person or the review so.
+- **A refused Local only note** loses the run's changes to Local only files; at the start the
+  refusal is a log line only.
+- **A person's own linked worktree:** the skills copy still follows its `.git` file, by design.
+- **Docker Desktop on Windows:** the second mount of a Windows path is checked by its argv only;
+  CI has no Windows engine, so the owner's walk of U-114 proves it.

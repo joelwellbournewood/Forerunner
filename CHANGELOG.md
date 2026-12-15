@@ -480,6 +480,11 @@ Problems and their status, released or not, are tracked in
   kept in the app. The same holds for the Local only folder of this computer's copy, whose
   name Windows and macOS read in any capitals: a repository that tracks `local only` gets no
   Local only folder, and one that is a link is given to no task (U-113).
+- With Docker or Podman, a task can no longer change its folder's git settings or Forerunner's
+  records there: the task's commands see the folder's `.git` read-only, so a command such as
+  `git config` fails with "Read-only file system", nothing it would have set runs on your
+  computer, and the task's work still arrives as before. Without a container engine, lighter
+  tasks still can: their commands run on your computer, in the task's folder (U-114).
 - A task's run can no longer write the files in its folder's `.git` with its file tools: a
   setting it wrote in `.git/config` could name a program that Forerunner's own git commands in
   that folder then ran on this computer, outside the sandbox. The agent is told "A git folder

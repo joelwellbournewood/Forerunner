@@ -1,7 +1,7 @@
 # 0007 — Sandboxes: Docker or Podman through one adapter, process sandbox as the stand-in
 
 Date: 2026-10-20
-Status: accepted; amended 2026-10-31 by ADR 0101 (U-079); amended 2026-12-14 (U-108, the mounted folder's `.git`)
+Status: accepted; amended 2026-10-31 by ADR 0101 (U-079); amended 2026-12-14 (U-108, the mounted folder's `.git`); amended 2026-12-15 by ADR 0126 (U-114, the folder's `.git` read-only in the container)
 
 > **Amendment (ADR 0101).** Tasks at risk tier 2 and above no longer use the process stand-in:
 > the project setting `allowProcessSandbox` is gone, and while the container sandbox is not
@@ -157,6 +157,9 @@ that turns git's proxy off pushes main with the person's own git sign-in (`sandb
 means keeping a run's git data out of the mount, as a helper's copy is (ADR 0125); both are open
 in `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ...").
 
+> In the container this limit is closed by the amendment of 2026-12-15 (U-114, below): the
+> folder's `.git` is mounted read-only there.
+
 Tests: `packages/runtime/test/security-push-to-main.test.ts` ("U-108: what a coder's run writes
 into its folder's git never steers Forerunner's own push to main": the whole task through the
 daemon's executor, the coder's run plants the refspec and the hook, the pull request step pushes
@@ -218,3 +221,35 @@ Alternatives considered for this amendment:
   clone once more without the token when git refuses the transport. Rejected: both keep a rule
   on a command that reads no folder's config, the first must undo a folder it made (and the
   parents `git init` makes), and the second runs a clone that fails first.
+
+## Amendment 2026-12-15 (U-114, ADR 0126): the task folder's `.git` is read-only in the container
+
+The known limit of the amendment above came from "mounts only the worktree": the worktree's
+`.git` was mounted with it, writable, so a run's command wrote the folder's git config, hooks and
+Forerunner's Local only note there. Since U-114 the container binds the folder's `.git` a second
+time over `/work/.git`, read-only, and does not start on a folder whose `.git` is a file or a link
+(ADR 0126 item 4; `docs/maintainers/sandbox.md`, "The folder's git, read-only"). With Docker or
+Podman a run's command therefore writes none of the settings that limit lists (a filter or diff
+driver, a monitor, a promisor remote, `core.alternateRefsCommand`, a proxy or TLS setting, a
+`pushurl` on another server), nor a hook, a ref or the Local only note: the limit is closed there.
+"Mounts only the worktree" now reads "mounts only the worktree, its `.git` read-only".
+
+Items 1 to 4 of the amendment above stay as they are. They still guard where a run can write the
+folder's git: the process stand-in (tier 0 and 1 while the container sandbox is not ready, whose
+proxy-off push stays open too), Claude Code's Bash with host commands on, and a `.git/config` a run
+wrote before U-114. ADR 0126 items 1 to 3 add the host-side guards for those (a run's file tools
+never write a git folder; Forerunner's git never looks into a repository the run made; what
+Forerunner keeps in `.git` steers no write outside the folder); `docs/status/BLOCKERS.md` keeps the
+rest open.
+
+Of the alternatives above, "Keep the run's `.git` out of the mount now" was weighed again in ADR
+0126 and not taken: the read-only bind gives the container the same guard with no change to how
+Forerunner's git, the review and Git LFS find the folder's git data, and moving the data out would
+not close the process stand-in either.
+
+Tests: `packages/runtime/test/sandbox-container.test.ts` ("U-114": the second mount's argv on
+docker and podman, in the host's own path form, none without a `.git`, a `.git` file or link
+refused before any engine call), `packages/runtime/test/sandbox.integration.test.ts` ("U-114: the
+task folder's git is read-only in the container", on a real engine), and
+`packages/runtime/test/sandbox-git-run.integration.test.ts` (a task through the composed daemon in a
+real container, red at 91871cf8).

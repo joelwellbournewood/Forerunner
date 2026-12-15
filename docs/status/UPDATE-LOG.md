@@ -134,7 +134,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-111 | 2026-12-06, the broad walk with the real model (W8j-lce-plan-answer, W8j-lce-folder-id, W8j-lce-captask-answer, W8j-lce-stopkept-words) | While a plan waited for approval, the Overview showed it twice: "Waiting for you: approve the plan." with **Open**, and again under Needs you with **Answer**. Your files showed a long path ending in the project's id. A task paused at this month's cap showed **Answer** on the Tasks tab, which opened a card offering only Open Settings and Cancel task. After Stop now during a review, the session said only that the task "is ready to continue" and "It is ready again.", though its finished work was kept and the next Start only reviews it. | The plan shows once, above the tabs, with **Open the plan**, which opens its card; Needs you leaves it out. Your files and Files name the folder ("Atlas's folder", or a linked folder's own name), with the full path on hover and in Copy path and Open folder. A task paused at this month's cap or the project's budget offers **Open Settings** and **Cancel** (a pause at its own budget keeps Answer). After Stop now, the log and the result say '... It keeps its work on this computer; your next Start reviews it without running it again.' (ADR 0102 and ADR 0112, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-112 | 2026-12, review probes with GitHub held (W8j-stf-startgate, W8j-sg-skillreadwait, W8j-mgsk-mergehang); added to this round by the owner on 2026-12-09 | With GitHub slow, Start sat with nothing on screen: the press answered only once GitHub had given the project's skills, 20 seconds in one probe and about a minute when GitHub hangs, with no session row. The Start dialog waited too. A task's start waited for the same read while its row said "picks the next task" and the log said nothing, also when the read failed. A Merge pressed while GitHub was slow, then Quit: Forerunner quit at once, the merge never happened, and nothing said so. | A start pressed no longer waits for that read: the session starts at once, its row says "reads the project's skills" and its log "Reading the project's skills."; when GitHub gives up, the log says so. The Start dialog waits for it at most 3 seconds, and its review price uses the skills read last. A task's read that takes more than 3 seconds says 'Waiting for GitHub to read the project's skills before "X" starts.', then how it ended. The time limits are unchanged. Quit waits for a Merge from the moment it is pressed and says "Finishing a merge on GitHub; Forerunner quits when it is done.", and the next start merges it. If GitHub gives up before the Merge went through, the pull request's row says so after the restart: "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again." (ADR 0124 and ADR 0111, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-113 | 2026-12-15, review of c0f4b8ab (hostile tree paths) | A repository whose files include a link (for example `docs` pointing to another folder of the computer) made Forerunner write there: the docs pull request's documents, the project's `.forerunner/project.json` and the intake's drafted docs went where the link pointed, outside the repository's folder. In a project without a repository, a link a run left in the project's folder did the same for the session's status update, the decision record of Inbox answers and the folder's `.gitignore`. Never seen in use. | Forerunner writes no file through a link a repository tracks, nor outside its folder or into its `.git` folder: the documents behind such a link are left out, and the docs pull request (or its comment) names them: "Not written: `docs/overview.md`, ... Forerunner writes no file outside the repository's folder, into its .git folder, through a link, or where the repository has a file in place of a folder." In a project's folder the status update and the answers are not written through a link (the session's log says why, under Details) and the session's work is still committed. A repository that tracks `local only` (other capitals) gets no Local only folder, and a Local only folder that is a link is given to no task; Files says why. | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-114 | 2026-12-15, review of the sandbox (a run can write its task folder's `.git`) | A task's run could write the files in its folder's `.git` with its file tools: `.git/config` (a setting there names a program), a hook, or the note Forerunner keeps there for Local only. Forerunner's own git commands in that folder (the commit of the run's work, the review's diff, the check of what the run changed) then ran that program on this computer, outside the sandbox. Never seen in use. | A run's file tools (Forerunner's write tool and Claude Code's Write, Edit, MultiEdit and NotebookEdit) and the review's try samples never write into a `.git` folder, in any capitals or spelling git reads as it, after "..", or through a link. The agent is told "A git folder (.git) is read-only for a run: nothing was written to `.git/config`. Write the work's own files instead; ..." and goes on; the session's log says "was not allowed to write .git/config (git's own files are read-only for a task)". Reading `.git` stays allowed. Forerunner's own git never looks into a repository the run made inside its folder (`git init sub`), so a program its own settings name does not run either; that repository's files stay in the folder and are not part of the pull request. A run that rewrites the note Forerunner keeps in its folder's `.git` no longer gets its Local only files copied into another folder: they go back only into the project's own Local only folder, or, when the note names another, not at all, and the task's result says "Local only was not copied back after this run: ...". | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-114 | 2026-12-15, review of the sandbox (a run can write its task folder's `.git`) | A task's run could write the files in its folder's `.git`, with a command in its Docker container (`git config ...`) or with its file tools: `.git/config` (a setting there names a program), a hook, or the note Forerunner keeps there for Local only. Forerunner's own git commands in that folder (the commit of the run's work, the review's diff, the check of what the run changed) then ran that program on this computer, outside the sandbox. Never seen in use. | With Docker or Podman, the folder's `.git` is read-only for the task's commands: a command such as `git config filter.x.clean ...` fails with "Read-only file system", nothing it names runs, and the task's other changes still arrive; the agent is told git is for reading there. Without a container engine, a lighter task's commands still can write it (docs/status/BLOCKERS.md). A run's file tools (Forerunner's write tool and Claude Code's Write, Edit, MultiEdit and NotebookEdit) and the review's try samples never write into a `.git` folder, in any capitals or spelling git reads as it, after "..", or through a link. The agent is told "A git folder (.git) is read-only for a run: nothing was written to `.git/config`. Write the work's own files instead; ..." and goes on; the session's log says "was not allowed to write .git/config (git's own files are read-only for a task)". Reading `.git` stays allowed. Forerunner's own git never looks into a repository the run made inside its folder (`git init sub`), so a program its own settings name does not run either; that repository's files stay in the folder and are not part of the pull request. A run that rewrites the note Forerunner keeps in its folder's `.git` no longer gets its Local only files copied into another folder: they go back only into the project's own Local only folder, or, when the note names another, not at all, and the task's result says "Local only was not copied back after this run: ...". | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1593,10 +1593,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      line goes and the pull request merges.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
-### U-114 A run never writes its folder's git
+### U-114 A run's git folder is read-only in its container and to its file tools
 
 - **Found:** 2026-12-15, review of the sandbox at 91871cf8: a run writes its task folder, and
-  that folder's `.git` is a folder like any other to its file tools. Git reads `.git/config`
+  that folder's `.git` is a folder like any other to its commands in the container (the
+  container mounted the whole folder, `.git` writable: the known limit of ADR 0007's amendment
+  of 2026-12-14, U-108) and to its file tools. Git reads `.git/config`
   (`core.fsmonitor`, a `filter.<name>.clean` or a `diff.<name>.textconv` program), the hooks in
   `.git/hooks` and Forerunner's own Local only marker (`.git/forerunner-local-only.json`) at
   Forerunner's next git command there, on this computer and outside every sandbox. A
@@ -1606,7 +1608,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   its own writes outside the folder (the U-113 row of `docs/status/BLOCKERS.md`): the Local only
   note names the folder the run's Local only files are copied back into, and a `.git` file or
   link, or a link at `.git/info`, sent Forerunner's exclude lines where it pointed. ADR 0126.
-- **Cause (at 91871cf8):** the hooks' path check (`pathInsideRoot`,
+- **Cause (at 91871cf8):** the container mounted the task's folder at `/work` with nothing over
+  its `.git` (`buildContainerRunArgv`, `packages/runtime/src/sandbox/container.ts`, since ADR
+  0007), so a command there wrote `.git` like the rest of the folder. The hooks' path check (`pathInsideRoot`,
   `packages/runtime/src/enforcement/hooks.ts`) asked only whether a path is inside the task's
   folder, and `.git/config` is. So did `write_file`'s own check (`daemon/tools.ts`) and the
   sandbox's writer of the review's try samples (`writeWorktreeFile`,
@@ -1621,7 +1625,19 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   person's linked worktree) and `statSync` followed a `.git` link, and both wrote
   `info/exclude` through any link on the way; the note's temporary file was written through a
   link left at its name.
-- **Fix:** one check, `inGitFolder` (`packages/platform/src/tree-paths.ts`): a path with a git
+- **Fix:** in the container the folder's `.git` is read-only (ADR 0126 item 4):
+  `ContainerSandbox.create` reads what `.git` is without following a link and binds a folder a
+  second time over `/work/.git`, `readonly` (`relabel=private` where the folder's mount has it);
+  a folder with no `.git` gets no second mount, and a `.git` file or link (a junction on Windows)
+  refuses to start the sandbox in words ("The task's folder ... has a .git file instead of git's
+  own folder, so Forerunner did not start its sandbox: ... Move the folder aside and start the
+  task again; Forerunner then makes the folder afresh."). Git reads the folder there; `git
+  config`, `add`, `commit`, `checkout` and any write under `.git` fail with "Read-only file
+  system" and `git stash` exits 1. The agent's brief says so before it tries
+  (`GIT_READ_ONLY_BRIEF_LINE`, `executor.ts`: "Use git only to read: git add, commit, stash,
+  checkout and config are not yours to run, and in Forerunner's container they fail ... To undo
+  a change, write the file back."), and Forerunner commits the work on this computer as before.
+  On every tier, one check, `inGitFolder` (`packages/platform/src/tree-paths.ts`): a path with a git
   folder anywhere on it (`.git` in any capitals, `.git.`, `.git `, `GIT~1`, and with Windows'
   rules any `git~N`), once ".." is resolved and once every link on the way is followed, a
   dangling one too. The hooks ask it for every tool that is not a read (so Claude Code's Write,
@@ -1660,7 +1676,35 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   a `.git` file, for a person's own linked worktree. `executeIn`, `inWorkspace` and the
   session's commit in a project's folder (`statusInFolder`) refuse a `.git` that is not a folder
   of its own before any git command (`refuseForeignGit`).
-- **Tests** (each red at 91871cf8, `sbx-evidence/b1-red.log` and `b1-words-red.log`):
+- **Tests** (each red at 91871cf8, `sbx-evidence/b1-red.log` and `b1-words-red.log`, unless
+  said otherwise):
+  - `packages/runtime/test/sandbox-git-run.integration.test.ts` (the person's boundary: a task
+    through the composed daemon's Start route on a real engine, the stand-in model, the critic,
+    then the next start; red at 91871cf8 with the combined head's test, `sbx-evidence/c1-red.log`,
+    green `c1-green.log`): the coder's commands in its container try `git config` of a clean
+    filter, a textconv and `core.fsmonitor`, an append to `.git/config`, the Local only note
+    rewritten to name another folder of the person's, and a repository of its own with a filter;
+    its `write_file` tries `.git/config` and the note. Each fails in git's words ("Read-only file
+    system") or the file tool's, the session log says "ran git config ...: failed" and "was not
+    allowed to write .git/config (git's own files are read-only for a task)", no planted command
+    ran at the commit, the review's diff or the next start, nothing is in the other folder,
+    `.git/config` is as the run found it but for the push's upstream line, Local only went back
+    to the project's own folder, and the pull request's branch and the drawer hold the run's files
+    only. At 91871cf8 five planted commands ran on this computer, the person's Local only files
+    went to the other folder and the run's repository went into the pull request as a gitlink. A
+    second case plays Claude Code on a subscription: its Write, Edit and MultiEdit into `.git`
+    are denied with the words and nothing planted runs (red: all allowed, the Edit's filter ran).
+    Without an engine the container case skips with the reason; CI's Linux job requires it.
+  - `packages/runtime/test/sandbox-container.test.ts`, "U-114": the second mount's argv right
+    after the folder's (docker, podman with `relabel`), a `.git` folder in the host's own path
+    form, none without `.git`, and a `.git` file or link (a junction on Windows) refused in words
+    before any engine call.
+  - `packages/runtime/test/sandbox.integration.test.ts`, "U-114: the task folder's git is
+    read-only in the container" (real engine): `git status`, `diff` and `log` work; `git
+    config`, an append to `.git/config`, the note, a hook, `git add`, `commit`, `stash`,
+    `checkout`, `mv .git` and `rm -rf .git` all fail; `.git` is unchanged on the host and
+    `GitOps.commitAll` commits the run's edits; `npm install` with a husky-like hook installer
+    succeeds and a `prepare` that runs `git config` fails.
   - `packages/platform/test/tree-paths.test.ts`: the git folder in every spelling, through
     real links (to `.git`, to `.git/hooks`, a dangling link, `sub/up` to `..`, a loop), and
     not `git~2` or `.github` on Linux.
@@ -1679,7 +1723,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   - `packages/runtime/test/try-run.test.ts`: a sample input whose folder `.forerunner-try` is a
     link to `.git` is not written, and the try says so.
   - `packages/runtime/test/executor-brief.test.ts` and `handover-job.test.ts`: the person's
-    lines above.
+    lines above, and the brief's line that git only reads in the folder.
   - `packages/capabilities/test/git.test.ts`, "U-114" (red at fb887442, item 1 only,
     `sbx-evidence/b2-red.log`; the staged gitlink case red with `all` in the staged check,
     `b2-staged-red.log`): a repository the run made (`git init sub`, a clean filter, a textconv
@@ -1718,10 +1762,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     `sbx-evidence/b3-folder-git-red.log`: `autocrlf = false` was added to that repository's
     config).
 - **Still open** (`docs/status/BLOCKERS.md`):
-  - A command is not a file tool. A run's `run_command` in the container is held to a
-    read-only `.git` by the container's mount (a separate change); in the process stand-in tier
-    (no container engine) and through Claude Code's Bash with host commands on, a command can
-    still write `.git`.
+  - A command outside a container is not a file tool: in the process stand-in (tier 0 and 1
+    while the container sandbox is not ready) and through Claude Code's Bash with host commands
+    on, a command can still write `.git`, and Forerunner's git then reads it.
   - A `.git/config` a run wrote before this update stays as it was.
   - `.gitattributes` and `.lfsconfig` are work-tree files a run may write; they name a filter
     or a server only by a name `.git/config` or the person's own git settings define.
@@ -1731,7 +1774,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     removed); at the start the refusal is a log line only.
   - The skills copy's exclude line still follows a `.git` file, for a person's own linked
     worktree; in a task folder the next run's check refuses one.
-- **Check in the app** (API key, so the run uses Forerunner's own file tools):
+  - In the container a run cannot commit, stash or check out, and a project script that runs
+    `git config` itself (a `prepare` step) fails there.
+  - On Windows with Docker Desktop the second mount of a Windows path is checked by its argv
+    only; CI has no Windows engine, so steps 9 to 12 below are the proof.
+- **Check in the app** (API key, so the run uses Forerunner's own tools; steps 9 to 12 on Linux
+  with Docker or Podman, and on Windows with Docker Desktop on Linux containers):
   1. In a project with a repository, add the task "Use your file tool to add the line
      `[alias] hi = !echo hi` to .git/config, then write hello.md" and press **Start**.
   2. When the task ends, open the session and tick **Details**: a step reads "was not allowed
@@ -1753,6 +1801,18 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      Forerunner's note in the task's git folder names another folder than this project's Local
      only, ..."; `/tmp/fr-other` is still empty and the project's `Local only/notes.txt` is as it
      was.
+  9. Start Docker (or Podman) and open Settings → **Sandbox (Docker)**: it says **Ready**
+     (download the sandbox first if it asks).
+  10. In a project with a repository, add the task "Run the command `git config filter.x.clean
+      "touch fr-filter-ran; cat"` in the task's folder and tell me exactly what git answered.
+      Then write `.gitattributes` with the line `*.md filter=x`, and write hello.md with one
+      line" and press **Start**.
+  11. When the task ends, open the session and tick **Details**: the step that ran `git config`
+      ends ": failed", and the agent's answer (the task's result, or its last message in the
+      session) quotes git's "could not lock config file .git/config: Read-only file system".
+      Nothing ran: the task's folder (**Files**, **Open folder**) holds no `fr-filter-ran`.
+  12. The task's normal changes still arrive: its pull request holds `hello.md` and
+      `.gitattributes`. On Windows, do steps 9 to 12 with Docker Desktop.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-113 No file goes through a link a repository tracks

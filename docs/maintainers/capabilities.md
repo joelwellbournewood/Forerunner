@@ -196,7 +196,9 @@ with their milestone.
   credentials; it fails with `provider_auth` "no token configured for <origin>". Every command
   also runs with `-c core.hooksPath=<the running program's own file>` and
   `-c core.fsmonitor=false` (U-108): no hook and no file-system monitor runs, neither one a
-  run's command planted in its folder's `.git` (the sandbox mounts the whole folder; a planted
+  run's command planted in its folder's `.git` (the process stand-in runs in the folder, and
+  before U-114 the container mounted it whole, `.git` writable; since then the container's
+  `.git` is read-only, ADR 0126 item 4; a planted
   `pre-push` hook ran on this computer during our push, the token's header in its
   environment) nor one in the person's own config. A file has nothing under it, so no hook is
   found, and nothing is made on disk. Every command also runs with
@@ -725,7 +727,8 @@ with their milestone.
   the line `COMMAND_CACHES_EXCLUDE_HEAD` to the same `.git/info/exclude` (idempotent, the
   person's `.gitignore` untouched, false without a git folder). Both write only into a `.git`
   that is a folder of its own (U-114, ADR 0126 item 3): a `.git` link or a `gitdir:` file, which a
-  run's command can put in a task folder, and a link at `.git/info` or `.git/info/exclude` are
+  run's command can put in a task folder (in the process stand-in or with host commands; in the
+  container the folder's `.git` is read-only, ADR 0126 item 4), and a link at `.git/info` or `.git/info/exclude` are
   refused with `path_not_allowed` ("The .git in <folder> is not a folder of its own ...;
   Forerunner writes nothing through it.", `gitNotOwnFolderSentence`; "... has a link at
   info/exclude; ..."); before, the lines went into `<path>/info/exclude` of the folder the file
@@ -783,7 +786,8 @@ with their milestone.
   agent's is kept beside it (`besideName`: "notes (from Write the page).txt"); the worktree's
   copy and the marker are removed. `keptBesideSentence` is put first in the task's result
   summary (never the PR body or the commit). The marker is in the task folder's `.git`, which a
-  run's command can write (U-114, ADR 0126 item 3), so `copyLocalOnlyBack(worktree,
+  run's command can write in the process stand-in or with host commands, and could in the
+  container before U-114 (ADR 0126 items 3 and 4), so `copyLocalOnlyBack(worktree,
   expectedSource)` takes the project's own folder as `localOnlyFor` finds it now and copies back
   only when the marker's `source` resolves to it: a marker naming another folder (outside, or a
   path through a link), or a project with no Local only folder now, gets nothing written
