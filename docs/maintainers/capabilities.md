@@ -751,11 +751,18 @@ with their milestone.
   checkout of `ref`, each file or folder of the person's under `Local only/` that a file `ref`
   tracks would replace (the file at the path, a file where a folder goes, a folder where a file
   goes; a path HEAD tracks is the repository's and left to git; links moved as links; a path
-  with a ".", ".." or empty name skipped, since git refuses to check it out on every computer
-  and walking ".." would leave the copy and rename a file beside it, found with the CI fix on
-  4775831f) to
+  platform's `treePathUnder` refuses skipped: a ".", ".." or empty name, found with the CI fix
+  on 4775831f, ".git", and on Windows a name with a backslash or a ":" (review of c0f4b8ab:
+  GitHub takes `Local only/..\..\notes.txt`, and Windows reads the backslashes as folder breaks,
+  so the walk renamed the file beside the copy, or with more `..\` any folder on the drive such
+  as Documents, before Git for Windows refused the checkout; every route to the walk, the docs
+  checkout and the take-over rebuild included, met it, only `backToBase` checks the names
+  first). Git refuses each such path in a checkout, so nothing of the person's is in its way;
+  each name walked and each new name is checked again with `treePathUnder` right before the
+  `lstat` and the rename) to
   `yoursName` ("notes (yours).txt", "data (yours)"), returning `KeptYours[]`; `dropKeptSame`
-  drops a kept file the checked-out one matches byte for byte; `localOnlyTakenLine(kept)` is the
+  drops a kept file the checked-out one matches byte for byte, and never compares or removes a
+  pair whose path `treePathUnder` refuses; `localOnlyTakenLine(kept)` is the
   Files tab's sentence. `GitOps.createBranch(name, from, { keepIgnored })` adds
   `--no-overwrite-ignore`, so an ignored file still in the way stops the checkout instead of
   being replaced (git's default replaces it without a word). Tests: `test/pr-executor.test.ts`
@@ -764,9 +771,12 @@ with their milestone.
   own commit refused at the push; a link out of the folder, a junction on Windows, never
   followed; a run killed after the copy in recovered; a task branch that tracks a folder named
   Local only gets none and its PR keeps the repository's) and `test/git.test.ts` "a push never
-  carries Local only", "a checkout never replaces the person's ignored file" and "a tree whose
+  carries Local only", "a checkout never replaces the person's ignored file", "a tree whose
   Local only holds a '..' folder moves no file outside the copy" (a raw tree served by the
-  remote; nothing beside the copy moves, and git refuses the checkout).
+  remote; nothing beside the copy moves, and git refuses the checkout), "a tree whose Local only
+  holds a name with backslashes moves nothing outside the copy" (red only on Windows; Windows'
+  rules are walked on every computer in `packages/platform/test/tree-paths.test.ts`) and
+  "dropKeptSame never compares or removes a pair whose path leads out of the copy".
 - `MemoryGitHost` (`memory.ts`) is an in-memory implementation of the contract for unit tests
   of callers. It reads owner and repository names whatever their case, as GitHub does (kept
   under the lower-cased `owner/name`, answered with the name as made; `listRepos` by owner the

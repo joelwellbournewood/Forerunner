@@ -24,6 +24,7 @@ import {
   join,
   log,
   resolve,
+  treePathUnder,
 } from "@forerunner/platform";
 import type { GitOps } from "./git.ts";
 
@@ -466,9 +467,12 @@ export interface KeptYours {
  * `Local only/notes.txt` (a collaborator's commit on GitHub) took the person's own notes.txt.
  * A path the copy's HEAD tracks is the repository's own and is left to git (a change the person
  * made to one stops the checkout). Links are moved as links, never followed. A tracked path
- * with a ".", ".." or empty name is skipped: git refuses to check it out anyway, and the walk
- * must never leave the copy. The checkout then runs with `keepIgnored`, so anything still in
- * the way stops it instead of being lost.
+ * that would lead out of the copy on this computer is skipped (`treePathUnder`: a ".", ".." or
+ * empty name, ".git", and on Windows a name with a backslash or a ":", which Windows reads as a
+ * folder break or a drive): git refuses to check it out anyway, and the walk must never leave
+ * the copy. Each name is checked to be inside the copy again right before it is looked at and
+ * moved. The checkout then runs with `keepIgnored`, so anything still in the way stops it
+ * instead of being lost.
  */
 export async function keepLocalOnlyFromCheckout(
   git: GitOps,
@@ -482,14 +486,16 @@ export async function keepLocalOnlyFromCheckout(
   const wanted = (q: string) => incoming.some((p) => p === q || p.startsWith(`${q}/`));
   const kept: KeptYours[] = [];
   for (const path of incoming) {
+    // A name git refuses in any checkout (".", "..", ".git", empty: a hostile remote can still
+    // serve such a tree), or one that is a folder break or a drive on Windows ("..\notes.txt":
+    // GitHub takes a backslash): nothing of the person's is in its way, and walking it would
+    // lead out of the copy and rename a file or folder beside it.
+    if (!treePathUnder(dir, path)) continue;
     const parts = path.split("/");
-    // A name git refuses in any checkout on every computer (".", "..", empty: a hostile remote
-    // can still serve such a tree): nothing of the person's is in its way, and walking ".."
-    // would lead out of the copy and rename a file beside it.
-    if (parts.some((p) => p === "" || p === "." || p === "..")) continue;
     for (let i = 1; i <= parts.length; i++) {
       const q = parts.slice(0, i).join("/");
-      const abs = join(dir, ...parts.slice(0, i));
+      const abs = treePathUnder(dir, q);
+      if (!abs) break;
       let st: ReturnType<typeof lstatSync>;
       try {
         st = lstatSync(abs);
@@ -509,7 +515,9 @@ export async function keepLocalOnlyFromCheckout(
         return wanted(rel) || existsSync(join(dir, ...rel.split("/")));
       });
       const to = parent ? `${parent}/${name}` : name;
-      renameSync(abs, join(dir, ...to.split("/")));
+      const toAbs = treePathUnder(dir, to);
+      if (!toAbs) break;
+      renameSync(abs, toAbs);
       // The folder itself out of the way (the repository tracks a file named "Local only"):
       // its new name stays out of git too.
       if (i === 1) excludeNeverPushed(dir, [to]);
@@ -526,12 +534,14 @@ export async function keepLocalOnlyFromCheckout(
 
 /**
  * After the checkout: a kept file the repository's now matches byte for byte is removed (the
- * person shared it as it was), so only real differences stay beside. Returns what is left.
+ * person shared it as it was), so only real differences stay beside. Returns what is left. A
+ * pair whose path would lead out of the copy (`treePathUnder`) is never compared or removed.
  */
 export function dropKeptSame(dir: string, kept: readonly KeptYours[]): KeptYours[] {
   return kept.filter((k) => {
-    const was = join(dir, ...k.path.split("/"));
-    const now = join(dir, ...k.kept.split("/"));
+    const was = treePathUnder(dir, k.path);
+    const now = treePathUnder(dir, k.kept);
+    if (!was || !now) return true;
     try {
       const a = lstatSync(was);
       const b = lstatSync(now);

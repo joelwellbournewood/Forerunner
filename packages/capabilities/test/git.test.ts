@@ -395,6 +395,92 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(readdirSync(root).sort()).toEqual(["copy", "outside.txt"]);
   });
 
+  it("a tree whose Local only holds a name with backslashes moves nothing outside the copy: Windows reads them as folder breaks, and GitHub takes such a name (review of c0f4b8ab)", async () => {
+    // The walk joined `Local only/..\..\outside.txt` onto the copy; on Windows the join is the
+    // file beside the copy, which was renamed "outside (yours).txt" before Git for Windows
+    // refused the checkout. With more "..\" any file or folder on the drive. Off Windows a
+    // backslash is a plain character of a name, so this case is green there either way; the
+    // pure check is walked with Windows' rules on every computer in
+    // packages/platform/test/tree-paths.test.ts.
+    const { bare, url } = await bareRepo();
+    const root = mkdtempSync(join(tmpdir(), "fr-wt-"));
+    const dir = join(root, "copy");
+    const copy = new GitOps({ cwd: dir, identity });
+    await copy.clone(url);
+    excludeNeverPushed(dir);
+    mkdirSync(join(dir, "Local only"), { recursive: true });
+    writeFileSync(join(dir, "Local only", "notes.txt"), "mine\n");
+    writeFileSync(join(root, "outside.txt"), "the person's, beside the copy\n");
+    mkdirSync(join(root, "Documents"));
+    writeFileSync(join(root, "Documents", "letter.txt"), "the person's folder\n");
+    const g = async (args: string[], input?: string) => {
+      const r = await run(["git", "-C", bare, ...args], input === undefined ? {} : { input });
+      expect(r.code, r.stderr).toBe(0);
+      return r.stdout.trim();
+    };
+    const text = await g(["hash-object", "-w", "--stdin"], "the team's\n");
+    // GitHub accepts these names on a push; mktree writes them as any other.
+    const localOnly = await g(
+      ["mktree"],
+      [
+        `100644 blob ${text}\t..\\..\\outside.txt`,
+        `100644 blob ${text}\t..\\..\\Documents`,
+        `100644 blob ${text}\tnotes.txt`,
+      ].join("\n"),
+    );
+    const readme = await g(["rev-parse", "main:README.md"]);
+    const top = await g(
+      ["mktree"],
+      [`040000 tree ${localOnly}\tLocal only`, `100644 blob ${readme}\tREADME.md`].join("\n"),
+    );
+    const parent = await g(["rev-parse", "main"]);
+    const commit = await g([
+      "-c",
+      "user.name=Hostile",
+      "-c",
+      "user.email=h@example.test",
+      "commit-tree",
+      top,
+      "-p",
+      parent,
+      "-m",
+      "backslashes",
+    ]);
+    await g(["update-ref", "refs/heads/main", commit]);
+    await copy.fetch();
+    expect(await copy.trackedUnder("origin/main", ["Local only"])).toEqual([
+      "Local only/..\\..\\Documents",
+      "Local only/..\\..\\outside.txt",
+      "Local only/notes.txt",
+    ]);
+    const kept = await keepLocalOnlyFromCheckout(copy, dir, "origin/main");
+    expect(kept).toEqual([{ path: "Local only/notes.txt", kept: "Local only/notes (yours).txt" }]);
+    expect(readdirSync(root).sort()).toEqual(["Documents", "copy", "outside.txt"]);
+    expect(readFileSync(join(root, "outside.txt"), "utf8")).toBe("the person's, beside the copy\n");
+    expect(readdirSync(join(root, "Documents"))).toEqual(["letter.txt"]);
+    // Git for Windows refuses the checkout ("invalid path"); git elsewhere writes the names as
+    // plain files inside Local only. Nothing beside the copy changes either way.
+    await copy.createBranch("main", "origin/main", { keepIgnored: true }).catch(() => undefined);
+    expect(readdirSync(root).sort()).toEqual(["Documents", "copy", "outside.txt"]);
+    expect(dropKeptSame(dir, kept)).toEqual(kept);
+    expect(readdirSync(root).sort()).toEqual(["Documents", "copy", "outside.txt"]);
+  });
+
+  it("dropKeptSame never compares or removes a pair whose path leads out of the copy", () => {
+    // A kept pair comes from the walk above, which never leaves the copy; the removal checks
+    // again before it removes anything (an equal file beside the copy was removed before).
+    const root = mkdtempSync(join(tmpdir(), "fr-wt-"));
+    const dir = join(root, "copy");
+    mkdirSync(join(dir, "Local only"), { recursive: true });
+    writeFileSync(join(root, "outside.txt"), "same\n");
+    writeFileSync(join(root, "outside (yours).txt"), "same\n");
+    const kept = [
+      { path: "Local only/../../outside.txt", kept: "Local only/../../outside (yours).txt" },
+    ];
+    expect(dropKeptSame(dir, kept)).toEqual(kept);
+    expect(readdirSync(root).sort()).toEqual(["copy", "outside (yours).txt", "outside.txt"]);
+  });
+
   it("passes the token to git through the environment, never on the command line", async () => {
     const calls: { argv: string[]; env: NodeJS.ProcessEnv }[] = [];
     const runner = async (argv: readonly string[], opts: RunOptions = {}): Promise<RunResult> => {

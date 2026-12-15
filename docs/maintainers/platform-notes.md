@@ -154,6 +154,30 @@ on every computer to git" for `.` and `..`), `packages/runtime/test/data-import-
 `.git` ends with `provider_error` under Windows' rules too) and
 `packages/runtime/test/skills-sources.test.ts` (the skills reader's names).
 
+### Tree paths (`src/tree-paths.ts`, review of c0f4b8ab)
+
+Where a path from a repository's tree may be written on this computer. A tree is data from
+whoever can push to the repository, or from any server that serves it: its names can be "..",
+".", ".git", hold a backslash or a ":" (GitHub refuses ".." and ".git" on a push but takes a
+backslash), and its links can point anywhere. Git checks each name before it writes a file and
+never writes beyond a link it checked out; Forerunner's own writes into a copy of a repository
+check the same here, right before the file system is touched. `treePathUnder(dir, treePath,
+rules?)` is where a tree path lands under `dir`, or null when it would land anywhere else: a "",
+"." or ".." name, ".git" in any capitals, and with Windows' rules a name `windowsCannotName`
+flags (a backslash is a folder break there, ":" a drive or a stream, a trailing dot or space is
+dropped so ".git." is ".git") or the short name `git~1`; the joined path must also be
+`strictlyInside(dir, abs, rules)` once resolved (not `dir` itself, not above it, not on another
+drive, capitals folded on Windows). `rules` is node's own `path` by default; a test passes
+`path.win32` or `path.posix`, so Windows' rules are walked on Linux. Off Windows a backslash and
+a ":" are plain characters, as git there keeps them (`ab:c.txt` is written as before).
+`linkOnTheWay(dir, abs)` names the first link (a Windows junction is one to `lstat`) from `dir`
+down to `abs`, `abs` included, or null; names not there yet end the walk (what makes them makes
+real folders), and an `abs` not strictly inside `dir` is refused as ".". `writableTreePath(dir,
+treePath)` is both. Used by capabilities' Local only walk (`keepLocalOnlyFromCheckout`,
+`dropKeptSame`) and by the writers in memory and runtime that join a tree's path or a fixed name
+onto a copy (memory.md, runtime.md). Tests: `test/tree-paths.test.ts` (Windows' and Linux's
+rules on every computer; real links off Windows).
+
 ### Errors (`src/errors.ts`)
 
 `ForerunnerError` carries a stable `code` from the `ErrorCode` union, `details` and `retryable`;
