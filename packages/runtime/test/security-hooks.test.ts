@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -13,12 +14,15 @@ import {
 import { tmpdir } from "node:os";
 import {
   appDirs,
+  errorMessage,
   ForerunnerError,
+  isGitFolderRefusal,
   isInside,
   join,
   resolve,
   run,
   SimulatedClock,
+  writeFileInFolder,
 } from "@forerunner/platform";
 import { MemoryVault, SecretResolver, type Vault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -578,6 +582,172 @@ describe.runIf(process.platform === "linux")(
           });
         expect(f.config()).toBe("[core]\n\tbare = false\n");
         expect(f.gitFiles()).toEqual(f.before);
+      } finally {
+        f.stop();
+      }
+    }, 60_000);
+  },
+);
+
+/**
+ * U-114 review, round 2: the cases above swap a link for a link, and a walk that reads each
+ * link itself wins those whether it holds the folders on the way open or not. Here a command
+ * of the run exchanges a real folder (`sub`) with a link to `.git` (`other`) in one step
+ * (renameat2 with RENAME_EXCHANGE, through python3), so `sub` is always one or the other. A
+ * walk by path, as on macOS and Windows, finds `sub` a folder and then opens `sub/config` by
+ * path after the exchange: into .git/config (the first case; in the review's probe within 1 to
+ * 4 writes, 3 of 3). On Linux the walk holds `sub` open once it found it a folder, so a write
+ * lands in that folder, whatever its name is by then, or is refused (the review's probe: 3
+ * runs of 3000 writes, .git unchanged). These cases fail when that holding is lost (`anchored`
+ * false, the walk of macOS and Windows; red in the U-114 fixup's round 2).
+ */
+describe.runIf(process.platform === "linux")(
+  "U-114: a real folder exchanged with a link to .git while a file tool writes",
+  () => {
+    const CLEAN = "[core]\n\tbare = false\n";
+    const FILTER = '[filter "x"]\n\tclean = touch /tmp/fr-pwned\n';
+    /** Exchanges `sub` and `other` for ever; says why and exits when it cannot. */
+    const EXCHANGE = [
+      "import ctypes, os, sys",
+      "libc = ctypes.CDLL(None, use_errno=True)",
+      "if libc.renameat2(-100, b'sub', -100, b'other', 2) != 0:",
+      "    sys.exit('renameat2: ' + os.strerror(ctypes.get_errno()))",
+      "while True:",
+      "    libc.renameat2(-100, b'sub', -100, b'other', 2)",
+    ].join("\n");
+
+    /** A folder with .git/config, a real folder `sub`, a link `other` to .git, and the swapper. */
+    function exchanging() {
+      const work = mkdtempSync(join(tmpdir(), "fr-sec-xchg-"));
+      mkdirSync(join(work, ".git", "hooks"), { recursive: true });
+      writeFileSync(join(work, ".git", "config"), CLEAN);
+      mkdirSync(join(work, "sub"));
+      symlinkSync(".git", join(work, "other"));
+      const swapper = spawn("python3", ["-I", "-c", EXCHANGE], {
+        cwd: work,
+        stdio: ["ignore", "ignore", "pipe"],
+      });
+      let stderr = "";
+      let ended: string | null = null;
+      swapper.stderr?.on("data", (c: Buffer) => {
+        stderr += c.toString();
+      });
+      swapper.on("error", (e) => {
+        ended = `python3 did not start: ${e.message}`;
+      });
+      swapper.on("exit", (code) => {
+        ended ??= `the exchange stopped (exit ${code}): ${stderr.trim()}`;
+      });
+      const gitFiles = () => readdirSync(join(work, ".git")).sort();
+      /** Resolves once `sub` has been seen as the link (python3 takes a moment to start). */
+      const started = async () => {
+        for (let i = 0; i < 500; i++) {
+          if (ended) throw new Error(ended);
+          try {
+            if (lstatSync(join(work, "sub")).isSymbolicLink()) return;
+          } catch {
+            // not there for a moment: the exchange is one step, so this is not expected
+          }
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        throw new Error(ended ?? "the exchange did not start");
+      };
+      const stop = () => {
+        swapper.kill("SIGKILL");
+        rmSync(work, { recursive: true, force: true });
+      };
+      return {
+        work,
+        started,
+        gitFiles,
+        before: gitFiles(),
+        config: () => readFileSync(join(work, ".git", "config"), "utf8"),
+        /** The real folder's `config`, under whichever name it has once the exchange stopped. */
+        realConfig: async () => {
+          const exited = new Promise<void>((r) => {
+            if (swapper.exitCode !== null || swapper.signalCode !== null) r();
+            else swapper.on("exit", () => r());
+          });
+          swapper.kill("SIGKILL");
+          await exited;
+          const name = ["sub", "other"].find((n) => lstatSync(join(work, n)).isDirectory());
+          return readFileSync(join(work, name as string, "config"), "utf8");
+        },
+        stop,
+      };
+    }
+
+    it("the exchange beats a walk by path (macOS and Windows): .git/config is written", async () => {
+      const f = exchanging();
+      try {
+        await f.started();
+        let tries = 0;
+        while (f.config() === CLEAN && tries < 10_000) {
+          tries++;
+          try {
+            writeFileInFolder(f.work, join(f.work, "sub", "config"), FILTER, { anchored: false });
+          } catch (e) {
+            if (!isGitFolderRefusal(errorMessage(e))) throw e;
+          }
+        }
+        expect(f.config(), `after ${tries} writes by path`).toBe(FILTER);
+      } finally {
+        f.stop();
+      }
+    }, 60_000);
+
+    it("write_file, asked 400 times for sub/config, writes the real folder or refuses, never .git", async () => {
+      const f = exchanging();
+      try {
+        await f.started();
+        const write = fileTools().get("write_file") as ToolSpec;
+        const ctx = {
+          runId: "r",
+          sessionId: "s",
+          agentId: "a",
+          humanId: "j",
+          allowedPaths: [f.work],
+          signal: new AbortController().signal,
+          cwd: f.work,
+        };
+        let wrote = 0;
+        let refused = 0;
+        for (let i = 0; i < 400; i++) {
+          try {
+            await write.execute({ path: "sub/config", content: FILTER }, ctx);
+            wrote++;
+          } catch (e) {
+            if (!(e instanceof ForerunnerError)) throw e;
+            refused++;
+          }
+        }
+        expect(f.config()).toBe(CLEAN);
+        expect(f.gitFiles()).toEqual(f.before);
+        // The exchange ran while the tool wrote: some writes met the folder, some the link.
+        expect(wrote).toBeGreaterThan(0);
+        expect(refused).toBeGreaterThan(0);
+        expect(await f.realConfig()).toBe(FILTER);
+      } finally {
+        f.stop();
+      }
+    }, 60_000);
+
+    it("the sandbox's own writer (the review's try samples), asked 400 times, never writes .git", async () => {
+      const f = exchanging();
+      try {
+        await f.started();
+        let wrote = 0;
+        for (let i = 0; i < 400; i++)
+          await writeWorktreeFile(f.work, "sub/config", FILTER).then(
+            () => wrote++,
+            (e: unknown) => {
+              if (!(e instanceof ForerunnerError)) throw e;
+            },
+          );
+        expect(f.config()).toBe(CLEAN);
+        expect(f.gitFiles()).toEqual(f.before);
+        expect(wrote).toBeGreaterThan(0);
+        expect(await f.realConfig()).toBe(FILTER);
       } finally {
         f.stop();
       }

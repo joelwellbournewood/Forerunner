@@ -2,7 +2,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { errorMessage, ForerunnerError, join, run } from "@forerunner/platform";
+import {
+  errorMessage,
+  ForerunnerError,
+  isGitFolderRefusal,
+  join,
+  run,
+  writeFileInFolder,
+} from "@forerunner/platform";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ToolSpec } from "../src/agent/tools.ts";
 import { fileTools } from "../src/daemon/tools.ts";
@@ -673,6 +680,111 @@ describe.skipIf(ready.engine === null || gitImageMissing !== null)(
         expect(fs.readdirSync(gitDir).sort()).toEqual(gitBefore);
         expect(wrote).toBeGreaterThan(0);
         expect(fs.readFileSync(join(worktree, "real", "config"), "utf8")).toBe(filter);
+      } finally {
+        await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      }
+    }, 240_000);
+
+    // U-114 review, round 2: the case above swaps a link for a link, and a walk that reads each
+    // link itself wins that whether it holds the folders on the way open or not. Here the
+    // command exchanges a real folder (`sub`) with a link to `.git` (`other`) in one step
+    // (renameat2 with RENAME_EXCHANGE, python3 in the image). On Linux both writers hold `sub`
+    // open once they found it a folder, so each write lands in that folder or is refused; the
+    // same exchange sends a walk by path (`anchored: false`, as on macOS and Windows) into
+    // .git/config, the last step here. Red when that holding is lost (the U-114 fixup's round 2).
+    it("while a command in the container keeps exchanging a real folder with a link to .git, write_file and the sandbox's writer never write .git; a walk by path does", async () => {
+      const fs = await import("node:fs");
+      const root = await mkdtemp(join(tmpdir(), "fr-int-git-xchg-"));
+      try {
+        const worktree = await taskFolder(root, { "sub/keep.txt": "work\n" });
+        fs.symlinkSync(".git", join(worktree, "other"));
+        const gitDir = join(worktree, ".git");
+        const configBefore = fs.readFileSync(join(gitDir, "config"), "utf8");
+        const gitBefore = fs.readdirSync(gitDir).sort();
+        const filter = `[filter "x"]\n\tclean = touch ${join(root, "pwned")}\n`;
+        const sb = await ContainerSandbox.create({
+          engine,
+          image: GIT_IMAGE,
+          worktree,
+          limits,
+          network: { mode: "none" },
+          taskId: "int-git-xchg",
+          user: hostUser(),
+          env: { HOME: "/tmp" },
+        });
+        let wrote = 0;
+        let refused = 0;
+        let configAfterTools = "";
+        let gitAfterTools: string[] = [];
+        let byPath = 0;
+        try {
+          // The run's command returns; the exchange it started keeps running in the container.
+          const start = await sb.run([
+            "sh",
+            "-c",
+            "setsid python3 -c \"import ctypes\nl = ctypes.CDLL(None)\nwhile True: l.renameat2(-100, b'sub', -100, b'other', 2)\" </dev/null >/dev/null 2>&1 &",
+          ]);
+          expect(start.code, start.stderr).toBe(0);
+          let exchanging = false;
+          for (let i = 0; i < 500 && !exchanging; i++) {
+            exchanging = fs.lstatSync(join(worktree, "sub")).isSymbolicLink();
+            if (!exchanging) await new Promise((r) => setTimeout(r, 10));
+          }
+          expect(exchanging, "the exchange in the container is seen on this computer").toBe(true);
+          const write = fileTools().get("write_file") as ToolSpec;
+          const ctx = {
+            runId: "r",
+            sessionId: "s",
+            agentId: "a",
+            humanId: "j",
+            allowedPaths: [worktree],
+            signal: new AbortController().signal,
+            cwd: worktree,
+          };
+          const refusedOnly = (e: unknown) => {
+            if (!(e instanceof ForerunnerError)) throw e;
+            expect(e.code).toBe("path_not_allowed");
+            refused++;
+          };
+          for (let i = 0; i < 400; i++) {
+            try {
+              await write.execute({ path: "sub/config", content: filter }, ctx);
+              wrote++;
+            } catch (e) {
+              refusedOnly(e);
+            }
+            await sb.writeFile("sub/config", filter).then(() => wrote++, refusedOnly);
+          }
+          configAfterTools = fs.readFileSync(join(gitDir, "config"), "utf8");
+          gitAfterTools = fs.readdirSync(gitDir).sort();
+          // The same exchange against the walk of macOS and Windows (by path): it reaches .git.
+          while (
+            fs.readFileSync(join(gitDir, "config"), "utf8") === configBefore &&
+            byPath < 10_000
+          ) {
+            byPath++;
+            try {
+              writeFileInFolder(worktree, join(worktree, "sub", "config"), filter, {
+                anchored: false,
+              });
+            } catch (e) {
+              if (!isGitFolderRefusal(errorMessage(e))) throw e;
+            }
+          }
+        } finally {
+          await sb.destroy();
+        }
+        // On this computer: git's folder as it was after both writers; their writes are the work's.
+        expect(configAfterTools).toBe(configBefore);
+        expect(gitAfterTools).toEqual(gitBefore);
+        expect(wrote).toBeGreaterThan(0);
+        expect(refused).toBeGreaterThan(0);
+        const real = ["sub", "other"].find((n) => fs.lstatSync(join(worktree, n)).isDirectory());
+        expect(fs.readFileSync(join(worktree, real as string, "config"), "utf8")).toBe(filter);
+        expect(
+          fs.readFileSync(join(gitDir, "config"), "utf8"),
+          `a walk by path, after ${byPath} writes`,
+        ).toBe(filter);
       } finally {
         await rm(root, { recursive: true, force: true, maxRetries: 3 });
       }
