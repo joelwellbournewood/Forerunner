@@ -3256,8 +3256,8 @@ the split, there were none, so no artifact was made. The secret scan with `--log
 folders of the machine it runs on, so each job that runs tests scans its own. vitest's `--shard`
 sorts the unit files by a hash of their path and cuts the sorted list into as many parts as there
 are shards: the parts hold every file once (with two shards, 317 and 317 of 634 at e01c51ba, 319
-and 319 of 638 at 8b716ba4; with three, 229, 228 and 228 of 685 on 2026-12-14 and 230, 229 and
-229 of 688 on 2026-12-15, below). The same
+and 319 of 638 at 8b716ba4; with three, 229, 228 and 228 of 685 on 2026-12-14, 230, 229 and
+229 of 688 on 2026-12-15 and 230, 230 and 230 of 690 at the U-108 join that day, below). The same
 file set always splits the same way; adding or removing files can move a file near a cut to the
 next part. `packages/voice/test/local-helpers.test.ts`, 317th of 634 at e01c51ba, ran in
 `unit tests 1 of 2`; after four unit files were added it was 320th of 638 and ran in
@@ -3317,9 +3317,9 @@ goes where `FORERUNNER_TEST_PG` is set. When a job's slowest measured run times 
 `timeout-minutes`, split the job (another `--shard`, or another job), never raise the limit.
 `--shard` divides files, not cases: a job is never shorter than its longest file. That was
 `real-daemon.test.ts` for `app tests (ubuntu-latest)` until it was split (below) and is
-`dependent-branches-merge.test.ts` for `unit tests 3 of 3 (windows-latest)` (519th of 688 in
-hash order on 2026-12-15, past the cut after 459; 517th of 685 on 2026-12-14; 482nd of 638 at
-8b716ba4, in the second of two shards); when either nears its limit, split the file. A shard is
+`dependent-branches-merge.test.ts` for `unit tests 3 of 3 (windows-latest)` (521st of 690 in
+hash order at the U-108 join, past the cut after 460; 519th of 688 earlier on 2026-12-15, past the
+cut after 459; 517th of 685 on 2026-12-14; 482nd of 638 at 8b716ba4, in the second of two shards); when either nears its limit, split the file. A shard is
 also never shorter than the start of its longest file plus that file's time, so a unit file that
 takes 100 s or more on windows-latest goes into `LONG_FILES` (`testenv/src/long-files-first.ts`)
 with the seconds it took there and the run it was read from, and a file split in two goes in as its
@@ -3409,7 +3409,8 @@ same way, each part with only what it sets up, and its parts go into `LONG_FILES
 `vitest list --shard` lists every file whatever the shard, so the shard lists were checked
 another way: `testenv/test/long-files-first.test.ts` cuts the unit files with the sequencer
 vitest uses, for the N that ci.yml names, and finds each file in exactly one shard (229, 228 and
-228 of 685 on 2026-12-14; 230, 229 and 229 of 688 on 2026-12-15, below). The 52 cases of the two
+228 of 685 on 2026-12-14; 230, 229 and 229 of 688 on 2026-12-15; 230, 230 and 230 of 690 at the
+U-108 join, below). The 52 cases of the two
 order files pass alone: 39 in 176 s and 13 in 47 s on the 4-CPU development machine under
 `/tmp/frbench/heavy.lock` with the 36-character TMPDIR.
 
@@ -3581,6 +3582,64 @@ minutes with the margin (34.7 minutes plus 3, times 1.3), and with 112 s more fo
 75 s on a runner 1.5 times slower, the same assumption), 2193 s, 51.4 minutes of its 60. It is still
 the next file to split.
 
+### The shards after the U-108 join (2026-12-15)
+
+After the join of U-108 onto the join of U-109 and U-110 (4775831f) the unit suite has 690 files and
+the UI suite 168. vitest's cut gives 230, 230 and 230 unit files, cut after the 230th and the 460th
+file in hash order. `packages/runtime/test/folder-git-fsmonitor.test.ts` (155th) and
+`packages/runtime/test/security-push-to-main.test.ts` (67th) are new in shard 1, and the files at
+the cuts moved on: `packages/runtime/test/task-proposal-sync.test.ts` and
+`testenv/test/agentloop-fixtures.test.ts` from shard 1 to shard 2 (0.16 and 0.01 s on
+windows-latest at 72de8ccb), `packages/runtime/test/verification.test.ts` from shard 2 to shard 3
+(13.3 s). `dependent-branches-merge.test.ts` is 521st. The UI cut gives 84 and 84, and no file
+moved. Of the new or grown unit files only `pr-executor.test.ts` comes to 100 s on windows-latest,
+and it is in `LONG_FILES`, so the list does not change.
+
+The files that are new or grew, each timed alone at 7b077f58 (the join of U-109 and U-110 that
+4775831f replaced; these files are the same in both) and at the join, one after the other,
+on the 4-CPU development machine under `/tmp/frbench/heavy.lock` with the 36-character TMPDIR
+(vitest's test time), and the Windows time taken for each: its time on windows-latest at 72de8ccb
+(or above, for `real-daemon-skills.test.ts` and `dependent-branches-merge.test.ts`) times its local
+growth, and a new file eight times its local time:
+
+| File | Shard | Cases | Local test time (s) | Windows time taken (s) |
+| --- | --- | --- | --- | --- |
+| `packages/capabilities/test/git.test.ts` | unit 1 | 19 → 33 | 2.89 → 6.13 | 28.18 → 59.8 |
+| `packages/capabilities/test/pr-executor.test.ts` | unit 1 | 65 → 68 | 38.38 → 45.39 | 229.5 → 271.4 |
+| `packages/runtime/test/folder-git-fsmonitor.test.ts` (new) | unit 1 | 2 | 0.14 | 1.1 |
+| `packages/runtime/test/security-push-to-main.test.ts` (new) | unit 1 | 3 | 1.82 | 14.6 |
+| `packages/runtime/test/dependent-branches-merge.test.ts` | unit 3 | 98 | 323.32 → 330.79 | 1309.8 (1384.8) → 1340.1 (1416.8) |
+| `apps/ui/test/real-daemon-repository.test.ts` | UI 1 | 60 → 63 | 58.24 → 61.56 | 396.5 → 419.1 |
+| `apps/ui/test/real-daemon-skills.test.ts` | UI 1 | 25 → 26 | 57.18 → 58.64 | 360.4 → 369.6 |
+
+- `git.test.ts` grew by U-110's clone cases between 72de8ccb and 7b077f58 too; its factor starts
+  at 7b077f58, so those are counted at 72de8ccb's time.
+- `dependent-branches-merge.test.ts` did not change. U-108 adds git starts to each push (its push
+  addresses, and its Git LFS files where the repository may carry them) and to each clone that
+  carries the token (the address git uses). Locally that was 2.3% more, within the machine's noise
+  (above); the table takes it anyway, with the clone's assumed 75 s (77 s at that factor) in
+  brackets as above.
+- `push-words.test.ts` (unit 2) and `docs-scaffold.test.ts` (unit 3) changed by a few lines and
+  keep their 72de8ccb times, 0.04 and 36.4 s.
+- In `check (windows-latest)`, `git-auth.integration.test.ts` went from 5.14 to 7.98 s locally and
+  `git-lfs-push.integration.test.ts` is new at 4.43 s: at eight times, 58 s more for the job,
+  12.80 minutes at 72de8ccb, about 13.8 and 17.9 with the margin, of its 60.
+
+Predicted the same way as above:
+
+| Shard | Files | Sum of file times (s) | Predicted Duration (min) | Job with the margin, runner as 72de8ccb's (1.37, 1.5 times slower) |
+| --- | --- | --- | --- | --- |
+| `unit tests 1 of 3 (windows-latest)` | 230 | 2960 | 18.8 | 28.3 (37.3, 40.5) |
+| `unit tests 2 of 3 (windows-latest)` | 230 | 1378 | 10.0 | 16.9 (21.6, 23.3) |
+| `unit tests 3 of 3 (windows-latest)` | 230 | 2887 (2963) | 22.4 (23.6) | 33.0 (43.7, 47.5); with the 77 s, 34.6 (46.0, 50.0) |
+| `UI unit tests 1 of 2 (windows-latest)` | 84 | 3206 | 19.4 | 26.9 (36.2, 39.5) |
+| `UI unit tests 2 of 2 (windows-latest)` | 84 | 3062 | 18.2 | 25.3 (34.1, 37.1) |
+
+No predicted job breaks the 1.3 rule. Shard 3 stays bound by `dependent-branches-merge.test.ts`
+alone: at its slowest time measured, 2081 s, times the local 1.023, 2129 s, its job is 50.0 minutes
+with the margin, and with the clone's assumed 112 s times 1.023, 2244 s, 52.5 minutes of its 60. It
+is still the next file to split.
+
 ### The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)
 
 The UI's client against the real daemon (rule 3 of `validation.md`) was one file,
@@ -3609,9 +3668,9 @@ modules); no later describe there reads it.
 | `real-daemon-budgets.test.ts` | budgets and caps (a pause at a budget, the month's cap, the CHF the person sets at the day's rate, what was spent; U-111: a pause at the month's cap offers Open Settings) | 32 | 67 | 30 |
 | `real-daemon-merge.test.ts` | Merge in the app (the press, its refusals, a pull request closed or merged on GitHub before it; U-105: a docs pull request merged with the app's Merge in what the chat is told; U-107: Forerunner's docs pull request rebuilt on main, closed, or left while its checks ran; both joined: a closed docs pull request in what the chat is told) | 8 | 38 | 105 |
 | `real-daemon-takeout.test.ts` | Open this version and Take this work out, and the lines that write to the person's work across a restart | 3 | 8 | 33 |
-| `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create; U-108: the import on a company GitHub server, where the token goes) | 29 | 63 | 55 |
+| `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create; U-108: the import on a company GitHub server, where the token goes) | 29 | 63 | 71 |
 | `real-daemon-github-waits.test.ts` | work that waits for GitHub (kept work, waiting pull requests, Mark done, the Done line, the Last result, the header's count) | 17 | 23 | 42 |
-| `real-daemon-skills.test.ts` | skills (a project's repository skills, sources, search, Fetch, updates, Remove, and the agents that load them; the join of U-109 and U-112: a run whose skills read waits for GitHub, or falls back on the read before, still quotes its skills' text; U-108: which server a source's read sends the token to) | 10 | 26 | 30 |
+| `real-daemon-skills.test.ts` | skills (a project's repository skills, sources, search, Fetch, updates, Remove, and the agents that load them; the join of U-109 and U-112: a run whose skills read waits for GitHub, or falls back on the read before, still quotes its skills' text; U-108: which server a source's read sends the token to) | 10 | 26 | 68 |
 | `real-daemon-stop-window.test.ts` | Stop, Stop all and Stop after this task while a session prepares (its context step, the project's skills read), and the row while it reads the skills; U-112: Start, the Start dialog and a run's start while GitHub holds that read | 5 | 11 | 16 |
 
 `real-daemon-stop-window.test.ts` was not part of the split: its cases were written on the same
@@ -3638,6 +3697,12 @@ stop-window 15.93 and 16.07 s, tasks 77.41 and 78.94 s, budgets 30.37 and 31.06 
 these figures: 35, 16, 77 and 30. The one-minute load average was 1.3 to 2.4 at the start and end of
 the quit, tasks and budgets runs, and 4.1 falling to 2.7 over the stop-window runs, which began just
 after another job let the lock go.
+Recounted at the join of U-108 onto the join of U-109 and U-110 (2026-12-15): repository has 29
+describes and 63 cases (28 and 60 before it) and skills 10 and 26 (9 and 25). Those two were timed
+again alone, one run each, before and after that join, under `/tmp/frbench/heavy.lock` with the
+36-character TMPDIR on the same machine; the table gives vitest's Duration after the join, rounded:
+repository 67.10 s before and 71.17 s after, skills 65.99 s and 67.70 s (the table said 55 and 30,
+the split's figures and older than U-109, U-110 and U-108).
 
 The whole UI suite took 1419, 1481, 1453 s in three runs before the split and 483, 523, 530 s in
 three runs after; its longest files are now `two-installs-feed-tail.test.ts` and
