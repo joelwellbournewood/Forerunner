@@ -68,7 +68,8 @@ export function fileTools(): ToolRegistry {
       const abs = inside(ctx, input.path, { write: true });
       // U-114 review: checked above, then written by a walk that holds each folder on the way
       // open (`writeFileInFolder`), so a link a command of the run swaps in between the check
-      // and the write cannot carry the write into .git or out of the folder.
+      // and the write cannot carry the write into .git or out of the folder; a named pipe the
+      // run left at the path is refused at once, never waited on (round 2).
       const root = ctx.allowedPaths.find((r) => isInside(r, abs)) ?? abs;
       writeFileInFolder(root, abs, input.content, {
         refuse: (reason) =>
@@ -76,7 +77,9 @@ export function fileTools(): ToolRegistry {
             "path_not_allowed",
             reason === "git"
               ? gitFolderRefusal(input.path)
-              : `path outside the worktree: ${input.path}`,
+              : reason === "special"
+                ? `${input.path} is not a plain file (a named pipe, a socket or a device), so nothing was written to it.`
+                : `path outside the worktree: ${input.path}`,
           ),
       });
       return { content: `wrote ${input.path} (${input.content.length} chars)` };

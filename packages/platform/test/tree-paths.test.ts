@@ -189,6 +189,12 @@ describe("a run's write into a git folder (U-114)", () => {
       ".git:$I30:$INDEX_ALLOCATION",
       ".GIT. :x",
       "git~1::$INDEX_ALLOCATION",
+      // Code points HFS+ ignores in a name, as git's is_hfs_dotgit skips them (CVE-2014-9390).
+      ".g\u200cit",
+      "\ufeff.git",
+      ".GIT\u200d",
+      ".git\u200e",
+      "\u202a.g\u206fi\u200ft",
     ])
       expect(isGitFolderName(n), n).toBe(true);
     for (const n of [
@@ -204,6 +210,8 @@ describe("a run's write into a git folder (U-114)", () => {
       "a.git.",
       "a.git:x",
       ".gitx:y",
+      // A zero width space is not one HFS+ ignores, nor does git.
+      ".g\u200bit",
     ])
       expect(isGitFolderName(n), n).toBe(false);
   });

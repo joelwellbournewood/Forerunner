@@ -2,6 +2,7 @@ import {
   closeSync,
   constants,
   existsSync,
+  fstatSync,
   ftruncateSync,
   lstatSync,
   mkdirSync,
@@ -32,6 +33,9 @@ function windowsRules(rules: PathRules): boolean {
   return rules.sep === "\\";
 }
 
+/** The code points git's `next_hfs_char` skips, as HFS+ does in a name. */
+const HFS_IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/gu;
+
 /**
  * A name git reads as its own folder on every computer: ".git" in any capitals, followed by any
  * dots and spaces (Windows drops them, so ".git." is ".git"), or Windows' short name "git~1"
@@ -40,10 +44,13 @@ function windowsRules(rules: PathRules): boolean {
  * git's own `is_ntfs_dotgit` reads it. Git refuses all of them in a checkout and in `git add`
  * on Linux and macOS too (core.protectNTFS is on everywhere), so they lead into git's folder
  * wherever a copy goes. Windows can give ".git" another short name ("git~2") when "git~1" is
- * taken; with Windows' rules the callers refuse those too.
+ * taken; with Windows' rules the callers refuse those too. The code points an HFS+ disk ignores
+ * in a name (zero width joiners, direction marks, U+FEFF; git's `is_hfs_dotgit`, CVE-2014-9390)
+ * are left out first, as that disk does: ".g\u200cit" opens ".git" there. Git refuses those
+ * names on macOS (core.protectHFS); Forerunner refuses them on every computer.
  */
 export function isGitFolderName(name: string): boolean {
-  return /^(?:\.git|git~1)[. ]*(?::.*)?$/i.test(name);
+  return /^(?:\.git|git~1)[. ]*(?::.*)?$/i.test(name.replace(HFS_IGNORED, ""));
 }
 
 /** `isGitFolderName`, and with Windows' rules any short name "git~N", with a stream too. */
@@ -208,8 +215,11 @@ export function inGitFolder(root: string, abs: string, rules: PathRules = path):
   return named(path.relative(realRoot, lands));
 }
 
-/** Why `writeFileInFolder` refused: git's folder on the way, or a way out of the folder. */
-export type FolderWriteRefusal = "git" | "outside";
+/**
+ * Why `writeFileInFolder` refused: git's folder on the way, a way out of the folder, or a name
+ * that is not a plain file (a named pipe, a socket or a device a run left there).
+ */
+export type FolderWriteRefusal = "git" | "outside" | "special";
 
 export interface FolderWriteOptions {
   /** The new file's mode, less the umask (default 0o666, as `writeFileSync`). */
@@ -255,7 +265,10 @@ function errno(e: unknown): string | undefined {
  * was read is not followed: the file opened is in the folder the walk holds, and its place is
  * checked once more through its own descriptor before anything is written. Elsewhere (macOS,
  * Windows) the walk goes by path, the same rules with a check and then a write: a swap between
- * them can still win there (docs/status/BLOCKERS.md, U-114). Refused writes throw
+ * them can still win there (docs/status/BLOCKERS.md, U-114). The file is opened without
+ * waiting (`O_NONBLOCK`) and written only when it is a plain file: a named pipe a run left at
+ * the path (`mkfifo`) is refused at once, where the open used to wait for a reader and stop the
+ * daemon's whole event loop with it (U-114 review, round 2). Refused writes throw
  * `opts.refuse(reason, rel)`; other failures (a file where a folder goes, a loop of links)
  * throw the file system's error.
  */
@@ -269,7 +282,11 @@ export function writeFileInFolder(
     opts.refuse ??
     ((reason: FolderWriteRefusal, p: string) =>
       new Error(
-        reason === "git" ? gitFolderRefusal(p) : `${p} is not inside the folder it is written in`,
+        reason === "git"
+          ? gitFolderRefusal(p)
+          : reason === "special"
+            ? `${p} is not a plain file`
+            : `${p} is not inside the folder it is written in`,
       ));
   const rootAbs = path.resolve(root);
   const asked = path.relative(rootAbs, path.resolve(abs));
@@ -340,7 +357,11 @@ export function writeFileInFolder(
         count();
         if (path.isAbsolute(text)) {
           const target = path.resolve(text);
-          const base = [rootReal, rootAbs].find((r) => strictlyInside(r, target));
+          // The folder itself, or a place in it (a link to the folder by its full path leads
+          // into it, as a link "." does).
+          const base = [rootReal, rootAbs].find(
+            (r) => path.relative(r, target) === "" || strictlyInside(r, target),
+          );
           if (base === undefined) throw refuse("outside", asked);
           while (held.length > 1) leave(held.pop());
           pending.unshift(...namesOf(path.relative(base, target), path));
@@ -380,17 +401,22 @@ export function writeFileInFolder(
           here,
           constants.O_WRONLY |
             constants.O_CREAT |
+            (constants.O_NONBLOCK ?? 0) |
             (anchored ? 0 : constants.O_TRUNC) |
             (constants.O_NOFOLLOW ?? 0),
           opts.mode ?? 0o666,
         );
       } catch (e) {
+        // A named pipe nothing reads (or a socket): not waited on, refused.
+        if (errno(e) === "ENXIO") throw refuse("special", asked);
         // A link now, where none was a moment ago: read it again.
         if (errno(e) !== "ELOOP") throw e;
         again(name);
         continue;
       }
       try {
+        // A named pipe something reads, or a device: never written.
+        if (!fstatSync(fd).isFile()) throw refuse("special", asked);
         if (anchored) {
           // Where the opened file is, read from its own descriptor: inside the folder, in no
           // git folder. Nothing is cut or written before this says so.

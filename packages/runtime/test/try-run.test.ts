@@ -1,3 +1,4 @@
+import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -381,6 +382,58 @@ describe("a try's sample input is never written into the folder's git (U-114)", 
       );
       expect(existsSync(join(root, ".git", "notes.txt"))).toBe(false);
       await sandbox.destroy();
+    },
+    60_000,
+  );
+});
+
+/**
+ * U-114 review, round 2: the try's driver goes to a fixed path in the task's folder
+ * (`.forerunner-try/serve.cjs`), where a run can leave a named pipe (`mkfifo`). The sandbox's
+ * writer opened it to write and waited there for a reader, synchronously, so the daemon's whole
+ * event loop stood still (no timer, no request, no other session) until something read the
+ * pipe. The writer now refuses anything that is not a plain file at once, and the review says
+ * the try could not be prepared.
+ */
+describe("a named pipe the run left at the try's driver path never stops the daemon (U-114)", () => {
+  it.skipIf(process.platform === "win32")(
+    "the server try is not tried, at once, and the review says why",
+    async () => {
+      const root = dir("fr try fifo ");
+      writeFileSync(join(root, "slow.js"), slowServer(join(dir("fr try fifo pids "), "pids.json")));
+      mkdirSync(join(root, TRY_FOLDER));
+      const fifo = join(root, TRY_FOLDER, "serve.cjs");
+      execFileSync("mkfifo", [fifo]);
+      // Something reads the pipe after 3 s, so the run before this fix, which waited for a
+      // reader, ends too.
+      const reader = spawn(
+        process.execPath,
+        ["-e", `setTimeout(() => require("fs").readFileSync(${JSON.stringify(fifo)}), 3000);`],
+        { stdio: "ignore" },
+      );
+      const sandbox = await ProcessSandbox.create({
+        worktree: root,
+        limits: { timeoutMs: 5_000 },
+        network: { mode: "none" },
+      });
+      try {
+        const plan = serverPlan(root);
+        expect(plan.servers.map((s) => s.target)).toHaveLength(1);
+        const t0 = Date.now();
+        const out = await runTries(plan, { sandbox, root, node: process.execPath });
+        const ms = Date.now() - t0;
+        expect(out.tried).toEqual([]);
+        expect(out.notTried).toEqual([
+          expect.stringContaining(
+            "was not tried: the try could not be prepared (sandbox path refused (not a plain file: a named pipe, a socket or a device): .forerunner-try/serve.cjs)",
+          ),
+        ]);
+        // Refused at once: no wait for the reader that comes after 3 s.
+        expect(ms).toBeLessThan(2_000);
+      } finally {
+        reader.kill("SIGKILL");
+        await sandbox.destroy();
+      }
     },
     60_000,
   );

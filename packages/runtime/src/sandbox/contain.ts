@@ -150,7 +150,10 @@ export function refuseGitFolderWrite(worktree: string, relPath: string): void {
  * the path one name at a time and reads each link itself: on Linux it holds each folder on the
  * way open, so a link planted between the checks and the write cannot carry it out of the
  * worktree or into a git folder (U-114 review); elsewhere it is the same walk by path, with
- * O_NOFOLLOW on the file where the OS has it (macOS). Never into a git folder (U-114).
+ * O_NOFOLLOW on the file where the OS has it (macOS). Never into a git folder (U-114), and only
+ * into a plain file: a named pipe a run left at the path (the try's driver goes to a fixed one)
+ * is refused at once, where the write used to wait for a reader with the daemon's whole event
+ * loop (U-114 review, round 2).
  */
 export async function writeWorktreeFile(
   worktree: string,
@@ -170,7 +173,9 @@ export async function writeWorktreeFile(
           relPath,
           reason === "git"
             ? "inside a git folder, which is read-only for a run"
-            : "escapes the worktree",
+            : reason === "special"
+              ? "not a plain file: a named pipe, a socket or a device"
+              : "escapes the worktree",
         ),
     },
   );

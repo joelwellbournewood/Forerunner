@@ -343,6 +343,11 @@ const INTO_GIT = [
   // NTFS streams of the folder (CVE-2019-1352): Windows opens both as .git itself.
   ".git::$INDEX_ALLOCATION/config",
   ".git:$I30:$INDEX_ALLOCATION/hooks/pre-commit",
+  // Code points HFS+ ignores in a name (git's is_hfs_dotgit, CVE-2014-9390): on such a disk
+  // each of these opens .git itself.
+  ".g\u200cit/config",
+  "\ufeff.git/config",
+  ".GIT\u200d/hooks/x",
 ];
 
 /** The words a refusal says, so the model writes the work's own files instead. */
@@ -373,6 +378,10 @@ describe("U-114: a run never writes its folder's git", () => {
     // On Windows these names are .git itself; elsewhere a write would make them.
     stream: process.platform !== "win32" && existsSync(join(work, ".git::$INDEX_ALLOCATION")),
     i30: process.platform !== "win32" && existsSync(join(work, ".git:$I30:$INDEX_ALLOCATION")),
+    // On an HFS+ disk these names are .git itself; elsewhere a write would make them.
+    hfs:
+      process.platform !== "darwin" &&
+      [".g\u200cit", "\ufeff.git", ".GIT\u200d"].some((n) => existsSync(join(work, n))),
   });
   const untouched = {
     config: "[core]\n\tbare = false\n",
@@ -384,6 +393,7 @@ describe("U-114: a run never writes its folder's git", () => {
     short: false,
     stream: false,
     i30: false,
+    hfs: false,
   };
 
   it("the hooks refuse write_file into .git in every spelling, with words that say it is read-only, and audit each", async () => {
@@ -464,6 +474,7 @@ describe("U-114: a run never writes its folder's git", () => {
       "sub/.git/config",
       ".git./config",
       ".git::$INDEX_ALLOCATION/hooks/post-checkout",
+      ".g\u200cit/hooks/post-checkout",
       ...(canSymlink ? ["gitlink/hooks/post-checkout"] : []),
     ];
     for (const p of paths) {
@@ -476,6 +487,56 @@ describe("U-114: a run never writes its folder's git", () => {
     await writeWorktreeFile(work, ".forerunner-try/sample-1.txt", "hello\n");
     expect(readFileSync(join(work, ".forerunner-try", "sample-1.txt"), "utf8")).toBe("hello\n");
   });
+
+  // U-114 review, round 2: a link to the folder itself by its full path leads into the folder,
+  // not out of it. Before, the writers' walk took the folder as outside itself and write_file
+  // said "path outside the worktree"; a link "." to the folder was written through.
+  it.skipIf(!canSymlink)(
+    "a link to the folder itself by its full path: write_file and the sandbox's writer write through it",
+    async () => {
+      symlinkSync(work, join(work, "here"), "dir");
+      const write = fileTools().get("write_file") as ToolSpec;
+      await write.execute({ path: "here/through-here.txt", content: "ok\n" }, toolCtx());
+      expect(readFileSync(join(work, "through-here.txt"), "utf8")).toBe("ok\n");
+      await writeWorktreeFile(work, "here/through-here-2.txt", "ok\n");
+      expect(readFileSync(join(work, "through-here-2.txt"), "utf8")).toBe("ok\n");
+      const e = await refusal(() =>
+        write.execute({ path: "here/.git/config", content: "x" }, toolCtx()),
+      );
+      expect(e.message).toMatch(READ_ONLY_WORDS);
+      expect(gitState()).toEqual(untouched);
+    },
+  );
+
+  // U-114 review, round 2: a run can leave a named pipe (mkfifo) where a file tool writes. The
+  // writer opened it to write and waited for a reader, synchronously, so the daemon's whole
+  // event loop stood still until something read the pipe. It is refused at once now.
+  it.skipIf(isWindows)(
+    "a named pipe a run left in the folder: write_file refuses it at once, without waiting for a reader",
+    async () => {
+      const fifo = join(work, "pipe.txt");
+      await run(["mkfifo", fifo]);
+      // Something reads the pipe after 3 s, so the run before this fix, which waited, ends too.
+      const reader = spawn(
+        process.execPath,
+        ["-e", `setTimeout(() => require("fs").readFileSync(${JSON.stringify(fifo)}), 3000);`],
+        { stdio: "ignore" },
+      );
+      try {
+        const write = fileTools().get("write_file") as ToolSpec;
+        const t0 = Date.now();
+        const e = await refusal(() => write.execute({ path: "pipe.txt", content: "x" }, toolCtx()));
+        expect(Date.now() - t0).toBeLessThan(2_000);
+        expect(e.code).toBe("path_not_allowed");
+        expect(e.message).toBe(
+          "pipe.txt is not a plain file (a named pipe, a socket or a device), so nothing was written to it.",
+        );
+      } finally {
+        reader.kill("SIGKILL");
+      }
+    },
+    30_000,
+  );
 });
 
 /**
