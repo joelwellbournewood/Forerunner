@@ -4919,9 +4919,13 @@ it.
 The stand-in GitHub's git runs with `core.protectNTFS=false` (`testenv/src/githost/git.ts`), so it
 holds the names GitHub holds that Windows cannot hold as files (`what?.md`, `ab:c.txt`, `CON.txt`,
 `readme.md` beside `README.md`) on every computer, Windows included, as its plumbing writes them
-(`hash-object`, `update-index --cacheinfo`). All but one kind: Git for Windows reads a path that
-starts with one character and a colon (`a:b.txt`, `1:x`, `ä:x`) as a drive, and its
-`verify_path` refuses it before `core.protectNTFS` is read: `update-index --cacheinfo` fails with
+(`hash-object`, `update-index --cacheinfo`). Seen on Windows CI on 4775831f (unit job
+152429144157): `windows-names-copy.test.ts` put `README.md`, `readme.md` and `what?.md` in an
+index that way before `a:b.txt` failed, and its fourth case put `CON.txt` in one and passed;
+`ab:c.txt` rests on Git for Windows' rule below, not yet on a run. All but one kind: Git for
+Windows reads a path that starts with one character and a colon (`a:b.txt`, `1:x`, `ä:x`) as a
+drive, and its `verify_path` refuses it before `core.protectNTFS` is read:
+`update-index --cacheinfo` fails with
 "Invalid path 'a:b.txt'" and `--index-info` skips such a removal ("Ignoring path"). On 4775831f
 both cases of `apps/ui/test/real-daemon-wincopy.test.ts` failed that way in the fixture on the
 Windows UI shard (CI run 49512077774), green on Linux, where git holds such a path. So

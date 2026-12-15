@@ -1756,11 +1756,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     first version said "Windows cannot hold ../escape.txt ..." on Windows only). The step that
     keeps your Local only files out of the repository's way skips such a path, so it never
     leaves the copy: before, on every computer, a tree from a hostile server holding
-    `Local only/../../notes.txt` could rename a file of yours beside the copy. The checkout after the download carries your GitHub token as
-    the download does, so the Git LFS files of a private repository still come with the copy
-    (review of U-110: the first version of this fix checked out without it). Git LFS now gets
-    the token on every such copy, unless your own git config sets a header for the repository's
-    address or one inside it (below): before, it took it only about four times in five, also
+    `Local only/../../notes.txt` could rename a file of yours beside the copy (the walk came
+    with U-037; neither it nor this check is in a release, so the CHANGELOG says neither). The
+    checkout after the download carries your GitHub token as the download does, so the Git LFS
+    files of a private repository still come with the copy (review of U-110: the first version
+    of this fix checked out without it). Git LFS now gets the token on every such copy, unless
+    your own git config sets a header for the repository's address or one inside it (below):
+    before, it took it only about four times in five, also
     before U-110, and the other copies failed at their first LFS file (round 2 of the review).
     Still open (BLOCKERS.md), both also before U-110: a Git LFS file that reaches the default
     branch after the copy or the task folder was made is not downloaded into it: the checkout
