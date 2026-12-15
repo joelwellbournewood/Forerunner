@@ -209,6 +209,15 @@ export function lfsPushWords(repoName: string, refusal: LfsPushRefusal, said = "
     case "elsewhere":
       return `Forerunner did not push the work to ${repoName}: the task changed files kept in Git LFS (${files}), and the repository's .lfsconfig keeps them on another server (${refusal.host ?? "not GitHub"}), which Forerunner cannot upload to. Push the task's branch yourself, or cancel the task.`;
     default:
-      return `Forerunner did not push the work to ${repoName}: it could not upload the task's files kept in Git LFS (${files})${said ? `; git-lfs said "${hostLine(said)}"` : ""}. Check the GitHub token in Settings and the repository's Git LFS storage on GitHub, then press Try again.`;
+      return `Forerunner did not push the work to ${repoName}: it could not upload the task's files kept in Git LFS (${files})${said ? `; git-lfs said "${hostLine(said)}"` : ""}. ${LFS_SERVER_SAID.test(said) ? "Check the GitHub token in Settings and the repository's Git LFS storage on GitHub, then press Try again." : "Press Try again; if it fails again, look at the repository on GitHub."}`;
   }
 }
+
+/**
+ * U-108 round 4 (a nit of the round-2 review): git-lfs's line names an HTTP status, or a
+ * sign-in, access or storage problem, so the token or the repository's LFS storage may be the
+ * cause. Any other line (a transfer that ended early: "EOF") does not send the person to the
+ * token.
+ */
+const LFS_SERVER_SAID =
+  /\b[45]\d\d\b|auth|credential|access|denied|forbidden|permission|quota|not found|unprocessable/i;

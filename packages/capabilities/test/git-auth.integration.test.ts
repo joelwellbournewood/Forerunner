@@ -231,6 +231,92 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
   });
 
   /**
+   * U-108 round 4 (the recheck of 4bdda6f3): a command that carries the token talks http(s)
+   * only, and the clone chose its token from the URL it was given. A person whose own git sends
+   * GitHub's https addresses to ssh (`url."git@github.com:".insteadOf "https://github.com/"`, a
+   * common setup) then got "transport 'ssh' not allowed" on every clone. The clone now takes the
+   * URL git really uses, the person's insteadOf applied: over ssh it carries neither the token
+   * nor the http(s)-only rule, and the person's own ssh sign-in does the work. A POSIX script
+   * stands in for ssh (it runs the remote's command here, as the server would).
+   */
+  it.skipIf(process.platform === "win32")(
+    "clones over ssh when the person's own insteadOf sends the token's URL there, and the token reaches no command (U-108 round 4)",
+    async () => {
+      const bare = join(root, "srv", "acme", "service.git");
+      const sshLog = join(root, "insteadof-ssh.log");
+      const fakeSsh = join(root, "insteadof-ssh.sh");
+      writeFileSync(
+        fakeSsh,
+        `#!/bin/sh\necho "ssh $*" >> '${sshLog}'\nenv | grep -i 'authorization' >> '${sshLog}'\nfor a; do last="$a"; done\nexec sh -c "$last"\n`,
+      );
+      chmodSync(fakeSsh, 0o755);
+      const config = join(root, "insteadof-ssh.gitconfig");
+      writeFileSync(
+        config,
+        [
+          `[url "ssh://git@github.example${bare}"]`,
+          `\tinsteadOf = ${base}/acme/service.git`,
+          "[core]",
+          `\tsshCommand = ${fakeSsh}`,
+          "",
+        ].join("\n"),
+      );
+      const asPerson = (argv: readonly string[], opts: RunOptions = {}) =>
+        run(argv, { ...opts, env: { ...opts.env, GIT_CONFIG_GLOBAL: config } });
+      seen.length = 0;
+      const cwd = join(root, "clone-insteadof-ssh");
+      const g = new GitOps({
+        cwd,
+        identity,
+        auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
+        runner: asPerson,
+      });
+      await g.clone(`${base}/acme/service.git`);
+      expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
+      // It went over the person's ssh, nothing reached the token's server, and the ssh command
+      // ran without the token's header in its environment.
+      const ssh = readFileSync(sshLog, "utf8");
+      expect(ssh).toContain("git-upload-pack");
+      expect(ssh).not.toMatch(/authorization/i);
+      expect(seen).toEqual([]);
+    },
+  );
+
+  /**
+   * U-108 round 4: the URL git really uses is read where no repository's config applies, so a
+   * repository at Forerunner's own working folder (the daemon's) never chooses it: git's clone
+   * reads none of that repository's config, and the token and the http(s)-only rule go with the
+   * address the clone really talks to.
+   */
+  it("a repository at Forerunner's working folder never steers which address the clone's token goes with (U-108 round 4)", async () => {
+    const outer = join(root, "outer-repo");
+    await run(["git", "init", "-q", outer]);
+    await run([
+      "git",
+      "config",
+      "--file",
+      join(outer, ".git", "config"),
+      `url.${join(root, "nowhere.git")}.insteadOf`,
+      `${base}/acme/service.git`,
+    ]);
+    // Forerunner's git runs with this repository as the working folder whenever it names none.
+    const inOuter = (argv: readonly string[], opts: RunOptions = {}) =>
+      asHuman(argv, { ...opts, cwd: opts.cwd ?? outer });
+    seen.length = 0;
+    const cwd = join(root, "clone-outer");
+    const g = new GitOps({
+      cwd,
+      identity,
+      auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
+      runner: inOuter,
+    });
+    await g.clone(`${base}/acme/service.git`);
+    expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
+    expect(seen.length).toBeGreaterThan(0);
+    for (const h of seen) expect(accepted(h)).toBe(true);
+  });
+
+  /**
    * U-108 round 3 (the review of 19344537): a task's folder is the run's to write, `.git` and
    * all (the sandbox mounts it). Commands its git config names ran during Forerunner's own
    * push and fetch, which carry the token in git's environment, so each saw the token's header:
@@ -363,17 +449,27 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
       await g.createBranch(`fr/planted-${i}`, "origin/main");
       writeFileSync(join(cwd, "new.txt"), `new ${i} ${Date.now()}\n`);
       await g.commitAll("Add new.txt");
+      let onHost: string | null = null;
       if (step === "fetch") {
         // Something new on the host, so the fetch has objects to negotiate.
         const seed = new GitOps({ cwd: join(root, "seed"), identity });
         writeFileSync(join(root, "seed", `more-${i}.txt`), "more\n");
         await seed.commitAll(`More ${i}`);
         await seed.push("main");
+        onHost = await seed.headSha();
       }
       await plant(cwd, evil, other);
-      await (step === "push" ? g.push(`fr/planted-${i}`, { defaultBranch: "main" }) : g.fetch())
-        // A push of a commit whose object is gone fails; what matters is what ran.
-        .catch(() => undefined);
+      if (step === "push")
+        await g
+          .push(`fr/planted-${i}`, { defaultBranch: "main" })
+          // A push of a commit whose object is gone fails; what matters is what ran.
+          .catch(() => undefined);
+      else {
+        // U-108 round 4 (the recheck's nit): the fetch still works with the alternate refs
+        // command emptied, and brings what the host has.
+        await g.fetch();
+        expect(await g.resolveRef("origin/main")).toBe(onHost);
+      }
       expect(existsSync(ran) ? readFileSync(ran, "utf8") : "").toBe("");
     },
   );

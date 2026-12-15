@@ -309,7 +309,8 @@ describe("GitOps", { timeout: 120_000 }, () => {
       return {
         code: 0,
         signal: null,
-        stdout: "main\n",
+        // `ls-remote --get-url` answers with the URL, as git does when no insteadOf applies.
+        stdout: argv.includes("--get-url") ? `${argv.at(-1)}\n` : "main\n",
         stderr: "",
         truncated: false,
         timedOut: false,
@@ -319,9 +320,18 @@ describe("GitOps", { timeout: 120_000 }, () => {
     const token = "ghp_testtokenvalueXXXXXXXXXXXXXXXXXXXXXXXX"; // not-a-secret
     const g = new GitOps({ cwd: join(tmpdir(), "nope"), auth: { token }, identity, runner });
     await g.clone("http://127.0.0.1:1/acme/service.git");
-    expect(calls).toHaveLength(1);
-    const [clone] = calls;
-    if (!clone) throw new Error("no git call recorded");
+    // U-108 round 4: the URL git really uses is read first; that reading talks to no one and
+    // carries no token.
+    expect(calls).toHaveLength(2);
+    const [asked, clone] = calls;
+    if (!asked || !clone) throw new Error("no git call recorded");
+    expect(asked.argv.slice(-4)).toEqual([
+      "ls-remote",
+      "--get-url",
+      "--",
+      "http://127.0.0.1:1/acme/service.git",
+    ]);
+    expect(headerEntries(asked.env)).toEqual([]);
     expect(clone.argv.join(" ")).not.toContain(token);
     expect(clone.argv).not.toContain("http.extraheader");
     // Git's urlmatch lets a more specific `http.<url>.*` entry win over a less specific one, so
@@ -404,19 +414,22 @@ describe("GitOps", { timeout: 120_000 }, () => {
       runner,
       timeoutMs: 1500,
     });
+    // The clone itself (the URL git uses is read first, U-108 round 4; with no answer from it,
+    // the URL as given).
+    const clone = () => calls.find((c) => c.argv.includes("clone"));
     await scoped.clone("http://user:pw@127.0.0.1:1/acme/service.git?q=1#f");
-    const env = calls[0]?.env ?? {};
+    const env = clone()?.env ?? {};
     const basic = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`;
     // The token sits on the repository URL's key only (credentials, query and fragment
     // dropped); the unscoped and origin keys are only ever reset, so no other host or
     // repository receives it.
     const withToken = headerEntries(env).filter(([, v]) => v !== "");
     expect(withToken).toEqual([["http.http://127.0.0.1:1/acme/service.git/.extraheader", basic]]);
-    expect(calls[0]?.argv.join(" ")).not.toContain(token);
+    expect(clone()?.argv.join(" ")).not.toContain(token);
     // A remote outside the token's origin gets no header at all (and no reset either).
     calls.length = 0;
     await scoped.clone("http://other.example/acme/service.git");
-    expect(headerEntries(calls[0]?.env ?? {})).toEqual([]);
+    expect(headerEntries(clone()?.env ?? {})).toEqual([]);
     expect(tokenHeaderKey("https://github.com")).toBe("http.https://github.com/.extraheader");
     expect(tokenHeaderKey("HTTPS://GitHub.com:443/")).toBe("http.https://github.com/.extraheader");
     expect(tokenHeaderKey(undefined)).toBe("http.extraheader");
@@ -434,8 +447,9 @@ describe("GitOps", { timeout: 120_000 }, () => {
 
   it("with noRedirects, a command that carries the token follows no redirect; others keep git's default (U-108)", async () => {
     const envs: NodeJS.ProcessEnv[] = [];
-    const runner = async (_argv: readonly string[], opts: RunOptions = {}): Promise<RunResult> => {
-      envs.push(opts.env ?? {});
+    const runner = async (argv: readonly string[], opts: RunOptions = {}): Promise<RunResult> => {
+      // The clones (each with the token first reads the URL git uses: U-108 round 4).
+      if (argv.includes("clone")) envs.push(opts.env ?? {});
       return {
         code: 0,
         signal: null,
@@ -469,8 +483,9 @@ describe("GitOps", { timeout: 120_000 }, () => {
   // whatever `protocol.*.allow` the folder sets, and runs no alternate refs command.
   it("a command that carries the token allows http(s) only and runs no alternate refs command; others keep git's defaults (U-108 round 3)", async () => {
     const envs: NodeJS.ProcessEnv[] = [];
-    const runner = async (_argv: readonly string[], opts: RunOptions = {}): Promise<RunResult> => {
-      envs.push(opts.env ?? {});
+    const runner = async (argv: readonly string[], opts: RunOptions = {}): Promise<RunResult> => {
+      // The clones (each with the token first reads the URL git uses: U-108 round 4).
+      if (argv.includes("clone")) envs.push(opts.env ?? {});
       return {
         code: 0,
         signal: null,
@@ -501,6 +516,32 @@ describe("GitOps", { timeout: 120_000 }, () => {
       { allow: null, alternateRefs: [] },
       { allow: null, alternateRefs: [] },
     ]);
+  });
+
+  // U-108 round 4 (the recheck of 4bdda6f3): a person whose own git sends GitHub's https
+  // addresses elsewhere (`url.<x>.insteadOf`, to ssh as a rule; git-auth.integration.test.ts has
+  // that case with a stand-in ssh) got "transport ... not allowed" on every clone with the token.
+  // A local path stands for the other transport here, so this runs on every platform.
+  it("a clone with the token goes where the person's own insteadOf sends it, carrying neither the token nor the http(s)-only rule there (U-108 round 4)", async () => {
+    const { bare } = await bareRepo();
+    const root = mkdtempSync(join(tmpdir(), "fr-git-insteadof-"));
+    const url = "https://github.com/acme/service.git";
+    const config = join(root, "person.gitconfig");
+    writeFileSync(config, "");
+    await run(["git", "config", "--file", config, `url.${bare}.insteadOf`, url]);
+    const calls: { argv: string[]; env: NodeJS.ProcessEnv }[] = [];
+    const asPerson = (argv: readonly string[], opts: RunOptions = {}) => {
+      const env = { ...(opts.env ?? process.env), GIT_CONFIG_GLOBAL: config };
+      calls.push({ argv: [...argv], env });
+      return run(argv, { ...opts, env });
+    };
+    const token = "ghp_insteadoftokenvalueXXXXXXXXXXXXXXXXXXXXX"; // not-a-secret
+    const cwd = join(root, "clone");
+    await new GitOps({ cwd, identity, auth: gitAuthFor(token, url), runner: asPerson }).clone(url);
+    expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
+    const clone = calls.find((c) => c.argv.includes("clone"));
+    expect(clone?.env.GIT_ALLOW_PROTOCOL).toBeUndefined();
+    expect(headerEntries(clone?.env ?? {})).toEqual([]);
   });
 
   it("scopes fetch and push to the remote's own URL, keeps local commands token-free and names a missing token", async () => {
@@ -849,6 +890,57 @@ describe("GitOps", { timeout: 120_000 }, () => {
       await run(["git", "--git-dir", bare, "for-each-ref", "--format=%(refname)", "refs/heads/"])
     ).stdout.trim();
     expect(heads).toBe("refs/heads/main");
+  });
+
+  // U-108 round 4 (the recheck of 4bdda6f3): the user guide says a push address with a line
+  // break is never used. Round 3 read only the first push URL, and only for a push with the token
+  // or Git LFS files; git pushes to every one.
+  it("checks every push URL on every push, with no token and no Git LFS file too, and on a branch's removal: one with a line break is never pushed to (U-108 round 4)", async () => {
+    const { bare } = await bareRepo();
+    const { bare: other } = await bareRepo();
+    const cwd = join(
+      tmpdir(),
+      `fr-git-ctl-all-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    );
+    const g = new GitOps({ cwd, identity });
+    await g.clone(bare);
+    const heads = async (repo: string) =>
+      (
+        await run(["git", "--git-dir", repo, "for-each-ref", "--format=%(refname)", "refs/heads/"])
+      ).stdout
+        .trim()
+        .split(/\r?\n/);
+    await g.createBranch("fr/one", "origin/main");
+    writeFileSync(join(cwd, "a.txt"), "a\n");
+    await g.commitAll("Add a");
+    // The only push URL holds a line break; no token, no Git LFS file.
+    await run(["git", "config", "remote.origin.pushurl", `${bare}\nx`], { cwd });
+    await expect(g.push("fr/one", { defaultBranch: "main" })).rejects.toMatchObject({
+      details: { cause: "push_url" },
+    });
+    // The first push URL is fine, the second holds a line break: neither is pushed to.
+    await run(["git", "config", "--replace-all", "remote.origin.pushurl", bare], { cwd });
+    await run(["git", "config", "--add", "remote.origin.pushurl", `${other}\nx`], { cwd });
+    const withToken = new GitOps({
+      cwd,
+      identity,
+      auth: { token: "ghp_ctlalltokenvalueXXXXXXXXXXXXXXXXXXXXXXXX", origin: "https://github.com" }, // not-a-secret
+    });
+    for (const git of [g, withToken])
+      await expect(git.push("fr/one", { defaultBranch: "main" })).rejects.toMatchObject({
+        details: { cause: "push_url" },
+      });
+    expect(await heads(bare)).toEqual(["refs/heads/main"]);
+    expect(await heads(other)).toEqual(["refs/heads/main"]);
+    // A branch on the host is not removed through such an address either.
+    await run(["git", "config", "--unset-all", "remote.origin.pushurl"], { cwd });
+    await g.push("fr/one", { defaultBranch: "main" });
+    await run(["git", "config", "remote.origin.pushurl", bare], { cwd });
+    await run(["git", "config", "--add", "remote.origin.pushurl", `${other}\nx`], { cwd });
+    await expect(g.deleteRemoteBranch("fr/one", { defaultBranch: "main" })).rejects.toMatchObject({
+      details: { cause: "push_url" },
+    });
+    expect(await heads(bare)).toEqual(["refs/heads/fr/one", "refs/heads/main"]);
   });
 
   // git-lfs takes one matching key and picks at random between `<url>` and `<url>/` (it reads

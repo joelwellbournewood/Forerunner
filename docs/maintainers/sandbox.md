@@ -589,10 +589,12 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   itself from a repository of its own, where git-lfs reads none of the folder's config files, so
   no LFS setting in the folder chooses where the token goes or runs a command
   (`git-lfs-push.integration.test.ts`); the push URL is the one setting it takes from the folder,
-  and one with a control character is refused (round 3: a line break in it made the upload run a
-  transfer agent the run named, with the token). A command that carries the token talks to remotes
-  over http(s) only (`GIT_ALLOW_PROTOCOL`) and runs no `core.alternateRefsCommand` (round 3,
-  `git-auth.integration.test.ts`); the review's diff (`GitDiffPort`) and the folder watch run
+  and a push whose remote has any push URL with a control character is refused, on every push
+  (round 3: a line break in it made the upload run a transfer agent the run named, with the
+  token; round 4: every push URL, not the first only). A command that carries the token talks to
+  remotes over http(s) only (`GIT_ALLOW_PROTOCOL`) and runs no `core.alternateRefsCommand` (round
+  3, `git-auth.integration.test.ts`); it carries the token only when the URL git really uses,
+  after the person's own `insteadOf`, is http(s) on the token's server (round 4); the review's diff (`GitDiffPort`) and the folder watch run
   their git with `core.fsmonitor=false` too (`folder-git-fsmonitor.test.ts`). Before, a
   `remote.origin.push` refspec sent the pull request step's push to main, a planted `pre-push`
   hook ran here with the token's header in its environment (`security-push-to-main.test.ts`), a
@@ -602,8 +604,10 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   here: a command the run names runs on this computer (for example, tried for U-108: a
   `filter.<x>.clean` on `git add`, a `diff.<x>.textconv` on the review's `git diff --no-ext-diff`,
   a promisor remote's upload-pack on a `rev-list` of a folder made into a partial clone,
-  `core.alternateRefsCommand` on a fetch without the token), and a proxy or TLS setting applies to
-  Forerunner's push with the token. The fix is to keep a run's git data out of the mount, as a
+  `core.alternateRefsCommand` on a fetch without the token), a proxy or TLS setting applies to
+  Forerunner's push with the token, and a `pushurl` on another server receives the task's branch
+  and its history from Forerunner's push, and its Git LFS files when it is the first push URL,
+  without the token. The fix is to keep a run's git data out of the mount, as a
   helper's copy is (ADR 0125); it is open in `docs/status/BLOCKERS.md` ("A run writes its folder's
   git config, ..."), with the stand-in's proxy bullet above.
 - `killTree` on Linux falls back to the direct pid for non-detached children (see

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, type RunResult } from "@forerunner/platform";
 import { describe, expect, it } from "vitest";
 import { GitOps } from "../src/githost/git.ts";
+import { lfsPushError } from "../src/githost/lfs.ts";
 import { firstPushFailedWords, pushFailedWords, pushFailure } from "../src/githost/push-words.ts";
 
 /**
@@ -207,5 +208,29 @@ describe("polish-words: git's HTTPS refusals (R-2, R-3)", () => {
     expect(pushFailedWords("o/r", "fr/write-the-page", e)).toBe(
       "Forerunner could not push the work to o/r: GitHub could not be reached. Try again later.",
     );
+  });
+
+  // U-108 round 4 (a nit of the round-2 review): a Git LFS upload that failed for a reason
+  // git-lfs's last line does not put on the sign-in or the storage (a transfer that ended early:
+  // "EOF") no longer sends the person to check the token.
+  it("a Git LFS upload that failed names the token and the storage only when git-lfs's line names an HTTP status or a sign-in, access or storage problem", () => {
+    const upload = (line: string) =>
+      lfsPushError(
+        { why: "upload", files: ["logo.bin"] },
+        `git push fr/x failed: git lfs push: Uploading LFS objects:   0% (0/1), 0 B | 0 B/s\n${line}`,
+        { code: 2 },
+      );
+    expect(pushFailedWords("o/r", "fr/x", upload("EOF"))).toBe(
+      'Forerunner did not push the work to o/r: it could not upload the task\'s files kept in Git LFS (logo.bin); git-lfs said "EOF". Press Try again; if it fails again, look at the repository on GitHub.',
+    );
+    for (const line of [
+      "batch response: Authentication required: Authorization error: https://github.com/o/r.git/info/lfs/objects/batch",
+      "Check that you have proper access to the repository",
+      "batch response: Fatal error: Server error &{} from HTTP 500",
+      "batch response: This repository is over its data quota. Account responsible for LFS bandwidth should purchase more data packs to restore access.",
+    ])
+      expect(pushFailedWords("o/r", "fr/x", upload(line))).toMatch(
+        /; git-lfs said ".+"\. Check the GitHub token in Settings and the repository's Git LFS storage on GitHub, then press Try again\.$/,
+      );
   });
 });

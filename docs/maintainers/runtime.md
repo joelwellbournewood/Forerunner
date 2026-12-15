@@ -3526,7 +3526,9 @@ and the result. The loop assembles the evidence (the diff from the task's worktr
 on unmerged work, against `DEPS_BASE_REF` (C-49, ADR 0106: the default branch with its
 dependencies' branches merged in), so the dependencies' files are never reviewed as the task's
 (`test/dependent-branches.test.ts`); git's own diff, `--no-color --no-ext-diff`, so a person's
-`color.ui=always` or external diff tool never reaches the critic (`test/plain-output.test.ts`);
+`color.ui=always` or external diff tool never reaches the critic (`test/plain-output.test.ts`),
+with `-c core.fsmonitor=false`, so a monitor command the run wrote into the folder's config
+never runs here (U-108 round 2, `test/folder-git-fsmonitor.test.ts`);
 or the executor's `changedFiles`; the project's checks; the standard-doc drift at
 tier 2+ as a non-required check, `docs/status.md` left out when `statusDocManaged` says the PM
 writes it at session end (G.5); the final report as claims and its "Questions for the person:"
@@ -3715,7 +3717,8 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   kept-work check does the same. Before each check the watch looks at the folder (sorted, at
   most `WATCHED_FILES` = 5000 files, six folders deep, dot paths, node_modules, __pycache__ and
   git-ignored paths left out: one `git ls-files -z --others --ignored --exclude-standard
-  --directory` when the folder has a `.git`) and keeps a copy of each file of up to 1 MiB (64
+  --directory` when the folder has a `.git`; its git runs with `-c core.fsmonitor=false`, as the
+  review's diff does, so no monitor command the run named runs here, U-108 round 2) and keeps a copy of each file of up to 1 MiB (64
   MiB a review, the copies shared across the review's checks). After it, a file whose size or
   time moved is compared byte for byte: the same bytes is a same-content rewrite (git status
   cannot tell those, so git is used only for the ignored paths); other bytes, or a deleted

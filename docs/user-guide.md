@@ -3180,11 +3180,18 @@ not answer:
   so it cannot upload them. Install Git LFS from git-lfs.com, then press Try again." The other
   cases: the files have no content on this computer, the repository's `.lfsconfig` keeps them on
   another server ("Push the task's branch yourself, or cancel the task."), or the upload failed
-  ("Check the GitHub token in Settings and the repository's Git LFS storage on GitHub, then
-  press Try again.").
+  (the sentence ends with what Git LFS said, then "Check the GitHub token in Settings and the
+  repository's Git LFS storage on GitHub, then press Try again." when that names a sign-in,
+  access or storage problem or an HTTP status, and "Press Try again; if it fails again, look at
+  the repository on GitHub." otherwise).
 - A push address in the task's folder with a line break or another control character in it is
-  never used: no real address has one, so the task's run may have changed the folder's git
-  settings. Forerunner pushes nothing, and the task reads "Forerunner did not push the work to
-  club/site: the push address in the task's folder holds a line break or another control
-  character, which no real address has, so the task's run may have changed the folder's git
-  settings. Cancel the task, and look at what it changed before you push its branch yourself."
+  never used, on any push, whichever of the folder's push addresses holds it: no real address
+  has one, so the task's run may have changed the folder's git settings. Forerunner pushes
+  nothing, and the task reads "Forerunner did not push the work to club/site: the push address
+  in the task's folder holds a line break or another control character, which no real address
+  has, so the task's run may have changed the folder's git settings. Cancel the task, and look at
+  what it changed before you push its branch yourself."
+- If your own git sends GitHub's addresses to ssh (an `insteadOf` rule in your git config, such
+  as `url."git@github.com:".insteadOf https://github.com/`), Forerunner's clones, fetches and
+  pushes go over ssh with your own key, and your token is not sent with them; the token still
+  opens the pull request.

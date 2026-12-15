@@ -22,13 +22,14 @@ import { dirname, ForerunnerError, join } from "@forerunner/platform";
  * checking the content against the pointer's oid and size (never through a link), and runs
  * `git lfs push --object-id` there. That repository's config is Forerunner's: git-lfs reads
  * none of the folder's config files, its `.lfsconfig` or its hooks. The one value it gets from
- * the folder is the push URL (`remote.<name>.url`), and a push URL with a control character in
- * it is refused before this runs (`GitOps.push`, U-108 round 3): git-lfs reads its settings from
- * `git config -l` one line at a time, so a line break there became more settings, a transfer
- * agent the run named among them. The upload goes to the push URL's LFS address (`<push
- * URL>.git/info/lfs`, as git-lfs derives it, pinned with `lfs.url` and `lfs.pushurl`), and the
- * token's header is scoped to that address (`lfsTokenEnv`), so it reaches the push URL's server
- * only.
+ * the folder is the push URL (`remote.<name>.url`), and every push URL with a control character
+ * in it is refused before this runs (`GitOps.push`, U-108 rounds 3 and 4): git-lfs reads its
+ * settings from `git config -l` one line at a time, so a line break there became more settings,
+ * a transfer agent the run named among them. The upload goes to the push URL's LFS address
+ * (`<push URL>.git/info/lfs`, as git-lfs derives it), and the token's header is scoped to that
+ * address (`lfsTokenEnv`), so it reaches the push URL's server only. `lfs.url` and
+ * `lfs.pushurl` are pinned to that address too, but they only repeat what git-lfs derives: the
+ * clean repository and the push URL check are what guard the upload.
  *
  * A push that cannot carry its LFS files is refused before git runs, in words
  * (`lfsPushWords` in `push-words.ts`): git-lfs not installed here, a file's content missing

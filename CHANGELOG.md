@@ -303,21 +303,24 @@ Problems and their status, released or not, are tracked in
   computer during Forerunner's push or fetch with your token in its environment. Forerunner now
   pushes a task's branch only to the branch of the same name, never pushes the default branch, and
   runs no git hook on its commits and pushes, the repository's own (husky, lint-staged) and Git
-  LFS's included. While a push or fetch carries your token, its git talks to remotes over http(s)
-  only and runs no alternate refs command, so a command a remote in the folder names (its
-  upload-pack, ssh, proxy or helper command) and an alternate refs command do not run then. It
-  refuses a push address with a line break or another control character in it. It uploads a task's
-  files kept in Git LFS itself before the push; when the task's commits hold Git LFS pointers it
-  cannot upload (Git LFS is not installed, a file's content is not on your computer, the
-  repository's .lfsconfig keeps them on another server, or the upload fails), it pushes nothing and
-  the task says why. Without Git LFS set up on your computer, a file the task adds is committed and
+  LFS's included. While a clone, fetch or push carries your token, its git talks to remotes over
+  http(s) only and runs no alternate refs command, so a command a remote in the folder names (its
+  upload-pack, ssh, proxy or helper command) and an alternate refs command do not run then. Your
+  token goes only with an address that, after your own git's insteadOf rules, is your GitHub server
+  over http(s): if your git sends GitHub to ssh, Forerunner clones, fetches and pushes over ssh with
+  your own key. It pushes nothing when any push address of the folder's remote holds a line break
+  or another control character. It uploads a task's files kept in Git LFS itself before the push;
+  when the task's commits hold Git LFS pointers it cannot upload (Git LFS is not installed, a
+  file's content is not on your computer, the repository's .lfsconfig keeps them on another server,
+  or the upload fails), it pushes nothing and the task says why. Without Git LFS set up on your computer, a file the task adds is committed and
   pushed as an ordinary file, as before. Still open (docs/status/BLOCKERS.md): without Docker, a
   command in a run that turns git's proxy off can push main with your own git sign-in; and, with
   Docker too, other commands a run names in its folder's git config still run on your computer when
   Forerunner's git works in the folder (such as a filter or diff driver on its commits and the
   review's diff, or a remote's upload-pack or an alternate refs command on a git command that does
-  not carry your token), and a proxy or TLS setting there applies to Forerunner's push with your
-  token (U-108, ADR 0007).
+  not carry your token), a proxy or TLS setting there applies to Forerunner's push with your
+  token, and a push address a run sets on another server still receives the task's branch and its
+  history, without your token (U-108, ADR 0007).
 - A server a task made that opens its port and then crashes (it fails to read its config, say)
   is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
   server that never listens is no longer sent back for "it stopped before it listened (exit

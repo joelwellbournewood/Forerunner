@@ -1381,6 +1381,16 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     too). And the CHANGELOG
     and the user guide said that without Git LFS installed Forerunner pushes nothing; in the
     usual case it commits and pushes the file as an ordinary file and the pull request opens.
+  - The recheck of round 3 (4bdda6f3) found that with a token set every clone failed, with
+    "fatal: transport 'ssh' not allowed", for a person whose own git config sends
+    `https://github.com/` to ssh (`url."git@github.com:".insteadOf "https://github.com/"`, a
+    common setup). The user guide said a push address with a line break is never used, but
+    only the first push address was checked, and only when the push carried the token or Git
+    LFS files: git still pushed to a second `pushurl` with a line break. A `pushurl` on
+    another server still gets the task's branch and its history, without the token, and no
+    document said so. Step 7 below said that on Linux installing Git LFS alone sets up no
+    filter, which is not true of every install, and an LFS upload that failed for a reason that
+    has nothing to do with the token (git-lfs said only "EOF") still told you to check it.
 - **Cause:**
   - The daemon built the importer with `ComposeOptions.data.gitRemoteBase` only, which nothing
     sets outside tests, so `owner/name` resolved on `https://github.com` and the install's token
@@ -1411,6 +1421,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     Without a filter for Git LFS in the person's git config (Git LFS not installed, or
     `git lfs install` never run), Forerunner's `git add` stores the file whole, so its commits
     hold no pointer to refuse.
+  - Round 4: round 3 put `GIT_ALLOW_PROTOCOL=http:https` on every command that carried the
+    token, and `clone()` chose the token by the URL as written, not the one git uses after the
+    person's `insteadOf` (fetch and push already read theirs with `git remote get-url`). So the
+    clone carried the token and the http(s)-only rule to an address git then rewrote to ssh.
+    `push()` read only the first line of `git remote get-url --push`, and only with a token or
+    LFS pointers; git pushes to every push address. The upload sentence named the token for any
+    failure.
 - **Fix:** branch `fix/step3-tokens`; ADR 0069, ADR 0124 and ADR 0007, amendments of
   2026-12-14.
   - `githubTokenHome` names the server the token belongs to: setup's GitHub API address without
@@ -1461,6 +1478,19 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     CHANGELOG and the user guide now scope the refusal to commits that hold Git LFS pointers, and
     say that without Git LFS set up a file the task adds is committed and pushed as an ordinary
     file.
+  - Round 4: a clone with the token first asks git which address it really clones from
+    (`git ls-remote --get-url`, run in an empty folder of Forerunner's own, so your global and
+    system git config apply and no repository's does) and carries the token and the http(s)-only
+    rule only when that address is http(s) on the token's server. When your git sends GitHub to
+    ssh, the clone, fetch and push go over ssh with your own key and the token is on none of
+    them. `push()` checks every push address of the remote, as written and after `insteadOf`,
+    on every push, with or without the token or Git LFS files, and so does the removal of a
+    cancelled task's pushed branch: one with a control character anywhere is refused with the
+    sentence above, and nothing is pushed. The upload sentence ends "Check the GitHub token in
+    Settings and the repository's Git LFS storage on GitHub, then press Try again." only when
+    git-lfs's line names an HTTP status or a sign-in, access or storage problem; otherwise it
+    ends "Press Try again; if it fails again, look at the repository on GitHub." Step 7 says
+    only what is true about `git lfs install`.
   - `docs/maintainers/security.md` says which guard stops a planned push to main: the sandbox's
     network rule for the agent's command, and `GitOps` for Forerunner's own push of the run's
     work. It also says what is still open, not changed in this round: in the process stand-in
@@ -1472,8 +1502,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     git command that does not carry the token), and a proxy or TLS setting applies to
     Forerunner's push with the token, with Docker too (`sandbox.md`,
     Known issues; the fix is to keep a run's git data out of the sandbox, as a helper's copy
-    is). Both are open in `docs/status/BLOCKERS.md` ("A run writes its folder's git config,
-    ...").
+    is). A third is named in round 4: a `pushurl` the run sets on another server still receives
+    the task's branch and its history from Forerunner's push, and its Git LFS files when that
+    address is the first, without the token (the token goes to an address on its own server
+    only). All three are open in
+    `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ...").
   - Still following a redirect with the token: the import and a task's clone, fetch and push
     (GitHub answers a renamed repository with a redirect on its own host).
 - **Tests (each failed before the fix, or with its guard removed):**
@@ -1553,7 +1586,22 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     alternates file, on a fetch. Before the fix each ran with the token's header in its
     environment (the git:// and helper cases also with `protocol.<name>.allow` set to never for
     file, ssh and ext, the first fix tried); without `GIT_ALLOW_PROTOCOL` the five promisor
-    cases fail, without the empty `core.alternateRefsCommand` the last.
+    cases fail, without the empty `core.alternateRefsCommand` the last. Round 4: the
+    alternates case also checks that the fetch itself works.
+  - Round 4, `git-auth.integration.test.ts` ("clones over ssh when the person's own insteadOf
+    sends the token's URL there, ..."): the person's global config sends the stand-in GitHub's
+    address to ssh (a stand-in ssh command); at 4bdda6f3 the clone with the token failed with
+    "transport 'ssh' not allowed", now it clones over ssh, the ssh command never sees the token
+    and the server gets no request. ("a repository at Forerunner's working folder never steers
+    ..."): with the address read where that repository's config applies, the clone failed.
+  - Round 4, `git.test.ts` ("a clone with the token goes where the person's own insteadOf sends
+    it, ..."): at 4bdda6f3 "transport 'file' not allowed". ("checks every push URL on every
+    push, ..."): a `pushurl` with a line break on a push with no token and no LFS file, and a
+    second `pushurl` with a line break after a good one, with and without the token; at
+    4bdda6f3 git pushed (and the second case's good remote got the branch). The removal of a
+    pushed branch refuses it too and the branch stays.
+  - Round 4, `push-words.test.ts` ("a Git LFS upload that failed names the token and the
+    storage only when ..."): for "EOF" the sentence at 4bdda6f3 named the token.
 - **Check in the app:**
   1. On Settings → Accounts and keys with your GitHub token set (github.com), open a project's
      Data tab. Under Import, choose source **github**, type a private repository of yours as
@@ -1589,9 +1637,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      task's own branch and its pull request, main has no new commit, and there is no branch
      named hook-ran.
   7. On a test repository of yours that keeps `*.bin` files in Git LFS (run `git lfs track
-     "*.bin"` in a clone and push the `.gitattributes` it writes), with Git LFS installed and set
-     up on this computer (run `git lfs install` once: on Linux, installing the package alone sets
-     up no filter, the file is committed whole, and this step fails for that reason), add a task
+     "*.bin"` in a clone and push the `.gitattributes` it writes), with Git LFS installed on this
+     computer (run `git lfs install` once if your Git LFS install did not do it; without that
+     filter the file is committed whole and this step fails for that reason), add a task
      for the coder: "Add a file logo.bin of 2000 random bytes (head -c 2000 /dev/urandom >
      logo.bin)." Start a session. When the pull request opens, open the task's branch on GitHub
      and click logo.bin: it says "Stored with Git LFS", and **Download raw file** saves a file of
@@ -1605,6 +1653,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      the work to <owner>/<name>: the push address in the task's folder holds a line break ...",
      the session log has the whole sentence, no pull request opens, and the repository on GitHub
      has no branch for the task.
+  9. If your ssh key is on GitHub: with your GitHub token still set in Settings, run
+     `git config --global url."git@github.com:".insteadOf https://github.com/` in a terminal
+     (skip this if `git config --global --get-regexp insteadof` already shows such a line). Add a
+     task for the coder on a project: "Add a line to README.md." Start a session: the task's
+     pull request opens (before this round the task failed at its clone with "transport 'ssh'
+     not allowed"). If you added the line only for this step, remove it with
+     `git config --global --remove-section url."git@github.com:"`.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

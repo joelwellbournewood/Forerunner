@@ -279,7 +279,13 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
   const stolen = () => `${elsewhere}/stolen.git/info/lfs`;
 
   /** Each case: the folder's own config entries, as the run's command wrote them. */
-  const cases: { name: string; config: () => [string, string][]; proxy?: boolean }[] = [
+  const cases: {
+    name: string;
+    config: () => [string, string][];
+    proxy?: boolean;
+    /** What does reach another server in this case, named in its title. */
+    except?: string;
+  }[] = [
     { name: "lfs.url", config: () => [["lfs.url", stolen()]] },
     { name: "lfs.pushurl", config: () => [["lfs.pushurl", stolen()]] },
     {
@@ -357,11 +363,13 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
         [`http.${lfsUrl()}.proxy`, elsewhere],
       ],
       proxy: true,
+      except:
+        " but git's own push of the branch, which the proxy carries with the token (security.md, limit 2)",
     },
   ];
 
-  it.each(cases.map((c, i) => ({ ...c, i })))(
-    "$name: the file reaches the push URL's LFS store with exactly the person's token, no command from the folder runs, and nothing reaches another server",
+  it.each(cases.map((c, i) => ({ ...c, i, except: c.except ?? "" })))(
+    "$name: the file reaches the push URL's LFS store with exactly the person's token, no command from the folder runs, and nothing reaches another server$except",
     async ({ i, config, proxy }) => {
       atGithub.length = 0;
       atStorage.length = 0;

@@ -89,29 +89,45 @@ environment (it could push main itself).
    (`lfsTokenEnv`; git-lfs picks one of an address's two spellings at random and reads an empty
    value as no header, so the layout git gets sent no token on about one upload in three).
    Git-lfs there reads none of the folder's config files, its `.lfsconfig` or its hooks, so no
-   LFS setting a run writes there chooses where the token goes or runs a command. When the
+   LFS setting a run writes there chooses where the token goes or runs a command. That clean
+   repository, with the push URL check of item 4, is the guard: the `-c lfs.url` and
+   `-c lfs.pushurl` pins only repeat the address git-lfs derives from the push URL in a
+   repository with no other LFS setting, and removing them fails no test. When the
    commits hold pointers it cannot upload (git-lfs not installed, a file's content not on this
    computer or not matching its pointer, the branch's `.lfsconfig` naming another LFS server,
    the upload failing), nothing is pushed and the task says why and what to do (`lfsPushWords`
    in `push-words.ts`). Without a Git LFS filter in the person's git config (git-lfs not
    installed, or `git lfs install` never run), Forerunner's `git add` stores a file whole, so
    the commits hold no pointer and the file is pushed as an ordinary file, as before.
-4. **Nothing from the folder reaches git-lfs as a setting, and no command a remote of the
-   folder's names, and no alternate refs command, gets the token** (round 3, 2026-12-15, the
-   review of 19344537). The push URL is the one setting the upload takes from the folder
-   (`remote.<name>.url`), and git-lfs reads its settings from `git config -l` one line at a
-   time: a push URL with line breaks became more settings there, and a transfer agent the run
-   named ran with the token's header in its environment. `GitOps.push` refuses a push URL
-   holding any control character before anything is uploaded or pushed, in its own words. And
+4. **No setting from the folder but the push URL reaches git-lfs, and never one with a control
+   character; no command a remote of the folder's names, and no alternate refs command, gets
+   the token** (round 3, 2026-12-15, the review of 19344537; round 4, the recheck of 4bdda6f3).
+   The push URL is the one setting the upload takes from the folder (`remote.<name>.url`), and
+   git-lfs reads its settings from `git config -l` one line at a time: a push URL with line
+   breaks became more settings there, and a transfer agent the run named ran with the token's
+   header in its environment. `GitOps.push` refuses a push URL holding any control character
+   before anything is uploaded or pushed, in its own words: every push URL git would push to,
+   on every push, with or without the token or Git LFS files (round 4; round 3 read only the
+   first, and only for a push with the token or LFS files), and the removal of a cancelled
+   task's branch refuses the same. And
    commands the folder's config names ran during Forerunner's push and fetch, which carry the
    token in git's environment (there before U-108): a promisor remote's upload-pack on the
    push's lazy fetch (or its ssh command, an ext:: command the folder allows, a git:// remote's
    `core.gitProxy`, a remote helper `remote.<name>.vcs` names by a path in the folder), and
    `core.alternateRefsCommand` on a fetch. A command that carries the token now runs with
    `GIT_ALLOW_PROTOCOL=http:https`, which overrides every `protocol.*.allow` the folder sets,
-   and `core.alternateRefsCommand` empty; a remote over http(s) is all such a command needs.
-   Setting `protocol.<name>.allow` to never for file, ssh and ext only, tried first, left git://
-   and remote helpers open.
+   and `core.alternateRefsCommand` empty. Setting `protocol.<name>.allow` to never for file, ssh
+   and ext only, tried first, left git:// and remote helpers open. A command carries the token,
+   and so this rule, only when the URL git really uses is http(s) under the token's origin:
+   fetch and push read it with `git remote get-url` (`--push`), which applies `insteadOf`, and
+   the clone with `git ls-remote --get-url` (round 4), asked in an empty folder of Forerunner's
+   own that `GIT_DIR` names, so no repository's config takes part. Over ssh, a local path or
+   another host the command carries neither the token nor the rule, and the person's own sign-in
+   does the work, as before U-108. Round 3 chose the clone's token by the URL it was given, so a
+   person whose own git sends GitHub's https addresses to ssh
+   (`url."git@github.com:".insteadOf "https://github.com/"`) got "transport 'ssh' not allowed"
+   on every clone with the token: a task's, the intake's, the data import's, the docs loop's and
+   a skill source's.
 
 Known limit, not changed here: the rest of the folder's git config still applies when
 Forerunner's git, the review's diff and the folder watch read the folder on this computer: a
@@ -119,7 +135,10 @@ command the run names runs here (for example a `filter.<x>.clean` on `git add`, 
 `diff.<x>.textconv` on the review's `git diff`, a promisor remote's upload-pack or
 `core.alternateRefsCommand` on a git command that does not carry the token, such as the LFS
 check's `rev-list` in a folder made into a partial clone), and a proxy or TLS setting applies to
-Forerunner's push with the token, in the container too. In the process stand-in a command that
+Forerunner's push with the token, in the container too. A push URL the run sets on another host
+(`remote.origin.pushurl`, no control character in it) is where Forerunner's push, on this
+computer with its network, sends the task's branch and the history it carries (and its Git LFS
+files, when that address is the first push URL), without the token: a private repository can leave through it even when the run's sandbox had no network. In the process stand-in a command that
 turns git's proxy off pushes main with the person's own git sign-in (`sandbox.md`). Closing it
 means keeping a run's git data out of the mount, as a helper's copy is (ADR 0125); both are open
 in `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ...").
@@ -148,7 +167,16 @@ push, the task's words), `git.test.ts` (other control characters) and
 promisor remote over a local path, ssh, ext::, git:// with `core.gitProxy` and a remote helper
 named by a path, and `core.alternateRefsCommand`: none runs; without `GIT_ALLOW_PROTOCOL` the
 five promisor cases fail, without the empty `core.alternateRefsCommand` the last). Each failed
-at 19344537; `git.test.ts` pins both settings on every platform.
+at 19344537; `git.test.ts` pins both settings on every platform. Round 4:
+`git-auth.integration.test.ts` (the person's own `insteadOf` sends the token's URL to ssh, a
+stand-in ssh command: the clone with the token clones over it, nothing reaches the token's
+server and the ssh command sees no token; and a repository at Forerunner's working folder whose
+config sends that URL elsewhere does not change where the token goes), `git.test.ts` (the same
+with a local path for the other transport, on every platform; every push URL checked on every
+push, with no token and no LFS file, and on a branch's removal). The first two failed at
+4bdda6f3 with "transport ... not allowed", the push URL case with git's own failure after it had
+pushed to the first URL; the working-folder case fails when the URL is read at the process's
+working folder.
 
 Alternatives considered for this amendment:
 
