@@ -19,6 +19,7 @@ import {
   isAbsolute,
   isInside,
   join,
+  linkOnTheWay,
   log,
   newId,
   normalize,
@@ -832,7 +833,9 @@ export class DataImporter {
 /**
  * Make sure the worktree's `.gitignore` covers the project data dir: the in-worktree
  * convention `/.forerunner-data/` always, plus the data dir's own relative path when it lies
- * inside the worktree. Idempotent; creates the file when missing.
+ * inside the worktree. Idempotent; creates the file when missing. Review of c0f4b8ab: a
+ * `.gitignore` a repository's tree tracks as a link is neither read nor written (the write
+ * would land wherever it points); that is refused with the reason (`path_not_allowed`).
  */
 export function ensureDataDirIgnored(worktreePath: string, dataDir: string): GitignoreGuardResult {
   const wt = normalize(resolve(worktreePath));
@@ -845,6 +848,11 @@ export function ensureDataDirIgnored(worktreePath: string, dataDir: string): Git
     patterns.push(`/${toPosix(relative(wt, dd))}/`);
   }
   const path = join(wt, ".gitignore");
+  if (linkOnTheWay(wt, path) !== null)
+    throw new ForerunnerError(
+      "path_not_allowed",
+      "The worktree's .gitignore is a link, and Forerunner writes no file through a link: the data folder is not added to it.",
+    );
   const existing = existsSync(path) ? normalizeNewlines(readFileSync(path, "utf8")) : "";
   const present = new Set(existing.split("\n").map((l) => l.trim()));
   const covers = (p: string) => {

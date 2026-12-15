@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { excludeNeverPushed } from "@forerunner/capabilities";
+import { ForerunnerError, linkOnTheWay } from "@forerunner/platform";
 import { basename, dirname, isInside, join } from "@forerunner/platform/paths";
 import { runCopyKey, SKILLS_COPY_DIR } from "./copy-path.ts";
 
@@ -72,11 +73,19 @@ export class SkillCopies {
   /**
    * Copy `skills` into this run's own `<workDir>/.forerunner-skills/<run key>`, from an empty
    * folder (a copy a crash left under the same key goes first). Another run's copy in the same
-   * working folder is never touched.
+   * working folder is never touched. A `.forerunner-skills` that is a link (a repository's tree
+   * can track one) is refused with the reason (`path_not_allowed`): nothing goes through it.
    */
   copyIn(workDir: string, skills: readonly SkillToCopy[], runId: string): CopiedSkills {
     const key = runCopyKey(runId);
     const root = join(workDir, SKILLS_COPY_DIR, key);
+    // Review of c0f4b8ab: a repository's tree (or an earlier run) can make the folder a link;
+    // nothing is removed or copied through it.
+    if (linkOnTheWay(workDir, join(workDir, SKILLS_COPY_DIR)) !== null)
+      throw new ForerunnerError(
+        "path_not_allowed",
+        `\`${SKILLS_COPY_DIR}\` in the working folder is a link, and Forerunner copies nothing through a link`,
+      );
     this.record(root, true);
     rmSync(root, { recursive: true, force: true });
     try {
@@ -160,11 +169,14 @@ export class SkillCopies {
  * Removes only a run's folder directly under a `.forerunner-skills` folder (never another path a
  * record names), then that `.forerunner-skills` folder when no other run's copy is left in it.
  * A record from before per-run folders (the `.forerunner-skills` folder itself) goes whole.
+ * Review of c0f4b8ab: a `.forerunner-skills` that became a link after the copy (a run in the
+ * sandbox can make one) is never removed through; the run's folder is then left as it is.
  */
 function removeCopy(root: string): boolean {
   const parent = dirname(root);
   const perRun = basename(parent) === SKILLS_COPY_DIR;
   if ((!perRun && basename(root) !== SKILLS_COPY_DIR) || !existsSync(root)) return false;
+  if (perRun && linkOnTheWay(dirname(parent), parent) !== null) return false;
   try {
     rmSync(root, { recursive: true, force: true });
     if (perRun && readdirSync(parent).length === 0)

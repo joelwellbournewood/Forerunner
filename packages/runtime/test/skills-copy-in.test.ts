@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -438,6 +439,61 @@ describe("skills-find, SK-8: the copy itself", () => {
     expect(readFileSync(copied, "utf8")).toBe(SCRIPT);
     copies.remove(two);
     expect(existsSync(join(work, SKILLS_COPY_DIR))).toBe(false);
+  });
+
+  // Review of c0f4b8ab: a repository's tree can track `.forerunner-skills` as a link (a run in
+  // the sandbox can also leave one), so the working folder holds it before a run copies in.
+  // Before: the copy removed `<link's target>/<run key>` whole and wrote the skill's files
+  // there, and the removal at the run's end (or the sweep at the next start) removed it again.
+  // A junction is a link here too, and Windows makes one without any right.
+  it("copies nothing and removes nothing through a link at .forerunner-skills, at the copy, at the run's end and at the next start", () => {
+    const root = mkdtempSync(join(tmpdir(), "fr-skills-copy-link-"));
+    homes.push(root);
+    const skill = join(root, "pdf");
+    mkdirSync(skill, { recursive: true });
+    writeFileSync(join(skill, "SKILL.md"), SKILL_MD);
+    const outside = join(root, "outside");
+    mkdirSync(join(outside, "run-a"), { recursive: true });
+    writeFileSync(join(outside, "run-a", "keep.txt"), "the person's\n");
+    mkdirSync(join(outside, "run-b"));
+    writeFileSync(join(outside, "run-b", "keep.txt"), "the person's\n");
+    const listed = () =>
+      readdirSync(outside, { recursive: true, encoding: "utf8" })
+        .map((p) => p.replace(/\\/g, "/"))
+        .sort();
+    const before = listed();
+    const record = join(root, "data", "skill-copies.json");
+    const copies = new SkillCopies({ recordFile: record });
+    const pdf = [{ name: "pdf", folder: skill, files: ["SKILL.md"] }];
+    // A link before the copy: refused with the reason, nothing recorded.
+    const work = join(root, "work");
+    mkdirSync(work);
+    symlinkSync(outside, join(work, SKILLS_COPY_DIR), "junction");
+    let refused: Error | null = null;
+    try {
+      copies.copyIn(work, pdf, "run-a");
+    } catch (e) {
+      refused = e as Error;
+    }
+    expect(listed()).toEqual(before);
+    expect(refused?.message).toBe(
+      "`.forerunner-skills` in the working folder is a link, and Forerunner copies nothing through a link",
+    );
+    // A link made after the copy (by the run): the end's removal and the next start's sweep
+    // remove the link at most, never what it points to.
+    const work2 = join(root, "work2");
+    const copied = copies.copyIn(work2, pdf, "run-b");
+    const crashed = copies.copyIn(work2, pdf, "run-b-2");
+    rmSync(join(work2, SKILLS_COPY_DIR), { recursive: true, force: true });
+    symlinkSync(outside, join(work2, SKILLS_COPY_DIR), "junction");
+    mkdirSync(join(outside, "run-b-2"));
+    writeFileSync(join(outside, "run-b-2", "keep.txt"), "the person's\n");
+    const withCrashed = listed();
+    copies.remove(copied);
+    expect(listed()).toEqual(withCrashed);
+    expect(new SkillCopies({ recordFile: record }).sweep()).toEqual([]);
+    expect(listed()).toEqual(withCrashed);
+    expect(crashed.root).toBe(join(work2, SKILLS_COPY_DIR, "run-b-2"));
   });
 });
 

@@ -8491,7 +8491,14 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
   `task.skill_note`. `skills/uses.ts` `usedInLine` adds `NOT_ON_CLOUD_RUNNER` (" (not on the
   cloud runner yet)") when a use names a specialist.
 - **Copies** (`skills/copy-path.ts`): `SkillCopies.copyIn(workDir, skills, runId)` copies to
-  `.forerunner-skills/<runCopyKey(runId)>/<name>` and removes only its own folder;
+  `.forerunner-skills/<runCopyKey(runId)>/<name>` and removes only its own folder. A
+  `.forerunner-skills` that is a link (a repository's tree can track one; a run in the sandbox
+  can leave one) is refused before anything is removed or copied (`path_not_allowed`: "`.forerunner-skills`
+  in the working folder is a link, and Forerunner copies nothing through a link", which the
+  run's warning event carries), and the removal at the run's end and the sweep at the next start
+  never remove through one (review of c0f4b8ab; before, the copy removed `<target>/<run key>`
+  and wrote the skill there; `skills-copy-in.test.ts`, with a junction, which Windows makes
+  without any right);
   `inOtherRunsCopy(path, runId)` is checked by the hooks for every tool's path fields and by the
   daemon tools (`list_dir` leaves other runs' copies out).
 - **After-start lines** (`skills/agents.ts`): `afterSessionCause` reads the audit rows since the
@@ -11476,7 +11483,9 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   (`ToolExecutionContext` has none), the hooks' rows for the same call do; `/health` does not
   report desktop availability (`GET /desktop/status` does).
 - Data: `worktreeFor` is unset (per-task worktrees, the data dir outside them), so the
-  gitignore guard runs only for callers that pass a worktree; the UI's data tab registers by
+  gitignore guard runs only for callers that pass a worktree (it refuses a `.gitignore` the
+  tree tracks as a link, `path_not_allowed`, rather than append through it: review of
+  c0f4b8ab, `data-import.test.ts`); the UI's data tab registers by
   locator only and no `fr` command targets the import route yet, so imports go through
   `POST /projects/:id/data/import` from a client.
 - Remote control: a pause reaches only a session running in this process (the runner reads

@@ -331,6 +331,31 @@ describe("data import: gitignore guard", () => {
     expect(() => ensureDataDirIgnored(join(wt, "missing"), outside)).toThrow(/not a directory/);
   });
 
+  // Review of c0f4b8ab: a repository's tree can track `.gitignore` as a link (git checks it out
+  // as one on Linux and macOS). Before: the file it points to was read and written back with
+  // Forerunner's block appended, outside the worktree.
+  it.skipIf(process.platform === "win32")(
+    "writes nothing through a .gitignore link and says why",
+    () => {
+      const root = mkTemp();
+      const wt = join(root, "wt");
+      mkdirSync(wt, { recursive: true });
+      const theirs = join(root, "bashrc");
+      writeFileSync(theirs, "keep me\n");
+      symlinkSync(theirs, join(wt, ".gitignore"));
+      let refused: Error | null = null;
+      try {
+        ensureDataDirIgnored(wt, join(root, "data"));
+      } catch (e) {
+        refused = e as Error;
+      }
+      expect(readFileSync(theirs, "utf8")).toBe("keep me\n");
+      expect(refused?.message).toBe(
+        "The worktree's .gitignore is a link, and Forerunner writes no file through a link: the data folder is not added to it.",
+      );
+    },
+  );
+
   it("imports run the guard when the worktree is known", async () => {
     h = await dataHarness();
     const wt = join(h.src, "worktree");
