@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { join, type RunOptions, type RunResult, run } from "@forerunner/platform";
+import { basename, join, type RunOptions, type RunResult, run } from "@forerunner/platform";
 import { describe, expect, it } from "vitest";
 import {
   GitOps,
@@ -479,17 +479,27 @@ describe("GitOps", { timeout: 120_000 }, () => {
   });
 
   // U-108 round 3: git-auth.integration.test.ts plants each command (POSIX scripts); this pins
-  // the settings on every platform. A command that carries the token talks http(s) only,
-  // whatever `protocol.*.allow` the folder sets, and runs no alternate refs command.
-  it("a command that carries the token allows http(s) only and runs no alternate refs command; others keep git's defaults (U-108 round 3)", async () => {
-    const envs: NodeJS.ProcessEnv[] = [];
+  // the settings on every platform. A fetch or push that carries the token reads the folder's
+  // config, so it talks http(s) only, whatever `protocol.*.allow` the folder sets, and runs no
+  // alternate refs command. Round 5 (the reviews of 62024041): a clone makes a new repository and
+  // reads no folder's config, so it carries neither, token or not; with them, a clone the
+  // person's own includeIf file sent to ssh was refused.
+  it("a fetch or push that carries the token allows http(s) only and runs no alternate refs command; a clone and the rest keep git's defaults (U-108 rounds 3 and 5)", async () => {
+    const url = "https://github.com/acme/service.git";
+    const envs: Record<"clone" | "fetch" | "push", NodeJS.ProcessEnv[]> = {
+      clone: [],
+      fetch: [],
+      push: [],
+    };
     const runner = async (argv: readonly string[], opts: RunOptions = {}): Promise<RunResult> => {
-      // The clones (each with the token first reads the URL git uses: U-108 round 4).
-      if (argv.includes("clone")) envs.push(opts.env ?? {});
+      for (const step of ["clone", "fetch", "push"] as const)
+        if (argv.includes(step)) envs[step].push(opts.env ?? {});
       return {
-        code: 0,
+        // No pushurl or url in the folder's config (`pushUrlOf`); `remote get-url` and
+        // `ls-remote --get-url` answer with the URL, as git does when no insteadOf applies.
+        code: argv.includes("--get-regexp") ? 1 : 0,
         signal: null,
-        stdout: "",
+        stdout: argv.includes("get-url") || argv.includes("--get-url") ? `${url}\n` : "",
         stderr: "",
         truncated: false,
         timedOut: false,
@@ -497,25 +507,29 @@ describe("GitOps", { timeout: 120_000 }, () => {
       };
     };
     const shape = (env: NodeJS.ProcessEnv) => ({
+      header: headerEntries(env).some(([, v]) => v !== ""),
       allow: env.GIT_ALLOW_PROTOCOL ?? null,
       alternateRefs: [...Array(Number(env.GIT_CONFIG_COUNT ?? 0)).keys()]
         .filter((i) => env[`GIT_CONFIG_KEY_${i}`] === "core.alternateRefsCommand")
         .map((i) => env[`GIT_CONFIG_VALUE_${i}`]),
     });
     const token = "ghp_protocoltokenvalueXXXXXXXXXXXXXXXXXXXXXX"; // not-a-secret
-    const url = "https://github.com/acme/service.git";
-    const cwd = join(tmpdir(), "nope");
-    await new GitOps({ cwd, auth: { token }, runner }).clone(url);
-    await new GitOps({ cwd, runner }).clone(url);
-    // A remote outside the token's origin gets no token, so git's own defaults stay.
-    await new GitOps({ cwd, auth: { token, origin: "https://github.com" }, runner }).clone(
-      "https://other.example/acme/service.git",
-    );
-    expect(envs.map(shape)).toEqual([
-      { allow: "http:https", alternateRefs: [""] },
-      { allow: null, alternateRefs: [] },
-      { allow: null, alternateRefs: [] },
-    ]);
+    const cwd = mkdtempSync(join(tmpdir(), "fr-git-rule-"));
+    mkdirSync(join(cwd, ".git"));
+    // With the token, without it, and with a token for another origin (no token goes, so git's
+    // own defaults stay).
+    const auths = [{ token }, undefined, { token, origin: "https://other.example" }];
+    for (const auth of auths) {
+      const g = new GitOps({ cwd, auth, runner });
+      await g.fetch();
+      await g.push("fr/rule");
+      await new GitOps({ cwd: join(cwd, "clone"), auth, runner }).clone(url);
+    }
+    const rule = { header: true, allow: "http:https", alternateRefs: [""] };
+    const none = { header: false, allow: null, alternateRefs: [] };
+    expect(envs.fetch.map(shape)).toEqual([rule, none, none]);
+    expect(envs.push.map(shape)).toEqual([rule, none, none]);
+    expect(envs.clone.map(shape)).toEqual([{ ...none, header: true }, none, none]);
   });
 
   // U-108 round 4 (the recheck of 4bdda6f3): a person whose own git sends GitHub's https
@@ -542,6 +556,63 @@ describe("GitOps", { timeout: 120_000 }, () => {
     const clone = calls.find((c) => c.argv.includes("clone"));
     expect(clone?.env.GIT_ALLOW_PROTOCOL).toBeUndefined();
     expect(headerEntries(clone?.env ?? {})).toEqual([]);
+  });
+
+  // U-108 round 5 (the reviews of 62024041): the person's insteadOf often sits in a file their
+  // global config includes only for some repositories, which matches only once git's clone has
+  // made the new one (`hasconfig:remote.*.url:`, `gitdir:`), so the URL read beforehand was still
+  // the https one and the clone refused the transport git then rewrote to. git-auth.integration
+  // has the ssh case; a local path stands for it here, so this runs on every platform. The
+  // gitdir pattern names only the test's own folder (`**/<name>/**`), whatever the drive or a
+  // short Windows path.
+  it.each(["hasconfig", "gitdir"])(
+    "a clone with the token goes where an insteadOf in the person's includeIf %s file sends it (U-108 round 5)",
+    async (how) => {
+      const { bare } = await bareRepo();
+      const root = mkdtempSync(join(tmpdir(), "fr-git-incl-"));
+      const url = "https://github.invalid/acme/service.git";
+      const included = join(root, "included.gitconfig");
+      writeFileSync(included, "");
+      await run(["git", "config", "--file", included, `url.${bare}.insteadOf`, url]);
+      const config = join(root, "person.gitconfig");
+      writeFileSync(config, "");
+      const when =
+        how === "hasconfig"
+          ? "hasconfig:remote.*.url:https://github.invalid/acme/**"
+          : `gitdir:${basename(root)}/`;
+      await run(["git", "config", "--file", config, `includeIf.${when}.path`, included]);
+      const asPerson = (argv: readonly string[], opts: RunOptions = {}) =>
+        run(argv, { ...opts, env: { ...(opts.env ?? process.env), GIT_CONFIG_GLOBAL: config } });
+      const token = "ghp_includeiftokenvalueXXXXXXXXXXXXXXXXXXXXX"; // not-a-secret
+      const cwd = join(root, "clone");
+      const g = new GitOps({ cwd, identity, auth: gitAuthFor(token, url), runner: asPerson });
+      await g.clone(url);
+      expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
+    },
+  );
+
+  // U-108 round 5 (the reviews of 62024041): the URL a clone with the token really uses is read
+  // in an empty folder made in the temporary folder. When that folder cannot be made (the
+  // temporary folder is gone or full), the clone goes on with the URL as given, as when git
+  // gives no answer; it threw Node's own "ENOENT ... mkdtemp" before.
+  it("a clone with the token still clones when the temporary folder cannot be written (U-108 round 5)", async () => {
+    const { bare } = await bareRepo();
+    const cwd = join(mkdtempSync(join(tmpdir(), "fr-git-notmp-")), "clone");
+    const token = "ghp_notmptokenvalueXXXXXXXXXXXXXXXXXXXXXXXXX"; // not-a-secret
+    const g = new GitOps({ cwd, identity, auth: { token, origin: "https://github.com" } });
+    // os.tmpdir() reads TMPDIR on POSIX, TEMP and TMP on Windows.
+    const kept = { TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP };
+    const gone = join(cwd, "..", "no-such-temporary-folder");
+    Object.assign(process.env, { TMPDIR: gone, TEMP: gone, TMP: gone });
+    try {
+      await g.clone(bare);
+    } finally {
+      for (const [k, v] of Object.entries(kept)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+    expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
   });
 
   it("scopes fetch and push to the remote's own URL, keeps local commands token-free and names a missing token", async () => {
@@ -941,6 +1012,35 @@ describe("GitOps", { timeout: 120_000 }, () => {
       details: { cause: "push_url" },
     });
     expect(await heads(bare)).toEqual(["refs/heads/fr/one", "refs/heads/main"]);
+  });
+
+  // U-108 round 5 (the reviews of 62024041): a `url.<base>.pushInsteadOf` whose base (a section
+  // name, not a value) holds a control character makes a push URL with it, which only the check
+  // of `remote get-url --push --all`'s lines sees. A carriage return at its end was cut off
+  // before that check, so git was asked to push to it.
+  it("refuses a push URL that a pushInsteadOf base makes with a tab inside or a carriage return at its end (U-108 round 5)", async () => {
+    const { bare } = await bareRepo();
+    const { bare: other } = await bareRepo();
+    const cwd = join(
+      tmpdir(),
+      `fr-git-ctl-base-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    );
+    const g = new GitOps({ cwd, identity });
+    await g.clone(bare);
+    await g.createBranch("fr/one", "origin/main");
+    writeFileSync(join(cwd, "a.txt"), "a\n");
+    await g.commitAll("Add a");
+    for (const base of [`${other}\tx`, `${other}\r`]) {
+      await run(["git", "config", `url.${base}.pushInsteadOf`, bare], { cwd });
+      await expect(g.push("fr/one", { defaultBranch: "main" })).rejects.toMatchObject({
+        details: { cause: "push_url" },
+      });
+      await run(["git", "config", "--remove-section", `url.${base}`], { cwd });
+    }
+    const heads = (repo: string) =>
+      run(["git", "--git-dir", repo, "for-each-ref", "--format=%(refname)", "refs/heads/"]);
+    for (const repo of [bare, other])
+      expect((await heads(repo)).stdout.trim()).toBe("refs/heads/main");
   });
 
   // git-lfs takes one matching key and picks at random between `<url>` and `<url>/` (it reads

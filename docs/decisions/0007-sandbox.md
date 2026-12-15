@@ -101,7 +101,8 @@ environment (it could push main itself).
    the commits hold no pointer and the file is pushed as an ordinary file, as before.
 4. **No setting from the folder but the push URL reaches git-lfs, and never one with a control
    character; no command a remote of the folder's names, and no alternate refs command, gets
-   the token** (round 3, 2026-12-15, the review of 19344537; round 4, the recheck of 4bdda6f3).
+   the token** (round 3, 2026-12-15, the review of 19344537; round 4, the recheck of 4bdda6f3;
+   round 5, the reviews of 62024041).
    The push URL is the one setting the upload takes from the folder (`remote.<name>.url`), and
    git-lfs reads its settings from `git config -l` one line at a time: a push URL with line
    breaks became more settings there, and a transfer agent the run named ran with the token's
@@ -114,20 +115,29 @@ environment (it could push main itself).
    token in git's environment (there before U-108): a promisor remote's upload-pack on the
    push's lazy fetch (or its ssh command, an ext:: command the folder allows, a git:// remote's
    `core.gitProxy`, a remote helper `remote.<name>.vcs` names by a path in the folder), and
-   `core.alternateRefsCommand` on a fetch. A command that carries the token now runs with
+   `core.alternateRefsCommand` on a fetch. A fetch or push that carries the token now runs with
    `GIT_ALLOW_PROTOCOL=http:https`, which overrides every `protocol.*.allow` the folder sets,
    and `core.alternateRefsCommand` empty. Setting `protocol.<name>.allow` to never for file, ssh
    and ext only, tried first, left git:// and remote helpers open. A command carries the token,
    and so this rule, only when the URL git really uses is http(s) under the token's origin:
-   fetch and push read it with `git remote get-url` (`--push`), which applies `insteadOf`, and
-   the clone with `git ls-remote --get-url` (round 4), asked in an empty folder of Forerunner's
-   own that `GIT_DIR` names, so no repository's config takes part. Over ssh, a local path or
-   another host the command carries neither the token nor the rule, and the person's own sign-in
-   does the work, as before U-108. Round 3 chose the clone's token by the URL it was given, so a
-   person whose own git sends GitHub's https addresses to ssh
-   (`url."git@github.com:".insteadOf "https://github.com/"`) got "transport 'ssh' not allowed"
-   on every clone with the token: a task's, the intake's, the data import's, the docs loop's and
-   a skill source's.
+   fetch and push read it with `git remote get-url` (`--push`) in the folder, which applies
+   `insteadOf` and every include there. Over ssh, a local path or another host they carry
+   neither the token nor the rule, and the person's own sign-in does the work, as before U-108.
+   A clone carries the token's header by the URL `git ls-remote --get-url` gives (round 4),
+   asked in an empty folder of Forerunner's own that `GIT_DIR` names, so no repository's config
+   takes part and the person's global and system `insteadOf` apply, and it carries no
+   http(s)-only rule at all (round 5): it makes a new repository and reads no folder's config,
+   so the rule's reason does not reach it. Round 3 chose the clone's token by the URL it was
+   given and gave every clone the rule, so a person whose own git sends GitHub's https
+   addresses to ssh (`url."git@github.com:".insteadOf "https://github.com/"`) got "transport
+   'ssh' not allowed" on every clone with the token: a task's, the intake's, the data import's,
+   the docs loop's and a skill source's. Round 4 still gave the clone the rule, and an
+   `insteadOf` in a file the person's global config includes only for some repositories
+   (`includeIf "hasconfig:remote.*.url:..."`, `includeIf "gitdir:..."`) applies only once git
+   has made the new repository, after `ls-remote` read the https URL, so those clones still
+   failed. In that case the header for the https URL stays in git's environment, where the
+   commands it runs from the person's own config (their ssh command) see it; git sends it over
+   no other transport and to no other address, as before U-108.
 
 Known limit, not changed here: the rest of the folder's git config still applies when
 Forerunner's git, the review's diff and the folder watch read the folder on this computer: a
@@ -138,8 +148,9 @@ check's `rev-list` in a folder made into a partial clone), and a proxy or TLS se
 Forerunner's push with the token, in the container too. A push URL the run sets on another host
 (`remote.origin.pushurl`, no control character in it) is where Forerunner's push, on this
 computer with its network, sends the task's branch and the history it carries (and its Git LFS
-files, when that address is the first push URL), without the token: a private repository can leave through it even when the run's sandbox had no network. In the process stand-in a command that
-turns git's proxy off pushes main with the person's own git sign-in (`sandbox.md`). Closing it
+files, when that address is the first push URL), without the token: a private repository can
+leave through it even when the run's sandbox had no network. In the process stand-in a command
+that turns git's proxy off pushes main with the person's own git sign-in (`sandbox.md`). Closing it
 means keeping a run's git data out of the mount, as a helper's copy is (ADR 0125); both are open
 in `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ...").
 
@@ -174,9 +185,22 @@ server and the ssh command sees no token; and a repository at Forerunner's worki
 config sends that URL elsewhere does not change where the token goes), `git.test.ts` (the same
 with a local path for the other transport, on every platform; every push URL checked on every
 push, with no token and no LFS file, and on a branch's removal). The first two failed at
-4bdda6f3 with "transport ... not allowed", the push URL case with git's own failure after it had
-pushed to the first URL; the working-folder case fails when the URL is read at the process's
-working folder.
+4bdda6f3 with "transport ... not allowed"; the push URL case failed with git's own error, a
+single bad push URL with nothing pushed and a second one after git had pushed to the good first
+URL; the working-folder case fails when the URL is read at the process's working folder.
+Round 5: `git-auth.integration.test.ts` (the ssh `insteadOf` in a file an
+`includeIf "hasconfig:remote.*.url:..."` or `includeIf "gitdir:..."` pulls in: the clone with the
+token goes over the stand-in ssh, its later fetch too, nothing reaches the token's server; and a
+repository around the temporary folder whose config sends the URL elsewhere does not change
+where the token goes), `git.test.ts` (the same two includes with a local path, on every
+platform; a fetch or push with the token gets the rule and a clone gets none; a push URL that a
+`pushInsteadOf` base makes with a tab inside or a carriage return at its end is refused; a
+clone with the token still works when the temporary folder cannot be written). The include
+cases failed at 62024041 with "transport 'ssh' not allowed" ("'file'" for the local path), the
+carriage return with git's own error, the temporary folder with Node's "ENOENT ... mkdtemp".
+The temporary-folder repository case fails only without both `GIT_DIR` and
+`GIT_CEILING_DIRECTORIES` (each alone keeps that repository out), and the tab case when the
+check of `remote get-url --push --all`'s lines is removed.
 
 Alternatives considered for this amendment:
 
@@ -186,3 +210,8 @@ Alternatives considered for this amendment:
   program's own file needs neither.
 - **Keep the run's `.git` out of the mount now.** Right, but it changes how every run, rebase,
   review and resume finds its git data; too large for this round.
+- **Read the clone's URL in the new repository itself** (round 5: `git init` at the destination,
+  set `remote.origin.url`, ask `git remote get-url origin` so `includeIf` applies, remove it), or
+  clone once more without the token when git refuses the transport. Rejected: both keep a rule
+  on a command that reads no folder's config, the first must undo a folder it made (and the
+  parents `git init` makes), and the second runs a clone that fails first.

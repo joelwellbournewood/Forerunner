@@ -128,7 +128,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-105 | 2026-12-10, the owner's real project (F15, F13, F6) | Two minutes after you merged the docs pull request with Merge, the chat said "Nothing has been merged yet today", and while it waited the chat did not know it, though the header said "and the docs one". 'I have seen the season page now, go on with "<a task you paused>"' got "Nothing changed, and nothing waits for your yes." with only Make this a task under it. A chat change to a task read back only 'Change "Build kite/season.html with month filter and Next club day line": what done looks like?' and, after Yes, 'Changed "…": what done looks like.', so you could not see the new words (a change of criteria said only "the criteria"). | The chat is told about the docs pull request that waits and every pull request merged as it is with Merge (docs and take-outs), with the day it merged, from what the header reads; the header stops counting a docs pull request as soon as Merge merges it. "Go on with X" (carry on, continue) on a task you paused asks 'Resume "X"? It is ready again. It runs at your next Start.' with Yes and Undo, with no model call; the words are matched against all the project's tasks, so a ready task's title never resumes another. A change's question and its done line quote the new outcome and each criterion added, changed or removed; a long one is quoted from where it changes, the unchanged start cut to "…" (ADR 0114, 0111 and 0030, amendments of 2026-12-13). Join review: "thanks" also after a comma; words two paused tasks share get both titles; after a change the chat claimed but did not make, 'go ahead with "X"' or "go on with it" asks to resume the paused task (not "go ahead with that"); a new outcome that drops words adds ', removing "…"' (not for words that only moved). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-106 | 2026-12-10, the owner's real project (F3, F1) | After **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker) kept "downloading", the bar at "9 of 11 parts" and "image ... is not on this computer", with Check again greyed out, although its own log ended "the sandbox ... is downloaded"; only leaving Settings and coming back cleared it. The last setup step said "For safer coding tasks, install Docker Desktop; Forerunner works without it." while Docker was running on that Linux computer and only the sandbox was not downloaded, and full-review tasks do not run without it: they wait. | The background service looks at Docker again before it ends the download's progress, so the card reads the new state; the card also reads again until the download no longer shows as running, says so if it still does after about 20 seconds, and Check again is greyed out only while it follows a download. The last setup step says where the sandbox stands on this computer, what waits without it, and the one next step (ADR 0101 and 0092, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-107 | 2026-12-10, the owner's real project (F18); 2026-12-13, reading the merge code after it (F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open and never adds a doc main already has, so they merge in any order. A docs pull request already open is made again without a doc a task about to start writes; the approved plan's docs close the older docs pull request ("Replaced by #N, ..."); one that clashes with main says "Merge rebuilds Forerunner's docs on the current main and merges them, or closes #N if nothing is left to add." and Merge does that, after waiting for GitHub's answer when GitHub has not worked it out yet ("Closed #N: ..." is shown as an outcome, not an error). Only a docs pull request that is Forerunner's work alone is ever rebuilt or closed: a commit of yours on it keeps it as it is, also after Forerunner refreshes the guide on top of it, also while GitHub's pull request does not show your commit yet, and also when the plan's docs are sent again at the next start after a cut. A pull request a Merge closes in the background reads "Closed #N: ..." on the Overview, not "Merged #N.", and a docs pull request whose checks were still running at Merge says "#N was not merged: its checks were still running. Press Merge again once they pass.", which stays true after they end. The plan's docs sent again at the next start close a rejected plan's docs pull request also when they keep your commit. Reject says it still opens a pull request with the standard docs the repository lacks. Two tasks writing the same doc are still left to Redo. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third to sixth rounds), ADR 0111 amendment of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-108 | 2026-12-09, the step-5 review of code and tests (W8j-skfind-importtoken, W8j-skfind-httptokentest, W8j-skchk-pushtoken) | With a company GitHub server set up, importing a repository by owner/name on the Data tab read it from github.com and sent your company token there; a private company repository did not import. A skill source whose server answered that it moved had your GitHub token sent to the new address, whatever server it was on. And no test showed that a coding agent cannot push straight to main; written, it showed that a coding task's run could get Forerunner's own push of its work to land on main, or have a hook it wrote run on your computer with your token during that push. | The import reads owner/name from the GitHub server setup names and sends your token only there (ADR 0069 amendment of 2026-12-14). Git carries your token through no redirect when it reads a skill source; a moved source is read again without it, and a private one says "... cannot be read now: it moved to another address." (ADR 0124 amendment of 2026-12-14). A test runs the coder's planned push to main and shows the sandbox refuses it. Forerunner's own push of a task names the branch it goes to, never pushes the default branch (forced or not), and runs no git hook, so what a run writes into its folder's git can no longer send it to main or hand a hook your token (ADR 0007 amendment of 2026-12-14). With no hook, Git LFS's own hook no longer uploaded a task's large files, so Forerunner uploads them itself before the push, from a repository of its own that only the push address reaches from the folder (one with a line break or another control character is refused), or, when the task's commits hold pointers it cannot upload, pushes nothing and says why. While a push or fetch carries your token, git runs no other remote's command and no alternate refs command the folder names. docs/maintainers/security.md says which guard stops each, and what is still open (docs/status/BLOCKERS.md): the process stand-in's proxy, and other settings and commands a run can write into its folder's git. | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-108 | 2026-12-09, the step-5 review of code and tests (W8j-skfind-importtoken, W8j-skfind-httptokentest, W8j-skchk-pushtoken) | With a company GitHub server set up, importing a repository by owner/name on the Data tab read it from github.com and sent your company token there; a private company repository did not import. A skill source whose server answered that it moved had your GitHub token sent to the new address, whatever server it was on. And no test showed that a coding agent cannot push straight to main; written, it showed that a coding task's run could get Forerunner's own push of its work to land on main, or have a hook it wrote run on your computer with your token during that push. | The import reads owner/name from the GitHub server setup names and sends your token only there (ADR 0069 amendment of 2026-12-14). Git carries your token through no redirect when it reads a skill source; a moved source is read again without it, and a private one says "... cannot be read now: it moved to another address." (ADR 0124 amendment of 2026-12-14). A test runs the coder's planned push to main and shows the sandbox refuses it. Forerunner's own push of a task names the branch it goes to, never pushes the default branch (forced or not), and runs no git hook, so what a run writes into its folder's git can no longer send it to main or hand a hook your token (ADR 0007 amendment of 2026-12-14). With no hook, Git LFS's own hook no longer uploaded a task's large files, so Forerunner uploads them itself before the push, from a repository of its own that only the push address reaches from the folder (one with a line break or another control character is refused), or, when the task's commits hold pointers it cannot upload, pushes nothing and says why. While a push or fetch carries your token, git runs no other remote's command and no alternate refs command the folder names. A clone, fetch or push goes where your own git's insteadOf rules send it, so when your git sends GitHub to ssh it goes over ssh with your own key. docs/maintainers/security.md says which guard stops each, and what is still open (docs/status/BLOCKERS.md): the process stand-in's proxy, and other settings and commands a run can write into its folder's git. | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1391,6 +1391,15 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     document said so. Step 7 below said that on Linux installing Git LFS alone sets up no
     filter, which is not true of every install, and an LFS upload that failed for a reason that
     has nothing to do with the token (git-lfs said only "EOF") still told you to check it.
+  - The reviews of round 4 (62024041) found that the clone still failed with "transport 'ssh'
+    not allowed" when the `insteadOf` that sends GitHub to ssh sits in a file your global git
+    config includes only for some repositories (`[includeIf "hasconfig:remote.*.url:
+    https://github.com/<org>/**"]`, the documented way to do it per organisation, or
+    `[includeIf "gitdir:~/"]`, which matches Forerunner's own folders under your home). They
+    also found that a push address ending in a carriage return, which a `pushInsteadOf` rule can
+    make, was not refused; that no test showed the check of every push address after
+    `insteadOf`; and that a clone with the token threw Node's own words when the temporary
+    folder could not be written.
 - **Cause:**
   - The daemon built the importer with `ComposeOptions.data.gitRemoteBase` only, which nothing
     sets outside tests, so `owner/name` resolved on `https://github.com` and the install's token
@@ -1428,6 +1437,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     `push()` read only the first line of `git remote get-url --push`, and only with a token or
     LFS pointers; git pushes to every push address. The upload sentence named the token for any
     failure.
+  - Round 5: round 4 still gave the clone the http(s)-only rule, and read the address in an
+    empty folder, where an `includeIf "hasconfig:..."` or `"gitdir:..."` cannot match: git applies
+    such an include only once its clone has made the new repository, so the address read was
+    still the https one and the clone refused the ssh git then rewrote it to. `pushUrlOf` cut a
+    carriage return off the end of each push address before it looked for control characters.
+    `urlGitUses` made its empty folder before its `try`.
 - **Fix:** branch `fix/step3-tokens`; ADR 0069, ADR 0124 and ADR 0007, amendments of
   2026-12-14.
   - `githubTokenHome` names the server the token belongs to: setup's GitHub API address without
@@ -1478,19 +1493,28 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     CHANGELOG and the user guide now scope the refusal to commits that hold Git LFS pointers, and
     say that without Git LFS set up a file the task adds is committed and pushed as an ordinary
     file.
-  - Round 4: a clone with the token first asks git which address it really clones from
-    (`git ls-remote --get-url`, run in an empty folder of Forerunner's own, so your global and
-    system git config apply and no repository's does) and carries the token and the http(s)-only
-    rule only when that address is http(s) on the token's server. When your git sends GitHub to
-    ssh, the clone, fetch and push go over ssh with your own key and the token is on none of
-    them. `push()` checks every push address of the remote, as written and after `insteadOf`,
-    on every push, with or without the token or Git LFS files, and so does the removal of a
-    cancelled task's pushed branch: one with a control character anywhere is refused with the
-    sentence above, and nothing is pushed. The upload sentence ends "Check the GitHub token in
-    Settings and the repository's Git LFS storage on GitHub, then press Try again." only when
-    git-lfs's line names an HTTP status or a sign-in, access or storage problem; otherwise it
-    ends "Press Try again; if it fails again, look at the repository on GitHub." Step 7 says
-    only what is true about `git lfs install`.
+  - Round 4: a clone with the token first asks git which address it really clones from (`git
+    ls-remote --get-url`, run in an empty folder of Forerunner's own, so your global and system
+    git config apply and no repository's does) and carries the token and the http(s)-only rule
+    only when that address is http(s) on the token's server. When your global or system git config
+    sends GitHub to ssh, the clone, fetch and push go over ssh with your own key and the token is
+    on none of them. `push()` checks every push address of the remote, as written and after
+    `insteadOf`, on every push, with or without the token or Git LFS files, and so does the
+    removal of a cancelled task's pushed branch: one with a control character anywhere is refused
+    with the sentence above, and nothing is pushed. The upload sentence ends "Check the GitHub
+    token in Settings and the repository's Git LFS storage on GitHub, then press Try again." only
+    when git-lfs's line names an HTTP status or a sign-in, access or storage problem; otherwise it
+    ends "Press Try again; if it fails again, look at the repository on GitHub." Step 7 says only
+    what is true about `git lfs install`.
+  - Round 5: a clone carries no http(s)-only rule (a fetch and a push still do): it makes a new
+    repository and reads none of a task folder's git config, which is all the rule is for. A
+    clone whose address an `insteadOf` in an `includeIf` file sends to ssh now goes over ssh with
+    your own key; its later fetches and pushes already did. The token's header for the https
+    address stays in git's environment for that clone, where your own ssh command can see it;
+    git sends it over ssh to no one and to no other address. A push address with a carriage
+    return at its end is refused like any other with a control character. A clone with the
+    token whose temporary folder cannot be written uses the address as written, as when git
+    gives no answer.
   - `docs/maintainers/security.md` says which guard stops a planned push to main: the sandbox's
     network rule for the agent's command, and `GitOps` for Forerunner's own push of the run's
     work. It also says what is still open, not changed in this round: in the process stand-in
@@ -1598,10 +1622,26 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     it, ..."): at 4bdda6f3 "transport 'file' not allowed". ("checks every push URL on every
     push, ..."): a `pushurl` with a line break on a push with no token and no LFS file, and a
     second `pushurl` with a line break after a good one, with and without the token; at
-    4bdda6f3 git pushed (and the second case's good remote got the branch). The removal of a
+    4bdda6f3 git itself ran and failed on the bad address (code 128): the first case pushed
+    nothing, and in the second the good remote had already got the branch. The removal of a
     pushed branch refuses it too and the branch stays.
   - Round 4, `push-words.test.ts` ("a Git LFS upload that failed names the token and the
     storage only when ..."): for "EOF" the sentence at 4bdda6f3 named the token.
+  - Round 5, `git-auth.integration.test.ts` ("clones over ssh when the person's insteadOf sits in
+    an includeIf ... file"): the ssh `insteadOf` in a file an `includeIf "hasconfig:remote.*.url:
+    ..."` or `includeIf "gitdir:..."` pulls in; at 62024041 both failed with "transport 'ssh' not
+    allowed", now the clone and its later fetch go over the stand-in ssh and the server gets no
+    request. ("a repository around the temporary folder never steers ..."): a repository whose
+    config sends the address elsewhere, with the temporary folder inside it; it fails only when
+    both `GIT_DIR` and `GIT_CEILING_DIRECTORIES` are taken out of `urlGitUses`.
+  - Round 5, `git.test.ts`: the same two includes with a local path, on every platform (at
+    62024041 "transport 'file' not allowed"); "a fetch or push that carries the token allows
+    http(s) only ...", which replaces round 3's case on clones: a fetch and a push with the token
+    carry the rule, a clone none, nothing without the token; a push address that a
+    `pushInsteadOf` base makes with a tab inside or a carriage return at its end is refused and
+    nothing is pushed (at 62024041 git was asked to push to the carriage return one; the tab
+    case fails without the check of `git remote get-url --push --all`'s lines); a clone with the
+    token when the temporary folder cannot be written (at 62024041 Node's "ENOENT ... mkdtemp").
 - **Check in the app:**
   1. On Settings → Accounts and keys with your GitHub token set (github.com), open a project's
      Data tab. Under Import, choose source **github**, type a private repository of yours as
@@ -1660,6 +1700,15 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      pull request opens (before this round the task failed at its clone with "transport 'ssh'
      not allowed"). If you added the line only for this step, remove it with
      `git config --global --remove-section url."git@github.com:"`.
+  10. The same with the line in a file your global config includes for one owner only: run
+      `git config --file ~/.gitconfig-fr-ssh url."git@github.com:".insteadOf https://github.com/`
+      and `git config --global includeIf."hasconfig:remote.*.url:https://github.com/<owner>/**".path
+      ~/.gitconfig-fr-ssh`, with the owner of the project's repository (skip this if step 9's line
+      is still in your global config). Add a task for the coder: "Add a line to README.md." Start
+      a session: the task's pull request opens (before this round the task failed at its clone
+      with "transport 'ssh' not allowed"). Then remove the include with `git config --global
+      --remove-section includeIf."hasconfig:remote.*.url:https://github.com/<owner>/**"` and
+      delete `~/.gitconfig-fr-ssh`.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

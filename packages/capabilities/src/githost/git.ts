@@ -290,6 +290,7 @@ export const PUSH_URL_CAUSE = "push_url";
  * upload-pack, ssh and its `core.sshCommand`, `ext::`, git:// through `core.gitProxy`, a remote
  * helper `remote.<name>.vcs` names by a path). With it goes an empty `core.alternateRefsCommand`
  * (a command-line setting, read after the folder's own): no alternate refs command runs.
+ * Round 5: every such command but a clone, which reads no folder's config.
  */
 const TOKEN_PROTOCOLS = "http:https";
 
@@ -392,9 +393,13 @@ export class GitOps {
       // git:// or a remote helper ran the upload-pack, ssh command, proxy command or helper the
       // folder named. And it runs no alternate refs command: with an alternates file, every
       // fetch ran `core.alternateRefsCommand` (empty, git finds no command to run and reads no
-      // alternate refs).
-      env.GIT_ALLOW_PROTOCOL = TOKEN_PROTOCOLS;
-      Object.assign(env, gitConfigEnv(env, "core.alternateRefsCommand", ""));
+      // alternate refs). Round 5 (the reviews of 62024041): not a clone, which makes a new
+      // repository and so reads no folder's config; with the rule, a clone that the person's own
+      // includeIf file sent to ssh was refused ("transport 'ssh' not allowed", see `clone`).
+      if (args[0] !== "clone") {
+        env.GIT_ALLOW_PROTOCOL = TOKEN_PROTOCOLS;
+        Object.assign(env, gitConfigEnv(env, "core.alternateRefsCommand", ""));
+      }
     }
     const runner = this.opts.runner ?? run;
     if (this.opts.identity?.ready && COMMIT_MAKERS.has(args[0] ?? ""))
@@ -483,8 +488,15 @@ export class GitOps {
    * writes files as ours does. `noCheckout` (W8j-win-skfindred): no files are checked out (the
    * caller reads the tree itself; a checkout on Windows refuses names like `what?.md`).
    *
-   * U-108 round 4: with the token, the token and the http(s)-only rule follow the URL git really
-   * clones from (`urlGitUses`), as fetch and push follow `remote get-url`'s.
+   * U-108 round 4: with the token, the token's header follows the URL git really clones from
+   * (`urlGitUses`), as fetch and push follow `remote get-url`'s. Round 5 (the reviews of
+   * 62024041): a clone carries no http(s)-only rule (`git()`). A person's insteadOf in a file
+   * their global config includes only for some repositories (`includeIf "hasconfig:remote.*.url:
+   * ..."` or `"gitdir:..."`) applies once git has made the new repository, so `urlGitUses` still
+   * read the https URL, and with the rule every clone that include sent to ssh failed with
+   * "transport 'ssh' not allowed". The header then stays in git's environment, scoped to the
+   * https URL: git sends it over no other transport and to no other address, and the commands
+   * that see it are the person's own (their ssh command), as before U-108.
    */
   async clone(
     url: string,
@@ -501,19 +513,22 @@ export class GitOps {
 
   /**
    * U-108 round 4 (the recheck of 4bdda6f3): the URL git really talks to for `url`, with the
-   * person's own `url.<x>.insteadOf` applied, as `git ls-remote --get-url` gives it (it talks to
-   * no one). A person whose git sends GitHub's https addresses to ssh got "transport 'ssh' not
-   * allowed" on every clone that carried the token, which talks http(s) only (`git()`): the token
-   * went by the URL given, git by the rewritten one. Over ssh, a local path or another host, the
-   * clone now carries neither the token nor that rule, and the person's own sign-in does the
-   * work. Asked in an empty folder of its own that `GIT_DIR` names (no repository) with
-   * `GIT_CEILING_DIRECTORIES` above it, so no repository's config takes part: not a task
-   * folder's, and not one at Forerunner's own working folder (git's clone reads neither). The
-   * URL as given when git gives no answer, so the token keeps to http(s) then too.
+   * person's own global and system `url.<x>.insteadOf` applied, as `git ls-remote --get-url`
+   * gives it (it talks to no one). A person whose git sends GitHub's https addresses to ssh got
+   * "transport 'ssh' not allowed" on every clone that carried the token: the token went by the
+   * URL given, git by the rewritten one. Over ssh, a local path or another host, the clone now
+   * carries no token, and the person's own sign-in does the work. Asked in an empty folder of
+   * its own, which `GIT_DIR` names (no repository, so git looks for none) with
+   * `GIT_CEILING_DIRECTORIES` above it (a search would stop there too), so no repository's config
+   * takes part: not a task folder's, not one at Forerunner's own working folder, and not one
+   * around the temporary folder (git's clone reads none of them). An include that matches only
+   * the new repository (`clone`) is not read here. The URL as given when git gives no answer or
+   * the folder cannot be made, so the token keeps to http(s) then too.
    */
   private async urlGitUses(url: string): Promise<string> {
-    const none = mkdtempSync(join(tmpdir(), "fr-url-"));
+    let none: string | null = null;
     try {
+      none = mkdtempSync(join(tmpdir(), "fr-url-"));
       const r = await (this.opts.runner ?? run)(
         [...this.base(), "ls-remote", "--get-url", "--", url],
         {
@@ -528,12 +543,12 @@ export class GitOps {
           },
         },
       );
-      const got = r.code === 0 ? r.stdout.replace(/\r?\n$/, "") : "";
+      const got = r.code === 0 ? r.stdout.replace(/\n$/, "") : "";
       return got && !holdsControlChar(got) ? got : url;
     } catch {
       return url;
     } finally {
-      rmSync(none, { recursive: true, force: true });
+      if (none) rmSync(none, { recursive: true, force: true });
     }
   }
 
@@ -949,10 +964,9 @@ export class GitOps {
     if (pushed.some((v) => holdsControlChar(v.value))) throw refuse();
     const r = await this.git(["remote", "get-url", "--push", "--all", remote]);
     if (r.code !== 0) return null;
-    const urls = r.stdout
-      .replace(/\r?\n$/, "")
-      .split("\n")
-      .map((u) => u.replace(/\r$/, ""));
+    // Round 5: each line as git printed it (git ends its lines with a line feed alone, Git for
+    // Windows too), so a carriage return a `pushInsteadOf` base puts at a URL's end is refused.
+    const urls = r.stdout.replace(/\n$/, "").split("\n");
     if (urls.some((u) => holdsControlChar(u))) throw refuse();
     return urls[0]?.trim() || null;
   }

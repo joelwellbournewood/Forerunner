@@ -591,11 +591,14 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   (`git-lfs-push.integration.test.ts`); the push URL is the one setting it takes from the folder,
   and a push whose remote has any push URL with a control character is refused, on every push
   (round 3: a line break in it made the upload run a transfer agent the run named, with the
-  token; round 4: every push URL, not the first only). A command that carries the token talks to
-  remotes over http(s) only (`GIT_ALLOW_PROTOCOL`) and runs no `core.alternateRefsCommand` (round
-  3, `git-auth.integration.test.ts`); it carries the token only when the URL git really uses,
-  after the person's own `insteadOf`, is http(s) on the token's server (round 4); the review's diff (`GitDiffPort`) and the folder watch run
-  their git with `core.fsmonitor=false` too (`folder-git-fsmonitor.test.ts`). Before, a
+  token; round 4: every push URL, not the first only). A fetch or push that carries the token
+  talks to remotes over http(s) only (`GIT_ALLOW_PROTOCOL`) and runs no
+  `core.alternateRefsCommand` (round 3, `git-auth.integration.test.ts`); it carries the token
+  only when the URL git really uses, after the person's own `insteadOf`, is http(s) on the
+  token's server (round 4). A clone reads no folder's config and carries no such rule (round 5:
+  with it, a clone the person's own `includeIf` file sent to ssh was refused). The review's diff
+  (`GitDiffPort`) and the folder watch run their git with `core.fsmonitor=false` too
+  (`folder-git-fsmonitor.test.ts`). Before, a
   `remote.origin.push` refspec sent the pull request step's push to main, a planted `pre-push`
   hook ran here with the token's header in its environment (`security-push-to-main.test.ts`), a
   command a promisor remote names (upload-pack, ssh, `core.gitProxy`, a remote helper) and an

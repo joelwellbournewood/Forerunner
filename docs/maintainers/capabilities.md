@@ -140,26 +140,36 @@ with their milestone.
   "returned error: 302" and the reader tries once more without the token; U-108,
   `runtime.md`/`extensions.md`); the import, the PR executor and the merge do not, because GitHub
   answers a renamed repository with a redirect on its own host. A command that carries the
-  header also runs with `GIT_ALLOW_PROTOCOL=http:https` (`TOKEN_PROTOCOLS`; it overrides every
-  `protocol.*.allow` setting) and `core.alternateRefsCommand` empty (U-108 round 3): every
-  command git starts inherits the header from git's environment, and in a task's folder, whose
-  `.git` the run writes, a promisor remote's lazy fetch over a local path, ssh, ext::, git:// or
-  a remote helper ran the upload-pack, ssh command, ext:: command, `core.gitProxy` or helper
-  (`remote.<name>.vcs` holding a path into the folder) the folder named, and an alternates file
-  made every fetch run `core.alternateRefsCommand`, each with the token's header in its
-  environment (`git-auth.integration.test.ts`; `git.test.ts` pins both settings). The header
-  and these two settings follow the URL git really uses, never the one written (U-108 round 4):
-  `fetch` and `fetchRef` ask `git remote get-url`, `push` and `deleteRemoteBranch` ask
-  `git remote get-url --push --all` (`pushUrlOf`), and `clone`, with a token, asks
-  `git ls-remote --get-url -- <url>` (`urlGitUses`) in an empty folder of its own with `GIT_DIR`
-  set to it and `GIT_CEILING_DIRECTORIES` at its parent, so the person's global and system
-  `url.<x>.insteadOf` apply and no repository's config does (a repository at the daemon's working
-  folder steered `ls-remote` without that; a clone itself never reads one). Only when that URL
-  is http(s) inside `GitAuth.origin` does the command get the header and
-  `GIT_ALLOW_PROTOCOL=http:https`. A person whose global config sends `https://github.com/` to
-  ssh with `insteadOf` clones, fetches and pushes over ssh with their own key, the token on no
-  command: at 4bdda6f3 the clone took its scope from the URL as written and every clone failed
-  with "transport 'ssh' not allowed" once a token was set. The reset
+  header, other than a clone, also runs with `GIT_ALLOW_PROTOCOL=http:https` (`TOKEN_PROTOCOLS`;
+  it overrides every `protocol.*.allow` setting) and `core.alternateRefsCommand` empty (U-108
+  round 3): every command git starts inherits the header from git's environment, and in a task's
+  folder, whose `.git` the run writes, a promisor remote's lazy fetch over a local path, ssh,
+  ext::, git:// or a remote helper ran the upload-pack, ssh command, ext:: command,
+  `core.gitProxy` or helper (`remote.<name>.vcs` holding a path into the folder) the folder
+  named, and an alternates file made every fetch run `core.alternateRefsCommand`, each with the
+  token's header in its environment (`git-auth.integration.test.ts`; `git.test.ts` pins both
+  settings on a fetch and a push). The header and these two settings follow the URL git really
+  uses, never the one written (U-108 round 4): `fetch` and `fetchRef` ask `git remote get-url`,
+  `push` and `deleteRemoteBranch` ask `git remote get-url --push --all` (`pushUrlOf`), in the
+  folder, where every include of the person's config applies as it does for the command. Only
+  when that URL is http(s) inside `GitAuth.origin` does the command get the header and
+  `GIT_ALLOW_PROTOCOL=http:https`. A `clone` gets no such rule (round 5): it makes a new
+  repository and reads no folder's config, which is all the rule is for. With a token it places
+  the header by `git ls-remote --get-url -- <url>` (`urlGitUses`), asked in an empty folder made
+  in the temporary folder, with `GIT_DIR` set to it (no repository, so git looks for none) and
+  `GIT_CEILING_DIRECTORIES` at its parent (a search would stop there too), so the person's global
+  and system `url.<x>.insteadOf` apply and no repository's config does: a repository at the
+  daemon's working folder steered `ls-remote` when it ran there, and one around the temporary
+  folder would without both settings (the clone itself reads neither). When the folder cannot be
+  made, or git gives no answer, the URL as given counts. A person whose git sends
+  `https://github.com/` to ssh with `insteadOf` clones, fetches and pushes over ssh with their own
+  key: at 4bdda6f3 the clone took its scope from the URL as written and carried the rule, and
+  every clone failed with "transport 'ssh' not allowed" once a token was set; at 62024041 an
+  `insteadOf` in a file an `includeIf "hasconfig:remote.*.url:..."` or `includeIf "gitdir:..."`
+  pulls in still failed so, because it applies only once git has made the new repository, after
+  `ls-remote` read the https URL. That clone keeps the header for the https URL in git's
+  environment, where the person's own ssh command sees it; git sends it over no other transport
+  and to no other address. The reset
   drops every `http.extraheader` in the human's own git config for our git calls, auth or not (a
   proxy or SSO header included): a deliberate choice for an agent's clone. Every command runs with
   `-c credential.helper=`, which
@@ -1107,7 +1117,15 @@ line break is refused on a push with no token and no LFS file, a second `pushurl
 break after a good first one is refused with and without the token and neither remote gets the
 branch, and `deleteRemoteBranch` refuses the same and the branch stays; a clone with the token
 goes where the person's global `insteadOf` sends it (a local path) with neither the header nor
-`GIT_ALLOW_PROTOCOL` on the clone. The proxy case's title in `git-lfs-push.integration.test.ts`
+`GIT_ALLOW_PROTOCOL` on the clone. Round 5 (`git.test.ts`, every platform): the same with the
+`insteadOf` in a file an `includeIf "hasconfig:remote.*.url:..."` or `includeIf "gitdir:..."`
+pulls in (at 62024041: "transport 'file' not allowed"); a fetch and a push with the token carry
+`GIT_ALLOW_PROTOCOL` and the empty `core.alternateRefsCommand`, a clone neither; a push URL that
+a `pushInsteadOf` base makes with a tab inside or a carriage return at its end is refused with
+`push_url` and nothing pushed (the carriage return reached git at 62024041; the tab case fails
+without the check of `remote get-url --push --all`'s lines); a clone with the token still works
+when the temporary folder cannot be written (Node's "ENOENT ... mkdtemp" at 62024041). The proxy
+case's title in `git-lfs-push.integration.test.ts`
 names its exception (git's own push of the branch goes through the proxy with the token,
 `security.md` limit 2). `push-words.test.ts` checks the `upload` sentence names the token and
 the LFS storage for git-lfs lines with an HTTP status, a sign-in, access or storage word, and
@@ -1148,8 +1166,13 @@ URL to ssh (a stand-in ssh command that logs what it gets and runs the upload-pa
 clone with the token succeeds over ssh, the ssh command never sees the header and the server no
 request; at 4bdda6f3 it failed with "transport 'ssh' not allowed". A repository at the daemon's
 working folder with its own `insteadOf` for that URL does not change where the clone goes or
-where its token is sent (without the empty `GIT_DIR` folder `ls-remote` read it and the clone
-failed).
+where its token is sent (with `ls-remote` run at the process's working folder it read that
+repository and the clone failed). Round 5 (POSIX): the same ssh `insteadOf` in a file an
+`includeIf "hasconfig:remote.*.url:..."` or `includeIf "gitdir:..."` pulls in: the clone with the
+token and its later fetch go over the stand-in ssh and the server gets no request (at 62024041
+"transport 'ssh' not allowed"); and a repository around the temporary folder, with its own
+`insteadOf` for that URL, does not change where the token goes (the case fails only without both
+`GIT_DIR` and `GIT_CEILING_DIRECTORIES` in `urlGitUses`; each alone keeps it out).
 
 `pr-executor.test.ts` runs `PrTaskExecutor` against local bare repositories and
 `MemoryGitHost`: the PR flow end to end, a push the host refuses (a pre-receive hook) failing

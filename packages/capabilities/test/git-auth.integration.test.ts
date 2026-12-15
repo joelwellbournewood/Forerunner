@@ -283,6 +283,64 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
   );
 
   /**
+   * U-108 round 5 (the reviews of 62024041): the insteadOf that sends GitHub to ssh often sits in
+   * a file the person's global config includes only for some repositories (per account or
+   * organisation): `includeIf "hasconfig:remote.*.url:..."`, or `includeIf "gitdir:..."` for the
+   * folders under one place. Neither matches until git's clone has made the new repository, so
+   * the URL read beforehand (`ls-remote --get-url`) was still the https one, the clone carried
+   * the http(s)-only rule, and git refused the ssh it then rewrote to: "transport 'ssh' not
+   * allowed". A clone makes a new repository and reads no task folder's config, so it now carries
+   * no such rule, and it goes over the person's ssh with their own key, as at 19344537.
+   */
+  it.skipIf(process.platform === "win32").each([
+    { how: "hasconfig", when: (_cwd: string) => `hasconfig:remote.*.url:${base}/acme/**` },
+    { how: "gitdir", when: (cwd: string) => `gitdir:${cwd}/` },
+  ])(
+    "clones over ssh when the person's insteadOf sits in an includeIf $how file (U-108 round 5)",
+    async ({ how, when }) => {
+      const bare = join(root, "srv", "acme", "service.git");
+      const sshLog = join(root, `include-${how}-ssh.log`);
+      const fakeSsh = join(root, `include-${how}-ssh.sh`);
+      writeFileSync(
+        fakeSsh,
+        `#!/bin/sh\necho "ssh $*" >> '${sshLog}'\nfor a; do last="$a"; done\nexec sh -c "$last"\n`,
+      );
+      chmodSync(fakeSsh, 0o755);
+      const included = join(root, `include-${how}.gitconfig`);
+      writeFileSync(
+        included,
+        [
+          `[url "ssh://git@github.example${bare}"]`,
+          `\tinsteadOf = ${base}/acme/service.git`,
+          "[core]",
+          `\tsshCommand = ${fakeSsh}`,
+          "",
+        ].join("\n"),
+      );
+      const cwd = join(root, `clone-include-${how}`);
+      const config = join(root, `include-${how}-global.gitconfig`);
+      writeFileSync(config, [`[includeIf "${when(cwd)}"]`, `\tpath = ${included}`, ""].join("\n"));
+      const asPerson = (argv: readonly string[], opts: RunOptions = {}) =>
+        run(argv, { ...opts, env: { ...opts.env, GIT_CONFIG_GLOBAL: config } });
+      seen.length = 0;
+      const g = new GitOps({
+        cwd,
+        identity,
+        auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
+        runner: asPerson,
+      });
+      await g.clone(`${base}/acme/service.git`);
+      expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
+      // It went over the person's ssh, and nothing reached the token's server.
+      expect(readFileSync(sshLog, "utf8")).toContain("git-upload-pack");
+      expect(seen).toEqual([]);
+      // The folder's later fetch takes the same road (`remote get-url` reads the includes there).
+      await g.fetch();
+      expect(seen).toEqual([]);
+    },
+  );
+
+  /**
    * U-108 round 4: the URL git really uses is read where no repository's config applies, so a
    * repository at Forerunner's own working folder (the daemon's) never chooses it: git's clone
    * reads none of that repository's config, and the token and the http(s)-only rule go with the
@@ -311,6 +369,50 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
       runner: inOuter,
     });
     await g.clone(`${base}/acme/service.git`);
+    expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
+    expect(seen.length).toBeGreaterThan(0);
+    for (const h of seen) expect(accepted(h)).toBe(true);
+  });
+
+  /**
+   * U-108 round 5 (the reviews of 62024041): the empty folder the URL is read in is made in the
+   * temporary folder, which can sit inside a repository (a person's TMPDIR under their home's
+   * own repository). `GIT_DIR` names the empty folder, so git looks for no repository, and
+   * `GIT_CEILING_DIRECTORIES` above it would stop a search there too: with neither, `ls-remote`
+   * read that repository's insteadOf and the clone went without the token.
+   */
+  it("a repository around the temporary folder never steers which address the clone's token goes with (U-108 round 5)", async () => {
+    const outer = join(root, "outer-tmp-repo");
+    await run(["git", "init", "-q", outer]);
+    await run([
+      "git",
+      "config",
+      "--file",
+      join(outer, ".git", "config"),
+      `url.${join(root, "nowhere.git")}.insteadOf`,
+      `${base}/acme/service.git`,
+    ]);
+    const temporary = join(outer, "tmp");
+    mkdirSync(temporary);
+    seen.length = 0;
+    const cwd = join(root, "clone-outer-tmp");
+    const g = new GitOps({
+      cwd,
+      identity,
+      auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
+      runner: asHuman,
+    });
+    // os.tmpdir() reads TMPDIR on POSIX, TEMP and TMP on Windows.
+    const kept = { TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP };
+    Object.assign(process.env, { TMPDIR: temporary, TEMP: temporary, TMP: temporary });
+    try {
+      await g.clone(`${base}/acme/service.git`);
+    } finally {
+      for (const [k, v] of Object.entries(kept)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
     expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
     expect(seen.length).toBeGreaterThan(0);
     for (const h of seen) expect(accepted(h)).toBe(true);
