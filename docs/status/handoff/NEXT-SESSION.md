@@ -15,6 +15,87 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-15 17:09 UTC (U-113 joined; the Windows unit 3 of 3 and Linux check jobs split)
+
+**Head: this status note**, on top of `merge/step3-u113`: the two CI splits (`fix/split-dbm` at
+93dc7899 and `fix/split-check-linux` at 30ab54b8, each accepted by its review), then U-113's 14
+commits (accepted at 944b0555, cherry-picked in order with no conflict), then one commit of the
+reviewers' small points (3f0a2baf). It fast-forwards the work branch, c0f4b8ab, and goes to
+`claude/nifty-knuth-f9udt0` with the next push.
+
+- **The work branch after the 12:33 note: c0f4b8ab.** CI on it, run 49549365505, was green on
+  every check (`docs/maintainers/testing.md`, "Windows unit 3 of 3 split"), so step 3 is at 27 of
+  27 as that note said. The run also showed two jobs near their limits by the 1.3 rule; this head
+  splits both (below).
+- **U-113 (no file goes through a link a repository tracks)**, found in the review of c0f4b8ab:
+  Forerunner writes no file through a link a repository tracks, nor outside the repository's
+  folder or into its `.git` folder. It closes the writers that followed such a link: the docs
+  pull request's documents, `.forerunner/project.json` and the intake's drafted docs; the
+  take-over's rebuild, the guide refresh and the skills copy; in a project without a repository,
+  the session's status update, the decision record of Inbox answers and the folder's
+  `.gitignore` behind a link a run left (the status and the answers are refused with words in
+  the log, and the session's work is still committed); on Windows, Local only's walk of a name
+  with a backslash; and Local only itself: a repository that tracks `local only` in other
+  capitals gets no Local only folder, and a Local only folder that is a link is given to no task
+  (Files says why). The docs pull request names what it left out ("Not written: ..."). One guard
+  serves them all, `packages/platform/src/tree-paths.ts`. U-113 is open until CI on this head is
+  green and the owner has walked its "Check in the app" steps.
+- **The `dependent-branches-merge` split** (f4b4afa5, 93dc7899; testing.md, "Windows unit 3 of 3
+  split"): `unit tests 3 of 3 (windows-latest)` took 40.28 minutes on c0f4b8ab, 52.4 with the
+  margin of its 60, bound by `dependent-branches-merge.test.ts` alone (2310.1 s). The file is
+  three since, cut by whole describes, with the same 98 cases. Predicted at c0f4b8ab's file
+  times, the three Windows unit jobs take 46.3, 32.0 and 33.2 minutes with the margin, so the
+  longest leaves 13.7 of its 60; shard 1 is now the longest, bound by the sum of its file times,
+  which the split does not change. The 12:33, 08:13 and 01:54 notes' limit, that
+  `dependent-branches-merge.test.ts` alone bounds unit shard 3 and is the next file to split, is
+  done: the file is split. The longest unit file is now `intake-docs-orders-added.test.ts`
+  (1662.9 s at c0f4b8ab, in shard 1).
+- **The Linux unit tests in their own job** (30ab54b8; testing.md, "The Linux unit tests in their
+  own job"): `check (ubuntu-latest)` took 29.13 minutes on c0f4b8ab, 37.9 with the margin of its
+  45, 21.59 of them the unit step. The unit tests now run in `unit tests (ubuntu-latest)`
+  (`unit-linux`), the same step and command, with its own log scan and upload;
+  `check (ubuntu-latest)` keeps its name and every other step. Predicted at that run's step times,
+  `check (ubuntu-latest)` takes 7.5 minutes (9.8 with the margin) and `unit tests (ubuntu-latest)`
+  22.6 (29.4 with the margin), each of 45. Both are predictions until CI on this head measures
+  them.
+- **U-113 with the splits:** U-113 adds one unit file, `packages/platform/test/tree-paths.test.ts`
+  (0.3 s here), so the unit suite is 693 files, cut 231, 231 and 231: the new file lands in shard
+  3 and no other file moves (the sequencer's cut, computed on this head). It also adds cases to
+  other unit files, among them `pr-executor.test.ts` in shard 1; the predictions above leave
+  their time out.
+- **From the review of the splits** (3f0a2baf): the check that only `unit-linux` and
+  `unit-windows` run the unit tests reads each step's run text, so the tests put back into
+  `check-linux` as a `run: |` block or as `pnpm typecheck && pnpm test:unit` turn it red (the old
+  check stayed green on both); testing.md's artifact paragraph has the file's wrap again and the
+  shard sizes after the split and at this join, and it says that the unit job's 0.07 minutes for
+  the log scan, upload and end, read from the scan step of `check (ubuntu-latest)`, which also
+  scans the repository, errs high.
+- **Money:** this join spent no real-model money (every case uses the fake provider).
+- **Still open: the sandbox finding** (`docs/status/BLOCKERS.md`, the rows "A run writes its
+  folder's git config, and Forerunner's git reads it on this computer" of U-108 and "A run
+  rewrites what Forerunner keeps in its task folder's `.git`, and Forerunner follows it on this
+  computer" of U-113). The sandbox mounts a task's whole folder with its `.git`, so a run can set
+  git settings that Forerunner's git then runs or follows on this computer, and can rewrite the
+  Local only marker or the `.git` file. On 2026-12-15 the owner was asked whether to fix it before
+  step 4. The plan: the task folder's `.git` read-only inside the container, `.git` writes refused
+  in the file tools, `-c diff.ignoreSubmodules=all`, and the Local only marker's `source`
+  checked; first estimate 13 to 17 hours. Not started.
+- **Review nits left for the hand-over list** (Local only, U-113):
+  - `plainFolder` compares the folder's real path with its name in the expected capitals, so on a
+    disk that folds capitals a project's folder named `local only` is refused, and nothing says
+    why.
+  - `LOCAL_ONLY_LINKED_LINE` has no real-daemon case.
+  - `LOCAL_ONLY_TRACKED_LINE` says "a folder of that name" for a link and for a name in other
+    capitals.
+  - A Local only folder (the marker's `source`) that becomes a link during a run drops the run's
+    Local only changes, with only a line in the log.
+  - `neverPushedIn` reads `git log` without `-z`, so a name in the history with `"` or `\`
+    escapes the history check.
+  - `plainFolder`'s `realpathSync.native` has not been tried on unusual Windows volumes (a
+    `subst` or network drive), where the real path may not end in the folder's own name.
+- **Next:** CI on this head (it measures the split jobs); then the sandbox fix, if the owner
+  agrees; then step 4 as the 01:54 note says.
+
 ## Status at 2026-12-15 12:33 UTC (4775831f's Windows CI failures fixed, U-108 joined; step 3 at 27 of 27 once CI is green)
 
 **Head: this status note**, on top of the fixes for the Windows CI failures on 4775831f (below),
