@@ -3533,7 +3533,7 @@ modules); no later describe there reads it.
 | `real-daemon-takeout.test.ts` | Open this version and Take this work out, and the lines that write to the person's work across a restart | 3 | 8 | 33 |
 | `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create) | 28 | 60 | 55 |
 | `real-daemon-github-waits.test.ts` | work that waits for GitHub (kept work, waiting pull requests, Mark done, the Done line, the Last result, the header's count) | 17 | 23 | 42 |
-| `real-daemon-skills.test.ts` | skills (a project's repository skills, sources, search, Fetch, updates, Remove, and the agents that load them) | 9 | 23 | 30 |
+| `real-daemon-skills.test.ts` | skills (a project's repository skills, sources, search, Fetch, updates, Remove, and the agents that load them; the join of U-109 and U-112: a run whose skills read waits for GitHub, or falls back on the read before, still quotes its skills' text) | 9 | 25 | 30 |
 | `real-daemon-stop-window.test.ts` | Stop, Stop all and Stop after this task while a session prepares (its context step, the project's skills read), and the row while it reads the skills; U-112: Start, the Start dialog and a run's start while GitHub holds that read | 5 | 11 | 16 |
 
 `real-daemon-stop-window.test.ts` was not part of the split: its cases were written on the same

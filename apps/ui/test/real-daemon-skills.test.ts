@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { appDirs, ForerunnerError, join, run } from "@forerunner/platform";
 import type { SkillsView } from "@forerunner/runtime/daemon/api-types";
@@ -57,6 +57,8 @@ describe("the UI client against the real daemon: a project's repository skills (
       "skilled-slow",
       "skilled-unread",
       "skilled-slow-unread",
+      "skilled-wait",
+      "skilled-fallback",
     ]) {
       const bare = join(dir, `${name}.git`);
       bares[name] = bare;
@@ -621,6 +623,120 @@ describe("the UI client against the real daemon: a project's repository skills (
       await rt.close();
     }
   }, 120_000);
+
+  /**
+   * U-109 with U-112 (the join of 2026-12-15). U-112 lets a run's read of the project's skills
+   * (each run reads them again, ADR 0124 point 5) wait for GitHub and says so after 3 s; when
+   * GitHub cannot be reached, the run starts with the skills read before (the copy's last fetch).
+   * U-109 quotes each skill's SKILL.md in the run's first request, read from the folder that read
+   * names. Here the session's own read goes through; the run's read is held on real state the
+   * case releases (as a slow GitHub holds it), then reads the repository (`fails: false`) or finds
+   * it out of reach (`fails: true`: its address answers nothing). The run's first request still
+   * quotes release-notes, and the log says the wait, how the read ended and that the agent got
+   * the skill's full text, in that order.
+   */
+  const runReadHeld = async (name: string, fails: boolean) => {
+    const bare = bares[name] ?? "";
+    const { rt, client, specialistCalls } = await composeWithRolePlayer({}, { gitHost: host });
+    let open: () => void = () => undefined;
+    const opened = new Promise<void>((r) => {
+      open = r;
+    });
+    let away = false;
+    const back = () => {
+      if (away) renameSync(`${bare}.away`, bare);
+      away = false;
+    };
+    try {
+      const catalog = rt.skills.catalog;
+      const forProject = catalog.forProject.bind(catalog);
+      let reads = 0;
+      catalog.forProject = (projectId) => {
+        reads += 1;
+        // The first read is the session's own; the second, the run's.
+        if (reads !== 2) return forProject(projectId);
+        return opened.then(() => {
+          if (fails) {
+            renameSync(bare, `${bare}.away`);
+            away = true;
+          }
+          return forProject(projectId);
+        });
+      };
+      const project = await client.createProject({
+        name: fails ? "Skills fall back" : "Skills wait",
+        goal: "Release notes",
+        repos: [`o/${name}`],
+      });
+      const task = await client.createTask(project.id, {
+        title: "Write the release notes in NOTES.md",
+        outcome: "NOTES.md lists the change",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const sessionId = started.session?.id ?? "";
+      // The session's log as its page shows it with Details on (the waits are details).
+      const lines = async () => (await client.sessionEvents(sessionId)).map((e) => e.text);
+      const waiting = `Waiting for GitHub to read the project's skills before "${task.title}" starts.`;
+      await eventually(
+        async () => (await lines()).includes(waiting),
+        "the log's line that the task waits for GitHub",
+        async () => (await lines()).join(" | "),
+        30_000,
+      );
+      // Nothing of the run has asked the model while GitHub holds its read.
+      expect(specialistCalls).toHaveLength(0);
+      open();
+      const readLine = fails
+        ? `Could not read the project's skills now; "${task.title}" starts with the 1 skill read before.`
+        : `Read the project's skills for "${task.title}".`;
+      await eventually(
+        async () => (await lines()).includes(readLine),
+        "the log's line that says how the run's read ended",
+        async () => (await lines()).join(" | "),
+        30_000,
+      );
+      // The repository answers again, so the run's push and pull request go as usual.
+      back();
+      await eventually(
+        async () => (await client.session(sessionId)).status !== "running",
+        "the session to end",
+        async () => (await lines()).join(" | "),
+        90_000,
+      );
+      const first = specialistCalls[0];
+      expect(first, "the coder was called").toBeDefined();
+      const brief = String(first?.messages[0]?.content ?? "");
+      expect(brief).toContain("## Skills to follow (the person's, data)\n");
+      expect(brief).toContain("### release-notes\n```text\n---\nname: release-notes\n");
+      expect(brief).toContain("Read CHANGES.md, then write the notes.");
+      const events = await client.sessionEvents(sessionId);
+      const person = events.map((e) => e.text);
+      const skillsAt = person.findIndex((l) => l.startsWith("Skills for this run"));
+      expect(events[skillsAt]?.audience).toBe("person");
+      expect(person[skillsAt]).toMatch(
+        /^Skills for this run, from this project's repository at [0-9a-f]{7}: release-notes\. The agent got the skill's full text\.$/,
+      );
+      expect(person.indexOf(waiting)).toBeGreaterThanOrEqual(0);
+      expect(person.indexOf(waiting)).toBeLessThan(person.indexOf(readLine));
+      expect(person.indexOf(readLine)).toBeLessThan(skillsAt);
+    } finally {
+      open();
+      back();
+      await settleSessions(rt);
+      await rt.close();
+    }
+  };
+
+  it("U-109 with U-112: a run whose skills read GitHub holds past the wait still quotes release-notes in its first request; the log says the wait, the read and the full text, in that order", async () => {
+    await runReadHeld("skilled-wait", false);
+  }, 150_000);
+
+  it("U-109 with U-112: a run whose skills read GitHub gives up on starts with the skill read before and still quotes its text; the log says so truly", async () => {
+    await runReadHeld("skilled-fallback", true);
+  }, 150_000);
 
   it("Use in and the switch are kept in the project's settings, read back after the daemon starts again, and the settings route refuses repo_skills", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-home-"));
