@@ -578,6 +578,26 @@ describe("the repository guide (W8-guide-1, ADR 0121)", () => {
       }
     },
   );
+
+  // Review of f24dcfac: a repository whose CLAUDE.md is a link to its own AGENTS.md (a common
+  // layout). The guide part goes in AGENTS.md and CLAUDE.md is named as not written; before,
+  // the import line went through the link into AGENTS.md, which then imported itself.
+  it.skipIf(process.platform === "win32")(
+    "a CLAUDE.md that links to AGENTS.md: AGENTS.md gets the guide part and keeps its first line, and CLAUDE.md is named as not written",
+    async () => {
+      const { lstat, readlink, symlink } = await import("node:fs/promises");
+      await writeFile(join(repo, "AGENTS.md"), "# Our rules\n\nUse tabs.\n", "utf8");
+      await symlink("AGENTS.md", join(repo, "CLAUDE.md"));
+      const res = await scaffoldDocs(repo, { name: "Team site", guide: facts() });
+      expect(await read("AGENTS.md")).toBe(
+        `# Our rules\n\nUse tabs.\n\n${renderGuidePart(facts())}`,
+      );
+      expect((await lstat(join(repo, "CLAUDE.md"))).isSymbolicLink()).toBe(true);
+      expect(await readlink(join(repo, "CLAUDE.md"))).toBe("AGENTS.md");
+      expect(res.updated).toEqual(["AGENTS.md"]);
+      expect(res.notWritten).toEqual(["CLAUDE.md"]);
+    },
+  );
 });
 
 describe("w8-shared-repo, wave 8: the guide keeps a person's line endings (W8a-left-21)", () => {
