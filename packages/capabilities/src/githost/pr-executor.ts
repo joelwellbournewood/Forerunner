@@ -6,6 +6,7 @@ import {
   errorMessage,
   ForerunnerError,
   join,
+  linkOnTheWay,
   log,
   safeSegment,
 } from "@forerunner/platform";
@@ -1119,10 +1120,15 @@ export const WORKSPACE_GITIGNORE = [
   "",
 ].join("\n");
 
-/** A `.gitignore` in a project's folder when it has none; one it has is never changed. */
+/**
+ * A `.gitignore` in a project's folder when it has none; one it has is never changed. U-113
+ * (review of f24dcfac): a link there counts as one it has, a dangling one too (`existsSync`
+ * follows it and says no): a run in the sandbox writes the folder and can leave one pointing
+ * anywhere, and the write would make that file.
+ */
 export function ensureWorkspaceGitignore(dir: string): boolean {
   const file = join(dir, ".gitignore");
-  if (existsSync(file)) return false;
+  if (existsSync(file) || linkOnTheWay(dir, file) !== null) return false;
   writeFileSync(file, WORKSPACE_GITIGNORE, "utf8");
   return true;
 }

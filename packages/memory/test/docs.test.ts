@@ -265,6 +265,63 @@ describe("status.md updates", () => {
     expect(second.content).not.toContain("later");
     expect(await read(STATUS_DOC)).toBe(second.content);
   });
+
+  // Review of f24dcfac (U-113, rule 8): a run in the sandbox writes the project's folder (no
+  // repository), so it can leave `docs` there as a link (a junction needs no right on Windows).
+  // Before: the status was read from and written to the file the link pointed to, outside the
+  // folder, with the session's titles in it.
+  const LINK_REFUSAL =
+    '"docs" in the project\'s folder is a link, and Forerunner writes no file through a link. Remove the link and the next session writes the status again.';
+  it("writes no status through a linked docs folder and says why; the file beyond it keeps its text", async () => {
+    const { readdir, symlink } = await import("node:fs/promises");
+    const outside = await mkdtemp(join(tmpdir(), "fr-memory-outside-"));
+    try {
+      await writeFile(join(outside, "status.md"), "keep me\n", "utf8");
+      await symlink(outside, join(repo, "docs"), "junction");
+      const refused = await writeStatusUpdate(repo, {
+        ...update,
+        done: ["$(touch /tmp/pwned)"],
+      }).then(
+        () => null,
+        (e: Error) => e,
+      );
+      expect(await readFile(join(outside, "status.md"), "utf8")).toBe("keep me\n");
+      expect(await readdir(outside)).toEqual(["status.md"]);
+      expect(refused?.message).toBe(LINK_REFUSAL);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "writes no status through a docs/status.md link, dangling or not",
+    async () => {
+      const { mkdir, readdir, symlink } = await import("node:fs/promises");
+      const outside = await mkdtemp(join(tmpdir(), "fr-memory-outside-"));
+      try {
+        await writeFile(join(outside, "bashrc"), "keep me\n", "utf8");
+        await mkdir(join(repo, "docs"));
+        await symlink(join(outside, "bashrc"), join(repo, "docs", "status.md"));
+        const refusal = LINK_REFUSAL.replace('"docs"', '"docs/status.md"');
+        const write = () =>
+          writeStatusUpdate(repo, update).then(
+            () => null,
+            (e: Error) => e,
+          );
+        const refused = await write();
+        expect(await readFile(join(outside, "bashrc"), "utf8")).toBe("keep me\n");
+        expect(refused?.message).toBe(refusal);
+        // Dangling: before, the status was made where the link pointed.
+        await rm(join(repo, "docs", "status.md"));
+        await symlink(join(outside, "made.md"), join(repo, "docs", "status.md"));
+        const again = await write();
+        expect(await readdir(outside)).toEqual(["bashrc"]);
+        expect(again?.message).toBe(refusal);
+      } finally {
+        await rm(outside, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe("checkDocDrift", () => {

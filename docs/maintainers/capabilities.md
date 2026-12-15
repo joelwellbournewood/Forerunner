@@ -579,7 +579,8 @@ with their milestone.
   link), kept as a local git repository: `inWorkspace` writes a `.gitignore` for caches when the
   folder has none (`ensureWorkspaceGitignore`, `WORKSPACE_GITIGNORE`: `__pycache__/`, `*.pyc`,
   `node_modules/`, `.venv/`, ...; live, 2026-11-02, a Python run's bytecode was staged into the
-  project), says our line endings in the folder's git config (`pinLineEndings`, for a folder
+  project; a `.gitignore` link, dangling too, counts as one it has, U-113: a run can leave one,
+  and the write made the file it points to), says our line endings in the folder's git config (`pinLineEndings`, for a folder
   made before `init` did; a failure is logged and the run goes on; R-copystuck), commits what is
   there as the baseline
   ("Workspace before ..."; an empty first commit for a fresh folder), runs the inner executor

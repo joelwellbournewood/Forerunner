@@ -1,7 +1,9 @@
 import * as fs from "node:fs/promises";
 import {
+  ForerunnerError,
   fromPosix,
   join,
+  linkOnTheWay,
   normalizeNewlines,
   toPosix,
   writableTreePath,
@@ -724,13 +726,24 @@ export function applyStatusUpdate(existing: string | null, update: StatusUpdate)
 
 /**
  * Write the session's update into `<repoDir>/docs/status.md`, scaffolding the doc from its
- * template first when the repo has none. No other doc is touched.
+ * template first when the repo has none. No other doc is touched. U-113 (review of f24dcfac):
+ * `repoDir` is a project's folder a run in the sandbox writes too, so `docs` or the status file
+ * can be a link a run left there; the update is then neither read nor written and the write is
+ * refused with the reason (`path_not_allowed`), which the session's log line quotes.
  */
 export async function writeStatusUpdate(
   repoDir: string,
   update: StatusUpdate,
 ): Promise<StatusWriteResult> {
   const abs = join(repoDir, fromPosix(STATUS_DOC));
+  // A name on the way that is a plain file where a folder goes fails below, as it always did;
+  // a link would take the read and the write wherever it points.
+  const at = linkOnTheWay(repoDir, abs);
+  if (at !== null && (await fs.lstat(join(repoDir, fromPosix(at)))).isSymbolicLink())
+    throw new ForerunnerError(
+      "path_not_allowed",
+      `"${at}" in the project's folder is a link, and Forerunner writes no file through a link. Remove the link and the next session writes the status again.`,
+    );
   let existing: string | null = null;
   try {
     existing = await fs.readFile(abs, "utf8");

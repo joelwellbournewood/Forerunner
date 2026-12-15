@@ -3555,3 +3555,64 @@ describe("U-108 round 2: a task that changes files kept in Git LFS", { timeout: 
     },
   );
 });
+
+// Review of f24dcfac (U-113, rule 8): a run in the sandbox writes the project's folder (no
+// repository), so it can leave `.gitignore` there as a link to a file that does not exist yet.
+// Before: the next run's start read no `.gitignore` (`existsSync` follows the link) and wrote
+// Forerunner's lines where the link pointed, outside the folder.
+describe("U-113: a project's folder gets no .gitignore through a link", {
+  timeout: 120_000,
+}, () => {
+  it.skipIf(process.platform === "win32")(
+    "a .gitignore link a run left in the folder: the next run's start makes no file where it points, and the run goes on",
+    async () => {
+      const w = await world();
+      try {
+        const workspace = join(w.root, "workspace");
+        mkdirSync(workspace, { recursive: true });
+        const outside = join(w.root, "outside");
+        mkdirSync(outside);
+        symlinkSync(join(outside, "bashrc"), join(workspace, ".gitignore"));
+        const task = await w.store.task.insert({
+          project_id: w.project,
+          title: "Write the page",
+          outcome: "the page says hello",
+          acceptance_criteria: ["hello"],
+          risk_tier: 1,
+          status: "in_progress",
+          priority: 5,
+          depends_on: [],
+          budget_usd_micro: 100_000,
+          est_cost_usd_micro: 1,
+          actual_cost_usd_micro: 0,
+          attempt: 0,
+          reason: "seed",
+        });
+        const exec = new PrTaskExecutor({
+          store: w.store,
+          clock: w.clock,
+          host: w.host,
+          inner: innerWriting({ "page.html": "<h1>hello</h1>\n" }),
+          repoFor: async () => null,
+          workspaceFor: async () => workspace,
+          worktreeRoot: join(w.root, "wt"),
+          identity,
+        });
+        const ran = await exec.execute({
+          task,
+          session: w.session,
+          token: w.token,
+          budget: w.budget,
+          item: { taskId: task.id, title: task.title, specialist: "coder", estimateUsdMicro: 1 },
+          signal: new AbortController().signal,
+        });
+        expect(ran.outcome, ran.summary).toBe("done");
+        expect(ran.changedFiles).toEqual(["page.html"]);
+        expect(readdirSync(outside)).toEqual([]);
+      } finally {
+        await w.store.close();
+        rmSync(w.root, { recursive: true, force: true });
+      }
+    },
+  );
+});

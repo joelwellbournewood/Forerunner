@@ -2468,7 +2468,11 @@ The Inbox shows one answer field per question (`InboxPage.tsx`, `PersonQuestions
 the task; answers are appended to the project's decision doc in its workspace
 (`writeAnswersToDecisionDoc`: `<workspace>/docs/decisions/0001-*.md`, the first such file, else
 `0001-project-decisions.md` with a title; a section per request with a marker, so a re-run
-writes nothing twice; a failed write is `doc_error` on the card and does not hold the task),
+writes nothing twice; a failed write is `doc_error` on the card and does not hold the task; a
+link on the way to the record, which a run in the sandbox can leave in the workspace, is refused
+before anything is read or written, U-113: 'The answers were not written to the decision record:
+"docs" in the project's folder is a link, and Forerunner writes no file through a link.'; no
+screen shows `doc_error` yet, the answers stay on the request and in the next run's brief),
 then, in one transaction with one `person.answers` audit row, a planned task's open findings
 are resolved and it closes along the graph (`needs_human -> ready -> claimed -> in_progress ->
 in_review -> done`), and a paused one goes `needs_human -> ready` and the scheduler is asked for

@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -488,6 +489,49 @@ describe("w8-repo-guide, wave 8: the Inbox answers go to the file the card names
       await settleSessions(rt);
       await rt.close();
       removeHomes([home]);
+    }
+  }, 120_000);
+
+  // Review of f24dcfac (U-113, rule 8): a run in the sandbox writes the project's folder, so it
+  // can leave `docs` there as a link (a junction needs no right on Windows). Before: the
+  // person's answers were appended to the record beyond it, outside the project's folder.
+  it("answers given while a run left docs as a link in the project's folder: nothing is written beyond it, and the task is done", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-person-record-"));
+    const outside = mkdtempSync(join(tmpdir(), "fr-person-outside-"));
+    const clock = new SimulatedClock("2026-10-31T09:00:00Z");
+    const { rt, req } = await compose(home, clock, provider(clock));
+    try {
+      const projectId = (
+        await rt.store.project.insert({
+          name: "Site",
+          goal: "A site for the club",
+          autonomy_level: 2,
+          settings: { members: [rt.agent.id] },
+        })
+      ).id;
+      const task = await personTask(rt, projectId, "Choose the domain", [
+        "Which domain should the site use?",
+      ]);
+      await rt.syncApprovals();
+      const card = (await openCard(req, task.id)) as Json;
+      mkdirSync(join(outside, "decisions"));
+      writeFileSync(join(outside, "decisions", "0001-keep.md"), "keep me\n");
+      const workspace = rt.intake.workspaceDir(projectId);
+      mkdirSync(workspace, { recursive: true });
+      symlinkSync(outside, join(workspace, "docs"), "junction");
+      await answerCard(req, card, [["Which domain should the site use?", "club-site.example"]]);
+      expect((await rt.store.task.mustGet(task.id)).status).toBe("done");
+      expect(await openCard(req, task.id)).toBeUndefined();
+      expect(readdirSync(join(outside, "decisions"))).toEqual(["0001-keep.md"]);
+      expect(readFileSync(join(outside, "decisions", "0001-keep.md"), "utf8")).toBe("keep me\n");
+      const row = await rt.store.humanRequest.get(String(card.id));
+      expect((row?.change_card as Json | undefined)?.doc_error).toBe(
+        'The answers were not written to the decision record: "docs" in the project\'s folder is a link, and Forerunner writes no file through a link.',
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home, outside]);
     }
   }, 120_000);
 

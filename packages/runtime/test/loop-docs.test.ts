@@ -1,4 +1,14 @@
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { GitOps, MemoryGitHost } from "@forerunner/capabilities";
@@ -6,6 +16,7 @@ import { STATUS_DOC } from "@forerunner/memory";
 import { fromPosix, join, run } from "@forerunner/platform";
 import type { ProjectRow, SessionRow } from "@forerunner/state";
 import { afterEach, describe, expect, it } from "vitest";
+import { describeEvent } from "../src/daemon/views.ts";
 import {
   docsPrListing,
   isProjectDocsPr,
@@ -314,6 +325,73 @@ describe("project docs at session end (spec G.5)", () => {
     });
     await w.close();
   });
+
+  // Review of f24dcfac (U-113, rule 8): a run in the sandbox writes the project's folder (no
+  // repository), so it can leave a link there; a junction needs no right on Windows. Before: the
+  // session's end read the status file beyond a linked docs folder and wrote it back with the
+  // session's task titles, outside the project's folder.
+  it("a run that leaves docs as a link in the project's folder: the session's end writes no status through it, and the session log says why", async () => {
+    const w = await loopWorld({ replies: [submitReply({ grade: 91 }), closingReply()] });
+    const { root } = await bareRepo();
+    const { docs } = await docsFor(w, root, null);
+    const workspace = join(root, "projects", w.project, WORKSPACE_DIR);
+    const outside = join(root, "outside");
+    mkdirSync(outside, { recursive: true });
+    writeFileSync(join(outside, "status.md"), "keep me\n");
+    const inner = doneExecutor(w);
+    const linking: TaskExecutor = {
+      async execute(ctx) {
+        mkdirSync(workspace, { recursive: true });
+        symlinkSync(outside, join(workspace, "docs"), "junction");
+        return inner.execute(ctx);
+      },
+    };
+    const task = await w.addTask("Add clamp", { risk_tier: 1 });
+    const result = await w.start(w.runner(linking, { docs }));
+    expect(result.completed).toEqual([task.id]);
+    expect(readFileSync(join(outside, "status.md"), "utf8")).toBe("keep me\n");
+    expect(readdirSync(outside)).toEqual(["status.md"]);
+    expect(w.events.find((e) => e.type === "docs.status_written")).toBeUndefined();
+    const failed = w.events.find((e) => e.type === "docs.status_failed");
+    expect(describeEvent("docs.status_failed", failed?.payload ?? {}, 0.8)).toBe(
+      'The status update was not written: "docs" in the project\'s folder is a link, and Forerunner writes no file through a link. Remove the link and the next session writes the status again.',
+    );
+    await w.close();
+  });
+
+  // The same route with `.gitignore`: a dangling link reads as no file (`existsSync` follows
+  // it), so before, the session's end made Forerunner's .gitignore where the link pointed.
+  it.skipIf(process.platform === "win32")(
+    "a run that leaves .gitignore as a link to a missing file: the session's end makes no file where it points and still commits the session's work",
+    async () => {
+      const w = await loopWorld({ replies: [submitReply({ grade: 91 }), closingReply()] });
+      const { root } = await bareRepo();
+      const { docs } = await docsFor(w, root, null);
+      const workspace = join(root, "projects", w.project, WORKSPACE_DIR);
+      const outside = join(root, "outside");
+      mkdirSync(outside, { recursive: true });
+      const inner = doneExecutor(w);
+      const linking: TaskExecutor = {
+        async execute(ctx) {
+          mkdirSync(workspace, { recursive: true });
+          symlinkSync(join(outside, "bashrc"), join(workspace, ".gitignore"));
+          writeFileSync(join(workspace, "notes.md"), "# notes\n");
+          return inner.execute(ctx);
+        },
+      };
+      const task = await w.addTask("Add clamp", { risk_tier: 1 });
+      const result = await w.start(w.runner(linking, { docs }));
+      expect(result.completed).toEqual([task.id]);
+      expect(readdirSync(outside)).toEqual([]);
+      const written = w.events.find((e) => e.type === "docs.status_written")?.payload;
+      expect(written).toMatchObject({ location: "data_dir", path: STATUS_DOC });
+      expect(String(written?.commit)).toMatch(/^[0-9a-f]{40}$/);
+      const tracked = await run(["git", "ls-files"], { cwd: workspace });
+      expect(tracked.stdout).toContain("notes.md");
+      expect(tracked.stdout).toContain(STATUS_DOC);
+      await w.close();
+    },
+  );
 
   it("a session that touched no task writes nothing, and a failing write never fails the session", async () => {
     // The task is reviewed before it is done (ADR 0104: tier 0 is the light review).

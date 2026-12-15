@@ -1,11 +1,13 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { GitOps } from "@forerunner/capabilities/githost/git";
 import {
   type Clock,
   errorMessage,
+  ForerunnerError,
   isAbsolute,
   join,
+  linkOnTheWay,
   log,
   relative,
   toPosix,
@@ -986,7 +988,10 @@ const marker = (requestId: string) => `<!-- forerunner:answers ${requestId} -->`
 /**
  * Appends the answers to the project's decision doc in its workspace (created with a title
  * when there is none). Idempotent per request: a section already carrying the request's marker
- * is not written again. Returns the doc's path.
+ * is not written again. Returns the doc's path. U-113 (review of f24dcfac): a run in the
+ * sandbox writes the workspace too, so `docs`, `docs/decisions` or the record can be a link it
+ * left there; the record is then neither read nor written and the write is refused with the
+ * reason (`path_not_allowed`, kept on the answer as `doc_error`).
  */
 export async function writeAnswersToDecisionDoc(input: {
   workspace: string;
@@ -1006,6 +1011,13 @@ export async function writeAnswersToDecisionDoc(input: {
   const path = named
     ? join(input.workspace, ...named.split("/"))
     : await decisionDocPath(input.workspace, input.date);
+  // A name on the way that is a plain file where a folder goes fails below, as it always did.
+  const at = linkOnTheWay(input.workspace, path);
+  if (at !== null && (await lstat(join(input.workspace, ...at.split("/")))).isSymbolicLink())
+    throw new ForerunnerError(
+      "path_not_allowed",
+      `The answers were not written to the decision record: "${at}" in the project's folder is a link, and Forerunner writes no file through a link.`,
+    );
   let current = "";
   try {
     current = await readFile(path, "utf8");
