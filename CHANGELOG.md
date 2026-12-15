@@ -407,7 +407,9 @@ Problems and their status, released or not, are tracked in
   or diff driver on its commits and the review's diff, or a remote's upload-pack or an alternate
   refs command on a git command that does not carry your token), a proxy or TLS setting there
   applies to Forerunner's push with your token, and a push address a run sets on another server
-  still receives the task's branch and its history, without your token (U-108, ADR 0007).
+  still receives the task's branch and its history, without your token; and a header your own git
+  config sets for the repository's Git LFS address (`.../info/lfs`) or one inside it goes with or
+  in place of your token on the upload, which can then fail (U-108, ADR 0007).
 - A server a task made that opens its port and then crashes (it fails to read its config, say)
   is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
   server that never listens is no longer sent back for "it stopped before it listened (exit

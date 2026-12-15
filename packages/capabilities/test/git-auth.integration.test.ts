@@ -421,6 +421,110 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
     }
   });
 
+  // U-108 joined with U-110: a push's Git LFS files go up by Forerunner's own `git lfs push`
+  // (U-108), whose token comes from `lfsTokenEnv`, not from the entries the case above reads.
+  // The same rule for that upload, with the person's own stale headers on every level up to the
+  // repository's address: every key git-lfs may pick for the upload's requests carries exactly
+  // our token, and the upload and the push go through with it.
+  it.skipIf(lfsSkip)(
+    `gives git-lfs our token on every key for a push's LFS upload, and only ours (U-108 with U-110)${lfsSkip ? ` (skipped: ${lfsSkip})` : ""}`,
+    async () => {
+      const bare = join(root, "srv", "acme", "uploads.git");
+      const repo = `${base}/acme/uploads.git`;
+      const batchUrl = `${repo}/info/lfs/objects/batch`;
+      const ours = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${TOKEN}`).toString("base64")}`;
+      await run(["git", "init", "--bare", "-q", "-b", "main", bare]);
+      const seed = new GitOps({ cwd: join(root, "seed-uploads"), identity });
+      await seed.clone(bare);
+      writeFileSync(
+        join(root, "seed-uploads", ".gitattributes"),
+        "*.bin filter=lfs diff=lfs merge=lfs -text\n",
+      );
+      await seed.commitAll("Keep .bin files in Git LFS");
+      await seed.push("main");
+      // The person's git: this suite's stale headers and helper, the same at this repository's
+      // address, and Git LFS's filter (as `git lfs install` writes it).
+      const stale = (who: string) =>
+        `AUTHORIZATION: basic ${Buffer.from(`${who}:${STALE}`).toString("base64")}`;
+      const person = join(root, "human-upload.gitconfig");
+      writeFileSync(
+        person,
+        [
+          readFileSync(globalConfig, "utf8"),
+          `[http "${repo}"]`,
+          `\textraheader = ${stale("repo")}`,
+          `[http "${repo}/"]`,
+          `\textraheader = ${stale("repo-slash")}`,
+          '[filter "lfs"]',
+          "\tclean = git-lfs clean -- %f",
+          "\tsmudge = git-lfs smudge -- %f",
+          "\tprocess = git-lfs filter-process",
+          "\trequired = true",
+          "",
+        ].join("\n"),
+      );
+      for (const auth of [{ token: TOKEN }, gitAuthFor(TOKEN, repo) ?? {}] as GitAuth[]) {
+        const variant = auth.origin ? "scoped" : "global";
+        let upload: NodeJS.ProcessEnv | undefined;
+        const recording = (argv: readonly string[], opts: RunOptions = {}) => {
+          const env = { ...opts.env, GIT_CONFIG_GLOBAL: person };
+          if (argv.includes("lfs") && argv.includes("push")) upload = env;
+          return run(argv, { ...opts, env });
+        };
+        const cwd = join(root, `clone-lfs-upload-${variant}`);
+        const g = new GitOps({ cwd, identity, auth, runner: recording });
+        await g.clone(repo);
+        const branch = `forerunner/upload-${variant}`;
+        await g.createBranch(branch, "origin/main");
+        writeFileSync(join(cwd, "logo.bin"), `the ${variant} logo\n`);
+        await g.commitAll("Add the logo");
+        lfsBatch.length = 0;
+        seen.length = 0;
+        await g.push(branch, { defaultBranch: "main" });
+        expect(upload, `${variant}: Forerunner's own upload ran`).toBeDefined();
+        // Every request, the upload's batch and git's own push, carried exactly our token.
+        expect(lfsBatch.length, `${variant}: the LFS batch was asked`).toBeGreaterThan(0);
+        expect(seen.filter((h) => !accepted(h)), `${variant}: requests without our token`).toEqual(
+          [],
+        );
+        // What git-lfs read for that upload: the person's config and the upload's entries, in a
+        // repository of its own (as `uploadLfs` makes one).
+        const own = mkdtempSync(join(tmpdir(), "fr-lfs-config-"));
+        await run(["git", "init", "-q", own]);
+        const listed = await run(["git", "config", "--includes", "-l", "-z"], {
+          cwd: own,
+          env: upload,
+        });
+        // Each key that matches the batch request, by the address it names (its slash dropped).
+        const values = new Map<string, { at: string; all: string[] }>();
+        for (const entry of listed.stdout.split("\0")) {
+          const nl = entry.indexOf("\n");
+          const key = nl < 0 ? entry : entry.slice(0, nl);
+          const m = /^http\.(.+)\.extraheader$/i.exec(key);
+          if (!m) continue;
+          const at = (m[1] ?? "").replace(/\/+$/, "");
+          if (!batchUrl.startsWith(`${at}/`)) continue;
+          const all = values.get(key)?.all ?? [];
+          values.set(key, { at, all: [...all, nl < 0 ? "" : entry.slice(nl + 1)] });
+        }
+        // git-lfs takes the most specific of them, `<url>` or `<url>/` at random: the LFS
+        // address, where only ours is (the person's stale ones above it are never picked).
+        const deepest = Math.max(...[...values.values()].map((v) => v.at.length));
+        const picked = [...values].filter(([, v]) => v.at.length === deepest);
+        expect(
+          picked.map(([, v]) => v.at),
+          `${variant}: the keys git-lfs may pick`,
+        ).toEqual([`${repo}/info/lfs`]);
+        for (const [key, { all }] of picked)
+          expect(
+            all.filter((v) => v !== ""),
+            `${variant}: what git-lfs sends if it picks ${key}`,
+          ).toEqual([ours]);
+        rmSync(own, { recursive: true, force: true });
+      }
+    },
+  );
+
   /**
    * U-108 round 4 (the recheck of 4bdda6f3): a command that carries the token talks http(s)
    * only, and the clone chose its token from the URL it was given. A person whose own git sends

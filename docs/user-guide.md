@@ -3238,7 +3238,10 @@ not answer:
   Forerunner uploads its content itself, before it pushes the task's branch, to the Git LFS
   storage of the repository it pushes to (on GitHub, the repository's own, with your token).
   Other Git LFS settings in the task's folder do not move the upload elsewhere, and the
-  repository's `.lfsconfig` cannot send it to another server (below).
+  repository's `.lfsconfig` cannot send it to another server (below). One setting of your own
+  does reach it: an `http.<url>.extraheader` in your git config for the repository's Git LFS
+  address (`.../info/lfs`) or an address inside it goes with or in place of your token, and the
+  upload can then fail. One for the repository's own address does not.
 - Without Git LFS set up on this computer, such a file is committed and pushed as an ordinary
   file, as before: Forerunner says nothing about it, and the pull request carries the whole file
   where your repository would keep a pointer.

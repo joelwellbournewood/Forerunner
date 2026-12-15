@@ -106,7 +106,7 @@ export function gitAuthFor(
  * Review of U-110 (round 2): the repository path is written once, with its slash. Git counts
  * `<repo>` and `<repo>/` as equally specific, so our empty entry on `<repo>/`, read after every
  * config file, also clears a human's header on `<repo>`. Git LFS (the smudge filter of a
- * checkout, the pre-push upload) reads the same config but takes the values of one key only,
+ * checkout; a push's upload has `lfsTokenEnv`'s) reads the same config but takes one key only,
  * picking at random between keys that match equally well, and an empty value resets nothing
  * there: with an empty entry on `<repo>` too, about one checkout in five sent no token and
  * failed. Nothing may be added at the repository's address without the token.
@@ -539,7 +539,9 @@ export class GitOps {
     // An empty repository has no commit to check out. A checkout git refuses for a name these
     // rules do not know leaves no half-written folder either. The checkout carries the clone's
     // token as the clone's own checkout did (review of U-110): Git LFS's smudge filter downloads
-    // a private repository's LFS files during it, and that header is its only token.
+    // a private repository's LFS files during it, and that header is its only token. Joined with
+    // U-108: it goes by the address the clone used, so where the person's own insteadOf sends the
+    // clone to ssh or a local path, the checkout carries no token either.
     if (!(await this.resolveRef("HEAD"))) return;
     const out = await this.git(["reset", "--hard", "-q"], {}, used);
     if (out.code !== 0 || out.timedOut) rmSync(this.opts.cwd, { recursive: true, force: true });

@@ -2036,6 +2036,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ...").
   - Still following a redirect with the token: the import and a task's clone, fetch and push
     (GitHub answers a renamed repository with a redirect on its own host).
+  - Found when U-108 joined U-110 (2026-12-15), open in `docs/status/BLOCKERS.md` ("A header in
+    the person's own git config ..."): a header your own git config sets for the repository's
+    Git LFS address (`.../info/lfs`) or an address inside it reaches the upload with or in place
+    of the token, so the upload can fail and nothing is pushed (probe of 20 pushes each: in its
+    place on 10 at `.../info/lfs`, beside it on all 20 at `.../info/lfs/`, in its place on all 20
+    below it). One for the repository's own address does not reach the upload (20 of 20 pushes
+    went through), and git's own requests carried only the token.
 - **Tests (each failed before the fix, or with its guard removed):**
   - `apps/ui/test/real-daemon-repository.test.ts` ("U-108: the Data tab's import on a company
     GitHub server sends the token to that server only"): two recording HTTP fronts, the company
@@ -2145,6 +2152,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     nothing is pushed (at 62024041 git was asked to push to the carriage return one; the tab
     case fails without the check of `git remote get-url --push --all`'s lines); a clone with the
     token when the temporary folder cannot be written (at 62024041 Node's "ENOENT ... mkdtemp").
+  - Joined with U-110, `git-auth.integration.test.ts` ("gives git-lfs our token on every key for
+    a push's LFS upload, and only ours"): with the person's own headers up to the repository's
+    address, the upload's batch request and git's push carry only the token, and the keys
+    git-lfs may pick for the upload hold only ours; with an empty entry added at the LFS address
+    (git's layout there) a request goes without the token. `git.test.ts` checks the same of
+    `lfsTokenEnv`'s entries.
 - **Check in the app:**
   1. On Settings → Accounts and keys with your GitHub token set (github.com), open a project's
      Data tab. Under Import, choose source **github**, type a private repository of yours as

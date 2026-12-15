@@ -134,8 +134,8 @@ with their milestone.
   the repository path). The repository path is written once, with its slash: git counts
   `<repo>` and `<repo>/` as equally specific, so that empty entry, read after every config
   file, also clears a header the human's config has on `<repo>`. Git LFS (the smudge filter
-  of a checkout, the upload of git-lfs's pre-push hook) reads the same entries but takes the
-  values of one key only, picking at random between keys that match a request equally well,
+  of a checkout; a push's upload has `lfsTokenEnv()`'s entries since U-108) reads the same
+  entries but takes the values of one key only, picking at random between keys that match a request equally well,
   sends every non-empty value of that key, and treats an empty value as no reset: so nothing is
   written at the repository's address without the token. Review of U-110 (round 2): an empty
   entry on `<repo>` as well made git-lfs send no token about one checkout in five ("Git
@@ -215,8 +215,15 @@ with their milestone.
   in the folder), `core.askPass=`, and for an http(s) push URL `lfs.url` and `lfs.pushurl`
   pinned to its LFS address (`<url>.git/info/lfs`), and the token's header on one key at that
   address (`lfsTokenEnv()`: `tokenScope()`'s key with only the unscoped and origin resets, never
-  the path's own; an address outside `GitAuth.origin` gets none). Git-lfs there reads none of the
-  folder's config files, its `.lfsconfig` or its hooks: no `lfs.url`, `remote.<r>.lfsurl`,
+  the path's own; an address outside `GitAuth.origin` gets none). The person's own config does
+  reach git-lfs there (probe of the join with U-110, 2026-12-15, git-lfs 3.4.1, 20 pushes each):
+  a header it puts on `<repo>`, `<repo>/` or `<repo>/info` is less specific than ours and never
+  went with the upload (20 of 20 pushes went through), but one on the LFS address is a key
+  git-lfs may pick in place of ours (10 of 20 uploads failed), one on that address with its
+  slash goes beside ours (20 of 20 failed at the stand-in, which takes one header) and one below
+  it replaces ours (20 of 20 failed); git's own requests carried only ours (BLOCKERS.md, "A
+  header in the person's own git config"). Git-lfs there reads none of the folder's config
+  files, its `.lfsconfig` or its hooks: no `lfs.url`, `remote.<r>.lfsurl`,
   `lfs.standalonetransferagent`, `lfs.customtransfer.*`, `lfs.<url>.access`, credential helper,
   `http.<url>.extraheader`, `url.<x>.insteadOf`, `http.proxy` or `include.path` written there
   steers the upload. What guards that is the clean repository and the push URL check below; the
@@ -1688,8 +1695,10 @@ turned off. So such a repository gets no copy on that computer, and the refusal 
   is removed and a `ForerunnerError("validation", cannotHoldSentence(names))` is thrown with
   `details: { reason: CANNOT_HOLD_REASON, paths }` (`cannotHoldOf` reads it back). None: `reset
   --hard -q` checks the files out (an empty repository has nothing to check out); a checkout git
-  still refuses removes the folder before the error. That checkout runs under the clone URL's
-  token header (`git(args, extra, url)`), as the clone itself does: Git LFS's smudge filter
+  still refuses removes the folder before the error. That checkout runs under the clone's token
+  header (`git(args, extra, used)`, the address `urlGitUses` read since the join with U-108, so a
+  person's insteadOf to ssh or a local path leaves it without the token as it leaves the clone),
+  as the clone itself does: Git LFS's smudge filter
   downloads a private repository's LFS files during it, and its only token is that header
   (`credential.helper` is emptied). Review of U-110: the first version ran it without the URL, so
   such a copy failed at its first LFS file ("could not read Username"); at 04149e7e the clone

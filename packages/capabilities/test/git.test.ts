@@ -587,6 +587,12 @@ describe("GitOps", { timeout: 120_000 }, () => {
     const clone = calls.find((c) => c.argv.includes("clone"));
     expect(clone?.env.GIT_ALLOW_PROTOCOL).toBeUndefined();
     expect(headerEntries(clone?.env ?? {})).toEqual([]);
+    // Joined with U-110, whose checkout after the clone carries the clone's token for Git LFS:
+    // it follows the same address, so it carries neither either.
+    const checkout = calls.find((c) => c.argv.includes("reset"));
+    expect(checkout, "the checkout ran").toBeDefined();
+    expect(checkout?.env.GIT_ALLOW_PROTOCOL).toBeUndefined();
+    expect(headerEntries(checkout?.env ?? {})).toEqual([]);
   });
 
   // U-108 round 5 (the reviews of 62024041): the person's insteadOf often sits in a file their
@@ -689,7 +695,8 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(headerEntries(push?.env ?? {}).filter(([, v]) => v !== "")).toEqual([
       ["http.https://github.com/acme/service.git/.extraheader", basic],
     ]);
-    // A push runs Git LFS's upload (its pre-push hook) under the same entries: the same holds.
+    // The same holds for the push's entries. (No git-lfs runs under them since U-108: hooks are
+    // off, and Forerunner uploads a push's LFS files itself under `lfsTokenEnv`'s, below.)
     expect([...lfsPicks(push?.env ?? {}, remote).values()]).toEqual([[basic]]);
     // Local commands never see the header.
     calls.length = 0;
@@ -1097,6 +1104,15 @@ describe("GitOps", { timeout: 120_000 }, () => {
     // Exactly one key at the address's path, with or without its slash.
     const atPath = entries.filter(([k]) => k.startsWith(`http.${endpoint}`));
     expect(atPath).toHaveLength(1);
+    // Joined with U-110: whichever key at the LFS address git-lfs picks, it sends our token and
+    // only it, and nothing at or below the repository's address is left without it.
+    const env = lfsTokenEnv(endpoint, auth);
+    expect([...lfsPicks(env, endpoint).values()]).toEqual([
+      [`AUTHORIZATION: basic ${Buffer.from("x-access-token:tok").toString("base64")}`],
+    ]);
+    expect(
+      entries.filter(([k, v]) => k.startsWith("http.https://github.com/acme/assets.git") && !v),
+    ).toEqual([]);
     // An address outside the token's origin gets nothing, and no token means nothing.
     expect(lfsTokenEnv("https://lfs.example.test/assets/info/lfs", auth)).toEqual({});
     expect(lfsTokenEnv(endpoint, undefined)).toEqual({});
