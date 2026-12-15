@@ -36,6 +36,9 @@ import type { GitOps } from "./git.ts";
  * push of a task branch checks in code that the branch tracks nothing under it (`GitOps.push`'s
  * `neverPush`), because `git add -f` gets past an exclude.
  *
+ * The project's folder itself is a folder of its own at the copy in and again at the copy back
+ * (`plainFolder`: no link, no junction, no other folder's name; U-113, review of 8d3b8014).
+ *
  * Copy in: every regular file of the project's folder, never through a link (a link or a
  * Windows junction is skipped with a log line), never a path that resolves outside the folder.
  * A marker in the worktree's `.git` records the copy in (the folder and a hash of each file)
@@ -61,6 +64,14 @@ export const LOCAL_ONLY_LINE = "Never uploaded. Agents can read and change it.";
  */
 export const LOCAL_ONLY_TRACKED_LINE =
   "No Local only folder here: this repository already has a folder of that name.";
+
+/**
+ * The sentence for a copy whose `Local only` is a link (U-113, review of 8d3b8014): no run gets
+ * it, and nothing is written through it. Settling the copy makes the folder again once the link
+ * is gone (every poll of the default branch's head settles it).
+ */
+export const LOCAL_ONLY_LINKED_LINE =
+  'No Local only folder here: "Local only" in this copy is a link, and Forerunner writes no file through a link. Remove the link and Forerunner makes the folder again.';
 
 /**
  * Forerunner's own folder of a review's try (`loop/try-plan.ts` `TRY_FOLDER`: samples, a server
@@ -236,6 +247,24 @@ function hashOf(file: string): string {
 }
 
 /**
+ * Whether `abs` is a folder of its own (U-113, review of 8d3b8014): a folder, not a link or a
+ * junction (one to `lstat`), whose real path is its parent's real path with its own name. On a
+ * disk that folds capitals (Windows, macOS) a link a repository tracks as `local only` answers to
+ * `Local only`: `lstat` sees the link, and a folder of another name shows in its real path. The
+ * person's Local only files are read from and written back to such a folder only; a folder
+ * above it may be a link (macOS' /var is one), which is not a write through a link of the tree.
+ */
+export function plainFolder(abs: string): boolean {
+  try {
+    const st = lstatSync(abs);
+    if (st.isSymbolicLink() || !st.isDirectory()) return false;
+    return realpathSync.native(abs) === join(realpathSync.native(dirname(abs)), basename(abs));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The regular files under `root`, by relative path with forward slashes, never through a link:
  * a link (a Windows junction is one to `lstat`) is skipped and named in `skipped`, and so is a
  * path whose real location is outside `root`. A `root` that is itself a link holds nothing.
@@ -353,7 +382,10 @@ export interface LocalOnlyCopyIn {
 /**
  * The project's Local only folder (`source`) copied into `<worktree>/Local only` before a run,
  * with the marker written first (`copying`, then `in`). A worktree copy left from before (a run
- * that never copied back) must be recovered first (`copyLocalOnlyBack`); this replaces it.
+ * that never copied back) must be recovered first (`copyLocalOnlyBack`); this replaces it. A
+ * `source` that is not a folder of its own (`plainFolder`: a link, a junction, another folder's
+ * name) is refused with `path_not_allowed` before anything is written, so no marker names it
+ * and nothing is copied back through it (U-113, review of 8d3b8014).
  */
 export function copyLocalOnlyIn(opts: {
   source: string;
@@ -362,6 +394,11 @@ export function copyLocalOnlyIn(opts: {
   now: string;
 }): LocalOnlyCopyIn {
   const { source, worktree } = opts;
+  if (!plainFolder(source))
+    throw new ForerunnerError(
+      "path_not_allowed",
+      `the project's Local only folder is a link or not a folder of its own; nothing copied in: ${source}`,
+    );
   const dest = join(worktree, LOCAL_ONLY_DIR);
   const { files, skipped } = regularFilesUnder(source);
   for (const s of skipped)
@@ -644,16 +681,25 @@ export function copyLocalOnlyBack(worktree: string): LocalOnlyCopyBack | null {
       logger.info("Local only: a link or an outside path was not copied back", {
         path: `${LOCAL_ONLY_DIR}/${s}`,
       });
+    // U-113 (review of 8d3b8014): the project's folder itself is still a folder of its own. A
+    // refresh of the copy during the run can put a link in its place (a tracked `local only` on
+    // a disk that folds capitals), and safeTarget checks only the folders below it.
+    const sourceOk = plainFolder(marker.source);
+    if (!sourceOk)
+      logger.warn("Local only: the project's folder is a link now, or gone; nothing copied back", {
+        files: files.size,
+      });
     for (const [rel, abs] of files) {
       const agent = hashOf(abs);
       const atCopyIn = marker.files[rel] ?? null;
       if (agent === atCopyIn) continue; // not changed in the run
-      const target = safeTarget(marker.source, rel);
+      const target = sourceOk ? safeTarget(marker.source, rel) : null;
       if (!target) {
         out.skipped.push(rel);
-        logger.info("Local only: a path through a link in the project's folder was not written", {
-          path: `${LOCAL_ONLY_DIR}/${rel}`,
-        });
+        if (sourceOk)
+          logger.info("Local only: a path through a link in the project's folder was not written", {
+            path: `${LOCAL_ONLY_DIR}/${rel}`,
+          });
         continue;
       }
       const person = currentHash(target);

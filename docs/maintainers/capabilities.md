@@ -731,12 +731,19 @@ with their milestone.
   `trackedUnder(rev, folders)` reads the files a commit tracks under them (`-z`, raw names).
   `PrTaskExecutorDeps.localOnlyFor(task)` names the project's folder (in its copy, runtime.md);
   `execute` wraps the inner run (`withLocalOnly`): a copy an earlier run left is copied back
-  first, then `copyLocalOnlyIn` (regular files only, a link or a junction skipped with a log
+  first, then `copyLocalOnlyIn` (the project's folder itself refused with `path_not_allowed`
+  before any marker when it is not a folder of its own: `plainFolder`, `lstat` sees no link or
+  junction and its real path is its parent's real path with its own name, so a link that answers
+  to `Local only` on a disk that folds capitals is refused, while a folder above it may be a link,
+  as macOS' /var is; regular files only, a link or a junction skipped with a log
   line, a path resolving outside the folder refused; the marker `.git/forerunner-local-only.json`
   written before, `copying` then `in`, with each file's hash), the run, and `copyLocalOnlyBack`
   in a `finally`: only files the run changed or added are written back (through a temporary file
   and a rename), a file the run deleted stays, nothing is written through a link in the
-  person's folder, and a file the person changed since the copy in keeps their version while the
+  person's folder, nor into a project's folder that is no longer a folder of its own
+  (`plainFolder` again: a refresh of the copy during the run can put a link in its place, and
+  `safeTarget` checks only the folders below it; nothing is copied back then, with a warning,
+  U-113, review of 8d3b8014), and a file the person changed since the copy in keeps their version while the
   agent's is kept beside it (`besideName`: "notes (from Write the page).txt"); the worktree's
   copy and the marker are removed. `keptBesideSentence` is put first in the task's result
   summary (never the PR body or the commit). `recoverLocalOnly()` (compose, at the start) and
@@ -771,7 +778,9 @@ with their milestone.
   changed files; the person's change kept with the agent's beside it and the sentence; an agent's
   own commit refused at the push; a link out of the folder, a junction on Windows, never
   followed; a run killed after the copy in recovered; a task branch that tracks a folder named
-  Local only gets none and its PR keeps the repository's) and `test/git.test.ts` "a push never
+  Local only gets none and its PR keeps the repository's; and, red at 8d3b8014, a project's
+  folder that is a link, or becomes one during the run, has nothing copied in or back through
+  it) and `test/git.test.ts` "a push never
   carries Local only", "a checkout never replaces the person's ignored file", "a tree whose
   Local only holds a '..' folder moves no file outside the copy" (a raw tree served by the
   remote; nothing beside the copy moves, and git refuses the checkout), "a tree whose Local only

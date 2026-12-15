@@ -897,6 +897,40 @@ describe("this computer's copy: one lock per copy, and its Local only folder (me
     await w.close();
   });
 
+  it("a Local only folder in the copy that is a link is given to no run, and Files says why; once the link is gone the folder is made again (review of 8d3b8014, U-113)", async () => {
+    // What a disk that folds capitals makes of a tracked "local only" link, or a link put in
+    // the folder's place. Before: the folder's check followed the link (statSync), so each run
+    // got it, and the copy back wrote the run's files where it points.
+    const w = await loopWorld();
+    const project = await w.store.project.patch(w.project, { repos: ["o/sample"] });
+    const { root, bare } = await bareRepo();
+    const { docs } = await docsFor(w, root, bare);
+    await docs.refreshCopy(project);
+    const local = join(root, "worktrees", w.project, "Local only");
+    expect(docs.localOnlyFolder(project)).toBe(local);
+    const outside = join(root, "outside");
+    mkdirSync(outside);
+    await rm(local, { recursive: true, force: true });
+    symlinkSync(outside, local, "junction");
+    await docs.refreshCopy(project);
+    expect(docs.localOnlyFolder(project)).toBeNull();
+    expect(docs.copyView(project)?.localOnly).toEqual({
+      folder: null,
+      line: 'No Local only folder here: "Local only" in this copy is a link, and Forerunner writes no file through a link. Remove the link and Forerunner makes the folder again.',
+    });
+    expect(readdirSync(outside)).toEqual([]);
+    // The person removes the link: the next refresh makes the folder again.
+    await rm(local, { recursive: true, force: true });
+    await docs.refreshCopy(project);
+    expect(docs.localOnlyFolder(project)).toBe(local);
+    expect(docs.copyView(project)?.localOnly).toEqual({
+      folder: local,
+      line: "Never uploaded. Agents can read and change it.",
+    });
+    expect(readdirSync(outside)).toEqual([]);
+    await w.close();
+  });
+
   it("a repository that starts tracking files in Local only after the copy made the folder: the refresh loses none of the person's files, keeps the ones in the way as '(yours)', and Files says so (review of merged-copy)", async () => {
     // Before: the refresh's `checkout -B main origin/main` overwrote the person's ignored
     // `Local only/notes.txt` with the repository's without a word (git's default for ignored

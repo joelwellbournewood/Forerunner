@@ -1,10 +1,10 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import {
@@ -24,10 +24,12 @@ import {
   keepLocalOnlyFromCheckout,
   LOCAL_ONLY_DIR,
   LOCAL_ONLY_LINE,
+  LOCAL_ONLY_LINKED_LINE,
   LOCAL_ONLY_TRACKED_LINE,
   localOnlyTakenLine,
   NEVER_PUSHED,
   type PullRequestInfo,
+  plainFolder,
   type RepoRef,
   readForerunnerMarker,
   regularFilesUnder,
@@ -504,6 +506,15 @@ export function readCopyRecord(dir: string): CopyRecord | null {
   }
 }
 
+/** Whether `abs` is a link (a Windows junction is one to `lstat`), dangling too. */
+function linkAt(abs: string): boolean {
+  try {
+    return lstatSync(abs).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 /** The kept paths (relative to the copy) that are still there. */
 function stillThere(dir: string, kept: readonly string[] | undefined): string[] {
   return (kept ?? []).filter((k) => existsSync(join(dir, ...k.split("/"))));
@@ -737,7 +748,10 @@ export class ProjectDocs implements ProjectDocsPort {
                   ),
                 ),
               }
-            : null,
+            : record?.localOnly === "folder" && linkAt(join(dir, LOCAL_ONLY_DIR))
+              ? // U-113 (review of 8d3b8014): a link in the folder's place is no run's folder.
+                { folder: null, line: LOCAL_ONLY_LINKED_LINE }
+              : null,
       // R-copystuck: the copy stopped following what is merged, and why.
       ...(record?.stopped
         ? { stopped: { ...record.stopped, line: copyStoppedLine(record.stopped) } }
@@ -747,19 +761,18 @@ export class ProjectDocs implements ProjectDocsPort {
 
   /**
    * The project's Local only folder in its copy (`<copy>/Local only`), which each task's run
-   * gets in its worktree; null for a project without a repository, before the copy exists, and
-   * for a repository that already tracks a folder of that name.
+   * gets in its worktree; null for a project without a repository, before the copy exists, for
+   * a repository that already tracks a folder of that name, and when
+   * `<copy>/Local only` is not a folder of its own (`plainFolder`: a link, a junction, or on a
+   * disk that folds capitals a folder of another name; U-113, review of 8d3b8014: the check
+   * followed a link there, and each run's files were copied back where it points).
    */
   localOnlyFolder(project: Pick<ProjectRow, "id" | "repos">): string | null {
     if (!repositoryOf(project)) return null;
     const dir = this.copyDir(project.id);
     if (readCopyRecord(dir)?.localOnly !== "folder") return null;
     const folder = join(dir, LOCAL_ONLY_DIR);
-    try {
-      return statSync(folder).isDirectory() ? folder : null;
-    } catch {
-      return null;
-    }
+    return plainFolder(folder) ? folder : null;
   }
 
   /** `<worktreeRoot>/previews/<project id>`: where a project's pull request preview lives. */

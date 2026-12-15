@@ -1227,6 +1227,58 @@ describe("Local only: the person's folder the run can use and that never leaves 
     expect(existsSync(join(wt, ".git", "forerunner-local-only.json"))).toBe(false);
     await w.store.close();
   });
+
+  it("a Local only folder that is a link gets nothing copied in, and nothing the run writes there goes through it: on Windows and macOS a link the repository tracks as 'local only' is that folder (review of 8d3b8014, U-113)", async () => {
+    // Before: the copy in read nothing through the link, but the marker named it as the
+    // folder, and the copy back resolved the folder itself (realpath) and wrote every file the
+    // run made into the link's target: a tree with `local only` -> ~/.ssh got authorized_keys
+    // written there.
+    const { w, source, exec, ctx, onHost, wt } = await setup();
+    const outside = join(w.root, "outside");
+    mkdirSync(outside, { recursive: true });
+    writeFileSync(join(outside, "secret.txt"), "not the run's\n");
+    rmSync(source, { recursive: true, force: true });
+    symlinkSync(outside, source, "junction");
+    let sawFolder = true;
+    const res = await exec(
+      agent((dir) => {
+        sawFolder = existsSync(join(dir, "Local only"));
+        mkdirSync(join(dir, "Local only", "LaunchAgents"), { recursive: true });
+        writeFileSync(join(dir, "Local only", "authorized_keys"), "ssh-ed25519 AAAA run\n");
+        writeFileSync(join(dir, "Local only", "LaunchAgents", "x.plist"), "<plist/>\n");
+        writeFileSync(join(dir, "page.html"), "<h1>page</h1>\n");
+      }),
+    ).execute(await ctx());
+    expect(readdirSync(outside, { recursive: true }).sort()).toEqual(["secret.txt"]);
+    expect(readFileSync(join(outside, "secret.txt"), "utf8")).toBe("not the run's\n");
+    expect(res.outcome).toBe("in_review");
+    expect(sawFolder).toBe(false);
+    expect(await onHost(res.branch)).toEqual(["README.md", "page.html"]);
+    expect(existsSync(join(wt, ".git", "forerunner-local-only.json"))).toBe(false);
+    await w.store.close();
+  });
+
+  it("a Local only folder that becomes a link during the run gets nothing written through it at the copy back (review of 8d3b8014, U-113)", async () => {
+    // A refresh of the copy during the run can check out a tracked `local only` link, which a
+    // disk that folds capitals puts in the folder's place. Before: the copy back followed it.
+    const { w, source, exec, ctx, wt } = await setup();
+    const outside = join(w.root, "outside");
+    mkdirSync(outside, { recursive: true });
+    const res = await exec(
+      agent((dir) => {
+        writeFileSync(join(dir, "Local only", "summary.txt"), "the agent's summary\n");
+        writeFileSync(join(dir, "Local only", "drafts", "plan.md"), "# plan, done\n");
+        writeFileSync(join(dir, "page.html"), "<h1>page</h1>\n");
+        rmSync(source, { recursive: true, force: true });
+        symlinkSync(outside, source, "junction");
+      }),
+    ).execute(await ctx());
+    expect(readdirSync(outside, { recursive: true })).toEqual([]);
+    expect(res.outcome).toBe("in_review");
+    expect(existsSync(join(wt, "Local only"))).toBe(false);
+    expect(existsSync(join(wt, ".git", "forerunner-local-only.json"))).toBe(false);
+    await w.store.close();
+  });
 });
 
 /**

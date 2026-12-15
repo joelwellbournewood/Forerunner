@@ -9128,7 +9128,11 @@ default branch as the host has it after every merge, not only at a session's end
   folder, line }`, null for a project without a repository; read from the record, no git): the
   Files tab says "This computer's copy of <repo>. As merged on GitHub, updated 14:05." and shows
   Local only with "Never uploaded. Agents can read and change it." and its own Open folder, or
-  "No Local only folder here: this repository already has a folder of that name.". While the
+  "No Local only folder here: this repository already has a folder of that name.", or, when the
+  record says folder but `<copy>/Local only` is a link (`LOCAL_ONLY_LINKED_LINE`, U-113, review of
+  8d3b8014), 'No Local only folder here: "Local only" in this copy is a link, and Forerunner
+  writes no file through a link. Remove the link and Forerunner makes the folder again.' (the next
+  refresh makes it once the link is gone). While the
   copy cannot follow (R-copystuck), `copy.stopped` carries `reason`, `files` and `line`
   (`copyStoppedLine`: "You changed README.md in this copy, and a merge changed it too: move your
   change out of the way and the copy follows again.", "notes.md in this copy is in the way of a
@@ -9140,7 +9144,10 @@ default branch as the host has it after every merge, not only at a session's end
   `project-overview.test.tsx` (R-copystuck).
 
 **Local only around a run** (`@forerunner/capabilities` `local-only.ts`, capabilities.md):
-`PrTaskExecutorDeps.localOnlyFor` is `ProjectDocs.localOnlyFolder`; the PR executor copies the
+`PrTaskExecutorDeps.localOnlyFor` is `ProjectDocs.localOnlyFolder`, null unless
+`<copy>/Local only` is a folder of its own (capabilities' `plainFolder`: no link or junction, and
+its real path ends in its own name; U-113, review of 8d3b8014: a `statSync` followed a link there,
+and each run's Local only files were copied back where it pointed); the PR executor copies the
 folder into the task's worktree before the inner run and back after it, removes the worktree's
 copy, and recovers one a crash left at the next run and at compose (`executor.recoverLocalOnly()`
 before any session starts). The review never sees it: the copy is gone by then,
@@ -9154,7 +9161,8 @@ Tests: `test/loop-docs.test.ts` (the lock: a watcher refresh during a status wri
 end on main; the folder survives a docs write and a refresh; a tracked folder gets the
 sentence; a repository that starts tracking files in Local only: none of the person's lost, the
 ones in the way "(yours)", the line across a restart; the same for a docs write's checkout of
-fr/status), `test/merged-copy.test.ts` (a merge the session makes is in Files at once; the record
+fr/status; red at 8d3b8014, a `Local only` in the copy that is a link is given to no run, with
+the sentence, until it is gone), `test/merged-copy.test.ts` (a merge the session makes is in Files at once; the record
 and Local only across a restart), `test/local-only-evidence.test.ts`, `test/executor-brief.test.ts`,
 and the real-daemon block "this computer's copy follows every merge" (a PR and a docs PR merged on
 the fake GitHub, one watcher poll, no session; a project made from a brief, with no poll; Local
