@@ -15,6 +15,82 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-15 12:33 UTC (4775831f's Windows CI failures fixed, U-108 joined; step 3 at 27 of 27 once CI is green)
+
+**Head: this status note**, on top of the fixes for the Windows CI failures on 4775831f (below),
+which sit on the join of U-108 (`fix/step3-tokens` at 8d0b7380) onto the join of U-109 and U-110
+at 4775831f. 4775831f went to `claude/nifty-knuth-f9udt0` at 09:50 UTC; its note, the 08:13
+section below, was written before the U-108 join was done: where it says the U-108 join is in
+progress, this section is that join. This head goes to the work branch with the next push, and
+step 3 is at 27 of 27 once CI on it is green.
+
+- **CI on 4775831f:** the push of 4775831f at 09:50 UTC ran CI, and three Windows test jobs
+  failed, from two causes. No other job failed.
+  - **Unit tests 2 of 3:** the hostile-repository import case (`data-import-github.test.ts`, a
+    tree holding `../escape.txt` and `.git/config`) met the Windows-names check before git's
+    refusal: the check read `..` as a name Windows cannot hold, so the import was refused with
+    "Windows cannot hold ../escape.txt ..." instead of git's own refusal.
+  - **Unit tests 3 of 3 and UI unit tests 2 of 2:** a test (`windows-names-copy.test.ts`, and
+    `real-daemon-wincopy.test.ts` in the UI suite) could not create a root name `a:b.txt` in its
+    stand-in repository on Windows, because Git for Windows reads `a:` as a drive letter and
+    refuses the path, even with `core.protectNTFS` off. Linux git holds it, so both were green on
+    Linux.
+- **This head fixes both** (Windows CI has not run the fixes yet; the next push's CI does):
+  - the import case: ece9d40f (capabilities: Local only's walk skips a tracked path with a "." or
+    ".." name) and d809317a (platform: the names check leaves "." and ".." to git, so a ".." tree
+    ends with git's refusal on Windows too);
+  - the drive-letter name: 1904e31a (testenv: the stand-in refuses a path Git for Windows reads
+    as a drive, on every computer): the fixtures use `ab:c.txt`, and the stand-in refuses a name
+    like `a:b.txt` on Linux too, so a Linux run catches it;
+  - from the review of those fixes: 1a5a4b6d (test(capabilities): the Windows-only clone case
+    reads git's failing exit instead of throwing), afb7c901 (test(ui): the copy's listing also
+    checks for "ab", the name a stray write of ab:c.txt lists as on Windows) and 3d3d9c5f (docs:
+    the CHANGELOG leaves out fixes to behaviour no release had; where CON.txt was seen on
+    Windows).
+- **U-108, what it does for a person:** your GitHub token goes only to the GitHub server it is
+  for (the Data tab's import from a company server, a skill source that moved). A clone, fetch or
+  push goes where your own git's `insteadOf` sends it, so when your git sends GitHub to ssh it
+  works over ssh with your own key. A push to an address with a line break or another control
+  character, which a run can write into its folder's git, is refused with words; Forerunner's own
+  push of a task never goes to the default branch and runs no hook; and a task's Git LFS files are
+  uploaded with your token before the push.
+- **Where U-108 meets the work already joined** (each checked on the joined code):
+  - The push's Git LFS upload (U-108) with U-110's token scope: 20 pushes for each place a
+    person's own header can sit. One for the repository's address (with or without a slash, or
+    `/info`) never reached the upload: 20 of 20 pushes went through. One for its Git LFS address
+    (`.../info/lfs`) went with the upload instead of the token on 10 of 20 (10 failed); one with
+    a slash went with the token on all 20, and one below it instead of the token on all 20 (all 40
+    failed). Git's own requests carried only the token in every case. No setting can fix it
+    (git-lfs reads an empty value as no header), so the CHANGELOG, the user guide,
+    `docs/status/BLOCKERS.md` and U-108 name it. A new case in
+    `git-auth.integration.test.ts` shows the upload's settings give git-lfs only the token on the
+    Git LFS address; a change that adds an empty entry there turned it red.
+  - U-110's checkout after the clone (so Git LFS gets the token) goes by the address the clone
+    used: where your `insteadOf` sends the clone to ssh, the checkout carries no token either. A
+    change back to the plain address turned the `git.test.ts` case red. U-108's 12 setups
+    (clone, fetch, push, branch delete) all pass on the joined code; with the ssh rule in a file
+    your config includes with `includeIf`, the clone goes over ssh and the token stays in the
+    environment of your own ssh command, sent nowhere (ADR 0007; the user guide now says so).
+  - No clash found elsewhere: U-110's names Windows cannot hold and GitHub's limit (their unit
+    cases, `windows-names-copy.test.ts` and `pr-executor.test.ts`, pass in the full check); the
+    skill source read clones with no checkout (the U-112 with ci-win-skillsauth case passed); a push
+    refused for its address fails with that sentence and is not kept for GitHub's limit
+    (`pr-executor.test.ts`); every git call with the token goes through `gitAuthFor` and `GitOps`.
+- **Windows CI** (`docs/maintainers/testing.md`, "The shards after the U-108 join"): 690 unit
+  files cut 230, 230 and 230 (two new files in shard 1, three files at the cuts moved on), and
+  the UI suite 168 files, 84 and 84, unchanged. Predicted from 72de8ccb's file times, the jobs
+  with the margin are 28.3, 16.9 and 33.0 minutes (unit) and 26.9 and 25.3 (UI); on a runner 1.5
+  times slower the longest is unit shard 3 at 47.5, 50.0 with the clone's assumed cost: no new
+  shard.
+- **Step 3: 27 of 27 once CI on this head is green** (U-108's three, pushtoken, importtoken and
+  httptokentest, added to the 24).
+- **Money:** this join spent no real-model money (every case uses the fake provider).
+- **Next:** step 4 as the 01:54 note says.
+- **Known limits, written down where named:** the person's header for the Git LFS address
+  (above; `docs/status/BLOCKERS.md`); `dependent-branches-merge.test.ts` alone bounds unit shard
+  3: at its slowest time measured (2081 s), with the local 2.3% more and the clone's assumed cost,
+  the job is 52.5 of its 60 minutes with the margin. It is the next file to split.
+
 ## Status at 2026-12-15 08:13 UTC (U-109 and U-110 joined; step 3 at 24 of 27 once CI is green)
 
 **Head: this status note**, on top of the join of U-109 and U-110 (`merge/step3-sg`) onto
