@@ -180,8 +180,10 @@ a name that is not a folder (Git for Windows checks a link out as a file without
 make links); names not there yet end the walk (what makes them makes real folders), and an `abs`
 not strictly inside `dir` is refused as ".". `writableTreePath(dir, treePath)` is both.
 `notWrittenSentence(paths)` is the markdown sentence for what a writer left out ("Not written:
-`notes/x.md`. Forerunner writes no file outside the repository's folder, into its .git folder or
-through a link."), at most five names, each a code span so a name carries no link. Used by capabilities' Local only walk (`keepLocalOnlyFromCheckout`,
+`notes/x.md`. Forerunner writes no file outside the repository's folder, into its .git folder,
+through a link, or where the repository has a file in place of a folder."; the last reason is
+`linkOnTheWay`'s file above the path, such as a tree's file `docs` where a doc goes into `docs/`,
+named since the review of 8d3b8014), at most five names, each a code span so a name carries no link. Used by capabilities' Local only walk (`keepLocalOnlyFromCheckout`,
 `dropKeptSame`) and by the writers in memory and runtime that join a tree's path or a fixed name
 onto a copy (memory.md, runtime.md), and `linkOnTheWay` by the writers into a project's folder,
 where a run in the sandbox can leave a link (the status, the decision record and the folder's

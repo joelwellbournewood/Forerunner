@@ -133,10 +133,10 @@ describe("tree paths", () => {
     expect(
       notWrittenSentence(["a/../../outside.txt", ".git/hooks/post-checkout", "notes/x.md"]),
     ).toBe(
-      "Not written: `a/../../outside.txt`, `.git/hooks/post-checkout` and `notes/x.md`. Forerunner writes no file outside the repository's folder, into its .git folder or through a link.",
+      "Not written: `a/../../outside.txt`, `.git/hooks/post-checkout` and `notes/x.md`. Forerunner writes no file outside the repository's folder, into its .git folder, through a link, or where the repository has a file in place of a folder.",
     );
     expect(notWrittenSentence(["[x](https://example.test)`y`"])).toBe(
-      "Not written: `` [x](https://example.test)`y` ``. Forerunner writes no file outside the repository's folder, into its .git folder or through a link.",
+      "Not written: `` [x](https://example.test)`y` ``. Forerunner writes no file outside the repository's folder, into its .git folder, through a link, or where the repository has a file in place of a folder.",
     );
     expect(notWrittenSentence(["1", "2", "3", "4", "5", "6", "7"])).toMatch(
       /^Not written: `1`, `2`, `3`, `4`, `5` and 2 more\. /,

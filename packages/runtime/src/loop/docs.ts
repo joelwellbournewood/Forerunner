@@ -1595,7 +1595,8 @@ export class ProjectDocs implements ProjectDocsPort {
       );
       commit = made.committed ? made.sha : null;
     } catch (e) {
-      // The status file is written either way; the history is a convenience.
+      // A failed commit fails nothing: the status file is written (unless the write above was
+      // refused, which is thrown below), and the history is a convenience.
       this.logger.warn("the session's work was not committed in the folder", {
         projectId: project.id,
         error: errorMessage(e),

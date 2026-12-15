@@ -9346,7 +9346,8 @@ no store, git host or file system, so the UI's fake daemon imports it).
   checks a link out as a file, the write failed and the scaffold with it). Such a file is left
   out, logged (`notWritten`) and named in the comment and the description with
   `notWrittenSentence` ("Not written: `notes/x.md`. Forerunner writes no file outside the
-  repository's folder, into its .git folder or through a link."). A branch whose tree holds a
+  repository's folder, into its .git folder, through a link, or where the repository has a file in
+  place of a folder."). A branch whose tree holds a
   "..", ".git" or (on Windows) a backslash name never reaches the rebuild: `checkout` puts the
   copy on the branch first, and git refuses those names in any checkout (the doc scaffold fails
   with git's "invalid path" and nothing is written); the rebuild checks them all the same. The

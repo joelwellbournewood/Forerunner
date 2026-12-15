@@ -114,7 +114,9 @@ function codeSpan(text: string): string {
  * The sentence for the files of a tree a writer left out (`writableTreePath` refused them), as
  * markdown for a pull request or its comment: at most five names, each as code, so a name can
  * carry no link or formatting. "Not written: `a/../../x.txt` and `notes/x.md`. Forerunner writes
- * no file outside the repository's folder, into its .git folder or through a link."
+ * no file outside the repository's folder, into its .git folder, through a link, or where the
+ * repository has a file in place of a folder." The last reason is `linkOnTheWay`'s plain file
+ * above the path (a tree's file `docs` where a doc goes into `docs/`; review of 8d3b8014).
  */
 export function notWrittenSentence(paths: readonly string[]): string {
   const shown = paths.slice(0, 5).map(codeSpan);
@@ -125,5 +127,5 @@ export function notWrittenSentence(paths: readonly string[]): string {
       : shown.length <= 1
         ? (shown[0] ?? "")
         : `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
-  return `Not written: ${list}. Forerunner writes no file outside the repository's folder, into its .git folder or through a link.`;
+  return `Not written: ${list}. Forerunner writes no file outside the repository's folder, into its .git folder, through a link, or where the repository has a file in place of a folder.`;
 }
