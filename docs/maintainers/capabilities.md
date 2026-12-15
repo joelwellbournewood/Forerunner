@@ -209,13 +209,20 @@ with their milestone.
   `commitAllExcept` add through `addAll`: `git add -A -- . ':(exclude,literal)<path>'` for each
   path `nestedRepositories()` names (the index's gitlinks, mode 160000, and each untracked folder
   `ls-files --others --exclude-standard` lists as "path/", which git does for a folder that holds
-  a repository), plain `git add -A` when there is none. `commitAll` commits when
+  a repository), plain `git add -A` when there is none. `nestedByKind()` keeps the two apart:
+  a gitlink the index tracks whose folder still holds a `.git` (folder or file, by `lstat`) is
+  left out of `git add -A` and then gets the pointer the run left with
+  `git update-index -- <path>`, which reads that repository's HEAD (`resolve_gitlink_ref`) and
+  runs nothing in it; one whose `.git` is gone (the run removed the submodule) is not left out,
+  and `git add -A` records the removal. Red at 984fc809, which left every gitlink out: a new
+  commit the run checked out in the project's own submodule kept the old pointer, and its
+  removal was dropped. `commitAll` commits when
   `git diff --cached --quiet --ignore-submodules=dirty` says the index differs from HEAD (no
   work tree is read, and a gitlink the run staged itself counts), and `status()` lists each
   untracked file (`-uall`, up to 512 MB of output) with such a repository ("sub/") left out. The
   repository stays in the folder with its files and commits; none of it reaches the commit or
-  the pull request, and a gitlink the branch already has keeps its pointer
-  (`test/git.test.ts`, "U-114"). The repository's own commit hooks (husky, lint-staged) and
+  the pull request, and a gitlink the branch already tracks is committed as the run left it
+  (`test/git.test.ts`, "U-114", and "the project's own submodule"). The repository's own commit hooks (husky, lint-staged) and
   Git LFS's hooks do not run on our commits and pushes either, so `push()` uploads a task's Git
   LFS files itself before git pushes (U-108 round 2; `uploadLfs`, helpers in `lfs.ts`). Only a
   folder that may hold LFS files is looked at (`.git/lfs` exists, `.gitattributes` names
@@ -803,7 +810,10 @@ with their milestone.
   compose awaits it at the start) and the next run recover a copy a crash left by the same rules
   (`recoverLocalOnlyCopies(root, expectedFor)`: the expected folder is the one of the task whose
   folder it is, by the store; a refused copy is removed with a warning in the log only, since no
-  task result is being written then). The
+  task result is being written then). A copy whose task is no longer in the store (the person
+  deleted the task) has no expected folder, so it is refused the same way: a deleted task's
+  Local only changes that a crash left in its folder are lost, where before U-114 they were
+  copied back into the folder the note named. The
   worktree excludes both folders (only the try's when the repository tracks a folder named Local
   only), `inWorkspace` excludes the try's, the executor's GitOps sets `neverPush`, and the
   changed files leave them out. A task branch whose HEAD tracks anything under `Local only/` (the

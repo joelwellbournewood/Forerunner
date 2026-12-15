@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import {
   CANNOT_HOLD_REASON,
@@ -845,36 +853,54 @@ export class GitOps {
    * by looking into one of them.
    */
   async nestedRepositories(): Promise<string[]> {
+    const { tracked, untracked } = await this.nestedByKind();
+    return [...new Set([...tracked, ...untracked])].sort();
+  }
+
+  /** `nestedRepositories`, the index's gitlinks apart from the untracked repositories. */
+  private async nestedByKind(): Promise<{ tracked: string[]; untracked: string[] }> {
     const big = { maxOutputBytes: 512 * 1024 * 1024 };
-    const out = new Set<string>();
+    const tracked: string[] = [];
     const staged = this.must(await this.git(["ls-files", "-z", "--stage"], big), "ls-files");
     for (const rec of staged.stdout.split("\0")) {
       const tab = rec.indexOf("\t");
-      if (rec.startsWith("160000 ") && tab > 0) out.add(rec.slice(tab + 1));
+      if (rec.startsWith("160000 ") && tab > 0) tracked.push(rec.slice(tab + 1));
     }
     const others = this.must(
       await this.git(["ls-files", "-z", "--others", "--exclude-standard"], big),
       "ls-files --others",
     );
-    for (const p of others.stdout.split("\0")) if (p.endsWith("/")) out.add(p.slice(0, -1));
-    return [...out].sort();
+    const untracked = others.stdout
+      .split("\0")
+      .filter((p) => p.endsWith("/"))
+      .map((p) => p.slice(0, -1));
+    return { tracked, untracked };
   }
 
   /**
-   * `git add -A`, without the repositories inside the folder (U-114): git's own `add` runs
-   * `git status` inside a tracked one to see whether it changed (whatever
+   * `git add -A`, without looking into a repository inside the folder (U-114): git's own `add`
+   * runs `git status` inside a tracked one to see whether it changed (whatever
    * `diff.ignoreSubmodules` says), which runs a filter its own config names, and records an
-   * untracked one as a gitlink, a pointer to a commit only this computer has. A repository the
-   * run made stays in the folder, out of the commit; a gitlink the branch already has keeps its
-   * pointer.
+   * untracked one as a gitlink, a pointer to a commit only this computer has. So:
+   * - an untracked repository (one the run made) stays in the folder, out of the commit;
+   * - a gitlink the index holds (the project's own submodule, or one the run staged) whose
+   *   folder holds a repository now is left out of `git add` and its pointer recorded by
+   *   `git update-index`, which reads that repository's HEAD and runs nothing in it (a
+   *   repository with no HEAD keeps the pointer it had): a submodule the run moved to another
+   *   commit is committed as `git add -A` committed it before;
+   * - a gitlink whose folder is gone, empty or no repository goes through `git add -A`, which
+   *   finds nothing there to look into: a removal is committed, an empty folder (a submodule
+   *   nobody initialised) is no change.
    */
   private async addAll(): Promise<void> {
-    const nested = await this.nestedRepositories();
-    const keepOut = nested.map((p) => `:(exclude,literal)${p}`);
+    const { tracked, untracked } = await this.nestedByKind();
+    const repos = tracked.filter((p) => existsAtAll(join(this.opts.cwd, ...p.split("/"), ".git")));
+    const keepOut = [...untracked, ...repos].map((p) => `:(exclude,literal)${p}`);
     this.must(
       await this.git(["add", "-A", ...(keepOut.length ? ["--", ".", ...keepOut] : [])]),
       "add",
     );
+    if (repos.length) this.must(await this.git(["update-index", "--", ...repos]), "update-index");
   }
 
   async commitAll(
@@ -1929,4 +1955,14 @@ export function redactToken(text: string, token?: string): string {
   let out = text;
   for (const form of [basicCredential(token), token]) out = out.split(form).join("[REDACTED]");
   return out;
+}
+
+/** Whether anything is at `p`, a link to nothing included (`lstat`, never following it). */
+function existsAtAll(p: string): boolean {
+  try {
+    lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
 }

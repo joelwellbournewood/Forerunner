@@ -1750,6 +1750,109 @@ describe("U-114: a repository a run makes inside the task folder stays inert", (
     expect(tracked.stdout).toContain(pointer);
   });
 
+  /**
+   * A project with a submodule of its own, `vendor`, at v1 (its repository has v1 and v2),
+   * pushed: Forerunner's clone leaves `vendor` as git leaves a submodule nobody initialised, an
+   * empty folder.
+   */
+  async function projectWithSubmodule(): Promise<{
+    url: string;
+    vendorRepo: string;
+    v1: string;
+    v2: string;
+  }> {
+    const { url, bare } = await bareRepo();
+    const root = mkdtempSync(join(tmpdir(), "fr-wt-submodule-"));
+    const vendorRepo = join(root, "vendor.git");
+    await run(["git", "init", "--bare", "-q", "-b", "main", vendorRepo]);
+    const seed = join(root, "vendor-seed");
+    await run(["git", "clone", "-q", vendorRepo, seed]);
+    const sg = (...args: string[]) =>
+      run(["git", "-c", "user.name=v", "-c", "user.email=v@x.test", ...args], { cwd: seed });
+    writeFileSync(join(seed, "lib.txt"), "v1\n");
+    await sg("add", "-A");
+    await sg("commit", "-qm", "v1");
+    await sg("tag", "v1");
+    writeFileSync(join(seed, "lib.txt"), "v2\n");
+    await sg("commit", "-qam", "v2");
+    await sg("tag", "v2");
+    await sg("push", "-q", "origin", "main", "--tags");
+    const rev = async (r: string) => (await sg("rev-parse", r)).stdout.trim();
+    const proj = join(root, "proj");
+    await run(["git", "clone", "-q", bare, proj]);
+    const pg = (...args: string[]) =>
+      run(
+        [
+          "git",
+          "-c",
+          "user.name=p",
+          "-c",
+          "user.email=p@x.test",
+          "-c",
+          "protocol.file.allow=always",
+          ...args,
+        ],
+        { cwd: proj },
+      );
+    await pg("submodule", "add", "-q", vendorRepo, "vendor");
+    await run(["git", "checkout", "-q", "v1"], { cwd: join(proj, "vendor") });
+    await pg("add", "vendor");
+    await pg("commit", "-qm", "vendor at v1");
+    await pg("push", "-q", "origin", "HEAD:main");
+    return { url, vendorRepo, v1: await rev("v1"), v2: await rev("v2") };
+  }
+
+  it("the project's own submodule: a new pointer the run checked out there is committed, and nothing in it runs", async () => {
+    const p = await projectWithSubmodule();
+    const dir = join(mkdtempSync(join(tmpdir(), "fr-wt-bump-")), "a");
+    const g = new GitOps({ cwd: dir, identity });
+    await g.clone(p.url);
+    expect((await run(["git", "ls-tree", "HEAD", "vendor"], { cwd: dir })).stdout).toContain(p.v1);
+    // A submodule nobody initialised is no change.
+    expect((await g.commitAll("Nothing yet")).committed).toBe(false);
+    // The run's work, as its container allows it (the folder's .git is read-only there, so not
+    // `git submodule update`): a clone of the submodule's repository into its folder at v2,
+    // whose own config names a filter and a monitor, and a change inside it.
+    const vendor = join(dir, "vendor");
+    await run(["git", "clone", "-q", p.vendorRepo, vendor]);
+    await run(["git", "checkout", "-q", "v2"], { cwd: vendor });
+    const t = nestedTools();
+    await run(["git", "config", "filter.x.clean", t.filter], { cwd: vendor });
+    await run(["git", "config", "diff.t.textconv", t.textconv], { cwd: vendor });
+    await run(["git", "config", "core.fsmonitor", t.monitor], { cwd: vendor });
+    writeFileSync(join(vendor, ".gitattributes"), "* filter=x diff=t\n");
+    touchNested(join(vendor, "lib.txt"), "a local change");
+    writeFileSync(join(dir, "notes.md"), "bumped vendor to v2\n");
+    expect((await g.commitAll("Bump vendor to v2")).committed).toBe(true);
+    expect(t.ran()).toBe("");
+    // The commit records the pointer the run checked out, as `git add -A` did before U-114.
+    const tracked = (await run(["git", "ls-tree", "HEAD", "vendor"], { cwd: dir })).stdout;
+    expect(tracked).toContain(`160000 commit ${p.v2}`);
+    expect(await treeOf(dir)).toEqual([
+      "100644 .gitmodules",
+      "100644 README.md",
+      "100644 notes.md",
+      "160000 vendor",
+    ]);
+    // A bump alone is a change too (the nested HEAD moved back without touching its files).
+    await run(["git", "update-ref", "--no-deref", "HEAD", p.v1], { cwd: vendor });
+    expect((await g.commitAll("Back to v1")).committed).toBe(true);
+    expect((await run(["git", "ls-tree", "HEAD", "vendor"], { cwd: dir })).stdout).toContain(p.v1);
+    expect(t.ran()).toBe("");
+  });
+
+  it("the project's own submodule: its removal by the run is committed", async () => {
+    const p = await projectWithSubmodule();
+    const dir = join(mkdtempSync(join(tmpdir(), "fr-wt-unvendor-")), "a");
+    const g = new GitOps({ cwd: dir, identity });
+    await g.clone(p.url);
+    // The run removes the submodule as its container allows it: its folder and .gitmodules.
+    rmSync(join(dir, "vendor"), { recursive: true, force: true });
+    rmSync(join(dir, ".gitmodules"));
+    expect((await g.commitAll("Remove the vendored submodule")).committed).toBe(true);
+    expect(await treeOf(dir)).toEqual(["100644 README.md"]);
+  });
+
   it("a gitlink the run staged but did not commit is committed as the run staged it, and nothing runs", async () => {
     const { url } = await bareRepo();
     const dir = join(mkdtempSync(join(tmpdir(), "fr-wt-staged-")), "a");
