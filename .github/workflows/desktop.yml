@@ -101,13 +101,33 @@ jobs:
   # Here they have 60 minutes of their own and the build keeps its 60, so a hang in either job
   # still ends the run; job installers needs it, so the installers are handed over only when it
   # passed too (W8i-rv8-redinstallers).
+  # On windows-latest the UI files run in two shards, `UI unit tests 1 of 2 (windows-latest)` and
+  # `2 of 2` (vitest --shard: the files sorted by a hash of their path and cut in two, so the two
+  # hold every UI file once; adding files can move one near the cut to the other shard). In one job
+  # they took 42.55 minutes at f4a314a6 (run 49155246821, job 151211153310), 55.3 with testing.md's
+  # 30% margin, near the 60 ("The CI jobs and why they are split"). Predicted at that run's file
+  # times: 20.1 and 22.3 minutes of tests, 27.8 and 30.7 for the job with the margin. Shard 2 is
+  # bound by apps/ui/test/two-installs-feed-tail.test.ts alone (1334.6 s there), so a third shard
+  # would not shorten it; when that file nears the limit, it is split. ubuntu-22.04 runs every UI
+  # file in one job (--shard=1/1; 12.3 minutes at most measured). The approvals web tests run in
+  # the first job of each system. Jobs installers and drop-unchecked need ui-unit as a whole: it
+  # succeeds only when all three jobs did.
   ui-unit:
-    name: UI unit tests (${{ matrix.os }})
+    name: UI unit tests${{ matrix.shards > 1 && format(' {0} of {1}', matrix.shard, matrix.shards) || '' }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest]
+        include:
+          - os: ubuntu-22.04
+            shard: 1
+            shards: 1
+          - os: windows-latest
+            shard: 1
+            shards: 2
+          - os: windows-latest
+            shard: 2
+            shards: 2
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -120,8 +140,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: UI unit tests
-        run: pnpm --filter @forerunner/ui test
+        run: pnpm --filter @forerunner/ui test --shard=${{ matrix.shard }}/${{ matrix.shards }}
       - name: Approvals web unit tests (jsdom, fake state service on 127.0.0.1)
+        if: matrix.shard == 1
         run: pnpm --filter @forerunner/approvals-web test
 
   # The installed app's own window (phase F2; docs/maintainers/testing.md, "The desktop window

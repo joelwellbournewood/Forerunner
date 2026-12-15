@@ -1236,9 +1236,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     approved plan; Merge while GitHub answers "unknown", a row left by a press, the clash said
     only at the merge, a docs pull request closed and reopened; the closed answer through the
     route and the rebuilt description; someone's push, and another install's docs pull request
-    on the same repository, never touched), the added-orders table's fourth-round part (every
-    order of the person's commit before the refresh and a tests task before its merge: 6 orders,
-    12 cases), and `packages/capabilities/test/git.test.ts` ("a forced push with a lease is
+    on the same repository, never touched), the added-orders table's fourth-round part, in
+    `packages/runtime/test/intake-docs-orders-pushed.test.ts` since 2026-12-14 (every order of
+    the person's commit before the refresh and a tests task before its merge: 6 orders, 12
+    cases), and `packages/capabilities/test/git.test.ts` ("a forced push with a lease is
     refused when the branch moved past it, even after a fetch").
   - `packages/runtime/test/intake-docs-own-head.test.ts`, fifth round:
     - the plan's docs sent again at a start, with and without the person's push in between;

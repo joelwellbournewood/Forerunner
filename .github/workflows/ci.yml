@@ -142,10 +142,10 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
-  # The Windows checks run as three jobs side by side, each under its 60 minutes (testing.md,
+  # The Windows checks run as four jobs side by side, each under its 60 minutes (testing.md,
   # "The CI jobs and why they are split"). In one job they took 52.1 to 54.8 minutes on a slow
-  # runner, up to 41.8 of them unit tests. The unit tests are now two shards in the job after this
-  # one.
+  # runner, up to 41.8 of them unit tests. The unit tests are now three shards in the job after
+  # this one.
   check-windows:
     name: check (windows-latest)
     runs-on: windows-latest
@@ -194,21 +194,25 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
-  # `pnpm test:unit` on Windows in two halves (vitest --shard: the files sorted by a hash of
-  # their path and cut in two, so the two shards together are every unit file, each once; adding
-  # files can move one near the cut to the other half). The half with
-  # packages/runtime/test/dependent-branches-merge.test.ts is the longer one: that file alone took
-  # 1121 to 2081 s on windows-latest (fast to slow runner). No Postgres: no unit test reads
-  # FORERUNNER_TEST_PG. Both shards run to their end even when the other fails (fail-fast off), as
-  # the one step did.
+  # `pnpm test:unit` on Windows in three shards (vitest --shard: the files sorted by a hash of
+  # their path and cut in three, so the shards together are every unit file, each once; adding
+  # files can move one near a cut to the next shard). Inside a shard the longest files start first
+  # (testenv/src/long-files-first.ts), then the rest, largest first. Two shards were not enough:
+  # at 2d9dab5f (run 49380677015) shard 1 of 2 took 41.1 minutes, 53.4 with testing.md's 30%
+  # margin, mostly because two small intake-docs order files (3685 and 9896 bytes; 765 and
+  # 1283 s) started last. Predicted at that run's file times: 22.6, 10.2 and 22.9 minutes of
+  # tests. A job is never shorter than its longest file,
+  # packages/runtime/test/dependent-branches-merge.test.ts (1121 to 2081 s on windows-latest, fast
+  # to slow runner). No Postgres: no unit test reads FORERUNNER_TEST_PG.
+  # Every shard runs to its end even when another fails (fail-fast off), as the one step did.
   unit-windows:
-    name: unit tests ${{ matrix.shard }} of 2 (windows-latest)
+    name: unit tests ${{ matrix.shard }} of 3 (windows-latest)
     runs-on: windows-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -222,8 +226,8 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: Unit tests (fake provider, no network), shard ${{ matrix.shard }} of 2
-        run: pnpm test:unit --shard=${{ matrix.shard }}/2
+      - name: Unit tests (fake provider, no network), shard ${{ matrix.shard }} of 3
+        run: pnpm test:unit --shard=${{ matrix.shard }}/3
       # The scan reads this machine's log folders, so the job that runs the tests scans them.
       - name: Secret scan (test logs)
         run: pnpm secrets:scan --logs
