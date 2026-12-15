@@ -314,12 +314,20 @@ export class GitDiffPort implements DiffPort {
     if (!dir) return null;
     // `core.fsmonitor=false`: the folder's git config is the task's to write, and a monitor
     // command named there would run on this computer at every `git diff` (U-108 round 2).
+    // `diff.ignoreSubmodules=all` (U-114, ADR 0126 item 2): a repository the run made inside the
+    // folder is not looked into; once tracked, `git diff HEAD` ran `git status` inside it, and so
+    // a filter its own config names. `all`, not `dirty`: with `dirty` a `diff.submodule=diff` in
+    // the folder's config still showed the repository's own diff, through its textconv. The cost:
+    // a gitlink the branch adds or moves is not in the review's diff.
     const git = (args: string[]) =>
-      this.runFn(["git", "-c", "core.fsmonitor=false", ...args], {
-        cwd: dir,
-        allowFailure: true,
-        timeoutMs: 60_000,
-      });
+      this.runFn(
+        ["git", "-c", "core.fsmonitor=false", "-c", "diff.ignoreSubmodules=all", ...args],
+        {
+          cwd: dir,
+          allowFailure: true,
+          timeoutMs: 60_000,
+        },
+      );
     try {
       const inside = await git(["rev-parse", "--is-inside-work-tree"]);
       if (inside.code !== 0) return null;

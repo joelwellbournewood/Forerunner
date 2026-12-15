@@ -26,8 +26,9 @@ folder watch lists it, and the pull request step rebases and pushes it. Git read
 No command is needed for the first route: before this ADR the built-in `write_file` and Claude
 Code's `Write`, `Edit` and `NotebookEdit` wrote `.git/config` like any other file of the
 folder, and the review's try wrote its sample input through a link a run left at
-`.forerunner-try`. A nested repository the run makes (`git init sub`, its own `.git/config`) is
-read by the outer git too: `git status` and `git diff` recurse into it and run its filter.
+`.forerunner-try`. A repository the run makes inside the folder (`git init sub`, its own
+`.git/config`) is read by Forerunner's git too, once the folder tracks it: `git status`,
+`git diff HEAD` and `git add` run `git status` inside it, and so its filter.
 
 ## Decision
 
@@ -53,6 +54,41 @@ read by the outer git too: `git status` and `git diff` recurse into it and run i
    folder", which is untrue for a path inside it. Reading the git folder stays
    allowed, and so do names that only start with `.git` (`.gitignore`, `.github/`). The refusal
    is `path_not_allowed`, an audit row like every other.
+2. **Forerunner's own git in the folder never looks into a repository inside it.** A run can
+   make one (`git init sub`) whose own `.git/config` names a filter, a textconv or a monitor;
+   `sub/.git` is a git folder, so item 1 refuses the file tools there, but a command writes it.
+   While the folder does not track it, git lists it as "sub/" and walks into it nowhere; once the
+   folder tracks it as a gitlink (the run's own `git add sub`, or Forerunner's `git add -A`,
+   which recorded it), `git status`, `git diff HEAD` and `git add` ran `git status` inside it on
+   this computer, and so its filter (red at 91871cf8: three runs of the filter in two commits of
+   the run's work, one at the review's diff). Now:
+   - every `GitOps` command runs with `-c diff.ignoreSubmodules=all`, next to
+     `core.fsmonitor=false`, so `status` and `diff` do not look into one;
+   - `git add` does not read that setting, so `commitAll`, `stageAll` and `commitAllExcept` add
+     with each repository inside the folder left out (`addAll`:
+     `git add -A -- . ':(exclude,literal)<path>'`). The paths come from `nestedRepositories`: the
+     index's gitlinks, and each untracked folder `git ls-files --others` lists as "path/" because
+     it holds a repository; read from the index and the names, never by looking in;
+   - `commitAll` commits when the index differs from HEAD
+     (`git diff --cached --quiet --ignore-submodules=dirty`, which compares with HEAD and reads no
+     work tree): a folder whose only change is inside such a repository has nothing to commit,
+     and a gitlink the run staged itself is committed, as before;
+   - `status()` lists each untracked file (`-uall`) and leaves such a repository out;
+   - the review's diff (`GitDiffPort`) runs with the same setting. `all`, not `dirty`: with
+     `dirty`, a `diff.submodule=diff` in the folder's config made the review's diff of the
+     branch's commits show the repository's own diff, through its textconv;
+   - the folder watch's `ls-files` and `check-ignore` carry it too. Neither looked into such a
+     repository before (its test was green at 91871cf8); the setting is there for a later
+     `status` or `diff` in the watch.
+
+   What becomes of the repository: it stays in the folder as the run left it, with its files and
+   its commits, and none of it is in Forerunner's commit or the pull request: no gitlink for one
+   the branch does not track, and none of its files. That is right for the work's pull request:
+   a gitlink points to a commit only this computer has (the run's repository has no remote anyone
+   else can read), so a pull request that carried one points at nothing for the reviewer, and
+   the files inside are another repository's, which git keeps out of the outer commit too. A
+   gitlink the branch already has (the project's own submodule, or one the run committed or
+   staged itself) keeps the pointer it has; Forerunner's commit does not move it.
 
 ## Consequences
 
@@ -68,6 +104,13 @@ read by the outer git too: `git status` and `git diff` recurse into it and run i
   command of the run's choosing.
 - `treePathUnder` now refuses ".git.", ".git " and "git~1" with Linux's rules too; git refuses
   them there already, so no checkout holds one.
+- A file the run writes inside a repository of its own making is not in the pull request, and
+  nothing tells the person or the review so: the review's diff shows no gitlink either (the cost
+  of `all`). Open in `docs/status/BLOCKERS.md` (U-114 row).
+- A project's own submodule: Forerunner's commit no longer records a new pointer when the run
+  checks out another commit in it (`git add -A` did); the run's own `git add` of it still does.
+- `status()` lists untracked files one by one, so its output can be long; it reads up to 512 MB,
+  as `nestedRepositories` does.
 
 ## Alternatives considered
 
@@ -77,6 +120,12 @@ read by the outer git too: `git status` and `git diff` recurse into it and run i
   change, and Git LFS's filters need a new answer. Not now.
 - **A lexical check only (`.git` as a path segment).** A link a run leaves at `.forerunner-try`
   or anywhere else in the folder (`up -> .git`) went around it; the check follows links.
+- **`diff.ignoreSubmodules=dirty` for the review's diff**, which keeps a gitlink in it: a
+  `diff.submodule=diff` in the folder's config then ran the nested repository's textconv at the
+  review (`folder-git-fsmonitor.test.ts`, red with `dirty`).
+- **Put the nested repository's files in the outer commit.** git refuses a path inside a
+  gitlink, and it would carry another repository's files, its secrets too, into the pull
+  request without the run asking.
 - **Refuse the Windows forms (".git.", "git~1") on Windows only.** On Linux they are other
   names, but `git add -A` refuses them ("invalid path") and fails the whole commit of the run's
   work, so they are refused everywhere.

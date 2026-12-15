@@ -59,8 +59,17 @@ type GitRun = (argv: readonly string[], opts: RunOptions) => Promise<RunResult>;
 /**
  * The folder's git config is the task's to write: a `core.fsmonitor` command named there would
  * run on this computer at every look git takes at the work tree (U-108 round 2).
+ * `diff.ignoreSubmodules=all` (U-114, ADR 0126 item 2) changes nothing for the watch's
+ * `ls-files` and `check-ignore` today: neither looks into a repository the run made inside the
+ * folder (`folder-git-fsmonitor.test.ts`). It is there so that a `status` or `diff` added here
+ * later does not either, as Forerunner's other git in the folder does not.
  */
-const NO_FOLDER_MONITOR = ["-c", "core.fsmonitor=false"] as const;
+const NO_FOLDER_MONITOR = [
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "diff.ignoreSubmodules=all",
+] as const;
 
 export interface HoldOptions {
   /** Who wrote, in the note's words. Default "the test run". */

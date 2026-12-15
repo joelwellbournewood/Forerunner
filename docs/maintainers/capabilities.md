@@ -199,7 +199,21 @@ with their milestone.
   run's command planted in its folder's `.git` (the sandbox mounts the whole folder; a planted
   `pre-push` hook ran on this computer during our push, the token's header in its
   environment) nor one in the person's own config. A file has nothing under it, so no hook is
-  found, and nothing is made on disk. The repository's own commit hooks (husky, lint-staged) and
+  found, and nothing is made on disk. Every command also runs with
+  `-c diff.ignoreSubmodules=all` (U-114, ADR 0126 item 2): `status` and `diff` never look into a
+  repository inside the folder, which a run can make (`git init sub`) with a filter, a textconv
+  or a monitor in its own `.git/config`; once tracked, git ran `git status` inside it, and so
+  those, here. `git add` does not read that setting, so `commitAll`, `stageAll` and
+  `commitAllExcept` add through `addAll`: `git add -A -- . ':(exclude,literal)<path>'` for each
+  path `nestedRepositories()` names (the index's gitlinks, mode 160000, and each untracked folder
+  `ls-files --others --exclude-standard` lists as "path/", which git does for a folder that holds
+  a repository), plain `git add -A` when there is none. `commitAll` commits when
+  `git diff --cached --quiet --ignore-submodules=dirty` says the index differs from HEAD (no
+  work tree is read, and a gitlink the run staged itself counts), and `status()` lists each
+  untracked file (`-uall`, up to 512 MB of output) with such a repository ("sub/") left out. The
+  repository stays in the folder with its files and commits; none of it reaches the commit or
+  the pull request, and a gitlink the branch already has keeps its pointer
+  (`test/git.test.ts`, "U-114"). The repository's own commit hooks (husky, lint-staged) and
   Git LFS's hooks do not run on our commits and pushes either, so `push()` uploads a task's Git
   LFS files itself before git pushes (U-108 round 2; `uploadLfs`, helpers in `lfs.ts`). Only a
   folder that may hold LFS files is looked at (`.git/lfs` exists, `.gitattributes` names

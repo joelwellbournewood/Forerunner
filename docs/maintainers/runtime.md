@@ -3550,7 +3550,11 @@ dependencies' branches merged in), so the dependencies' files are never reviewed
 (`test/dependent-branches.test.ts`); git's own diff, `--no-color --no-ext-diff`, so a person's
 `color.ui=always` or external diff tool never reaches the critic (`test/plain-output.test.ts`),
 with `-c core.fsmonitor=false`, so a monitor command the run wrote into the folder's config
-never runs here (U-108 round 2, `test/folder-git-fsmonitor.test.ts`);
+never runs here (U-108 round 2, `test/folder-git-fsmonitor.test.ts`), and
+`-c diff.ignoreSubmodules=all`, so a repository the run made inside the folder is never looked
+into: once tracked, `git diff HEAD` ran its filter, and with `dirty` a `diff.submodule=diff` in
+the folder's config ran its textconv in the diff of the branch's commits; the cost is that a
+gitlink the branch adds or moves is not in the review's diff (U-114, ADR 0126 item 2);
 or the executor's `changedFiles`; the project's checks; the standard-doc drift at
 tier 2+ as a non-required check, `docs/status.md` left out when `statusDocManaged` says the PM
 writes it at session end (G.5); the final report as claims and its "Questions for the person:"
@@ -3740,7 +3744,9 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   most `WATCHED_FILES` = 5000 files, six folders deep, dot paths, node_modules, __pycache__ and
   git-ignored paths left out: one `git ls-files -z --others --ignored --exclude-standard
   --directory` when the folder has a `.git`; its git runs with `-c core.fsmonitor=false`, as the
-  review's diff does, so no monitor command the run named runs here, U-108 round 2) and keeps a copy of each file of up to 1 MiB (64
+  review's diff does, so no monitor command the run named runs here, U-108 round 2, and with
+  `-c diff.ignoreSubmodules=all`, which changes nothing for its `ls-files` and `check-ignore`
+  today, neither looks into a repository inside the folder, U-114) and keeps a copy of each file of up to 1 MiB (64
   MiB a review, the copies shared across the review's checks). After it, a file whose size or
   time moved is compared byte for byte: the same bytes is a same-content rewrite (git status
   cannot tell those, so git is used only for the ignored paths); other bytes, or a deleted

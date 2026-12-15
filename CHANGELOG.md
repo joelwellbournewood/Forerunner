@@ -485,7 +485,9 @@ Problems and their status, released or not, are tracked in
   that folder then ran on this computer, outside the sandbox. The agent is told "A git folder
   (.git) is read-only for a run" and goes on with its work; the session's log says "was not
   allowed to write .git/config (git's own files are read-only for a task)". Reading `.git`
-  stays allowed (U-114).
+  stays allowed. Forerunner's own git no longer looks into a git repository the run made inside
+  its folder, so a program that repository's own settings name does not run either; the files
+  in such a repository stay in the task's folder and are not part of the pull request (U-114).
 - Dependencies moved to their patched releases: cross-spawn 7.1 (command injection when a batch
   file is started on Windows, GHSA-ghv9-86vm-4v8m; it comes with the MCP SDK, and Forerunner
   starts connector processes itself), react-router 7.18.5 or later (GHSA-2rq8-3rm6-2w8f,

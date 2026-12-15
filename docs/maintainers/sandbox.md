@@ -669,7 +669,11 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   after the person's own `insteadOf`, is http(s) on the token's server (round 4). A clone reads no
   folder's config and carries no such rule (round 5: with it, a clone the person's own `includeIf`
   file sent to ssh was refused). The review's diff (`GitDiffPort`) and the folder watch run their
-  git with `core.fsmonitor=false` too (`folder-git-fsmonitor.test.ts`). Before, a
+  git with `core.fsmonitor=false` too (`folder-git-fsmonitor.test.ts`). Since U-114 all of
+  Forerunner's git in the folder also runs with `diff.ignoreSubmodules=all`, and `GitOps` adds with
+  every repository inside the folder left out, so a repository a run made there (`git init sub`, a
+  filter in its own config) is never looked into here; its files stay in the folder and out of the
+  pull request (ADR 0126 item 2). Before, a
   `remote.origin.push` refspec sent the pull request step's push to main, a planted `pre-push`
   hook ran here with the token's header in its environment (`security-push-to-main.test.ts`), a
   command a promisor remote names (upload-pack, ssh, `core.gitProxy`, a remote helper) and an

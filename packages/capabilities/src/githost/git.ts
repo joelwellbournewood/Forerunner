@@ -341,11 +341,17 @@ export class GitOps {
     // git ran a `pre-push` hook planted there on this computer during our push, with the
     // token's header in its environment, and `core.fsmonitor` on every commit. `NO_HOOKS` is
     // a file, so no hook can be put under it.
+    // U-114 (ADR 0126 item 2): no look into a repository inside the folder. A run can make one
+    // (`git init sub`) with a `.git/config` of its own; once the folder tracks it, `git status`
+    // and `git diff` ran `git status` inside it, and so a filter or textconv it names, here.
+    // `addAll` keeps such a repository out of `git add` too, which does not read this setting.
     argv.push(
       "-c",
       `core.hooksPath=${NO_HOOKS}`,
       "-c",
       "core.fsmonitor=false",
+      "-c",
+      "diff.ignoreSubmodules=all",
       "-c",
       "credential.helper=",
       "-c",
@@ -806,24 +812,86 @@ export class GitOps {
     return { step, ok: false, conflicts: [] };
   }
 
+  /**
+   * What is not committed in the folder, each untracked file by its own path (`-uall`, so the
+   * output can be long: an untracked folder is no longer one line). A repository a run made
+   * inside the folder ("sub/": git lists a folder it cannot walk into because it holds a
+   * repository of its own) is no change: Forerunner never commits it (U-114, `addAll`).
+   */
   async status(): Promise<{ dirty: boolean; files: string[] }> {
-    const r = this.must(await this.git(["status", "--porcelain"]), "status");
-    const files = r.stdout
-      .split(/\r?\n/)
-      .filter(Boolean)
-      .map((l) => l.slice(3).trim());
+    const r = this.must(
+      await this.git(["status", "--porcelain", "-z", "-uall"], {
+        maxOutputBytes: 512 * 1024 * 1024,
+      }),
+      "status",
+    );
+    const files: string[] = [];
+    const fields = r.stdout.split("\0");
+    for (let i = 0; i < fields.length; i++) {
+      const f = fields[i] ?? "";
+      if (f.length < 4) continue;
+      // A rename or copy names its source in the next field.
+      if (f[0] === "R" || f[0] === "C") i++;
+      if (f.startsWith("?? ") && f.endsWith("/")) continue;
+      files.push(f.slice(3));
+    }
     return { dirty: files.length > 0, files };
+  }
+
+  /**
+   * U-114 (ADR 0126 item 2): the repositories inside the folder, by path: the gitlinks the index
+   * holds and each untracked folder that holds a repository of its own (`ls-files` lists it as
+   * "path/", since git does not walk into it). Read from the index and the folder's names, never
+   * by looking into one of them.
+   */
+  async nestedRepositories(): Promise<string[]> {
+    const big = { maxOutputBytes: 512 * 1024 * 1024 };
+    const out = new Set<string>();
+    const staged = this.must(await this.git(["ls-files", "-z", "--stage"], big), "ls-files");
+    for (const rec of staged.stdout.split("\0")) {
+      const tab = rec.indexOf("\t");
+      if (rec.startsWith("160000 ") && tab > 0) out.add(rec.slice(tab + 1));
+    }
+    const others = this.must(
+      await this.git(["ls-files", "-z", "--others", "--exclude-standard"], big),
+      "ls-files --others",
+    );
+    for (const p of others.stdout.split("\0")) if (p.endsWith("/")) out.add(p.slice(0, -1));
+    return [...out].sort();
+  }
+
+  /**
+   * `git add -A`, without the repositories inside the folder (U-114): git's own `add` runs
+   * `git status` inside a tracked one to see whether it changed (whatever
+   * `diff.ignoreSubmodules` says), which runs a filter its own config names, and records an
+   * untracked one as a gitlink, a pointer to a commit only this computer has. A repository the
+   * run made stays in the folder, out of the commit; a gitlink the branch already has keeps its
+   * pointer.
+   */
+  private async addAll(): Promise<void> {
+    const nested = await this.nestedRepositories();
+    const keepOut = nested.map((p) => `:(exclude,literal)${p}`);
+    this.must(
+      await this.git(["add", "-A", ...(keepOut.length ? ["--", ".", ...keepOut] : [])]),
+      "add",
+    );
   }
 
   async commitAll(
     message: string,
     opts: { allowEmpty?: boolean } = {},
   ): Promise<{ sha: string; committed: boolean }> {
-    this.must(await this.git(["add", "-A"]), "add");
-    const st = await this.status();
-    if (!st.dirty && !opts.allowEmpty) return { sha: await this.headSha(), committed: false };
+    await this.addAll();
+    // What is staged is the commit: a repository `addAll` left out is no change (U-114). A
+    // gitlink the run staged itself is one: `dirty` counts a changed pointer, which `base`'s
+    // `all` would hide, and `--cached` compares the index with HEAD, never a work tree, so
+    // nothing runs inside the repository.
+    const staged = await this.git(["diff", "--cached", "--quiet", "--ignore-submodules=dirty"]);
+    if (staged.code !== 0 && staged.code !== 1) this.must(staged, "diff --cached");
+    const dirty = staged.code === 1;
+    if (!dirty && !opts.allowEmpty) return { sha: await this.headSha(), committed: false };
     this.must(
-      await this.git(["commit", "-q", ...(st.dirty ? [] : ["--allow-empty"]), "-m", message]),
+      await this.git(["commit", "-q", ...(dirty ? [] : ["--allow-empty"]), "-m", message]),
       "commit",
     );
     return { sha: await this.headSha(), committed: true };
@@ -834,9 +902,9 @@ export class GitOps {
     return (await this.git(["rev-parse", "--verify", "--quiet", "HEAD"])).code === 0;
   }
 
-  /** Stage every change, new and deleted files included (`git add -A`). */
+  /** Stage every change, new and deleted files included (`git add -A`, `addAll`). */
   async stageAll(): Promise<void> {
-    this.must(await this.git(["add", "-A"]), "add");
+    await this.addAll();
   }
 
   /** The files the index changes against `base` (default HEAD): what `stageAll` staged. */
@@ -1548,7 +1616,7 @@ export class GitOps {
     message: string,
     keepOut: { rev: string; files: readonly string[] },
   ): Promise<{ sha: string; committed: boolean }> {
-    this.must(await this.git(["add", "-A"]), "add");
+    await this.addAll();
     if (keepOut.files.length)
       this.must(
         await this.git(["reset", "-q", keepOut.rev, "--", ...keepOut.files]),

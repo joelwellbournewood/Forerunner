@@ -8,6 +8,7 @@ import {
   renameSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1614,5 +1615,156 @@ describe("skills-find, SK-8: a run's copied skills never leave this computer", {
     );
     const onHost = await run(["git", "--git-dir", bare, "ls-tree", "-r", "--name-only", "fr/task"]);
     expect(onHost.stdout.trim().split(/\r?\n/)).toEqual(["README.md", "page.html"]);
+  });
+});
+
+/**
+ * U-114 (ADR 0126 item 2): a run can make a git repository inside its folder (`git init sub`,
+ * or a clone of another repository), with a `.git/config` of its own that names a clean
+ * filter, a textconv program or a file-system monitor. Forerunner's git on this computer looks
+ * into such a repository once the folder tracks it (a gitlink): `git status` and `git add -A`
+ * then run `git status` inside it, which runs its filter. Forerunner's commit never records a
+ * repository inside the folder, and its git never looks into one; the repository's files stay
+ * in the folder, outside the commit and the pull request.
+ */
+describe("U-114: a repository a run makes inside the task folder stays inert", () => {
+  /** Tools outside every folder that log each run: a clean filter, a textconv, a monitor. */
+  function nestedTools(): { filter: string; textconv: string; monitor: string; ran: () => string } {
+    const tools = mkdtempSync(join(tmpdir(), "fr-nested-tools-"));
+    const log = join(tools, "ran.log");
+    writeFileSync(log, "");
+    const script = join(tools, "tool.cjs");
+    writeFileSync(
+      script,
+      [
+        'const fs = require("node:fs");',
+        `fs.appendFileSync(${JSON.stringify(log)}, process.argv[2] + "\\n");`,
+        'if (process.argv[2] === "clean") process.stdin.pipe(process.stdout);',
+        'else if (process.argv[2] === "textconv") process.stdout.write(fs.readFileSync(process.argv[3]));',
+        "else process.exit(1);",
+        "",
+      ].join("\n"),
+    );
+    const slash = (p: string) => p.replace(/\\/g, "/");
+    const cmd = (mode: string) => `"${slash(process.execPath)}" "${slash(script)}" ${mode}`;
+    return {
+      filter: cmd("clean"),
+      textconv: cmd("textconv"),
+      monitor: cmd("fsmonitor"),
+      ran: () => readFileSync(log, "utf8"),
+    };
+  }
+
+  /** The run's own repository at `dir`: one commit, then its config names the tools. */
+  async function nestedRepo(dir: string, t: ReturnType<typeof nestedTools>): Promise<void> {
+    mkdirSync(dir, { recursive: true });
+    const git = (...args: string[]) =>
+      run(["git", "-c", "user.name=r", "-c", "user.email=r@x.test", ...args], { cwd: dir });
+    await git("init", "-q", "-b", "main");
+    writeFileSync(join(dir, ".gitattributes"), "* filter=x diff=t\n");
+    writeFileSync(join(dir, "a.txt"), "the run's own file\n");
+    await git("add", "-A");
+    await git("commit", "-q", "-m", "the run's repository");
+    await git("config", "filter.x.clean", t.filter);
+    await git("config", "diff.t.textconv", t.textconv);
+    await git("config", "core.fsmonitor", t.monitor);
+  }
+
+  /** A change to the nested repository's file that its own `git status` has to read. */
+  function touchNested(file: string, line: string): void {
+    writeFileSync(file, `${readFileSync(file, "utf8")}${line}\n`);
+    const later = new Date(Date.now() + 5_000);
+    utimesSync(file, later, later);
+  }
+
+  const treeOf = async (dir: string) =>
+    (await run(["git", "ls-tree", "-r", "HEAD"], { cwd: dir })).stdout
+      .trim()
+      .split(/\r?\n/)
+      .map((l) => {
+        const [meta = "", path = ""] = l.split("\t");
+        return `${meta.split(" ")[0]} ${path}`;
+      });
+
+  it("two commits of the run's work record its files, run none of the nested repository's commands, and leave the repository out", async () => {
+    const { url } = await bareRepo();
+    const dir = join(mkdtempSync(join(tmpdir(), "fr-wt-nested-")), "a");
+    const g = new GitOps({ cwd: dir, identity });
+    await g.clone(url);
+    const t = nestedTools();
+    await nestedRepo(join(dir, "sub"), t);
+    writeFileSync(join(dir, "notes.md"), "the work\n");
+    touchNested(join(dir, "sub", "a.txt"), "first change");
+    expect((await g.commitAll("Did the task")).committed).toBe(true);
+    // a second run in the same folder (a retry, the review's fix) commits again
+    touchNested(join(dir, "sub", "a.txt"), "second change");
+    writeFileSync(join(dir, "more.md"), "more work\n");
+    expect((await g.commitAll("Did it again")).committed).toBe(true);
+    expect(await g.stagedFiles()).toEqual([]);
+    expect(t.ran()).toBe("");
+    // The outer commit holds the work's files and nothing of the nested repository: no gitlink
+    // (a pointer to a commit only this computer has) and none of its files.
+    expect(await treeOf(dir)).toEqual(["100644 README.md", "100644 more.md", "100644 notes.md"]);
+    // The repository stays in the folder as the run left it: its files, its one commit.
+    expect(readFileSync(join(dir, "sub", "a.txt"), "utf8")).toBe(
+      "the run's own file\nfirst change\nsecond change\n",
+    );
+    const nestedLog = await run(["git", "rev-list", "--count", "HEAD"], { cwd: join(dir, "sub") });
+    expect(nestedLog.stdout.trim()).toBe("1");
+    // A folder whose only change is inside the nested repository has nothing to commit.
+    touchNested(join(dir, "sub", "a.txt"), "third change");
+    expect((await g.commitAll("Nothing")).committed).toBe(false);
+    expect(t.ran()).toBe("");
+  });
+
+  it("a nested repository the run committed itself (a gitlink) is not looked into and keeps the run's pointer", async () => {
+    const { url } = await bareRepo();
+    const dir = join(mkdtempSync(join(tmpdir(), "fr-wt-gitlink-")), "a");
+    const g = new GitOps({ cwd: dir, identity });
+    await g.clone(url);
+    const t = nestedTools();
+    await nestedRepo(join(dir, "sub"), t);
+    // the run's own `git add sub && git commit` in the sandbox, before any tool was named
+    const pointer = (
+      await run(["git", "rev-parse", "HEAD"], { cwd: join(dir, "sub") })
+    ).stdout.trim();
+    await run(["git", "-c", "user.name=r", "-c", "user.email=r@x.test", "add", "sub"], {
+      cwd: dir,
+    });
+    await run(["git", "-c", "user.name=r", "-c", "user.email=r@x.test", "commit", "-qm", "run"], {
+      cwd: dir,
+    });
+    expect(t.ran()).toBe("");
+    touchNested(join(dir, "sub", "a.txt"), "a change");
+    writeFileSync(join(dir, "notes.md"), "the work\n");
+    expect((await g.commitAll("Did the task")).committed).toBe(true);
+    expect(t.ran()).toBe("");
+    expect((await g.status()).files).toEqual([]);
+    expect(t.ran()).toBe("");
+    expect(await treeOf(dir)).toEqual(["100644 README.md", "100644 notes.md", "160000 sub"]);
+    const tracked = await run(["git", "ls-tree", "HEAD", "sub"], { cwd: dir });
+    expect(tracked.stdout).toContain(pointer);
+  });
+
+  it("a gitlink the run staged but did not commit is committed as the run staged it, and nothing runs", async () => {
+    const { url } = await bareRepo();
+    const dir = join(mkdtempSync(join(tmpdir(), "fr-wt-staged-")), "a");
+    const g = new GitOps({ cwd: dir, identity });
+    await g.clone(url);
+    const t = nestedTools();
+    await nestedRepo(join(dir, "sub"), t);
+    const pointer = (
+      await run(["git", "rev-parse", "HEAD"], { cwd: join(dir, "sub") })
+    ).stdout.trim();
+    // the run's own `git add sub`, and nothing else of its work
+    await run(["git", "add", "sub"], { cwd: dir });
+    touchNested(join(dir, "sub", "a.txt"), "a change");
+    // What is staged is the run's work: the commit records it, as `git add -A` did before.
+    expect((await g.commitAll("Did the task")).committed).toBe(true);
+    expect(t.ran()).toBe("");
+    expect(await treeOf(dir)).toEqual(["100644 README.md", "160000 sub"]);
+    expect((await run(["git", "ls-tree", "HEAD", "sub"], { cwd: dir })).stdout).toContain(pointer);
+    expect(await g.stagedFiles()).toEqual([]);
+    expect(t.ran()).toBe("");
   });
 });
