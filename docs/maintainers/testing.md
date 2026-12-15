@@ -4978,9 +4978,12 @@ card is the same), renames the names on the stand-in GitHub and runs the watcher
 (`githostWatcher.pollOnce()`, the copy is made and the record goes), then answers Try again and
 presses Start (the task runs to done with one pull request); its second case brings `ab:c.txt` to
 an existing copy with a merge (the copy stops, says so after a restart, and follows again once the
-file is renamed). `packages/capabilities/test/windows-names-copy.test.ts` adds a task folder made
-before such a name reached the default branch (`plumbedCommit` writes the commit with git's
-plumbing on the stand-in's bare repository). The stand-in GitHub's commits without a work tree
+file is renamed; the folder lists neither `ab:c.txt` nor `ab`, the name a stray write of
+`ab:c.txt` lists as on Windows, where it is the stream `c.txt` of a file `ab`: red with such a
+file written there, which the check for `ab:c.txt` alone let through).
+`packages/capabilities/test/windows-names-copy.test.ts` adds a task folder made before such a
+name reached the default branch (`plumbedCommit` writes the commit with git's plumbing on the
+stand-in's bare repository). The stand-in GitHub's commits without a work tree
 (`BareRepo.commitFiles`, used by `seedCommit` and the contents API's delete) now remove a file
 through `update-index --index-info` (mode 0); before, `update-index --force-remove` failed in the
 bare repository ("this operation must be run in a work tree"), so no stand-in commit could remove

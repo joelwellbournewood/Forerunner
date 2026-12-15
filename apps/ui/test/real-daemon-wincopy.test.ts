@@ -283,8 +283,11 @@ describe("U-110: a repository with names Windows cannot hold (W8j-wf-wincopy)", 
       expect(stuck.copy?.stopped).toEqual({ reason: "names", files: ["ab:c.txt"], line });
       expect(stuck.copy?.updatedAt).toBe(first.copy?.updatedAt);
       expect(stuck.entries.map((e) => e.path)).not.toContain("ab:c.txt");
-      // Listed, not probed: on Windows "ab:c.txt" would name a stream of a file "ab".
-      expect(readdirSync(folder)).not.toContain("ab:c.txt");
+      // Listed, not probed: on Windows "ab:c.txt" names the stream c.txt of a file "ab", so a
+      // stray write there lists as "ab" (review of the CI fix on 4775831f).
+      const listed = readdirSync(folder);
+      expect(listed).not.toContain("ab:c.txt");
+      expect(listed).not.toContain("ab");
 
       // The same after a restart: the copy's record holds it.
       await settleSessions(rt);
