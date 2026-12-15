@@ -589,6 +589,28 @@ test skips, each with the reason in its name. Linux CI runs it with the Docker s
 route); the sidecar route is covered by the fake-engine tests and was run by hand against the
 same daemon. Windows CI covers the process sandbox and the selection logic.
 
+The run-level case (U-114, `pnpm vitest run --project integration
+packages/runtime/test/sandbox-git-run.integration.test.ts`) runs a task through the composed
+daemon (the Start route, the stand-in model, the critic, then the next start on the same home)
+with the daemon's own `DetectingSandboxPort` on this computer's engine and
+`buildpack-deps:bookworm-scm` (git 2.39; the helper case's image, Google's mirror when Docker
+Hub refuses). The coder's commands try `git config` of a clean filter, a textconv and
+`core.fsmonitor`, an append to `.git/config`, the Local only note rewritten to name another
+folder of the person's, a repository of its own inside the folder with a filter in its config
+(its file left stat-dirty), and a `.gitattributes` naming those filters; its `write_file` tries
+`.git/config` and the note. Each planted command would leave a file in a folder no container
+mounts. After Forerunner's commit and push, the critic's diff and the next start that folder is
+empty, nothing is in the other folder, `.git/config` is as the run found it but for the push's
+upstream line, Local only went back to the project's own folder, the pull request's branch holds
+the run's files and nothing of its repository, and the tool results ("Read-only file system",
+the file tool's words), the session log's lines and the drawer's file list say so. A second case
+plays Claude Code on a subscription (no container: its Write, Edit and MultiEdit into `.git` are
+the hooks' to refuse). At 91871cf8, before U-114, five planted commands ran on the host, the
+person's Local only files were written to the other folder and the nested repository went into
+the pull request as a gitlink; `core.fsmonitor` did not run there either (U-108 turned it off
+for Forerunner's git). Without an engine the container case skips with the reason in its title;
+`FORERUNNER_HELPER_CONTAINER_REQUIRED=1` (CI's Linux integration job) makes it fail instead.
+
 `packages/runtime/test/helpers-container.integration.test.ts` (helpers-core, HL-5) uses this
 adapter through the daemon's `DetectingSandboxPort` for a helper's lease on its own copy, with
 `buildpack-deps:bookworm-scm` (git inside the container); it skips the same way and runs in the

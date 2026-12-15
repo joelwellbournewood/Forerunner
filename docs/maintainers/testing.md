@@ -5313,7 +5313,9 @@ step F's. Tests: `evals/test/checks.test.ts`, `evals/test/eval-sets.test.ts`,
 it skip at the helpers-core merge); the Linux job pulls the image with retries first and sets
 `FORERUNNER_HELPER_CONTAINER_REQUIRED=1`, so a case that still cannot run fails instead of
 skipping. Locally without Docker it skips with the reason in its title; a private `dockerd` and
-`DOCKER_HOST` run it.
+`DOCKER_HOST` run it. U-114's run-level case (`sandbox-git-run.integration.test.ts`, a task
+through the composed daemon in a container; sandbox.md) uses the same image, the same mirror and
+the same variable.
 
 ## GitHub held for a run's own skills read (U-112, 2026-12-14)
 
