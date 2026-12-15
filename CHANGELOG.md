@@ -470,6 +470,12 @@ Problems and their status, released or not, are tracked in
 
 ### Security
 
+- A repository that tracks a link (for example `docs` pointing to another folder of the
+  computer) no longer makes Forerunner write there: on Linux and macOS, the docs pull request's
+  documents, the project's `.forerunner/project.json` and the intake's drafted docs went where
+  the link pointed, outside the repository's folder. Forerunner now leaves such a file out and
+  the docs pull request names it ("Not written: ... Forerunner writes no file outside the
+  repository's folder, into its .git folder or through a link.") (U-113).
 - Dependencies moved to their patched releases: cross-spawn 7.1 (command injection when a batch
   file is started on Windows, GHSA-ghv9-86vm-4v8m; it comes with the MCP SDK, and Forerunner
   starts connector processes itself), react-router 7.18.5 or later (GHSA-2rq8-3rm6-2w8f,
