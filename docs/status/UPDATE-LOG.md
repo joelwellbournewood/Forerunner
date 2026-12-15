@@ -133,7 +133,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-110 | Reading the code in earlier reviews (W8j-lce-paidlimit, W8j-wf-wincopy); 2026-12-06, the test bench (X-6, scenario 10) | When GitHub's rate limit refused the pull request of a finished task, the task was marked failed ("GitHub's limit on changes is reached until ..., so this run stopped."), though its paid work was done; running it again paid twice. A plan's task whose checks named a file only another task of the plan writes (the sitemap naming index.html) ran before that task and was sent back on every run. On Windows, a repository with a name Windows cannot hold (`CON.txt`, `what?.md`, `readme.md` beside `README.md`) got a half-written copy: the Files tab, the docs and every task of that project failed. | GitHub's limit keeps the work on this computer and the task is done: its row says "Accepted · pull request opens once GitHub's limit lifts", and your next Start after that time opens the pull request with no model call. Such a task waits for the task that writes the file, when the file is not on the default branch yet; the plan card shows "after ...". Where two tasks would wait for each other (pages that link each other), the check says which task the file comes from instead (ADR 0055 amendment of 2026-12-14). On Windows no copy is made of such a repository: the Files tab and the task's Inbox card name the files and say to rename them in the repository, and nothing is paid (ADR 0113 amendment of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-111 | 2026-12-06, the broad walk with the real model (W8j-lce-plan-answer, W8j-lce-folder-id, W8j-lce-captask-answer, W8j-lce-stopkept-words) | While a plan waited for approval, the Overview showed it twice: "Waiting for you: approve the plan." with **Open**, and again under Needs you with **Answer**. Your files showed a long path ending in the project's id. A task paused at this month's cap showed **Answer** on the Tasks tab, which opened a card offering only Open Settings and Cancel task. After Stop now during a review, the session said only that the task "is ready to continue" and "It is ready again.", though its finished work was kept and the next Start only reviews it. | The plan shows once, above the tabs, with **Open the plan**, which opens its card; Needs you leaves it out. Your files and Files name the folder ("Atlas's folder", or a linked folder's own name), with the full path on hover and in Copy path and Open folder. A task paused at this month's cap or the project's budget offers **Open Settings** and **Cancel** (a pause at its own budget keeps Answer). After Stop now, the log and the result say '... It keeps its work on this computer; your next Start reviews it without running it again.' (ADR 0102 and ADR 0112, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-112 | 2026-12, review probes with GitHub held (W8j-stf-startgate, W8j-sg-skillreadwait, W8j-mgsk-mergehang); added to this round by the owner on 2026-12-09 | With GitHub slow, Start sat with nothing on screen: the press answered only once GitHub had given the project's skills, 20 seconds in one probe and about a minute when GitHub hangs, with no session row. The Start dialog waited too. A task's start waited for the same read while its row said "picks the next task" and the log said nothing, also when the read failed. A Merge pressed while GitHub was slow, then Quit: Forerunner quit at once, the merge never happened, and nothing said so. | A start pressed no longer waits for that read: the session starts at once, its row says "reads the project's skills" and its log "Reading the project's skills."; when GitHub gives up, the log says so. The Start dialog waits for it at most 3 seconds, and its review price uses the skills read last. A task's read that takes more than 3 seconds says 'Waiting for GitHub to read the project's skills before "X" starts.', then how it ended. The time limits are unchanged. Quit waits for a Merge from the moment it is pressed and says "Finishing a merge on GitHub; Forerunner quits when it is done.", and the next start merges it. If GitHub gives up before the Merge went through, the pull request's row says so after the restart: "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again." (ADR 0124 and ADR 0111, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-113 | 2026-12-15, review of c0f4b8ab (hostile tree paths) | A repository whose files include a link (for example `docs` pointing to another folder of the computer) made Forerunner write there: the docs pull request's documents, the project's `.forerunner/project.json` and the intake's drafted docs went where the link pointed, outside the repository's folder. In a project without a repository, a link a run left in the project's folder did the same for the session's status update, the decision record of Inbox answers and the folder's `.gitignore`. Never seen in use. | Forerunner writes no file through a link a repository tracks, nor outside its folder or into its `.git` folder: the documents behind such a link are left out, and the docs pull request (or its comment) names them: "Not written: `docs/overview.md`, ... Forerunner writes no file outside the repository's folder, into its .git folder, through a link, or where the repository has a file in place of a folder." In a project's folder the status update and the answers are not written through a link (the session's log says why, under Details) and the session's work is still committed. | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-113 | 2026-12-15, review of c0f4b8ab (hostile tree paths) | A repository whose files include a link (for example `docs` pointing to another folder of the computer) made Forerunner write there: the docs pull request's documents, the project's `.forerunner/project.json` and the intake's drafted docs went where the link pointed, outside the repository's folder. In a project without a repository, a link a run left in the project's folder did the same for the session's status update, the decision record of Inbox answers and the folder's `.gitignore`. Never seen in use. | Forerunner writes no file through a link a repository tracks, nor outside its folder or into its `.git` folder: the documents behind such a link are left out, and the docs pull request (or its comment) names them: "Not written: `docs/overview.md`, ... Forerunner writes no file outside the repository's folder, into its .git folder, through a link, or where the repository has a file in place of a folder." In a project's folder the status update and the answers are not written through a link (the session's log says why, under Details) and the session's work is still committed. A repository that tracks `local only` (other capitals) gets no Local only folder, and a Local only folder that is a link is given to no task; Files says why. | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1600,7 +1600,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   repository tracks as a link on Linux and macOS (on Windows, with the right to make links).
   The review of f24dcfac found three more writers of the same kind in a project's folder
   without a repository, which a run in the sandbox writes, so a link there can be one a run
-  left.
+  left. The review of 8d3b8014 found one more on Windows and macOS, whose disks fold capitals:
+  a link the repository tracks as `local only` is the copy's Local only folder there.
 - **Cause (at c0f4b8ab):** each writer joined a fixed or listed name to the copy and wrote it,
   following any link on the way.
   - Since 1.0.0: the docs scaffold (`scaffoldDocs`, `packages/memory/src/docs.ts`), the
@@ -1624,6 +1625,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     `session/person-questions.ts`) and the folder's `.gitignore` (`ensureWorkspaceGitignore`,
     `githost/pr-executor.ts`, whose `existsSync` says no for a dangling link) were written
     beyond a link a run left at `docs`, `docs/status.md`, `docs/decisions` or `.gitignore`.
+  - Not in a release (Local only, U-037, ADR 0113), still there at 8d3b8014: the folder's name
+    was matched exactly (`GitOps.trackedUnder`, `underNeverPushed`, the push check's log), so a
+    tree that tracks `local only` read as tracking nothing under Local only and the copy kept
+    the folder. `localOnlyFolder` (`statSync`) followed a link in its place, and the copy back
+    (`copyLocalOnlyBack`, `safeTarget`) wrote under the link's real path: each run's Local only
+    files went where the link pointed (`~/.ssh`, say). An agent's own commit of
+    `local only/notes.txt` (`git add -f`) was pushed.
 - **Fix:** one guard in `packages/platform/src/tree-paths.ts` (`writableTreePath`,
   `linkOnTheWay`), asked before each write; a name it refuses is left out and named with
   `notWrittenSentence` in the docs pull request's body or comment. The marker reports
@@ -1639,7 +1647,19 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   `.gitignore`. Ordinary repositories and folders get the same files as before. One repository
   layout changes: with `CLAUDE.md` a link to `AGENTS.md`, `AGENTS.md` gets the guide part and
   the docs pull request says "Not written: `CLAUDE.md`. ..."; before, the import line went
-  through the link into `AGENTS.md` itself, which then imported itself.
+  through the link into `AGENTS.md` itself, which then imported itself. Since the review of
+  8d3b8014 the sentence names its fourth reason too ("..., through a link, or where the
+  repository has a file in place of a folder."), for a tree's file `docs` where a doc goes into
+  `docs/`.
+  - Local only (review of 8d3b8014): its name matches in any capitals (`sameFolderName`), so a
+    repository that tracks `local only`, as a folder or a link, gets no Local only folder ("No
+    Local only folder here: this repository already has a folder of that name.") and a branch
+    that holds `local only/notes.txt` is not pushed. The project's folder is given to a run, and
+    copied in and back, only while it is a folder of its own (`plainFolder`: not a link or a
+    junction, and its real path ends in its own name); otherwise nothing is copied in or back,
+    and Files says 'No Local only folder here: "Local only" in this copy is a link, and
+    Forerunner writes no file through a link. Remove the link and Forerunner makes the folder
+    again.'
 - **Tests** (where each is red on the code before its fix):
   - `packages/platform/test/tree-paths.test.ts`: the module is new, so at c0f4b8ab the file
     fails only on its missing import. It walks Windows' rules with `path.win32` on every
@@ -1667,6 +1687,16 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     on the session's work left uncommitted), `packages/runtime/test/person-questions-daemon.test.ts`
     (answers through the composed daemon) and `packages/capabilities/test/pr-executor.test.ts`
     (a run's start).
+  - Local only, red at 8d3b8014 (run 2026-12-15 on Linux): `packages/capabilities/test/pr-executor.test.ts`
+    (a task branch whose repository tracks `local only` gets none of the person's files; an
+    agent's commit of `local only/notes.txt` is refused at the push; a project's folder that is a
+    link gets nothing copied in, and one that becomes a link during the run gets nothing written
+    through it, where at 8d3b8014 the folder beyond the link got the run's files) and
+    `packages/runtime/test/loop-docs.test.ts` (a repository that tracks a link `local only` gets no
+    folder; a `Local only` in the copy that is a link is given to no run, with the sentence, and
+    the folder is made again once the link is gone). Linux does not fold capitals, so the tests
+    show the two halves apart: a name in other capitals, and a folder that is a link.
+    `packages/platform/test/tree-paths.test.ts` is red on the sentence's old words.
 - **Still open** (`docs/status/BLOCKERS.md`):
   - A run in the sandbox can rewrite the files Forerunner keeps in its task folder's `.git` (the
     Local only marker, the `.git` file, or `.git/info` made a link), which Forerunner then
@@ -1678,6 +1708,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     sentence.
   - `treePathUnder` does not fold the code points HFS+ ignores (`.g‌it`); see
     `docs/maintainers/platform-notes.md`, "Tree paths".
+  - A `CLAUDE.md` link to `AGENTS.md` stays inside the folder, yet the docs pull request names it
+    with the same sentence as a link out of the computer's other folders. Calmer words for a link
+    that stays inside are the owner's choice.
 - **Check in the app** (Linux or macOS):
   1. Make an empty folder `/tmp/fr-outside`. In a repository of your own on GitHub, add a link
      `docs` to it (`ln -s /tmp/fr-outside docs`, commit and push to the default branch).
@@ -1695,6 +1728,16 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      link. Remove the link and the next session writes the status again." `/tmp/fr-outside` is
      still empty, and `git log` in the project's folder shows the session's commit ("Did ...").
      Remove the link and rename `docs-kept` back to `docs`.
+  6. In a repository of your own, add a link `local only` to `/tmp/fr-outside`
+     (`ln -s /tmp/fr-outside "local only"`, commit and push). Make a project from it: Files says
+     "No Local only folder here: this repository already has a folder of that name." Add a small
+     task, press **Start**, and when it ends `/tmp/fr-outside` is still empty. Remove the link
+     from the repository afterwards.
+  7. In a project whose Files shows Local only, press **Open folder** beside it, go up one
+     folder, rename `Local only` to `Local only-kept` and make a link in its place
+     (`ln -s /tmp/fr-outside "Local only"`). Open Files again: it says 'No Local only folder
+     here: "Local only" in this copy is a link, ...'. Run a small task: `/tmp/fr-outside` is
+     still empty. Remove the link and rename `Local only-kept` back: Files shows Local only again.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-109 Agents may skip the skills you switched on
