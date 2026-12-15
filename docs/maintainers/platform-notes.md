@@ -163,9 +163,9 @@ backslash), and its links can point anywhere. Git checks each name before it wri
 never writes beyond a link it checked out; Forerunner's own writes into a copy of a repository
 check the same here, right before the file system is touched. `treePathUnder(dir, treePath,
 rules?)` is where a tree path lands under `dir`, or null when it would land anywhere else: a "",
-"." or ".." name, ".git" in any capitals, and with Windows' rules a name `windowsCannotName`
-flags (a backslash is a folder break there, ":" a drive or a stream, a trailing dot or space is
-dropped so ".git." is ".git") or the short name `git~1`; the joined path must also be
+"." or ".." name, git's own folder (`isGitFolderName`, below), and with Windows' rules a name
+`windowsCannotName` flags (a backslash is a folder break there, ":" a drive or a stream, a
+trailing dot or space is dropped) or any short name `git~N`; the joined path must also be
 `strictlyInside(dir, abs, rules)` once resolved (not `dir` itself, not above it, not on another
 drive, capitals folded on Windows). It does not fold the code points HFS+ ignores in a name:
 ".g\u200cit" (a zero-width non-joiner inside) passes both rule sets, though HFS+ reads it as
@@ -189,6 +189,25 @@ onto a copy (memory.md, runtime.md), and `linkOnTheWay` by the writers into a pr
 where a run in the sandbox can leave a link (the status, the decision record and the folder's
 `.gitignore`; U-113). Tests: `test/tree-paths.test.ts` (Windows' and Linux's
 rules on every computer; real links off Windows).
+
+A run's write into a git folder (U-114, ADR 0126). `isGitFolderName(name)` is git's own folder
+as git reads a name on every computer: ".git" in any capitals followed by any dots and spaces,
+or Windows' short name "git~1" likewise. Git refuses all of them on Linux and macOS too
+(`core.protectNTFS` is on everywhere: `git add -A` stops with "invalid path" on `.git./config`),
+so `treePathUnder` refuses them with Linux's rules as well since U-114; "git~2" stays an
+ordinary name off Windows. `inGitFolder(root, abs, rules?)` is true when a write to `abs` lands
+in a git folder under `root`: such a name between them as written (".." resolved; with Windows'
+rules also any "git~N", and "\" a folder break), or, on this computer only (`rules` is `path`),
+once every link on the way is followed, a dangling one by its text as a write would make its
+target (`whereAWriteLands`, physical ".."; a chain of more than 40 links counts as in). It is
+the one check each host-side writer a run steers asks: the hooks for every tool that is not a
+read, `write_file`'s own check and the sandbox's `writeWorktreeFile` (runtime.md, sandbox.md).
+`gitFolderRefusal(p)` is what the run is told: "A git folder (.git) is read-only for a run:
+nothing was written to `.git/config`. Write the work's own files instead; git status, git diff
+and git log still read it." Its words come before the path, so an audit reason cut to 200
+characters still carries them; `isGitFolderRefusal(reason)` reads them (with or without the
+"path_not_allowed: " code) for the person's line (runtime.md). Reading a git folder is the caller's to allow (the
+hooks do). Tests: `test/tree-paths.test.ts`, "a run's write into a git folder (U-114)".
 
 ### Errors (`src/errors.ts`)
 

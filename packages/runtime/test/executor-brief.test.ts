@@ -1,4 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { taskNoteText } from "@forerunner/commands";
+import { join } from "@forerunner/platform";
 import { openStore, type StateStore, type TaskRow } from "@forerunner/state";
 import { afterEach, describe, expect, it } from "vitest";
 import { LoopAgentDriver } from "../src/agent/loop.ts";
@@ -629,6 +632,80 @@ describe("l3-small, run L3: a refused step says what was refused (L3-run-7)", ()
       "was not allowed to write /tmp/players-readme.json (outside the project's folder)",
       "was not allowed to use delete repo (not one of its tools)",
     ]);
+  });
+
+  /**
+   * U-114: the hooks refuse a write into the task folder's git (ADR 0126). Its line in the
+   * session log and the drawer says that, not "outside the project's folder", which would be
+   * untrue: `.git/config` is inside the folder.
+   */
+  it("a write into the folder's git reads 'was not allowed to write .git/config (git's own files are read-only for a task)'", async () => {
+    w = await world();
+    const dir = mkdtempSync(join(tmpdir(), "fr-brief-gitdir-"));
+    try {
+      mkdirSync(join(dir, ".git"), { recursive: true });
+      writeFileSync(join(dir, ".git", "config"), "[core]\n");
+      const task = await add(w, "Write the players readme");
+      const provider = new ScriptedProvider(
+        [
+          {
+            tools: [
+              {
+                name: "write_file",
+                input: { path: ".git/config", text: "[core]\n\tfsmonitor = x\n" },
+              },
+              { name: "write_file", input: { path: "README.md", text: "# Players\n" } },
+            ],
+          },
+          { text: "Wrote it." },
+        ],
+        w.h.clock,
+      );
+      const steps: TaskStep[] = [];
+      const exec = new LoopTaskExecutor({
+        store: w.store,
+        clock: w.h.clock,
+        tokens: w.h.tokens,
+        driver: new LoopAgentDriver({ hooks: w.h.hooks, kill: w.h.kill, clock: w.h.clock }),
+        provider,
+        pricing: flatPricing,
+        tools: registry(),
+        billingSourceId: "bs",
+        worktreeFor: async () => dir,
+        specialists: (n) =>
+          n === "coder" ? { ...coder, allowedTools: ["write_file", "read_file"] } : undefined,
+      });
+      await exec.execute({
+        task,
+        session: await w.store.session.mustGet(w.session),
+        token: issue(w.h, {
+          agentId: w.agent,
+          ownerHumanId: w.human,
+          projectId: w.project,
+          allowedTools: ["write_file", "read_file"],
+          allowedPaths: [dir],
+          budgetUsdMicro: 5_000_000,
+          sessionId: w.session,
+        }),
+        budget: new SessionBudget({
+          sessionId: w.session,
+          budgetUsdMicro: 5_000_000,
+          stepCap: 100,
+          deadlineMs: w.h.clock.now() + 3_600_000,
+          reserveShare: 0.2,
+        }),
+        item: { taskId: task.id, title: task.title, specialist: "coder", estimateUsdMicro: 1 },
+        signal: new AbortController().signal,
+        onStep: (st) => steps.push(st),
+      });
+      const lines = steps.flatMap((st) => (st.kind === "tool" ? [stepLine(st)] : []));
+      expect(lines).toEqual([
+        "was not allowed to write .git/config (git's own files are read-only for a task)",
+        "wrote README.md",
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("each kind of refusal says what it was and why, never only the tool's name", () => {

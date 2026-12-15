@@ -480,6 +480,12 @@ Problems and their status, released or not, are tracked in
   kept in the app. The same holds for the Local only folder of this computer's copy, whose
   name Windows and macOS read in any capitals: a repository that tracks `local only` gets no
   Local only folder, and one that is a link is given to no task (U-113).
+- A task's run can no longer write the files in its folder's `.git` with its file tools: a
+  setting it wrote in `.git/config` could name a program that Forerunner's own git commands in
+  that folder then ran on this computer, outside the sandbox. The agent is told "A git folder
+  (.git) is read-only for a run" and goes on with its work; the session's log says "was not
+  allowed to write .git/config (git's own files are read-only for a task)". Reading `.git`
+  stays allowed (U-114).
 - Dependencies moved to their patched releases: cross-spawn 7.1 (command injection when a batch
   file is started on Windows, GHSA-ghv9-86vm-4v8m; it comes with the MCP SDK, and Forerunner
   starts connector processes itself), react-router 7.18.5 or later (GHSA-2rq8-3rm6-2w8f,

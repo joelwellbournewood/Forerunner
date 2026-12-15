@@ -39,7 +39,7 @@ true without trusting a prompt:
 | File | What it holds |
 | --- | --- |
 | `types.ts` | `Sandbox`, `SandboxKind`, `NetworkPolicy`, `SandboxLimits`, `SandboxRunOptions`, `RunFn`, `WhichFn` |
-| `contain.ts` | `containPath` (lexical), `containPathReal` (symlink-aware walk), `readWorktreeFile`, `writeWorktreeFile`, `worktreeFileExists` |
+| `contain.ts` | `containPath` (lexical), `containPathReal` (symlink-aware walk), `readWorktreeFile`, `writeWorktreeFile`, `worktreeFileExists`, `refuseGitFolderWrite` |
 | `detect.ts` | `detectSandboxEngine()` with a per-process TTL cache on the `Clock`, `resetSandboxEngineCache()`, the `FORERUNNER_SANDBOX_ENGINE` override, `DOCKER_INFO_FORMAT`, `EngineProblem` (`not_installed`, `not_running`, `windows_containers`) |
 | `image.ts` | `resolveSandboxImage` (config, `FORERUNNER_RUNNER_IMAGE`, the build's image with its `latest` fallback, the local default), `readBuildRunnerImage` / `parseBuildRunnerImage` (`runnerImage` in the payload's `runtime.json`), `isPullableImage` |
 | `readiness.ts` | `SandboxReadinessService` (the six states, `check`, `withSize`, the `docker pull` job with replayable events, `onChange`), `sandboxNotReadyError` / `isSandboxNotReady`, `parseManifestSize`, `PullProgress`, `pullSaysNotFound` / `pullSaysDenied` |
@@ -103,7 +103,14 @@ model-controlled code changes at the same time, so two checks exist:
 macOS), so a link planted between the walk and the write cannot redirect it (`ELOOP` becomes
 `path_not_allowed`); Windows has no such flag and relies on the walk. A link that stays inside
 the worktree is followed and the real path is used. The process sandbox resolves its `cwd` the
-same way, because the child runs on the host.
+same way, because the child runs on the host. `writeWorktreeFile` writes into no git folder
+(`refuseGitFolderWrite`, platform's `inGitFolder`: ".git" in any spelling git reads as it, ".."
+resolved, through a link): "sandbox path refused (inside a git folder, which is read-only for a
+run): <path>". Its callers are the review's try (samples under `.forerunner-try`, which a run can
+leave as a link to `.git`, and the server driver), and git reads that folder on this computer
+at Forerunner's next command there (U-114, ADR 0126); the try then says the command was not
+tried and why. The fake's `writeFile` refuses the same, so a test sees what the real sandboxes
+do.
 
 ### Choosing the engine (`detect.ts`, `factory.ts`)
 

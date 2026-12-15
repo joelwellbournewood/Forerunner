@@ -1,4 +1,4 @@
-import { lstatSync } from "node:fs";
+import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { windowsCannotName } from "./windows-names.ts";
 
@@ -22,16 +22,32 @@ function windowsRules(rules: PathRules): boolean {
 }
 
 /**
- * One name of a tree path that cannot stay a name under the folder: empty, "." or "..", ".git"
- * in any capitals (git's own folder, which git refuses in any checkout), and with Windows' rules
- * any name Windows cannot hold (a backslash, which Windows reads as a folder break; ":", a
- * drive or a stream; a trailing dot or space, which Windows drops, so ".git." is ".git") and
- * the short name "git~1" Windows can give ".git".
+ * A name git reads as its own folder on every computer: ".git" in any capitals, followed by any
+ * dots and spaces (Windows drops them, so ".git." is ".git"), or Windows' short name "git~1"
+ * likewise. Git refuses all of them in a checkout and in `git add` on Linux and macOS too
+ * (core.protectNTFS is on everywhere), so they lead into git's folder wherever a copy goes.
+ * Windows can give ".git" another short name ("git~2") when "git~1" is taken; with Windows'
+ * rules the callers refuse those too.
+ */
+export function isGitFolderName(name: string): boolean {
+  return /^(?:\.git|git~1)[. ]*$/i.test(name);
+}
+
+/** `isGitFolderName`, and with Windows' rules any short name "git~N". */
+function gitFolderName(name: string, windows: boolean): boolean {
+  return isGitFolderName(name) || (windows && /^git~\d+$/i.test(name));
+}
+
+/**
+ * One name of a tree path that cannot stay a name under the folder: empty, "." or "..", git's
+ * own folder (`isGitFolderName`, which git refuses in any checkout), and with Windows' rules any
+ * name Windows cannot hold (a backslash, which Windows reads as a folder break; ":", a drive or
+ * a stream; a trailing dot or space, which Windows drops) and any short name "git~N".
  */
 function nameLeavesItsFolder(name: string, windows: boolean): boolean {
   if (name === "" || name === "." || name === "..") return true;
-  if (name.toLowerCase() === ".git") return true;
-  if (windows && (windowsCannotName(name) || /^git~\d+$/i.test(name))) return true;
+  if (gitFolderName(name, windows)) return true;
+  if (windows && windowsCannotName(name)) return true;
   return false;
 }
 
@@ -100,6 +116,106 @@ export function linkOnTheWay(dir: string, abs: string): string | null {
 export function writableTreePath(dir: string, treePath: string): string | null {
   const abs = treePathUnder(dir, treePath);
   return abs && linkOnTheWay(dir, abs) === null ? abs : null;
+}
+
+/** The names of a relative path: "/" and "\\" with Windows' rules, "/" otherwise. */
+function namesOf(rel: string, rules: PathRules): string[] {
+  return rel.split(windowsRules(rules) ? /[\\/]+/ : "/").filter((n) => n !== "");
+}
+
+/** Longest chain of links `whereAWriteLands` follows (the kernel's own limit). */
+const MAX_LINKS = 40;
+
+/**
+ * Where a write to `abs` lands on this computer: every link on the way followed (a dangling one
+ * by its text, as the write would make its target), ".." taken where the walk stands, as the
+ * file system takes it. Null after `MAX_LINKS` links (a loop): nothing can be written there.
+ */
+function whereAWriteLands(abs: string): string | null {
+  const windows = windowsRules(path);
+  const split = (p: string) => p.split(windows ? /[\\/]+/ : "/").filter((n) => n !== "");
+  const start = path.resolve(abs);
+  let at = path.parse(start).root;
+  const pending = split(start.slice(at.length));
+  let links = 0;
+  while (pending.length) {
+    const name = pending.shift() as string;
+    if (name === ".") continue;
+    if (name === "..") {
+      at = path.dirname(at);
+      continue;
+    }
+    const next = path.join(at, name);
+    let link = false;
+    try {
+      link = lstatSync(next).isSymbolicLink();
+    } catch {
+      return path.join(next, ...pending);
+    }
+    if (!link) {
+      at = next;
+      continue;
+    }
+    if (++links > MAX_LINKS) return null;
+    let text: string;
+    try {
+      text = readlinkSync(next);
+    } catch {
+      return null;
+    }
+    if (path.isAbsolute(text)) at = path.parse(path.resolve(text)).root;
+    const root = path.isAbsolute(text) ? path.parse(text).root : "";
+    pending.unshift(...split(text.slice(root.length)));
+  }
+  return at;
+}
+
+/**
+ * True when a write to `abs` would land in a git folder under `root`: a name between them is
+ * git's own folder (`isGitFolderName`; with Windows' rules any "git~N" too), in `abs` as
+ * written with ".." resolved, or, on this computer (`rules` is `path`), once the links on the
+ * way are followed (a dangling one by its text). A chain of links too long to follow counts as
+ * in. A run writes the files of its work, never its folder's git: a config, a hook or a marker
+ * there runs or writes as the person at Forerunner's next git command in the folder, outside
+ * every sandbox (U-114). Reading the folder's git stays the caller's to allow.
+ */
+export function inGitFolder(root: string, abs: string, rules: PathRules = path): boolean {
+  const windows = windowsRules(rules);
+  const named = (rel: string) => namesOf(rel, rules).some((n) => gitFolderName(n, windows));
+  if (named(rules.relative(rules.resolve(root), rules.resolve(abs)))) return true;
+  if (rules !== path) return false;
+  const lands = whereAWriteLands(abs);
+  if (lands === null) return true;
+  let realRoot: string;
+  try {
+    realRoot = realpathSync(root);
+  } catch {
+    realRoot = path.resolve(root);
+  }
+  return named(path.relative(realRoot, lands));
+}
+
+/** The words every `gitFolderRefusal` opens with (`isGitFolderRefusal` reads them). */
+const GIT_FOLDER_READ_ONLY = "A git folder (.git) is read-only for a run";
+
+/**
+ * What a run is told when it asks to write into a git folder (`inGitFolder`), so the next step
+ * writes the work's files instead: "A git folder (.git) is read-only for a run: nothing was
+ * written to `.git/config`. Write the work's own files instead; git status, git diff and git
+ * log still read it." The words come before the path, so a reason cut to its first 200
+ * characters (the audit row's) still says it.
+ */
+export function gitFolderRefusal(p: string): string {
+  return `${GIT_FOLDER_READ_ONLY}: nothing was written to ${codeSpan(p)}. Write the work's own files instead; git status, git diff and git log still read it.`;
+}
+
+/**
+ * Whether a hook's refusal reason (with or without its "path_not_allowed: " code) is a
+ * `gitFolderRefusal`, so the person's line says why it was refused ("git's own files are
+ * read-only for a task"), not "outside the project's folder".
+ */
+export function isGitFolderRefusal(reason: string | null | undefined): boolean {
+  return (reason ?? "").replace(/^[a-z_]+: /, "").startsWith(GIT_FOLDER_READ_ONLY);
 }
 
 /** `text` as a markdown code span, whatever backticks it holds. */

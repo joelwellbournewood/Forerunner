@@ -30,7 +30,7 @@ tool (`merge_pr`) never inherits the session's skills.
 | --- | --- |
 | `beforeModelCall(ctx, estimate)` | token valid and not revoked, kill state, session wall clock, run deadline, step cap, run cap, session cap with 80% finish-current and review reserve, outer caps (task, project, month, plan share) via `CapsPort` |
 | `afterModelCall(ctx, usage, usd)` | records spend in `SessionBudget` and the ledger |
-| `beforeToolCall(ctx, tool, input)` | token/kill, step, tool allowlist, zod schema, path containment for `pathFields` (`pathInsideRoot`: inside a root as written and once the symlinks of the path's existing part are resolved, so a committed `link -> ~/.ssh/id_ed25519` or a linked directory in the worktree is refused for reads and writes alike, and a link that cannot be resolved counts as outside), domain allowlist for `domainFields`, autonomy decision (may ask `ApprovalPort`; the key an approval is remembered under is `tool:<SHA-256 of the canonical raw input>`, `approvalKeyFor`, computed before the input is cut for the card and handed to the port as `ApprovalRequest.key`, which `StateApprovals` writes into `change_card.key` beside the display copy (`input`), so two inputs that display alike never share a key; an approval of an always-human class (`ALWAYS_HUMAN`) admits one call and is taken out of `ctx.approvals` as it is used, and the durable port spends its row the same way (ADR 0052), so the resume path re-makes the paused call once, in the same run or a later run of the session, and every further identical delete, purchase or send asks again behind a new request, while any other approval holds for the run and, durably, for the session; pending pauses the run; skipped for a tool with `gate: "registry"`, a command of the command registry whose executor confirms by risk itself, so the change card is the one approval and the hooks file no second request), secret-ref resolution for granted names only (an allowed decision carries `approvalKey`, the key above over the input before resolution, which the agent loop hands the tool as `ToolExecutionContext.approvalKey` so a tool that asks a human itself, the Cloudflare deployer, matches the hooks' row although it sees the resolved input, and `approvalInput`, the hooks'
+| `beforeToolCall(ctx, tool, input)` | token/kill, step, tool allowlist, zod schema, path containment for `pathFields` (`pathInsideRoot`: inside a root as written and once the symlinks of the path's existing part are resolved, so a committed `link -> ~/.ssh/id_ed25519` or a linked directory in the worktree is refused for reads and writes alike, and a link that cannot be resolved counts as outside; then, for every tool that is not a read, no path in a git folder: `inGitFolder`, `.git` in any spelling git reads as it, ".." resolved, through a link, refused with `gitFolderRefusal`'s words so the model writes the work's files instead, U-114, ADR 0126), domain allowlist for `domainFields`, autonomy decision (may ask `ApprovalPort`; the key an approval is remembered under is `tool:<SHA-256 of the canonical raw input>`, `approvalKeyFor`, computed before the input is cut for the card and handed to the port as `ApprovalRequest.key`, which `StateApprovals` writes into `change_card.key` beside the display copy (`input`), so two inputs that display alike never share a key; an approval of an always-human class (`ALWAYS_HUMAN`) admits one call and is taken out of `ctx.approvals` as it is used, and the durable port spends its row the same way (ADR 0052), so the resume path re-makes the paused call once, in the same run or a later run of the session, and every further identical delete, purchase or send asks again behind a new request, while any other approval holds for the run and, durably, for the session; pending pauses the run; skipped for a tool with `gate: "registry"`, a command of the command registry whose executor confirms by risk itself, so the change card is the one approval and the hooks file no second request), secret-ref resolution for granted names only (an allowed decision carries `approvalKey`, the key above over the input before resolution, which the agent loop hands the tool as `ToolExecutionContext.approvalKey` so a tool that asks a human itself, the Cloudflare deployer, matches the hooks' row although it sees the resolved input, and `approvalInput`, the hooks'
 display copy of the input with `secret:` references unresolved, handed on as
 `ToolExecutionContext.approvalInput` so such a tool's own approval card never shows a resolved
 secret value); an unattended step (`RunContext.unattended`, the runtime's own call that no run waits on: the merge after an accepting review, ADR 0062) never asks: an action the level does not free is refused as `autonomy_insufficient` with its audit row; denials are audited, a call on a revoked, expired or forged token or after a stop too (the row carries the token's own id and run, unverified, spec S.9) |
@@ -1169,7 +1169,11 @@ use write file", beside the coder's other writes): "was not allowed to write
 example.com/x (not a site this task may read)", "was not allowed to use delete repo (not one of
 its tools)", "was not allowed to run npm publish without you" (autonomy), "…: you said no" (an
 approval refused), "could not write src/a.js: the call was not valid" (its input did not
-parse); a code it does not know reads "was not allowed to <what>". The stream of `GET /sessions/:id/events`
+parse); a code it does not know reads "was not allowed to <what>". A `path_not_allowed` whose
+reason is the hooks' git-folder refusal (`isGitFolderRefusal`, U-114, ADR 0126) sets
+`TaskStep.deniedGitFolder` and reads "was not allowed to write .git/config (git's own files are
+read-only for a task)": the path is inside the folder, so "outside the project's folder" would
+be untrue (`executor-brief.test.ts`). The stream of `GET /sessions/:id/events`
 sends the row as a `session.changed` frame whenever its steps, spend or status change, so the
 session page's steps and spend move during a run (before: "Steps 0 / 200" and "CHF 0.00" until
 the end). The end of the session still writes the ledger's total.
@@ -3352,6 +3356,8 @@ calibrate [--force]`, `fr jobs handover <project> [--force]`, `fr jobs reports` 
   words (`stuckPlaceWords`: "src/clamp.js was read 2 times.", "Reading docs/missing.md did not
   work: the file is not there.", "Reading ../outside.txt was not allowed: it is outside the
   project's folder."; `TOOL_ACTION` says the tool as an action, `REFUSAL_WORDS` the hooks' code,
+  and a git-folder refusal "Writing .git/config was not allowed: git's own files are read-only
+  for a task." (`isGitFolderRefusal` of the audit reason, U-114),
   an unknown tool is "One step"), no tool name, hook code or error text; the docs task's brief
   keeps the agent's detail (`describeStuckPlace`: "read_file docs/missing.md failed: ERROR:
   ENOENT ..."), which a docs specialist needs. `fr jobs reports` says each report as '2026-10-01:
@@ -6979,7 +6985,8 @@ and `{killActive}` from the kill routes.
 
 `tools.ts` holds the file and shell tools a session gets (`read_file`, `write_file`,
 `list_dir`, `run_command`), each declaring its action class and path fields so the hooks can
-enforce containment. `fr daemon [--provider fake] [--port N]` starts the server; `fr status`
+enforce containment. `write_file` checks again itself that its path is in no git folder
+(`inGitFolder`, links followed; U-114), with the hooks' words. `fr daemon [--provider fake] [--port N]` starts the server; `fr status`
 reads `daemon.json` and reports health. `--provider` is picked by `daemonProvider()` in
 `cli/main.ts` before anything is composed: none or `anthropic` injects nothing (the vault's
 credentials decide), `fake` is the echoing shim, an unknown name is refused, and the test
@@ -11439,7 +11446,8 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   session event store is undecided.
 - Path containment (`pathInsideRoot`) resolves the symlinks of the part of a path that exists
   and refuses a link it cannot resolve; the built-in file tools' own second check
-  (`src/daemon/tools.ts`, `inside()`) is still lexical, which is safe because the hooks run
+  (`src/daemon/tools.ts`, `inside()`) is still lexical for the roots (its git-folder check for
+  `write_file` follows links, U-114), which is safe because the hooks run
   first on every call, but it should adopt `realPathOf` so the tools fail closed on their own
   too. A link created between the check and the read (a race inside the worktree) is not
   covered; the sandbox adapter mounts only the worktree so such an escape cannot reach the host.

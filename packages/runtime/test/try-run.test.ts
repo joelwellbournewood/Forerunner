@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "@forerunner/platform";
 import { afterAll, describe, expect, it } from "vitest";
@@ -328,4 +336,52 @@ describe("a try in the task's sandbox: what it leaves running, how it ends, what
     }
     expect(existsSync(join(root, TRY_FOLDER))).toBe(false);
   }, 60_000);
+});
+
+/**
+ * U-114: the review's try writes its sample input with the sandbox's own writer, on this
+ * computer, into the task's folder. A run can leave `.forerunner-try` as a link to the folder's
+ * git; the sample then landed in `.git`, where git reads it at Forerunner's next command there.
+ * The writer refuses any path in a git folder, through a link too, and the review says the
+ * command was not tried and why.
+ */
+describe("a try's sample input is never written into the folder's git (U-114)", () => {
+  it.skipIf(process.platform === "win32")(
+    "the try's folder linked to .git by the run: the sample is refused, the review says so, .git holds nothing new",
+    async () => {
+      const root = dir("fr try git ");
+      writeFileSync(
+        join(root, "wc.js"),
+        "const t = require('fs').readFileSync(process.argv[2], 'utf8');\nconsole.log(t.split(/\\s+/).filter(Boolean).length);\n",
+      );
+      mkdirSync(join(root, ".git"));
+      symlinkSync(".git", join(root, TRY_FOLDER));
+      const sandbox = await ProcessSandbox.create({
+        worktree: root,
+        limits: { timeoutMs: 120_000 },
+        network: { mode: "none" },
+      });
+      const plan = planTries({
+        changedFiles: ["wc.js"],
+        root,
+        brief: {
+          title: "Write wc.js",
+          outcome: "",
+          criteria: ["`node wc.js notes.txt` prints how many words notes.txt has"],
+        },
+      });
+      expect(plan.commands.flatMap((c) => c.samples.map((s) => s.path))).toEqual([
+        `${TRY_FOLDER}/notes.txt`,
+      ]);
+      const out = await runTries(plan, { sandbox, root, node: process.execPath });
+      expect(out.tried).toEqual([]);
+      expect(out.notTried).toHaveLength(1);
+      expect(out.notTried[0]).toContain(
+        "node wc.js notes.txt was not tried: its sample input could not be written (sandbox path refused (inside a git folder, which is read-only for a run)",
+      );
+      expect(existsSync(join(root, ".git", "notes.txt"))).toBe(false);
+      await sandbox.destroy();
+    },
+    60_000,
+  );
 });

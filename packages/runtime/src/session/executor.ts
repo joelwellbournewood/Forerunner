@@ -10,7 +10,15 @@ import {
   WEB_SEARCH_RESULT_TOKENS,
 } from "@forerunner/billing";
 import { NOT_CAUSED_BY_TASK, saidByName } from "@forerunner/critic";
-import { type Clock, errorMessage, ForerunnerError, join, log, redact } from "@forerunner/platform";
+import {
+  type Clock,
+  errorMessage,
+  ForerunnerError,
+  isGitFolderRefusal,
+  join,
+  log,
+  redact,
+} from "@forerunner/platform";
 import {
   type JsonObject,
   type JsonValue,
@@ -1997,6 +2005,13 @@ export class LoopTaskExecutor implements TaskExecutor {
           denied: ev.type === "tool_denied",
           // L3-run-7: the step line says what was refused and why, from the hook's code.
           ...(ev.type === "tool_denied" ? { deniedCode: ev.code } : {}),
+          // U-114 (ADR 0126): a write refused because it is inside a git folder, which the
+          // line says instead of "outside the project's folder".
+          ...(ev.type === "tool_denied" &&
+          ev.code === "path_not_allowed" &&
+          isGitFolderRefusal(ev.reason)
+            ? { deniedGitFolder: true }
+            : {}),
           // skills-run fixup (SK-2): which skill a refused use_skill read asked for, and why,
           // read strictly from the hook's reason (the person's line says it). U-109 fixup: and
           // whether this run's brief quoted it in full, so the line says the agent still has it.

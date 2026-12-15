@@ -932,6 +932,12 @@ export type TaskStep =
       /** Why a denied step was refused: the hook's code (`path_not_allowed`, ...). */
       deniedCode?: string;
       /**
+       * U-114 (ADR 0126): a `path_not_allowed` refusal of a write into a git folder
+       * (`isGitFolderRefusal` of the hook's reason): the line says git's own files are
+       * read-only, not that the path is outside the project's folder.
+       */
+      deniedGitFolder?: boolean;
+      /**
        * skills-run fixup (SK-2): a use_skill read refused with `skill_not_allowed`, as
        * `skillRefusalOf` reads the hook's reason: which skill, and whether it was switched off
        * while the task ran or is not one of the run's skills. The person's line says it.
@@ -1438,7 +1444,9 @@ function refusedLine(name: string, step: Extract<TaskStep, { kind: "tool" }>, pa
   const what = refusedWhat(name, step, path);
   switch (step.deniedCode) {
     case "path_not_allowed":
-      return `was not allowed to ${what} (outside the project's folder)`;
+      return step.deniedGitFolder
+        ? `was not allowed to ${what} (git's own files are read-only for a task)`
+        : `was not allowed to ${what} (outside the project's folder)`;
     case "domain_not_allowed":
       return `was not allowed to ${what} (not a site this task may read)`;
     case "tool_not_allowed":

@@ -37,6 +37,7 @@ import {
   type Clock,
   errorMessage,
   ForerunnerError,
+  isGitFolderRefusal,
   join,
   log,
   safeSegment,
@@ -428,7 +429,13 @@ export function stuckPlaceWords(p: StuckPlace): string {
     }
     case "refused": {
       const code = /^([a-z_]+)(?::|\s|$)/.exec(p.detail ?? "")?.[1];
-      const why = code ? REFUSAL_WORDS[code] : undefined;
+      // U-114 (ADR 0126): a write into a git folder is inside the project's folder; it says so.
+      const why =
+        code === "path_not_allowed" && isGitFolderRefusal(p.detail)
+          ? "git's own files are read-only for a task"
+          : code
+            ? REFUSAL_WORDS[code]
+            : undefined;
       return `${action()} was not allowed${why ? `: ${why}` : ""}.`;
     }
     default: {

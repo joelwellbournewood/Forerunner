@@ -1,5 +1,5 @@
 import { ForerunnerError, normalizeNewlines, type RunResult } from "@forerunner/platform";
-import { containPath } from "./contain.ts";
+import { containPath, refuseGitFolderWrite } from "./contain.ts";
 import type { NetworkPolicy, Sandbox, SandboxRunOptions } from "./types.ts";
 
 /**
@@ -79,6 +79,8 @@ export class FakeSandbox implements Sandbox {
   }
 
   async writeFile(relPath: string, content: string): Promise<void> {
+    // As the real sandboxes' writer: never into a git folder (U-114), so a test sees the same.
+    refuseGitFolderWrite(this.worktree, relPath);
     this.files.set(this.key(relPath), normalizeNewlines(content));
   }
 

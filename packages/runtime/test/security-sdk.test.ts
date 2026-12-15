@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import type {
   BashOutput,
@@ -316,6 +316,80 @@ describe("SDK driver: PreToolUse refusals", () => {
         tool_use_id: "t",
       });
       expect([decision(a), decision(b), decision(c)]).toEqual(["deny", "deny", "deny"]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+});
+
+/**
+ * U-114: Claude Code's own file tools never write the run's folder's git. A config, a hook or a
+ * Local only marker there would run or write on this computer at Forerunner's next git command
+ * in the folder, outside every sandbox. Every tool that is not a read (Write, Edit, MultiEdit,
+ * NotebookEdit) is denied a path with git's folder on the way, in any spelling git reads as it,
+ * and the reason says the folder is read-only so the model writes its work instead. Reading
+ * git's folder stays allowed.
+ */
+describe("SDK driver: the folder's git is read-only for Claude Code's file tools (U-114)", () => {
+  it("Write, Edit, MultiEdit and NotebookEdit into .git are denied with words that say it is read-only; Read, Grep and Glob there are allowed", async () => {
+    const h = harness();
+    const cwd = mkdtempSync(join(tmpdir(), "fr-sec-sdk-git-"));
+    try {
+      mkdirSync(join(cwd, ".git", "hooks"), { recursive: true });
+      writeFileSync(join(cwd, ".git", "HEAD"), "ref: refs/heads/main\n");
+      mkdirSync(join(cwd, "sub", ".git"), { recursive: true });
+      mkdirSync(join(cwd, "a"), { recursive: true });
+      const { pre } = await runDriver(h, {
+        cwd,
+        allowedTools: [
+          "cc:Read",
+          "cc:Grep",
+          "cc:Glob",
+          "cc:Write",
+          "cc:Edit",
+          "cc:MultiEdit",
+          "cc:NotebookEdit",
+        ],
+      });
+      const paths = [
+        ".git/config",
+        ".GIT/config",
+        "a/../.git/hooks/x",
+        ".git/forerunner-local-only.json",
+        "sub/.git/config",
+        ".git./config",
+        "GIT~1/config",
+        join(cwd, ".git", "hooks", "pre-commit"),
+      ];
+      const reason = (r: Record<string, unknown>) =>
+        (r.hookSpecificOutput as { permissionDecisionReason?: string } | undefined)
+          ?.permissionDecisionReason ?? "";
+      for (const p of paths) {
+        for (const [tool_name, tool_input] of [
+          ["Write", { file_path: p, content: "x" }],
+          ["Edit", { file_path: p, old_string: "a", new_string: "b" }],
+          ["MultiEdit", { file_path: p, edits: [{ old_string: "a", new_string: "b" }] }],
+          ["NotebookEdit", { notebook_path: p, new_source: "x" }],
+        ] as [string, Record<string, unknown>][]) {
+          const r = await pre({ tool_name, tool_input, tool_use_id: "t" });
+          expect(decision(r), `${tool_name} ${p}`).toBe("deny");
+          expect(reason(r), `${tool_name} ${p}`).toMatch(
+            /^path_not_allowed: A git folder \(\.git\) is read-only for a run: nothing was written to `[^`]+`\. Write the work's own files instead/,
+          );
+        }
+      }
+      for (const [tool_name, tool_input] of [
+        ["Read", { file_path: ".git/HEAD" }],
+        ["Read", { file_path: join(cwd, ".git", "config") }],
+        ["Grep", { pattern: "main", path: ".git" }],
+        ["Glob", { pattern: "**/*", path: join(cwd, ".git") }],
+        ["Write", { file_path: ".gitignore", content: "dist\n" }],
+        ["Write", { file_path: ".github/workflows/ci.yml", content: "on: push\n" }],
+        ["Edit", { file_path: "src/git.ts", old_string: "a", new_string: "b" }],
+      ] as [string, Record<string, unknown>][]) {
+        const r = await pre({ tool_name, tool_input, tool_use_id: "t" });
+        expect(decision(r), `${tool_name} ${JSON.stringify(tool_input)}`).toBe("allow");
+      }
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

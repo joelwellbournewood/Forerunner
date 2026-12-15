@@ -4,6 +4,7 @@ import {
   dirname,
   ForerunnerError,
   fromPosix,
+  inGitFolder,
   isAbsolute,
   isInside,
   join,
@@ -131,9 +132,23 @@ export async function readWorktreeFile(worktree: string, relPath: string): Promi
 }
 
 /**
+ * Refuses a write to `relPath` that lands in a git folder of `worktree` (`inGitFolder`: git's
+ * folder in any spelling git reads as it, ".." resolved, through a link). U-114: the host-side
+ * writer is steered by what a run left (a try's sample goes under `.forerunner-try`, which a run
+ * can make a link to `.git`), and git reads its folder on this computer at Forerunner's next
+ * command there.
+ */
+export function refuseGitFolderWrite(worktree: string, relPath: string): void {
+  if (inGitFolder(worktree, containPath(worktree, relPath).host)) {
+    throw refuse(relPath, "inside a git folder, which is read-only for a run");
+  }
+}
+
+/**
  * Write a text file inside the worktree with LF endings, creating parents. The final open
  * uses O_NOFOLLOW where the OS has it (Linux, macOS) so a link planted between the walk and
  * the write cannot redirect it; Windows has no equivalent flag and relies on the walk.
+ * Never into a git folder (`refuseGitFolderWrite`, U-114).
  */
 export async function writeWorktreeFile(
   worktree: string,
@@ -141,6 +156,7 @@ export async function writeWorktreeFile(
   content: string,
 ): Promise<void> {
   const { host } = await containPathReal(worktree, relPath);
+  refuseGitFolderWrite(worktree, relPath);
   await mkdir(dirname(host), { recursive: true });
   const flags =
     constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0);

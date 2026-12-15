@@ -29,6 +29,7 @@ import {
   isHandoverRequest,
   SeedOnlyPlanner,
   stuckPlaces,
+  stuckPlaceWords,
   syncHandoverSchedules,
 } from "../src/jobs/handover.ts";
 import {
@@ -676,6 +677,30 @@ describe("monthly handover test job (P.15)", () => {
       },
       { kind: "task_needs_human", files: ["src/x.ts"] },
     ]);
+    // U-114 (ADR 0126): a write the hooks refused because it is inside the folder's git says so;
+    // "outside the project's folder" would be untrue.
+    const [intoGit] = stuckPlaces(
+      [
+        row({
+          tool: "write_file",
+          input_summary: '{"path":".git/config"}',
+          allowed: false,
+          denied_reason: `path_not_allowed: A git folder (.git) is read-only for a run: nothing was written to \`${"deep/".repeat(40)}.git/config\`. Write the work's own files instead; git status, git diff and git log still read it.`,
+        }),
+      ],
+      { agentId: "fresh", seedFiles: [], taskStatus: "done", sessionStatus: "completed" },
+    );
+    expect(intoGit && stuckPlaceWords(intoGit)).toBe(
+      "Writing .git/config was not allowed: git's own files are read-only for a task.",
+    );
+    expect(
+      stuckPlaceWords({
+        kind: "refused",
+        tool: "write_file",
+        files: ["/etc/x"],
+        detail: "path_not_allowed: outside",
+      }),
+    ).toBe("Writing /etc/x was not allowed: it is outside the project's folder.");
     expect(
       stuckPlaces([], {
         agentId: "fresh",

@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  inGitFolder,
+  isGitFolderName,
   linkOnTheWay,
   notWrittenSentence,
   strictlyInside,
@@ -40,12 +42,13 @@ describe("tree paths", () => {
       "docs /x.md",
       ".git./hooks/post-checkout",
       "GIT~1/hooks/post-checkout",
+      "git~2/hooks/post-checkout",
       "Local only/CON",
     ])
       expect(treePathUnder(copyWin, p, win), p).toBeNull();
   });
 
-  it("names git refuses on every computer lead nowhere: '', '.', '..', '.git' in any capitals", () => {
+  it("names git refuses on every computer lead nowhere: '', '.', '..', '.git' in any capitals, with trailing dots or spaces, and its short name git~1", () => {
     for (const rules of [win, posix]) {
       const dir = rules === win ? copyWin : copyPosix;
       for (const p of [
@@ -59,6 +62,13 @@ describe("tree paths", () => {
         ".git/hooks/post-checkout",
         ".GIT/config",
         "sub/.Git/config",
+        // git refuses these on Linux too (core.protectNTFS is on everywhere): `git add` stops on
+        // them, so they are git's folder wherever the copy goes (U-114).
+        ".git./config",
+        ".git /config",
+        ".Git. ./config",
+        "GIT~1/config",
+        "sub/git~1./config",
       ])
         expect(
           treePathUnder(dir, p, rules),
@@ -80,6 +90,11 @@ describe("tree paths", () => {
     );
     expect(treePathUnder(copyPosix, "ab:c.txt", posix)).toBe(`${copyPosix}/ab:c.txt`);
     expect(treePathUnder(copyPosix, "docs./x.md", posix)).toBe(`${copyPosix}/docs./x.md`);
+    // Git on Linux and macOS keeps "git~2": only Windows can give it to ".git".
+    expect(treePathUnder(copyPosix, "git~2/x.md", posix)).toBe(`${copyPosix}/git~2/x.md`);
+    expect(treePathUnder(copyPosix, ".github/workflows/ci.yml", posix)).toBe(
+      `${copyPosix}/.github/workflows/ci.yml`,
+    );
   });
 
   it("strictly inside: never the folder itself, its parent, a sibling with its name as a prefix, or another drive", () => {
@@ -142,4 +157,104 @@ describe("tree paths", () => {
       /^Not written: `1`, `2`, `3`, `4`, `5` and 2 more\. /,
     );
   });
+});
+
+/**
+ * U-114: a run writes the files of its work, never its folder's git. A config, a hook or a
+ * marker written there runs on this computer at Forerunner's next git command in the folder
+ * (a filter, an fsmonitor, a hook), outside every sandbox. `inGitFolder` is the one check every
+ * host-side writer a run can steer asks: a name on the way is git's own folder as written,
+ * once ".." is resolved, and once the links on the way are followed.
+ */
+describe("a run's write into a git folder (U-114)", () => {
+  const win = path.win32;
+  const posix = path.posix;
+  const copyWin = "C:\\Users\\me\\AppData\\Local\\forerunner\\worktrees\\task";
+  const copyPosix = "/home/me/.local/share/forerunner/worktrees/task";
+
+  it("git's folder in every name git reads as it: any capitals, trailing dots or spaces, the short name git~1", () => {
+    for (const n of [
+      ".git",
+      ".GIT",
+      ".Git",
+      ".git.",
+      ".git ",
+      ".git. .",
+      "git~1",
+      "GIT~1",
+      "git~1 ",
+    ])
+      expect(isGitFolderName(n), n).toBe(true);
+    for (const n of [
+      ".github",
+      ".gitignore",
+      ".gitkeep",
+      "git",
+      "..git",
+      "x.git",
+      ".git-x",
+      "git~",
+      "git~2",
+      "a.git.",
+    ])
+      expect(isGitFolderName(n), n).toBe(false);
+  });
+
+  it("a path is in a git folder when a name on the way is one, '..' resolved, with each computer's rules", () => {
+    for (const [rules, root] of [
+      [win, copyWin],
+      [posix, copyPosix],
+    ] as const) {
+      const at = (p: string) => rules.resolve(root, ...p.split("/"));
+      const name = rules === win ? "win32" : "posix";
+      for (const p of [
+        ".git/config",
+        ".GIT/config",
+        "a/../.git/hooks/x",
+        ".git/forerunner-local-only.json",
+        "sub/.git/config",
+        ".git./config",
+        ".git /hooks/pre-commit",
+        "GIT~1/config",
+        ".git",
+      ])
+        expect(inGitFolder(root, at(p), rules), `${name}: ${p}`).toBe(true);
+      for (const p of [
+        ".gitignore",
+        ".github/workflows/ci.yml",
+        "src/git.ts",
+        "docs/.gitkeep",
+        "a/.git-notes/x",
+        "git~2/x",
+      ])
+        expect(inGitFolder(root, at(p), rules), `${name}: ${p}`).toBe(
+          rules === win && p === "git~2/x",
+        );
+    }
+    // A backslash is a folder break on Windows: "sub\\.git\\config" is the nested git's config.
+    expect(inGitFolder(copyWin, `${copyWin}\\sub\\.git\\config`, win)).toBe(true);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "a link on the way is followed, a dangling one by its text: a write through it lands in the git folder",
+    () => {
+      const root = mkdtempSync(path.join(tmpdir(), "fr-git-folder-"));
+      const copy = path.join(root, "copy");
+      mkdirSync(path.join(copy, ".git", "hooks"), { recursive: true });
+      mkdirSync(path.join(copy, "sub"), { recursive: true });
+      mkdirSync(path.join(copy, "src"), { recursive: true });
+      symlinkSync(".git", path.join(copy, "alias"));
+      symlinkSync(".git/hooks", path.join(copy, "hooksdir"));
+      symlinkSync(".git/not-yet", path.join(copy, "later"));
+      symlinkSync("../.git", path.join(copy, "sub", "up"));
+      symlinkSync("src", path.join(copy, "plain"));
+      symlinkSync("loop", path.join(copy, "loop"));
+      const at = (p: string) => path.join(copy, ...p.split("/"));
+      for (const p of ["alias/config", "hooksdir/pre-commit", "later/x", "sub/up/config", "loop/x"])
+        expect(inGitFolder(copy, at(p)), p).toBe(true);
+      for (const p of ["plain/a.ts", "src/a.ts", "new/deep/x.md", "sub/x.md"])
+        expect(inGitFolder(copy, at(p)), p).toBe(false);
+      rmSync(root, { recursive: true, force: true });
+    },
+  );
 });

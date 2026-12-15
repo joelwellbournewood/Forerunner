@@ -1,5 +1,13 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { ForerunnerError, isInside, join, resolve, run } from "@forerunner/platform";
+import {
+  ForerunnerError,
+  gitFolderRefusal,
+  inGitFolder,
+  isInside,
+  join,
+  resolve,
+  run,
+} from "@forerunner/platform";
 import { z } from "zod";
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
 import { inOtherRunsCopy } from "../skills/copy-path.ts";
@@ -11,6 +19,7 @@ import { inOtherRunsCopy } from "../skills/copy-path.ts";
 function inside(
   ctx: { cwd?: string; allowedPaths: readonly string[]; runId: string },
   p: string,
+  opts: { write?: boolean } = {},
 ): string {
   const abs = resolve(ctx.cwd ?? ".", p);
   if (!ctx.allowedPaths.some((root) => isInside(root, abs))) {
@@ -18,6 +27,14 @@ function inside(
   }
   if (inOtherRunsCopy(abs, ctx.runId)) {
     throw new ForerunnerError("path_not_allowed", `path in another run's skills copy: ${p}`);
+  }
+  // U-114: the folder's git is read-only for a run (the hooks refuse it first; this is the
+  // tool's own check, as for the roots above).
+  if (
+    opts.write &&
+    ctx.allowedPaths.some((root) => isInside(root, abs) && inGitFolder(root, abs))
+  ) {
+    throw new ForerunnerError("path_not_allowed", gitFolderRefusal(p));
   }
   return abs;
 }
@@ -47,7 +64,7 @@ export function fileTools(): ToolRegistry {
     risk: "low",
     pathFields: ["path"],
     async execute(input, ctx) {
-      const abs = inside(ctx, input.path);
+      const abs = inside(ctx, input.path, { write: true });
       mkdirSync(join(abs, ".."), { recursive: true });
       writeFileSync(abs, input.content);
       return { content: `wrote ${input.path} (${input.content.length} chars)` };

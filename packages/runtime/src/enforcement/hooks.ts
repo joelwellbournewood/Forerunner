@@ -5,6 +5,8 @@ import {
   type Clock,
   dirname,
   ForerunnerError,
+  gitFolderRefusal,
+  inGitFolder,
   isInside,
   join,
   log,
@@ -411,6 +413,18 @@ export class EnforcementHooks {
           throw await deny("path_not_allowed", `path outside the run's allowed roots: ${v}`, {
             field,
           });
+        }
+        // U-114 (ADR 0126): a run's folder's git is read-only for every tool that is not a
+        // read (write_file; Claude Code's Write, Edit, MultiEdit and NotebookEdit; an
+        // extension's writer). Git reads it on this computer at Forerunner's next command
+        // there, outside every sandbox: a filter, an fsmonitor or a hook written into it would
+        // run as the person. In any spelling git reads as its folder, ".." resolved, through a
+        // link. The words tell the model to write the work's own files instead.
+        if (
+          tool.actionClass !== "read" &&
+          claims.allowedPaths.some((root) => isInside(root, abs) && inGitFolder(root, abs))
+        ) {
+          throw await deny("path_not_allowed", gitFolderRefusal(v), { field });
         }
         // skills-agents (W8j-skfind-copyshared): another run's skills copy in a shared working
         // folder is not this run's: each agent reads only the skills it was given.

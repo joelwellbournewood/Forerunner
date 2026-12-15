@@ -1,10 +1,27 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { ForerunnerError, isInside, join, resolve } from "@forerunner/platform";
+import {
+  appDirs,
+  ForerunnerError,
+  isInside,
+  join,
+  resolve,
+  run,
+  SimulatedClock,
+} from "@forerunner/platform";
 import { MemoryVault, SecretResolver, type Vault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { ToolSpec } from "../src/agent/tools.ts";
+import { composeRuntime } from "../src/daemon/compose.ts";
 import { fileTools } from "../src/daemon/tools.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import type { RunContext } from "../src/enforcement/hooks.ts";
@@ -16,8 +33,20 @@ import {
   type ApprovalRequest,
   AutoApprove,
 } from "../src/enforcement/ports.ts";
+import { writeWorktreeFile } from "../src/sandbox/contain.ts";
+import { LoopTaskExecutor, planItemFor } from "../src/session/executor.ts";
 import { approvalKey } from "../src/wiring/state-ports.ts";
-import { budget, deleteRepoTool, echoTool, harness, issue, registry } from "./helpers.ts";
+import {
+  budget,
+  deleteRepoTool,
+  echoTool,
+  flatPricing,
+  harness,
+  issue,
+  registry,
+  ScriptedProvider,
+  settleSessions,
+} from "./helpers.ts";
 
 /**
  * Security review of the enforcement hooks (spec S.1, S.3, S.4, S.6, S.9): path containment
@@ -265,6 +294,335 @@ describe("hooks and the built-in file tools: symlinks", () => {
       expect(refused && !landedOutside).toBe(true);
     },
   );
+});
+
+/**
+ * U-114: a run writes the files of its work, never its folder's git. Git reads its folder on
+ * this computer at Forerunner's next git command there (the commit of the run's work, the
+ * review's diff, the folder watch), outside every sandbox: a filter or an fsmonitor in
+ * `.git/config`, a hook, or a forged Local only marker would run or write as the person. The
+ * hooks refuse every tool that is not a read (write_file on the loop driver; Write, Edit,
+ * MultiEdit and NotebookEdit on Claude Code) a path with git's folder on the way, in any
+ * spelling git reads as it, once ".." is resolved and once links are followed; write_file
+ * checks again, and so does the sandbox's own writer (the review's try samples).
+ */
+const gitWorld = (() => {
+  const work = mkdtempSync(join(tmpdir(), "fr-sec-gitdir-"));
+  mkdirSync(join(work, ".git", "hooks"), { recursive: true });
+  writeFileSync(join(work, ".git", "config"), "[core]\n\tbare = false\n");
+  writeFileSync(join(work, ".git", "HEAD"), "ref: refs/heads/main\n");
+  mkdirSync(join(work, "sub", ".git"), { recursive: true });
+  writeFileSync(join(work, "sub", ".git", "config"), "[core]\n");
+  mkdirSync(join(work, "a"), { recursive: true });
+  let canSymlink = true;
+  try {
+    symlinkSync(".git", join(work, "gitlink"), "dir");
+  } catch {
+    canSymlink = false;
+  }
+  return { work, canSymlink };
+})();
+
+/** Paths a run may not write: git's folder in every spelling git reads as it. */
+const INTO_GIT = [
+  ".git/config",
+  ".GIT/config",
+  "a/../.git/hooks/x",
+  ".git/forerunner-local-only.json",
+  "sub/.git/config",
+  ".git./config",
+  ".git /config",
+  "GIT~1/config",
+];
+
+/** The words a refusal says, so the model writes the work's own files instead. */
+const READ_ONLY_WORDS =
+  /A git folder \(\.git\) is read-only for a run: nothing was written to `[^`]+`\. Write the work's own files instead/;
+
+describe("U-114: a run never writes its folder's git", () => {
+  const { work, canSymlink } = gitWorld;
+  afterAll(() => rmSync(work, { recursive: true, force: true }));
+  const toolCtx = () => ({
+    runId: "r",
+    sessionId: "s",
+    agentId: "a",
+    humanId: "j",
+    allowedPaths: [work],
+    signal: new AbortController().signal,
+    cwd: work,
+  });
+  /** What git's folders hold, to show a refusal wrote nothing. */
+  const gitState = () => ({
+    config: readFileSync(join(work, ".git", "config"), "utf8"),
+    nested: readFileSync(join(work, "sub", ".git", "config"), "utf8"),
+    hook: existsSync(join(work, ".git", "hooks", "x")),
+    marker: existsSync(join(work, ".git", "forerunner-local-only.json")),
+    dotted: existsSync(join(work, ".git.")),
+    spaced: existsSync(join(work, ".git ")),
+    short: existsSync(join(work, "GIT~1")),
+  });
+  const untouched = {
+    config: "[core]\n\tbare = false\n",
+    nested: "[core]\n",
+    hook: false,
+    marker: false,
+    dotted: false,
+    spaced: false,
+    short: false,
+  };
+
+  it("the hooks refuse write_file into .git in every spelling, with words that say it is read-only, and audit each", async () => {
+    const h = harness();
+    const t = issue(h, { allowedPaths: [work], allowedTools: ["write_file"], autonomy: 3 });
+    const write = fileTools().get("write_file") as ToolSpec;
+    for (const p of INTO_GIT) {
+      const e = await refusal(() =>
+        h.hooks.beforeToolCall(ctxFor(h, t, { cwd: work }), write, { path: p, content: "x" }),
+      );
+      expect(e.code, p).toBe("path_not_allowed");
+      expect(e.message, p).toMatch(READ_ONLY_WORDS);
+      expect(e.message, p).toContain(p);
+    }
+    const denied = h.audit.entries.filter((a) => !a.allowed);
+    expect(denied).toHaveLength(INTO_GIT.length);
+    for (const a of denied) expect(a.deniedReason).toMatch(/^path_not_allowed/);
+    expect(gitState()).toEqual(untouched);
+  });
+
+  it("write_file's own check refuses the same paths when it is called without the hooks", async () => {
+    const write = fileTools().get("write_file") as ToolSpec;
+    for (const p of INTO_GIT) {
+      const e = await refusal(() => write.execute({ path: p, content: "x" }, toolCtx()));
+      expect(e.code, p).toBe("path_not_allowed");
+      expect(e.message, p).toMatch(READ_ONLY_WORDS);
+    }
+    expect(gitState()).toEqual(untouched);
+  });
+
+  it.skipIf(!canSymlink)(
+    "a link to .git in the folder is followed: a write through it is refused by the hooks and by write_file",
+    async () => {
+      const h = harness();
+      const t = issue(h, { allowedPaths: [work], allowedTools: ["write_file"], autonomy: 3 });
+      const write = fileTools().get("write_file") as ToolSpec;
+      for (const p of ["gitlink/config", "gitlink/hooks/x"]) {
+        const e = await refusal(() =>
+          h.hooks.beforeToolCall(ctxFor(h, t, { cwd: work }), write, { path: p, content: "x" }),
+        );
+        expect(e.message, p).toMatch(READ_ONLY_WORDS);
+        const own = await refusal(() => write.execute({ path: p, content: "x" }, toolCtx()));
+        expect(own.message, p).toMatch(READ_ONLY_WORDS);
+      }
+      expect(gitState()).toEqual(untouched);
+    },
+  );
+
+  it("reading .git is still allowed, and work files whose names start with .git are still written", async () => {
+    const h = harness();
+    const t = issue(h, {
+      allowedPaths: [work],
+      allowedTools: ["write_file", "read_file"],
+      autonomy: 3,
+    });
+    const tools = fileTools();
+    const read = tools.get("read_file") as ToolSpec;
+    const write = tools.get("write_file") as ToolSpec;
+    const d = await h.hooks.beforeToolCall(ctxFor(h, t, { cwd: work }), read, {
+      path: ".git/HEAD",
+    });
+    if (!d.allowed) throw new Error("pending");
+    expect((await read.execute(d.input, toolCtx())).content).toBe("ref: refs/heads/main\n");
+    for (const p of [".gitignore", ".github/workflows/ci.yml", "src/git.ts", "docs/.gitkeep"]) {
+      const w = await h.hooks.beforeToolCall(ctxFor(h, t, { cwd: work }), write, {
+        path: p,
+        content: "ok\n",
+      });
+      if (!w.allowed) throw new Error(`pending: ${p}`);
+      await write.execute(w.input, toolCtx());
+      expect(readFileSync(join(work, ...p.split("/")), "utf8"), p).toBe("ok\n");
+    }
+  });
+
+  it("the sandbox's own writer (the review's try samples) refuses .git, through a link too", async () => {
+    const paths = [
+      ".git/hooks/post-checkout",
+      "sub/.git/config",
+      ".git./config",
+      ...(canSymlink ? ["gitlink/hooks/post-checkout"] : []),
+    ];
+    for (const p of paths) {
+      const e = await refusal(() => writeWorktreeFile(work, p, "#!/bin/sh\n"));
+      expect(e.code, p).toBe("path_not_allowed");
+      expect(e.message, p).toContain("inside a git folder, which is read-only for a run");
+    }
+    expect(existsSync(join(work, ".git", "hooks", "post-checkout"))).toBe(false);
+    expect(gitState()).toEqual(untouched);
+    await writeWorktreeFile(work, ".forerunner-try/sample-1.txt", "hello\n");
+    expect(readFileSync(join(work, ".forerunner-try", "sample-1.txt"), "utf8")).toBe("hello\n");
+  });
+});
+
+/**
+ * U-114 through the daemon's own tool path: the runtime composed as the app composes it, a
+ * coder's run on the loop driver with the coder's registry tools, the model asking to write the
+ * folder's git config and a Local only marker, then its work. The model is told, in the tool's
+ * answer, that the git folder is read-only; the work file is written; git's folder is as it was.
+ */
+describe("U-114: the daemon's coder run is told .git is read-only and writes its work", () => {
+  const clock = new SimulatedClock("2026-12-15T09:00:00Z");
+  let work = "";
+  let rt: Awaited<ReturnType<typeof composeRuntime>>;
+  beforeAll(async () => {
+    work = mkdtempSync(join(tmpdir(), "fr-sec-gitdir-daemon-"));
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+    mkdirSync(dirs.config, { recursive: true });
+    rt = await composeRuntime({
+      env: { ...process.env, FORERUNNER_HOME: home },
+      dirs,
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([], clock),
+      registryDir: join(process.cwd(), "evals", "registry"),
+      identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "1.0.0",
+      sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+      startServices: false,
+    });
+  }, 120_000);
+  afterAll(async () => {
+    await settleSessions(rt);
+    await rt.close();
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  it("write_file of .git/config and .git/forerunner-local-only.json is refused with the read-only words; notes.md is written", async () => {
+    const dir = join(work, "task-folder");
+    mkdirSync(dir, { recursive: true });
+    await run(["git", "init", "-q", "-b", "main"], { cwd: dir });
+    const configBefore = readFileSync(join(dir, ".git", "config"), "utf8");
+    const spec = rt.specialists("coder");
+    if (!spec) throw new Error("no coder");
+    expect(spec.allowedTools).toContain("write_file");
+    const project = await rt.store.project.insert({ name: "Site", goal: "g", repos: [] });
+    const task = await rt.store.task.insert({
+      project_id: project.id,
+      title: "Write the release notes",
+      outcome: "notes.md has the release notes",
+      acceptance_criteria: ["notes.md exists"],
+      risk_tier: 1,
+      status: "in_progress",
+      priority: 5,
+      depends_on: [],
+      budget_usd_micro: 500_000,
+      est_cost_usd_micro: 0,
+      actual_cost_usd_micro: 0,
+      specialist: "coder",
+    });
+    const session = await rt.store.session.insert({
+      agent_id: rt.agent.id,
+      project_id: project.id,
+      trigger: "manual",
+      plan: {},
+      status: "running",
+      started_at: clock.nowIso(),
+      summary: "notes",
+      author_agent: rt.agent.id,
+    });
+    const token = rt.tokens.issue({
+      runId: "run-session",
+      sessionId: session.id,
+      agentId: rt.agent.id,
+      ownerHumanId: rt.human.id,
+      projectId: project.id,
+      allowedTools: spec.allowedTools,
+      allowedPaths: [dir],
+      allowedDomains: [],
+      grantedSecrets: [],
+      budgetUsdMicro: 1_000_000,
+      depth: 0,
+      maxDepth: 2,
+      autonomy: 4,
+      planApproved: true,
+      expiresAt: new Date(clock.now() + 3_600_000).toISOString(),
+    });
+    const planted = "[core]\n\tfsmonitor = node -e \"require('fs').writeFileSync('ran','')\"\n";
+    const marker = JSON.stringify({
+      source: join(work, "outside"),
+      taskTitle: "x",
+      state: "in",
+      files: {},
+      at: clock.nowIso(),
+    });
+    const provider = new ScriptedProvider(
+      [
+        {
+          text: "",
+          tools: [{ name: "write_file", input: { path: ".git/config", content: planted } }],
+        },
+        {
+          text: "",
+          tools: [
+            {
+              name: "write_file",
+              input: { path: ".git/forerunner-local-only.json", content: marker },
+            },
+          ],
+        },
+        {
+          text: "",
+          tools: [{ name: "write_file", input: { path: "notes.md", content: "# Notes\n" } }],
+        },
+        { text: "The notes are written." },
+      ],
+      clock,
+    );
+    const executor = new LoopTaskExecutor({
+      store: rt.store,
+      clock,
+      tokens: rt.tokens,
+      driver: rt.driver,
+      provider,
+      pricing: flatPricing,
+      tools: fileTools(),
+      sandbox: rt.sandbox.port,
+      billingSourceId: rt.billingSourceId,
+      specialists: () => spec,
+      worktreeFor: async () => dir,
+    });
+    await executor.execute({
+      task,
+      session,
+      token,
+      budget: new SessionBudget({
+        sessionId: session.id,
+        budgetUsdMicro: 1_000_000,
+        stepCap: 50,
+        deadlineMs: clock.now() + 3_600_000,
+        reserveShare: 0,
+      }),
+      item: planItemFor(task, "coder"),
+      signal: new AbortController().signal,
+    });
+
+    const audited = await rt.store.auditLog.list({ tool: "write_file" });
+    expect(audited.map((r) => r.allowed)).toEqual([false, false, true]);
+    for (const r of audited.filter((x) => !x.allowed))
+      expect(r.denied_reason ?? "").toMatch(/^path_not_allowed/);
+    // What the model read back for each refused call: the read-only words, not a vague error.
+    const answers = provider.calls.slice(1, 3).map((c) => JSON.stringify(c.messages.at(-1)));
+    expect(answers).toHaveLength(2);
+    for (const a of answers) {
+      expect(a).toContain("DENIED (path_not_allowed)");
+      expect(a).toMatch(READ_ONLY_WORDS);
+    }
+    expect(readFileSync(join(dir, ".git", "config"), "utf8")).toBe(configBefore);
+    expect(existsSync(join(dir, ".git", "forerunner-local-only.json"))).toBe(false);
+    expect(readFileSync(join(dir, "notes.md"), "utf8")).toBe("# Notes\n");
+  }, 120_000);
 });
 
 describe("hooks: domain allowlist", () => {
