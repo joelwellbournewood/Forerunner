@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import {
   type Clock,
+  cannotHoldOf,
+  cannotHoldSentence,
   errorMessage,
   ForerunnerError,
   join,
@@ -8,7 +10,7 @@ import {
   safeSegment,
 } from "@forerunner/platform";
 import type { TaskExecutionResult, TaskExecutor, WaitingPullRequest } from "@forerunner/runtime";
-import { githubLimitOf } from "@forerunner/runtime/github-limit-words";
+import { type GithubLimit, githubLimitOf } from "@forerunner/runtime/github-limit-words";
 import type {
   HumanRequestRow,
   JsonObject,
@@ -1650,6 +1652,8 @@ export class PrTaskExecutor implements TaskExecutor {
       force: boolean | undefined;
       /** W8g-ghw-push: the branch's head on GitHub as this computer knew it (`PushHeld.hostSha`). */
       hostSha: string | null;
+      /** U-110: GitHub's rate limit refused the push's reads or the pull request, not no answer. */
+      limit?: GithubLimit | null;
     },
   ): Promise<TaskExecutionResult> {
     const { git, dir, branch, target, result } = c;
@@ -1670,16 +1674,19 @@ export class PrTaskExecutor implements TaskExecutor {
       sessionId: ctx.session.id,
       startedAt: ctx.session.started_at ?? ctx.session.created_at ?? null,
     });
-    this.logger.info("work kept on this computer: GitHub did not answer", {
-      taskId: ctx.task.id,
-      branch,
-    });
+    this.logger.info(
+      c.limit
+        ? "work kept on this computer: GitHub's limit refused its pull request"
+        : "work kept on this computer: GitHub did not answer",
+      { taskId: ctx.task.id, branch, ...(c.limit ? { liftsAt: c.limit.liftsAt } : {}) },
+    );
     return {
       ...result,
       outcome: "in_review",
       branch,
       changedFiles,
       prWaitsForGitHub: true,
+      ...(c.limit ? { prLimit: c.limit } : {}),
       worktree: result.worktree ?? dir,
     };
   }
@@ -1798,6 +1805,23 @@ export class PrTaskExecutor implements TaskExecutor {
     });
   }
 
+  /**
+   * U-110 (W8j-wf-wincopy): the repository holds names this computer cannot hold (on Windows:
+   * what?.md, a:b.txt, CON.txt, README.md beside readme.md): no copy is made to work in, so the
+   * task waits for the person, with the names, and nothing is paid.
+   */
+  private cannotHoldHere(task: TaskRow, target: Target, names: string[]): TaskExecutionResult {
+    this.logger.warn("the repository holds names this computer cannot hold: no run", {
+      taskId: task.id,
+      names: names.slice(0, 20),
+    });
+    return {
+      outcome: "needs_human",
+      summary: cannotHoldSentence(names, `${target.repo.owner}/${target.repo.name}`),
+      costUsdMicro: 0,
+    };
+  }
+
   private async executeIn(
     ctx: ExecuteCtx,
     target: Target,
@@ -1836,7 +1860,20 @@ export class PrTaskExecutor implements TaskExecutor {
         }),
       );
       if (answered?.outcome !== "resolved") await this.cleanAfterCutShortRun(git, task);
-    } else await git.clone(target.clone);
+    } else {
+      try {
+        await git.clone(target.clone);
+      } catch (e) {
+        const names = cannotHoldOf(e);
+        if (!names) throw e;
+        return this.cannotHoldHere(task, target, names);
+      }
+    }
+    // U-110 (W8j-wf-wincopy): what the run starts from holds no name this computer cannot hold
+    // (a name added on GitHub since this folder was made): the task waits for the person with
+    // the names, with no model call; the folder stays as it was.
+    const cannot = await git.pathsCannotHold(`origin/${target.base}`);
+    if (cannot.length) return this.cannotHoldHere(task, target, cannot);
     // merged-copy, W6-26: Local only and a review's try folder are never staged, whatever
     // .gitignore the project has (the push checks it again: a forced add gets past this). A
     // repository that tracks a folder named Local only keeps it as its own: only the try's.
@@ -2148,7 +2185,12 @@ export class PrTaskExecutor implements TaskExecutor {
           },
         });
       } catch (e) {
-        if (!githubDidNotAnswer(e)) {
+        // U-110 (W8j-lce-paidlimit): GitHub's rate limit at the push's reads or at the pull
+        // request keeps the paid work as GitHub's no-answer keeps it (before, the task failed with
+        // its work committed here, and running it again paid twice); its pull request opens with
+        // no model call at a Start once the limit lifts.
+        const limit = githubLimitOf(e);
+        if (!limit && !githubDidNotAnswer(e)) {
           await this.settleAhead(ctx, dir, null);
           throw e;
         }
@@ -2160,6 +2202,7 @@ export class PrTaskExecutor implements TaskExecutor {
           result,
           force: forceKnown,
           hostSha: branch === leasedBranch ? leased : null,
+          limit,
         });
       }
       await this.settleAhead(ctx, dir, pushed);

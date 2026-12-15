@@ -14,7 +14,8 @@
     "./errors": "./src/errors.ts",
     "./log": "./src/log.ts",
     "./lock": "./src/lock.ts",
-    "./plain-output": "./src/plain-output.ts"
+    "./plain-output": "./src/plain-output.ts",
+    "./windows-names": "./src/windows-names.ts"
   },
   "scripts": {
     "test": "pnpm -w exec vitest run --project unit packages/platform/test"

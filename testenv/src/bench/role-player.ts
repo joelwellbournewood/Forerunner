@@ -317,7 +317,8 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
   const delay = rawDelay ? Number(rawDelay) : 250;
   const criticDelay = Number((env.FORERUNNER_BENCH_CRITIC_DELAY_MS ?? "").trim() || 0);
   const chatHold = Number((env.FORERUNNER_BENCH_CHAT_HOLD_MS ?? "").trim() || 0);
-  // FORERUNNER_BENCH_PLAN: `chain`, `research`, or both (`chain,research`).
+  // FORERUNNER_BENCH_PLAN: `chain`, `research`, `sibling-files` or `sibling-loop` (U-110), or
+  // several (`chain,research`).
   const plans = list(env.FORERUNNER_BENCH_PLAN).map((v) => v.toLowerCase());
   const searchMode = (env.FORERUNNER_BENCH_SEARCH_MODE ?? "").trim().toLowerCase();
   return {
@@ -334,6 +335,8 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
       ),
       risk2: list(env.FORERUNNER_BENCH_RISK2),
       skills: planSkillsOf(env.FORERUNNER_BENCH_PLAN_SKILLS),
+      siblingFiles: plans.includes("sibling-files"),
+      siblingLoop: plans.includes("sibling-loop"),
     },
     fail: list(env.FORERUNNER_BENCH_FAIL),
     failMode:
@@ -1733,9 +1736,21 @@ export function reviewedTitle(brief: string, report: string, known: Iterable<str
 const NAMES_ANOTHER = /\b(?:links?|loads?|references?|includes?|imports?)\b/i;
 
 /**
+ * U-110 (X-6): the files a criterion leaves to another task of the plan, as the plan check
+ * words it where a wait would make a loop ("(index.html comes from the task "..." and may not
+ * be there yet)"). Like the live critic (critic.md: a file that did not load is the task's
+ * problem "unless the brief leaves it to another task"), the stand-in does not hold such a
+ * file's absence against the task.
+ */
+function leftToAnotherTask(text: string): string[] {
+  return [...text.matchAll(/\((\S+) comes from the task "/g)].map((m) => m[1] ?? "");
+}
+
+/**
  * Whether the work shows a criterion (C-10), from what the stand-in critic has: the changed
  * files and the files it read. A criterion that names no file is "not checked by the stand-in";
- * one that names a file not in the task's folder (its read failed) is not met; "<A> links|loads|
+ * one that names a file not in the task's folder (its read failed) is not met, unless the
+ * criterion leaves that file to another task (`leftToAnotherTask`); "<A> links|loads|
  * references|includes|imports <B>" is met only when the read A names B; a file it neither
  * changed nor read is "not checked". Deterministic: the same evidence, the same marks.
  */
@@ -1758,7 +1773,10 @@ export function judgeCriterion(
     const r = reads.get(f);
     return r !== undefined && r.isError !== true && r.result !== undefined;
   };
-  const missing = files.filter((f) => !changed.includes(f) && reads.get(f)?.isError === true);
+  const left = leftToAnotherTask(text);
+  const missing = files.filter(
+    (f) => !changed.includes(f) && reads.get(f)?.isError === true && !left.includes(f),
+  );
   const notThere = () => ({
     text,
     met: false,

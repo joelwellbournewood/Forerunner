@@ -204,6 +204,35 @@ describe("Files (design §3.10)", () => {
     );
   });
 
+  // U-110 (W8j-wf-wincopy): a repository whose names Windows cannot hold gets no copy here; the
+  // Files tab says so with the names and what to do (the daemon's line), never that a copy is
+  // there and nothing was written.
+  it("no copy because the repository holds names Windows cannot hold: the Files tab says the daemon's line alone (U-110)", async () => {
+    const harness = createHarness();
+    const line =
+      "Windows cannot hold CON.txt, a:b.txt and what?.md from org/atlas, so this computer makes no copy of it: rename them in the repository, then try again. Windows refuses a name it keeps, such as CON, a name with a character such as : or ?, and two names that differ only in capitals.";
+    harness.daemon.state.copies.proj_atlas = {
+      updatedAt: null,
+      localOnly: null,
+      stopped: { reason: "names", files: ["CON.txt", "a:b.txt", "what?.md"], line },
+    };
+    render(
+      <AppProvider
+        client={harness.client}
+        store={harness.store}
+        streamOptions={liveEvents(harness)}
+      >
+        <MemoryRouter initialEntries={["/projects/proj_atlas/files"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AppProvider>,
+    );
+    const tab = await screen.findByTestId("files-tab");
+    const said = await within(tab).findByTestId("files-repository");
+    expect(said.textContent).toBe(line);
+    expect(said).not.toHaveTextContent("has not followed merges");
+  });
+
   it("a repository project's copy says when it is as merged on GitHub, lists Local only with its line and Open folder, and follows a merge without a reload (merged-copy, U-037)", async () => {
     // Before (2026-11-03, bench): a pull request merged on the git host stayed out of Files
     // until a session ended, the page never said when the copy was brought up to date, and

@@ -294,3 +294,40 @@ Each now gets the pin at its next use: a reused task worktree at its next run's 
 checkout at its fetch, a project's folder at its session-end commit. A failure to write it is
 logged and changes nothing else. The critic's diff and the project checks' "scripts before" read
 run git themselves and rely on the folder's config, which these pins set.
+
+## Amendment: no copy of a repository with names this computer cannot hold (U-110, W8j-wf-wincopy, 2026-12-14)
+
+On Windows, a repository holding a name Windows cannot hold as a file (`what?.md`, `a:b.txt`,
+`CON.txt`, `readme.md` beside `README.md`) got no working copy: Git for Windows refuses the
+checkout after the clone (exit 128, "invalid path"), leaving a folder whose every file reads as
+deleted, so the docs, the Files tab and every task of that project failed, and two names in other
+capitals overwrite each other in a checkout. Two ways were weighed. A copy with those paths left
+out (a sparse checkout, said once on the project) does not work: Git for Windows refuses such
+names in the index as well, so a sparse checkout that excludes them fails the same way, unless
+`core.protectNTFS`, its guard for the `.git` folder, is turned off, which this app does not do on
+the person's computer. Decision: a plain refusal that names the files. Every clone is made
+without a checkout first; when the tree holds such names (Windows' rules, on Windows only) the
+folder is removed and nothing is checked out, so there is never a half-written folder a run could
+commit and push from. The project's Files tab says it in place of the copy's line ('Windows cannot
+hold CON.txt, a:b.txt, readme.md and 1 more from alice/site, so this computer makes no copy of it:
+rename them in the repository, then try again. Windows refuses ...'); a task's run waits for the
+person with the same sentence on its card, before any model call; a merge that brings such names
+to a copy that exists stops it as a changed file does, with the names. Renaming them in the
+repository is the way on; the next refresh, merge or Start picks it up. Off Windows nothing
+changes. The checkout that follows the clone carries the clone's token, as the clone's own
+checkout did: a private repository's Git LFS files are downloaded during it (review of U-110; the
+first version checked out without it, and such a copy failed). Round 2 of that review: git-lfs
+took the token only about four checkouts in five, here and before U-110, because the token's
+config left an empty entry on a second key for the repository's address and git-lfs picks one
+of the two at random; that entry is gone, so git-lfs gets the token on every checkout, unless
+the person's own git config sets an extraheader at or inside the repository's address
+(`tokenScope`, capabilities.md). Still open (BLOCKERS.md), both older than U-110: a later
+checkout in a folder that exists runs without the token, so a Git LFS file that reaches the
+default branch after the copy was made fails there; and git-lfs also sends a header the
+person's own git config sets at the repository's address (git does not). Written as `<repo>/`,
+it goes beside the token on every LFS request, and a server that takes only one Authorization
+header, as the test stand-in does, refuses every such checkout (40 of 40 in probes on
+2026-12-14 and 15); written as `<repo>`, git-lfs now and then sends it in place of the token,
+and 5 to 13 of 40 checkouts failed; written at an address inside the repository's
+(`<repo>/info/lfs`), it replaces the token on every LFS request. (`GitOps.clone` and
+`pathsCannotHold`, capabilities.md; the copy, runtime.md; the sentence, platform-notes.md.)

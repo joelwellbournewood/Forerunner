@@ -2,10 +2,13 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import {
+  CANNOT_HOLD_REASON,
+  cannotHoldSentence,
   errorMessage,
   ForerunnerError,
   isAbsolute,
   join,
+  pathsThisComputerCannotHold,
   type RunOptions,
   type RunResult,
   run,
@@ -78,8 +81,16 @@ export function gitAuthFor(
  * header scoped to the origin loses to a human's entry for the repository path. Ours sits on
  * the repository URL itself (credentials, query and fragment dropped, trailing slash added)
  * and empty entries first reset every level that could carry an older header: the unscoped
- * key, the origin, and the repository path with and without its trailing slash. Null when the
- * remote is not http(s) or lies outside `origin`: then no header is sent at all.
+ * key, the origin, and the repository path. Null when the remote is not http(s) or lies outside
+ * `origin`: then no header is sent at all.
+ *
+ * Review of U-110 (round 2): the repository path is written once, with its slash. Git counts
+ * `<repo>` and `<repo>/` as equally specific, so our empty entry on `<repo>/`, read after every
+ * config file, also clears a human's header on `<repo>`. Git LFS (the smudge filter of a
+ * checkout, the pre-push upload) reads the same config but takes the values of one key only,
+ * picking at random between keys that match equally well, and an empty value resets nothing
+ * there: with an empty entry on `<repo>` too, about one checkout in five sent no token and
+ * failed. Nothing may be added at the repository's address without the token.
  */
 export function tokenScope(
   remoteUrl: string,
@@ -96,7 +107,7 @@ export function tokenScope(
   const path = url.pathname.replace(/\/+$/, "");
   const key = `http.${url.origin}${path}/.extraheader`;
   const resets = ["http.extraheader", `http.${url.origin}/.extraheader`];
-  if (path) resets.push(`http.${url.origin}${path}.extraheader`, key);
+  if (path) resets.push(key);
   return { resets, key };
 }
 
@@ -386,9 +397,46 @@ export class GitOps {
     const args = ["clone", "--no-tags", "--config", "core.autocrlf=false"];
     if (opts.depth) args.push("--depth", String(opts.depth));
     if (opts.branch) args.push("--branch", opts.branch);
-    if (opts.noCheckout) args.push("--no-checkout");
+    // U-110 (W8j-wf-wincopy): the files are checked out only after the tree's names are checked.
+    args.push("--no-checkout");
     args.push(url, this.opts.cwd);
     this.must(await this.git(args, { cwd: undefined }, url), "clone");
+    if (opts.noCheckout) return;
+    // U-110 (W8j-wf-wincopy): a tree with a name this computer cannot hold (on Windows: what?.md,
+    // a:b.txt, CON.txt, README.md beside readme.md) is never checked out. Git for Windows refuses
+    // such a checkout ("invalid path") after the clone, leaving a folder whose every file reads
+    // as deleted, and two names in other capitals overwrite each other, so a run's commit would
+    // carry that change. Leaving the names out is no way either: Git for Windows refuses them in
+    // its index too, unless core.protectNTFS (its guard for the .git folder) is turned off. The
+    // folder goes, and the refusal names the files (`cannotHoldSentence`).
+    const cannot = await this.pathsCannotHold("HEAD");
+    if (cannot.length) {
+      rmSync(this.opts.cwd, { recursive: true, force: true });
+      throw new ForerunnerError("validation", cannotHoldSentence(cannot), {
+        details: { reason: CANNOT_HOLD_REASON, paths: cannot },
+      });
+    }
+    // An empty repository has no commit to check out. A checkout git refuses for a name these
+    // rules do not know leaves no half-written folder either. The checkout carries the clone's
+    // token as the clone's own checkout did (review of U-110): Git LFS's smudge filter downloads
+    // a private repository's LFS files during it, and that header is its only token.
+    if (!(await this.resolveRef("HEAD"))) return;
+    const out = await this.git(["reset", "--hard", "-q"], {}, url);
+    if (out.code !== 0 || out.timedOut) rmSync(this.opts.cwd, { recursive: true, force: true });
+    this.must(out, "checkout");
+  }
+
+  /**
+   * U-110 (W8j-wf-wincopy): the paths of `ref`'s tree this computer cannot hold as files
+   * (`pathsThisComputerCannotHold`: Windows' rules on Windows); none for a ref that is not there.
+   */
+  async pathsCannotHold(ref: string): Promise<string[]> {
+    if (!(await this.resolveRef(ref))) return [];
+    const r = this.must(
+      await this.git(["ls-tree", "-r", "-z", "--name-only", "--full-tree", ref]),
+      "ls-tree",
+    );
+    return pathsThisComputerCannotHold(r.stdout.split("\0").filter(Boolean));
   }
 
   /** A new repository in opts.cwd, its own config saying our line endings (`pinLineEndings`). */

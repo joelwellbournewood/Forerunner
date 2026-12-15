@@ -4757,6 +4757,56 @@ version, Take this work out, through the UI client) and
 `packages/runtime/test/github-limit-readers.test.ts` (every other reader, table-driven, plus the
 merge record, session log line, task words and session result).
 
+## GitHub's primary limit, a plan with sibling files, names Windows cannot hold (U-110, 2026-12-14)
+
+`FakeGitHost.primaryLimit = { status: 403 | 429, resetSec, method?, path?: RegExp, times? }`
+makes the stand-in answer the matching API requests with GitHub's primary limit: the "API rate
+limit exceeded" body and `X-RateLimit-Limit`, `X-RateLimit-Remaining: 0`, `X-RateLimit-Reset`
+(now plus `resetSec`), `X-RateLimit-Used` and `X-RateLimit-Resource: core`; `null` ends it. With
+`resetSec` above the GitHub host's own wait (120 s) the daemon sees the limit. Used by
+`apps/ui/test/real-daemon-github-limit.test.ts` ("U-110: GitHub's rate limit on the pull request of
+a finished, paid task", W8j-lce-paidlimit) on the pull request's create.
+
+The stand-in GitHub's git runs with `core.protectNTFS=false` (`testenv/src/githost/git.ts`), so it
+holds any name GitHub holds (`what?.md`, `a:b.txt`, `CON.txt`, `readme.md` beside `README.md`) on
+every computer, Windows included, as its plumbing writes them (`hash-object`, `update-index
+--cacheinfo`). `apps/ui/test/real-daemon-wincopy.test.ts` seeds such a repository and applies
+Windows' rules off Windows (`useNameRulesOf`, platform-notes.md);
+`packages/capabilities/test/windows-names-copy.test.ts` makes one with git's plumbing itself and,
+in the unit shards on windows-latest, runs Git for Windows' own clone of it (the W8j-wf-wincopy
+"Windows CI exercises the real path": the UI suite does not run on the Windows CI jobs, the unit
+shards do).
+
+`FORERUNNER_BENCH_PLAN=sibling-files` (`testenv/src/bench/plans.ts`, `role-player.ts`) makes the
+planner stand-in's pages plan give the sitemap and the README the checks that named a sibling's
+file in CI 47653778539 ("sitemap.xml exists and names index.html", "README.md explains how to open
+index.html in a browser"), both waiting on nothing, as a real plan can. Used by
+`apps/ui/test/real-daemon-plan-files.test.ts` (X-6). Without it the plan is as before.
+
+Review of U-110: `FORERUNNER_BENCH_PLAN=sibling-loop` makes the pages plan's pages name each other
+(home: "index.html links about.html and contact.html"; about and contact: "about.html links
+index.html"), so a wait each way would make a loop. The worker stand-in writes a `<nav>` with the
+links a criterion of that form names, and the critic stand-in reads every file a criterion names
+except one the criterion says comes from another task ('(index.html comes from the task "..." and
+may not be there yet)', `fromAnotherTask` in `packages/runtime/src/session/plan-files.ts`), as
+critic.md leaves a linked file to the task the brief gives it to. Used by the third case of
+`apps/ui/test/real-daemon-plan-files.test.ts`: every task accepted on its first run (red before
+the loop rule: the about and contact pages were sent back for index.html).
+
+Review of U-110, the copy: `apps/ui/test/real-daemon-wincopy.test.ts` also restarts the daemon on
+the refused copy (the `<worktreeRoot>/<project>.cannot-hold.json` record answers the Files tab, the
+card is the same), renames the names on the stand-in GitHub and runs the watcher's poll
+(`githostWatcher.pollOnce()`, the copy is made and the record goes), then answers Try again and
+presses Start (the task runs to done with one pull request); its second case brings `a:b.txt` to
+an existing copy with a merge (the copy stops, says so after a restart, and follows again once the
+file is renamed). `packages/capabilities/test/windows-names-copy.test.ts` adds a task folder made
+before such a name reached the default branch (`plumbedCommit` writes the commit with git's
+plumbing on the stand-in's bare repository). The stand-in GitHub's commits without a work tree
+(`BareRepo.commitFiles`, used by `seedCommit` and the contents API's delete) now remove a file
+through `update-index --index-info` (mode 0); before, `update-index --force-remove` failed in the
+bare repository ("this operation must be run in a work tree"), so no stand-in commit could remove
+a file.
+
 ## The injection suite's `helper` channel (helpers-core, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
 
 `INJECTION_CHANNELS` gains `helper` (a test changed for the design). A helper case says where its

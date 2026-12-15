@@ -144,6 +144,34 @@ Problems and their status, released or not, are tracked in
   later run and stops further reads. The **Use in** editor says so, and a refused read of such a
   skill in the session log now ends "the agent still has the full text it got when the run
   started." (U-109, ADR 0124).
+- A task whose pull request GitHub's limit refuses after its paid run is now done, with its work
+  kept on this computer: its row says "Accepted · pull request opens once GitHub's limit lifts",
+  and your next Start after that time opens the pull request with no model call. Before, the
+  task was marked failed ("GitHub's limit on changes is reached until ..., so this run
+  stopped."), though its work was finished (U-110, W8j-lce-paidlimit).
+- A plan's task whose checks name a file that only another task of the plan writes, and that is
+  not on the default branch yet, now waits for that task; the plan card shows it as "after ...".
+  Before, it ran first and its review sent it back on every run, because the file was not there
+  (U-110, X-6, ADR 0055). Where two tasks would wait for each other, such as pages that link each
+  other, the task that cannot wait gets the words "(index.html comes from the task "..." and may
+  not be there yet)" on its check instead, and its review leaves that file to the other task.
+- On Windows, a repository with names Windows cannot hold (such as `CON.txt`, `what?.md`, or
+  `readme.md` beside `README.md`) no longer leaves a broken copy: no copy is made, the Files tab
+  names the files and says to rename them in the repository, and a task's run waits for you
+  with the same words before any model call. Before, the copy failed half-written and every file
+  read as deleted (U-110, W8j-wf-wincopy, ADR 0113).
+- A private repository with files in Git LFS no longer fails now and then to get its copy or a
+  task folder. Before, about one in five failed at their first LFS file ("smudge filter lfs
+  failed"), because Git LFS sometimes read a setting for the repository's address that had no
+  GitHub token (U-110, ADR 0113). Still open (BLOCKERS.md): an LFS file that reaches the default
+  branch after the copy or the task folder was made fails there. And if your own git config sets
+  an `http.<url>.extraheader` for the repository's address, Git LFS sends that header as well.
+  Set for the address with a trailing slash, it goes beside the token on every LFS request, and
+  a server that accepts only one Authorization header (as our tests' stand-in for GitHub does;
+  GitHub itself is not tested) refuses every LFS download. Set for the address without one, Git
+  LFS now and then sends it in place of the token, and that copy or task folder fails at its
+  first LFS file. Set for an address inside the repository's, such as `.../info/lfs`, it takes
+  the token's place on every LFS request.
 - The chat now knows about a docs pull request merged with Merge on the Overview. Before, it
   said "Nothing has been merged yet today" two minutes after such a merge, and while the docs
   pull request waited it did not know about it, though the header said "and the docs one". The

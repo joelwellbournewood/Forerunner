@@ -1,6 +1,7 @@
 export { newTokenValue, RateLimiter } from "./auth.ts";
 export {
   FakeGitHost,
+  type PrimaryLimit,
   type RepoSummary,
   SECONDARY_LIMIT_MESSAGE,
   type SecondaryLimit,

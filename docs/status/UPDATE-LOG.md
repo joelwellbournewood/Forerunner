@@ -39,9 +39,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
-  U-106, U-107, U-109, U-111 and U-112 are open; U-036 is won't fix. U-089 to U-098 are already
-  named in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`);
-  their entries are not written here yet.
+  U-106, U-107 and U-109 to U-112 are open; U-036 is won't fix. U-089 to U-098 are already named
+  in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their
+  entries are not written here yet.
 
 ## Open and fixed, not released
 
@@ -129,6 +129,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-106 | 2026-12-10, the owner's real project (F3, F1) | After **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker) kept "downloading", the bar at "9 of 11 parts" and "image ... is not on this computer", with Check again greyed out, although its own log ended "the sandbox ... is downloaded"; only leaving Settings and coming back cleared it. The last setup step said "For safer coding tasks, install Docker Desktop; Forerunner works without it." while Docker was running on that Linux computer and only the sandbox was not downloaded, and full-review tasks do not run without it: they wait. | The background service looks at Docker again before it ends the download's progress, so the card reads the new state; the card also reads again until the download no longer shows as running, says so if it still does after about 20 seconds, and Check again is greyed out only while it follows a download. The last setup step says where the sandbox stands on this computer, what waits without it, and the one next step (ADR 0101 and 0092, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-107 | 2026-12-10, the owner's real project (F18); 2026-12-13, reading the merge code after it (F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open and never adds a doc main already has, so they merge in any order. A docs pull request already open is made again without a doc a task about to start writes; the approved plan's docs close the older docs pull request ("Replaced by #N, ..."); one that clashes with main says "Merge rebuilds Forerunner's docs on the current main and merges them, or closes #N if nothing is left to add." and Merge does that, after waiting for GitHub's answer when GitHub has not worked it out yet ("Closed #N: ..." is shown as an outcome, not an error). Only a docs pull request that is Forerunner's work alone is ever rebuilt or closed: a commit of yours on it keeps it as it is, also after Forerunner refreshes the guide on top of it, also while GitHub's pull request does not show your commit yet, and also when the plan's docs are sent again at the next start after a cut. A pull request a Merge closes in the background reads "Closed #N: ..." on the Overview, not "Merged #N.", and a docs pull request whose checks were still running at Merge says "#N was not merged: its checks were still running. Press Merge again once they pass.", which stays true after they end. The plan's docs sent again at the next start close a rejected plan's docs pull request also when they keep your commit. Reject says it still opens a pull request with the standard docs the repository lacks. Two tasks writing the same doc are still left to Redo. A docs pull request Forerunner closes is no longer counted in the header or told to the chat as waiting. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third to sixth rounds, and the join with U-105), ADR 0111 amendment of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-109 | 2026-12-06, the skills walk on the real model (bench); 2026-12-10, the owner's real project | Agents may skip the skills you switched on. A task's specialist got only the names of its skills and was told to read one before following it; in the walk of 6 December the coder read 1 of its 2 skills and the tester did not read its one ("Skills for this run, ...: release-notes." with no "Read the release-notes skill."), and in the owner's project a specialist's second run, after the critic sent the work back, had the Skills line and no read. | Each task run's specialist gets the text of each of its skills in its first message, under "Skills to follow", within the review's limits (about 1,000 tokens a skill, 2,000 in all); a longer skill is named and the specialist is told to read it. The session log's line ends "The agent got each skill's full text." (or names the ones it got), a skill too long for that has its own line ("pdf is too long to give the agent in full, so it was told to read it."), and the task's estimate and the Start dialog's figure count the text (ADR 0124 amendment of 2026-12-14). Since a task already running keeps that text, the **Use in** editor no longer says switching a skill off stops it at once, and a refused read of such a skill says the agent still has its full text. | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-110 | Reading the code in earlier reviews (W8j-lce-paidlimit, W8j-wf-wincopy); 2026-12-06, the test bench (X-6, scenario 10) | When GitHub's rate limit refused the pull request of a finished task, the task was marked failed ("GitHub's limit on changes is reached until ..., so this run stopped."), though its paid work was done; running it again paid twice. A plan's task whose checks named a file only another task of the plan writes (the sitemap naming index.html) ran before that task and was sent back on every run. On Windows, a repository with a name Windows cannot hold (`CON.txt`, `what?.md`, `readme.md` beside `README.md`) got a half-written copy: the Files tab, the docs and every task of that project failed. | GitHub's limit keeps the work on this computer and the task is done: its row says "Accepted · pull request opens once GitHub's limit lifts", and your next Start after that time opens the pull request with no model call. Such a task waits for the task that writes the file, when the file is not on the default branch yet; the plan card shows "after ...". Where two tasks would wait for each other (pages that link each other), the check says which task the file comes from instead (ADR 0055 amendment of 2026-12-14). On Windows no copy is made of such a repository: the Files tab and the task's Inbox card name the files and say to rename them in the repository, and nothing is paid (ADR 0113 amendment of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-111 | 2026-12-06, the broad walk with the real model (W8j-lce-plan-answer, W8j-lce-folder-id, W8j-lce-captask-answer, W8j-lce-stopkept-words) | While a plan waited for approval, the Overview showed it twice: "Waiting for you: approve the plan." with **Open**, and again under Needs you with **Answer**. Your files showed a long path ending in the project's id. A task paused at this month's cap showed **Answer** on the Tasks tab, which opened a card offering only Open Settings and Cancel task. After Stop now during a review, the session said only that the task "is ready to continue" and "It is ready again.", though its finished work was kept and the next Start only reviews it. | The plan shows once, above the tabs, with **Open the plan**, which opens its card; Needs you leaves it out. Your files and Files name the folder ("Atlas's folder", or a linked folder's own name), with the full path on hover and in Copy path and Open folder. A task paused at this month's cap or the project's budget offers **Open Settings** and **Cancel** (a pause at its own budget keeps Answer). After Stop now, the log and the result say '... It keeps its work on this computer; your next Start reviews it without running it again.' (ADR 0102 and ADR 0112, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-112 | 2026-12, review probes with GitHub held (W8j-stf-startgate, W8j-sg-skillreadwait, W8j-mgsk-mergehang); added to this round by the owner on 2026-12-09 | With GitHub slow, Start sat with nothing on screen: the press answered only once GitHub had given the project's skills, 20 seconds in one probe and about a minute when GitHub hangs, with no session row. The Start dialog waited too. A task's start waited for the same read while its row said "picks the next task" and the log said nothing, also when the read failed. A Merge pressed while GitHub was slow, then Quit: Forerunner quit at once, the merge never happened, and nothing said so. | A start pressed no longer waits for that read: the session starts at once, its row says "reads the project's skills" and its log "Reading the project's skills."; when GitHub gives up, the log says so. The Start dialog waits for it at most 3 seconds, and its review price uses the skills read last. A task's read that takes more than 3 seconds says 'Waiting for GitHub to read the project's skills before "X" starts.', then how it ended. The time limits are unchanged. Quit waits for a Merge from the moment it is pressed and says "Finishing a merge on GitHub; Forerunner quits when it is done.", and the next start merges it. If GitHub gives up before the Merge went through, the pull request's row says so after the restart: "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again." (ADR 0124 and ADR 0111, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
@@ -1684,6 +1685,162 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      to give the agent in full, so it was told to read it." and the run's line names only the
      skills the agent got in full ("The agent got the full text of house-style."). A "Read the
      pdf skill." line follows when the agent reads it.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-110 GitHub's limit after a paid run, a plan's sibling files, names Windows cannot hold
+
+- **Found:**
+  - W8j-lce-paidlimit, reading the code in the review of the live-early fixes: a paid run whose
+    pull request GitHub's rate limit refuses fails its task.
+  - X-6, 2026-12-06, the test bench (scenario 10): the stand-in plan's sitemap and README tasks
+    waited on nothing, but their checks named `index.html`, which only the home page task's
+    pull request held; each ran four times, was sent back each time and ended needing the
+    person. The stand-in plan was fixed then (CI 47653778539); planning itself still allowed it.
+  - W8j-wf-wincopy, reading the code in the review of the Windows skills fix: a repository
+    holding `what?.md`, `a:b.txt`, `CON.txt` or `readme.md` beside `README.md` gets no working
+    copy on Windows.
+- **What happened:**
+  - When GitHub's limit refused the pull request at the end of a finished, paid run, the task
+    was marked failed: "GitHub's limit on changes is reached until ..., so this run stopped."
+    Its work was committed on this computer, and running the task again paid for it twice.
+  - A plan's task whose checks name a file that only another task of the plan writes started
+    from the default branch, where the file was not yet, and the review sent it back on every
+    run, at a cost each time.
+  - On Windows, the copy of such a repository failed after the download with git's "invalid
+    path" and left a folder where every file reads as deleted: the Files tab, the docs and
+    every task of that project failed.
+- **Cause:**
+  - The push's catch kept the work only when GitHub did not answer
+    (`packages/capabilities/src/githost/pr-executor.ts` at 04149e7e, line 2151:
+    `if (!githubDidNotAnswer(e))`); a rate limit was thrown on, and the runner failed the task
+    (`packages/runtime/src/session/runner.ts` line 4176, "..., so this run stopped.").
+  - Nothing compared a task's checks with the files the other tasks of the plan write
+    (`IntakeService.proposeNow`, `packages/runtime/src/session/intake.ts` line 1922).
+  - Every copy was a full clone with checkout (`GitOps.clone`,
+    `packages/capabilities/src/githost/git.ts` lines 382 to 392; the project's copy in
+    `packages/runtime/src/loop/docs.ts` lines 869 and 1780, a task's folder in
+    `pr-executor.ts`), and Git for Windows refuses such names (exit 128). A sparse checkout
+    that leaves them out fails the same way, because Git for Windows refuses them in the index
+    too unless its guard `core.protectNTFS` is off, which Forerunner does not do on your
+    computer.
+- **Fix:** branch `fix/step3-github`; ADR 0055 and ADR 0113, amendments of 2026-12-14.
+  - GitHub's limit at the push's reads or at the pull request keeps the work as an unanswered
+    GitHub keeps it: the task is accepted and done, its row reads "Accepted · pull request
+    opens once GitHub's limit lifts" with "Its work is kept on this computer, and your next
+    Start after <time> opens its pull request.", the session log says once "GitHub's limit on
+    changes is reached until <time>, so the pull request of "<task>" did not open: it opens at
+    your next Start once the limit lifts.", and the Start dialog lists it. A Start before the
+    limit lifts asks GitHub nothing for it; the first Start after opens the pull request with
+    no model call.
+  - Before a plan card is stored, a task whose checks name a file that another task of the plan
+    writes (the task whose title names the file, else whose outcome does), and that is not on
+    the default branch (not in the folder, for a project without a repository), waits for that
+    task, unless it already waits for it. The card shows it as "after ...", and you can still
+    change it before Approve. Where the wait would make a loop (the home page links the about
+    page, and the about page links the home page), the task cannot wait: each of its checks
+    that names the file ends with "(index.html comes from the task "Create the home page in
+    index.html" and may not be there yet)", and the review does not send it back for that file
+    (added in the review of U-110: before, such a task was sent back on every run).
+  - Every copy is now made without a checkout first. On Windows, when the repository holds
+    names Windows cannot hold, the folder is removed and nothing is checked out. The Files tab
+    says "Windows cannot hold CON.txt and readme.md from <owner>/<repository>, so this computer
+    makes no copy of it: rename them in the repository, then try again. Windows refuses a name
+    it keeps, such as CON, a name with a character such as : or ?, and two names that differ
+    only in capitals." (at most three names, then "and N more"). A task of that project waits
+    for you with the same words on its Inbox card, before any model call, and nothing is
+    pushed. A merge that brings such names to a copy that exists stops the copy and names them.
+    Off Windows nothing changes. The checkout after the download carries your GitHub token as
+    the download does, so the Git LFS files of a private repository still come with the copy
+    (review of U-110: the first version of this fix checked out without it). Git LFS now gets
+    the token on every such copy, unless your own git config sets a header for the repository's
+    address or one inside it (below): before, it took it only about four times in five, also
+    before U-110, and the other copies failed at their first LFS file (round 2 of the review).
+    Still open (BLOCKERS.md), both also before U-110: a Git LFS file that reaches the default
+    branch after the copy or the task folder was made is not downloaded into it: the checkout
+    that would bring it there runs without the token and fails. And if your own git config sets
+    an `http.<url>.extraheader` for the repository's address, Git LFS sends that header as well
+    (git itself does not). Set for the address with a trailing slash, it goes beside the token
+    on every Git LFS request, and a server that accepts only one Authorization header, as the
+    tests' stand-in for GitHub does, refuses every Git LFS download (whether GitHub does is not
+    tested). Set for the address without one, Git LFS now and then sends it in place of the
+    token, and that copy or task folder fails (5 to 13 of 40 in probes). Set for an address
+    inside the repository's, such as `.../info/lfs`, it takes the token's place on every Git LFS
+    request.
+- **Tests:** `apps/ui/test/real-daemon-github-limit.test.ts` ("U-110: GitHub's rate limit on
+  the pull request of a finished, paid task": the stand-in GitHub answers its primary limit,
+  403 with `x-ratelimit-remaining: 0`, on the pull request's open; also after a restart),
+  `apps/ui/test/real-daemon-plan-files.test.ts` ("U-110: the plan check before Approve": the
+  planner stand-in's plan with sibling files, `FORERUNNER_BENCH_PLAN=sibling-files`; every
+  task is accepted on its first run; a file already on main adds no wait; the
+  `sibling-loop` plan, pages that link each other: the about and contact pages' checks say
+  where index.html comes from, and every task is accepted on its first run),
+  `packages/runtime/test/plan-files.test.ts`, `apps/ui/test/real-daemon-wincopy.test.ts` and
+  `packages/capabilities/test/windows-names-copy.test.ts` (a repository made with git's
+  plumbing, so it holds the names on every platform; on the Windows CI job a plain `git clone`
+  of it fails with "invalid path", and Forerunner's copy is refused with the names and leaves
+  no folder; a task folder made before such names reached main is not touched: the next run
+  waits for you with the names, before any model call), `apps/ui/test/real-daemon-wincopy.test.ts`
+  (also: the Files tab and the card say the same after a restart, the copy is made once the
+  names are renamed and Try again then Start runs the task; a merge that brings such a name to
+  an existing copy stops it, also after a restart, until it is renamed),
+  `packages/capabilities/test/git-auth.integration.test.ts` (a private repository with Git LFS
+  files: 40 copies in a row each carry the token to the LFS server and check the file out, 7 to 9
+  of 40 failed before round 2; and the config a copy's checkout hands Git LFS holds the token on
+  every key for the repository's address), `packages/capabilities/test/git.test.ts` (the same
+  for a clone's, a fetch's and a push's entries),
+  `apps/ui/test/project-overview.test.tsx` (the Files tab's line).
+- **Check in the app:**
+  1. In a project linked to a test repository, add one small task (for example "Add a line
+     to README.md saying who maintains it") and press **Start**. While its row says it is
+     running, spend your GitHub account's requests for the hour: in a terminal where `gh` is
+     signed in as the same GitHub account, run `seq 5100 | xargs -P 20 -I{} gh api /user
+     --silent` until `gh api rate_limit --jq .resources.core.remaining` prints 0. (Your
+     account's GitHub requests then stop until the limit resets, at most an hour.)
+  2. When the run ends, the task's row reads "Accepted · pull request opens once GitHub's limit
+     lifts" and its detail "Its work is kept on this computer, and your next Start after
+     <time> opens its pull request."; the session log says "GitHub's limit on changes is
+     reached until <time>, so the pull request of "<task>" did not open: it opens at your next
+     Start once the limit lifts." Nowhere does it say failed or "so this run stopped". Quit
+     Forerunner from the tray and open it again: the row says the same.
+  3. After that time, press **Start**: the Start dialog lists the task's pull request, the pull
+     request opens on GitHub, and the task's cost does not change (no model call).
+  4. In a project linked to a repository with no `index.html` on main, describe a small site:
+     "A home page in index.html, an about page, a sitemap.xml that names index.html, and a
+     README that explains how to open index.html in a browser." On the plan card in the Inbox,
+     every task whose checks name `index.html`, other than the task that writes it, shows
+     "after "<the home page task>"". Approve and **Start**: the home page task runs first, and
+     no task is sent back because `index.html` is missing. In a new project, describe "A home
+     page in index.html that links an about page in about.html, and an about page that links
+     back to index.html.". When the plan card has a task for each page and each page's checks
+     name the other page's file, one task shows "after ..." and the other's check ends with
+     "(index.html comes from the task "..." and may not be there yet)" (or the same for
+     about.html). Approve and **Start**: neither task is sent back because the other's page is
+     missing.
+  5. On Windows: on GitHub, add a file named `CON.txt` to a test repository, and a file
+     `readme.md` beside its `README.md` (Add file → Create new file). On the Windows computer,
+     make a project linked to that repository and open its Files tab: it reads "Windows cannot
+     hold CON.txt and readme.md from <owner>/<repository>, so this computer makes no copy of
+     it: rename them in the repository, then try again. Windows refuses a name it keeps, such
+     as CON, a name with a character such as : or ?, and two names that differ only in
+     capitals." No "invalid path" or "fatal:" appears.
+  6. Add a task to that project and press **Start**: the task waits for you, its Inbox card
+     says the same sentence, the session log says '"<task>" could not run: Windows cannot hold
+     CON.txt and readme.md from <owner>/<repository>, so this computer makes no copy of it:
+     rename them in the repository, then try again (Inbox).', the task cost nothing, and no
+     branch or pull request appeared on GitHub.
+  7. On GitHub, rename `CON.txt` to `notes.txt` and delete `readme.md`. Within about a minute
+     the Files tab shows the repository's files. Open the task's card in the Inbox, press **Try
+     again**, then press **Start**: the task runs.
+  8. On Linux or macOS, the same repository gets its copy and its tasks run as before.
+  9. Git LFS (on any computer with Git LFS, whose own git config sets no
+     `http.<url>.extraheader`: `git config --get-regexp extraheader` prints nothing; Git for
+     Windows has Git LFS): in a clone of a private test repository, run `git lfs track "*.bin"`,
+     add a small file `logo.bin`, commit it with `.gitattributes` and push. Make a project
+     linked to that repository, add five small tasks (for example "Add a line to README.md
+     saying who maintains it", numbered 1 to 5) and press **Start**: all five run and open their
+     pull requests, and none stops with "smudge filter lfs failed" or "Git credentials ... not
+     found". The project's Files tab shows `logo.bin`. (Before round 2 of the review, about one
+     task folder in five failed there.)
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed

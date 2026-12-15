@@ -56,6 +56,8 @@ import {
 } from "@forerunner/memory";
 import {
   type Clock,
+  cannotHoldOf,
+  cannotHoldSentence,
   errorMessage,
   ForerunnerError,
   fromPosix,
@@ -63,6 +65,7 @@ import {
   join,
   log,
   safeSegment,
+  WINDOWS_REFUSES_SENTENCE,
 } from "@forerunner/platform";
 import type { ProjectRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import {
@@ -414,9 +417,19 @@ export interface CopyRecord {
  * path in another letter case). `files` are relative to the copy, with forward slashes.
  */
 export interface CopyStopped {
-  reason: "changed" | "in_the_way" | "other";
+  /**
+   * U-110 (W8j-wf-wincopy): `names`, the default branch holds names this computer cannot hold
+   * (on Windows: what?.md, a:b.txt, CON.txt, README.md beside readme.md); `files` are those names.
+   */
+  reason: "changed" | "in_the_way" | "other" | "names";
   files: string[];
 }
+
+/**
+ * U-110: the record of a copy never made because the repository holds names this computer cannot
+ * hold (`<worktreeRoot>/<project>.cannot-hold.json`, beside the copy's folder, which is not there).
+ */
+const CANNOT_HOLD_RECORD = ".cannot-hold.json";
 
 /** What the Files tab says about a repository project's copy (`GET /projects/:id/files`). */
 export interface CopyView {
@@ -452,6 +465,9 @@ export function copyStoppedLine(s: CopyStopped): string {
     return `You changed ${list} in this copy, and a merge changed ${one ? "it" : "them"} too: move your change out of the way and the copy follows again.`;
   if (s.reason === "in_the_way" && s.files.length)
     return `${list} in this copy ${one ? "is" : "are"} in the way of ${one ? "a merged file" : "merged files"}: move ${one ? "it" : "them"} and the copy follows again.`;
+  // U-110 (W8j-wf-wincopy): a merge brought names this computer cannot hold.
+  if (s.reason === "names" && s.files.length)
+    return `Windows cannot hold ${list}: rename ${one ? "it" : "them"} in the repository and the copy follows again. ${WINDOWS_REFUSES_SENTENCE}`;
   return "Git could not bring it to what is merged; it tries again at the next merge.";
 }
 
@@ -623,6 +639,38 @@ export class ProjectDocs implements ProjectDocsPort {
     return join(this.deps.worktreeRoot, safeSegment(projectId, "project"));
   }
 
+  /** U-110: where a copy never made for names this computer cannot hold is recorded. */
+  private cannotHoldPath(projectId: string): string {
+    return `${this.copyDir(projectId)}${CANNOT_HOLD_RECORD}`;
+  }
+
+  /**
+   * The copy's first clone. U-110 (W8j-wf-wincopy): a repository with names this computer cannot
+   * hold leaves no copy (`GitOps.clone` removes the folder); the names are recorded beside it,
+   * for the Files tab, until a clone succeeds.
+   */
+  private async cloneCopy(git: GitOps, projectId: string, url: string): Promise<void> {
+    try {
+      await git.clone(url);
+    } catch (e) {
+      const names = cannotHoldOf(e);
+      if (names) writeFileSync(this.cannotHoldPath(projectId), JSON.stringify(names), "utf8");
+      throw e;
+    }
+    rmSync(this.cannotHoldPath(projectId), { force: true });
+  }
+
+  /** U-110: the names that kept the project's copy from being made, or null. */
+  private cannotHoldNames(projectId: string): string[] | null {
+    try {
+      const r = JSON.parse(readFileSync(this.cannotHoldPath(projectId), "utf8")) as unknown;
+      const names = Array.isArray(r) ? r.filter((n): n is string => typeof n === "string") : [];
+      return names.length ? names : null;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * The install marker this computer's copy of the repository holds (`.forerunner/project.json`
    * on the default branch as last refreshed), read as a file, or null (d1109-onerepo-link).
@@ -651,8 +699,22 @@ export class ProjectDocs implements ProjectDocsPort {
    * the clone's record and folders (no git, no network).
    */
   copyView(project: ProjectRow): CopyView | null {
-    if (!repositoryOf(project)) return null;
+    const repo = repositoryOf(project);
+    if (!repo) return null;
     const dir = this.copyDir(project.id);
+    // U-110 (W8j-wf-wincopy): no copy, because the repository holds names this computer cannot
+    // hold: the Files tab says so, with the names, instead of an empty copy.
+    const refused = existsSync(join(dir, ".git")) ? null : this.cannotHoldNames(project.id);
+    if (refused)
+      return {
+        updatedAt: null,
+        localOnly: null,
+        stopped: {
+          reason: "names",
+          files: refused,
+          line: cannotHoldSentence(refused, `${repo.owner}/${repo.name}`),
+        },
+      };
     const record = readCopyRecord(dir);
     const folder = this.localOnlyFolder(project);
     return {
@@ -866,7 +928,7 @@ export class ProjectDocs implements ProjectDocsPort {
       }
       mkdirSync(this.deps.worktreeRoot, { recursive: true });
       if (existsSync(join(dir, ".git"))) await git.fetch();
-      else await git.clone(target.clone);
+      else await this.cloneCopy(git, project.id, target.clone);
       await this.settle(git, dir, target, { checkout: true });
       return { refreshed: true };
     });
@@ -1777,7 +1839,7 @@ export class ProjectDocs implements ProjectDocsPort {
     const auth = gitAuthFor(await resolveGitToken(this.deps.token), target.clone);
     const git = this.gitOf(dir, auth);
     if (existsSync(join(dir, ".git"))) await git.fetch();
-    else await git.clone(target.clone);
+    else await this.cloneCopy(git, project.id, target.clone);
     // Local only and a try folder are never staged by a docs commit (merged-copy), nor a
     // command's caches (W8j-lce-pycache-repo).
     excludeNeverPushed(dir);
@@ -1951,6 +2013,10 @@ export class ProjectDocs implements ProjectDocsPort {
     dir: string,
     target: Pick<ProjectRepoTarget, "base">,
   ): Promise<CopyStopped | null> {
+    // U-110 (W8j-wf-wincopy): a default branch with names this computer cannot hold is never
+    // checked out here; the copy stays as it was and says why.
+    const cannot = await git.pathsCannotHold(`origin/${target.base}`).catch(() => []);
+    if (cannot.length) return { reason: "names", files: cannot };
     try {
       await this.switchCopy(git, dir, target.base, `origin/${target.base}`);
       return null;

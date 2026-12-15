@@ -21,6 +21,10 @@ const GIT_BASE_ARGS = [
   "core.autocrlf=false",
   "-c",
   "core.quotepath=false",
+  // U-110 (W8j-wf-wincopy): the stand-in holds any name GitHub holds (what?.md, a:b.txt, CON.txt,
+  // README.md beside readme.md), also on Windows, where Git for Windows refuses them by default.
+  "-c",
+  "core.protectNTFS=false",
 ];
 
 export interface GitExecOptions {
@@ -303,7 +307,12 @@ export class BareRepo {
         const p = cleanPath(rawPath);
         if (!p) continue;
         if (content === null) {
-          await this.run(["update-index", "--force-remove", "--", p], { env });
+          // Mode 0 removes the entry; `--force-remove` would need a work tree, which a bare
+          // repository has not.
+          await this.run(["update-index", "--index-info"], {
+            env,
+            input: `0 ${"0".repeat(40)}\t${p}\n`,
+          });
         } else {
           const blob = await this.hashObject(content);
           await this.run(["update-index", "--add", "--cacheinfo", `100644,${blob},${p}`], { env });

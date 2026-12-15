@@ -125,6 +125,26 @@ Before (the real-model check on 7fd4024d) a Python task's pull request carried `
 `apps/ui/test/real-daemon-command-leftovers.test.ts` (the bench knob `FORERUNNER_BENCH_CACHES`
 makes the stand-in coder's matching task leave both caches beside its work; testing.md).
 
+### Names Windows cannot hold (`src/windows-names.ts`, U-110 W8j-wf-wincopy)
+
+One set of rules for the names Windows cannot hold as files, used by the skills reader (SK-14,
+moved here from `runtime/src/skills/skill.ts`, which re-exports `windowsCannotName` and keeps its
+path-length default) and by the git copies. `windowsCannotName(segment)`: a character Windows
+refuses (`< > : " | ? * \` or a control character), a device name with or without an extension
+(`CON`, `PRN`, `AUX`, `NUL`, `COM0-9`, `LPT0-9`), or a name ending in a dot or a space.
+`windowsUnsafePaths(paths, { maxChars })` adds a path that differs from an earlier one only in
+capitals (the first in order is kept) and, when given, a path longer than `maxChars`.
+`pathsThisComputerCannotHold(paths, platform?)`: those paths on Windows, none elsewhere;
+`useNameRulesOf(platform | null)` makes it apply another platform's rules (a test walks Windows'
+refusal on Linux; null for this computer's again). `cannotHoldSentence(paths, repo?)` is the
+refusal the person reads ('Windows cannot hold CON.txt, a:b.txt, readme.md and 1 more from
+alice/site, so this computer makes no copy of it: rename them in the repository, then try again.'
+then `WINDOWS_REFUSES_SENTENCE`), naming at most three files. A refusal carries `details.reason`
+`CANNOT_HOLD_REASON` and `details.paths`; `cannotHoldOf(e)` reads the names back (capabilities.md,
+runtime.md). Tests: `packages/capabilities/test/windows-names-copy.test.ts` (on every platform,
+and Git for Windows' own refusal on the Windows shards) and `packages/runtime/test/skills-sources.test.ts`
+(the skills reader's names).
+
 ### Errors (`src/errors.ts`)
 
 `ForerunnerError` carries a stable `code` from the `ErrorCode` union, `details` and `retryable`;

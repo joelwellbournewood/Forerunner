@@ -2121,10 +2121,12 @@ export const ProjectFilesView = z.object({
        * merged: why (`changed`, a file the person changed here that a merge changes too;
        * `in_the_way`, a file of theirs where a merge brings one; `other`), the files, and the
        * tab's line. `updatedAt` is then the time of its last real update. Absent otherwise.
+       * U-110 (W8j-wf-wincopy): `names`, the repository holds names this computer cannot hold
+       * (the files are those names); with `updatedAt` null, no copy was made at all.
        */
       stopped: z
         .object({
-          reason: z.enum(["changed", "in_the_way", "other"]),
+          reason: z.enum(["changed", "in_the_way", "other", "names"]),
           files: z.array(z.string()),
           line: z.string(),
         })
