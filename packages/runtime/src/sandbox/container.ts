@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { stat } from "node:fs/promises";
+import { lstat, stat } from "node:fs/promises";
 import {
   type Clock,
   COMMAND_ENV,
   errorMessage,
   ForerunnerError,
+  join,
   log,
   run as platformRun,
   type RunResult,
@@ -19,8 +20,9 @@ import type { NetworkPolicy, RunFn, Sandbox, SandboxLimits, SandboxRunOptions } 
 
 /**
  * Container sandbox: one long-lived `docker run -d ... sleep infinity` (or `podman`) per task
- * with only the worktree bind-mounted at /work, dropped capabilities, no-new-privileges, CPU,
- * memory and pid limits, and a network policy the kernel enforces:
+ * with only the worktree bind-mounted at /work (its `.git` folder bound again over /work/.git,
+ * read-only: U-114), dropped capabilities, no-new-privileges, CPU, memory and pid limits, and a
+ * network policy the kernel enforces:
  *
  * - `{ mode: "none" }`: `--network none`.
  * - `{ mode: "allowlist" }`: the container is attached to a per-sandbox `--internal` network
@@ -38,6 +40,15 @@ export const DEFAULT_RUNNER_IMAGE = "forerunner-runner:local";
 
 /** Mount point of the worktree inside the container. */
 export const CONTAINER_WORKDIR = "/work";
+
+/**
+ * U-114: where the worktree's own `.git` folder is bound a second time, read-only. A command in
+ * the container reads the folder's git (status, diff, log) but can change none of what
+ * Forerunner's own git reads on this computer after the run: the folder's git settings (a
+ * filter, `core.fsmonitor`, `gpg.program`, `core.worktree`), its hooks and refs, or the records
+ * Forerunner keeps there (the Local only marker). Forerunner commits the work on this computer.
+ */
+export const CONTAINER_GIT_DIR = `${CONTAINER_WORKDIR}/.git`;
 
 /** Port the egress relay sidecar listens on inside the internal network. */
 export const EGRESS_RELAY_PORT = 3128;
@@ -170,6 +181,11 @@ export interface ContainerRunArgvInput {
   /** The sandbox's internal network (required in allowlist mode). */
   networkName?: string;
   selinuxRelabel?: boolean;
+  /**
+   * U-114: bind `<worktree>/.git` read-only over /work/.git, right after the worktree's own
+   * mount. `ContainerSandbox.create` sets it when `.git` is a real folder (`taskGitFolder`).
+   */
+  readOnlyGit?: boolean;
   extraArgs?: string[];
 }
 
@@ -214,9 +230,15 @@ export function buildContainerRunArgv(input: ContainerRunArgvInput): string[] {
   const argv: string[] = [engine, "run", "-d", "--rm", "--name", input.name];
   argv.push("--label", "forerunner.sandbox=1");
   if (input.taskId) argv.push("--label", `forerunner.task=${input.taskId}`);
-  let mount = `type=bind,src=${input.worktree},dst=${CONTAINER_WORKDIR}`;
-  if (input.selinuxRelabel) mount += ",relabel=private";
-  argv.push("--mount", mount, "--workdir", CONTAINER_WORKDIR);
+  const relabel = input.selinuxRelabel ? ",relabel=private" : "";
+  argv.push("--mount", `type=bind,src=${input.worktree},dst=${CONTAINER_WORKDIR}${relabel}`);
+  // U-114: the folder's git, again, read-only (the engine mounts the deeper path second). The
+  // source is the folder's own path in the same form, joined with this computer's separator.
+  if (input.readOnlyGit) {
+    const src = join(input.worktree, ".git");
+    argv.push("--mount", `type=bind,src=${src},dst=${CONTAINER_GIT_DIR},readonly${relabel}`);
+  }
+  argv.push("--workdir", CONTAINER_WORKDIR);
   if (network.mode === "none") {
     argv.push("--network", "none");
   } else {
@@ -337,6 +359,30 @@ function assertEnvKey(k: string): void {
   }
 }
 
+/**
+ * U-114: what `<worktree>/.git` is, read without following a link. A real folder is bound
+ * read-only over /work/.git (true); no `.git` at all (a helper's copy, an eval's folder) needs
+ * no second mount (false). A `.git` file (a linked worktree's `gitdir:` pointer) or a link (a
+ * symlink, a Windows junction) would point the container's git at data outside the folder and
+ * keep the folder's own `.git` path writable, so the sandbox refuses to start, in words a
+ * person can act on. No Forerunner flow opens a sandbox on such a folder (docs/maintainers/
+ * sandbox.md lists the callers).
+ */
+async function taskGitFolder(worktree: string): Promise<boolean> {
+  const st = await lstat(join(worktree, ".git")).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === "ENOENT") return null;
+    throw e;
+  });
+  if (st === null) return false;
+  if (st.isDirectory() && !st.isSymbolicLink()) return true;
+  const kind = st.isSymbolicLink() ? "link" : "file";
+  throw new ForerunnerError(
+    "path_not_allowed",
+    `The task's folder ${worktree} has a .git ${kind} instead of git's own folder, so Forerunner did not start its sandbox: the sandbox keeps the folder's git read-only, and a .git ${kind} would point it at git data somewhere else. Move the folder aside and start the task again; Forerunner then makes the folder afresh.`,
+    { details: { worktree, git: kind } },
+  );
+}
+
 interface EgressSetup {
   proxy: EgressProxy;
   route: EgressRoute;
@@ -406,6 +452,7 @@ export class ContainerSandbox implements Sandbox {
         details: { worktree },
       });
     }
+    const readOnlyGit = await taskGitFolder(worktree);
     const image = resolveRunnerImage(opts.image);
     const name = ContainerSandbox.containerName(opts.taskId);
     const run = opts.run ?? platformRun;
@@ -528,6 +575,7 @@ export class ContainerSandbox implements Sandbox {
         proxyUrl,
         networkName: networkName ?? undefined,
         selinuxRelabel: opts.selinuxRelabel,
+        readOnlyGit,
         extraArgs: opts.extraArgs,
       });
       await engineRun(argv, 10 * 60_000);
@@ -544,6 +592,7 @@ export class ContainerSandbox implements Sandbox {
       networkName,
       egressRoute: egress?.route ?? null,
       worktree,
+      gitReadOnly: readOnlyGit,
     });
     return sandbox;
   }

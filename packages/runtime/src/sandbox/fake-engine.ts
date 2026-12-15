@@ -14,8 +14,10 @@ import type { RunFn, WhichFn } from "./types.ts";
  *   bind mount to /work fails as it does there).
  * - `images`: the images on this computer; `registry`: what `pull` can fetch (layers, size),
  *   any other name is "manifest unknown"; `deniedPulls` answer "denied" (a private package).
- * - `run -d` starts a pretend container that remembers its worktree; `exec` runs the command
- *   on the host in that worktree (the `timeout` wrapper dropped), so a task's commands work.
+ * - `run -d` starts a pretend container that remembers its worktree (the first `--mount`);
+ *   `exec` runs the command on the host in that worktree (the `timeout` wrapper dropped), so a
+ *   task's commands work. The read-only `.git` bind (U-114) is in the recorded argv but not
+ *   reproduced here: only a real engine refuses a write to .git (sandbox.integration.test.ts).
  */
 export interface FakeEngineState {
   engine: "docker" | "podman";

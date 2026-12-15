@@ -260,6 +260,44 @@ describe("buildContainerRunArgv", () => {
     ]);
   });
 
+  it("U-114: binds the folder's .git read-only over /work/.git, right after the folder's own mount", () => {
+    const docker = buildContainerRunArgv({
+      ...base,
+      engine: "docker",
+      network: { mode: "none" },
+      readOnlyGit: true,
+    });
+    const at = docker.indexOf("--mount");
+    expect(docker.slice(at, at + 6)).toEqual([
+      "--mount",
+      `type=bind,src=${base.worktree},dst=/work`,
+      "--mount",
+      `type=bind,src=${join(base.worktree, ".git")},dst=/work/.git,readonly`,
+      "--workdir",
+      "/work",
+    ]);
+    expect(docker.filter((a) => a === "--mount")).toHaveLength(2);
+    // Podman on an SELinux host relabels the second mount as it does the folder's.
+    const podman = buildContainerRunArgv({
+      ...base,
+      engine: "podman",
+      network: { mode: "none" },
+      selinuxRelabel: true,
+      readOnlyGit: true,
+    });
+    const p = podman.indexOf("--mount");
+    expect(podman.slice(p, p + 4)).toEqual([
+      "--mount",
+      `type=bind,src=${base.worktree},dst=/work,relabel=private`,
+      "--mount",
+      `type=bind,src=${join(base.worktree, ".git")},dst=/work/.git,readonly,relabel=private`,
+    ]);
+    // Without it (no .git in the folder) only the folder is mounted, as before.
+    const plain = buildContainerRunArgv({ ...base, engine: "docker", network: { mode: "none" } });
+    expect(plain.filter((a) => a === "--mount")).toHaveLength(1);
+    expect(plain.join(" ")).not.toContain("/work/.git");
+  });
+
   it("refuses allowlist mode without the internal network, invalid env names and a comma in the worktree path", () => {
     expect(() =>
       buildContainerRunArgv({
@@ -514,6 +552,108 @@ describe("ContainerSandbox with a fake engine", () => {
     expect(rec.calls.filter((c) => c.argv[1] === "rm")).toHaveLength(1);
     await expect(sb.run(["true"])).rejects.toMatchObject({ code: "unavailable" });
     await expect(sb.exists("x")).rejects.toMatchObject({ code: "unavailable" });
+  });
+
+  it("U-114: a .git folder is bound read-only over /work/.git, in the host's own path form", async () => {
+    await mkdir(join(worktree, ".git", "hooks"), { recursive: true });
+    await writeFile(join(worktree, ".git", "HEAD"), "ref: refs/heads/main\n");
+    const rec = recorder();
+    const sb = await ContainerSandbox.create({
+      engine: "docker",
+      worktree,
+      limits: LIMITS,
+      network: { mode: "none" },
+      run: rec.run,
+    });
+    try {
+      const argv = rec.calls[0]?.argv ?? [];
+      const at = argv.indexOf("--mount");
+      // The folder's path as this computer writes it (C:\... on Windows): the same form the
+      // folder's own mount has, and the .git folder joined to it with this computer's separator.
+      expect(argv.slice(at, at + 4)).toEqual([
+        "--mount",
+        `type=bind,src=${worktree},dst=/work`,
+        "--mount",
+        `type=bind,src=${join(worktree, ".git")},dst=/work/.git,readonly`,
+      ]);
+    } finally {
+      await sb.destroy();
+    }
+  });
+
+  it("U-114: a folder with no .git (a helper's copy, an eval's folder) gets no second mount", async () => {
+    const rec = recorder();
+    const sb = await ContainerSandbox.create({
+      engine: "docker",
+      worktree,
+      limits: LIMITS,
+      network: { mode: "none" },
+      run: rec.run,
+    });
+    try {
+      const argv = rec.calls[0]?.argv ?? [];
+      expect(argv.filter((a) => a === "--mount")).toEqual(["--mount"]);
+      expect(argv.join(" ")).not.toContain("/work/.git");
+    } finally {
+      await sb.destroy();
+    }
+  });
+
+  it("U-114: a .git file or a .git link refuses to start the sandbox, in words, before any engine call", async () => {
+    const elsewhere = await realpath(await mkdtemp(join(tmpdir(), "fr-csb-gitdir-")));
+    try {
+      await mkdir(join(elsewhere, "hooks"), { recursive: true });
+      // A linked worktree's pointer (or one a run wrote): git would follow it to `elsewhere`.
+      await writeFile(join(worktree, ".git"), `gitdir: ${elsewhere}\n`);
+      const fileRec = recorder();
+      let err: unknown;
+      try {
+        await ContainerSandbox.create({
+          engine: "docker",
+          worktree,
+          limits: LIMITS,
+          network: { mode: "allowlist", domains: ["github.com"] },
+          run: fileRec.run,
+        });
+      } catch (e) {
+        err = e;
+      }
+      expect(isForerunnerError(err, "path_not_allowed")).toBe(true);
+      const said = (err as Error).message;
+      expect(said).toContain(worktree);
+      expect(said).toContain("has a .git file instead of git's own folder");
+      expect(said).toContain("Move the folder aside and start the task again");
+      // Nothing was started: no network, no container.
+      expect(fileRec.calls).toEqual([]);
+
+      await rm(join(worktree, ".git"), { force: true });
+      const dirType = process.platform === "win32" ? "junction" : "dir";
+      let linked = true;
+      try {
+        await symlink(elsewhere, join(worktree, ".git"), dirType);
+      } catch {
+        linked = false;
+      }
+      if (!linked) return;
+      const linkRec = recorder();
+      err = undefined;
+      try {
+        await ContainerSandbox.create({
+          engine: "podman",
+          worktree,
+          limits: LIMITS,
+          network: { mode: "none" },
+          run: linkRec.run,
+        });
+      } catch (e) {
+        err = e;
+      }
+      expect(isForerunnerError(err, "path_not_allowed")).toBe(true);
+      expect((err as Error).message).toContain("has a .git link instead of git's own folder");
+      expect(linkRec.calls).toEqual([]);
+    } finally {
+      await rm(elsewhere, { recursive: true, force: true });
+    }
   });
 
   it("allowlist, gateway route: internal network first, proxy on its gateway, container attached to it, all removed on destroy", async () => {

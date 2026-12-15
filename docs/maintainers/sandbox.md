@@ -1,9 +1,10 @@
 # Sandbox
 
 `packages/runtime/src/sandbox`: where a task's code runs. One Docker or Podman container per
-coding or test task with only the task worktree mounted and a per-task network policy the
-kernel enforces; a weaker process sandbox as the stand-in for tasks at risk tier 0 and 1 when
-the container sandbox is not ready; an in-memory fake and a fake container engine for tests.
+coding or test task with only the task worktree mounted (its `.git` folder read-only, U-114)
+and a per-task network policy the kernel enforces; a weaker process sandbox as the stand-in
+for tasks at risk tier 0 and 1 when the container sandbox is not ready; an in-memory fake and a
+fake container engine for tests.
 Tasks at tier 2 and above (a full review) run only in the container and wait while it is not
 ready (U-079). ADR 0007 records the decision, ADR 0101 amends it. Spec: Architecture item 9,
 the platform table ("Sandboxes" row), Security "Sandboxing", module M (tests in Docker).
@@ -14,8 +15,11 @@ Specialists write and run code. The sandbox is the code that makes the spec's th
 true without trusting a prompt:
 
 1. **No host filesystem except the worktree.** The container sees `/work` (the task's git
-   worktree) and nothing else from the host. `writeFile`/`readFile`/`exists` on every adapter
-   go through one containment check (`contain.ts`) that refuses absolute paths, drive letters,
+   worktree) and nothing else from the host. The worktree's `.git` folder is bound a second
+   time over `/work/.git`, read-only (U-114): git reads the folder there, and nothing a command
+   does changes the git settings, hooks, refs or records that Forerunner's own git reads on this
+   computer after the run. `writeFile`/`readFile`/`exists` on every adapter go through one
+   containment check (`contain.ts`) that refuses absolute paths, drive letters,
    UNC prefixes and any `..` that leaves the worktree, and then walks the path on disk so a
    symlink planted by the sandboxed command (or committed in a cloned repository) cannot turn a
    host-side read or write into host access. Every refusal is `path_not_allowed`.
@@ -224,7 +228,9 @@ string anywhere. The `run` argv, snapshot-tested in `test/sandbox-container.test
 ```
 docker run -d --rm --name forerunner-<task>-<hex8>
   --label forerunner.sandbox=1 --label forerunner.task=<taskId>
-  --mount type=bind,src=<worktree>,dst=/work[,relabel=private] --workdir /work
+  --mount type=bind,src=<worktree>,dst=/work[,relabel=private]
+  [--mount type=bind,src=<worktree>/.git,dst=/work/.git,readonly[,relabel=private]]  # U-114
+  --workdir /work
   --network none | --network forerunner-<task>-<hex8>-net   # per NetworkPolicy
   --cpus N --memory Nm --pids-limit N                       # from SandboxLimits, when set
   --security-opt no-new-privileges --cap-drop ALL
@@ -238,6 +244,44 @@ docker run -d --rm --name forerunner-<task>-<hex8>
 
 The task container never gets `--add-host` or the engine's default network: in allowlist mode
 its only network is the sandbox's own internal one.
+
+**The folder's git, read-only (U-114).** Before any engine call, `create` reads what
+`<worktree>/.git` is without following a link (`lstat`):
+
+- a folder: the second `--mount` above, `readonly`, with `relabel=private` when the folder's
+  mount has it. Its source is the worktree's path as the folder's mount has it, joined with
+  this computer's separator (no other conversion, as for the folder's mount); the engine mounts
+  the deeper path over the folder's mount. The log line "container sandbox started" says
+  `gitReadOnly`.
+- nothing: no second mount. A helper's copy (`helpers/copy.ts` removes the copy's `.git` file
+  before the lease) and an eval's folder have none.
+- a file (a linked worktree's `gitdir:` pointer) or a link (a symlink, a Windows junction): the
+  sandbox does not start. `path_not_allowed`: "The task's folder <folder> has a .git file
+  instead of git's own folder, so Forerunner did not start its sandbox: the sandbox keeps the
+  folder's git read-only, and a .git file would point it at git data somewhere else. Move the
+  folder aside and start the task again; Forerunner then makes the folder afresh." ("link" for
+  a link). It reaches the person as other start refusals do: the run fails and the task's
+  summary is this sentence; the review and the kept-work check record "the sandbox could not be
+  opened (...)" with its first 200 characters.
+
+Every sandbox Forerunner opens goes through `createSandbox` (`factory.ts`) from the daemon's
+`DetectingSandboxPort`, and every folder it opens one on has a `.git` folder or none: a run's
+`run_command` and the review's checks, marker checks and tries (`executor.ts`, `critic.ts`,
+`try-run.ts`) and the kept-work check (`kept-work-check.ts`) on the task's folder (a clone, or
+a project's workspace made by `git init`); a helper's copy; an eval's folder
+(`eval-runner.ts`). A linked local folder project opens no sandbox, and the pull request
+previews' linked worktrees (`docs.ts`, `git.ts`) run nothing.
+
+What a command in the container meets (`sandbox.integration.test.ts`, git 2.39 in
+`node:22-bookworm`): `git status`, `git diff` and `git log` work; `git config`, `git add`,
+`git commit`, `git checkout -- <file>` and a write under `.git` fail with "Read-only file
+system", `mv .git` with "Device or resource busy" (a mount point), and `git stash` exits 1 with
+no message (git takes the index lock quietly there) and stashes nothing. The work tree is the
+command's to write as before; to undo a change it writes the file back, and Forerunner commits
+the work on this computer. A hook
+installer that runs at `npm install` (husky 9: `git config core.hooksPath`) prints git's error
+and still exits 0, so the install succeeds without hooks; a `prepare` script that runs
+`git config` itself fails the install. Forerunner runs no git through a lease.
 
 **Allowlist mode, step by step.** Before the task container starts:
 
@@ -474,7 +518,10 @@ beyond loopback):
   `run`) with the relay address in the proxy URL, custom sidecar image and advertised host,
   cleanup of network/sidecar/proxy when the task `run` exits non-zero or rejects, refusal when
   no gateway can be parsed, per-run proxy variables stripped, wrapper kill → `timedOut`,
-  host-side file access with containment and the symlink fixture.
+  host-side file access with containment and the symlink fixture; U-114: the read-only `.git`
+  mount right after the folder's (docker, podman with relabel, none without it), a `.git`
+  folder bound in the host's own path form, no second mount without `.git`, and a `.git` file
+  or link (a junction on Windows) refused in words before any engine call.
 - `sandbox-process.test.ts`: git status / branch work with `GIT_CONFIG_*` in the environment
   and no credential entry reaches the command, neither one held in a key
   (`url.<https://TOKEN@host/>.insteadOf`) nor in a value, not even through `git config -l`;
@@ -519,8 +566,17 @@ network and the sidecar are gone after `destroy`. "skills-find, SK-8" copies a s
 and `scripts/fields.sh`) into the worktree's `.forerunner-skills/pdf` with `SkillCopies`, runs
 the script in the container with `--network none` from that folder, checks the skill's store on
 the host is not visible there, and that after `remove` the copy is gone on the host and in the
-container (ADR 0124's skills-find amendment). Without an engine or without the image
-(network policy) the suite skips; on the sidecar route without `host-gateway` the allowlist
+container (ADR 0124's skills-find amendment). "U-114: the task folder's git is read-only in the
+container" (`node:22-bookworm`: git, npm and node; pulled like the helper case's image, Google's
+mirror when Docker Hub refuses) runs on a repository with one commit: `git status`, `diff` and
+`log` exit 0 with the run's edits; `git config`, an append to `.git/config`, the Local only
+marker, a hook, `git add`, `commit`, `stash` and `checkout`, `mv .git` and `rm -rf .git` all
+fail (each listed if one goes through); on the host `.git` is unchanged and the run's edits are
+there, and `GitOps.commitAll` commits them with nothing run. A second case runs `npm install`
+with a hook installer that does what husky 9's does (exits 0, prints git's "could not lock
+config file .git/config: Read-only file system") and with a `prepare` that runs `git config`
+itself (the install fails). Without an engine or without the image (network policy) the suite
+skips; on the sidecar route without `host-gateway` the allowlist
 test skips, each with the reason in its name. Linux CI runs it with the Docker service (gateway
 route); the sidecar route is covered by the fake-engine tests and was run by hand against the
 same daemon. Windows CI covers the process sandbox and the selection logic.
@@ -552,6 +608,8 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
 | `Unable to find image 'forerunner-runner:local'` | Before U-079 a task failed with it; now the card says the image is not here. In a source checkout build it (see "Change the image") or set `FORERUNNER_RUNNER_IMAGE`. The warning `sandbox: image not configured` in the session log points here. |
 | `timeout: not found` on every command | The image has no coreutils; pass `timeoutWrapper: false` (the host-side cap still applies but cannot kill the in-container process). |
 | `worktree already exists, remove it first` | A previous session crashed. `WorktreeManager.list()` shows it; `remove(path, { force: true })` after saving anything needed. |
+| A run's command says `Read-only file system` (or `git stash` exits 1 without a word) for `git add`, `commit`, `stash`, `checkout` or `config`, or for a write under `.git` | By design (U-114): the folder's `.git` is read-only in the container. A run edits the work tree only; Forerunner commits the work. A project's install script that runs `git config` itself (some hook installers) fails the same way: husky 9 prints the error and the install still succeeds. |
+| `The task's folder ... has a .git file (or link) instead of git's own folder, so Forerunner did not start its sandbox` | The folder's `.git` is not a folder (a linked worktree's `gitdir:` file, a symlink, a junction), which no Forerunner flow makes. Move the folder aside and start the task again; Forerunner makes it afresh. |
 | `not a worktree (no sidecar and no .git file)` | `remove()` only removes what `create()` made. Delete a stray directory under the worktree root by hand. |
 | Containers or networks named `forerunner-*` left behind | A crash before `destroy`. `docker ps -a --filter label=forerunner.sandbox=1` and `docker network ls --filter label=forerunner.sandbox=1` list them; `rm -f` / `network rm` them. |
 
@@ -580,25 +638,30 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   `git push` is refused ("forerunner egress: host not allowed") and audited
   (`security-push-to-main.test.ts`). The container is the guard against a command that sets
   out to get around the proxy; tier 2 and above never use the stand-in.
-- A task's folder is mounted whole, its `.git` with it, so a run's command can write the folder's
-  git config and hooks with a local command no network rule sees, in the container as in the
-  stand-in; Forerunner's own git then works in that folder on this computer (the commit, rebase
-  and push of the run's work with the token, the review's diff, the folder watch). Since U-108
-  `GitOps` names its push's destination, refuses a push to the declared default branch, runs no
-  hook and no `core.fsmonitor` (`capabilities.md`, `GitOps`), and uploads a task's Git LFS files
-  itself from a repository of its own, where git-lfs reads none of the folder's config files, so
-  no LFS setting in the folder chooses where the token goes or runs a command
+- In the container a task folder's `.git` is read-only since U-114 (above): a run's command can no
+  longer write the folder's git config, hooks, refs or Local only marker there. What stays open:
+  the process stand-in (tier 0 and 1 when Docker is not ready) runs commands on this computer in
+  the folder itself, its `.git` writable, and so does a run on a subscription (the SDK driver)
+  while `sdk.hostCommands` is on (`cc:Bash` on this computer); a `.git/config` a run wrote before
+  the upgrade stays as it is, and Forerunner's git reads it; `.gitattributes` and `.lfsconfig` are
+  work-tree files, the run's to write, and Forerunner's git on this computer reads them. Where a
+  run can still write the folder's git config and hooks with a local command no network rule sees,
+  Forerunner's own git then works in that folder on this computer (the commit, rebase and push of
+  the run's work with the token, the review's diff, the folder watch). Since U-108 `GitOps` names
+  its push's destination, refuses a push to the declared default branch, runs no hook and no
+  `core.fsmonitor` (`capabilities.md`, `GitOps`), and uploads a task's Git LFS files itself from a
+  repository of its own, where git-lfs reads none of the folder's config files, so no LFS setting
+  in the folder chooses where the token goes or runs a command
   (`git-lfs-push.integration.test.ts`); the push URL is the one setting it takes from the folder,
   and a push whose remote has any push URL with a control character is refused, on every push
-  (round 3: a line break in it made the upload run a transfer agent the run named, with the
-  token; round 4: every push URL, not the first only). A fetch or push that carries the token
-  talks to remotes over http(s) only (`GIT_ALLOW_PROTOCOL`) and runs no
-  `core.alternateRefsCommand` (round 3, `git-auth.integration.test.ts`); it carries the token
-  only when the URL git really uses, after the person's own `insteadOf`, is http(s) on the
-  token's server (round 4). A clone reads no folder's config and carries no such rule (round 5:
-  with it, a clone the person's own `includeIf` file sent to ssh was refused). The review's diff
-  (`GitDiffPort`) and the folder watch run their git with `core.fsmonitor=false` too
-  (`folder-git-fsmonitor.test.ts`). Before, a
+  (round 3: a line break in it made the upload run a transfer agent the run named, with the token;
+  round 4: every push URL, not the first only). A fetch or push that carries the token talks to
+  remotes over http(s) only (`GIT_ALLOW_PROTOCOL`) and runs no `core.alternateRefsCommand` (round
+  3, `git-auth.integration.test.ts`); it carries the token only when the URL git really uses,
+  after the person's own `insteadOf`, is http(s) on the token's server (round 4). A clone reads no
+  folder's config and carries no such rule (round 5: with it, a clone the person's own `includeIf`
+  file sent to ssh was refused). The review's diff (`GitDiffPort`) and the folder watch run their
+  git with `core.fsmonitor=false` too (`folder-git-fsmonitor.test.ts`). Before, a
   `remote.origin.push` refspec sent the pull request step's push to main, a planted `pre-push`
   hook ran here with the token's header in its environment (`security-push-to-main.test.ts`), a
   command a promisor remote names (upload-pack, ssh, `core.gitProxy`, a remote helper) and an
@@ -610,9 +673,9 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   `core.alternateRefsCommand` on a fetch without the token), a proxy or TLS setting applies to
   Forerunner's push with the token, and a `pushurl` on another server receives the task's branch
   and its history from Forerunner's push, and its Git LFS files when it is the first push URL,
-  without the token. The fix is to keep a run's git data out of the mount, as a
-  helper's copy is (ADR 0125); it is open in `docs/status/BLOCKERS.md` ("A run writes its folder's
-  git config, ..."), with the stand-in's proxy bullet above.
+  without the token. In the container U-114 closes it with the read-only `.git`; for the stand-in
+  and the cases above it is open in `docs/status/BLOCKERS.md` ("A run writes its folder's git
+  config, ..."), with the stand-in's proxy bullet above.
 - `killTree` on Linux falls back to the direct pid for non-detached children (see
   platform-notes); the container path kills through `docker rm -f` and the in-container
   `timeout`, so this only concerns the process sandbox.
