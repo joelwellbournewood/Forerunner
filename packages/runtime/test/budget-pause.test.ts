@@ -3542,12 +3542,13 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut o
     };
     // The project's room is sized for three calls of a coder without helpers: since HL-22 the
     // daemon offers them by default, and the coder's Helpers section and ask_helper's definition
-    // make the third call's worst case pass the room (the start check then refuses it).
+    // make the third call's worst case pass the room (the start check then refuses it). U-114's
+    // brief line (git there reads only) made each call a little larger: 12,800 (12,500 before).
     const w = await compose(home, clock, fake, { FORERUNNER_HELPERS: "0" });
     opened.push(w.rt);
     const r = await runOne(w.req, w.rt, TITLE, {
       budgetUsdMicro: 2_000_000,
-      projectBudgetUsdMicro: 12_500,
+      projectBudgetUsdMicro: 12_800,
       projectName: "Cut birds",
     });
     const mine = calls.filter(coderOn(TITLE));

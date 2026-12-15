@@ -524,16 +524,18 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
    * run's own figures: its `budget_line`, each call's `model_call_end`). There the helper's room
    * is what is left below the line, not its share: a helper with that room starts with exactly
    * it as its cap, and below one helper call the ask is refused with the line's own reason. Two
-   * task budgets put the ask on each side of one call: USD 0.29 starts a helper, USD 0.301 is
+   * task budgets put the ask on each side of one call: USD 0.29 starts a helper, USD 0.304 is
    * refused (USD 0.30 until U-104 part A: the coder's prompt grew by one line, so each call costs
    * a little more, and at USD 0.30 the last call it could ask in came before its share reached
-   * past the line). Either way the parent, with its helper, reaches its wrap-up with the reserve
+   * past the line; USD 0.301 until U-114, whose brief line says git in the task folder reads
+   * only: each call costs a little more again, and at USD 0.301 the ask came one call earlier,
+   * with room for a helper; it is refused from about USD 0.3031 to USD 0.3046). Either way the parent, with its helper, reaches its wrap-up with the reserve
    * its start line names whole. Each figure is the app's; no usage is inflated (each call bills
    * what it was sent, at most its worst case).
    */
   it("a coder that asks for a helper close to its wrap-up line: the helper's cap is what is left below the line, or the ask is refused there when that is less than one call; the reserve is whole at the wrap-up and the lines add up", async () => {
     const seenBranches: string[] = [];
-    for (const budget of [290_000, 301_000]) {
+    for (const budget of [290_000, 304_000]) {
       const w = await composeWithRolePlayer({ FORERUNNER_BENCH_LONG: TITLE });
       rt = w.rt;
       homes.push(dirname(w.rt.dirs.data));

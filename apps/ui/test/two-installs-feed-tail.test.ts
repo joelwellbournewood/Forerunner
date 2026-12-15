@@ -596,10 +596,11 @@ describe("w8-feed-tail, wave 8: a paused task's handoff reaches the other person
         // Her handoff, quoted as data. Her status comment's Paused line carries it whatever the
         // setting (pausedLineText); with the setting on, her work-in-progress commit's notes,
         // read at Bob's session start (`readBoard(project, { wip: true })`), say the same here.
-        // The stand-in writes one part a call until the wrap-up: 6 since HL-22 (8 before), as the
-        // coder is offered ask_helper by default and reads its Helpers section on each call.
+        // The stand-in writes one part a call until the wrap-up: 5 since U-114 (6 since HL-22, 8
+        // before), as the coder is offered ask_helper by default and reads its Helpers section on
+        // each call, and its brief says git in the task folder reads only.
         const handoff =
-          '; done: "members.md has 6 parts."; left: ["write the rest of members.md","check members.md against the criteria"]';
+          '; done: "members.md has 5 parts."; left: ["write the rest of members.md","check members.md against the criteria"]';
         expect(inside, `push unfinished work ${pushUnfinished}`).toContain(
           q(`${paused}${handoff}\n`),
         );
