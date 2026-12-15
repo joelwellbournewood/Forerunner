@@ -119,8 +119,8 @@ details li{margin:6px 0}
 <div class="wrap">
 
 <h1>Forerunner: where we stand</h1>
-<p class="answer"><b>Step 3 of 5:</b> fixing what the real project found, plus known problems. 13 of 27 items done; 7 passed review; 7 being fixed. Hand-over about <b>Wednesday 23 December</b>.</p>
-<p class="stamp">Updated Monday 14 December 2026, 20:53 UTC. All times UTC.</p>
+<p class="answer"><b>Step 3 of 5:</b> fixing what the real project found, plus known problems. 13 of 27 items done; 11 passed review; 3 being fixed. Hand-over about <b>Wednesday 23 December</b>.</p>
+<p class="stamp">Updated Tuesday 15 December 2026, 04:30 UTC. All times UTC.</p>
 
 <div class="figs" role="list">
  <div class="fig" role="listitem"><div class="n">13 of 27</div><div class="l">step 3 items done; the other 14 in progress</div>
@@ -134,13 +134,12 @@ details li{margin:6px 0}
 
 <div class="duo">
  <div class="box now">
-  <h2>Right now <span class="when">at 20:53</span></h2>
+  <h2>Right now <span class="when">at 04:30</span></h2>
   <ul>
-   <li><b>Done at 20:48:</b> chat, sandbox and setup, and merging (7 items), with the Quit fix. Every GitHub check passed on Windows and Linux.</li>
-   <li><b>Watch point:</b> one Windows check job took 41 of its 60 minutes, because the new merging tests are slow on Windows. I am splitting it in three before it can run out of time. No test is dropped.</li>
-   <li><b>The 7 rough edges</b> passed review. They are being combined with today's work, with every test suite and two more reviews.</li>
-   <li><b>The 7 known fixes:</b> the changes reviewers asked for are made. Second reviews are running.</li>
-   <li><b>Next:</b> the rough edges and the Windows split go to GitHub together.</li>
+   <li><b>Done 14 Dec at 20:48:</b> chat, sandbox and setup, and merging (7 items), with the Quit fix. Every GitHub check passed on Windows and Linux.</li>
+   <li><b>The 7 rough edges</b> are combined with the split of the two slow Windows check jobs (no test dropped). Every test suite passed at 02:45. The checks asked for a corrected commit message and one style warning in a test to be silenced; both are done, with no change to what the app does. The suites are running once more, then they go to GitHub.</li>
+   <li><b>Known fixes:</b> agents reading their skills, and the GitHub fixes, passed review. The coder/main fix (3 items) closed the token hole the last review found, but this review found it now stops cloning with your GitHub token if your own Git sends GitHub addresses over SSH, plus one wrong sentence in a check step. A fourth round is written and its test suites passed; two reviews started at 04:27. None of this is in the app yet.</li>
+   <li><b>Next:</b> the rough edges go to GitHub; then the known fixes are combined.</li>
   </ul>
  </div>
  <div class="box you">
@@ -171,12 +170,12 @@ details li{margin:6px 0}
 
 <div class="board" aria-label="Step 3, one square per item">
  <div class="head"><b>Step 3, one square per item</b>
-  <div class="legend"><span class="k-d">done (13)</span><span class="k-r">passed review, being combined (7)</span><span class="k-n">being fixed (7)</span></div></div>
+  <div class="legend"><span class="k-d">done (13)</span><span class="k-r">passed review, being combined (11)</span><span class="k-n">being fixed (3)</span></div></div>
  <div class="groups">
   <div class="grp"><div class="gl">Found in the real project, or while fixing it · 12</div><div class="cells">
    <i class="cell d" title="Done: false refusal at Merge"></i><i class="cell d" title="Done: a late skill never reached planned tasks"></i><i class="cell d" title="Done: research task ran out of budget"></i><i class="cell d" title="Done: Continue started from nothing"></i><i class="cell d" title="Done: the reviewer accepted real misses"></i><i class="cell d" title="Done: nothing merged today"></i><i class="cell d" title="Done: go on with a paused task"></i><i class="cell d" title="Done: change read back without its words"></i><i class="cell d" title="Done: sandbox card stuck on downloading"></i><i class="cell d" title="Done: setup screen's Docker line"></i><i class="cell d" title="Done: the app's own conflict"></i><i class="cell d" title="Done: wrong lines after a chain of merges stops"></i></div></div>
   <div class="grp"><div class="gl">Known fixes · 8</div><div class="cells">
-   <i class="cell d" title="Done: a skill might not reach the reviewer"></i><i class="cell n" title="Being fixed"></i><i class="cell n" title="Being fixed"></i><i class="cell n" title="Being fixed"></i><i class="cell n" title="Being fixed"></i><i class="cell n" title="Being fixed"></i><i class="cell n" title="Being fixed"></i><i class="cell n" title="Being fixed"></i></div></div>
+   <i class="cell d" title="Done: a skill might not reach the reviewer"></i><i class="cell r" title="Passed review: agents can skip skills"></i><i class="cell r" title="Passed review: GitHub's request limit"></i><i class="cell r" title="Passed review: a check needing unmerged work"></i><i class="cell r" title="Passed review: Windows file names"></i><i class="cell n" title="Being fixed"></i><i class="cell n" title="Being fixed"></i><i class="cell n" title="Being fixed"></i></div></div>
   <div class="grp"><div class="gl">Rough edges you would notice · 7</div><div class="cells">
    <i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i></div></div>
  </div>
@@ -209,10 +208,10 @@ details li{margin:6px 0}
   <thead><tr><th>The problem</th><th>Status</th><th>Date</th><th>Code</th></tr></thead>
   <tbody>
    <tr><td class="what">A skill switched on for every agent might not reach the reviewer.<span class="res">Fixed with the reviewer fix above.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">13 Dec</td><td class="code">critic-skillread</td></tr>
-   <tr><td class="what">Agents can skip skills you switched on: on 6 Dec the coder read 1 of its 2 skills and the tester 0 of 1.<span class="res">Since 13 Dec the reviewer sends back work that misses a skill, but nothing yet makes an agent read its skills.</span></td><td class="st"><span class="pill p-fix">Being fixed</span></td><td class="dt">14 Dec</td><td class="code">skills-skip</td></tr>
-   <tr><td class="what">Paid work is marked failed when GitHub's request limit stops the pull request from opening.</td><td class="st"><span class="pill p-fix">Being fixed</span></td><td class="dt">14 Dec</td><td class="code">paidlimit</td></tr>
-   <tr><td class="what">A plan can give a task a check that needs another task's unmerged work. The task is then sent back again and again.</td><td class="st"><span class="pill p-fix">Being fixed</span></td><td class="dt">14 Dec</td><td class="code">plan-check</td></tr>
-   <tr><td class="what">On Windows, the app cannot work on a repository whose file names Windows does not allow.</td><td class="st"><span class="pill p-fix">Being fixed</span></td><td class="dt">14 Dec</td><td class="code">wincopy</td></tr>
+   <tr><td class="what">Agents can skip skills you switched on: on 6 Dec the coder read 1 of its 2 skills and the tester 0 of 1.<span class="res">Now the text of each skill a task names is in the agent's first message; a very long one is still only listed.</span></td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">14 Dec</td><td class="code">skills-skip</td></tr>
+   <tr><td class="what">Paid work is marked failed when GitHub's request limit stops the pull request from opening.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">paidlimit</td></tr>
+   <tr><td class="what">A plan can give a task a check that needs another task's unmerged work. The task is then sent back again and again.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">plan-check</td></tr>
+   <tr><td class="what">On Windows, the app cannot work on a repository whose file names Windows does not allow.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">wincopy</td></tr>
    <tr><td class="what">With a company GitHub server, importing a skill by its short name sends your token to public GitHub.</td><td class="st"><span class="pill p-fix">Being fixed</span></td><td class="dt">14 Dec</td><td class="code">importtoken</td></tr>
    <tr><td class="what">Nothing yet proves your GitHub token goes only to the server a skill comes from.</td><td class="st"><span class="pill p-fix">Being fixed</span></td><td class="dt">14 Dec</td><td class="code">httptokentest</td></tr>
    <tr><td class="what">Nothing yet proves a coding agent cannot change your main branch directly.</td><td class="st"><span class="pill p-fix">Being fixed</span></td><td class="dt">14 Dec</td><td class="code">pushtoken</td></tr>
@@ -247,7 +246,7 @@ details li{margin:6px 0}
    <tr><td class="what"><b>Ask about earlier work</b></td><td class="st"><span class="pill p-part">Partly</span></td><td>3 of 5 answers right, 1 partly, 1 wrong ("nothing merged yet today"; fixed on 14 Dec). The final check asks that at least 10 of 12 such answers give their dates.</td></tr>
    <tr><td class="what"><b>Pull requests and merging</b></td><td class="st"><span class="pill p-part">Mostly</span></td><td>10 real pull requests, all merged, chains in order; one by hand on GitHub after a false refusal (fixed 10 Dec). The app's own conflict was fixed on 14 Dec.</td></tr>
    <tr><td class="what"><b>The app's reviewer</b></td><td class="st"><span class="pill p-tbt">Fixed, to try</span></td><td>It accepted real misses with grades 80 to 93. Fixed on 13 Dec; the final check tries it with the real model.</td></tr>
-   <tr><td class="what"><b>Skills you switch on</b></td><td class="st"><span class="pill p-part">Mostly</span></td><td>Every page task read the house-style skill. A skill added after the plan never reached planned tasks: fixed on 10 Dec. Agents are still not made to read their skills (a known fix above).</td></tr>
+   <tr><td class="what"><b>Skills you switch on</b></td><td class="st"><span class="pill p-part">Mostly</span></td><td>Every page task read the house-style skill. A skill added after the plan never reached planned tasks: fixed on 10 Dec. The fix that puts a task's skills in its agent's first message passed review; it is not in the app yet (a known fix above).</td></tr>
    <tr><td class="what"><b>A task pauses at its budget; you press Continue</b></td><td class="st"><span class="pill p-tbt">Fixed, to try</span></td><td>The pause and its words were clear, but Continue started again from nothing. Fixed on 13 Dec.</td></tr>
    <tr><td class="what"><b>The monthly cap stops spending</b></td><td class="st"><span class="pill p-part">Partly</span></td><td>It stopped work before the first step with nothing spent. A stop in the middle of work was never reached with the real model; the final check does it.</td></tr>
    <tr><td class="what"><b>Set up the app and the sandbox</b></td><td class="st"><span class="pill p-part">Mostly</span></td><td>Clear on the installed Linux app. The setup's Docker line and the stuck "downloading" were fixed on 14 Dec.</td></tr>

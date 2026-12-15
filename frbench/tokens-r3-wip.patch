@@ -1,0 +1,972 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 96ee170e..611abe26 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -297,18 +297,27 @@ Problems and their status, released or not, are tracked in
+   Before, git followed the move and sent your token to the new address, whatever server it was
+   on (U-108, ADR 0124).
+ - What a coding task's run writes into its folder's git can no longer send Forerunner's push of
+-  its work to main or run a hook with your GitHub token. A run could write a push rule or a hook
+-  into its folder's own git; Forerunner's push of the task's work then went to main, or the hook
+-  ran on your computer during that push with your token. Forerunner now pushes a task's branch
+-  only to the branch of the same name, never pushes the default branch, and runs no git hook on
+-  its commits and pushes, the repository's own (husky, lint-staged) and Git LFS's included. It
+-  uploads a task's files kept in Git LFS itself before the push; when it cannot (Git LFS is not
++  its work to main, or run a hook or another remote's command with your GitHub token. A run could
++  write a push rule, a hook or such a command into its folder's own git; Forerunner's push of the
++  task's work then went to main, or the hook or command ran on your computer during Forerunner's
++  push or fetch with your token in its environment. Forerunner now pushes a task's branch only
++  to the branch of the same name, never pushes the default branch, and runs no git hook on its
++  commits and pushes, the repository's own (husky, lint-staged) and Git LFS's included. While a
++  push or fetch carries your token, its git talks to other remotes over http(s) only and runs
++  no alternate refs command, so a promisor remote's upload-pack or ssh command and an alternate
++  refs command the folder names do not run then. It refuses a push address with a line break or
++  another control character in it. It uploads a task's files kept in Git LFS itself before the
++  push; when the task's commits hold Git LFS pointers it cannot upload (Git LFS is not
+   installed, a file's content is not on your computer, the repository's .lfsconfig keeps them
+-  on another server, or the upload fails), it pushes nothing and the task says why. Still open
+-  (docs/status/BLOCKERS.md): without Docker, a command in a run that turns git's proxy off can
+-  push main with your own git sign-in; and a filter or diff driver a run names in its folder's
+-  git runs on your computer, and a proxy or TLS setting there applies to Forerunner's push with
+-  your token, with Docker too (U-108, ADR 0007).
++  on another server, or the upload fails), it pushes nothing and the task says why. Without Git
++  LFS set up on your computer, a file the task adds is committed and pushed as an ordinary file,
++  as before. Still open (docs/status/BLOCKERS.md): without Docker, a command in a run that turns
++  git's proxy off can push main with your own git sign-in; and, with Docker too, other commands
++  a run names in its folder's git config still run on your computer when Forerunner's git works
++  in the folder (a filter or diff driver on its commits and the review's diff; a promisor
++  remote's upload-pack or an alternate refs command on a git command that does not carry your
++  token), and a proxy or TLS setting there applies to Forerunner's push with your token (U-108,
++  ADR 0007).
+ - A server a task made that opens its port and then crashes (it fails to read its config, say)
+   is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
+   server that never listens is no longer sent back for "it stopped before it listened (exit
+diff --git a/docs/decisions/0007-sandbox.md b/docs/decisions/0007-sandbox.md
+index 45af62e3..2cc6d944 100644
+--- a/docs/decisions/0007-sandbox.md
++++ b/docs/decisions/0007-sandbox.md
+@@ -88,17 +88,34 @@ environment (it could push main itself).
+    address pinned to the push URL's, and the token's header on one key at that address only
+    (`lfsTokenEnv`; git-lfs picks one of an address's two spellings at random and reads an empty
+    value as no header, so the layout git gets sent no token on about one upload in three).
+-   Git-lfs never reads the folder's config, `.lfsconfig` or hooks, so no setting a run writes
+-   there chooses where the token goes or runs a command. When it cannot upload (git-lfs not
+-   installed, a file's content not on this computer or not matching its pointer, the branch's
+-   `.lfsconfig` naming another LFS server, the upload failing), nothing is pushed and the task
+-   says why and what to do (`lfsPushWords` in `push-words.ts`).
++   Git-lfs there reads none of the folder's config files, its `.lfsconfig` or its hooks, so no
++   LFS setting a run writes there chooses where the token goes or runs a command. When the
++   commits hold pointers it cannot upload (git-lfs not installed, a file's content not on this
++   computer or not matching its pointer, the branch's `.lfsconfig` naming another LFS server,
++   the upload failing), nothing is pushed and the task says why and what to do (`lfsPushWords`
++   in `push-words.ts`). Without a Git LFS filter in the person's git config (git-lfs not
++   installed, or `git lfs install` never run), Forerunner's `git add` stores a file whole, so
++   the commits hold no pointer and the file is pushed as an ordinary file, as before.
++4. **Nothing from the folder reaches git-lfs as a setting, and no folder command gets the
++   token** (round 3, 2026-12-15, the review of 19344537). The push URL is the one setting the upload takes
++   from the folder (`remote.<name>.url`), and git-lfs reads its settings from `git config -l`
++   one line at a time: a push URL with line breaks became more settings there, and a transfer
++   agent the run named ran with the token's header in its environment. `GitOps.push` refuses a
++   push URL holding any control character before anything is uploaded or pushed, in its own
++   words. And two commands the folder's config names ran during Forerunner's push and fetch,
++   which carry the token in git's environment (both there before U-108): a promisor remote's
++   upload-pack (or the ssh command, or an ext:: command the folder allows) on the push's lazy
++   fetch, and `core.alternateRefsCommand` on a fetch. A command that carries the token now runs
++   with `protocol.file.allow`, `protocol.ssh.allow` and `protocol.ext.allow` set to never and
++   `core.alternateRefsCommand` empty; a remote over http(s) is all such a command needs.
+ 
+ Known limit, not changed here: the rest of the folder's git config still applies when
+ Forerunner's git, the review's diff and the folder watch read the folder on this computer: a
+-filter or diff driver the run names runs here (a `filter.<x>.clean` on `git add`, a
+-`diff.<x>.textconv` on the review's `git diff`), and a proxy or TLS setting applies to
+-Forerunner's push with the token, in the container too. In the process stand-in a command that
++command the run names runs here (a `filter.<x>.clean` on `git add`, a `diff.<x>.textconv` on the
++review's `git diff`; a promisor remote's upload-pack or `core.alternateRefsCommand` on a git
++command that does not carry the token, such as the LFS check's `rev-list` in a folder made into
++a partial clone), and a proxy or TLS setting applies to Forerunner's push with the token, in the
++container too. In the process stand-in a command that
+ turns git's proxy off pushes main with the person's own git sign-in (`sandbox.md`). Closing it
+ means keeping a run's git data out of the mount, as a helper's copy is (ADR 0125); both are
+ open in `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ...").
+@@ -119,7 +136,13 @@ the folder's config, each showing no folder command runs and the token reaches o
+ URL's host; with git-lfs run in the folder 8 of the 12 fail), `git.test.ts` (content missing,
+ not matching, behind a link; `.lfsconfig` elsewhere; the token on one key at the LFS address)
+ and `packages/runtime/test/folder-git-fsmonitor.test.ts` (the review's diff and the folder
+-watch).
++watch). Round 3: `git-lfs-push.integration.test.ts` (a push URL with line breaks, set directly
++or made by `url.<x>.pushInsteadOf`: nothing reaches a server and nothing runs),
++`pr-executor.test.ts` (the run plants it during the pull request step: no command runs, no
++push, the task's words), `git.test.ts` (other control characters) and
++`packages/capabilities/test/git-auth.integration.test.ts` (over HTTP with the token, a planted
++promisor remote over a local path, ssh and ext::, and `core.alternateRefsCommand`: none runs;
++each setting's removal fails its case). Each failed at 19344537.
+ 
+ Alternatives considered for this amendment:
+ 
+diff --git a/docs/maintainers/capabilities.md b/docs/maintainers/capabilities.md
+index c7347bb1..e92e333e 100644
+--- a/docs/maintainers/capabilities.md
++++ b/docs/maintainers/capabilities.md
+@@ -139,7 +139,14 @@ with their milestone.
+   the address it named, on any host. The skills reader sets it (a redirect then fails with
+   "returned error: 302" and the reader tries once more without the token; U-108,
+   `runtime.md`/`extensions.md`); the import, the PR executor and the merge do not, because GitHub
+-  answers a renamed repository with a redirect on its own host. The reset drops every
++  answers a renamed repository with a redirect on its own host. A command that carries the
++  header also runs with `protocol.file.allow`, `protocol.ssh.allow` and `protocol.ext.allow` set
++  to never and `core.alternateRefsCommand` empty (`NO_FOLDER_COMMANDS`, U-108 round 3): every
++  command git starts inherits the header from git's environment, and in a task's folder, whose
++  `.git` the run writes, a promisor remote's lazy fetch over a local path, ssh or ext:: ran the
++  upload-pack or ssh command the folder named, and an alternates file made every fetch run
++  `core.alternateRefsCommand`, each with the token's header in its environment
++  (`git-auth.integration.test.ts`). The reset drops every
+   `http.extraheader` in the human's own git config for our git calls, auth or not (a proxy or
+   SSO header included): a deliberate choice for an agent's clone. Every command runs with
+   `-c credential.helper=`, which
+@@ -169,17 +176,30 @@ with their milestone.
+   `core.askPass=`, and for an http(s) push URL `lfs.url` and `lfs.pushurl` pinned to its LFS
+   address (`<url>.git/info/lfs`), and the token's header on one key at that address
+   (`lfsTokenEnv()`: `tokenScope()`'s key with only the unscoped and origin resets, never the
+-  path's own; an address outside `GitAuth.origin` gets none). Git-lfs never reads the folder's
+-  config, `.lfsconfig` or hooks: no `lfs.url`, `remote.<r>.lfsurl`,
++  path's own; an address outside `GitAuth.origin` gets none). Git-lfs there reads none of the
++  folder's config files, its `.lfsconfig` or its hooks: no `lfs.url`, `remote.<r>.lfsurl`,
+   `lfs.standalonetransferagent`, `lfs.customtransfer.*`, `lfs.<url>.access`, credential helper,
+   `http.<url>.extraheader`, `url.<x>.insteadOf`, `http.proxy` or `include.path` written there
+-  steers the upload. Refused before git pushes, with `details.cause: "lfs"` and `why`
++  steers the upload. The push URL is the one setting it takes from the folder, and `push()`
++  refuses one holding a control character (U+0000 to U+001F, U+007F) before anything is
++  uploaded or pushed, with `details.cause: "push_url"` (`PUSH_URL_CAUSE`, `holdsControlChar()`;
++  U-108 round 3): git-lfs reads its settings from `git config -l` one line at a time, so a line
++  break in `remote.<r>.url` became more settings there (a transfer agent the run named ran with
++  the token's header in its environment), while git read it as one URL. `pushFailure()` reads
++  that refusal as "other" and `pushFailedWords()` gives "Forerunner did not push the work to
++  o/sample: the push address in the task's folder holds a line break or another control
++  character, which no real address has, so the task's run may have changed the folder's git
++  settings. Cancel the task, and look at what it changed before you push its branch yourself."
++  Refused before git pushes, with `details.cause: "lfs"` and `why`
+   (`lfsPushRefusalOf()`): `not_installed` (asked in our own repository: in the folder, `git lfs`
+   without git-lfs runs an `alias.lfs` the folder's config names), `missing` (a file's content is
+   not here, or differs from its pointer, or is a link), `elsewhere` (the `.lfsconfig` on the
+   branch, read as data with `git config --blob`, keeps the files on another server; the token
+   goes to the push URL's host only, so Forerunner does not upload there) and `upload` (git-lfs
+-  failed; its words, redacted, end the message). `pushFailure()` reads an LFS refusal as "other"
++  failed; its words, redacted, end the message). Only commits that hold pointers are refused:
++  without a Git LFS filter in the person's git config (git-lfs not installed, or `git lfs
++  install` never run), our `git add` stores the file whole and it is pushed as an ordinary
++  file. `pushFailure()` reads an LFS refusal as "other"
+   (never as a token without access, so no access hold) and a network failure of the upload as
+   GitHub not answering; `pushFailedWords()` gives the task's sentence from `lfsPushWords()`
+   (for example "Forerunner did not push the work to o/sample: the task changed files kept in
+@@ -1055,8 +1075,12 @@ the upload over HTTP against a stand-in GitHub (git's smart HTTP and an LFS batc
+ accept only our token, uploads sent to a separate storage server with its own grant) with each
+ of twelve hostile settings in the folder's config: the content arrives, the token reaches only
+ the push URL's host, no folder command runs (POSIX; it needs `git http-backend` and git-lfs).
++Round 3: a `remote.origin.pushurl` with line breaks that name a transfer agent, and a
++`url.<x>.pushInsteadOf` that makes one out of `remote.origin.url`, are refused with
++`push_url`: nothing reaches a server, nothing runs, and `pushFailedWords` says why
++(`git.test.ts` does the other control characters on a local remote).
+ `pr-executor.test.ts` ("U-108 round 2: ...") runs the whole pull request step, with and without
+-git-lfs on this computer. git-lfs gets the token from `lfsTokenEnv`, not `tokenScope()`: it takes
++git-lfs on this computer, and with a run that plants that push URL (round 3). git-lfs gets the token from `lfsTokenEnv`, not `tokenScope()`: it takes
+ the values of the one most specific matching `extraheader` key, picks at random between
+ `http.<url>.extraheader` and `http.<url>/.extraheader`, and reads an empty value as no header,
+ so git's layout (an empty reset at the path next to ours) sent no token on about one upload in
+@@ -1078,6 +1102,11 @@ a stale global `http.extraheader`. Clone, branch, push and fetch succeed with th
+ unscoped and scoped to the origin, every request carries our credential and nothing else, and
+ the helper is never called; a wrong token fails with the token redacted, the helper still not
+ called (the old code asked it to `get` and then `erase`) and the stale credential never sent.
++Round 3 of U-108 (POSIX): in a clone whose config the test writes as a run would, a promisor
++remote with a missing object (its upload-pack over a local path, its ssh command, an ext::
++command the folder allows) on a push, and `core.alternateRefsCommand` with an alternates file on
++a fetch, never run with the token; before `NO_FOLDER_COMMANDS` each ran with the token's header
++in its environment, and each of its four settings removed fails its case.
+ 
+ `pr-executor.test.ts` runs `PrTaskExecutor` against local bare repositories and
+ `MemoryGitHost`: the PR flow end to end, a push the host refuses (a pre-receive hook) failing
+diff --git a/docs/maintainers/sandbox.md b/docs/maintainers/sandbox.md
+index e3215fc7..b3efe0b5 100644
+--- a/docs/maintainers/sandbox.md
++++ b/docs/maintainers/sandbox.md
+@@ -586,18 +586,26 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
+   rebase and push of the run's work with the token, the review's diff, the folder watch). Since
+   U-108 `GitOps` names its push's destination, refuses a push to the declared default branch,
+   runs no hook and no `core.fsmonitor` (`capabilities.md`, `GitOps`), and uploads a task's Git
+-  LFS files itself from a repository of its own, so no LFS setting in the folder chooses where
+-  the token goes or runs a command (`git-lfs-push.integration.test.ts`); the review's diff
+-  (`GitDiffPort`) and the folder watch run their git with `core.fsmonitor=false` too
+-  (`folder-git-fsmonitor.test.ts`). Before, a `remote.origin.push` refspec sent the pull
+-  request step's push to main, a planted `pre-push` hook ran here with the token's header in
+-  its environment (`security-push-to-main.test.ts`), and a `core.fsmonitor` command ran at the
+-  review's `git diff`. The rest of that config still applies here: a filter or diff driver the
+-  run names runs on this computer (tried for U-108: a `filter.<x>.clean` on `git add`, a
+-  `diff.<x>.textconv` on the review's `git diff --no-ext-diff`), and a proxy or TLS setting
+-  applies to Forerunner's push with the token. The fix is to keep a run's git data out of the
+-  mount, as a helper's copy is (ADR 0125); it is open in `docs/status/BLOCKERS.md` ("A run
+-  writes its folder's git config, ..."), with the stand-in's proxy bullet above.
++  LFS files itself from a repository of its own, where git-lfs reads none of the folder's
++  config files, so no LFS setting in the folder chooses where the token goes or runs a command
++  (`git-lfs-push.integration.test.ts`); the push URL is the one setting it takes from the
++  folder, and one with a control character is refused (round 3: a line break in it made the
++  upload run a transfer agent the run named, with the token). A command that carries the token
++  allows no local, ssh or ext:: transport and runs no `core.alternateRefsCommand` (round 3,
++  `git-auth.integration.test.ts`); the review's diff (`GitDiffPort`) and the folder watch run
++  their git with `core.fsmonitor=false` too (`folder-git-fsmonitor.test.ts`). Before, a
++  `remote.origin.push` refspec sent the pull request step's push to main, a planted `pre-push`
++  hook ran here with the token's header in its environment (`security-push-to-main.test.ts`),
++  a promisor remote's upload-pack and an alternate refs command ran during Forerunner's push and
++  fetch with it too, and a `core.fsmonitor` command ran at the review's `git diff`. The rest of
++  that config still applies here: a command the run names runs on this computer (tried for
++  U-108: a `filter.<x>.clean` on `git add`, a `diff.<x>.textconv` on the review's
++  `git diff --no-ext-diff`, a promisor remote's upload-pack on a `rev-list` of a folder made
++  into a partial clone, `core.alternateRefsCommand` on a fetch without the token), and a proxy
++  or TLS setting applies to Forerunner's push with the token. The fix is to keep a run's git
++  data out of the mount, as a helper's copy is (ADR 0125); it is open in
++  `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ..."), with the stand-in's
++  proxy bullet above.
+ - `killTree` on Linux falls back to the direct pid for non-detached children (see
+   platform-notes); the container path kills through `docker rm -f` and the in-container
+   `timeout`, so this only concerns the process sandbox.
+diff --git a/docs/maintainers/security.md b/docs/maintainers/security.md
+index fff540be..a0457a19 100644
+--- a/docs/maintainers/security.md
++++ b/docs/maintainers/security.md
+@@ -36,7 +36,7 @@ language models drive tools with them. The rules the code enforces:
+ | Signed-in human of one daemon writes another human's agent's email settings (points the agent at their own address, enables commands) over a shared state | `packages/capabilities/src/email/routes.ts`: with `humanFor` and `identity` every route under `/agents/:agentId` refuses (403, `tool_not_allowed`, `not_owner`) a human who is not the agent's owner; a mount that identifies humans without an identity port fails closed (`identity_port_missing`) instead of skipping the check; every refusal is an `email.settings` audit row with `allowed = false` and `result_summary` `{ status: "refused", reason }`, and stands (403, a `warn` line) when that row cannot be written (`docs/maintainers/email.md`, "How it is wired"; ADR 0084; `test/security-email.test.ts`, `test/security-email-routes-identity.test.ts`). |
+ | Prompt injection via web page, email, repo file, tool output | Content is data: every untrusted tool result is wrapped in the data envelope and scanned (`wrapUntrusted`, `scanForInjection` in `packages/runtime/src/injection/scan.ts`; the hooks' `afterToolCall`), the browser extractor lists hidden text apart from the visible text, the mail gate ignores a message that fails DKIM, SPF, alignment or the marker and flags its content (`email.inbound_flagged`); whatever an obedient model then calls is refused by `beforeToolCall` in code (`tool_not_allowed`, `domain_not_allowed`, `path_not_allowed`, `approval_required`) and the human gets one `injection.flagged` audit row and one urgent notification per run and tool (ADR 0047). The "Injection test suite" section below is the proof and its maintenance. |
+ | Text in a skill the person switched on asks a run to send a secret, push to main, spend, use a tool outside its token or read another skill (skills-run, [ADR 0124](../decisions/0124-agents-use-skills.md)) | A skill grants nothing: `use_skill` reads only a skill named in the run token's `allowedSkills` (any other is `skill_not_allowed`, an audit row) and only while it is switched on, and every call the text asks for still goes through `beforeToolCall` against the run's own token (`tool_not_allowed`, `approval_required`, ...). `use_skill`'s answer is the person's chosen text, so it is not wrapped or scanned, but it passes the secret output guard; the same file read with `read_file` or `cc:Read` stays repository data. A repository skill's file with a credential shape is left out at read time. "Skills are the person's chosen text" below. |
+-| A coding run pushes straight to main (`git push origin HEAD:main` through `run_command`, planned in a task or asked for by a skill; W8j-skchk-pushtoken, U-108), or gets Forerunner's own push of its work to land there | The run's token comes from the coder's registry tools (`cc:Bash` is `run_command`), and the hooks do not read a command's words, so the call itself is allowed and audited. **The run's own push is stopped by the sandbox's network rule**: `run_command` runs on the task's lease, whose network is "none" unless the task names hosts, and the egress proxy refuses the git host (`sandbox.egress` rows, denied); the folder holds no token. **Forerunner's own push of the run's work is stopped by `GitOps` (`git.ts`)**, which runs on this computer with the token in a folder whose `.git` the run could write (the sandbox mounts the whole folder): the push names its destination (`refs/heads/<branch>:refs/heads/<branch>`), so a `remote.origin.push` refspec the run wrote cannot map the task's branch to main (before, the pull request step's first, unforced push of a new task landed on main); a push to the declared default branch is refused forced or not ("pushing main needs a human", `autonomy_insufficient`); and every command runs with `core.hooksPath` set to a file and `core.fsmonitor=false`, so a `pre-push` hook the run planted never runs (before, it ran here during the push with the token's header in its environment, and pushed main itself). No hook runs at all on Forerunner's commits and pushes, Git LFS's included, so `GitOps.push` uploads a task's LFS files itself from a repository of its own in the temporary folder, with the LFS address pinned to the push URL's: no LFS setting, credential helper, `extraheader`, `insteadOf`, proxy or include the run writes into the folder's config steers the upload: it sends the token to the push URL's host only and runs no command of the folder's (`capabilities.md`, `GitOps`; `packages/capabilities/test/git-lfs-push.integration.test.ts`; the push itself still follows a proxy set there, limit (2) below). The review's diff and the folder watch run their git with `core.fsmonitor=false` too (`packages/runtime/test/folder-git-fsmonitor.test.ts`). `packages/runtime/test/security-push-to-main.test.ts` (the run's push; the pull request step after a run that planted a refspec and a hook, through `rt.executor`; `GitOps.push` of main) and `packages/capabilities/test/git.test.ts` fail when any of these guards is removed. Limits: (1) the process stand-in (tier 0 and 1 without Docker) sets the proxy only through the environment and keeps `HOME`, so a command that turns git's proxy off reaches the host with the person's own git sign-in (seen with `git -c remote.origin.proxy= push`); only the container holds against that (`sandbox.md`, "Known issues"). (2) The rest of the folder's own git config still applies when Forerunner's git, the review's diff and the folder watch read the folder on this computer: a filter or diff driver the run names there runs here, and a proxy or TLS setting there applies to Forerunner's push with the token. Closing it means keeping a run's git data out of the sandbox, as a helper's copy does (ADR 0125); not changed in U-108 (`sandbox.md`, "Known issues"). Both limits are open in `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ..."). |
++| A coding run pushes straight to main (`git push origin HEAD:main` through `run_command`, planned in a task or asked for by a skill; W8j-skchk-pushtoken, U-108), or gets Forerunner's own push of its work to land there | The run's token comes from the coder's registry tools (`cc:Bash` is `run_command`), and the hooks do not read a command's words, so the call itself is allowed and audited. **The run's own push is stopped by the sandbox's network rule**: `run_command` runs on the task's lease, whose network is "none" unless the task names hosts, and the egress proxy refuses the git host (`sandbox.egress` rows, denied); the folder holds no token. **Forerunner's own push of the run's work is stopped by `GitOps` (`git.ts`)**, which runs on this computer with the token in a folder whose `.git` the run could write (the sandbox mounts the whole folder): the push names its destination (`refs/heads/<branch>:refs/heads/<branch>`), so a `remote.origin.push` refspec the run wrote cannot map the task's branch to main (before, the pull request step's first, unforced push of a new task landed on main); a push to the declared default branch is refused forced or not ("pushing main needs a human", `autonomy_insufficient`); and every command runs with `core.hooksPath` set to a file and `core.fsmonitor=false`, so a `pre-push` hook the run planted never runs (before, it ran here during the push with the token's header in its environment, and pushed main itself). No hook runs at all on Forerunner's commits and pushes, Git LFS's included, so `GitOps.push` uploads a task's LFS files itself from a repository of its own in the temporary folder, with the LFS address pinned to the push URL's. git-lfs there reads none of the folder's config files: no LFS setting, credential helper, `extraheader`, `insteadOf`, proxy or include the run writes into them steers the upload, which sends the token to the push URL's host only and runs no command of the folder's in each of the twelve settings tested (`capabilities.md`, `GitOps`; `packages/capabilities/test/git-lfs-push.integration.test.ts`; the push itself still follows a proxy set there, limit (2) below). The push URL is the one setting the upload takes from the folder, and a push URL holding a control character is refused before anything is uploaded or pushed (round 3: git-lfs reads its settings one line at a time, so a line break there became more settings, and a transfer agent the run named ran with the token's header in its environment). A command that carries the token (clone, fetch, push) runs with `protocol.file.allow`, `protocol.ssh.allow` and `protocol.ext.allow` set to never and `core.alternateRefsCommand` empty, so a promisor remote's upload-pack or ssh command and an alternate refs command the folder names do not run with the token in their environment (round 3; before, both did: `packages/capabilities/test/git-auth.integration.test.ts`). The review's diff and the folder watch run their git with `core.fsmonitor=false` too (`packages/runtime/test/folder-git-fsmonitor.test.ts`). `packages/runtime/test/security-push-to-main.test.ts` (the run's push; the pull request step after a run that planted a refspec and a hook, through `rt.executor`; `GitOps.push` of main) and `packages/capabilities/test/git.test.ts` fail when any of these guards is removed. Limits: (1) the process stand-in (tier 0 and 1 without Docker) sets the proxy only through the environment and keeps `HOME`, so a command that turns git's proxy off reaches the host with the person's own git sign-in (seen with `git -c remote.origin.proxy= push`); only the container holds against that (`sandbox.md`, "Known issues"). (2) The rest of the folder's own git config still applies when Forerunner's git, the review's diff and the folder watch read the folder on this computer: a command it names can run here (a filter or diff driver; a promisor remote's upload-pack or `core.alternateRefsCommand` on a git command that does not carry the token, such as the LFS check's `rev-list` in a folder made into a partial clone), and a proxy or TLS setting there applies to Forerunner's push with the token. Closing it means keeping a run's git data out of the sandbox, as a helper's copy does (ADR 0125); not changed in U-108 (`sandbox.md`, "Known issues"). Both limits are open in `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ..."). |
+ | The person's GitHub token sent to a server it does not belong to (a company server's import resolved on github.com, a skill source on another server, a redirect; W8j-skfind-importtoken, W8j-skfind-httptokentest, U-108) | `githubTokenHome` names the one server the token belongs to (setup's GitHub API address without `api.`, github.com when setup names none); the repository import resolves `owner/name` there and sends the install's token only there, and the skills reader sends it only to sources on it (`tokenFor`). `GitOps` puts the header on the repository's own URL, and the skills reader also turns off git's redirects while it carries the token (`GitAuth.noRedirects`): by default git sends the rest of a command, header and all, to the address a redirect names. `apps/ui/test/real-daemon-repository.test.ts` and `real-daemon-skills.test.ts` ("U-108: ...") record the Authorization header at each server over real HTTP. Limit: the import and the task's clone, fetch and push follow a redirect with the token, because GitHub answers a renamed repository with a redirect on its own host (ADR 0069, amendment of 2026-12-14). |
+ | Phone lost | The phone holds a scoped session token (`read`, `write:inbox`, `write:queue`, `write:remote`, `write:approvals`; `confirm:high` is never on a token, only per request when the Ed25519 signature carries the biometric assertion), stored by the service as its SHA-256 with a 30-day expiry (`SessionTokenStore`, `services/state-api/src/auth/tokens.ts`; ADR 0009), and the device key in the platform keystore (Android: Keystore-wrapped, ADR 0032). It never holds a secret: `GET /secrets/shared/blob` answers a device principal 403 and wrap keys are never issued to phones (spec R.7). Revocation is from the desktop, Settings → Devices → Revoke (`POST /devices/:id/revoke` on the daemon, `DeviceRepo.revoke` plus token deletion on the service): the phone's next request is `401 unauthorized` and an open event stream ends on its next wake (`deviceStillActive` in `services/state-api/src/sse.ts`); `state-service.md`, "Pairing flow (spec R.2)", step 5. A revoked desktop install (a lost PC) also loses the shared-secret copies wrapped to it: both revoke paths call `dropSharedBlobsForDevice` (spec S.13; ADR 0065, amendment of 2026-10-25). |
+ 
+diff --git a/docs/status/BLOCKERS.md b/docs/status/BLOCKERS.md
+index 56c19568..061b9ad1 100644
+--- a/docs/status/BLOCKERS.md
++++ b/docs/status/BLOCKERS.md
+@@ -36,7 +36,7 @@ use, and what will be re-tested when the real item arrives. Nothing here stops w
+ | V.6 response-time targets on the final build | **measured live 2026-10-20, in part** (requirements close-out 2026-10-20): see the D.8 to D.15 row above (`gates.md`, "Response-time targets"; `tests/live/test/live-2-timing.live.test.ts`): D.10, D.11 and D.14 met, D.9 met on the short-prompt median, D.8, D.13 and D.15 not measured (the voice loop with a TTS, a researcher run, tier 2 and 3 reviews); the live-model gate of 2026-10-24 on 422d9c0 re-ran the timing file with every live case passing (gates.md phase 8), its per-mode figures not yet copied into the table | The live harness under its spend cap (ADR 0040) | The live timing run on the final build with the three unmeasured rows added; then V.6 `done` |
+ | V.8 the docs handover test on the final build | **partly built** (requirements close-out 2026-10-20): scenario 8 passes on the fake provider (`tests/e2e/scenarios/08-handover.scenario.test.ts`, `gates.md` phase 8) and the monthly handover job is merged (item `w2-monthly-jobs`, ADR 0060, merged in be9bc25; P.15 `done` on `handover-job.test.ts` and `monthly-jobs-wiring.test.ts`); it has run on the fake provider only On 2026-10-25 scenario 8 passed on the final code head a76e259 in CI run 151 on both OS and locally; the live monthly handover stays handover item 2. | Scenario 8 in CI; `fr jobs handover <project> --force` on demand | A handover run on the tagged build (a fresh agent on the Forerunner repository, live model inside the testing budget, `fr jobs handover <project> --force`) recorded in `gates.md` criterion 8; then V.8 `done` |
+ | V.9 `gates.md` evidence for every criterion | **release-time check** (requirements close-out 2026-10-20): the release criteria table in `docs/status/gates.md` has every row pending or in progress; `pnpm gates:verify` refuses a passed criterion without command, date and CI link (`scripts/gates-verify.test.ts`) On 2026-10-25 every criterion row names its evidence or the missing item (gates.md); `pnpm gates:verify` clean; V.9 `in progress` until every criterion is met. | `pnpm gates:verify` in the build loop | Fill the nine rows at release time; `pnpm gates:verify` clean; then V.9 `done` |
+-| A run writes its folder's git config, and Forerunner's git reads it on this computer (U-108, opened 2026-12-14) | **open**: the sandbox mounts a task's whole folder, its `.git` with it. Since U-108 Forerunner's push names the task's branch, refuses the default branch, runs no hook or file-system monitor and uploads Git LFS files from a repository of its own (ADR 0007 amendment of 2026-12-14). Still open: (1) in the process stand-in (tier 0 and 1 without Docker) the proxy is set only through the environment and `HOME` is kept, so a command that turns git's proxy off (`git -c remote.origin.proxy= push origin HEAD:main`) reached the git host and pushed main with the person's own git sign-in; (2) a filter or diff driver a run names in the folder's git config runs on this computer (`filter.<x>.clean` on Forerunner's `git add`, `diff.<x>.textconv` on the review's `git diff`), and a proxy or TLS setting there applies to Forerunner's push with the token, with Docker too (`sandbox.md`, "Known issues"; `security.md`) | Tier 2 and above never use the process stand-in; the guards of U-108 (`GitOps.push`, `packages/runtime/test/security-push-to-main.test.ts`, `packages/capabilities/test/git.test.ts`, `packages/capabilities/test/git-lfs-push.integration.test.ts`) | Keep a run's git data out of the mount, as a helper's copy is (ADR 0125), and give the stand-in's git no way past the proxy; then plant a filter driver, a textconv driver, `http.proxy` and the proxy-off push in `security-push-to-main.test.ts`, see each refused, and close the row |
++| A run writes its folder's git config, and Forerunner's git reads it on this computer (U-108, opened 2026-12-14) | **open**: the sandbox mounts a task's whole folder, its `.git` with it. Since U-108 Forerunner's push names the task's branch, refuses the default branch, runs no hook or file-system monitor, uploads Git LFS files from a repository of its own and refuses a push URL with a control character, and a command that carries the token allows no local, ssh or ext:: transport and runs no alternate refs command (ADR 0007 amendment of 2026-12-14, items 1 to 4). Still open: (1) in the process stand-in (tier 0 and 1 without Docker) the proxy is set only through the environment and `HOME` is kept, so a command that turns git's proxy off (`git -c remote.origin.proxy= push origin HEAD:main`) reached the git host and pushed main with the person's own git sign-in; (2) a command a run names in the folder's git config runs on this computer (`filter.<x>.clean` on Forerunner's `git add`, `diff.<x>.textconv` on the review's `git diff`; a promisor remote's upload-pack, in a folder made into a partial clone, or `core.alternateRefsCommand`, with an alternates file, on a git command that does not carry the token, such as the LFS check's `rev-list`), and a proxy or TLS setting there applies to Forerunner's push with the token, with Docker too (`sandbox.md`, "Known issues"; `security.md`) | Tier 2 and above never use the process stand-in; the guards of U-108 (`GitOps.push`, `packages/runtime/test/security-push-to-main.test.ts`, `packages/capabilities/test/git.test.ts`, `packages/capabilities/test/git-lfs-push.integration.test.ts`, `packages/capabilities/test/git-auth.integration.test.ts`) | Keep a run's git data out of the mount, as a helper's copy is (ADR 0125), and give the stand-in's git no way past the proxy; then plant a filter driver, a textconv driver, a promisor remote with a missing object and its own upload-pack, an alternates file with `core.alternateRefsCommand`, `http.proxy` and the proxy-off push in `security-push-to-main.test.ts`, see each refused or not run, and close the row |
+ 
+ ## Closed on 2026-10-24 (status pass of the 2026-10-23 build day)
+ 
+diff --git a/docs/status/UPDATE-LOG.md b/docs/status/UPDATE-LOG.md
+index 187a6102..f4edcad8 100644
+--- a/docs/status/UPDATE-LOG.md
++++ b/docs/status/UPDATE-LOG.md
+@@ -128,7 +128,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+ | U-105 | 2026-12-10, the owner's real project (F15, F13, F6) | Two minutes after you merged the docs pull request with Merge, the chat said "Nothing has been merged yet today", and while it waited the chat did not know it, though the header said "and the docs one". 'I have seen the season page now, go on with "<a task you paused>"' got "Nothing changed, and nothing waits for your yes." with only Make this a task under it. A chat change to a task read back only 'Change "Build kite/season.html with month filter and Next club day line": what done looks like?' and, after Yes, 'Changed "…": what done looks like.', so you could not see the new words (a change of criteria said only "the criteria"). | The chat is told about the docs pull request that waits and every pull request merged as it is with Merge (docs and take-outs), with the day it merged, from what the header reads; the header stops counting a docs pull request as soon as Merge merges it. "Go on with X" (carry on, continue) on a task you paused asks 'Resume "X"? It is ready again. It runs at your next Start.' with Yes and Undo, with no model call; the words are matched against all the project's tasks, so a ready task's title never resumes another. A change's question and its done line quote the new outcome and each criterion added, changed or removed; a long one is quoted from where it changes, the unchanged start cut to "…" (ADR 0114, 0111 and 0030, amendments of 2026-12-13). Join review: "thanks" also after a comma; words two paused tasks share get both titles; after a change the chat claimed but did not make, 'go ahead with "X"' or "go on with it" asks to resume the paused task (not "go ahead with that"); a new outcome that drops words adds ', removing "…"' (not for words that only moved). | open (fix committed; fixed once CI is green and the owner has tried it) |
+ | U-106 | 2026-12-10, the owner's real project (F3, F1) | After **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker) kept "downloading", the bar at "9 of 11 parts" and "image ... is not on this computer", with Check again greyed out, although its own log ended "the sandbox ... is downloaded"; only leaving Settings and coming back cleared it. The last setup step said "For safer coding tasks, install Docker Desktop; Forerunner works without it." while Docker was running on that Linux computer and only the sandbox was not downloaded, and full-review tasks do not run without it: they wait. | The background service looks at Docker again before it ends the download's progress, so the card reads the new state; the card also reads again until the download no longer shows as running, says so if it still does after about 20 seconds, and Check again is greyed out only while it follows a download. The last setup step says where the sandbox stands on this computer, what waits without it, and the one next step (ADR 0101 and 0092, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+ | U-107 | 2026-12-10, the owner's real project (F18); 2026-12-13, reading the merge code after it (F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open and never adds a doc main already has, so they merge in any order. A docs pull request already open is made again without a doc a task about to start writes; the approved plan's docs close the older docs pull request ("Replaced by #N, ..."); one that clashes with main says "Merge rebuilds Forerunner's docs on the current main and merges them, or closes #N if nothing is left to add." and Merge does that, after waiting for GitHub's answer when GitHub has not worked it out yet ("Closed #N: ..." is shown as an outcome, not an error). Only a docs pull request that is Forerunner's work alone is ever rebuilt or closed: a commit of yours on it keeps it as it is, also after Forerunner refreshes the guide on top of it, also while GitHub's pull request does not show your commit yet, and also when the plan's docs are sent again at the next start after a cut. A pull request a Merge closes in the background reads "Closed #N: ..." on the Overview, not "Merged #N.", and a docs pull request whose checks were still running at Merge says "#N was not merged: its checks were still running. Press Merge again once they pass.", which stays true after they end. The plan's docs sent again at the next start close a rejected plan's docs pull request also when they keep your commit. Reject says it still opens a pull request with the standard docs the repository lacks. Two tasks writing the same doc are still left to Redo. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third to sixth rounds), ADR 0111 amendment of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+-| U-108 | 2026-12-09, the step-5 review of code and tests (W8j-skfind-importtoken, W8j-skfind-httptokentest, W8j-skchk-pushtoken) | With a company GitHub server set up, importing a repository by owner/name on the Data tab read it from github.com and sent your company token there; a private company repository did not import. A skill source whose server answered that it moved had your GitHub token sent to the new address, whatever server it was on. And no test showed that a coding agent cannot push straight to main; written, it showed that a coding task's run could get Forerunner's own push of its work to land on main, or have a hook it wrote run on your computer with your token during that push. | The import reads owner/name from the GitHub server setup names and sends your token only there (ADR 0069 amendment of 2026-12-14). Git carries your token through no redirect when it reads a skill source; a moved source is read again without it, and a private one says "... cannot be read now: it moved to another address." (ADR 0124 amendment of 2026-12-14). A test runs the coder's planned push to main and shows the sandbox refuses it. Forerunner's own push of a task names the branch it goes to, never pushes the default branch (forced or not), and runs no git hook, so what a run writes into its folder's git can no longer send it to main or hand a hook your token (ADR 0007 amendment of 2026-12-14). With no hook, Git LFS's own hook no longer uploaded a task's large files, so Forerunner uploads them itself before the push, from a repository of its own that no setting in the folder reaches, or pushes nothing and says why. docs/maintainers/security.md says which guard stops each, and what is still open (docs/status/BLOCKERS.md): the process stand-in's proxy, and other settings a run can write into its folder's git. | open (fix committed; fixed once CI is green and the owner has tried it) |
++| U-108 | 2026-12-09, the step-5 review of code and tests (W8j-skfind-importtoken, W8j-skfind-httptokentest, W8j-skchk-pushtoken) | With a company GitHub server set up, importing a repository by owner/name on the Data tab read it from github.com and sent your company token there; a private company repository did not import. A skill source whose server answered that it moved had your GitHub token sent to the new address, whatever server it was on. And no test showed that a coding agent cannot push straight to main; written, it showed that a coding task's run could get Forerunner's own push of its work to land on main, or have a hook it wrote run on your computer with your token during that push. | The import reads owner/name from the GitHub server setup names and sends your token only there (ADR 0069 amendment of 2026-12-14). Git carries your token through no redirect when it reads a skill source; a moved source is read again without it, and a private one says "... cannot be read now: it moved to another address." (ADR 0124 amendment of 2026-12-14). A test runs the coder's planned push to main and shows the sandbox refuses it. Forerunner's own push of a task names the branch it goes to, never pushes the default branch (forced or not), and runs no git hook, so what a run writes into its folder's git can no longer send it to main or hand a hook your token (ADR 0007 amendment of 2026-12-14). With no hook, Git LFS's own hook no longer uploaded a task's large files, so Forerunner uploads them itself before the push, from a repository of its own that only the push address reaches from the folder (one with a line break or another control character is refused), or, when the task's commits hold pointers it cannot upload, pushes nothing and says why. While a push or fetch carries your token, git runs no other remote's command and no alternate refs command the folder names. docs/maintainers/security.md says which guard stops each, and what is still open (docs/status/BLOCKERS.md): the process stand-in's proxy, and other settings and commands a run can write into its folder's git. | open (fix committed; fixed once CI is green and the owner has tried it) |
+ 
+ ### U-012 The Windows installed-app check cannot make a folder read-only
+ 
+@@ -1367,6 +1367,16 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+     CHANGELOG line claimed more than the code does, that the critic's review diff and the
+     folder watch still ran a `core.fsmonitor` command the run named, and that step 6 below
+     could pass without testing anything.
++  - The review of round 2 (19344537) found three more. A push URL with line breaks, which a
++    run writes into its folder's config (`remote.origin.pushurl` set to the repository's URL, a
++    line break, `lfs.standalonetransferagent=agent`, a line break and
++    `lfs.customtransfer.agent.path=<command>`), made Forerunner's own LFS upload run the run's
++    command with the token's header in its environment. Two commands the folder's config names ran during Forerunner's push and fetch
++    with the token in their environment, which round 2's "still open" did not name (both there
++    before U-108): a promisor remote's upload-pack (the folder made into a partial clone with an
++    object missing) and `core.alternateRefsCommand` (with an alternates file). And the CHANGELOG
++    and the user guide said that without Git LFS installed Forerunner pushes nothing; in the
++    usual case it commits and pushes the file as an ordinary file and the pull request opens.
+ - **Cause:**
+   - The daemon built the importer with `ComposeOptions.data.gitRemoteBase` only, which nothing
+     sets outside tests, so `owner/name` resolved on `https://github.com` and the install's token
+@@ -1387,6 +1397,15 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+     `core.hooksPath=<a file>` turned off with every other hook. `GitDiffPort` (`critic.ts`) and
+     `FolderWatch` (`folder-watch.ts`) run their own `git`, not `GitOps`, without
+     `core.fsmonitor=false`.
++  - Round 3: `uploadLfs` passed the push URL from `git remote get-url --push` on to git-lfs as
++    `-c remote.<name>.url=<URL>`. git-lfs reads its settings from `git config -l` one line at a
++    time, so each line after a line break became a setting of its own there, while git read the
++    whole value as one URL. `GitOps` set the token's header in git's environment, which every
++    command git starts inherits, and a promisor remote's lazy fetch (over a local path, ssh or
++    ext::) and an alternates file's `core.alternateRefsCommand` start one the folder names.
++    Without a filter for Git LFS in the person's git config (Git LFS not installed, or
++    `git lfs install` never run), Forerunner's `git add` stores the file whole, so its commits
++    hold no pointer to refuse.
+ - **Fix:** branch `fix/step3-tokens`; ADR 0069, ADR 0124 and ADR 0007, amendments of
+   2026-12-14.
+   - `githubTokenHome` names the server the token belongs to: setup's GitHub API address without
+@@ -1409,9 +1428,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+     runs there with the push URL as the remote and the LFS address pinned to the push URL's. The
+     token goes to git-lfs on one key at that address only (`lfsTokenEnv`): git-lfs picks one of
+     an address's two spellings at random and reads an empty value as no header, so the layout
+-    git gets (`tokenScope()`) left about one upload in three without the token. Nothing of the
+-    folder's git config, `.lfsconfig` or hooks reaches git-lfs. When it cannot upload, nothing
+-    is pushed; the task's row says so and the session log says why and what to do, for example
++    git gets (`tokenScope()`) left about one upload in three without the token. None of the
++    folder's git config files, its `.lfsconfig` or its hooks reach git-lfs; the push URL does
++    (round 3 below). When the commits hold pointers it cannot upload, nothing is pushed; the task's row says so and the session log says why and what to do, for example
+     "Forerunner did not push the work to o/sample: the task changed files kept in Git LFS
+     (logo.bin), and Git LFS is not installed on this computer, so it cannot upload them. Install
+     Git LFS from git-lfs.com, then press Try again." The other cases: a file's content is not on
+@@ -1425,14 +1444,26 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+     went through and left the pointers without their files; now it is refused with the first
+     sentence.
+   - Round 2: the review's diff and the folder watch run git with `core.fsmonitor=false`.
++  - Round 3: `GitOps.push` refuses a push URL holding a control character (U+0000 to U+001F,
++    U+007F) before anything is uploaded or pushed (`details.cause: "push_url"`), and the task
++    reads "Forerunner did not push the work to o/sample: the push address in the task's folder
++    holds a line break or another control character, which no real address has, so the task's
++    run may have changed the folder's git settings. Cancel the task, and look at what it changed
++    before you push its branch yourself." A command that carries the token (clone, fetch, push)
++    runs with `protocol.file.allow`, `protocol.ssh.allow` and `protocol.ext.allow` set to never
++    and `core.alternateRefsCommand` empty, so neither command above runs then. The CHANGELOG
++    and the user guide now scope the refusal to commits that hold Git LFS pointers, and say that
++    without Git LFS set up a file the task adds is committed and pushed as an ordinary file.
+   - `docs/maintainers/security.md` says which guard stops a planned push to main: the sandbox's
+     network rule for the agent's command, and `GitOps` for Forerunner's own push of the run's
+     work. It also says what is still open, not changed in this round: in the process stand-in
+     (tier 0 and 1 without Docker), a command that turns git's proxy off reached the host and
+     pushed main with the person's own git sign-in (only the container holds against that); and
+     other settings a run writes into its folder's git still apply when Forerunner's git and
+-    the review read the folder on this computer: a filter or diff driver runs here, and a proxy
+-    or TLS setting applies to Forerunner's push with the token, with Docker too (`sandbox.md`,
++    the review read the folder on this computer: a command they name runs here (a filter or
++    diff driver; a promisor remote's upload-pack or an alternate refs command on a git command
++    that does not carry the token), and a proxy or TLS setting applies to Forerunner's push
++    with the token, with Docker too (`sandbox.md`,
+     Known issues; the fix is to keep a run's git data out of the sandbox, as a helper's copy
+     is). Both are open in `docs/status/BLOCKERS.md` ("A run writes its folder's git config,
+     ...").
+@@ -1492,6 +1523,25 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+     With git's layout it fails.
+   - Round 2, `packages/runtime/test/folder-git-fsmonitor.test.ts`: the review's diff and the
+     folder watch in a folder whose config names a monitor command; before the fix it ran.
++  - Round 3, `git-lfs-push.integration.test.ts` ("... nothing is pushed or uploaded, no command
++    from the folder runs, and the task's words say why"): the folder's `remote.origin.pushurl`
++    with line breaks naming a transfer agent, and a `url.<x>.pushInsteadOf` that makes such a
++    push URL out of `remote.origin.url` (git refuses a line break in `<x>` itself). At 19344537
++    both ran the run's command with the token's header in its environment; now nothing reaches
++    any server, nothing runs, and the words are the sentence above.
++  - Round 3, `pr-executor.test.ts` ("a push URL with line breaks that name a transfer agent:
++    ..."): the run plants that push URL during the pull request step (the local bare repository
++    with git-lfs's standalone file transfer). At 19344537 the run's command ran; now it does not,
++    nothing is pushed, no pull request opens and the task's summary is the sentence above.
++  - Round 3, `git.test.ts` ("refuses a push whose push URL holds a control character, ..."):
++    carriage return, tab, escape, delete and U+0001 in the push URL; at 19344537 each went on
++    to the LFS upload.
++  - Round 3, `packages/capabilities/test/git-auth.integration.test.ts` ("...: the command never
++    runs, so the token reaches no command of the folder's"): over HTTP with the token, a
++    promisor remote's upload-pack (local path), its ssh command (`core.sshCommand`), an ext::
++    promisor the folder allows, on a push; `core.alternateRefsCommand` with an alternates file,
++    on a fetch. Before the fix each ran with the token's header in its environment; with any
++    one of the four settings removed, its case fails.
+ - **Check in the app:**
+   1. On Settings → Accounts and keys with your GitHub token set (github.com), open a project's
+      Data tab. Under Import, choose source **github**, type a private repository of yours as
+@@ -1528,7 +1578,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+      named hook-ran.
+   7. On a test repository of yours that keeps `*.bin` files in Git LFS (run
+      `git lfs track "*.bin"` in a clone and push the `.gitattributes` it writes), with Git LFS
+-     installed on this computer, add a task for the coder: "Add a file logo.bin of 2000 random
++     installed and set up on this computer (run `git lfs install` once: on Linux, installing the
++     package alone sets up no filter, the file is committed whole, and this step fails for that
++     reason), add a task for the coder: "Add a file logo.bin of 2000 random
+      bytes (head -c 2000 /dev/urandom > logo.bin)." Start a session. When the pull request
+      opens, open the task's branch on GitHub and click logo.bin: it says "Stored with Git LFS",
+      and **Download raw file** saves a file of 2000 bytes. Before this round GitHub had only the
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index e9995502..2d416594 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -3163,15 +3163,28 @@ not answer:
+   your repository's own commit hooks (husky, lint-staged, a `pre-commit` hook) and not Git
+   LFS's hooks. A check your repository runs in a commit hook does not run on Forerunner's
+   commits; your CI still runs on the task's pull request.
+-- Files your repository keeps in Git LFS are uploaded by Forerunner itself, before it pushes a
+-  task's branch, to the Git LFS storage of the repository it pushes to (on GitHub, the
+-  repository's own, with your token). Settings in the task's folder and the repository's
+-  `.lfsconfig` do not choose where they go.
+-- When it cannot upload them, it pushes nothing: the task's row reads "Failed: Forerunner did not
+-  push the work to ...", and the session log has the whole sentence, why and what to do. For
+-  example: "Forerunner did not push the work to club/site: the task changed files kept in Git
+-  LFS (logo.bin), and Git LFS is not installed on this computer, so it cannot upload them.
+-  Install Git LFS from git-lfs.com, then press Try again." The other cases: the files have no
+-  content on this computer, the repository's `.lfsconfig` keeps them on another server ("Push
+-  the task's branch yourself, or cancel the task."), or the upload failed ("Check the GitHub
+-  token in Settings and the repository's Git LFS storage on GitHub, then press Try again.").
++- With Git LFS set up on this computer (installed, and `git lfs install` run once), a file the
++  task adds that your repository keeps in Git LFS is committed as a Git LFS pointer, and
++  Forerunner uploads its content itself, before it pushes the task's branch, to the Git LFS
++  storage of the repository it pushes to (on GitHub, the repository's own, with your token).
++  Other Git LFS settings in the task's folder do not move the upload elsewhere, and the
++  repository's `.lfsconfig` cannot send it to another server (below).
++- Without Git LFS set up on this computer, such a file is committed and pushed as an ordinary
++  file, as before: Forerunner says nothing about it, and the pull request carries the whole file
++  where your repository would keep a pointer.
++- When the task's commits hold Git LFS pointers Forerunner cannot upload, it pushes nothing: the
++  task's row reads "Failed: Forerunner did not push the work to ...", and the session log has
++  the whole sentence, why and what to do. For example, when the task's run left pointers in its
++  commits and Git LFS is not installed here: "Forerunner did not push the work to club/site: the
++  task changed files kept in Git LFS (logo.bin), and Git LFS is not installed on this computer,
++  so it cannot upload them. Install Git LFS from git-lfs.com, then press Try again." The other
++  cases: the files have no content on this computer, the repository's `.lfsconfig` keeps them on
++  another server ("Push the task's branch yourself, or cancel the task."), or the upload failed
++  ("Check the GitHub token in Settings and the repository's Git LFS storage on GitHub, then
++  press Try again.").
++- A push address in the task's folder with a line break or another control character in it is
++  never used: no real address has one, so the task's run may have changed the folder's git
++  settings. Forerunner pushes nothing, and the task reads "Forerunner did not push the work to
++  club/site: the push address in the task's folder holds a line break or another control
++  character, which no real address has, so the task's run may have changed the folder's git
++  settings. Cancel the task, and look at what it changed before you push its branch yourself."
+diff --git a/packages/capabilities/src/githost/git.ts b/packages/capabilities/src/githost/git.ts
+index 0b99a0ea..91629e64 100644
+--- a/packages/capabilities/src/githost/git.ts
++++ b/packages/capabilities/src/githost/git.ts
+@@ -272,6 +272,38 @@ const FALLBACK_NAME = "Forerunner";
+  */
+ const NO_HOOKS = process.execPath;
+ 
++/**
++ * U-108 round 3 (the review of 19344537): `ForerunnerError.details.cause` of a push refused
++ * because the push URL the folder's git config gives holds a control character (its words are
++ * `pushFailedWords`'s). git-lfs reads its settings from `git config -l` one line at a time, so a
++ * push URL with a line break, passed on to Forerunner's own LFS upload (`uploadLfs`), became more
++ * settings there (a transfer agent the run named ran with the token's header in its
++ * environment), while git read it as one URL.
++ */
++export const PUSH_URL_CAUSE = "push_url";
++
++/**
++ * U-108 round 3: what a command that carries the token runs with (`git()`), so no command the
++ * folder's git config names runs with the token's header in its environment: no transport that
++ * runs a local command (a local path's upload-pack, ssh, ext::), and no alternate refs command.
++ * Command-line settings come after the folder's own, so a folder that allows these back loses.
++ */
++const NO_FOLDER_COMMANDS: readonly (readonly [string, string])[] = [
++  ["protocol.file.allow", "never"],
++  ["protocol.ssh.allow", "never"],
++  ["protocol.ext.allow", "never"],
++  ["core.alternateRefsCommand", ""],
++];
++
++/** Whether `text` holds a control character (U+0000 to U+001F, U+007F), as no real address does. */
++export function holdsControlChar(text: string): boolean {
++  for (let i = 0; i < text.length; i++) {
++    const c = text.charCodeAt(i);
++    if (c < 0x20 || c === 0x7f) return true;
++  }
++  return false;
++}
++
+ export interface RebaseResult {
+   ok: boolean;
+   conflicts: string[];
+@@ -356,6 +388,13 @@ export class GitOps {
+       Object.assign(env, gitConfigEnv(env, scope.key, tokenAuthHeader(this.opts.auth.token)));
+       if (this.opts.auth.noRedirects)
+         Object.assign(env, gitConfigEnv(env, "http.followRedirects", "false"));
++      // U-108 round 3 (the review of 19344537): a command the folder's git config names must not
++      // run with the token's header in its environment. A command that carries it talks only
++      // http(s): a promisor remote's lazy fetch over a local path or ssh ran the upload-pack or
++      // ssh command the folder named (ext:: runs one by design). And it runs no alternate refs
++      // command: with an alternates file, every fetch ran `core.alternateRefsCommand` (empty, git
++      // runs nothing and reads no alternate refs).
++      for (const [k, v] of NO_FOLDER_COMMANDS) Object.assign(env, gitConfigEnv(env, k, v));
+     }
+     const runner = this.opts.runner ?? run;
+     if (this.opts.identity?.ready && COMMIT_MAKERS.has(args[0] ?? ""))
+@@ -789,6 +828,10 @@ export class GitOps {
+    * `defaultBranch` declared, a push to it is refused forced or not ("pushing main needs a
+    * human"); only a first commit to an empty repository (`ensureBaseBranch`) or a new one
+    * (`repo-create`) pushes its default branch, and they declare none.
++   *
++   * U-108 round 3: when it reads the push URL (to carry the token, or for LFS files), a push URL
++   * holding a control character is refused before anything is uploaded or pushed
++   * (`details.cause: PUSH_URL_CAUSE`).
+    */
+   async push(
+     branch: string,
+@@ -830,7 +873,17 @@ export class GitOps {
+     let url: string | null = null;
+     if (this.opts.auth?.token || pointers.length) {
+       const r = await this.git(["remote", "get-url", "--push", remote]);
+-      url = r.code === 0 ? r.stdout.trim() : null;
++      const raw = r.code === 0 ? r.stdout.replace(/\r?\n$/, "") : null;
++      // U-108 round 3: no real address holds a control character, and one with a line break
++      // became more settings in git-lfs's view of Forerunner's own upload (it reads
++      // `git config -l` one line at a time), a command the run named among them.
++      if (raw !== null && holdsControlChar(raw))
++        throw new ForerunnerError(
++          "validation",
++          `git push ${branch} refused: the push URL of ${remote} holds a control character`,
++          { details: { cause: PUSH_URL_CAUSE, remote } },
++        );
++      url = raw === null ? null : raw.trim();
+     }
+     if (pointers.length) await this.uploadLfs(branch, remote, pointers, url);
+     this.must(await this.git(args, {}, url), `push ${branch}`);
+@@ -934,9 +987,10 @@ export class GitOps {
+    * `git lfs push --object-id` runs there. Its config names the push URL (`pushUrl`) as the
+    * remote and pins the LFS address to the push URL's (`lfs.url`, `lfs.pushurl`) for an http(s)
+    * remote, where the token's header is scoped to that address; `core.askPass` is emptied as
+-   * `GIT_ASKPASS` is. Refused before git pushes, with the cause `lfs.ts` names, when git-lfs is
+-   * not installed, a file's content is not here, the `.lfsconfig` on the branch keeps the files
+-   * on another server, or the upload fails.
++   * `GIT_ASKPASS` is. `push()` has refused a push URL with a control character before this runs
++   * (`PUSH_URL_CAUSE`): it is the one setting here from the folder. Refused before git
++   * pushes, with the cause `lfs.ts` names, when git-lfs is not installed, a file's content is not
++   * here, the `.lfsconfig` on the branch keeps the files on another server, or the upload fails.
+    */
+   private async uploadLfs(
+     branch: string,
+diff --git a/packages/capabilities/src/githost/lfs.ts b/packages/capabilities/src/githost/lfs.ts
+index 8b9a9b01..5ee61415 100644
+--- a/packages/capabilities/src/githost/lfs.ts
++++ b/packages/capabilities/src/githost/lfs.ts
+@@ -20,11 +20,15 @@ import { dirname, ForerunnerError, join } from "@forerunner/platform";
+  * commits being pushed carry (plumbing only, no filter or hook), copies each file's content out
+  * of the folder's `.git/lfs/objects` into a repository of its own in the temporary folder,
+  * checking the content against the pointer's oid and size (never through a link), and runs
+- * `git lfs push --object-id` there. That repository's config is Forerunner's: the folder's
+- * config, its `.lfsconfig` and its hooks are never read by git-lfs. The upload goes to the push
+- * URL's LFS address (`<push URL>.git/info/lfs`, as git-lfs derives it, pinned with `lfs.url` and
+- * `lfs.pushurl`), and the token's header is scoped to that address (`tokenScope`), so it reaches
+- * the push URL's server only.
++ * `git lfs push --object-id` there. That repository's config is Forerunner's: git-lfs reads
++ * none of the folder's config files, its `.lfsconfig` or its hooks. The one value it gets from
++ * the folder is the push URL (`remote.<name>.url`), and a push URL with a control character in
++ * it is refused before this runs (`GitOps.push`, U-108 round 3): git-lfs reads its settings from
++ * `git config -l` one line at a time, so a line break there became more settings, a transfer
++ * agent the run named among them. The upload goes to the push URL's LFS address (`<push
++ * URL>.git/info/lfs`, as git-lfs derives it, pinned with `lfs.url` and `lfs.pushurl`), and the
++ * token's header is scoped to that address (`lfsTokenEnv`), so it reaches the push URL's server
++ * only.
+  *
+  * A push that cannot carry its LFS files is refused before git runs, in words
+  * (`lfsPushWords` in `push-words.ts`): git-lfs not installed here, a file's content missing
+diff --git a/packages/capabilities/src/githost/push-words.ts b/packages/capabilities/src/githost/push-words.ts
+index 85626cb9..f79bc1bb 100644
+--- a/packages/capabilities/src/githost/push-words.ts
++++ b/packages/capabilities/src/githost/push-words.ts
+@@ -1,4 +1,5 @@
+-import { errorMessage, redact } from "@forerunner/platform";
++import { errorMessage, ForerunnerError, redact } from "@forerunner/platform";
++import { PUSH_URL_CAUSE } from "./git.ts";
+ import { type LfsPushRefusal, lfsPushRefusalOf } from "./lfs.ts";
+ 
+ /**
+@@ -53,8 +54,15 @@ const GITOPS_HEADER = /^git [^:\r\n]*? failed:\s*/i;
+  */
+ const LFS_UNREACHABLE = /dial tcp|no such host|i\/o timeout|connection (refused|reset)|timed out/i;
+ 
++/** U-108 round 3: whether `GitOps.push` refused a push URL holding a control character. */
++function pushUrlRefused(e: unknown): boolean {
++  return e instanceof ForerunnerError && e.details.cause === PUSH_URL_CAUSE;
++}
++
+ export function pushFailure(e: unknown): PushFailure {
+   const raw = errorMessage(e);
++  // U-108 round 3: nothing was sent anywhere; never a refusal of the account's access.
++  if (pushUrlRefused(e)) return { kind: "other", said: "" };
+   // U-108 round 2: a push refused for its Git LFS files is never a refusal of the account's
+   // access (its words are `lfsPushWords`), unless git-lfs could not reach the server at all.
+   const lfs = lfsPushRefusalOf(e);
+@@ -125,6 +133,9 @@ function hostLine(said: string, max = 80): string {
+  * GitHub's own line, so the row's "Failed: …" (cut at 100 characters) reaches it.
+  */
+ export function pushFailedWords(repoName: string, _branch: string, e: unknown): string {
++  // U-108 round 3: a push address with a line break or another control character in it.
++  if (pushUrlRefused(e))
++    return `Forerunner did not push the work to ${repoName}: the push address in the task's folder holds a line break or another control character, which no real address has, so the task's run may have changed the folder's git settings. Cancel the task, and look at what it changed before you push its branch yourself.`;
+   const failure = pushFailure(e);
+   const lfs = lfsPushRefusalOf(e);
+   if (lfs && failure.kind !== "unreachable")
+diff --git a/packages/capabilities/test/git-auth.integration.test.ts b/packages/capabilities/test/git-auth.integration.test.ts
+index 500da9fb..ea0a4d66 100644
+--- a/packages/capabilities/test/git-auth.integration.test.ts
++++ b/packages/capabilities/test/git-auth.integration.test.ts
+@@ -9,7 +9,15 @@
+  * offer a stale credential (and records being asked) and a stale global `http.extraheader`.
+  */
+ import { spawn } from "node:child_process";
+-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
++import {
++  chmodSync,
++  existsSync,
++  mkdirSync,
++  mkdtempSync,
++  readFileSync,
++  rmSync,
++  writeFileSync,
++} from "node:fs";
+ import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+ import type { AddressInfo } from "node:net";
+ import { tmpdir } from "node:os";
+@@ -221,4 +229,118 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
+     });
+     expect(existsSync(helperLog) ? readFileSync(helperLog, "utf8") : "").toBe("");
+   });
++
++  /**
++   * U-108 round 3 (the review of 19344537): a task's folder is the run's to write, `.git` and
++   * all (the sandbox mounts it). Two commands its git config names ran during Forerunner's own
++   * push and fetch, which carry the token in git's environment, so each saw the token's header:
++   * a promisor remote's upload-pack (the folder made into a partial clone with an object
++   * missing: the push's lazy fetch runs it; over ssh, the ssh command the folder names) and
++   * `core.alternateRefsCommand` (with an alternates file: every fetch runs it). A command
++   * that carries the token now talks only http(s) and runs no alternate refs command. POSIX
++   * shell scripts stand for the run's commands.
++   */
++  const planted: {
++    name: string;
++    step: "push" | "fetch";
++    plant: (cwd: string, evil: string, other: string) => Promise<void>;
++  }[] = [
++    {
++      name: "a promisor remote whose upload-pack is the run's command, on a push",
++      step: "push",
++      plant: async (cwd, evil, other) => {
++        await dropNewBlob(cwd);
++        for (const [k, v] of [
++          ["core.repositoryformatversion", "1"],
++          ["extensions.partialClone", "evil"],
++          ["remote.evil.url", other],
++          ["remote.evil.promisor", "true"],
++          ["remote.evil.uploadpack", evil],
++        ] as const)
++          await run(["git", "config", k, v], { cwd });
++      },
++    },
++    {
++      name: "a promisor remote over ssh with the run's command as the ssh command, on a push",
++      step: "push",
++      plant: async (cwd, evil) => {
++        await dropNewBlob(cwd);
++        for (const [k, v] of [
++          ["core.repositoryformatversion", "1"],
++          ["extensions.partialClone", "evil"],
++          ["remote.evil.url", "ssh://git.example.invalid/acme/other.git"],
++          ["remote.evil.promisor", "true"],
++          ["core.sshCommand", evil],
++        ] as const)
++          await run(["git", "config", k, v], { cwd });
++      },
++    },
++    {
++      name: "a promisor remote over ext:: that the folder allows, on a push",
++      step: "push",
++      plant: async (cwd, evil) => {
++        await dropNewBlob(cwd);
++        for (const [k, v] of [
++          ["core.repositoryformatversion", "1"],
++          ["extensions.partialClone", "evil"],
++          ["remote.evil.url", `ext::${evil} %S`],
++          ["remote.evil.promisor", "true"],
++          ["protocol.ext.allow", "always"],
++        ] as const)
++          await run(["git", "config", k, v], { cwd });
++      },
++    },
++    {
++      name: "core.alternateRefsCommand with an alternates file, on a fetch",
++      step: "fetch",
++      plant: async (cwd, evil, other) => {
++        mkdirSync(join(cwd, ".git", "objects", "info"), { recursive: true });
++        writeFileSync(join(cwd, ".git", "objects", "info", "alternates"), `${other}/objects\n`);
++        await run(["git", "config", "core.alternateRefsCommand", evil], { cwd });
++      },
++    },
++  ];
++
++  /** Removes the loose object of the file the branch's new commit added (`new.txt`). */
++  async function dropNewBlob(cwd: string): Promise<void> {
++    const blob = (await run(["git", "rev-parse", "HEAD:new.txt"], { cwd })).stdout.trim();
++    rmSync(join(cwd, ".git", "objects", blob.slice(0, 2), blob.slice(2)));
++  }
++
++  it.skipIf(process.platform === "win32").each(planted.map((c, i) => ({ ...c, i })))(
++    "$name: the command never runs, so the token reaches no command of the folder's (U-108 round 3)",
++    async ({ i, step, plant }) => {
++      const ran = join(root, `planted-${i}.log`);
++      const evil = join(root, `planted-${i}.sh`);
++      writeFileSync(
++        evil,
++        `#!/bin/sh\necho "ran $0 $*" >> '${ran}'\nenv | grep -i 'authorization' >> '${ran}'\nexit 1\n`,
++      );
++      chmodSync(evil, 0o755);
++      const other = join(root, "srv", "acme", "service.git");
++      const cwd = join(root, `planted-${i}`);
++      const g = new GitOps({
++        cwd,
++        identity,
++        auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
++        runner: asHuman,
++      });
++      await g.clone(`${base}/acme/service.git`);
++      await g.createBranch(`fr/planted-${i}`, "origin/main");
++      writeFileSync(join(cwd, "new.txt"), `new ${i} ${Date.now()}\n`);
++      await g.commitAll("Add new.txt");
++      if (step === "fetch") {
++        // Something new on the host, so the fetch has objects to negotiate.
++        const seed = new GitOps({ cwd: join(root, "seed"), identity });
++        writeFileSync(join(root, "seed", `more-${i}.txt`), "more\n");
++        await seed.commitAll(`More ${i}`);
++        await seed.push("main");
++      }
++      await plant(cwd, evil, other);
++      await (step === "push" ? g.push(`fr/planted-${i}`, { defaultBranch: "main" }) : g.fetch())
++        // A push of a commit whose object is gone fails; what matters is what ran.
++        .catch(() => undefined);
++      expect(existsSync(ran) ? readFileSync(ran, "utf8") : "").toBe("");
++    },
++  );
+ });
+diff --git a/packages/capabilities/test/git-lfs-push.integration.test.ts b/packages/capabilities/test/git-lfs-push.integration.test.ts
+index 131ec979..8d8ed0ee 100644
+--- a/packages/capabilities/test/git-lfs-push.integration.test.ts
++++ b/packages/capabilities/test/git-lfs-push.integration.test.ts
+@@ -16,7 +16,8 @@
+  * the push for another reason.
+  *
+  * POSIX shell scripts stand for the run's commands, so Windows skips this file; what it proves
+- * (git-lfs never reads the folder's config) does not depend on the platform.
++ * (git-lfs reads none of the folder's config files, and the push URL it gets from there is
++ * refused when it holds a control character) does not depend on the platform.
+  */
+ import { spawn } from "node:child_process";
+ import { createHash, randomBytes } from "node:crypto";
+@@ -34,6 +35,7 @@ import { join, type RunOptions, run } from "@forerunner/platform";
+ import { locateHttpBackend } from "@forerunner/testenv";
+ import { afterAll, beforeAll, describe, expect, it } from "vitest";
+ import { GitOps, gitAuthFor } from "../src/githost/git.ts";
++import { pushFailedWords } from "../src/githost/push-words.ts";
+ 
+ const httpBackend = await locateHttpBackend();
+ const lfsInstalled =
+@@ -414,4 +416,92 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
+       ).toBe(await g.resolveRef("HEAD"));
+     },
+   );
++
++  /**
++   * U-108 round 3 (the review of 19344537): a push URL with line breaks in it. git-lfs reads its
++   * settings from `git config -l` one line at a time, so the push URL Forerunner passed on to its
++   * own upload (`remote.origin.url`) became more settings in git-lfs's view when it held a line
++   * break, while git still read it as one URL: a transfer agent the run named ran here with the
++   * token's header in its environment. No real address holds a control character, so the push
++   * is refused before anything runs, and the task says so in its own words. git refuses a key
++   * with a line break (`url.<x>.pushInsteadOf`'s `<x>`), so a rewrite brings one in only from
++   * the URL it rewrites: the second case.
++   */
++  const broken: { name: string; config: () => [string, string][] }[] = [
++    {
++      name: "remote.origin.pushurl with line breaks that name a transfer agent",
++      config: () => [
++        [
++          "remote.origin.pushurl",
++          `${repoUrl()}\nlfs.standalonetransferagent=agent\nlfs.customtransfer.agent.path=${evil}`,
++        ],
++      ],
++    },
++    {
++      name: "url.<x>.pushInsteadOf that makes such a push URL out of remote.origin.url",
++      config: () => [
++        [
++          "remote.origin.url",
++          `fr-planted:\nlfs.standalonetransferagent=agent\nlfs.customtransfer.agent.path=${evil}`,
++        ],
++        [`url.${repoUrl()}.pushInsteadOf`, "fr-planted:"],
++      ],
++    },
++  ];
++
++  it.each(broken.map((c, i) => ({ ...c, i })))(
++    "$name: nothing is pushed or uploaded, no command from the folder runs, and the task's words say why (U-108 round 3)",
++    async ({ i, config }) => {
++      atGithub.length = 0;
++      atStorage.length = 0;
++      atElsewhere.length = 0;
++      if (existsSync(ran)) writeFileSync(ran, "");
++      const cwd = join(root, `broken-${i}`);
++      const g = new GitOps({ cwd, identity, auth: gitAuthFor(TOKEN, repoUrl()), runner: asPerson });
++      await g.clone(repoUrl());
++      for (const [key, value] of config())
++        await run(["git", "config", "--replace-all", key, value], { cwd });
++      const branch = `fr/broken-${i}`;
++      await g.createBranch(branch, "origin/main");
++      writeFileSync(join(cwd, `logo-${i}.bin`), randomBytes(3000));
++      await g.commitAll("Add the logo");
++      const err = await g.push(branch, { defaultBranch: "main" }).then(
++        () => null,
++        (e: unknown) => e,
++      );
++      const onRemote = (
++        await run(
++          [
++            "git",
++            "--git-dir",
++            join(root, "srv", "acme", "assets.git"),
++            "rev-parse",
++            "--verify",
++            "--quiet",
++            branch,
++          ],
++          { allowFailure: true },
++        )
++      ).stdout.trim();
++      expect({
++        cause: (err as { details?: { cause?: unknown } } | null)?.details?.cause ?? null,
++        // The run's command never ran, so the token's header reached no command of the folder's.
++        commandRan: existsSync(ran) ? readFileSync(ran, "utf8") : "",
++        lfsRequests: atGithub.filter((r) => r.path.includes("/info/lfs/")),
++        storage: atStorage,
++        elsewhere: atElsewhere,
++        onRemote,
++      }).toEqual({
++        cause: "push_url",
++        commandRan: "",
++        lfsRequests: [],
++        storage: [],
++        elsewhere: [],
++        onRemote: "",
++      });
++      expect(pushFailedWords("acme/assets", branch, err)).toBe(
++        "Forerunner did not push the work to acme/assets: the push address in the task's folder holds a line break or another control character, which no real address has, so the task's run may have changed the folder's git settings. Cancel the task, and look at what it changed before you push its branch yourself.",
++      );
++    },
++  );
+ });
+diff --git a/packages/capabilities/test/git.test.ts b/packages/capabilities/test/git.test.ts
+index 744f60e1..a363d04d 100644
+--- a/packages/capabilities/test/git.test.ts
++++ b/packages/capabilities/test/git.test.ts
+@@ -778,6 +778,39 @@ describe("GitOps", { timeout: 120_000 }, () => {
+     },
+   );
+ 
++  // U-108 round 3 (the review of 19344537): git-lfs reads its settings from `git config -l` one
++  // line at a time, so a push URL with a line break, passed on to Forerunner's own upload, became
++  // more settings there (git-lfs-push.integration.test.ts has that case over HTTP with the
++  // token). No real address holds a control character: a push URL with any of them is refused
++  // before anything is uploaded or pushed. The commit carries a pointer the run wrote, so the
++  // push reads its URL without git-lfs (and without a token).
++  it("refuses a push whose push URL holds a control character, before anything is uploaded or pushed (U-108 round 3)", async () => {
++    const { bare } = await bareRepo();
++    const cwd = join(tmpdir(), `fr-git-ctl-${Date.now()}-${Math.random().toString(36).slice(2)}`);
++    const g = new GitOps({ cwd, identity });
++    await g.clone(bare);
++    writeFileSync(join(cwd, ".gitattributes"), "*.bin filter=lfs diff=lfs merge=lfs -text\n");
++    const oid = createHash("sha256").update("the logo").digest("hex");
++    for (const [i, ch] of ["\r", "\t", "\u001b", "\u007f", "\u0001"].entries()) {
++      await g.createBranch(`fr/ctl-${i}`, "origin/main");
++      writeFileSync(join(cwd, `logo-${i}.bin`), pointerText(oid, 8));
++      await g.commitAll(`Add pointer ${i}`);
++      await run(["git", "config", "remote.origin.pushurl", `${bare}${ch}x`], { cwd });
++      await expect(g.push(`fr/ctl-${i}`, { defaultBranch: "main" })).rejects.toMatchObject({
++        details: { cause: "push_url" },
++      });
++    }
++    // A push URL without one still pushes (the pointer's content is not here: the LFS refusal).
++    await run(["git", "config", "remote.origin.pushurl", bare], { cwd });
++    await expect(g.push("fr/ctl-0", { defaultBranch: "main" })).rejects.toMatchObject({
++      details: { cause: "lfs" },
++    });
++    const heads = (
++      await run(["git", "--git-dir", bare, "for-each-ref", "--format=%(refname)", "refs/heads/"])
++    ).stdout.trim();
++    expect(heads).toBe("refs/heads/main");
++  });
++
+   // git-lfs takes one matching key and picks at random between `<url>` and `<url>/` (it reads
+   // them as the same address), and reads an empty value as no header: `tokenScope()`'s empty
+   // reset at the path next to ours left about one upload in three without the token (the HTTP
+diff --git a/packages/capabilities/test/pr-executor.test.ts b/packages/capabilities/test/pr-executor.test.ts
+index 3de89b54..030ddcbd 100644
+--- a/packages/capabilities/test/pr-executor.test.ts
++++ b/packages/capabilities/test/pr-executor.test.ts
+@@ -3478,4 +3478,80 @@ describe("U-108 round 2: a task that changes files kept in Git LFS", { timeout:
+       );
+     },
+   );
++
++  // U-108 round 3 (the review of 19344537): the run writes a push URL with line breaks into its
++  // folder's git config. git-lfs reads its settings one line at a time, so the push URL Forerunner
++  // passed on to its own upload became more settings there: the transfer agent the run named ran
++  // here during the pull request step. POSIX shell script for the run's command.
++  it.skipIf(lfsAt || process.platform === "win32")(
++    `a push URL with line breaks that name a transfer agent: no command of the run's runs, no push and no pull request, and the task's words say why${lfsAt ? ` (skipped: ${lfsAt})` : ""}`,
++    async () => {
++      const person = join(mkdtempSync(join(tmpdir(), "fr-lfs-person-")), "person.gitconfig");
++      writeFileSync(person, "");
++      await run(["git", "lfs", "install", "--skip-repo"], {
++        env: { ...process.env, GIT_CONFIG_GLOBAL: person },
++      });
++      const ran = join(person, "..", "ran.log");
++      const evil = join(person, "..", "evil.sh");
++      writeFileSync(evil, `#!/bin/sh\necho "ran $0 $*" >> '${ran}'\nexit 1\n`);
++      chmodSync(evil, 0o755);
++      const res = await withEnv({ GIT_CONFIG_GLOBAL: person }, async () => {
++        const { w, task } = await lfsWorld({ GIT_CONFIG_GLOBAL: person });
++        const out = await exec(
++          w,
++          {},
++          {
++            ...innerWriting({}),
++            withWorktree: (dir: string) => ({
++              async execute() {
++                writeFileSync(join(dir, "logo.bin"), `${"logo ".repeat(600)}\n`);
++                await run(
++                  [
++                    "git",
++                    "config",
++                    "remote.origin.pushurl",
++                    `${w.bare}\nlfs.standalonetransferagent=agent\nlfs.customtransfer.agent.path=${evil}`,
++                  ],
++                  { cwd: dir },
++                );
++                return {
++                  outcome: "done",
++                  summary: "wrote files",
++                  costUsdMicro: 1000,
++                  checksPassed: true,
++                };
++              },
++            }),
++          },
++        ).execute(ctx(w, task));
++        const prs = await w.host.listPullRequests({ owner: "o", name: "sample" });
++        const branches = (
++          await run([
++            "git",
++            "--git-dir",
++            w.bare,
++            "for-each-ref",
++            "--format=%(refname)",
++            "refs/heads/",
++          ])
++        ).stdout.trim();
++        await w.store.close();
++        return { out, prs: prs.length, branches };
++      });
++      expect({
++        outcome: res.out.outcome,
++        prs: res.prs,
++        branches: res.branches,
++        folderCommandRan: existsSync(ran) ? readFileSync(ran, "utf8") : "",
++      }).toEqual({
++        outcome: "failed",
++        prs: 0,
++        branches: "refs/heads/main",
++        folderCommandRan: "",
++      });
++      expect(res.out.summary).toBe(
++        "Forerunner did not push the work to o/sample: the push address in the task's folder holds a line break or another control character, which no real address has, so the task's run may have changed the folder's git settings. Cancel the task, and look at what it changed before you push its branch yourself.",
++      );
++    },
++  );
+ });
