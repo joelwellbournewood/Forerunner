@@ -1601,11 +1601,18 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
           async () => `held ${listingHeld}`,
           30_000,
         );
-        const q = await quit(rt, { released: () => failed });
+        const lostFile = join(rt.dirs.data, "projects", project.id, MERGE_PRESS_LOST_FILE);
+        // `afterRelease` is read when Quit asks the process to end (`onShutdown`): true only if
+        // GitHub had given up on the press by then and its lost press was already on disk.
+        const q = await quit(rt, { released: () => failed && existsSync(lostFile) });
         expect(q.answer).toMatchObject({ stopping: true, finishing: "merge_again" });
         expect((await q.health()).closing).toMatchObject({
           quitNow: "Quitting now stops the merge: press Merge again once Forerunner has started.",
         });
+        // While GitHub holds the press, the process is not asked to end.
+        await new Promise((r) => setTimeout(r, SHUTDOWN_DELAY_MS * 5));
+        expect(q.ended).toEqual([]);
+        expect(existsSync(lostFile)).toBe(false);
         // GitHub gives up: the press is refused, in the window Quit hid.
         fail();
         expect(await pressed).toMatchObject({
@@ -1618,6 +1625,9 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
           async () => JSON.stringify((await q.health()).closing),
           30_000,
         );
+        // The lost press was kept before the process was asked to end.
+        expect(q.ended).toEqual([{ afterRelease: true }]);
+        expect(existsSync(lostFile)).toBe(true);
         expect((await rt.store.mergeRecord.forTask(task.id))?.approved_by ?? null).toBeNull();
       } finally {
         fail();

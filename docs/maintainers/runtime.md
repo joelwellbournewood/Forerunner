@@ -15743,7 +15743,11 @@ apps/ui/test/real-daemon-quit.test.ts "U-112: Merge while GitHub holds the pull-
 then Quit". Each failed on 04149e7e: (f) and (g) had not answered after 15 s; (h) never logged
 the wait; Quit answered `finishing: null`. Each passes now. The fixup's case, "U-112: Merge while
 GitHub hangs on the pull-request listing, then Quit, and GitHub gives up", failed on 01f73eb3:
-after the restart the row read `ready` with no sentence. Unit: event-lines.test.ts and
+after the restart the row read `ready` with no sentence. Like the join case "U-112 with
+ci-win-skillsauth", it also checks that Quit does not ask the process to end while GitHub holds
+the press (for 5 × `SHUTDOWN_DELAY_MS` after Quit's answer) and that `merge-press-lost.json` is on
+disk when it does (its `onShutdown` records it); with POST /shutdown not waiting for
+`rt.finishing` it fails at the first of these. Unit: event-lines.test.ts and
 run-indicator.test.ts "U-112" (every line with the task named, and the fold back to `between`).
 testing.md "GitHub held for a run's own skills read" says how (h) holds the run's read and not the
 session's.
