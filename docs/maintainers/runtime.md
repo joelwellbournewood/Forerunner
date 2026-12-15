@@ -9084,7 +9084,10 @@ default branch as the host has it after every merge, not only at a session's end
   stay out of git), and `copyView` gives "No Local only folder here any more: this repository
   now has a folder of that name. Your files in it stay on this computer; the one named like the
   repository's is now "notes (yours).txt"." (`localOnlyTakenLine`, naming only kept files still
-  there). `localOnlyFolder` is null then, so no run gets it.
+  there). `localOnlyFolder` is null then, so no run gets it. `settle` reads the folder with
+  `GitOps.trackedUnder`, in any capitals (U-113, review of 8d3b8014: a tree's `local only` is the
+  folder `Local only` on Windows and macOS, and was read as tracking nothing there), and
+  `personsFilesIn` compares the files relative to the folder, whatever capitals the tree gives it.
 - Callers (compose.ts `refreshProjectCopy`, which emits the project event when the copy moved):
   `merge.onMerged` (a session's merge, a retry's, Merge in the app, and merges the watcher saw
   on GitHub through `DependentBranches`), `ProjectPullRequests`' `changed` at the end of each
@@ -9161,8 +9164,8 @@ Tests: `test/loop-docs.test.ts` (the lock: a watcher refresh during a status wri
 end on main; the folder survives a docs write and a refresh; a tracked folder gets the
 sentence; a repository that starts tracking files in Local only: none of the person's lost, the
 ones in the way "(yours)", the line across a restart; the same for a docs write's checkout of
-fr/status; red at 8d3b8014, a `Local only` in the copy that is a link is given to no run, with
-the sentence, until it is gone), `test/merged-copy.test.ts` (a merge the session makes is in Files at once; the record
+fr/status; red at 8d3b8014, a repository that tracks a link `local only` gets none, and a
+`Local only` in the copy that is a link is given to no run, with the sentence, until it is gone), `test/merged-copy.test.ts` (a merge the session makes is in Files at once; the record
 and Local only across a restart), `test/local-only-evidence.test.ts`, `test/executor-brief.test.ts`,
 and the real-daemon block "this computer's copy follows every merge" (a PR and a docs PR merged on
 the fake GitHub, one watcher poll, no session; a project made from a brief, with no poll; Local

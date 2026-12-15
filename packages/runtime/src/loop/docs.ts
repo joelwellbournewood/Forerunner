@@ -34,6 +34,7 @@ import {
   readForerunnerMarker,
   regularFilesUnder,
   resolveGitToken,
+  sameFolderName,
   sessionWords,
   WORKSPACE_IDENTITY,
 } from "@forerunner/capabilities";
@@ -741,11 +742,15 @@ export class ProjectDocs implements ProjectDocsPort {
           : record?.localOnly === "taken"
             ? {
                 folder: null,
-                // True now: the kept files still there, named inside the folder.
+                // True now: the kept files still there, named inside the folder (the
+                // repository's name for it, in whatever capitals, U-113).
                 line: localOnlyTakenLine(
-                  stillThere(dir, record.kept).map((k) =>
-                    k.startsWith(`${LOCAL_ONLY_DIR}/`) ? k.slice(LOCAL_ONLY_DIR.length + 1) : k,
-                  ),
+                  stillThere(dir, record.kept).map((k) => {
+                    const slash = k.indexOf("/");
+                    return slash > 0 && sameFolderName(k.slice(0, slash), LOCAL_ONLY_DIR)
+                      ? k.slice(slash + 1)
+                      : k;
+                  }),
                 ),
               }
             : record?.localOnly === "folder" && linkAt(join(dir, LOCAL_ONLY_DIR))
@@ -762,7 +767,7 @@ export class ProjectDocs implements ProjectDocsPort {
   /**
    * The project's Local only folder in its copy (`<copy>/Local only`), which each task's run
    * gets in its worktree; null for a project without a repository, before the copy exists, for
-   * a repository that already tracks a folder of that name, and when
+   * a repository that already tracks a folder of that name (in any capitals), and when
    * `<copy>/Local only` is not a folder of its own (`plainFolder`: a link, a junction, or on a
    * disk that folds capitals a folder of another name; U-113, review of 8d3b8014: the check
    * followed a link there, and each run's files were copied back where it points).
@@ -2119,12 +2124,15 @@ export class ProjectDocs implements ProjectDocsPort {
    * was "taken", and the Files tab says the person's files in it stay on this computer.
    */
   private async personsFilesIn(git: GitOps, dir: string, tracked: string[]): Promise<boolean> {
-    const theirs = new Set([
-      ...tracked,
-      ...((await git.trackedUnder("HEAD", [LOCAL_ONLY_DIR])) ?? []),
-    ]);
+    // Relative to the folder, whatever capitals the repository gives its name (U-113): on a
+    // disk that folds them, `local only/readme.md` is the file read here as `readme.md`.
+    const theirs = new Set(
+      [...tracked, ...((await git.trackedUnder("HEAD", [LOCAL_ONLY_DIR])) ?? [])].map((p) =>
+        p.slice(p.indexOf("/") + 1),
+      ),
+    );
     for (const rel of regularFilesUnder(join(dir, LOCAL_ONLY_DIR)).files.keys())
-      if (!theirs.has(`${LOCAL_ONLY_DIR}/${rel}`)) return true;
+      if (!theirs.has(rel)) return true;
     return false;
   }
 

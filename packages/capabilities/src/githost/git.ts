@@ -1249,6 +1249,7 @@ export class GitOps {
    * added a file and a later one that removed it still carry it). A folder the remote's default
    * branch already tracks is the repository's own and is not checked. Tip names are read raw
    * (`-z`) and the log's unquoted, so names with spaces or non-ASCII letters compare as they are.
+   * The folders match in any capitals (`trackedUnder`; U-113, review of 8d3b8014).
    */
   async neverPushedIn(ref: string, defaultBranch?: string, remote = "origin"): Promise<string[]> {
     const guarded: string[] = [];
@@ -1265,19 +1266,25 @@ export class GitOps {
       this.must(await this.git(["rev-parse", "--verify", `${ref}^{commit}`]), `ls-tree ${ref}`);
       return [];
     }
+    // In any capitals, as `trackedUnder` reads the tip (U-113): `local only/notes.txt` is the
+    // person's file on Windows and macOS. The person's own GIT_LITERAL_PATHSPECS would turn the
+    // `:(icase)` magic into a name no path has.
     const log = this.must(
-      await this.git([
-        "-c",
-        "core.quotePath=false",
-        "log",
-        "--format=",
-        "--name-only",
-        ref,
-        "--not",
-        `--remotes=${remote}`,
-        "--",
-        ...guarded,
-      ]),
+      await this.git(
+        [
+          "-c",
+          "core.quotePath=false",
+          "log",
+          "--format=",
+          "--name-only",
+          ref,
+          "--not",
+          `--remotes=${remote}`,
+          "--",
+          ...guarded.map((f) => `:(icase)${f}`),
+        ],
+        { env: { GIT_LITERAL_PATHSPECS: "0" } },
+      ),
       `log ${ref}`,
     );
     const touched = underNeverPushed(
@@ -1292,13 +1299,21 @@ export class GitOps {
 
   /**
    * The files `rev` tracks under the folders (relative, forward slashes, read raw with `-z`);
-   * null when `rev` names no commit here.
+   * null when `rev` names no commit here. The folders are names at the top of the tree, matched
+   * in any capitals (`sameFolderName`, U-113, review of 8d3b8014): on Windows and macOS a tree's
+   * `local only` is the folder `Local only`, and a link of that name leads the folder elsewhere.
+   * Git's pathspecs are exact and ls-tree takes no `:(icase)`, so the top's names are read
+   * first and the matching ones listed as the tree spells them.
    */
   async trackedUnder(rev: string, folders: readonly string[]): Promise<string[] | null> {
     if (!folders.length) return [];
-    const r = await this.git(["ls-tree", "-r", "-z", "--name-only", rev, "--", ...folders]);
+    const top = await this.git(["ls-tree", "-z", "--name-only", rev]);
+    if (top.code !== 0) return null;
+    const names = underNeverPushed(top.stdout.split("\0").filter(Boolean), folders);
+    if (!names.length) return [];
+    const r = await this.git(["ls-tree", "-r", "-z", "--name-only", rev, "--", ...names]);
     if (r.code !== 0) return null;
-    return underNeverPushed(r.stdout.split("\0").filter(Boolean), folders);
+    return underNeverPushed(r.stdout.split("\0").filter(Boolean), names);
   }
 
   /** True when `ancestor` is reachable from `of` (the base has not moved past the branch). */

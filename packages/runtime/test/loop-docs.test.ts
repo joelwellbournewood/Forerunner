@@ -897,6 +897,53 @@ describe("this computer's copy: one lock per copy, and its Local only folder (me
     await w.close();
   });
 
+  it("a repository that tracks a link named 'local only' gets no Local only folder, with the same sentence: on Windows and macOS that link is the folder, and a run's files would go through it (review of 8d3b8014, U-113)", async () => {
+    // Before: the check asked git for "Local only" exactly and missed "local only", so the copy
+    // made the folder, the Files tab offered it, and each run got it; on a disk that folds
+    // capitals that folder is the link, and the copy back wrote the run's files where it points.
+    const w = await loopWorld();
+    const project = await w.store.project.patch(w.project, { repos: ["o/sample"] });
+    const { root, bare } = await bareRepo();
+    const outside = join(root, "outside");
+    mkdirSync(outside);
+    const g = async (args: string[], input?: string) => {
+      const r = await run(
+        ["git", "--git-dir", bare, ...args],
+        input === undefined ? {} : { input },
+      );
+      expect(r.code, r.stderr).toBe(0);
+      return r.stdout.trim();
+    };
+    // GitHub takes a link; a raw tree holds it whatever this computer can check out.
+    const link = await g(["hash-object", "-w", "--stdin"], outside);
+    const top = await g(
+      ["mktree"],
+      `${await g(["ls-tree", "main"])}\n120000 blob ${link}\tlocal only\n`,
+    );
+    const commit = await g([
+      "-c",
+      "user.name=Hostile",
+      "-c",
+      "user.email=h@example.test",
+      "commit-tree",
+      top,
+      "-p",
+      "main",
+      "-m",
+      "a link of that name in other capitals",
+    ]);
+    await g(["update-ref", "refs/heads/main", commit]);
+    const { docs } = await docsFor(w, root, bare);
+    await docs.refreshCopy(project);
+    expect(docs.localOnlyFolder(project)).toBeNull();
+    expect(docs.copyView(project)?.localOnly).toEqual({
+      folder: null,
+      line: "No Local only folder here: this repository already has a folder of that name.",
+    });
+    expect(readdirSync(outside)).toEqual([]);
+    await w.close();
+  });
+
   it("a Local only folder in the copy that is a link is given to no run, and Files says why; once the link is gone the folder is made again (review of 8d3b8014, U-113)", async () => {
     // What a disk that folds capitals makes of a tracked "local only" link, or a link put in
     // the folder's place. Before: the folder's check followed the link (statSync), so each run

@@ -1228,6 +1228,71 @@ describe("Local only: the person's folder the run can use and that never leaves 
     await w.store.close();
   });
 
+  it("a task branch whose repository tracks a folder named 'local only' gets none of the person's files: Windows and macOS read that name as Local only (review of 8d3b8014, U-113)", async () => {
+    // Before: the check for a folder of that name asked git for "Local only" exactly, so it
+    // missed "local only", and the run got the person's files in a folder a disk that folds
+    // capitals holds as the repository's (here, where it does not, a second folder).
+    const { w, source, exec, ctx, onHost, wt } = await setup();
+    const seed = new GitOps({ cwd: join(w.root, "seed"), identity });
+    mkdirSync(join(w.root, "seed", "local only"), { recursive: true });
+    writeFileSync(join(w.root, "seed", "local only", "readme.md"), "the repository's own\n");
+    await seed.commitAll("a folder of that name in other capitals");
+    await seed.push("main");
+    let sawMine = true;
+    const res = await exec(
+      agent((dir) => {
+        sawMine = existsSync(join(dir, "Local only", "notes.txt"));
+        writeFileSync(join(dir, "page.html"), "<h1>page</h1>\n");
+      }),
+    ).execute(await ctx());
+    expect(res.outcome).toBe("in_review");
+    expect(sawMine).toBe(false);
+    expect(res.changedFiles).toEqual(["page.html"]);
+    expect(await onHost(res.branch)).toEqual(["README.md", "local only/readme.md", "page.html"]);
+    expect(readFileSync(join(source, "notes.txt"), "utf8")).toBe("the person's notes\n");
+    expect(existsSync(join(wt, ".git", "forerunner-local-only.json"))).toBe(false);
+    await w.store.close();
+  });
+
+  it("an agent's own commit of a Local only file in other capitals ('local only/notes.txt', the same file on Windows and macOS) is refused at the push; nothing reaches the host (review of 8d3b8014, U-113)", async () => {
+    // Before: the push guard looked for "Local only/" exactly. On a disk that folds capitals
+    // `git add -f "local only/notes.txt"` adds the person's own file under that name; here,
+    // where the disk does not fold them, the agent writes it there.
+    const { w, exec, ctx, onHost } = await setup();
+    const res = await exec(
+      agent(async (dir) => {
+        writeFileSync(join(dir, "page.html"), "<h1>page</h1>\n");
+        mkdirSync(join(dir, "local only"), { recursive: true });
+        writeFileSync(
+          join(dir, "local only", "notes.txt"),
+          readFileSync(join(dir, "Local only", "notes.txt")),
+        );
+        await run(["git", "add", "-f", "local only/notes.txt"], { cwd: dir });
+        await run(
+          [
+            "git",
+            "-c",
+            "user.name=Agent",
+            "-c",
+            "user.email=agent@example.test",
+            "commit",
+            "-q",
+            "-m",
+            "my own commit",
+          ],
+          { cwd: dir },
+        );
+      }),
+    ).execute(await ctx());
+    expect(await onHost(res.branch)).toEqual([]);
+    expect(res.outcome).toBe("failed");
+    expect(res.summary).toBe(
+      'Forerunner did not upload the branch write-the-page: it holds "local only/notes.txt", files of Local only, which never leave this computer. Press Try again to redo the work without them.',
+    );
+    expect(await w.host.listPullRequests({ owner: "o", name: "sample" })).toEqual([]);
+    await w.store.close();
+  });
+
   it("a Local only folder that is a link gets nothing copied in, and nothing the run writes there goes through it: on Windows and macOS a link the repository tracks as 'local only' is that folder (review of 8d3b8014, U-113)", async () => {
     // Before: the copy in read nothing through the link, but the marker named it as the
     // folder, and the copy back resolved the folder itself (realpath) and wrote every file the

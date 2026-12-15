@@ -728,7 +728,17 @@ with their milestone.
   The branch is named without its task-id part (`branchWords`: "fr/1a2b3c4d-write-the-guide" reads
   "write-the-guide", C-59, polish-words); the stored name keeps it, so same-titled tasks keep two
   branches.
-  `trackedUnder(rev, folders)` reads the files a commit tracks under them (`-z`, raw names).
+  `trackedUnder(rev, folders)` reads the files a commit tracks under them (`-z`, raw names),
+  the folders matched in any capitals (`sameFolderName`: NFC, then lower and upper case folded):
+  it reads the top of the tree first and lists the names that match as the tree spells them, since
+  git's pathspecs are exact and `ls-tree` takes no `:(icase)`. `underNeverPushed` matches a
+  path's first name the same way, and `neverPushedIn`'s log passes `:(icase)<folder>` with
+  `GIT_LITERAL_PATHSPECS=0` (the person's own setting would make it a literal name). On Windows
+  and macOS a tree's `local only` is the folder `Local only`: before (U-113, review of 8d3b8014)
+  a repository that tracked a link `local only` (to `~/.ssh`, say) read as tracking nothing
+  there, the copy's `settle` recorded the folder, and each run's Local only files were copied
+  back where the link pointed; an agent's `git add -f` of `local only/notes.txt` reached the
+  remote.
   `PrTaskExecutorDeps.localOnlyFor(task)` names the project's folder (in its copy, runtime.md);
   `execute` wraps the inner run (`withLocalOnly`): a copy an earlier run left is copied back
   first, then `copyLocalOnlyIn` (the project's folder itself refused with `path_not_allowed`
@@ -778,9 +788,10 @@ with their milestone.
   changed files; the person's change kept with the agent's beside it and the sentence; an agent's
   own commit refused at the push; a link out of the folder, a junction on Windows, never
   followed; a run killed after the copy in recovered; a task branch that tracks a folder named
-  Local only gets none and its PR keeps the repository's; and, red at 8d3b8014, a project's
-  folder that is a link, or becomes one during the run, has nothing copied in or back through
-  it) and `test/git.test.ts` "a push never
+  Local only gets none and its PR keeps the repository's; and, red at 8d3b8014, a task branch
+  that tracks `local only` gets none, an agent's commit of `local only/notes.txt` refused at the
+  push, a project's folder that is a link, or becomes one during the run, has nothing copied in
+  or back through it) and `test/git.test.ts` "a push never
   carries Local only", "a checkout never replaces the person's ignored file", "a tree whose
   Local only holds a '..' folder moves no file outside the copy" (a raw tree served by the
   remote; nothing beside the copy moves, and git refuses the checkout), "a tree whose Local only

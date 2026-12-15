@@ -37,7 +37,9 @@ import type { GitOps } from "./git.ts";
  * `neverPush`), because `git add -f` gets past an exclude.
  *
  * The project's folder itself is a folder of its own at the copy in and again at the copy back
- * (`plainFolder`: no link, no junction, no other folder's name; U-113, review of 8d3b8014).
+ * (`plainFolder`: no link, no junction, no other folder's name; U-113, review of 8d3b8014), and a
+ * repository that tracks a folder or a link of its name in any capitals (`local only` is that
+ * folder on Windows and macOS) gets none (`sameFolderName`, `GitOps.trackedUnder`).
  *
  * Copy in: every regular file of the project's folder, never through a link (a link or a
  * Windows junction is skipped with a log line), never a path that resolves outside the folder.
@@ -205,9 +207,28 @@ export function excludeCommandCaches(dir: string): boolean {
   return true;
 }
 
-/** The paths under the folders, relative and with forward slashes (`Local only/a.txt`). */
+/**
+ * Whether two names of a folder at the top of a tree name one folder on every computer Forerunner
+ * runs on: equal once capitals are folded, as Windows (NTFS) and macOS (APFS by default) read a
+ * name, so `local only` there is `Local only` (U-113, review of 8d3b8014). Folding both ways
+ * (lower, then upper) also folds the letters that fold to an ASCII one (the Kelvin sign to "k").
+ */
+export function sameFolderName(a: string, b: string): boolean {
+  const fold = (s: string) => s.normalize("NFC").toLowerCase().toUpperCase();
+  return fold(a) === fold(b);
+}
+
+/**
+ * The paths under the folders, relative and with forward slashes (`Local only/a.txt`): a path
+ * whose first name is one of `folders` in any capitals (`sameFolderName`), or is that name. The
+ * folders are names at the top of the tree.
+ */
 export function underNeverPushed(paths: readonly string[], folders = NEVER_PUSHED): string[] {
-  return paths.filter((p) => folders.some((f) => p === f || p.startsWith(`${f}/`)));
+  return paths.filter((p) => {
+    const slash = p.indexOf("/");
+    const first = slash < 0 ? p : p.slice(0, slash);
+    return folders.some((f) => sameFolderName(first, f));
+  });
 }
 
 /** Why a push was refused: the branch tracks a path that never leaves this computer. */
