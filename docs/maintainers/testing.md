@@ -3550,15 +3550,16 @@ the split's measurement, except `real-daemon-merge.test.ts`, timed again alone t
 grew from 30 cases at the split to 38 (the F18 and U-105 rounds and their join): 105 and 106 s in
 two runs under `/tmp/frbench/heavy.lock` with the 36-character TMPDIR, on the 4-CPU development
 machine with a load average of 1.1 to 2.0 (nothing else heavy ran; it was 78 s at the split), and
-the four files below.
-Recounted with `vitest list` at the join of U-111 and U-112 onto that join (2026-12-14): quit (15
-cases, one of them the join's own), stop-window, tasks and budgets changed; skills and merge did
-not. Those four were timed again alone that evening, each in two runs in a row under
-`/tmp/frbench/heavy.lock` with the 36-character TMPDIR on the same machine (`vitest run` of the
-file in `apps/ui`, wall clock; the table gives the first run): quit 35 and 36 s, stop-window 16
-and 16 s, tasks 77 and 79 s, budgets 30 and 31 s (the table said 19, 9, 76 and 29). The one-minute
-load average was 1.3 to 2.4 at the start and end of the quit, tasks and budgets runs, and 4.1
-falling to 2.7 over the stop-window runs, which began just after another job let the lock go.
+the four files below. Recounted with `vitest list` at the join of U-111 and U-112 onto that join
+(2026-12-14): quit (15 cases, one of them the join's own), stop-window, tasks and budgets changed;
+skills and merge did not. Those four were timed again alone that evening, each in two runs in a row
+under `/tmp/frbench/heavy.lock` with the 36-character TMPDIR on the same machine (`vitest run` of
+the file in `apps/ui`, wall clock from `date +%s.%N` before and after): quit 35.48 and 36.49 s,
+stop-window 15.93 and 16.07 s, tasks 77.41 and 78.94 s, budgets 30.37 and 31.06 s (the table said
+19, 9, 76 and 29). The table gives the first run, rounded once to the nearest whole second from
+these figures: 35, 16, 77 and 30. The one-minute load average was 1.3 to 2.4 at the start and end of
+the quit, tasks and budgets runs, and 4.1 falling to 2.7 over the stop-window runs, which began just
+after another job let the lock go.
 
 The whole UI suite took 1419, 1481, 1453 s in three runs before the split and 483, 523, 530 s in
 three runs after; its longest files are now `two-installs-feed-tail.test.ts` and
