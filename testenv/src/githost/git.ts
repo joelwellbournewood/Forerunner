@@ -21,8 +21,10 @@ const GIT_BASE_ARGS = [
   "core.autocrlf=false",
   "-c",
   "core.quotepath=false",
-  // U-110 (W8j-wf-wincopy): the stand-in holds any name GitHub holds (what?.md, a:b.txt, CON.txt,
-  // README.md beside readme.md), also on Windows, where Git for Windows refuses them by default.
+  // U-110 (W8j-wf-wincopy): the stand-in holds the names GitHub holds that Git for Windows
+  // refuses by default (what?.md, ab:c.txt, CON.txt, README.md beside readme.md), also on Windows.
+  // A drive-like name (a:b.txt) it refuses even so, and commitFiles refuses it everywhere
+  // (gitForWindowsRefuses).
   "-c",
   "core.protectNTFS=false",
 ];
@@ -206,13 +208,14 @@ export function cleanPath(p: string): string {
  * Why Git for Windows cannot put `path` (posix, as `cleanPath` gives it) in an index, or null
  * when it can. `core.protectNTFS=false` (GIT_BASE_ARGS) lets it hold `what?.md` and `CON.txt`,
  * but its `verify_path` refuses a path that starts with a drive prefix before that setting is
- * read (`win32_has_dos_drive_prefix`: one ASCII character, or up to three bytes with the high bit
- * set, then a colon): `update-index --cacheinfo` fails with "Invalid path 'a:b.txt'", and
- * `--index-info` skips a removal with "Ignoring path", so the file stays. Linux git holds such a
- * path, so a fixture with one passed on Linux and failed only on the Windows CI runners
- * (4775831f, apps/ui/test/real-daemon-wincopy.test.ts); `commitFiles` refuses it on every
- * computer instead. A backslash never reaches git here (`cleanPath` makes it a folder), and the
- * rest of `verify_path` (`.`, `..` and `.git` names, empty names) refuses the same everywhere.
+ * read (`win32_has_dos_drive_prefix`: one ASCII character, or a lead byte with the high bit set
+ * and up to three more such bytes, up to four bytes in all, then a colon): `update-index
+ * --cacheinfo` fails with "Invalid path 'a:b.txt'", and `--index-info` skips a removal with
+ * "Ignoring path", so the file stays. Linux git holds such a path, so a fixture with one passed
+ * on Linux and failed only on the Windows CI runners (4775831f,
+ * apps/ui/test/real-daemon-wincopy.test.ts); `commitFiles` refuses it on every computer instead.
+ * A backslash never reaches git here (`cleanPath` makes it a folder), and the rest of
+ * `verify_path` (`.`, `..` and `.git` names, empty names) refuses the same everywhere.
  */
 export function gitForWindowsRefuses(path: string): string | null {
   const bytes = Buffer.from(path, "utf8");

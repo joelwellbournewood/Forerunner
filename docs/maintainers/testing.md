@@ -5111,8 +5111,9 @@ index is written: a `ForerunnerError("validation")` whose message is `gitForWind
 and a colon as a drive (as in C:) and refuses it even with core.protectNTFS off, so a repository
 made with it here fails on Windows only. Pick another name, with the colon later (ab:c.txt) or in
 a folder (x/a:b.txt)."). The rule is Git for Windows' (`win32_has_dos_drive_prefix`: one ASCII
-character, or up to three bytes with the high bit set, then a colon). Nothing else in
-`verify_path` differs on Windows with `core.protectNTFS` off: a backslash never reaches git here
+character, or a lead byte with the high bit set and up to three more such bytes, up to four
+bytes in all, then a colon). Nothing else in `verify_path` differs on Windows with
+`core.protectNTFS` off: a backslash never reaches git here
 (`cleanPath` makes it a folder), and `.`, `..`, `.git` and empty names are refused the same
 everywhere. The git plumbing that two test files run themselves
 (`packages/capabilities/test/windows-names-copy.test.ts`, `packages/runtime/test/skills-sources.test.ts`)
