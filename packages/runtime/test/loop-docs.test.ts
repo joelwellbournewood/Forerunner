@@ -330,7 +330,7 @@ describe("project docs at session end (spec G.5)", () => {
   // repository), so it can leave a link there; a junction needs no right on Windows. Before: the
   // session's end read the status file beyond a linked docs folder and wrote it back with the
   // session's task titles, outside the project's folder.
-  it("a run that leaves docs as a link in the project's folder: the session's end writes no status through it, and the session log says why", async () => {
+  it("a run that leaves docs as a link in the project's folder: the session's end writes no status through it, still commits the session's work, and the session log says why", async () => {
     const w = await loopWorld({ replies: [submitReply({ grade: 91 }), closingReply()] });
     const { root } = await bareRepo();
     const { docs } = await docsFor(w, root, null);
@@ -343,6 +343,7 @@ describe("project docs at session end (spec G.5)", () => {
       async execute(ctx) {
         mkdirSync(workspace, { recursive: true });
         symlinkSync(outside, join(workspace, "docs"), "junction");
+        writeFileSync(join(workspace, "notes.md"), "# notes\n");
         return inner.execute(ctx);
       },
     };
@@ -351,6 +352,10 @@ describe("project docs at session end (spec G.5)", () => {
     expect(result.completed).toEqual([task.id]);
     expect(readFileSync(join(outside, "status.md"), "utf8")).toBe("keep me\n");
     expect(readdirSync(outside)).toEqual(["status.md"]);
+    // The refusal is the status's only: the last task's work is committed at the session's end
+    // as on any other (it stayed uncommitted until the next run otherwise, live 2026-11-01).
+    const tracked = await run(["git", "ls-files"], { cwd: workspace });
+    expect(tracked.stdout).toContain("notes.md");
     expect(w.events.find((e) => e.type === "docs.status_written")).toBeUndefined();
     const failed = w.events.find((e) => e.type === "docs.status_failed");
     expect(describeEvent("docs.status_failed", failed?.payload ?? {}, 0.8)).toBe(

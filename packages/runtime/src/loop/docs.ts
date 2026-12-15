@@ -51,6 +51,7 @@ import {
   type StatusIssueState,
   type StatusLists,
   type StatusUpdate,
+  type StatusWriteResult,
   scaffoldDocs,
   writeStatusUpdate,
 } from "@forerunner/memory";
@@ -1532,7 +1533,16 @@ export class ProjectDocs implements ProjectDocsPort {
   ): Promise<SessionStatusOutcome> {
     const dir = this.workspaceDir(project.id);
     mkdirSync(dir, { recursive: true });
-    const res = await writeStatusUpdate(dir, update);
+    // A status write that fails (U-113: a link a run left on the way to docs/status.md) still
+    // leaves the session's work committed below; the failure is thrown after, for the session's
+    // log line.
+    let res: StatusWriteResult | null = null;
+    let notWritten: unknown = null;
+    try {
+      res = await writeStatusUpdate(dir, update);
+    } catch (e) {
+      notWritten = e;
+    }
     let commit: string | null = null;
     try {
       const git = new GitOps({
@@ -1573,6 +1583,7 @@ export class ProjectDocs implements ProjectDocsPort {
         error: errorMessage(e),
       });
     }
+    if (res === null) throw notWritten;
     return { location: "data_dir", dir, path: res.path, created: res.created, commit };
   }
 

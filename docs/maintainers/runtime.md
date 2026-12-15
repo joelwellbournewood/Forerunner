@@ -5167,7 +5167,10 @@ session's work is committed with it (`statusInFolder`: "Did "<task>", …", afte
 for caches when the folder has none; `commit` on the outcome; its body is "Committed by Forerunner
 at the end of the session started <YYYY-MM-DD HH:MM> UTC." by `sessionWords`, never the session's
 id or a raw instant, since plain `git log` shows it to the person: L3-run-11, review of run L3),
-since the executor commits only a baseline before each run and the last task's files stayed uncommitted (live, 2026-11-02). Every
+since the executor commits only a baseline before each run and the last task's files stayed uncommitted (live, 2026-11-02).
+A status write that fails, such as the refusal of a link a run left at `docs` (U-113), still
+leaves the session's work committed; the failure is thrown after the commit, so the session's
+log says "The status update was not written: ..." and no `docs.status_written` follows. Every
 docs write on a repository first makes sure the default branch exists (`ensureBaseBranch`, ADR
 0106): an empty repository gets the doc set as its first commit there (`scaffoldProject`
 answers `firstCommit: true`, `branch` the default branch, no PR; `summary_cache.docs.first_commit`).
