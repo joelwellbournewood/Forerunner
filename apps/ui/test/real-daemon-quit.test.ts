@@ -1695,7 +1695,9 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
         "Add a skill",
         "main",
       );
-      // The slow git: a fetch run in the project's copy waits for the gate file.
+      // The slow git: a fetch run in the project's copy waits for the gate file. Until the case
+      // names the copy (FR_SLOW_DIR set and not empty) it is plain git: with FR_SLOW_DIR empty,
+      // "$FR_SLOW_DIR"/* would match every folder.
       const shim = join(w.work, "slow-git");
       mkdirSync(shim, { recursive: true });
       const realGit = (await run(["sh", "-c", "command -v git"])).stdout.trim();
@@ -1703,12 +1705,15 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
         join(shim, "git"),
         [
           "#!/bin/sh",
-          'case " $* " in *" fetch "*)',
-          '  case "$(pwd -P)" in "$FR_SLOW_DIR"|"$FR_SLOW_DIR"/*)',
-          '    : > "$FR_SLOW_MARK"; n=0',
-          '    while [ ! -e "$FR_SLOW_GATE" ] && [ "$n" -lt 1200 ]; do sleep 0.05; n=$((n+1)); done ;;',
-          "  esac ;;",
-          "esac",
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell script's source, as text.
+          'if [ -n "${FR_SLOW_DIR:-}" ]; then',
+          '  case " $* " in *" fetch "*)',
+          '    case "$(pwd -P)" in "$FR_SLOW_DIR"|"$FR_SLOW_DIR"/*)',
+          '      : > "$FR_SLOW_MARK"; n=0',
+          '      while [ ! -e "$FR_SLOW_GATE" ] && [ "$n" -lt 1200 ]; do sleep 0.05; n=$((n+1)); done ;;',
+          "    esac ;;",
+          "  esac",
+          "fi",
           'exec "$FR_REAL_GIT" "$@"',
           "",
         ].join("\n"),
