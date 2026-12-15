@@ -8350,7 +8350,13 @@ who does each git step (`gitConstraints`): on a repository's branch "Forerunner 
 changes on the branch <branch>, pushes it and opens the pull request after the run", in a
 project's folder "Forerunner commits your changes in the project's folder after the run", each
 with "a criterion that asks for a commit ... is Forerunner's step: do not report it as not met",
-and "Git's read commands (git status, git diff, git log) work in the folder"; a project linked
+and "Git's read commands (git status, git diff, git log) work in the folder", then
+`GIT_READ_ONLY_BRIEF_LINE` (U-114): "Use git only to read: git add, commit, stash, checkout and
+config are not yours to run, and in Forerunner's container they fail (most say "Read-only file
+system"), as does a project script that runs git config itself, such as a hook installer. To
+undo a change, write the file back." The task folder's `.git` is read-only in the container
+(sandbox.md, "The folder's git, read-only"); in the process stand-in those commands would go
+through, so the line is a rule there. A project linked
 to a local folder of the person's gets only "do not commit, push or open a pull request". Live
 (2026-11-01) a planned outcome asked the coder for a commit it never makes; on GitHub
 (2026-11-02) the coder found git broken (`scrubGitConfigEnv`, sandbox.md), wrote "I can't

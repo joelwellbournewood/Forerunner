@@ -278,7 +278,8 @@ What a command in the container meets (`sandbox.integration.test.ts`, git 2.39 i
 system", `mv .git` with "Device or resource busy" (a mount point), and `git stash` exits 1 with
 no message (git takes the index lock quietly there) and stashes nothing. The work tree is the
 command's to write as before; to undo a change it writes the file back, and Forerunner commits
-the work on this computer. A hook
+the work on this computer. The agent's brief says so (`GIT_READ_ONLY_BRIEF_LINE` in
+`executor.ts`, runtime.md). A hook
 installer that runs at `npm install` (husky 9: `git config core.hooksPath`) prints git's error
 and still exits 0, so the install succeeds without hooks; a `prepare` script that runs
 `git config` itself fails the install. Forerunner runs no git through a lease.

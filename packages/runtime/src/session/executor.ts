@@ -671,7 +671,11 @@ function refusedSkillOf(
  * the pull request; in a project's folder it commits them in the folder's history. The
  * specialist never commits, and a criterion asking for a commit, push or pull request is met by
  * Forerunner, so the report must not call it unmet. Git's read commands work in the folder
- * (the sandbox keeps git's own configuration, `scrubGitConfigEnv`).
+ * (the sandbox keeps git's own configuration, `scrubGitConfigEnv`). Its writes do not: in the
+ * container the folder's `.git` is read-only (U-114), so git add, commit, stash, checkout and
+ * config fail there, and so does a project script that runs git config itself; the brief says
+ * so, and how to undo a change instead. In the process stand-in they would go through, so the
+ * line is a rule as well as a fact.
  */
 export function gitConstraints(
   branch: string | null | undefined,
@@ -687,11 +691,20 @@ export function gitConstraints(
       ? `Forerunner commits your changes on the branch ${branch}, pushes it and opens the pull request after the run: do not commit, push or open a pull request yourself. A criterion that asks for a commit, a push or a pull request is Forerunner's step: do not report it as not met.`
       : "Forerunner commits your changes in the project's folder after the run: do not commit yourself. A criterion that asks for a commit is Forerunner's step: do not report it as not met.",
     "Git's read commands (git status, git diff, git log) work in the folder, to see what you changed.",
+    GIT_READ_ONLY_BRIEF_LINE,
     // merged-copy (ADR 0113): a repository project's run has the person's Local only folder in
     // its worktree; the push refuses a branch that carries any of it.
     ...(branch ? [LOCAL_ONLY_BRIEF_LINE] : []),
   ];
 }
+
+/**
+ * The brief's line about git's writes (U-114): the task folder's `.git` is read-only in the
+ * container (`sandbox/container.ts`), so a run reads git and undoes a change by writing the file
+ * back; Forerunner commits the work. git 2.39's stash fails there without a word, hence "most".
+ */
+export const GIT_READ_ONLY_BRIEF_LINE =
+  'Use git only to read: git add, commit, stash, checkout and config are not yours to run, and in Forerunner\'s container they fail (most say "Read-only file system"), as does a project script that runs git config itself, such as a hook installer. To undo a change, write the file back.';
 
 /**
  * The brief's line about the Local only folder of a repository project (merged-copy, ADR 0113):

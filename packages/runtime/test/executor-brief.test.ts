@@ -240,6 +240,11 @@ describe("what a specialist is told (design §4.6)", () => {
     expect(constraints).toContain(
       "- Git's read commands (git status, git diff, git log) work in the folder, to see what you changed.",
     );
+    // U-114: the folder's .git is read-only in the container; the brief says what that means
+    // for the run (git add, commit, stash, checkout and config fail there) and how to undo.
+    expect(constraints).toContain(
+      '- Use git only to read: git add, commit, stash, checkout and config are not yours to run, and in Forerunner\'s container they fail (most say "Read-only file system"), as does a project script that runs git config itself, such as a hook installer. To undo a change, write the file back.',
+    );
     // A project's folder of its own has no Local only folder: the brief names none.
     expect(constraints).not.toContain("Local only");
   });
@@ -265,6 +270,10 @@ describe("what a specialist is told (design §4.6)", () => {
       "- Forerunner commits your changes on the branch fr/01a1-build-the-quote-page, pushes it and opens the pull request after the run: do not commit, push or open a pull request yourself. A criterion that asks for a commit, a push or a pull request is Forerunner's step: do not report it as not met.",
     );
     expect(constraints).toContain("Git's read commands (git status, git diff, git log) work");
+    expect(constraints).toContain(
+      "- Use git only to read: git add, commit, stash, checkout and config",
+    );
+    expect(constraints).toContain("To undo a change, write the file back.");
     expect(constraints).not.toContain("in the project's folder after the run");
     // merged-copy (ADR 0113): the person's Local only folder, what it is and what not to do.
     expect(constraints).toContain(
