@@ -2189,3 +2189,58 @@ describe("w8-shared-repo, wave 8: a repository invitation the invitee accepts (W
     }
   });
 });
+
+describe("the stand-in holds only what Git for Windows can put in an index (CI on 4775831f)", () => {
+  // Git for Windows' verify_path refuses a path that starts with a drive prefix, one character
+  // and a colon, before any other rule and whatever core.protectNTFS says: "error: Invalid path
+  // 'a:b.txt'" from `update-index --cacheinfo`, and a removal through `--index-info` is skipped
+  // with "Ignoring path". Linux git holds such a path, so a fixture seeding one passed on Linux
+  // and failed only on the Windows CI runners. The stand-in now refuses it on every computer.
+  const refusal = (path: string) =>
+    `Git for Windows cannot put ${path} in an index: it reads a path that starts with one character and a colon as a drive (as in C:) and refuses it even with core.protectNTFS off, so a repository made with it here fails on Windows only. Pick another name, with the colon later (ab:c.txt) or in a folder (x/a:b.txt).`;
+
+  it("a path that starts with one character and a colon fails loudly on every computer, added or removed, with why and what to do; the colon later or in a folder is held", async () => {
+    const root = await mkdtemp(join(tmpdir(), "fr-githost-drive-"));
+    const host = await FakeGitHost.start({ rootDir: root });
+    try {
+      host.createUser({ login: "alice" });
+      await expect(
+        host.createRepo({
+          owner: "alice",
+          name: "drive",
+          initialFiles: { "a:b.txt": "a and b\n" },
+        }),
+      ).rejects.toThrow(refusal("a:b.txt"));
+      // A colon after the first character is no drive: ab:c.txt, and 日本:x.txt (Git for Windows
+      // reads at most four bytes before the colon, and 日本 is six).
+      const held = await host.createRepo({
+        owner: "alice",
+        name: "held",
+        initialFiles: {
+          "README.md": "# held\n",
+          "ab:c.txt": "colon later\n",
+          "x/a:b.txt": "in a folder\n",
+          "日本:x.txt": "two characters before the colon\n",
+        },
+      });
+      // Any one character, not only a letter, and a letter beyond ASCII too.
+      for (const path of ["Z:notes.md", "1:x.txt", "ä:x.txt", "日:x.txt"])
+        await expect(
+          host.seedCommit("alice/held", { [path]: "x\n" }, "add", "main"),
+        ).rejects.toThrow(refusal(path));
+      // A removal too: Git for Windows skips it with "Ignoring path" and the file stays.
+      await expect(
+        host.seedCommit("alice/held", { "a:b.txt": null }, "remove", "main"),
+      ).rejects.toThrow(refusal("a:b.txt"));
+      const names = (
+        await run(["git", "-C", held.dir, "ls-tree", "-r", "-z", "--name-only", "main"])
+      ).stdout
+        .split("\0")
+        .filter(Boolean);
+      expect(names.sort()).toEqual(["README.md", "ab:c.txt", "x/a:b.txt", "日本:x.txt"].sort());
+    } finally {
+      await host.stop();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
+import { gitForWindowsRefuses } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
@@ -487,6 +488,9 @@ describe("skills-find, SK-14: names Windows cannot hold", () => {
     git(root, "init", "-q", "--bare", "-b", "main", bare);
     const env = { ...process.env, GIT_INDEX_FILE: join(root, `${name}.index`) };
     for (const [path, text] of Object.entries(files)) {
+      // Not a:b.txt at the root: Git for Windows refuses it even with core.protectNTFS off (a
+      // drive prefix), so the case would fail on Windows only (testenv's stand-in, CI on 4775831f).
+      expect(gitForWindowsRefuses(path), path).toBeNull();
       const oid = execFileSync("git", ["hash-object", "-w", "--stdin"], {
         cwd: bare,
         input: text,

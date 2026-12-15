@@ -202,6 +202,26 @@ export function cleanPath(p: string): string {
   return toPosix(p).replace(/^\/+/, "").replace(/\/+$/, "");
 }
 
+/**
+ * Why Git for Windows cannot put `path` (posix, as `cleanPath` gives it) in an index, or null
+ * when it can. `core.protectNTFS=false` (GIT_BASE_ARGS) lets it hold `what?.md` and `CON.txt`,
+ * but its `verify_path` refuses a path that starts with a drive prefix before that setting is
+ * read (`win32_has_dos_drive_prefix`: one ASCII character, or up to three bytes with the high bit
+ * set, then a colon): `update-index --cacheinfo` fails with "Invalid path 'a:b.txt'", and
+ * `--index-info` skips a removal with "Ignoring path", so the file stays. Linux git holds such a
+ * path, so a fixture with one passed on Linux and failed only on the Windows CI runners
+ * (4775831f, apps/ui/test/real-daemon-wincopy.test.ts); `commitFiles` refuses it on every
+ * computer instead. A backslash never reaches git here (`cleanPath` makes it a folder), and the
+ * rest of `verify_path` (`.`, `..` and `.git` names, empty names) refuses the same everywhere.
+ */
+export function gitForWindowsRefuses(path: string): string | null {
+  const bytes = Buffer.from(path, "utf8");
+  let i = 1;
+  if (((bytes[0] ?? 0) & 0x80) !== 0) while (i < 4 && ((bytes[i] ?? 0) & 0x80) !== 0) i++;
+  if (bytes.length === 0 || bytes[i] !== 0x3a) return null;
+  return `Git for Windows cannot put ${path} in an index: it reads a path that starts with one character and a colon as a drive (as in C:) and refuses it even with core.protectNTFS off, so a repository made with it here fails on Windows only. Pick another name, with the colon later (ab:c.txt) or in a folder (x/a:b.txt).`;
+}
+
 /** A bare repository on disk. */
 export class BareRepo {
   constructor(readonly dir: string) {}
@@ -296,6 +316,12 @@ export class BareRepo {
 
   /** Build a commit from file changes without a worktree (temporary index). */
   async commitFiles(opts: CommitFilesOptions): Promise<string> {
+    // A path Git for Windows cannot put in an index fails here on every computer, before any
+    // index is written (`gitForWindowsRefuses`).
+    for (const rawPath of Object.keys(opts.files)) {
+      const refused = gitForWindowsRefuses(cleanPath(rawPath));
+      if (refused) throw new ForerunnerError("validation", refused, { details: { path: rawPath } });
+    }
     const tmpDir = join(this.dir, "fr-tmp");
     await mkdir(tmpDir, { recursive: true });
     const index = join(tmpDir, `index-${randomBytes(6).toString("hex")}`);

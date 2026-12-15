@@ -7,6 +7,13 @@ export {
   type SecondaryLimit,
   type UserSummary,
 } from "./fake-git-host.ts";
-export { BareRepo, execGit, git, gitVersion, locateHttpBackend } from "./git.ts";
+export {
+  BareRepo,
+  execGit,
+  git,
+  gitForWindowsRefuses,
+  gitVersion,
+  locateHttpBackend,
+} from "./git.ts";
 export type * from "./types.ts";
 export { signPayload } from "./webhooks.ts";

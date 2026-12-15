@@ -18,8 +18,10 @@ import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
 
 /**
  * U-110 (W8j-wf-wincopy): a project whose repository holds names Windows cannot hold as files
- * (what?.md, a:b.txt, CON.txt, README.md beside readme.md), through the UI's client against the
- * real daemon and the stand-in GitHub, which holds such names as GitHub does. Off Windows the
+ * (what?.md, ab:c.txt, CON.txt, README.md beside readme.md), through the UI's client against the
+ * real daemon and the stand-in GitHub, which holds such names as GitHub does. Not a:b.txt: Git for
+ * Windows reads a path that starts with one character and a colon as a drive and refuses it in the
+ * stand-in's index too, so the stand-in refuses it on every computer (CI on 4775831f). Off Windows the
  * daemon applies Windows' rules (`useNameRulesOf`); the clone Git for Windows itself makes is
  * walked on the Windows CI runners by packages/capabilities/test/windows-names-copy.test.ts.
  * Before, Git for Windows checked out none of the files (every file read as deleted in the
@@ -31,7 +33,7 @@ import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
 
 const ON_WINDOWS = process.platform === "win32";
 /** The names Windows cannot hold, in git's order (README.md is kept, readme.md is not). */
-const CANNOT = ["CON.txt", "a:b.txt", "readme.md", "what?.md"];
+const CANNOT = ["CON.txt", "ab:c.txt", "readme.md", "what?.md"];
 
 /** One home over the stand-in GitHub with alice/winnames holding `initialFiles`. */
 async function winWorld(initialFiles: Record<string, string>) {
@@ -89,7 +91,7 @@ describe("U-110: a repository with names Windows cannot hold (W8j-wf-wincopy)", 
       "README.md": "# winnames\n",
       "readme.md": "# the same name in other capitals\n",
       "what?.md": "what?\n",
-      "a:b.txt": "a and b\n",
+      "ab:c.txt": "ab and c\n",
       "CON.txt": "a device name\n",
       "site/index.html": "<h1>site</h1>\n",
     });
@@ -199,7 +201,7 @@ describe("U-110: a repository with names Windows cannot hold (W8j-wf-wincopy)", 
           "notes.txt": "a device name\n",
           "readme.md": null,
           "what?.md": null,
-          "a:b.txt": null,
+          "ab:c.txt": null,
         },
         "Rename what Windows cannot hold",
         "main",
@@ -272,30 +274,30 @@ describe("U-110: a repository with names Windows cannot hold (W8j-wf-wincopy)", 
       expect(first.copy?.stopped).toBeUndefined();
       const folder = first.folder ?? "";
 
-      // A merge on GitHub brings a:b.txt to main.
-      await w.host.seedCommit(FULL, { "a:b.txt": "a and b\n" }, "Add the notes", "main");
+      // A merge on GitHub brings ab:c.txt to main.
+      await w.host.seedCommit(FULL, { "ab:c.txt": "ab and c\n" }, "Add the notes", "main");
       await rt.githostWatcher?.pollOnce();
       const line =
-        "Windows cannot hold a:b.txt: rename it in the repository and the copy follows again. Windows refuses a name it keeps, such as CON, a name with a character such as : or ?, and two names that differ only in capitals.";
+        "Windows cannot hold ab:c.txt: rename it in the repository and the copy follows again. Windows refuses a name it keeps, such as CON, a name with a character such as : or ?, and two names that differ only in capitals.";
       const stuck = await client.projectFiles(project.id);
-      expect(stuck.copy?.stopped).toEqual({ reason: "names", files: ["a:b.txt"], line });
+      expect(stuck.copy?.stopped).toEqual({ reason: "names", files: ["ab:c.txt"], line });
       expect(stuck.copy?.updatedAt).toBe(first.copy?.updatedAt);
-      expect(stuck.entries.map((e) => e.path)).not.toContain("a:b.txt");
-      // Listed, not probed: on Windows "a:b.txt" would name a stream of a file "a".
-      expect(readdirSync(folder)).not.toContain("a:b.txt");
+      expect(stuck.entries.map((e) => e.path)).not.toContain("ab:c.txt");
+      // Listed, not probed: on Windows "ab:c.txt" would name a stream of a file "ab".
+      expect(readdirSync(folder)).not.toContain("ab:c.txt");
 
       // The same after a restart: the copy's record holds it.
       await settleSessions(rt);
       await rt.close();
       ({ rt, client } = await w.compose());
       const kept = await client.projectFiles(project.id);
-      expect(kept.copy?.stopped).toEqual({ reason: "names", files: ["a:b.txt"], line });
+      expect(kept.copy?.stopped).toEqual({ reason: "names", files: ["ab:c.txt"], line });
       expect(kept.copy?.updatedAt).toBe(first.copy?.updatedAt);
 
       // Renamed on GitHub: the next read of main brings the copy along again.
       await w.host.seedCommit(
         FULL,
-        { "a:b.txt": null, "a-b.txt": "a and b\n" },
+        { "ab:c.txt": null, "ab-c.txt": "ab and c\n" },
         "Rename the notes",
         "main",
       );
@@ -303,8 +305,8 @@ describe("U-110: a repository with names Windows cannot hold (W8j-wf-wincopy)", 
       const after = await client.projectFiles(project.id);
       expect(after.copy?.stopped).toBeUndefined();
       expect(after.copy?.updatedAt).not.toBe(first.copy?.updatedAt);
-      expect(after.entries.map((e) => e.path)).toContain("a-b.txt");
-      expect(readFileSync(join(folder, "a-b.txt"), "utf8")).toBe("a and b\n");
+      expect(after.entries.map((e) => e.path)).toContain("ab-c.txt");
+      expect(readFileSync(join(folder, "ab-c.txt"), "utf8")).toBe("ab and c\n");
     } finally {
       useNameRulesOf(null);
       await settleSessions(rt);

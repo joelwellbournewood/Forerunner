@@ -4917,14 +4917,34 @@ has one pull request with that title, the Overview lists it once with Merge, and
 it.
 
 The stand-in GitHub's git runs with `core.protectNTFS=false` (`testenv/src/githost/git.ts`), so it
-holds any name GitHub holds (`what?.md`, `a:b.txt`, `CON.txt`, `readme.md` beside `README.md`) on
-every computer, Windows included, as its plumbing writes them (`hash-object`, `update-index
---cacheinfo`). `apps/ui/test/real-daemon-wincopy.test.ts` seeds such a repository and applies
-Windows' rules off Windows (`useNameRulesOf`, platform-notes.md);
+holds the names GitHub holds that Windows cannot hold as files (`what?.md`, `ab:c.txt`, `CON.txt`,
+`readme.md` beside `README.md`) on every computer, Windows included, as its plumbing writes them
+(`hash-object`, `update-index --cacheinfo`). All but one kind: Git for Windows reads a path that
+starts with one character and a colon (`a:b.txt`, `1:x`, `ä:x`) as a drive, and its
+`verify_path` refuses it before `core.protectNTFS` is read: `update-index --cacheinfo` fails with
+"Invalid path 'a:b.txt'" and `--index-info` skips such a removal ("Ignoring path"). On 4775831f
+both cases of `apps/ui/test/real-daemon-wincopy.test.ts` failed that way in the fixture on the
+Windows UI shard (CI run 49512077774), green on Linux, where git holds such a path. So
+`BareRepo.commitFiles` (every stand-in commit: `createRepo`'s files, `seedCommit`, a fork's pull
+request, the contents API) refuses such a path, added or removed, on every computer, before any
+index is written: a `ForerunnerError("validation")` whose message is `gitForWindowsRefuses(path)`
+("Git for Windows cannot put a:b.txt in an index: it reads a path that starts with one character
+and a colon as a drive (as in C:) and refuses it even with core.protectNTFS off, so a repository
+made with it here fails on Windows only. Pick another name, with the colon later (ab:c.txt) or in
+a folder (x/a:b.txt)."). The rule is Git for Windows' (`win32_has_dos_drive_prefix`: one ASCII
+character, or up to three bytes with the high bit set, then a colon). Nothing else in
+`verify_path` differs on Windows with `core.protectNTFS` off: a backslash never reaches git here
+(`cleanPath` makes it a folder), and `.`, `..`, `.git` and empty names are refused the same
+everywhere. The git plumbing that two test files run themselves
+(`packages/capabilities/test/windows-names-copy.test.ts`, `packages/runtime/test/skills-sources.test.ts`)
+checks each name with the same `gitForWindowsRefuses` (from `@forerunner/testenv`). The case is
+in `testenv/test/githost.test.ts` ("the stand-in holds only what Git for Windows can put in an
+index"). `apps/ui/test/real-daemon-wincopy.test.ts` seeds such a repository and applies Windows'
+rules off Windows (`useNameRulesOf`, platform-notes.md); it runs in the UI shards on
+windows-latest too (desktop.yml), where the stand-in is Git for Windows.
 `packages/capabilities/test/windows-names-copy.test.ts` makes one with git's plumbing itself and,
 in the unit shards on windows-latest, runs Git for Windows' own clone of it (the W8j-wf-wincopy
-"Windows CI exercises the real path": the UI suite does not run on the Windows CI jobs, the unit
-shards do).
+"Windows CI exercises the real path").
 
 `FORERUNNER_BENCH_PLAN=sibling-files` (`testenv/src/bench/plans.ts`, `role-player.ts`) makes the
 planner stand-in's pages plan give the sitemap and the README the checks that named a sibling's
@@ -4956,7 +4976,7 @@ Review of U-110, the copy: `apps/ui/test/real-daemon-wincopy.test.ts` also resta
 the refused copy (the `<worktreeRoot>/<project>.cannot-hold.json` record answers the Files tab, the
 card is the same), renames the names on the stand-in GitHub and runs the watcher's poll
 (`githostWatcher.pollOnce()`, the copy is made and the record goes), then answers Try again and
-presses Start (the task runs to done with one pull request); its second case brings `a:b.txt` to
+presses Start (the task runs to done with one pull request); its second case brings `ab:c.txt` to
 an existing copy with a merge (the copy stops, says so after a restart, and follows again once the
 file is renamed). `packages/capabilities/test/windows-names-copy.test.ts` adds a task folder made
 before such a name reached the default branch (`plumbedCommit` writes the commit with git's

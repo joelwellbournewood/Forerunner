@@ -11,6 +11,7 @@ import {
 } from "@forerunner/platform";
 import { SessionBudget, TokenIssuer } from "@forerunner/runtime";
 import { openStore } from "@forerunner/state";
+import { gitForWindowsRefuses } from "@forerunner/testenv";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GitOps } from "../src/githost/git.ts";
 import { MemoryGitHost } from "../src/githost/memory.ts";
@@ -21,7 +22,9 @@ import { PrTaskExecutor } from "../src/githost/pr-executor.ts";
  * Git for Windows refuses the checkout of such a tree after the clone ("invalid path"), which
  * left a folder whose every file read as deleted, and a run then committed and pushed from it.
  * The repository here is made with git's plumbing (hash-object, update-index --cacheinfo, with
- * core.protectNTFS off), so every platform can hold it as GitHub does; off Windows the copy
+ * core.protectNTFS off), so every platform can hold it as GitHub does (not a:b.txt at the root:
+ * Git for Windows refuses a path that starts with one character and a colon even then, so
+ * ab:c.txt stands for the colon, CI on 4775831f); off Windows the copy
  * applies Windows' rules (`useNameRulesOf`), so the case walks what Windows meets. On the
  * Windows CI runners (the unit shards) the clone is Git for Windows' own. Review of U-110: a task
  * folder made before such a name reached the default branch.
@@ -31,7 +34,7 @@ const ON_WINDOWS = process.platform === "win32";
 const identity = { name: "Forerunner", email: "agent@example.test" };
 
 /** The tree's names that Windows cannot hold, in git's order (README.md is kept, readme.md not). */
-const CANNOT = ["CON.txt", "a:b.txt", "readme.md", "what?.md"];
+const CANNOT = ["CON.txt", "ab:c.txt", "readme.md", "what?.md"];
 
 /**
  * A commit on `bare`'s main holding `files` on top of main's tree (none: a new main), made with
@@ -55,6 +58,9 @@ async function plumbedCommit(
   ).stdout.trim();
   if (parent) expect((await git(["read-tree", parent])).code).toBe(0);
   for (const [path, content] of Object.entries(files)) {
+    // A name Git for Windows cannot put in an index even with core.protectNTFS off (a:b.txt at
+    // the root) fails here on every computer, as the stand-in's commits do (testenv).
+    expect(gitForWindowsRefuses(path), path).toBeNull();
     if (content === null) {
       const gone = await git(["update-index", "--force-remove", path]);
       expect(gone.code, gone.stderr).toBe(0);
@@ -244,7 +250,7 @@ const NAMES = {
   "README.md": "# names\n",
   "readme.md": "# the same name in other capitals\n",
   "what?.md": "what?\n",
-  "a:b.txt": "a and b\n",
+  "ab:c.txt": "ab and c\n",
   "CON.txt": "a device name\n",
   "site/index.html": "<h1>site</h1>\n",
 };
