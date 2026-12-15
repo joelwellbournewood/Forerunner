@@ -3253,17 +3253,18 @@ December ("Two Windows UI unit shards" below).
 Each test job has its own "Upload test logs" step with its own artifact name (`test-logs-ubuntu`,
 `test-logs-ubuntu-unit`, `test-logs-ubuntu-app-tests`, `test-logs-windows`,
 `test-logs-windows-unit-1`, `test-logs-windows-unit-2`, `test-logs-windows-unit-3`). The step
-uploads only the `.forerunner-dev` logs and `test-results/` that the job left; in the runs
-measured on 5 December, before and after the split, there were none, so no artifact was made. The
-secret scan with `--logs` reads the log folders of the machine it runs on, so each job that runs
-tests scans its own. vitest's `--shard` sorts the unit files by a hash of their path and cuts the
-sorted list into as many parts as there are shards: the parts hold every file once (with two shards, 317 and 317 of 634 at e01c51ba, 319
-and 319 of 638 at 8b716ba4; with three, 229, 228 and 228 of 685 on 2026-12-14, 230, 229 and
-229 of 688 on 2026-12-15 and 230, 230 and 230 of 690 at the U-108 join that day, below). The same
-file set always splits the same way; adding or removing files can move a file near a cut to the
-next part. `packages/voice/test/local-helpers.test.ts`, 317th of 634 at e01c51ba, ran in
-`unit tests 1 of 2`; after four unit files were added it was 320th of 638 and ran in
-`unit tests 2 of 2`.
+uploads only the `.forerunner-dev` logs and `test-results/` that the job left; in the runs measured
+on 5 December, before and after the split, there were none, so no artifact was made. The secret scan
+with `--logs` reads the log folders of the machine it runs on, so each job that runs tests scans its
+own. vitest's `--shard` sorts the unit files by a hash of their path and cuts the sorted list into
+as many parts as there are shards: the parts hold every file once (with two shards, 317 and 317 of
+634 at e01c51ba, 319 and 319 of 638 at 8b716ba4; with three, 229, 228 and 228 of 685 on 2026-12-14,
+230, 229 and 229 of 688 on 2026-12-15, 230, 230 and 230 of 690 at the U-108 join that day, 231, 231
+and 230 of 692 after the split of `dependent-branches-merge.test.ts` and 231, 231 and 231 of 693 at
+the U-113 join, below). The same file set always splits the same way; adding or removing files can
+move a file near a cut to the next part. `packages/voice/test/local-helpers.test.ts`, 317th of 634
+at e01c51ba, ran in `unit tests 1 of 2`; after four unit files were added it was 320th of 638 and
+ran in `unit tests 2 of 2`.
 
 Inside a job vitest runs up to three files at a time on these runners (in the logs of the Windows
 unit jobs no more than three files ever overlap), each file on one worker, and a worker takes the
@@ -3799,7 +3800,9 @@ workflow's `build`, `ui-unit` and `window`, and on 2026-12-15 GitHub's API liste
 branch and no ruleset for the repository. `testenv/test/long-files-first.test.ts` checks that
 `unit-linux` runs `pnpm test:unit` with no `--shard`, scans and uploads its logs, that
 `check (ubuntu-latest)` keeps its name, and that only `unit-linux` and `unit-windows` have a step
-that runs `pnpm test:unit`; with the step put back into `check-linux` it fails.
+whose run text holds `pnpm test:unit` or `vitest run --project unit`, on the `run:` line, in a
+`run: |` block or after `&&`; with the step put back into `check-linux` in any of those forms it
+fails.
 
 Predictions at this run's step times (not measured runs), the job with the margin being the
 predicted job times 1.3:
@@ -3807,14 +3810,13 @@ predicted job times 1.3:
 | Job | Predicted (min) | With the margin (min) | Limit |
 | --- | --- | --- | --- |
 | `check (ubuntu-latest)` | 7.54 (29.13 less the unit step) | 9.8 | 45 |
-| `unit tests (ubuntu-latest)` | 22.6 (the unit step's 21.59, plus 1.02: set up without the Postgres container 0.04, checkout, pnpm, Node and Install 0.91, the log scan, upload and the job's end 0.07) | 29.4 | 45 |
+| `unit tests (ubuntu-latest)` | 22.6 (the unit step's 21.59, plus 1.02: set up without the Postgres container 0.04, checkout, pnpm, Node and Install 0.91, the log scan, upload and the job's end 0.07, read from `check (ubuntu-latest)`'s scan step, which scans the repository and the logs in one step, so it errs high: this job scans only the logs) | 29.4 | 45 |
 
 One job, not shards: 29.4 of 45 is not near the limit, and it reaches 45 with the margin when the
-unit step takes 33.6 minutes, 1.56 times this run's. The jobs run side by side, so a run still
-lasts as long as its longest job (here `unit tests 3 of 3 (windows-latest)`, 40.28 minutes, before
-its split). When
-the job comes near its limit it gets `--shard` as "How to change it" says; the step is bound by the
-sum of its files' times, so two shards would each take about half of it.
+unit step takes 33.6 minutes, 1.56 times this run's. The jobs run side by side, so a run still lasts
+as long as its longest job (here `unit tests 3 of 3 (windows-latest)`, 40.28 minutes, before its
+split). When the job comes near its limit it gets `--shard` as "How to change it" says; the step is
+bound by the sum of its files' times, so two shards would each take about half of it.
 
 ### The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)
 

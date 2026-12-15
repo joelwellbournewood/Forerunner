@@ -82,6 +82,37 @@ function ciJob(yml: string, id: string): string {
   const next = rest.slice(1).search(/\n {2}[a-z][a-z-]*:\n/);
   return next < 0 ? rest : rest.slice(0, next + 1);
 }
+/** Each step's `run:` text in one job: the rest of its line, or the lines of a `run: |` block. */
+function runTexts(job: string): string[] {
+  const lines = job.split("\n");
+  const out: string[] = [];
+  lines.forEach((line, i) => {
+    const m = /^( *)(?:- )?run: *(.*)$/.exec(line);
+    if (!m) return;
+    const indent = (m[1] ?? "").length;
+    const head = m[2] ?? "";
+    if (!/^[|>][+-]?$/.test(head)) {
+      out.push(head);
+      return;
+    }
+    const block: string[] = [];
+    for (const next of lines.slice(i + 1)) {
+      if (next.trim() !== "" && next.length - next.trimStart().length <= indent) break;
+      block.push(next.trim());
+    }
+    out.push(block.join("\n"));
+  });
+  return out;
+}
+/** A command that runs the unit tests: `pnpm test:unit`, or the vitest command it stands for. */
+const UNIT_RUN = /\bpnpm (?:run )?test:unit(?![\w:-])|\bvitest run\b.*--project[ =]unit(?![\w-])/;
+/** The ids of ci.yml's jobs with a step whose run text, anywhere in it, runs the unit tests. */
+function unitTestJobs(yml: string): string[] {
+  const jobs = yml.slice(yml.indexOf("\njobs:\n"));
+  return [...jobs.matchAll(/\n {2}([a-z][a-z-]*):\n/g)]
+    .map((m) => m[1] ?? "")
+    .filter((id) => runTexts(ciJob(jobs, id)).some((run) => UNIT_RUN.test(run)));
+}
 const LONGEST_FIRST = Object.entries(LONG_FILES)
   .sort((a, b) => b[1] - a[1])
   .map(([f]) => f);
@@ -174,11 +205,20 @@ describe('the unit files that take longest start first (testing.md, "The CI jobs
     expect(ciJob(yml, "check-linux")).toContain("    name: check (ubuntu-latest)\n");
     // The jobs with a step that runs the unit tests: the Linux one (every file, above) and the
     // Windows shards (every file once across them, above). No job runs them twice on one system.
-    const jobs = yml.slice(yml.indexOf("\njobs:\n"));
-    const runners = [...jobs.matchAll(/\n {2}([a-z][a-z-]*):\n/g)]
-      .map((m) => m[1] ?? "")
-      .filter((id) => /^ +run: pnpm test:unit\b/m.test(ciJob(jobs, id)));
-    expect(runners).toEqual(["unit-linux", "unit-windows"]);
+    expect(unitTestJobs(yml)).toEqual(["unit-linux", "unit-windows"]);
+    // A step is found however its run text holds the command: in a `run: |` block, after &&, or
+    // as the vitest command `pnpm test:unit` stands for.
+    const typecheck = "        run: pnpm typecheck\n";
+    const checkLinux = ciJob(yml, "check-linux");
+    expect(checkLinux).toContain(typecheck);
+    for (const run of [
+      "        run: |\n          pnpm typecheck\n          pnpm test:unit\n",
+      "        run: pnpm typecheck && pnpm test:unit\n",
+      "        run: pnpm typecheck && pnpm exec vitest run --project unit\n",
+    ]) {
+      const mutated = yml.replace(checkLinux, () => checkLinux.replace(typecheck, run));
+      expect(unitTestJobs(mutated), run).toEqual(["check-linux", "unit-linux", "unit-windows"]);
+    }
   });
 
   it("a path is relative to the root, with / on every OS", () => {
