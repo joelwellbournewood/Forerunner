@@ -4765,7 +4765,11 @@ limit exceeded" body and `X-RateLimit-Limit`, `X-RateLimit-Remaining: 0`, `X-Rat
 (now plus `resetSec`), `X-RateLimit-Used` and `X-RateLimit-Resource: core`; `null` ends it. With
 `resetSec` above the GitHub host's own wait (120 s) the daemon sees the limit. Used by
 `apps/ui/test/real-daemon-github-limit.test.ts` ("U-110: GitHub's rate limit on the pull request of
-a finished, paid task", W8j-lce-paidlimit) on the pull request's create.
+a finished, paid task", W8j-lce-paidlimit) on the pull request's create. The join with U-107 and
+U-112 (merge/step3-sg) is in the same case: while the work waits for the limit the Overview lists
+no pull request for the task, so there is no Merge to press or hold; after the next Start GitHub
+has one pull request with that title, the Overview lists it once with Merge, and the press merges
+it.
 
 The stand-in GitHub's git runs with `core.protectNTFS=false` (`testenv/src/githost/git.ts`), so it
 holds any name GitHub holds (`what?.md`, `a:b.txt`, `CON.txt`, `readme.md` beside `README.md`) on

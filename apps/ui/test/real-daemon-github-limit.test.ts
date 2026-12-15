@@ -1242,6 +1242,11 @@ describe("U-110: GitHub's rate limit on the pull request of a finished, paid tas
         expect(lifts).toContain(waiting[0]?.lifts);
       };
       await expectKeptForLimit();
+      // The join with U-107 and U-112: while its work is not on GitHub, the Overview offers no
+      // Merge for it, so no press can be made or held for it.
+      expect(
+        (await client.projectPullRequests(project.id)).waiting.map((r) => r.taskId),
+      ).not.toContain(paid.id);
       // The daemon starts again on the same home: the task reads the same.
       await rt.close();
       composed = await w.compose();
@@ -1264,6 +1269,31 @@ describe("U-110: GitHub's rate limit on the pull request of a finished, paid tas
           .map((e) => e.text)
           .join("\n"),
       ).not.toMatch(/limit/);
+
+      // The join with U-107 and U-112 (2026-12-15): the accept that kept the work and the Start
+      // that opened it opened one pull request between them; the Overview lists it once with its
+      // Merge, and the person's Merge (the press U-112 counts for Quit, merged in the background
+      // as U-107's presses are) merges it. Nothing is left for a later Start to open.
+      const paidPulls = async () =>
+        (await w.github.listPullRequests(w.REPO, { state: "all" })).filter((p) => p.title === PAID);
+      expect(await paidPulls()).toHaveLength(1);
+      const number = (await paidPulls())[0]?.number ?? 0;
+      const rows = (await client.projectPullRequests(project.id)).waiting.filter(
+        (r) => r.number === number,
+      );
+      expect(rows, JSON.stringify(rows)).toHaveLength(1);
+      expect(rows[0]?.merge?.canMerge).toBe(true);
+      const pressed = await client.mergePullRequest(project.id, number);
+      expect(pressed.state, pressed.sentence).toBe("queued");
+      expect(pressed.order).toContain(number);
+      await eventually(
+        async () => (await paidPulls())[0]?.merged === true,
+        "the paid task's pull request to be merged on GitHub",
+        async () => JSON.stringify(await paidPulls()),
+        60_000,
+      );
+      expect((await client.startCheck(project.id)).pullRequestsWaiting ?? []).toEqual([]);
+      expect(await paidPulls()).toHaveLength(1);
     } finally {
       w.host.primaryLimit = null;
       await settleSessions(rt);
