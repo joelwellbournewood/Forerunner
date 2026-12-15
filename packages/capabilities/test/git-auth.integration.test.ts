@@ -484,9 +484,10 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
         expect(upload, `${variant}: Forerunner's own upload ran`).toBeDefined();
         // Every request, the upload's batch and git's own push, carried exactly our token.
         expect(lfsBatch.length, `${variant}: the LFS batch was asked`).toBeGreaterThan(0);
-        expect(seen.filter((h) => !accepted(h)), `${variant}: requests without our token`).toEqual(
-          [],
-        );
+        expect(
+          seen.filter((h) => !accepted(h)),
+          `${variant}: requests without our token`,
+        ).toEqual([]);
         // What git-lfs read for that upload: the person's config and the upload's entries, in a
         // repository of its own (as `uploadLfs` makes one).
         const own = mkdtempSync(join(tmpdir(), "fr-lfs-config-"));
