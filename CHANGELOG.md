@@ -296,19 +296,28 @@ Problems and their status, released or not, are tracked in
   and a private one that moved says "... cannot be read now: it moved to another address."
   Before, git followed the move and sent your token to the new address, whatever server it was
   on (U-108, ADR 0124).
-- What a coding task's run writes into its folder's git can no longer send Forerunner's push of
-  its work to main or run a hook with your GitHub token. A run could write a push rule or a hook
-  into its folder's own git; Forerunner's push of the task's work then went to main, or the hook
-  ran on your computer during that push with your token. Forerunner now pushes a task's branch
-  only to the branch of the same name, never pushes the default branch, and runs no git hook on
-  its commits and pushes, the repository's own (husky, lint-staged) and Git LFS's included. It
-  uploads a task's files kept in Git LFS itself before the push; when it cannot (Git LFS is not
-  installed, a file's content is not on your computer, the repository's .lfsconfig keeps them
-  on another server, or the upload fails), it pushes nothing and the task says why. Still open
-  (docs/status/BLOCKERS.md): without Docker, a command in a run that turns git's proxy off can
-  push main with your own git sign-in; and a filter or diff driver a run names in its folder's
-  git runs on your computer, and a proxy or TLS setting there applies to Forerunner's push with
-  your token, with Docker too (U-108, ADR 0007).
+- What a coding task's run writes into its folder's git can no longer send Forerunner's push of its
+  work to main, or run a hook, a remote's command or an alternate refs command with your GitHub
+  token. A run could write a push rule, a hook or such a command into its folder's own git;
+  Forerunner's push of the task's work then went to main, or the hook or command ran on your
+  computer during Forerunner's push or fetch with your token in its environment. Forerunner now
+  pushes a task's branch only to the branch of the same name, never pushes the default branch, and
+  runs no git hook on its commits and pushes, the repository's own (husky, lint-staged) and Git
+  LFS's included. While a push or fetch carries your token, its git talks to remotes over http(s)
+  only and runs no alternate refs command, so a command a remote in the folder names (its
+  upload-pack, ssh, proxy or helper command) and an alternate refs command do not run then. It
+  refuses a push address with a line break or another control character in it. It uploads a task's
+  files kept in Git LFS itself before the push; when the task's commits hold Git LFS pointers it
+  cannot upload (Git LFS is not installed, a file's content is not on your computer, the
+  repository's .lfsconfig keeps them on another server, or the upload fails), it pushes nothing and
+  the task says why. Without Git LFS set up on your computer, a file the task adds is committed and
+  pushed as an ordinary file, as before. Still open (docs/status/BLOCKERS.md): without Docker, a
+  command in a run that turns git's proxy off can push main with your own git sign-in; and, with
+  Docker too, other commands a run names in its folder's git config still run on your computer when
+  Forerunner's git works in the folder (such as a filter or diff driver on its commits and the
+  review's diff, or a remote's upload-pack or an alternate refs command on a git command that does
+  not carry your token), and a proxy or TLS setting there applies to Forerunner's push with your
+  token (U-108, ADR 0007).
 - A server a task made that opens its port and then crashes (it fails to read its config, say)
   is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
   server that never listens is no longer sent back for "it stopped before it listened (exit

@@ -1,4 +1,5 @@
-import { errorMessage, redact } from "@forerunner/platform";
+import { errorMessage, ForerunnerError, redact } from "@forerunner/platform";
+import { PUSH_URL_CAUSE } from "./git.ts";
 import { type LfsPushRefusal, lfsPushRefusalOf } from "./lfs.ts";
 
 /**
@@ -53,8 +54,15 @@ const GITOPS_HEADER = /^git [^:\r\n]*? failed:\s*/i;
  */
 const LFS_UNREACHABLE = /dial tcp|no such host|i\/o timeout|connection (refused|reset)|timed out/i;
 
+/** U-108 round 3: whether `GitOps.push` refused a push URL holding a control character. */
+function pushUrlRefused(e: unknown): boolean {
+  return e instanceof ForerunnerError && e.details.cause === PUSH_URL_CAUSE;
+}
+
 export function pushFailure(e: unknown): PushFailure {
   const raw = errorMessage(e);
+  // U-108 round 3: nothing was sent anywhere; never a refusal of the account's access.
+  if (pushUrlRefused(e)) return { kind: "other", said: "" };
   // U-108 round 2: a push refused for its Git LFS files is never a refusal of the account's
   // access (its words are `lfsPushWords`), unless git-lfs could not reach the server at all.
   const lfs = lfsPushRefusalOf(e);
@@ -125,6 +133,9 @@ function hostLine(said: string, max = 80): string {
  * GitHub's own line, so the row's "Failed: …" (cut at 100 characters) reaches it.
  */
 export function pushFailedWords(repoName: string, _branch: string, e: unknown): string {
+  // U-108 round 3: a push address with a line break or another control character in it.
+  if (pushUrlRefused(e))
+    return `Forerunner did not push the work to ${repoName}: the push address in the task's folder holds a line break or another control character, which no real address has, so the task's run may have changed the folder's git settings. Cancel the task, and look at what it changed before you push its branch yourself.`;
   const failure = pushFailure(e);
   const lfs = lfsPushRefusalOf(e);
   if (lfs && failure.kind !== "unreachable")

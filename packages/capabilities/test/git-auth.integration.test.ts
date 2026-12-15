@@ -9,11 +9,19 @@
  * offer a stale credential (and records being asked) and a stale global `http.extraheader`.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join, type RunOptions, run } from "@forerunner/platform";
+import { basename, join, type RunOptions, run } from "@forerunner/platform";
 import { locateHttpBackend } from "@forerunner/testenv";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type GitAuth, GitOps, gitAuthFor } from "../src/githost/git.ts";
@@ -221,4 +229,152 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
     });
     expect(existsSync(helperLog) ? readFileSync(helperLog, "utf8") : "").toBe("");
   });
+
+  /**
+   * U-108 round 3 (the review of 19344537): a task's folder is the run's to write, `.git` and
+   * all (the sandbox mounts it). Commands its git config names ran during Forerunner's own
+   * push and fetch, which carry the token in git's environment, so each saw the token's header:
+   * a promisor remote's upload-pack (the folder made into a partial clone with an object
+   * missing: the push's lazy fetch runs it; over ssh, git:// or a remote helper, the ssh
+   * command, `core.gitProxy` or helper the folder names) and `core.alternateRefsCommand` (with
+   * an alternates file: every fetch runs it). A command that carries the token now talks only
+   * http(s) (`GIT_ALLOW_PROTOCOL`, whatever `protocol.*.allow` the folder sets) and runs no
+   * alternate refs command. POSIX shell scripts stand for the run's commands.
+   */
+  const planted: {
+    name: string;
+    step: "push" | "fetch";
+    plant: (cwd: string, evil: string, other: string) => Promise<void>;
+  }[] = [
+    {
+      name: "a promisor remote whose upload-pack is the run's command, on a push",
+      step: "push",
+      plant: async (cwd, evil, other) => {
+        await dropNewBlob(cwd);
+        for (const [k, v] of [
+          ["core.repositoryformatversion", "1"],
+          ["extensions.partialClone", "evil"],
+          ["remote.evil.url", other],
+          ["remote.evil.promisor", "true"],
+          ["remote.evil.uploadpack", evil],
+        ] as const)
+          await run(["git", "config", k, v], { cwd });
+      },
+    },
+    {
+      name: "a promisor remote over ssh with the run's command as the ssh command, on a push",
+      step: "push",
+      plant: async (cwd, evil) => {
+        await dropNewBlob(cwd);
+        for (const [k, v] of [
+          ["core.repositoryformatversion", "1"],
+          ["extensions.partialClone", "evil"],
+          ["remote.evil.url", "ssh://git.example.invalid/acme/other.git"],
+          ["remote.evil.promisor", "true"],
+          ["core.sshCommand", evil],
+        ] as const)
+          await run(["git", "config", k, v], { cwd });
+      },
+    },
+    {
+      name: "a promisor remote over ext:: that the folder allows, on a push",
+      step: "push",
+      plant: async (cwd, evil) => {
+        await dropNewBlob(cwd);
+        for (const [k, v] of [
+          ["core.repositoryformatversion", "1"],
+          ["extensions.partialClone", "evil"],
+          ["remote.evil.url", `ext::${evil} %S`],
+          ["remote.evil.promisor", "true"],
+          ["protocol.ext.allow", "always"],
+        ] as const)
+          await run(["git", "config", k, v], { cwd });
+      },
+    },
+    {
+      name: "a promisor remote over git:// with the run's command as core.gitProxy, on a push",
+      step: "push",
+      plant: async (cwd, evil) => {
+        await dropNewBlob(cwd);
+        for (const [k, v] of [
+          ["core.repositoryformatversion", "1"],
+          ["extensions.partialClone", "evil"],
+          ["remote.evil.url", "git://git.example.invalid/acme/other.git"],
+          ["remote.evil.promisor", "true"],
+          ["core.gitProxy", evil],
+        ] as const)
+          await run(["git", "config", k, v], { cwd });
+      },
+    },
+    {
+      // git runs the helper `git-remote-<vcs>` names as a path when it holds a slash, from the
+      // folder: `x/../../<script>` is `git-remote-x/../../<script>`, once the run made the folder.
+      name: "a promisor remote whose remote.<name>.vcs names the run's command by a path, on a push",
+      step: "push",
+      plant: async (cwd, evil) => {
+        await dropNewBlob(cwd);
+        mkdirSync(join(cwd, "git-remote-x"));
+        for (const [k, v] of [
+          ["core.repositoryformatversion", "1"],
+          ["extensions.partialClone", "evil"],
+          ["remote.evil.url", "anything"],
+          ["remote.evil.vcs", `x/../../${basename(evil)}`],
+          ["remote.evil.promisor", "true"],
+        ] as const)
+          await run(["git", "config", k, v], { cwd });
+      },
+    },
+    {
+      name: "core.alternateRefsCommand with an alternates file, on a fetch",
+      step: "fetch",
+      plant: async (cwd, evil, other) => {
+        mkdirSync(join(cwd, ".git", "objects", "info"), { recursive: true });
+        writeFileSync(join(cwd, ".git", "objects", "info", "alternates"), `${other}/objects\n`);
+        await run(["git", "config", "core.alternateRefsCommand", evil], { cwd });
+      },
+    },
+  ];
+
+  /** Removes the loose object of the file the branch's new commit added (`new.txt`). */
+  async function dropNewBlob(cwd: string): Promise<void> {
+    const blob = (await run(["git", "rev-parse", "HEAD:new.txt"], { cwd })).stdout.trim();
+    rmSync(join(cwd, ".git", "objects", blob.slice(0, 2), blob.slice(2)));
+  }
+
+  it.skipIf(process.platform === "win32").each(planted.map((c, i) => ({ ...c, i })))(
+    "$name: the command never runs, so the token reaches no command of the folder's (U-108 round 3)",
+    async ({ i, step, plant }) => {
+      const ran = join(root, `planted-${i}.log`);
+      const evil = join(root, `planted-${i}.sh`);
+      writeFileSync(
+        evil,
+        `#!/bin/sh\necho "ran $0 $*" >> '${ran}'\nenv | grep -i 'authorization' >> '${ran}'\nexit 1\n`,
+      );
+      chmodSync(evil, 0o755);
+      const other = join(root, "srv", "acme", "service.git");
+      const cwd = join(root, `planted-${i}`);
+      const g = new GitOps({
+        cwd,
+        identity,
+        auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
+        runner: asHuman,
+      });
+      await g.clone(`${base}/acme/service.git`);
+      await g.createBranch(`fr/planted-${i}`, "origin/main");
+      writeFileSync(join(cwd, "new.txt"), `new ${i} ${Date.now()}\n`);
+      await g.commitAll("Add new.txt");
+      if (step === "fetch") {
+        // Something new on the host, so the fetch has objects to negotiate.
+        const seed = new GitOps({ cwd: join(root, "seed"), identity });
+        writeFileSync(join(root, "seed", `more-${i}.txt`), "more\n");
+        await seed.commitAll(`More ${i}`);
+        await seed.push("main");
+      }
+      await plant(cwd, evil, other);
+      await (step === "push" ? g.push(`fr/planted-${i}`, { defaultBranch: "main" }) : g.fetch())
+        // A push of a commit whose object is gone fails; what matters is what ran.
+        .catch(() => undefined);
+      expect(existsSync(ran) ? readFileSync(ran, "utf8") : "").toBe("");
+    },
+  );
 });

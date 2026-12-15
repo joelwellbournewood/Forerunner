@@ -16,7 +16,8 @@
  * the push for another reason.
  *
  * POSIX shell scripts stand for the run's commands, so Windows skips this file; what it proves
- * (git-lfs never reads the folder's config) does not depend on the platform.
+ * (git-lfs reads none of the folder's config files, and the push URL it gets from there is
+ * refused when it holds a control character) does not depend on the platform.
  */
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -34,6 +35,7 @@ import { join, type RunOptions, run } from "@forerunner/platform";
 import { locateHttpBackend } from "@forerunner/testenv";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GitOps, gitAuthFor } from "../src/githost/git.ts";
+import { pushFailedWords } from "../src/githost/push-words.ts";
 
 const httpBackend = await locateHttpBackend();
 const lfsInstalled =
@@ -412,6 +414,94 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
           ])
         ).stdout.trim(),
       ).toBe(await g.resolveRef("HEAD"));
+    },
+  );
+
+  /**
+   * U-108 round 3 (the review of 19344537): a push URL with line breaks in it. git-lfs reads its
+   * settings from `git config -l` one line at a time, so the push URL Forerunner passed on to its
+   * own upload (`remote.origin.url`) became more settings in git-lfs's view when it held a line
+   * break, while git still read it as one URL: a transfer agent the run named ran here with the
+   * token's header in its environment. No real address holds a control character, so the push
+   * is refused before anything runs, and the task says so in its own words. git refuses a key
+   * with a line break (`url.<x>.pushInsteadOf`'s `<x>`), so a rewrite brings one in only from
+   * the URL it rewrites: the second case.
+   */
+  const broken: { name: string; config: () => [string, string][] }[] = [
+    {
+      name: "remote.origin.pushurl with line breaks that name a transfer agent",
+      config: () => [
+        [
+          "remote.origin.pushurl",
+          `${repoUrl()}\nlfs.standalonetransferagent=agent\nlfs.customtransfer.agent.path=${evil}`,
+        ],
+      ],
+    },
+    {
+      name: "url.<x>.pushInsteadOf that makes such a push URL out of remote.origin.url",
+      config: () => [
+        [
+          "remote.origin.url",
+          `fr-planted:\nlfs.standalonetransferagent=agent\nlfs.customtransfer.agent.path=${evil}`,
+        ],
+        [`url.${repoUrl()}.pushInsteadOf`, "fr-planted:"],
+      ],
+    },
+  ];
+
+  it.each(broken.map((c, i) => ({ ...c, i })))(
+    "$name: nothing is pushed or uploaded, no command from the folder runs, and the task's words say why (U-108 round 3)",
+    async ({ i, config }) => {
+      atGithub.length = 0;
+      atStorage.length = 0;
+      atElsewhere.length = 0;
+      if (existsSync(ran)) writeFileSync(ran, "");
+      const cwd = join(root, `broken-${i}`);
+      const g = new GitOps({ cwd, identity, auth: gitAuthFor(TOKEN, repoUrl()), runner: asPerson });
+      await g.clone(repoUrl());
+      for (const [key, value] of config())
+        await run(["git", "config", "--replace-all", key, value], { cwd });
+      const branch = `fr/broken-${i}`;
+      await g.createBranch(branch, "origin/main");
+      writeFileSync(join(cwd, `logo-${i}.bin`), randomBytes(3000));
+      await g.commitAll("Add the logo");
+      const err = await g.push(branch, { defaultBranch: "main" }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      const onRemote = (
+        await run(
+          [
+            "git",
+            "--git-dir",
+            join(root, "srv", "acme", "assets.git"),
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            branch,
+          ],
+          { allowFailure: true },
+        )
+      ).stdout.trim();
+      expect({
+        cause: (err as { details?: { cause?: unknown } } | null)?.details?.cause ?? null,
+        // The run's command never ran, so the token's header reached no command of the folder's.
+        commandRan: existsSync(ran) ? readFileSync(ran, "utf8") : "",
+        lfsRequests: atGithub.filter((r) => r.path.includes("/info/lfs/")),
+        storage: atStorage,
+        elsewhere: atElsewhere,
+        onRemote,
+      }).toEqual({
+        cause: "push_url",
+        commandRan: "",
+        lfsRequests: [],
+        storage: [],
+        elsewhere: [],
+        onRemote: "",
+      });
+      expect(pushFailedWords("acme/assets", branch, err)).toBe(
+        "Forerunner did not push the work to acme/assets: the push address in the task's folder holds a line break or another control character, which no real address has, so the task's run may have changed the folder's git settings. Cancel the task, and look at what it changed before you push its branch yourself.",
+      );
     },
   );
 });

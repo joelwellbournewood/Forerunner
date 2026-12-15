@@ -272,6 +272,35 @@ const FALLBACK_NAME = "Forerunner";
  */
 const NO_HOOKS = process.execPath;
 
+/**
+ * U-108 round 3 (the review of 19344537): `ForerunnerError.details.cause` of a push refused
+ * because the push URL the folder's git config gives holds a control character (its words are
+ * `pushFailedWords`'s). git-lfs reads its settings from `git config -l` one line at a time, so a
+ * push URL with a line break, passed on to Forerunner's own LFS upload (`uploadLfs`), became more
+ * settings there (a transfer agent the run named ran with the token's header in its
+ * environment), while git read it as one URL.
+ */
+export const PUSH_URL_CAUSE = "push_url";
+
+/**
+ * U-108 round 3: the transports a command that carries the token may use (`git()`), as
+ * `GIT_ALLOW_PROTOCOL`, which overrides every `protocol.*.allow` setting: http(s) only, so no
+ * transport that runs a command the folder's git config names does (a local path's
+ * upload-pack, ssh and its `core.sshCommand`, `ext::`, git:// through `core.gitProxy`, a remote
+ * helper `remote.<name>.vcs` names by a path). With it goes an empty `core.alternateRefsCommand`
+ * (a command-line setting, read after the folder's own): no alternate refs command runs.
+ */
+const TOKEN_PROTOCOLS = "http:https";
+
+/** Whether `text` holds a control character (U+0000 to U+001F, U+007F), as no real address does. */
+function holdsControlChar(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x20 || c === 0x7f) return true;
+  }
+  return false;
+}
+
 export interface RebaseResult {
   ok: boolean;
   conflicts: string[];
@@ -356,6 +385,15 @@ export class GitOps {
       Object.assign(env, gitConfigEnv(env, scope.key, tokenAuthHeader(this.opts.auth.token)));
       if (this.opts.auth.noRedirects)
         Object.assign(env, gitConfigEnv(env, "http.followRedirects", "false"));
+      // U-108 round 3 (the review of 19344537): a command the folder's git config names must not
+      // run with the token's header in its environment. A command that carries it talks only
+      // http(s) (`TOKEN_PROTOCOLS`): a promisor remote's lazy fetch over a local path, ssh,
+      // git:// or a remote helper ran the upload-pack, ssh command, proxy command or helper the
+      // folder named. And it runs no alternate refs command: with an alternates file, every
+      // fetch ran `core.alternateRefsCommand` (empty, git finds no command to run and reads no
+      // alternate refs).
+      env.GIT_ALLOW_PROTOCOL = TOKEN_PROTOCOLS;
+      Object.assign(env, gitConfigEnv(env, "core.alternateRefsCommand", ""));
     }
     const runner = this.opts.runner ?? run;
     if (this.opts.identity?.ready && COMMIT_MAKERS.has(args[0] ?? ""))
@@ -789,6 +827,10 @@ export class GitOps {
    * `defaultBranch` declared, a push to it is refused forced or not ("pushing main needs a
    * human"); only a first commit to an empty repository (`ensureBaseBranch`) or a new one
    * (`repo-create`) pushes its default branch, and they declare none.
+   *
+   * U-108 round 3: when it reads the push URL (to carry the token, or for LFS files), a push URL
+   * holding a control character is refused before anything is uploaded or pushed
+   * (`details.cause: PUSH_URL_CAUSE`).
    */
   async push(
     branch: string,
@@ -830,7 +872,17 @@ export class GitOps {
     let url: string | null = null;
     if (this.opts.auth?.token || pointers.length) {
       const r = await this.git(["remote", "get-url", "--push", remote]);
-      url = r.code === 0 ? r.stdout.trim() : null;
+      const raw = r.code === 0 ? r.stdout.replace(/\r?\n$/, "") : null;
+      // U-108 round 3: no real address holds a control character, and one with a line break
+      // became more settings in git-lfs's view of Forerunner's own upload (it reads
+      // `git config -l` one line at a time), a command the run named among them.
+      if (raw !== null && holdsControlChar(raw))
+        throw new ForerunnerError(
+          "validation",
+          `git push ${branch} refused: the push URL of ${remote} holds a control character`,
+          { details: { cause: PUSH_URL_CAUSE, remote } },
+        );
+      url = raw === null ? null : raw.trim();
     }
     if (pointers.length) await this.uploadLfs(branch, remote, pointers, url);
     this.must(await this.git(args, {}, url), `push ${branch}`);
@@ -928,15 +980,17 @@ export class GitOps {
 
   /**
    * U-108 round 2: upload the Git LFS files `pointers` name before `branch` is pushed, as
-   * git-lfs's pre-push hook did, with nothing of the folder's git config or hooks in play (`lfs.ts`
-   * says why): each file's content is copied out of the folder's LFS storage, checked against
-   * its pointer, into a repository of Forerunner's own in the temporary folder, and
+   * git-lfs's pre-push hook did, with none of the folder's git config files or hooks in play
+   * (`lfs.ts` says why): each file's content is copied out of the folder's LFS storage, checked
+   * against its pointer, into a repository of Forerunner's own in the temporary folder, and
    * `git lfs push --object-id` runs there. Its config names the push URL (`pushUrl`) as the
    * remote and pins the LFS address to the push URL's (`lfs.url`, `lfs.pushurl`) for an http(s)
    * remote, where the token's header is scoped to that address; `core.askPass` is emptied as
-   * `GIT_ASKPASS` is. Refused before git pushes, with the cause `lfs.ts` names, when git-lfs is
-   * not installed, a file's content is not here, the `.lfsconfig` on the branch keeps the files
-   * on another server, or the upload fails.
+   * `GIT_ASKPASS` is. The push URL is the one setting here from the folder, and `push()` has
+   * refused one with a control character before this runs (`PUSH_URL_CAUSE`). Refused before
+   * git pushes, with the cause `lfs.ts` names, when git-lfs is not installed, a file's content is
+   * not here, the `.lfsconfig` on the branch keeps the files on another server, or the upload
+   * fails.
    */
   private async uploadLfs(
     branch: string,

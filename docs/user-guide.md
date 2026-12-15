@@ -3163,15 +3163,28 @@ not answer:
   your repository's own commit hooks (husky, lint-staged, a `pre-commit` hook) and not Git
   LFS's hooks. A check your repository runs in a commit hook does not run on Forerunner's
   commits; your CI still runs on the task's pull request.
-- Files your repository keeps in Git LFS are uploaded by Forerunner itself, before it pushes a
-  task's branch, to the Git LFS storage of the repository it pushes to (on GitHub, the
-  repository's own, with your token). Settings in the task's folder and the repository's
-  `.lfsconfig` do not choose where they go.
-- When it cannot upload them, it pushes nothing: the task's row reads "Failed: Forerunner did not
-  push the work to ...", and the session log has the whole sentence, why and what to do. For
-  example: "Forerunner did not push the work to club/site: the task changed files kept in Git
-  LFS (logo.bin), and Git LFS is not installed on this computer, so it cannot upload them.
-  Install Git LFS from git-lfs.com, then press Try again." The other cases: the files have no
-  content on this computer, the repository's `.lfsconfig` keeps them on another server ("Push
-  the task's branch yourself, or cancel the task."), or the upload failed ("Check the GitHub
-  token in Settings and the repository's Git LFS storage on GitHub, then press Try again.").
+- With Git LFS set up on this computer (installed, and `git lfs install` run once), a file the
+  task adds that your repository keeps in Git LFS is committed as a Git LFS pointer, and
+  Forerunner uploads its content itself, before it pushes the task's branch, to the Git LFS
+  storage of the repository it pushes to (on GitHub, the repository's own, with your token).
+  Other Git LFS settings in the task's folder do not move the upload elsewhere, and the
+  repository's `.lfsconfig` cannot send it to another server (below).
+- Without Git LFS set up on this computer, such a file is committed and pushed as an ordinary
+  file, as before: Forerunner says nothing about it, and the pull request carries the whole file
+  where your repository would keep a pointer.
+- When the task's commits hold Git LFS pointers Forerunner cannot upload, it pushes nothing: the
+  task's row reads "Failed: Forerunner did not push the work to ...", and the session log has
+  the whole sentence, why and what to do. For example, when the task's run left pointers in its
+  commits and Git LFS is not installed here: "Forerunner did not push the work to club/site: the
+  task changed files kept in Git LFS (logo.bin), and Git LFS is not installed on this computer,
+  so it cannot upload them. Install Git LFS from git-lfs.com, then press Try again." The other
+  cases: the files have no content on this computer, the repository's `.lfsconfig` keeps them on
+  another server ("Push the task's branch yourself, or cancel the task."), or the upload failed
+  ("Check the GitHub token in Settings and the repository's Git LFS storage on GitHub, then
+  press Try again.").
+- A push address in the task's folder with a line break or another control character in it is
+  never used: no real address has one, so the task's run may have changed the folder's git
+  settings. Forerunner pushes nothing, and the task reads "Forerunner did not push the work to
+  club/site: the push address in the task's folder holds a line break or another control
+  character, which no real address has, so the task's run may have changed the folder's git
+  settings. Cancel the task, and look at what it changed before you push its branch yourself."

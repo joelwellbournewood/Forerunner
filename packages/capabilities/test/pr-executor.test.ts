@@ -3478,4 +3478,80 @@ describe("U-108 round 2: a task that changes files kept in Git LFS", { timeout: 
       );
     },
   );
+
+  // U-108 round 3 (the review of 19344537): the run writes a push URL with line breaks into its
+  // folder's git config. git-lfs reads its settings one line at a time, so the push URL Forerunner
+  // passed on to its own upload became more settings there: the transfer agent the run named ran
+  // here during the pull request step. POSIX shell script for the run's command.
+  it.skipIf(lfsAt || process.platform === "win32")(
+    `a push URL with line breaks that name a transfer agent: no command of the run's runs, no push and no pull request, and the task's words say why${lfsAt ? ` (skipped: ${lfsAt})` : ""}`,
+    async () => {
+      const person = join(mkdtempSync(join(tmpdir(), "fr-lfs-person-")), "person.gitconfig");
+      writeFileSync(person, "");
+      await run(["git", "lfs", "install", "--skip-repo"], {
+        env: { ...process.env, GIT_CONFIG_GLOBAL: person },
+      });
+      const ran = join(person, "..", "ran.log");
+      const evil = join(person, "..", "evil.sh");
+      writeFileSync(evil, `#!/bin/sh\necho "ran $0 $*" >> '${ran}'\nexit 1\n`);
+      chmodSync(evil, 0o755);
+      const res = await withEnv({ GIT_CONFIG_GLOBAL: person }, async () => {
+        const { w, task } = await lfsWorld({ GIT_CONFIG_GLOBAL: person });
+        const out = await exec(
+          w,
+          {},
+          {
+            ...innerWriting({}),
+            withWorktree: (dir: string) => ({
+              async execute() {
+                writeFileSync(join(dir, "logo.bin"), `${"logo ".repeat(600)}\n`);
+                await run(
+                  [
+                    "git",
+                    "config",
+                    "remote.origin.pushurl",
+                    `${w.bare}\nlfs.standalonetransferagent=agent\nlfs.customtransfer.agent.path=${evil}`,
+                  ],
+                  { cwd: dir },
+                );
+                return {
+                  outcome: "done",
+                  summary: "wrote files",
+                  costUsdMicro: 1000,
+                  checksPassed: true,
+                };
+              },
+            }),
+          },
+        ).execute(ctx(w, task));
+        const prs = await w.host.listPullRequests({ owner: "o", name: "sample" });
+        const branches = (
+          await run([
+            "git",
+            "--git-dir",
+            w.bare,
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/heads/",
+          ])
+        ).stdout.trim();
+        await w.store.close();
+        return { out, prs: prs.length, branches };
+      });
+      expect({
+        outcome: res.out.outcome,
+        prs: res.prs,
+        branches: res.branches,
+        folderCommandRan: existsSync(ran) ? readFileSync(ran, "utf8") : "",
+      }).toEqual({
+        outcome: "failed",
+        prs: 0,
+        branches: "refs/heads/main",
+        folderCommandRan: "",
+      });
+      expect(res.out.summary).toBe(
+        "Forerunner did not push the work to o/sample: the push address in the task's folder holds a line break or another control character, which no real address has, so the task's run may have changed the folder's git settings. Cancel the task, and look at what it changed before you push its branch yourself.",
+      );
+    },
+  );
 });

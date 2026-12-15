@@ -464,6 +464,45 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect(envs.map(redirects)).toEqual([["false"], [], [], []]);
   });
 
+  // U-108 round 3: git-auth.integration.test.ts plants each command (POSIX scripts); this pins
+  // the settings on every platform. A command that carries the token talks http(s) only,
+  // whatever `protocol.*.allow` the folder sets, and runs no alternate refs command.
+  it("a command that carries the token allows http(s) only and runs no alternate refs command; others keep git's defaults (U-108 round 3)", async () => {
+    const envs: NodeJS.ProcessEnv[] = [];
+    const runner = async (_argv: readonly string[], opts: RunOptions = {}): Promise<RunResult> => {
+      envs.push(opts.env ?? {});
+      return {
+        code: 0,
+        signal: null,
+        stdout: "",
+        stderr: "",
+        truncated: false,
+        timedOut: false,
+        durationMs: 1,
+      };
+    };
+    const shape = (env: NodeJS.ProcessEnv) => ({
+      allow: env.GIT_ALLOW_PROTOCOL ?? null,
+      alternateRefs: [...Array(Number(env.GIT_CONFIG_COUNT ?? 0)).keys()]
+        .filter((i) => env[`GIT_CONFIG_KEY_${i}`] === "core.alternateRefsCommand")
+        .map((i) => env[`GIT_CONFIG_VALUE_${i}`]),
+    });
+    const token = "ghp_protocoltokenvalueXXXXXXXXXXXXXXXXXXXXXX"; // not-a-secret
+    const url = "https://github.com/acme/service.git";
+    const cwd = join(tmpdir(), "nope");
+    await new GitOps({ cwd, auth: { token }, runner }).clone(url);
+    await new GitOps({ cwd, runner }).clone(url);
+    // A remote outside the token's origin gets no token, so git's own defaults stay.
+    await new GitOps({ cwd, auth: { token, origin: "https://github.com" }, runner }).clone(
+      "https://other.example/acme/service.git",
+    );
+    expect(envs.map(shape)).toEqual([
+      { allow: "http:https", alternateRefs: [""] },
+      { allow: null, alternateRefs: [] },
+      { allow: null, alternateRefs: [] },
+    ]);
+  });
+
   it("scopes fetch and push to the remote's own URL, keeps local commands token-free and names a missing token", async () => {
     const calls: { argv: string[]; env: NodeJS.ProcessEnv }[] = [];
     const remote = "https://github.com/acme/service.git";
@@ -777,6 +816,40 @@ describe("GitOps", { timeout: 120_000 }, () => {
       expect(existsSync(join(lfs.bare, "lfs"))).toBe(false);
     },
   );
+
+  // U-108 round 3 (the review of 19344537): git-lfs reads its settings from `git config -l` one
+  // line at a time, so a push URL with a line break, passed on to Forerunner's own upload, became
+  // more settings there (git-lfs-push.integration.test.ts has that case over HTTP with the
+  // token). No real address holds a control character: a push URL with any of them is refused
+  // before anything is uploaded or pushed. The commit carries a pointer the run wrote, so the
+  // push reads its URL without git-lfs (and without a token).
+  it("refuses a push whose push URL holds a control character, before anything is uploaded or pushed (U-108 round 3)", async () => {
+    const { bare } = await bareRepo();
+    const cwd = join(tmpdir(), `fr-git-ctl-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    const g = new GitOps({ cwd, identity });
+    await g.clone(bare);
+    writeFileSync(join(cwd, ".gitattributes"), "*.bin filter=lfs diff=lfs merge=lfs -text\n");
+    const oid = createHash("sha256").update("the logo").digest("hex");
+    for (const [i, ch] of ["\n", "\r", "\t", "\u001b", "\u007f", "\u0001"].entries()) {
+      await g.createBranch(`fr/ctl-${i}`, "origin/main");
+      writeFileSync(join(cwd, `logo-${i}.bin`), pointerText(oid, 8));
+      await g.commitAll(`Add pointer ${i}`);
+      await run(["git", "config", "remote.origin.pushurl", `${bare}${ch}x`], { cwd });
+      await expect(g.push(`fr/ctl-${i}`, { defaultBranch: "main" })).rejects.toMatchObject({
+        details: { cause: "push_url" },
+      });
+    }
+    // A push URL without one gets past that check, here to the LFS refusal (the pointer's
+    // content is not on this computer).
+    await run(["git", "config", "remote.origin.pushurl", bare], { cwd });
+    await expect(g.push("fr/ctl-0", { defaultBranch: "main" })).rejects.toMatchObject({
+      details: { cause: "lfs" },
+    });
+    const heads = (
+      await run(["git", "--git-dir", bare, "for-each-ref", "--format=%(refname)", "refs/heads/"])
+    ).stdout.trim();
+    expect(heads).toBe("refs/heads/main");
+  });
 
   // git-lfs takes one matching key and picks at random between `<url>` and `<url>/` (it reads
   // them as the same address), and reads an empty value as no header: `tokenScope()`'s empty
