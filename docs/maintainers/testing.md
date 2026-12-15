@@ -4865,8 +4865,12 @@ with U-111 (merge/step3-sg) is in the first case: the changed plan is shown once
 route names the card the Inbox lists; Needs you leaves it out), and after Approve, with every
 worker call held, the sitemap and README rows read 'Waiting for "Create the home page in
 index.html"' ("It runs once that is done.") with Pause, Edit, Change what it waits for and
-Cancel, no Answer; the Overview's Next never calls them ready, and no card of the project is
-open. A mutation that gave a waiting row Answer turned the case red.
+Cancel, no Answer, and no card of the project is open. The Overview's Next shows three lines,
+what runs and what can run before what waits, so with the home page running the person pauses the
+about and contact pages and the styles: Next's lines after the home page's are then 'Waiting for
+"Create the home page in index.html"' for the sitemap and the README, and "and 3 more". A mutation
+that gave a waiting row Answer turned the case red, and so did one that worded a waiting task as
+Ready in Next.
 
 Review of U-110: `FORERUNNER_BENCH_PLAN=sibling-loop` makes the pages plan's pages name each other
 (home: "index.html links about.html and contact.html"; about and contact: "about.html links

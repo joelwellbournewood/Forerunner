@@ -36,6 +36,7 @@ const SITEMAP = "List the pages in sitemap.xml";
 const README = "Write the README: what the site holds and how to open it";
 const ABOUT = "Write the about page in about.html";
 const CONTACT = "Write the contact page in contact.html";
+const STYLE = "Style the site in styles.css";
 
 async function siteWorld(initialFiles: Record<string, string>, plan = "sibling-files") {
   const work = mkdtempSync(join(tmpdir(), "fr-ui-real-planfiles-"));
@@ -158,7 +159,7 @@ describe("U-110: the plan check before Approve (X-6)", () => {
       expect(after[SITEMAP], JSON.stringify(after)).toEqual([HOME]);
       expect(after[README], JSON.stringify(after)).toEqual([HOME]);
       // The rest as planned: the styles waited on the home page already; the pages on nothing.
-      expect(after["Style the site in styles.css"]).toEqual([HOME]);
+      expect(after[STYLE]).toEqual([HOME]);
       expect(after[HOME]).toEqual([]);
       expect(after[ABOUT]).toEqual([]);
       expect(after[CONTACT]).toEqual([]);
@@ -187,7 +188,7 @@ describe("U-110: the plan check before Approve (X-6)", () => {
       try {
         await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
         // A task that waits for the task writing its file says so on its row, with no Answer
-        // (there is nothing to answer), and the Overview's Next never calls it ready.
+        // (there is nothing to answer).
         const rows = await client.tasks(project.id);
         for (const title of [SITEMAP, README]) {
           const row = rows.find((t) => t.title === title);
@@ -201,13 +202,34 @@ describe("U-110: the plan check before Approve (X-6)", () => {
             "cancel",
           ]);
         }
-        const summary = await client.projectSummary(project.id);
-        const next = summary.next ?? summary.nextSteps;
-        for (const title of [SITEMAP, README])
-          for (const line of next.filter((l) => l.includes(title)))
-            expect(line).toBe(`"${title}": Waiting for "${HOME}"`);
         // Nothing waits for an answer: no card of the project is open.
         expect(needsYouCards((await client.inbox(me.id)).requests, project.id, null)).toEqual([]);
+        // The Overview's Next shows three lines (what runs, then what can run, then what waits),
+        // so while the home page and the other two pages can run, the waiting tasks are in its
+        // "and 3 more". Once the home page's run has begun, the person pauses the about and
+        // contact pages and the styles (which waits for the home page too): the sitemap and the
+        // README are then in Next's lines, and Next words their wait as their rows do.
+        const rowOf = async (title: string) =>
+          (await client.tasks(project.id)).find((t) => t.title === title);
+        await eventually(
+          async () => ["claimed", "in_progress"].includes((await rowOf(HOME))?.status ?? ""),
+          "the home page's run to begin",
+          async () =>
+            JSON.stringify((await client.tasks(project.id)).map((t) => [t.title, t.status])),
+          60_000,
+        );
+        const act = async (title: string, action: "pause" | "resume") => {
+          const row = await rowOf(title);
+          await client.taskAction(row?.id ?? "", { version: row?.version ?? 0, action });
+        };
+        for (const title of [ABOUT, CONTACT, STYLE]) await act(title, "pause");
+        const { next } = await client.projectSummary(project.id);
+        expect(next?.slice(1), JSON.stringify(next)).toEqual([
+          `"${SITEMAP}": Waiting for "${HOME}"`,
+          `"${README}": Waiting for "${HOME}"`,
+          "and 3 more",
+        ]);
+        for (const title of [ABOUT, CONTACT, STYLE]) await act(title, "resume");
       } finally {
         release();
       }
