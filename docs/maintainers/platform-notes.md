@@ -170,10 +170,14 @@ dropped so ".git." is ".git") or the short name `git~1`; the joined path must al
 drive, capitals folded on Windows). `rules` is node's own `path` by default; a test passes
 `path.win32` or `path.posix`, so Windows' rules are walked on Linux. Off Windows a backslash and
 a ":" are plain characters, as git there keeps them (`ab:c.txt` is written as before).
-`linkOnTheWay(dir, abs)` names the first link (a Windows junction is one to `lstat`) from `dir`
-down to `abs`, `abs` included, or null; names not there yet end the walk (what makes them makes
-real folders), and an `abs` not strictly inside `dir` is refused as ".". `writableTreePath(dir,
-treePath)` is both. Used by capabilities' Local only walk (`keepLocalOnlyFromCheckout`,
+`linkOnTheWay(dir, abs)` names the first name from `dir` down to `abs` a write cannot go
+through, or null: a link (a Windows junction is one to `lstat`), `abs` included, and above `abs`
+a name that is not a folder (Git for Windows checks a link out as a file without the right to
+make links); names not there yet end the walk (what makes them makes real folders), and an `abs`
+not strictly inside `dir` is refused as ".". `writableTreePath(dir, treePath)` is both.
+`notWrittenSentence(paths)` is the markdown sentence for what a writer left out ("Not written:
+`notes/x.md`. Forerunner writes no file outside the repository's folder, into its .git folder or
+through a link."), at most five names, each a code span so a name carries no link. Used by capabilities' Local only walk (`keepLocalOnlyFromCheckout`,
 `dropKeptSame`) and by the writers in memory and runtime that join a tree's path or a fixed name
 onto a copy (memory.md, runtime.md). Tests: `test/tree-paths.test.ts` (Windows' and Linux's
 rules on every computer; real links off Windows).

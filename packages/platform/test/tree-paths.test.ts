@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   linkOnTheWay,
+  notWrittenSentence,
   strictlyInside,
   treePathUnder,
   writableTreePath,
@@ -116,4 +117,29 @@ describe("tree paths", () => {
       );
     },
   );
+
+  it("a file where a folder goes is on the way too (Git for Windows checks a link out as a file without the right to make links)", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "fr-tree-paths-"));
+    const copy = path.join(root, "copy");
+    mkdirSync(copy);
+    writeFileSync(path.join(copy, "notes"), "../outside\n");
+    expect(linkOnTheWay(copy, path.join(copy, "notes", "x.md"))).toBe("notes");
+    expect(linkOnTheWay(copy, path.join(copy, "notes"))).toBeNull();
+    expect(writableTreePath(copy, "notes/x.md")).toBeNull();
+    expect(writableTreePath(copy, "notes")).toBe(path.join(copy, "notes"));
+  });
+
+  it("the sentence names what was left out as code, so a name carries no link or formatting", () => {
+    expect(
+      notWrittenSentence(["a/../../outside.txt", ".git/hooks/post-checkout", "notes/x.md"]),
+    ).toBe(
+      "Not written: `a/../../outside.txt`, `.git/hooks/post-checkout` and `notes/x.md`. Forerunner writes no file outside the repository's folder, into its .git folder or through a link.",
+    );
+    expect(notWrittenSentence(["[x](https://example.test)`y`"])).toBe(
+      "Not written: `` [x](https://example.test)`y` ``. Forerunner writes no file outside the repository's folder, into its .git folder or through a link.",
+    );
+    expect(notWrittenSentence(["1", "2", "3", "4", "5", "6", "7"])).toMatch(
+      /^Not written: `1`, `2`, `3`, `4`, `5` and 2 more\. /,
+    );
+  });
 });

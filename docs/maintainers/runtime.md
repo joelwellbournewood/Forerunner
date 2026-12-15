@@ -9300,7 +9300,18 @@ no store, git host or file system, so the UI's fake daemon imports it).
   branch). `rebuildForTakeOver` (C4L-2): with this project's own scaffold pull request open and
   its marker one the project took over, the copy goes to the default branch with the files the
   branch added (its marker left out), the marker is replaced and the branch force-pushed with a
-  lease; the pull request gets 'Rebuilt on main for project <name>: …' with `tookOverLine`. The
+  lease; the pull request gets 'Rebuilt on main for project <name>: …' with `tookOverLine`. Each
+  file the branch added is written only where platform's `writableTreePath` allows (review of
+  c0f4b8ab): anyone who can push to the branch writes its tree, and the default branch may track
+  a link where the branch adds a folder (main's `notes -> ../outside-notes`, the branch's
+  `notes/x.md`: before, the file was written through the link beside the copy, or, where git
+  checks a link out as a file, the write failed and the scaffold with it). Such a file is left
+  out, logged (`notWritten`) and named in the comment and the description with
+  `notWrittenSentence` ("Not written: `notes/x.md`. Forerunner writes no file outside the
+  repository's folder, into its .git folder or through a link."). A branch whose tree holds a
+  "..", ".git" or (on Windows) a backslash name never reaches the rebuild: `checkout` puts the
+  copy on the branch first, and git refuses those names in any checkout (the doc scaffold fails
+  with git's "invalid path" and nothing is written); the rebuild checks them all the same. The
   copy is settled back on the default branch also when a step throws (before, a refused push left
   it on the scaffold branch, so `copyMarker` read this project's own marker). `isScaffoldBranch`
   reads both names (`isDocsBranch`, `isProjectDocsPr`, the take-over Undo's `DOCS_BRANCH`, and
@@ -11832,7 +11843,10 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   (`recordDocsOutcome`, `intake_at`), which `scaffoldLeftNoMarker` reads (L4i-left-8). The
   take-over's rebuild keeps a file main changed after the fork (L4i-left-14).
 - Tests: `loop-docs.test.ts`, `docs-scaffold.test.ts` (the guide on the branch, the take-over's
-  marker and guide, L4i-left-14 over real git), `intake.test.ts` (dated record, mark, guide,
+  marker and guide, L4i-left-14 over real git; "a take-over's rebuild of the scaffold branch
+  writes nothing through a link the default branch tracks" and "a scaffold branch whose tree
+  holds '..' and '.git' names never reaches the take-over's rebuild", raw trees on the stand-in),
+  `intake.test.ts` (dated record, mark, guide,
   no status file), `person-questions-daemon.test.ts` (the card names the dated file),
   `loop-critic.test.ts` (drift without status or guide; the guide line in the evidence), and
   `apps/ui/test/two-installs.test.ts` "w8-repo-guide, wave 8" (two homes on the stand-in).

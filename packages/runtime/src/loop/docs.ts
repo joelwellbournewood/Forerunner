@@ -64,8 +64,10 @@ import {
   isAbsolute,
   join,
   log,
+  notWrittenSentence,
   safeSegment,
   WINDOWS_REFUSES_SENTENCE,
+  writableTreePath,
 } from "@forerunner/platform";
 import type { ProjectRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import {
@@ -1209,11 +1211,11 @@ export class ProjectDocs implements ProjectDocsPort {
     // C4L-2: a take-over while this project's own scaffold pull request is open. The branch is
     // rebuilt on the default branch with the files it added (a person's edits on it included),
     // so the pull request's only change to the marker is the replaced one, and it merges.
-    const rebuilt = opts.rebuild
-      ? true
-      : existingPr
+    const takeOver =
+      !opts.rebuild && existingPr
         ? await this.rebuildForTakeOver(project, target, git, dir, branch)
-        : false;
+        : null;
+    const rebuilt = opts.rebuild ? true : takeOver !== null;
     // W8a-left-20: Forerunner's part of the guide as the branch had it, so the words below say
     // what changed in it.
     const guideBefore = readGuidePart(dir);
@@ -1283,7 +1285,7 @@ export class ProjectDocs implements ProjectDocsPort {
       });
       const notes = `${markerNote}${guideWords(res, removed)}${
         left.length ? `\n\nLeft to the tasks that write them: ${left.join(", ")}` : ""
-      }`;
+      }${takeOver?.length ? `\n\n${notWrittenSentence(takeOver)}` : ""}`;
       const commit = await git.commitAll(`${words.title}\n\n${words.list}`);
       // D-L4-24: a branch this project owns that GitHub already has (a merged or closed pull
       // request's, or the open one rebuilt) is replaced with a lease on the head just fetched;
@@ -1344,7 +1346,10 @@ export class ProjectDocs implements ProjectDocsPort {
    * open scaffold pull request still carries the marker it took over, the copy is put on the
    * default branch with the files that branch added (the marker left as the default branch has
    * it), so `mark()` replaces exactly that marker and the push replaces the branch with a lease.
-   * False when there is nothing to rebuild.
+   * Null when there is nothing to rebuild; else the branch's files left out (review of
+   * c0f4b8ab): anyone who can push to the branch writes its tree, and a path with a ".." or
+   * ".git" name, or one a link of the default branch's would carry elsewhere, is never written
+   * (`writableTreePath`), so no branch writes a file outside the copy or into its git.
    */
   private async rebuildForTakeOver(
     project: ProjectRow,
@@ -1352,13 +1357,13 @@ export class ProjectDocs implements ProjectDocsPort {
     git: GitOps,
     dir: string,
     branch: string,
-  ): Promise<boolean> {
+  ): Promise<string[] | null> {
     const took = (tookOverOf(project)?.projects ?? []).map((id) => id.toLowerCase());
-    if (!took.length) return false;
+    if (!took.length) return null;
     const onBranch = parseInstallMarker(
       (await git.fileAt(`origin/${branch}`, INSTALL_MARKER_FILE)) ?? "",
     );
-    if (!onBranch || !took.includes(onBranch.project.toLowerCase())) return false;
+    if (!onBranch || !took.includes(onBranch.project.toLowerCase())) return null;
     const base = `origin/${target.base}`;
     // L4i-left-14: a file the default branch changed after the branch left it (another
     // Forerunner's merged docs, D9) keeps the default branch's version; only what the branch
@@ -1381,18 +1386,25 @@ export class ProjectDocs implements ProjectDocsPort {
       added.set(file, text);
     }
     await this.switchCopy(git, dir, branch, base);
+    const notWritten: string[] = [];
     for (const [file, text] of added) {
-      const abs = join(dir, fromPosix(file));
+      // Checked on the copy as the default branch left it: its links are on disk now.
+      const abs = writableTreePath(dir, file);
+      if (!abs) {
+        notWritten.push(file);
+        continue;
+      }
       mkdirSync(join(abs, ".."), { recursive: true });
       writeFileSync(abs, text, "utf8");
     }
     this.logger.info("scaffold branch rebuilt on the default branch for a take-over", {
       projectId: project.id,
       branch,
-      files: added.size,
+      files: added.size - notWritten.length,
       keptFromDefaultBranch: keptMain,
+      ...(notWritten.length ? { notWritten } : {}),
     });
-    return true;
+    return notWritten;
   }
 
   /**

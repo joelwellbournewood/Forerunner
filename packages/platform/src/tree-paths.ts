@@ -65,12 +65,14 @@ export function treePathUnder(
 }
 
 /**
- * The first name on the way from `dir` down to `abs` that is a link (a Windows junction is one
- * to `lstat`), relative to `dir` with "/"; null when there is none. A write, a rename or a
- * removal at `abs` through such a name would land wherever the link points: git never writes
- * beyond a link it checked out, and neither does Forerunner. `abs` itself counts as on the way.
- * Names that do not exist yet end the walk: what makes them makes real folders. `abs` not
- * strictly inside `dir` is refused as a whole ("." is returned).
+ * The first name on the way from `dir` down to `abs` that a write cannot go through, relative to
+ * `dir` with "/"; null when there is none. That is a link (a Windows junction is one to
+ * `lstat`): a write, a rename or a removal through it would land wherever it points, and git
+ * never writes beyond a link it checked out, nor does Forerunner. Above `abs` it is also a name
+ * that is not a folder (a file where a folder goes, as Git for Windows checks out a link without
+ * the right to make one). `abs` itself counts as on the way. Names that do not exist yet end the
+ * walk: what makes them makes real folders. `abs` not strictly inside `dir` is refused as a
+ * whole ("." is returned).
  */
 export function linkOnTheWay(dir: string, abs: string): string | null {
   if (!strictlyInside(dir, abs)) return ".";
@@ -78,23 +80,50 @@ export function linkOnTheWay(dir: string, abs: string): string | null {
   let at = path.resolve(dir);
   for (let i = 0; i < names.length; i++) {
     at = path.join(at, names[i] as string);
-    let link: boolean;
+    let st: ReturnType<typeof lstatSync>;
     try {
-      link = lstatSync(at).isSymbolicLink();
+      st = lstatSync(at);
     } catch {
       return null;
     }
-    if (link) return names.slice(0, i + 1).join("/");
+    if (st.isSymbolicLink() || (i < names.length - 1 && !st.isDirectory()))
+      return names.slice(0, i + 1).join("/");
   }
   return null;
 }
 
 /**
  * Where a file of a repository's tree may be written (made, replaced or removed) under `dir`:
- * `treePathUnder`, and no link on the way (`linkOnTheWay`). Null when either refuses; the
- * caller leaves that file out and says so.
+ * `treePathUnder`, and nothing on the way a write cannot go through (`linkOnTheWay`). Null when
+ * either refuses; the caller leaves that file out and says so (`notWrittenSentence`).
  */
 export function writableTreePath(dir: string, treePath: string): string | null {
   const abs = treePathUnder(dir, treePath);
   return abs && linkOnTheWay(dir, abs) === null ? abs : null;
+}
+
+/** `text` as a markdown code span, whatever backticks it holds. */
+function codeSpan(text: string): string {
+  const runs = text.match(/`+/g) ?? [];
+  const fence = "`".repeat(Math.max(0, ...runs.map((r) => r.length)) + 1);
+  const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+/**
+ * The sentence for the files of a tree a writer left out (`writableTreePath` refused them), as
+ * markdown for a pull request or its comment: at most five names, each as code, so a name can
+ * carry no link or formatting. "Not written: `a/../../x.txt` and `notes/x.md`. Forerunner writes
+ * no file outside the repository's folder, into its .git folder or through a link."
+ */
+export function notWrittenSentence(paths: readonly string[]): string {
+  const shown = paths.slice(0, 5).map(codeSpan);
+  const more = paths.length - shown.length;
+  const list =
+    more > 0
+      ? `${shown.join(", ")} and ${more} more`
+      : shown.length <= 1
+        ? (shown[0] ?? "")
+        : `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
+  return `Not written: ${list}. Forerunner writes no file outside the repository's folder, into its .git folder or through a link.`;
 }

@@ -1,9 +1,24 @@
-import { chmodSync, existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { GitOps, MemoryGitHost } from "@forerunner/capabilities";
 import { docFile, parseDocFrontmatter, STANDARD_DOCS, scaffoldDocs } from "@forerunner/memory";
-import { appDirs, fromPosix, join, run, SimulatedClock } from "@forerunner/platform";
+import {
+  appDirs,
+  fromPosix,
+  join,
+  notWrittenSentence,
+  run,
+  SimulatedClock,
+} from "@forerunner/platform";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
@@ -1030,6 +1045,219 @@ describe("l4-github-link, run L4: the scaffold's branch starts from the default 
       ).toBe(project.id);
     } finally {
       await w.rt.close();
+    }
+  }, 90_000);
+
+  /** Everything under `root` but `skip` and what is under it, relative with "/". */
+  const listUnder = (root: string, skip: string): string[] => {
+    const out: string[] = [];
+    const walk = (dir: string, prefix: string) => {
+      for (const name of readdirSync(dir).sort()) {
+        const rel = prefix ? `${prefix}/${name}` : name;
+        if (join(dir, name) === skip) continue;
+        out.push(rel);
+        const st = lstatSync(join(dir, name));
+        if (st.isDirectory() && !st.isSymbolicLink()) walk(join(dir, name), rel);
+      }
+    };
+    walk(root, "");
+    return out;
+  };
+
+  type RawEntry = { mode: string; name: string; sha: string };
+
+  /**
+   * Kites' project on o/<name> with its own scaffold pull request open (Kite club's marker on
+   * its branch), and a commit written as raw trees (what git's own checks refuse: ".." and ".git"
+   * names) on the scaffold branch and on main, each given the git of the bare repository; then
+   * Take it over. Returns what a check needs.
+   */
+  async function takeOverWith(
+    name: string,
+    hostile: {
+      branch: (git: RawGit) => Promise<RawEntry[]>;
+      main?: (git: RawGit) => Promise<RawEntry[]>;
+    },
+  ) {
+    const w = await world();
+    const kite = await w.repo(name);
+    await kite.commit(
+      "main",
+      { "README.md": "# kite\n", [INSTALL_MARKER_FILE]: mk(KITE, "Kite club") },
+      "Kite club",
+    );
+    const project = await w.rt.store.project.insert({
+      name: "Kites",
+      goal: "g",
+      repos: [`o/${name}`],
+      author_human: w.rt.human.id,
+    });
+    await w.rt.docs.scaffoldProject(project);
+    const [pr] = await w.host.listPullRequests({ owner: "o", name }, { state: "open" });
+    expect(pr?.head.ref).toBe(DOCS_SCAFFOLD_BRANCH);
+    const git = rawGit(kite.bare);
+    await git.commitOn(
+      DOCS_SCAFFOLD_BRANCH,
+      [...(await git.entriesOf(DOCS_SCAFFOLD_BRANCH)), ...(await hostile.branch(git))],
+      "hostile",
+    );
+    if (hostile.main)
+      await git.commitOn(
+        "main",
+        [...(await git.entriesOf("main")), ...(await hostile.main(git))],
+        "main",
+      );
+    const branchHead = await head(kite.bare, DOCS_SCAFFOLD_BRANCH);
+    const copy = w.rt.docs.copyDir(project.id);
+    const beside = join(copy, "..");
+    // The person's folder beside the copies, where the link of the test below points.
+    mkdirSync(join(beside, "outside-notes"));
+    const before = listUnder(beside, copy);
+    const taken = await w.post("/commands/execute", {
+      commands: [{ name: "repo.take_over", params: { project: project.id } }],
+      wordsUsed: "Take it over (Overview)",
+      source: "ui",
+      projectId: project.id,
+      confirm: "tap",
+    });
+    expect((await json(taken)).status).toBe("done");
+    const comments = async () =>
+      (await w.host.listPullRequestComments({ owner: "o", name }, pr?.number ?? 0)).map(
+        (c) => c.body,
+      );
+    return { w, kite, project, copy, beside, before, branchHead, comments };
+  }
+
+  type RawGit = ReturnType<typeof rawGit>;
+
+  /** Raw git objects in a bare repository: blobs, trees as given, commits on a branch. */
+  function rawGit(bare: string) {
+    const scratch = mkdtempSync(join(tmpdir(), "fr-raw-trees-"));
+    let trees = 0;
+    const g = async (args: string[], input?: string) => {
+      const r = await run(
+        ["git", "--git-dir", bare, ...args],
+        input === undefined ? {} : { input },
+      );
+      expect(r.code, r.stderr).toBe(0);
+      return r.stdout.trim();
+    };
+    const tree = async (entries: RawEntry[]) => {
+      const key = (e: RawEntry) => (e.mode === "40000" ? `${e.name}/` : e.name);
+      const sorted = [...entries].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+      const body = join(scratch, `tree-${++trees}`);
+      writeFileSync(
+        body,
+        Buffer.concat(
+          sorted.map((e) =>
+            Buffer.concat([Buffer.from(`${e.mode} ${e.name}\0`), Buffer.from(e.sha, "hex")]),
+          ),
+        ),
+      );
+      return g(["hash-object", "-w", "-t", "tree", "--literally", body]);
+    };
+    return {
+      blob: (text: string) => g(["hash-object", "-w", "--stdin"], text),
+      tree,
+      /** A tree's own entries, as `tree` takes them. */
+      entriesOf: async (ref: string): Promise<RawEntry[]> =>
+        (await g(["ls-tree", ref])).split(/\r?\n/).map((line) => {
+          const [meta, name] = line.split("\t") as [string, string];
+          const [mode, , sha] = meta.split(" ") as [string, string, string];
+          return { mode: mode.replace(/^0+/, ""), name, sha };
+        }),
+      commitOn: async (branch: string, entries: RawEntry[], message: string) => {
+        const parent = await g(["rev-parse", branch]);
+        const sha = await g([
+          "-c",
+          "user.name=Hostile",
+          "-c",
+          "user.email=h@example.test",
+          "commit-tree",
+          await tree(entries),
+          "-p",
+          parent,
+          "-m",
+          message,
+        ]);
+        await g(["update-ref", `refs/heads/${branch}`, sha]);
+      },
+    };
+  }
+
+  it("a take-over's rebuild of the scaffold branch writes nothing through a link the default branch tracks: the file is left out, and the pull request says so (review of c0f4b8ab)", async () => {
+    // Before: the rebuild wrote join(copy, file) for each file `git diff --name-only
+    // main...branch` listed, with the branch's content, on the copy as main left it. Main
+    // tracks `notes -> ../outside-notes` (GitHub takes a link) where the branch, which anyone
+    // who can push to it writes, adds `notes/x.md`: the file was written in the person's folder
+    // beside the copies. Where git checks a link out as a file (Windows without the right to
+    // make links), the write failed and the whole scaffold with it.
+    const t = await takeOverWith("kite4", {
+      branch: async (git) => [
+        {
+          mode: "40000",
+          name: "notes",
+          sha: await git.tree([
+            { mode: "100644", name: "x.md", sha: await git.blob("# Through the link\n") },
+          ]),
+        },
+      ],
+      main: async (git) => [
+        { mode: "120000", name: "notes", sha: await git.blob("../outside-notes") },
+      ],
+    });
+    try {
+      expect(listUnder(t.beside, t.copy)).toEqual(t.before);
+      // The rebuild went on: the branch is on main with the replaced marker and the docs it
+      // added, and the comment names what was left out.
+      expect(await isAncestor(t.kite.bare, "main", DOCS_SCAFFOLD_BRANCH)).toBe(true);
+      expect(
+        parseInstallMarker(
+          (await show(t.kite.bare, DOCS_SCAFFOLD_BRANCH, INSTALL_MARKER_FILE)) ?? "",
+        )?.project,
+      ).toBe(t.project.id);
+      expect(await show(t.kite.bare, DOCS_SCAFFOLD_BRANCH, "docs/overview.md")).not.toBeNull();
+      const rebuilt = (await t.comments()).find((c) => c.startsWith("Rebuilt on main")) ?? "";
+      expect(rebuilt).toContain(notWrittenSentence(["notes/x.md"]));
+    } finally {
+      await t.w.rt.close();
+    }
+  }, 90_000);
+
+  it("a scaffold branch whose tree holds '..' and '.git' names never reaches the take-over's rebuild: git refuses to check it out on every computer, so nothing beside the copy or in its git changes and the branch stays as it was", async () => {
+    // The review of c0f4b8ab found `git diff --name-only` lists `a/../../outside.txt` and
+    // `.git/hooks/post-checkout` and `git cat-file` reads them, so the rebuild would write them;
+    // the rebuild runs only once the copy is on the branch, which git refuses for such names.
+    // The rebuild checks each path all the same (platform's writableTreePath).
+    const t = await takeOverWith("kite5", {
+      branch: async (git) => {
+        const escaped = await git.tree([
+          { mode: "100644", name: "outside.txt", sha: await git.blob("escaped\n") },
+        ]);
+        const up = await git.tree([{ mode: "40000", name: "..", sha: escaped }]);
+        const hooks = await git.tree([
+          { mode: "100755", name: "post-checkout", sha: await git.blob("#!/bin/sh\necho owned\n") },
+        ]);
+        return [
+          {
+            mode: "40000",
+            name: "a",
+            sha: await git.tree([{ mode: "40000", name: "..", sha: up }]),
+          },
+          {
+            mode: "40000",
+            name: ".git",
+            sha: await git.tree([{ mode: "40000", name: "hooks", sha: hooks }]),
+          },
+        ];
+      },
+    });
+    try {
+      expect(listUnder(t.beside, t.copy)).toEqual(t.before);
+      expect(existsSync(join(t.copy, ".git", "hooks", "post-checkout"))).toBe(false);
+      expect(await head(t.kite.bare, DOCS_SCAFFOLD_BRANCH)).toBe(t.branchHead);
+    } finally {
+      await t.w.rt.close();
     }
   }, 90_000);
 });
