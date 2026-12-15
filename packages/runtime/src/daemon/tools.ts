@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import {
   ForerunnerError,
   gitFolderRefusal,
@@ -7,6 +7,7 @@ import {
   join,
   resolve,
   run,
+  writeFileInFolder,
 } from "@forerunner/platform";
 import { z } from "zod";
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
@@ -65,8 +66,19 @@ export function fileTools(): ToolRegistry {
     pathFields: ["path"],
     async execute(input, ctx) {
       const abs = inside(ctx, input.path, { write: true });
-      mkdirSync(join(abs, ".."), { recursive: true });
-      writeFileSync(abs, input.content);
+      // U-114 review: checked above, then written by a walk that holds each folder on the way
+      // open (`writeFileInFolder`), so a link a command of the run swaps in between the check
+      // and the write cannot carry the write into .git or out of the folder.
+      const root = ctx.allowedPaths.find((r) => isInside(r, abs)) ?? abs;
+      writeFileInFolder(root, abs, input.content, {
+        refuse: (reason) =>
+          new ForerunnerError(
+            "path_not_allowed",
+            reason === "git"
+              ? gitFolderRefusal(input.path)
+              : `path outside the worktree: ${input.path}`,
+          ),
+      });
       return { content: `wrote ${input.path} (${input.content.length} chars)` };
     },
   };

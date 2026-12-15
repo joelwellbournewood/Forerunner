@@ -1,5 +1,4 @@
-import { constants } from "node:fs";
-import { lstat, mkdir, open, readFile, readlink, realpath, stat } from "node:fs/promises";
+import { lstat, readFile, readlink, realpath, stat } from "node:fs/promises";
 import {
   dirname,
   ForerunnerError,
@@ -12,6 +11,7 @@ import {
   relative,
   resolve,
   toPosix,
+  writeFileInFolder,
 } from "@forerunner/platform";
 
 /**
@@ -145,36 +145,35 @@ export function refuseGitFolderWrite(worktree: string, relPath: string): void {
 }
 
 /**
- * Write a text file inside the worktree with LF endings, creating parents. The final open
- * uses O_NOFOLLOW where the OS has it (Linux, macOS) so a link planted between the walk and
- * the write cannot redirect it; Windows has no equivalent flag and relies on the walk.
- * Never into a git folder (`refuseGitFolderWrite`, U-114).
+ * Write a text file inside the worktree with LF endings, creating parents. Checked first
+ * (`containPathReal`, `refuseGitFolderWrite`), then written by `writeFileInFolder`, which walks
+ * the path one name at a time and reads each link itself: on Linux it holds each folder on the
+ * way open, so a link planted between the checks and the write cannot carry it out of the
+ * worktree or into a git folder (U-114 review); elsewhere it is the same walk by path, with
+ * O_NOFOLLOW on the file where the OS has it (macOS). Never into a git folder (U-114).
  */
 export async function writeWorktreeFile(
   worktree: string,
   relPath: string,
   content: string,
 ): Promise<void> {
-  const { host } = await containPathReal(worktree, relPath);
+  await containPathReal(worktree, relPath);
   refuseGitFolderWrite(worktree, relPath);
-  await mkdir(dirname(host), { recursive: true });
-  const flags =
-    constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0);
-  let fh: Awaited<ReturnType<typeof open>>;
-  try {
-    fh = await open(host, flags, 0o644);
-  } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
-    if (code === "ELOOP" || code === "EMLINK") {
-      throw refuse(relPath, "target became a symbolic link during the write");
-    }
-    throw e;
-  }
-  try {
-    await fh.writeFile(normalizeNewlines(content), "utf8");
-  } finally {
-    await fh.close();
-  }
+  writeFileInFolder(
+    resolve(worktree),
+    containPath(worktree, relPath).host,
+    normalizeNewlines(content),
+    {
+      mode: 0o644,
+      refuse: (reason) =>
+        refuse(
+          relPath,
+          reason === "git"
+            ? "inside a git folder, which is read-only for a run"
+            : "escapes the worktree",
+        ),
+    },
+  );
 }
 
 /** True when the path exists inside the worktree; throws `path_not_allowed` for escapes. */

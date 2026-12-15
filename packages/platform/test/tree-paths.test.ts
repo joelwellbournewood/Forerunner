@@ -183,6 +183,12 @@ describe("a run's write into a git folder (U-114)", () => {
       "git~1",
       "GIT~1",
       "git~1 ",
+      // A ":" opens a stream of the same folder on Windows (NTFS, CVE-2019-1352): git's own
+      // check reads ".git" followed by ":" as ".git", and refuses it on Linux too.
+      ".git::$INDEX_ALLOCATION",
+      ".git:$I30:$INDEX_ALLOCATION",
+      ".GIT. :x",
+      "git~1::$INDEX_ALLOCATION",
     ])
       expect(isGitFolderName(n), n).toBe(true);
     for (const n of [
@@ -196,6 +202,8 @@ describe("a run's write into a git folder (U-114)", () => {
       "git~",
       "git~2",
       "a.git.",
+      "a.git:x",
+      ".gitx:y",
     ])
       expect(isGitFolderName(n), n).toBe(false);
   });
@@ -233,6 +241,18 @@ describe("a run's write into a git folder (U-114)", () => {
     }
     // A backslash is a folder break on Windows: "sub\\.git\\config" is the nested git's config.
     expect(inGitFolder(copyWin, `${copyWin}\\sub\\.git\\config`, win)).toBe(true);
+    // NTFS opens ".git::$INDEX_ALLOCATION" and ".git:$I30:$INDEX_ALLOCATION" as the folder .git
+    // itself (CVE-2019-1352), and so does Windows' short name with a stream; git's is_ntfs_dotgit
+    // reads them as .git, so a write there is a write into git's folder.
+    for (const p of [
+      `${copyWin}\\.git::$INDEX_ALLOCATION\\config`,
+      `${copyWin}\\.git:$I30:$INDEX_ALLOCATION\\hooks\\pre-commit`,
+      `${copyWin}\\GIT~1::$INDEX_ALLOCATION\\config`,
+      `${copyWin}\\git~2:$I30:$INDEX_ALLOCATION\\config`,
+      `${copyWin}\\sub\\.Git. ::$INDEX_ALLOCATION\\config`,
+    ])
+      expect(inGitFolder(copyWin, p, win), p).toBe(true);
+    expect(inGitFolder(copyPosix, `${copyPosix}/.git::$INDEX_ALLOCATION/config`, posix)).toBe(true);
   });
 
   it.skipIf(process.platform === "win32")(

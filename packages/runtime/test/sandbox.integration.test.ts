@@ -2,8 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { errorMessage, join, run } from "@forerunner/platform";
+import { errorMessage, ForerunnerError, join, run } from "@forerunner/platform";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ToolSpec } from "../src/agent/tools.ts";
+import { fileTools } from "../src/daemon/tools.ts";
 import { ContainerSandbox, type EgressRoute } from "../src/sandbox/container.ts";
 import { detectSandboxEngine } from "../src/sandbox/detect.ts";
 import type { EgressDecision } from "../src/sandbox/egress-proxy.ts";
@@ -523,9 +525,11 @@ describe.skipIf(ready.engine === null || gitImageMissing !== null)(
       const fs = await import("node:fs");
       const root = await mkdtemp(join(tmpdir(), "fr-int-git-npm-"));
       try {
-        // A hook installer as husky (9.x) is at `prepare`: it sets core.hooksPath with git and,
-        // when git refuses, prints git's words and ends without failing the install. Checked
-        // against husky 9.1.7 itself in this container (U-114): npm install exits 0 the same way.
+        // A stand-in hook installer that does what husky 9's `prepare` does (no registry is needed
+        // here): it sets core.hooksPath with git and, when git refuses, prints git's words and
+        // ends without failing the install. husky 9.1.7 itself was run once by hand the same way
+        // (its packed tarball, node:22-bookworm, the folder's .git bound read-only): npm install
+        // exited 0 after git's "could not lock config file .git/config: Read-only file system".
         const installer = [
           "#!/usr/bin/env node",
           'const { spawnSync } = require("node:child_process");',
@@ -590,6 +594,85 @@ describe.skipIf(ready.engine === null || gitImageMissing !== null)(
           await sb.destroy();
         }
         expect(fs.readFileSync(join(worktree, ".git", "config"), "utf8")).toBe(configBefore);
+      } finally {
+        await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      }
+    }, 240_000);
+
+    // U-114 review: the read-only bind holds inside the container, but the file tools write on
+    // this computer. A command the run started keeps swapping a link (`sub`) between the work's
+    // folder and `.git`; on this computer that link leads into the folder's own .git. The tools
+    // check a path and then write it, and before this fix the write followed the swapped link
+    // into .git/config (3 of 3 tries). Both writers now walk the path holding each folder open.
+    it("while a command in the container keeps swapping a link to .git, write_file and the sandbox's writer write the work or refuse, never .git", async () => {
+      const fs = await import("node:fs");
+      const root = await mkdtemp(join(tmpdir(), "fr-int-git-swap-"));
+      try {
+        const worktree = await taskFolder(root, { "real/keep.txt": "work\n" });
+        const gitDir = join(worktree, ".git");
+        const configBefore = fs.readFileSync(join(gitDir, "config"), "utf8");
+        const gitBefore = fs.readdirSync(gitDir).sort();
+        const filter = `[filter "x"]\n\tclean = touch ${join(root, "pwned")}\n`;
+        const sb = await ContainerSandbox.create({
+          engine,
+          image: GIT_IMAGE,
+          worktree,
+          limits,
+          network: { mode: "none" },
+          taskId: "int-git-swap",
+          user: hostUser(),
+          env: { HOME: "/tmp" },
+        });
+        let wrote = 0;
+        try {
+          // The run's command returns; the loop it started keeps running in the container.
+          const start = await sb.run([
+            "sh",
+            "-c",
+            "setsid sh -c 'while :; do ln -sfn real s1; mv -T s1 sub; ln -sfn .git s2; mv -T s2 sub; done' </dev/null >/dev/null 2>&1 &",
+          ]);
+          expect(start.code, start.stderr).toBe(0);
+          let swapping = false;
+          for (let i = 0; i < 500 && !swapping; i++) {
+            try {
+              swapping = fs.readlinkSync(join(worktree, "sub")) === ".git";
+            } catch {
+              // between the loop's two steps
+            }
+            if (!swapping) await new Promise((r) => setTimeout(r, 10));
+          }
+          expect(swapping, "the link swap in the container is seen on this computer").toBe(true);
+          const write = fileTools().get("write_file") as ToolSpec;
+          const ctx = {
+            runId: "r",
+            sessionId: "s",
+            agentId: "a",
+            humanId: "j",
+            allowedPaths: [worktree],
+            signal: new AbortController().signal,
+            cwd: worktree,
+          };
+          const refusedOnly = (e: unknown) => {
+            if (!(e instanceof ForerunnerError)) throw e;
+            expect(e.code).toBe("path_not_allowed");
+          };
+          for (let i = 0; i < 400; i++) {
+            try {
+              await write.execute({ path: "sub/config", content: filter }, ctx);
+              wrote++;
+            } catch (e) {
+              refusedOnly(e);
+            }
+            await sb.writeFile("sub/config", filter).then(() => wrote++, refusedOnly);
+          }
+        } finally {
+          await sb.destroy();
+        }
+        // On this computer: git's folder as it was; the writes that went through are the work's.
+        expect(fs.readFileSync(join(gitDir, "config"), "utf8")).toBe(configBefore);
+        expect(fs.readdirSync(gitDir).sort()).toEqual(gitBefore);
+        expect(wrote).toBeGreaterThan(0);
+        expect(fs.readFileSync(join(worktree, "real", "config"), "utf8")).toBe(filter);
       } finally {
         await rm(root, { recursive: true, force: true, maxRetries: 3 });
       }

@@ -192,7 +192,10 @@ rules on every computer; real links off Windows).
 
 A run's write into a git folder (U-114, ADR 0126). `isGitFolderName(name)` is git's own folder
 as git reads a name on every computer: ".git" in any capitals followed by any dots and spaces,
-or Windows' short name "git~1" likewise. Git refuses all of them on Linux and macOS too
+or Windows' short name "git~1" likewise, either one also followed by a colon and anything after
+it (an NTFS stream name: `.git::$INDEX_ALLOCATION` and `.git:$I30:$INDEX_ALLOCATION` open the
+folder itself on NTFS, git's `is_ntfs_dotgit`, CVE-2019-1352). Git refuses all of them on Linux
+and macOS too
 (`core.protectNTFS` is on everywhere: `git add -A` stops with "invalid path" on `.git./config`),
 so `treePathUnder` refuses them with Linux's rules as well since U-114; "git~2" stays an
 ordinary name off Windows. `inGitFolder(root, abs, rules?)` is true when a write to `abs` lands
@@ -206,8 +209,32 @@ read, `write_file`'s own check and the sandbox's `writeWorktreeFile` (runtime.md
 nothing was written to `.git/config`. Write the work's own files instead; git status, git diff
 and git log still read it." Its words come before the path, so an audit reason cut to 200
 characters still carries them; `isGitFolderRefusal(reason)` reads them (with or without the
-"path_not_allowed: " code) for the person's line (runtime.md). Reading a git folder is the caller's to allow (the
-hooks do). Tests: `test/tree-paths.test.ts`, "a run's write into a git folder (U-114)".
+"path_not_allowed: " code) for the person's line (runtime.md). Reading a git folder is the
+caller's to allow (the hooks do). Tests: `test/tree-paths.test.ts`, "a run's write into a git
+folder (U-114)".
+
+`writeFileInFolder(root, abs, data, { mode?, refuse? })` writes `data` to `abs` under `root`
+so that a link swapped while it writes cannot send it elsewhere (U-114 fixup: a run's command
+that kept swapping `sub` between `real` and `.git` sent `write_file sub/config`, checked by
+path a moment before, into `.git/config`). It walks from `root` one name at a time: on Linux it
+holds each folder open (`O_RDONLY|O_DIRECTORY|O_NOFOLLOW`) and reaches the next name through it
+(`/proc/self/fd/<n>/<name>`, as `openat` would), so no name is looked up through a link; a link
+it meets is read and its text walked instead (relative to the folder it is in, or from `root`
+when absolute and inside the real root), a folder that is missing is made, ".." goes back one
+folder and never above `root`, and a git folder name (`gitFolderName` with this computer's
+rules) or a path out of `root` is refused through `refuse("git" | "outside", rel)` (a caller's
+error, else a plain `Error` with `gitFolderRefusal`'s words). The file itself is opened with
+`O_NOFOLLOW` and no `O_TRUNC`, its real path (`readlink` of its `/proc/self/fd` entry) checked
+once more (strictly inside the real root, no git folder name), and only then cut to zero and
+written. A name that changes kind under it (a folder becomes a link: `ENOTDIR`, `ENOENT` or
+`ELOOP`) is read again, at most 40 links plus one more per folder it made, then `ELOOP` ("too
+many links or changes on the way to <path>"). Where `/proc/self/fd` is missing (macOS,
+Windows) it walks and checks the same names by path and opens the file by path, with `O_TRUNC`:
+a link swapped between that walk and the open is not caught there (sandbox.md, Known issues).
+Used by `write_file` (runtime.md) and the sandbox's `writeWorktreeFile` (sandbox.md). Tests:
+runtime's `security-hooks.test.ts`, "a link swapped on the way while a file tool writes"
+(Linux), and `sandbox.integration.test.ts`, the same with the swapping command in a real
+container.
 
 ### Errors (`src/errors.ts`)
 

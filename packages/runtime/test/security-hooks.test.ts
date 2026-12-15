@@ -1,8 +1,11 @@
+import { spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -333,6 +336,9 @@ const INTO_GIT = [
   ".git./config",
   ".git /config",
   "GIT~1/config",
+  // NTFS streams of the folder (CVE-2019-1352): Windows opens both as .git itself.
+  ".git::$INDEX_ALLOCATION/config",
+  ".git:$I30:$INDEX_ALLOCATION/hooks/pre-commit",
 ];
 
 /** The words a refusal says, so the model writes the work's own files instead. */
@@ -360,6 +366,9 @@ describe("U-114: a run never writes its folder's git", () => {
     dotted: existsSync(join(work, ".git.")),
     spaced: existsSync(join(work, ".git ")),
     short: existsSync(join(work, "GIT~1")),
+    // On Windows these names are .git itself; elsewhere a write would make them.
+    stream: process.platform !== "win32" && existsSync(join(work, ".git::$INDEX_ALLOCATION")),
+    i30: process.platform !== "win32" && existsSync(join(work, ".git:$I30:$INDEX_ALLOCATION")),
   });
   const untouched = {
     config: "[core]\n\tbare = false\n",
@@ -369,6 +378,8 @@ describe("U-114: a run never writes its folder's git", () => {
     dotted: false,
     spaced: false,
     short: false,
+    stream: false,
+    i30: false,
   };
 
   it("the hooks refuse write_file into .git in every spelling, with words that say it is read-only, and audit each", async () => {
@@ -448,6 +459,7 @@ describe("U-114: a run never writes its folder's git", () => {
       ".git/hooks/post-checkout",
       "sub/.git/config",
       ".git./config",
+      ".git::$INDEX_ALLOCATION/hooks/post-checkout",
       ...(canSymlink ? ["gitlink/hooks/post-checkout"] : []),
     ];
     for (const p of paths) {
@@ -461,6 +473,117 @@ describe("U-114: a run never writes its folder's git", () => {
     expect(readFileSync(join(work, ".forerunner-try", "sample-1.txt"), "utf8")).toBe("hello\n");
   });
 });
+
+/**
+ * U-114 review: a check and then a write by path is two steps, and a process of the run can
+ * change the folder between them. A command left running in the run's container swaps a link
+ * on the way (`sub`) between the work's own folder and `.git`, as fast as it can, while the
+ * model asks again and again to write `sub/config`: the check sees `sub` point at the work's
+ * folder, the write then follows it into `.git` (before this fix: .git/config overwritten with
+ * a filter in 3 of 3 tries, each within milliseconds). The writer walks the path one name at a
+ * time in the folder it holds open, and reads each link itself, so each write lands in the
+ * work's folder or is refused. On Linux, where the container engines run natively; macOS and
+ * Windows keep the check and then the write (docs/status/BLOCKERS.md, U-114).
+ */
+describe.runIf(process.platform === "linux")(
+  "U-114: a link swapped on the way while a file tool writes never lets the write into .git",
+  () => {
+    const FILTER = '[filter "x"]\n\tclean = touch /tmp/fr-pwned\n';
+    /** A folder with .git/config and `real/`, and a process that swaps `sub` between them. */
+    function swapping() {
+      const work = mkdtempSync(join(tmpdir(), "fr-sec-swap-"));
+      mkdirSync(join(work, ".git", "hooks"), { recursive: true });
+      writeFileSync(join(work, ".git", "config"), "[core]\n\tbare = false\n");
+      mkdirSync(join(work, "real"), { recursive: true });
+      symlinkSync("real", join(work, "sub"));
+      const swapper = spawn(
+        process.execPath,
+        [
+          "-e",
+          [
+            'const fs = require("node:fs");',
+            "for (let i = 0; ; i++) {",
+            '  try { fs.symlinkSync(i % 2 ? ".git" : "real", "sub.tmp"); fs.renameSync("sub.tmp", "sub"); } catch {}',
+            "}",
+          ].join("\n"),
+        ],
+        { cwd: work, stdio: "ignore" },
+      );
+      const gitFiles = () => readdirSync(join(work, ".git")).sort();
+      /** Resolves once the swap has begun (node takes a moment to start). */
+      const started = async () => {
+        for (let i = 0; i < 500; i++) {
+          try {
+            if (readlinkSync(join(work, "sub")) === ".git") return;
+          } catch {
+            // between the swapper's two steps
+          }
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        throw new Error("the swapper did not start");
+      };
+      return {
+        work,
+        started,
+        gitFiles,
+        before: gitFiles(),
+        config: () => readFileSync(join(work, ".git", "config"), "utf8"),
+        stop: () => {
+          swapper.kill("SIGKILL");
+          rmSync(work, { recursive: true, force: true });
+        },
+      };
+    }
+
+    it("write_file, asked 400 times for sub/config, writes the work's folder or refuses, never .git", async () => {
+      const f = swapping();
+      try {
+        await f.started();
+        const write = fileTools().get("write_file") as ToolSpec;
+        const ctx = {
+          runId: "r",
+          sessionId: "s",
+          agentId: "a",
+          humanId: "j",
+          allowedPaths: [f.work],
+          signal: new AbortController().signal,
+          cwd: f.work,
+        };
+        let wrote = 0;
+        for (let i = 0; i < 400; i++) {
+          try {
+            await write.execute({ path: "sub/config", content: FILTER }, ctx);
+            wrote++;
+          } catch (e) {
+            if (!(e instanceof ForerunnerError)) throw e;
+          }
+        }
+        expect(f.config()).toBe("[core]\n\tbare = false\n");
+        expect(f.gitFiles()).toEqual(f.before);
+        // The swap ran while the tool wrote: some writes went to the work's own folder.
+        expect(wrote).toBeGreaterThan(0);
+        expect(readFileSync(join(f.work, "real", "config"), "utf8")).toBe(FILTER);
+      } finally {
+        f.stop();
+      }
+    }, 60_000);
+
+    it("the sandbox's own writer (the review's try samples), asked 400 times, never writes .git", async () => {
+      const f = swapping();
+      try {
+        await f.started();
+        for (let i = 0; i < 400; i++)
+          await writeWorktreeFile(f.work, "sub/config", FILTER).catch((e: unknown) => {
+            if (!(e instanceof ForerunnerError)) throw e;
+          });
+        expect(f.config()).toBe("[core]\n\tbare = false\n");
+        expect(f.gitFiles()).toEqual(f.before);
+      } finally {
+        f.stop();
+      }
+    }, 60_000);
+  },
+);
 
 /**
  * U-114 through the daemon's own tool path: the runtime composed as the app composes it, a

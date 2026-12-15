@@ -1,4 +1,15 @@
-import { lstatSync, readlinkSync, realpathSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  existsSync,
+  ftruncateSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readlinkSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { windowsCannotName } from "./windows-names.ts";
 
@@ -24,18 +35,20 @@ function windowsRules(rules: PathRules): boolean {
 /**
  * A name git reads as its own folder on every computer: ".git" in any capitals, followed by any
  * dots and spaces (Windows drops them, so ".git." is ".git"), or Windows' short name "git~1"
- * likewise. Git refuses all of them in a checkout and in `git add` on Linux and macOS too
- * (core.protectNTFS is on everywhere), so they lead into git's folder wherever a copy goes.
- * Windows can give ".git" another short name ("git~2") when "git~1" is taken; with Windows'
- * rules the callers refuse those too.
+ * likewise; and either of them followed by ":" and anything after it, an NTFS stream of the
+ * same folder (".git::$INDEX_ALLOCATION" opens ".git" itself on Windows, CVE-2019-1352), as
+ * git's own `is_ntfs_dotgit` reads it. Git refuses all of them in a checkout and in `git add`
+ * on Linux and macOS too (core.protectNTFS is on everywhere), so they lead into git's folder
+ * wherever a copy goes. Windows can give ".git" another short name ("git~2") when "git~1" is
+ * taken; with Windows' rules the callers refuse those too.
  */
 export function isGitFolderName(name: string): boolean {
-  return /^(?:\.git|git~1)[. ]*$/i.test(name);
+  return /^(?:\.git|git~1)[. ]*(?::.*)?$/i.test(name);
 }
 
-/** `isGitFolderName`, and with Windows' rules any short name "git~N". */
+/** `isGitFolderName`, and with Windows' rules any short name "git~N", with a stream too. */
 function gitFolderName(name: string, windows: boolean): boolean {
-  return isGitFolderName(name) || (windows && /^git~\d+$/i.test(name));
+  return isGitFolderName(name) || (windows && /^git~\d+[. ]*(?::.*)?$/i.test(name));
 }
 
 /**
@@ -193,6 +206,210 @@ export function inGitFolder(root: string, abs: string, rules: PathRules = path):
     realRoot = path.resolve(root);
   }
   return named(path.relative(realRoot, lands));
+}
+
+/** Why `writeFileInFolder` refused: git's folder on the way, or a way out of the folder. */
+export type FolderWriteRefusal = "git" | "outside";
+
+export interface FolderWriteOptions {
+  /** The new file's mode, less the umask (default 0o666, as `writeFileSync`). */
+  mode?: number;
+  /** The error a refusal throws; `rel` is the path as asked, relative to the folder. */
+  refuse?: (reason: FolderWriteRefusal, rel: string) => Error;
+  /**
+   * Test seam: false walks by path, as on macOS and Windows; default: through `/proc/self/fd`
+   * where this computer has it (Linux).
+   */
+  anchored?: boolean;
+}
+
+const PROC_FD = "/proc/self/fd";
+let procFd: boolean | undefined;
+
+/** Whether a folder held open can be named as `/proc/self/fd/<n>` here (Linux). */
+function canAnchor(): boolean {
+  procFd ??= process.platform === "linux" && existsSync(PROC_FD);
+  return procFd;
+}
+
+/** A folder of the walk: the name its entries are reached through, and its descriptor. */
+interface Held {
+  at: string;
+  fd?: number;
+}
+
+function errno(e: unknown): string | undefined {
+  return (e as NodeJS.ErrnoException | null)?.code;
+}
+
+/**
+ * Writes `data` to `abs` under `root` (made or replaced, folders on the way made), where every
+ * check says it lands, even while another process changes the folder (U-114 review: a command
+ * of the run, left running in its container, swapped a link on the way between the work's
+ * folder and `.git` while `write_file` checked and then wrote, and the write went into
+ * `.git/config`). The path is walked one name at a time from `root`: a name that is git's own
+ * folder (`isGitFolderName`) is refused, ".." never climbs above `root`, and a link is read
+ * here and its text walked the same way (an absolute one only when it names a place in
+ * `root`), never followed by the kernel. On Linux each name is opened inside the folder opened
+ * before it (`/proc/self/fd/<n>/<name>`, with `O_NOFOLLOW`), so a link swapped in after a name
+ * was read is not followed: the file opened is in the folder the walk holds, and its place is
+ * checked once more through its own descriptor before anything is written. Elsewhere (macOS,
+ * Windows) the walk goes by path, the same rules with a check and then a write: a swap between
+ * them can still win there (docs/status/BLOCKERS.md, U-114). Refused writes throw
+ * `opts.refuse(reason, rel)`; other failures (a file where a folder goes, a loop of links)
+ * throw the file system's error.
+ */
+export function writeFileInFolder(
+  root: string,
+  abs: string,
+  data: string | Uint8Array,
+  opts: FolderWriteOptions = {},
+): void {
+  const refuse =
+    opts.refuse ??
+    ((reason: FolderWriteRefusal, p: string) =>
+      new Error(
+        reason === "git" ? gitFolderRefusal(p) : `${p} is not inside the folder it is written in`,
+      ));
+  const rootAbs = path.resolve(root);
+  const asked = path.relative(rootAbs, path.resolve(abs));
+  if (!strictlyInside(rootAbs, abs)) throw refuse("outside", asked);
+  let rootReal = rootAbs;
+  try {
+    rootReal = realpathSync(rootAbs);
+  } catch {
+    // A folder not there yet: the walk's first open says so.
+  }
+  const windows = windowsRules(path);
+  const anchored = opts.anchored ?? canAnchor();
+  const held: Held[] = [];
+  const enter = (at: string): Held => {
+    if (!anchored) return { at };
+    const fd = openSync(at, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+    return { at: `${PROC_FD}/${fd}`, fd };
+  };
+  const leave = (h: Held | undefined) => {
+    if (h?.fd !== undefined) closeSync(h.fd);
+  };
+  const pending = namesOf(asked, path);
+  // A name read again (it changed between two looks) and a link followed both count, so a
+  // process that keeps changing the folder ends the write as a loop of links ends the kernel's;
+  // each folder made on the way counts once more.
+  let turns = 0;
+  let room = MAX_LINKS + pending.length;
+  const count = () => {
+    if (++turns > room) {
+      throw Object.assign(new Error(`too many links or changes on the way to ${asked}`), {
+        code: "ELOOP",
+      });
+    }
+  };
+  const again = (name: string) => {
+    count();
+    pending.unshift(name);
+  };
+  try {
+    held.push(enter(rootReal));
+    while (pending.length) {
+      const name = pending.shift() as string;
+      if (name === ".") continue;
+      if (name === "..") {
+        if (held.length === 1) throw refuse("outside", asked);
+        leave(held.pop());
+        continue;
+      }
+      if (gitFolderName(name, windows)) throw refuse("git", asked);
+      const here = path.join((held[held.length - 1] as Held).at, name);
+      const last = pending.every((n) => n === ".");
+      let st: ReturnType<typeof lstatSync> | null = null;
+      try {
+        st = lstatSync(here);
+      } catch (e) {
+        if (errno(e) !== "ENOENT") throw e;
+      }
+      if (st?.isSymbolicLink()) {
+        // A link: its text is walked here, from the folder it is in (an absolute one from
+        // `root`, when it names a place there), never by the kernel.
+        let text: string;
+        try {
+          text = readlinkSync(here);
+        } catch {
+          again(name);
+          continue;
+        }
+        count();
+        if (path.isAbsolute(text)) {
+          const target = path.resolve(text);
+          const base = [rootReal, rootAbs].find((r) => strictlyInside(r, target));
+          if (base === undefined) throw refuse("outside", asked);
+          while (held.length > 1) leave(held.pop());
+          pending.unshift(...namesOf(path.relative(base, target), path));
+        } else {
+          pending.unshift(...namesOf(text, path));
+        }
+        continue;
+      }
+      if (!last) {
+        if (st === null) {
+          try {
+            mkdirSync(here);
+          } catch (e) {
+            if (errno(e) !== "EEXIST") throw e;
+          }
+          room++;
+          again(name);
+          continue;
+        }
+        if (!st.isDirectory()) {
+          throw Object.assign(new Error(`${name} is not a folder, on the way to ${asked}`), {
+            code: "ENOTDIR",
+          });
+        }
+        try {
+          held.push(enter(here));
+        } catch (e) {
+          // It changed since it was read (a link now, or gone): read it again.
+          if (errno(e) !== "ENOTDIR" && errno(e) !== "ENOENT") throw e;
+          again(name);
+        }
+        continue;
+      }
+      let fd: number;
+      try {
+        fd = openSync(
+          here,
+          constants.O_WRONLY |
+            constants.O_CREAT |
+            (anchored ? 0 : constants.O_TRUNC) |
+            (constants.O_NOFOLLOW ?? 0),
+          opts.mode ?? 0o666,
+        );
+      } catch (e) {
+        // A link now, where none was a moment ago: read it again.
+        if (errno(e) !== "ELOOP") throw e;
+        again(name);
+        continue;
+      }
+      try {
+        if (anchored) {
+          // Where the opened file is, read from its own descriptor: inside the folder, in no
+          // git folder. Nothing is cut or written before this says so.
+          const real = readlinkSync(`${PROC_FD}/${fd}`);
+          if (!strictlyInside(rootReal, real)) throw refuse("outside", asked);
+          if (namesOf(path.relative(rootReal, real), path).some((n) => gitFolderName(n, windows)))
+            throw refuse("git", asked);
+          ftruncateSync(fd, 0);
+        }
+        writeFileSync(fd, data);
+      } finally {
+        closeSync(fd);
+      }
+      return;
+    }
+    throw refuse("outside", asked);
+  } finally {
+    while (held.length) leave(held.pop());
+  }
 }
 
 /** The words every `gitFolderRefusal` opens with (`isGitFolderRefusal` reads them). */
