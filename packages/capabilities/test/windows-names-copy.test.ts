@@ -5,9 +5,11 @@ import {
   cannotHoldSentence,
   ForerunnerError,
   join,
+  pathsThisComputerCannotHold,
   run,
   SimulatedClock,
   useNameRulesOf,
+  windowsUnsafePaths,
 } from "@forerunner/platform";
 import { SessionBudget, TokenIssuer } from "@forerunner/runtime";
 import { openStore } from "@forerunner/state";
@@ -346,5 +348,39 @@ describe("U-110: a repository with names Windows cannot hold (W8j-wf-wincopy)", 
     expect(readdirSync(folder)).not.toContain("CON.txt");
     expect(readFileSync(join(folder, "site/contact.html"), "utf8")).toBe("<h1>contact</h1>\n");
     await w.store.close();
+  });
+});
+
+describe("the names check leaves what git refuses on every computer to git (CI on 4775831f)", () => {
+  it("a path with a '.' or '..' name is never listed as one Windows cannot hold, so git's own refusal (invalid path) is the one a copy ends with everywhere; the Windows rules the skills writers use still flag '..'", () => {
+    // Windows CI: an import of a tree holding ../escape.txt ended with "Windows cannot hold
+    // ../escape.txt", a validation, where every other computer ends with git's provider_error.
+    // ".." ends in a dot, but git refuses "." and ".." (and .git) in any checkout itself.
+    const paths = [
+      "../escape.txt",
+      "a/../b.txt",
+      "a/./b.txt",
+      "./c.txt",
+      ".git/config",
+      "ok.txt",
+      "what?.md",
+      "trail.",
+      "dir./x.txt",
+    ];
+    expect(pathsThisComputerCannotHold(paths, "windows")).toEqual([
+      "what?.md",
+      "trail.",
+      "dir./x.txt",
+    ]);
+    expect(pathsThisComputerCannotHold(paths, "linux")).toEqual([]);
+    // Two names in other capitals beside a '..' path are still found.
+    expect(pathsThisComputerCannotHold(["../x.md", "README.md", "readme.md"], "windows")).toEqual([
+      "readme.md",
+    ]);
+    // The skills writers join a tree's path onto a folder and rely on '..' being flagged here.
+    const unsafe = windowsUnsafePaths(paths);
+    for (const p of ["../escape.txt", "a/../b.txt", "a/./b.txt", "./c.txt"]) {
+      expect(unsafe.has(p), p).toBe(true);
+    }
   });
 });

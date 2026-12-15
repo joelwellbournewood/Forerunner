@@ -159,7 +159,12 @@ Problems and their status, released or not, are tracked in
   `readme.md` beside `README.md`) no longer leaves a broken copy: no copy is made, the Files tab
   names the files and says to rename them in the repository, and a task's run waits for you
   with the same words before any model call. Before, the copy failed half-written and every file
-  read as deleted (U-110, W8j-wf-wincopy, ADR 0113).
+  read as deleted (U-110, W8j-wf-wincopy, ADR 0113). A repository whose tree holds a `..` or `.`
+  folder, which git refuses to check out on any computer, ends with git's own refusal ("invalid
+  path") on Windows too, not with "Windows cannot hold". And the step that keeps your
+  `Local only` files out of a repository's way never leaves the copy: before, on every computer,
+  a tree from a hostile server holding `Local only/../../notes.txt` could rename a file of yours
+  beside the copy.
 - A private repository with files in Git LFS no longer fails now and then to get its copy or a
   task folder. Before, about one in five failed at their first LFS file ("smudge filter lfs
   failed"), because Git LFS sometimes read a setting for the repository's address that had no

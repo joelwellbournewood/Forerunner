@@ -6804,7 +6804,9 @@ reference is used, `GitOps` scopes the header to the repository's origin so git 
 nowhere else. Every git command of the import runs under the importer's time limit (10
 minutes; `timeout` when hit, the half clone removed), a re-import refuses a checkout whose
 `origin` names another repository, and a repository's content is data: git refuses `..` and
-`.git` entries at checkout and the walk never follows a symlink (`data.md`).
+`.git` entries at checkout, on Windows too (the copy's check of the names Windows cannot hold
+leaves `.` and `..` to git, so that import ends with git's `provider_error` everywhere, CI on
+4775831f), and the walk never follows a symlink (`data.md`).
 
 **Sandboxed browser and agent email (`@forerunner/capabilities` `browser` and `email`, spec
 L.2, L.3, S.15 to S.31; ADR 0013, ADR 0014, [ADR 0047](../decisions/0047-daemon-wiring-of-browser-email-and-injection-notifications.md);

@@ -1696,8 +1696,10 @@ turned off. So such a repository gets no copy on that computer, and the refusal 
 
 - `GitOps.clone` always clones with `--no-checkout`. Unless the caller asked for no checkout, it
   then reads the tree's names (`pathsCannotHold("HEAD")`: `ls-tree -r -z --name-only`, then
-  `pathsThisComputerCannotHold` of `@forerunner/platform`, platform-notes.md). Any found: the folder
-  is removed and a `ForerunnerError("validation", cannotHoldSentence(names))` is thrown with
+  `pathsThisComputerCannotHold` of `@forerunner/platform`, platform-notes.md; a path with a `.` or
+  `..` name is left to git, which refuses it on every computer, so a tree holding `../escape.txt`
+  ends with git's `provider_error` on Windows too, CI on 4775831f). Any found: the folder is
+  removed and a `ForerunnerError("validation", cannotHoldSentence(names))` is thrown with
   `details: { reason: CANNOT_HOLD_REASON, paths }` (`cannotHoldOf` reads it back). None: `reset
   --hard -q` checks the files out (an empty repository has nothing to check out); a checkout git
   still refuses removes the folder before the error. That checkout runs under the clone's token
@@ -1736,7 +1738,9 @@ plumbing (`hash-object`, `update-index --cacheinfo` with `core.protectNTFS=false
 platform, with Windows' rules off Windows (`useNameRulesOf("windows")`): the clone refuses and
 leaves no folder, a tree Windows can hold is checked out as before, `pathsCannotHold` after a
 fetch, and the executor's `needs_human` with no specialist run, no folder, no pull request and no
-branch. On the Windows unit shards it also runs Git for Windows' own clone of that tree, which
+branch; and "the names check leaves what git refuses on every computer to git" (`.` and `..`
+paths never listed, `windowsUnsafePaths` still flags them; red before: `../escape.txt`,
+`a/../b.txt`, `a/./b.txt` and `./c.txt` were listed). On the Windows unit shards it also runs Git for Windows' own clone of that tree, which
 fails with "invalid path" (the reason for the refusal). Before: the clone succeeded off Windows
 with these rules and the executor ran the specialist. Review of U-110: a task folder made before
 such a name reached the default branch: the next run waits with the names, no specialist run, no

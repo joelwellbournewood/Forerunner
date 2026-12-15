@@ -1750,7 +1750,13 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     only in capitals." (at most three names, then "and N more"). A task of that project waits
     for you with the same words on its Inbox card, before any model call, and nothing is
     pushed. A merge that brings such names to a copy that exists stops the copy and names them.
-    Off Windows nothing changes. The checkout after the download carries your GitHub token as
+    Off Windows nothing changes. A repository whose tree holds a `..` or `.` folder, which git
+    refuses to check out on every computer, is left to git: on Windows too its copy ends with
+    git's own refusal ("invalid path '../escape.txt'"), as everywhere else (CI on 4775831f: the
+    first version said "Windows cannot hold ../escape.txt ..." on Windows only). The step that
+    keeps your Local only files out of the repository's way skips such a path, so it never
+    leaves the copy: before, on every computer, a tree from a hostile server holding
+    `Local only/../../notes.txt` could rename a file of yours beside the copy. The checkout after the download carries your GitHub token as
     the download does, so the Git LFS files of a private repository still come with the copy
     (review of U-110: the first version of this fix checked out without it). Git LFS now gets
     the token on every such copy, unless your own git config sets a header for the repository's
@@ -1788,7 +1794,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   files: 40 copies in a row each carry the token to the LFS server and check the file out, 7 to 9
   of 40 failed before round 2; and the config a copy's checkout hands Git LFS holds the token on
   every key for the repository's address), `packages/capabilities/test/git.test.ts` (the same
-  for a clone's, a fetch's and a push's entries),
+  for a clone's, a fetch's and a push's entries; and "a tree whose Local only holds a '..'
+  folder moves no file outside the copy"), `packages/runtime/test/data-import-github.test.ts`
+  ("a hostile repository cannot write outside its checkout": under Windows' rules the import of
+  a tree holding `..` and `.git` ends with git's refusal, `provider_error`, as on Windows CI
+  since this fix),
   `apps/ui/test/project-overview.test.tsx` (the Files tab's line).
 - **Check in the app:**
   1. In a project linked to a test repository, add one small task (for example "Add a line

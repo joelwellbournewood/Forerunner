@@ -59,18 +59,28 @@ export function useNameRulesOf(platform: Platform | null): void {
   rulesOf = platform;
 }
 
+/** A path with a "." or ".." name: git refuses it in any checkout, on every computer. */
+function gitRefusesEverywhere(path: string): boolean {
+  return path.split("/").some((p) => p === "." || p === "..");
+}
+
 /**
  * U-110 (W8j-wf-wincopy): the paths of a repository's tree this computer cannot hold as files,
  * in the order given: Windows' rules on Windows (Git for Windows refuses such a checkout with
- * "invalid path", and two names in other capitals overwrite each other), none elsewhere.
+ * "invalid path", and two names in other capitals overwrite each other), none elsewhere. A path
+ * with a "." or ".." name is left out: git refuses it on every computer, so its own refusal is
+ * the one a copy ends with everywhere ("..", a name ending in a dot, read "Windows cannot hold"
+ * on Windows only, CI on 4775831f). `windowsUnsafePaths` still flags it, for the writers that
+ * join a tree's path onto a folder.
  */
 export function pathsThisComputerCannotHold(
   paths: readonly string[],
   platform: Platform = rulesOf ?? currentPlatform(),
 ): string[] {
   if (platform !== "windows") return [];
-  const unsafe = windowsUnsafePaths(paths);
-  return paths.filter((p) => unsafe.has(p));
+  const checked = paths.filter((p) => !gitRefusesEverywhere(p));
+  const unsafe = windowsUnsafePaths(checked);
+  return checked.filter((p) => unsafe.has(p));
 }
 
 /** The `details.reason` of the refusal a copy of such a repository ends with. */

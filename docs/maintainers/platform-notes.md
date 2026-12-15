@@ -134,7 +134,13 @@ refuses (`< > : " | ? * \` or a control character), a device name with or withou
 (`CON`, `PRN`, `AUX`, `NUL`, `COM0-9`, `LPT0-9`), or a name ending in a dot or a space.
 `windowsUnsafePaths(paths, { maxChars })` adds a path that differs from an earlier one only in
 capitals (the first in order is kept) and, when given, a path longer than `maxChars`.
-`pathsThisComputerCannotHold(paths, platform?)`: those paths on Windows, none elsewhere;
+`pathsThisComputerCannotHold(paths, platform?)`: those paths on Windows, none elsewhere, and
+never a path with a `.` or `..` name: git refuses that in any checkout on every computer, so its
+own refusal ("invalid path '../escape.txt'") is the one a copy ends with everywhere (CI on
+4775831f: `..` ends in a dot, so an import of a tree holding `../escape.txt` read "Windows cannot
+hold ../escape.txt", a `validation`, on Windows only, where every other computer ends with git's
+`provider_error`). `windowsCannotName` and `windowsUnsafePaths` still flag such a path: the
+skills writers join a tree's path onto a folder and rely on it (runtime.md, SK-14).
 `useNameRulesOf(platform | null)` makes it apply another platform's rules (a test walks Windows'
 refusal on Linux; null for this computer's again). `cannotHoldSentence(paths, repo?)` is the
 refusal the person reads ('Windows cannot hold CON.txt, a:b.txt, readme.md and 1 more from
@@ -142,8 +148,11 @@ alice/site, so this computer makes no copy of it: rename them in the repository,
 then `WINDOWS_REFUSES_SENTENCE`), naming at most three files. A refusal carries `details.reason`
 `CANNOT_HOLD_REASON` and `details.paths`; `cannotHoldOf(e)` reads the names back (capabilities.md,
 runtime.md). Tests: `packages/capabilities/test/windows-names-copy.test.ts` (on every platform,
-and Git for Windows' own refusal on the Windows shards) and `packages/runtime/test/skills-sources.test.ts`
-(the skills reader's names).
+and Git for Windows' own refusal on the Windows shards; "the names check leaves what git refuses
+on every computer to git" for `.` and `..`), `packages/runtime/test/data-import-github.test.ts`
+("a hostile repository cannot write outside its checkout": the import of a tree holding `..` and
+`.git` ends with `provider_error` under Windows' rules too) and
+`packages/runtime/test/skills-sources.test.ts` (the skills reader's names).
 
 ### Errors (`src/errors.ts`)
 

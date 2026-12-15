@@ -11,6 +11,7 @@ import {
   relative,
   SimulatedClock,
   toPosix,
+  useNameRulesOf,
 } from "@forerunner/platform";
 import { FakeGitHost, git, type IssuedToken, locateHttpBackend } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
@@ -413,9 +414,17 @@ describe("data import: github repository", { timeout: 120_000 }, () => {
           { mode: "100644", name: "ok.txt", sha: payload },
         ]),
       );
-      await expect(
-        base.importGitHubRepo({ repo: "acme/traversal" }, h.projectId, { actor: human }),
-      ).rejects.toMatchObject({ code: "provider_error" });
+      // The same on Windows (CI on 4775831f): the copy's check of the names Windows cannot
+      // hold leaves ".." to git, so the refusal is git's here too. Off Windows the copy applies
+      // Windows' rules for this import, so the case walks what Windows meets.
+      useNameRulesOf(process.platform === "win32" ? null : "windows");
+      try {
+        await expect(
+          base.importGitHubRepo({ repo: "acme/traversal" }, h.projectId, { actor: human }),
+        ).rejects.toMatchObject({ code: "provider_error" });
+      } finally {
+        useNameRulesOf(null);
+      }
       expect(existsSync(join(reposDir, "acme", "traversal"))).toBe(false);
       expect(outside()).toEqual(before);
 
