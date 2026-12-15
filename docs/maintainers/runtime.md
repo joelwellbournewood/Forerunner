@@ -6997,7 +6997,13 @@ and `{killActive}` from the kill routes.
 `tools.ts` holds the file and shell tools a session gets (`read_file`, `write_file`,
 `list_dir`, `run_command`), each declaring its action class and path fields so the hooks can
 enforce containment. `write_file` checks again itself that its path is in no git folder
-(`inGitFolder`, links followed; U-114), with the hooks' words. `fr daemon [--provider fake] [--port N]` starts the server; `fr status`
+(`inGitFolder`, links followed; U-114), with the hooks' words, and then writes through
+platform's `writeFileInFolder` under the allowed root the path is in (platform-notes.md): on
+Linux each folder on the way is opened without following a link and the opened file is checked
+again, so a link a run's command swaps between the check and the write gets the work's folder or
+a refusal (`path_not_allowed`, the same words), never `.git`; on macOS and Windows it walks and
+checks the names and opens by path, which a swap at that moment still gets around (sandbox.md,
+Known issues). `fr daemon [--provider fake] [--port N]` starts the server; `fr status`
 reads `daemon.json` and reports health. `--provider` is picked by `daemonProvider()` in
 `cli/main.ts` before anything is composed: none or `anthropic` injects nothing (the vault's
 credentials decide), `fake` is the echoing shim, an unknown name is refused, and the test
@@ -9186,7 +9192,9 @@ copy, and recovers one a crash left at the next run and at compose (`await
 executor.recoverLocalOnly()` before any session starts; since U-114 only into the project's own
 folder as `localOnlyFor` finds it then, never the folder the note in the task folder's `.git`
 names, which a run's command can rewrite in the process stand-in or with host commands; in the
-container the folder's `.git` is read-only since U-114: capabilities.md, ADR 0126 items 3 and 4). The review never sees it: the copy is gone by then,
+container the folder's `.git` is read-only since U-114: capabilities.md, ADR 0126 items 3 and 4;
+a copy whose task was deleted has no project to check against and is removed, so that task's
+Local only changes are lost). The review never sees it: the copy is gone by then,
 `projectFileList`, `untestedFiles` and `pagesToTry` skip it, and the worktree's exclude keeps it
 out of the critic's untracked list. The merge step's GitOps (`loop/merge.ts`, bringing the base
 in) sets `neverPush` too. The brief's git lines (`executor.ts` `gitConstraints`,
@@ -11467,10 +11475,13 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
 - Path containment (`pathInsideRoot`) resolves the symlinks of the part of a path that exists
   and refuses a link it cannot resolve; the built-in file tools' own second check
   (`src/daemon/tools.ts`, `inside()`) is still lexical for the roots (its git-folder check for
-  `write_file` follows links, U-114), which is safe because the hooks run
-  first on every call, but it should adopt `realPathOf` so the tools fail closed on their own
-  too. A link created between the check and the read (a race inside the worktree) is not
-  covered; the sandbox adapter mounts only the worktree so such an escape cannot reach the host.
+  `write_file` follows links, U-114), which is safe because the hooks run first on every call,
+  but it should adopt `realPathOf` so the tools fail closed on their own too. A link created
+  between the check and a read (a race inside the worktree) is not covered; the sandbox adapter
+  mounts only the worktree so such an escape cannot reach the host. A write is covered on Linux
+  (`writeFileInFolder`, U-114), not on macOS and Windows, and not for Claude Code's own Write,
+  Edit, MultiEdit and NotebookEdit, which write by path after the hooks allowed it
+  (docs/status/BLOCKERS.md, U-114 row).
 - Resolved 2026-10-25 (ADR 0088): a hooks approval answered after its session ended is
   found by the next session of the task (`StateApprovals` matches by task and key across the
   agent's sessions) and that session is started by the answer (`syncLateApprovals`, the mark

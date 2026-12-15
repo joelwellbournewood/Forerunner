@@ -38,13 +38,16 @@ folder, and the review's try wrote its sample input through a link a run left at
 ## Decision
 
 Four parts. Item 4 is the guard wherever a run has a container (Docker or Podman); items 1 to 3
-hold on every tier and driver, and are what is left where a run has none.
+hold on every tier and driver, and are what is left where a run has none (each with the limits
+What stays open names).
 
 1. **A run's writes never land in a git folder** (`inGitFolder`, `packages/platform/src/tree-paths.ts`).
    A path is in a git folder when a name on the way is git's own folder as git reads names on
    every computer: ".git" in any capitals, followed by any dots and spaces, or Windows' short
-   name "git~1" (`isGitFolderName`; git refuses all of them in `git add` on Linux and macOS
-   too, `core.protectNTFS`), and with Windows' rules any short name "git~N"; as written with ".."
+   name "git~1", either one also followed by an NTFS stream name after a colon
+   (`.git::$INDEX_ALLOCATION`, `.git:$I30:$INDEX_ALLOCATION`, which NTFS opens as the folder
+   itself) (`isGitFolderName`; git refuses all of them in `git add` on Linux and macOS too,
+   `core.protectNTFS`), and with Windows' rules any short name "git~N"; as written with ".."
    resolved, and once the links on the way are followed, a dangling one by its text. One check,
    asked by every host-side writer a run steers:
    - the hooks (`beforeToolCall`), for every tool that is not a read: `write_file` on the loop
@@ -53,6 +56,20 @@ hold on every tier and driver, and are what is left where a run has none.
    - `write_file` itself, as its second check;
    - the sandbox's own writer (`writeWorktreeFile`: the review's try samples and server
      driver), and the fake sandbox's `writeFile` the same.
+
+   A check by path holds only until the write: a run's command keeps running in its container
+   between tool calls, and one that swaps a link on the way (`sub`, to `real` and to `.git` in
+   turn) sent `write_file sub/config` into `.git/config` (3 of 3 in the review's probe; red at
+   984fc809: `security-hooks.test.ts` and `sandbox.integration.test.ts`, "a link swapped on the
+   way"). So `write_file` and the sandbox's writer write through `writeFileInFolder`
+   (`tree-paths.ts`): on Linux it opens the folder and each folder on the way without following a
+   link (`O_NOFOLLOW`, each name opened through the folder before it, `/proc/self/fd`), reads a
+   link it meets and walks its text again (refusing one that leaves the folder or names a git
+   folder), opens the file itself the same way, and before writing reads the real path of the
+   file it opened and checks it again, so a link swapped at any moment gets the write into the
+   work's folder or a refusal, never into `.git`. On macOS and Windows it walks and checks each
+   name the same way but opens by path, so a link swapped between that walk and the open is not
+   caught there (What stays open).
    The model is told plainly and can go on: "A git folder (.git) is read-only for a run:
    nothing was written to `.git/config`. Write the work's own files instead; git status, git
    diff and git log still read it." (`gitFolderRefusal`). The person's line in the session log
@@ -76,7 +93,11 @@ hold on every tier and driver, and are what is left where a run has none.
      with each repository inside the folder left out (`addAll`:
      `git add -A -- . ':(exclude,literal)<path>'`). The paths come from `nestedRepositories`: the
      index's gitlinks, and each untracked folder `git ls-files --others` lists as "path/" because
-     it holds a repository; read from the index and the names, never by looking in;
+     it holds a repository; read from the index and the names, never by looking in. A gitlink
+     the index already tracks and whose folder still has a `.git` then gets the pointer the run
+     left (`git update-index -- <path>`, which reads that repository's HEAD and nothing in its
+     work tree, so no filter or monitor there runs); one the run removed is not left out and
+     `git add -A` records its removal;
    - `commitAll` commits when the index differs from HEAD
      (`git diff --cached --quiet --ignore-submodules=dirty`, which compares with HEAD and reads no
      work tree): a folder whose only change is inside such a repository has nothing to commit,
@@ -95,8 +116,11 @@ hold on every tier and driver, and are what is left where a run has none.
    a gitlink points to a commit only this computer has (the run's repository has no remote anyone
    else can read), so a pull request that carried one points at nothing for the reviewer, and
    the files inside are another repository's, which git keeps out of the outer commit too. A
-   gitlink the branch already has (the project's own submodule, or one the run committed or
-   staged itself) keeps the pointer it has; Forerunner's commit does not move it.
+   gitlink the branch already tracks (the project's own submodule, or one the run committed or
+   staged itself) is committed as the run left it, as `git add -A` did before: the commit its
+   HEAD names when the run checked out or made another one there, its removal when the run
+   removed it (red at 984fc809: the pointer stayed at the old commit and the removal was
+   dropped; `git.test.ts`, "the project's own submodule").
 3. **What Forerunner keeps in the folder's `.git` steers no write outside the folder.** A command
    in the process stand-in, or Claude Code's Bash with host commands on, writes the folder's
    `.git` where no file tool may (item 1 covers the tools only; in a container item 4 makes it
@@ -140,11 +164,14 @@ hold on every tier and driver, and are what is left where a run has none.
    stashed. The agent's brief says so before it tries (`GIT_READ_ONLY_BRIEF_LINE`: "Use git only
    to read: git add, commit, stash, checkout and config are not yours to run, and in
    Forerunner's container they fail ... To undo a change, write the file back."), and Forerunner
-   commits the run's work on this computer as before. With Docker or Podman, then, no command of
-   a run's writes a setting, hook, ref or note that Forerunner's own git reads after it, which
-   closes there the known limit of ADR 0007's amendment of 2026-12-14 (a filter or diff driver, a
-   monitor, a promisor remote, `core.alternateRefsCommand`, a proxy or TLS setting, a `pushurl` on
-   another server). At 91871cf8 a run through the composed daemon in a real container planted
+   commits the run's work on this computer as before. With Docker or Podman on Linux, then, no
+   command of a run's writes a setting, hook, ref or note that Forerunner's own git reads after
+   it, which closes there the known limit of ADR 0007's amendment of 2026-12-14 (a filter or diff
+   driver, a monitor, a promisor remote, `core.alternateRefsCommand`, a proxy or TLS setting, a
+   `pushurl` on another server). The second mount covers the path `/work/.git` only: where the
+   folder's disk reads names in any capitals (Docker Desktop on macOS and Windows),
+   `/work/.GIT/config`, and on Windows `/work/GIT~1/config`, may reach the same folder past it;
+   that is not tried yet (What stays open). At 91871cf8 a run through the composed daemon in a real container planted
    five commands that ran on this computer at Forerunner's commit and the review's diff, and got
    the person's Local only files written into another folder of theirs; at the combined head none
    ran and nothing was written (`packages/runtime/test/sandbox-git-run.integration.test.ts`).
@@ -152,7 +179,9 @@ hold on every tier and driver, and are what is left where a run has none.
 ## Consequences
 
 - A prompt-injected model can no longer plant a filter, a hook or a marker with a file tool, nor,
-  in its container, with a command. A command the run runs outside a container is not a file
+  in its container on Linux, with a command. Two ways stay open for a file tool, both needing a
+  command that swaps a link while the tool writes: Forerunner's writers on macOS and Windows,
+  and Claude Code's own file tools on a subscription (What stays open). A command the run runs outside a container is not a file
   tool: in the process stand-in (tier 0 and 1 while the container sandbox is not ready) and with
   `FORERUNNER_SDK_HOST_COMMANDS=1` a command still writes `.git` (What stays open, below).
 - In the container a run cannot commit, stash or check out a file; its brief says so, and
@@ -170,14 +199,19 @@ hold on every tier and driver, and are what is left where a run has none.
 - A file the run writes inside a repository of its own making is not in the pull request, and
   nothing tells the person or the review so: the review's diff shows no gitlink either (the cost
   of `all`). Open in `docs/status/BLOCKERS.md` (U-114 row).
-- A project's own submodule: Forerunner's commit no longer records a new pointer when the run
-  checks out another commit in it (`git add -A` did); the run's own `git add` of it still does.
+- A project's own submodule: Forerunner's commit records the pointer the run left there, read
+  from the submodule's HEAD alone (`git update-index`), so files the run changed there without
+  a commit of their own are not seen, as with `git add -A` before; that pointer can name a
+  commit only this computer has.
 - `status()` lists untracked files one by one, so its output can be long; it reads up to 512 MB,
   as `nestedRepositories` does.
 - A run's changes to Local only files are lost when the note was refused: the copy is removed,
   not kept for the person to look at. Keeping it would leave a folder no later step reads; the
   task's result says what happened. At the start the refusal is in the log only (no task result
-  is being written then).
+  is being written then). At the start a copy whose task is no longer in the store (the person
+  deleted the task) has no project to check it against, so it is refused the same way: a
+  deleted task's Local only changes that a crash left in its folder are lost, where before they
+  were copied back.
 - A task folder whose `.git` a run's command replaced with a link or a `gitdir:` file cannot be
   worked in again: its next run fails with `path_not_allowed` and the sentence above. Removing
   the task's folder under Forerunner's data folder clears it: the next run clones it again.
@@ -228,6 +262,10 @@ Other choices made here:
 - **Put the nested repository's files in the outer commit.** git refuses a path inside a
   gitlink, and it would carry another repository's files, its secrets too, into the pull
   request without the run asking.
+- **Write `write_file`'s file from inside the container** (with the folder's `.git` read-only
+  there), not on this computer: it holds only where there is a container, and the process
+  stand-in and a run without one would still need the walk; the walk holds on Linux for every
+  tier.
 - **Refuse the Windows forms (".git.", "git~1") on Windows only.** On Linux they are other
   names, but `git add -A` refuses them ("invalid path") and fails the whole commit of the run's
   work, so they are refused everywhere.
@@ -251,7 +289,18 @@ In `docs/status/BLOCKERS.md` (the U-108 row and the U-114 row):
 - **A repository a run made in its folder:** its files are not in the pull request, and nothing
   tells the person or the review so.
 - **A refused Local only note** loses the run's changes to Local only files; at the start the
-  refusal is a log line only.
+  refusal is a log line only, and a deleted task's copy is refused too.
 - **A person's own linked worktree:** the skills copy still follows its `.git` file, by design.
 - **Docker Desktop on Windows:** the second mount of a Windows path is checked by its argv only;
   CI has no Windows engine, so the owner's walk of U-114 proves it.
+- **Docker Desktop on macOS and Windows, other capitals:** the read-only mount is over
+  `/work/.git`; where the shared folder's disk reads names in any capitals, a command may write
+  `/work/.GIT/config` (and on Windows `/work/GIT~1/config`) past it. No engine here or in CI is
+  on such a disk; U-114's check in the app has the step that tries it.
+- **A link swapped while a file is written, on macOS and Windows:** `writeFileInFolder` opens
+  by path there after its walk (no `/proc/self/fd`), so a run's command that swaps a link on the
+  way at that moment can still send `write_file` or the sandbox's writer into `.git`.
+- **Claude Code's own file tools (a subscription run):** `Write`, `Edit`, `MultiEdit` and
+  `NotebookEdit` write on this computer after the hooks allowed the path; Claude Code opens it
+  by path, so the same swapped link sends that write into `.git` on every computer. Forerunner
+  checks the path before the call and cannot reach the write itself.

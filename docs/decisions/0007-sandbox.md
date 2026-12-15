@@ -158,7 +158,8 @@ means keeping a run's git data out of the mount, as a helper's copy is (ADR 0125
 in `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ...").
 
 > In the container this limit is closed by the amendment of 2026-12-15 (U-114, below): the
-> folder's `.git` is mounted read-only there.
+> folder's `.git` is mounted read-only there (tried on Linux; on Docker Desktop for macOS and
+> Windows a path to it in other capitals is not tried yet).
 
 Tests: `packages/runtime/test/security-push-to-main.test.ts` ("U-108: what a coder's run writes
 into its folder's git never steers Forerunner's own push to main": the whole task through the
@@ -229,9 +230,12 @@ The known limit of the amendment above came from "mounts only the worktree": the
 Forerunner's Local only note there. Since U-114 the container binds the folder's `.git` a second
 time over `/work/.git`, read-only, and does not start on a folder whose `.git` is a file or a link
 (ADR 0126 item 4; `docs/maintainers/sandbox.md`, "The folder's git, read-only"). With Docker or
-Podman a run's command therefore writes none of the settings that limit lists (a filter or diff
-driver, a monitor, a promisor remote, `core.alternateRefsCommand`, a proxy or TLS setting, a
-`pushurl` on another server), nor a hook, a ref or the Local only note: the limit is closed there.
+Podman on Linux a run's command therefore writes none of the settings that limit lists (a filter
+or diff driver, a monitor, a promisor remote, `core.alternateRefsCommand`, a proxy or TLS setting,
+a `pushurl` on another server), nor a hook, a ref or the Local only note: the limit is closed
+there. The second mount covers `/work/.git` as written; on Docker Desktop for macOS and Windows,
+whose shared folders read names in any capitals, `/work/.GIT/config` may reach the same folder,
+which is not tried yet (ADR 0126, What stays open).
 "Mounts only the worktree" now reads "mounts only the worktree, its `.git` read-only".
 
 Items 1 to 4 of the amendment above stay as they are. They still guard where a run can write the

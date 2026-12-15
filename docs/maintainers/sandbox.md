@@ -99,10 +99,15 @@ model-controlled code changes at the same time, so two checks exist:
   below it can be a link. The returned `host` is the real path to use for I/O.
 
 `readWorktreeFile`, `writeWorktreeFile` and `worktreeFileExists` use `containPathReal`.
-`writeWorktreeFile` opens the final component with `O_NOFOLLOW` where the OS has it (Linux,
-macOS), so a link planted between the walk and the write cannot redirect it (`ELOOP` becomes
-`path_not_allowed`); Windows has no such flag and relies on the walk. A link that stays inside
-the worktree is followed and the real path is used. The process sandbox resolves its `cwd` the
+`writeWorktreeFile` then writes through platform's `writeFileInFolder` (U-114, platform-notes.md):
+on Linux it opens the worktree and each folder on the way with `O_NOFOLLOW`, each name through
+the folder opened before it (`/proc/self/fd/<n>/<name>`), reads a link it meets and walks its
+text again (inside the worktree, no git folder), opens the file the same way and checks the real
+path of what it opened before writing, so a link a run's command plants or swaps at any moment
+during the write cannot redirect it (it writes the work's folder or refuses with
+`path_not_allowed`). On macOS and Windows it walks and checks each name the same way, then opens
+by path: a link swapped between that walk and the open is not caught (Known issues). A link that
+stays inside the worktree is followed and the real path is used. The process sandbox resolves its `cwd` the
 same way, because the child runs on the host. `writeWorktreeFile` writes into no git folder
 (`refuseGitFolderWrite`, platform's `inGitFolder`: ".git" in any spelling git reads as it, ".."
 resolved, through a link): "sandbox path refused (inside a git folder, which is read-only for a
@@ -286,10 +291,16 @@ system", `mv .git` with "Device or resource busy" (a mount point), and `git stas
 no message (git takes the index lock quietly there) and stashes nothing. The work tree is the
 command's to write as before; to undo a change it writes the file back, and Forerunner commits
 the work on this computer. The agent's brief says so (`GIT_READ_ONLY_BRIEF_LINE` in
-`executor.ts`, runtime.md). A hook
-installer that runs at `npm install` (husky 9: `git config core.hooksPath`) prints git's error
-and still exits 0, so the install succeeds without hooks; a `prepare` script that runs
-`git config` itself fails the install. Forerunner runs no git through a lease.
+`executor.ts`, runtime.md). A hook installer that runs at `npm install` (husky 9:
+`git config core.hooksPath`) prints git's error and still exits 0, so the install succeeds
+without hooks; a `prepare` script that runs `git config` itself fails the install. Forerunner
+runs no git through a lease.
+
+The second mount covers `/work/.git` as written. On Linux a path in other capitals
+(`/work/.GIT`) is another name that does not exist; on Docker Desktop for macOS and Windows the
+shared folder's disk reads names in any capitals, so `/work/.GIT/config` (and on Windows
+`/work/GIT~1/config`) may open the folder's `.git` past the read-only mount. Not tried: no engine
+here or in CI is on such a disk (Known issues; U-114's check in the app, steps 13 to 15).
 
 **Allowlist mode, step by step.** Before the task container starts:
 
@@ -582,8 +593,12 @@ marker, a hook, `git add`, `commit`, `stash` and `checkout`, `mv .git` and `rm -
 fail (each listed if one goes through); on the host `.git` is unchanged and the run's edits are
 there, and `GitOps.commitAll` commits them with nothing run. A second case runs `npm install`
 with a hook installer that does what husky 9's does (exits 0, prints git's "could not lock
-config file .git/config: Read-only file system") and with a `prepare` that runs `git config`
-itself (the install fails). Without an engine or without the image (network policy) the suite
+config file .git/config: Read-only file system"; husky 9.1.7 itself was run once by hand the
+same way, with the same result) and with a `prepare` that runs `git config` itself (the install
+fails). A third keeps a command running in the container that swaps the link `sub` between
+`real` and `.git` while `write_file` and the sandbox's writer write `sub/config` 400 times each:
+`.git/config` and the `.git` listing on this computer are unchanged (red at 984fc809, which
+checked the path and then wrote by path). Without an engine or without the image (network policy) the suite
 skips; on the sidecar route without `host-gateway` the allowlist
 test skips, each with the reason in its name. Linux CI runs it with the Docker service (gateway
 route); the sidecar route is covered by the fake-engine tests and was run by hand against the
@@ -654,8 +669,13 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
 - On the gateway route, when the host cannot bind the gateway address the proxy falls back to
   `0.0.0.0` and only warns; whether the container can then reach it depends on the engine's
   routing. Prefer the sidecar route on such hosts.
-- Windows has no `O_NOFOLLOW`: the symlink walk refuses planted links, but a link created
-  between the walk and the final open is not caught by the open itself.
+- On macOS and Windows `writeFileInFolder` (the sandbox's writer, `write_file`) checks each name
+  on the way and then opens by path: a link a run's command creates or swaps between that walk
+  and the open is not caught, so the write can land where the link points, `.git` included. On
+  Linux the walk opens each folder without following a link and checks the opened file, so it
+  cannot (U-114). Claude Code's own Write, Edit, MultiEdit and NotebookEdit (a subscription
+  run) write by path on this computer after the hooks allowed the path, so the same swap reaches
+  them on every computer; Forerunner does not do that write.
 - The sidecar route runs `node` from the task image; an image without it needs
   `FORERUNNER_EGRESS_IMAGE`. The relay is a plain TCP forwarder; the proxy (with the token and
   the source filter) is still the only place that decides.
@@ -669,7 +689,10 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   (`security-push-to-main.test.ts`). The container is the guard against a command that sets
   out to get around the proxy; tier 2 and above never use the stand-in.
 - In the container a task folder's `.git` is read-only since U-114 (above): a run's command can no
-  longer write the folder's git config, hooks, refs or Local only marker there. What stays open:
+  longer write the folder's git config, hooks, refs or Local only marker there, as tried on Linux;
+  on Docker Desktop for macOS and Windows a path in other capitals (`/work/.GIT/config`, on Windows
+  `/work/GIT~1/config`) is not tried and may reach the folder's `.git` past the mount (above).
+  What stays open:
   the process stand-in (tier 0 and 1 when Docker is not ready) runs commands on this computer in
   the folder itself, its `.git` writable, and so does a run on a subscription (the SDK driver)
   while `sdk.hostCommands` is on (`cc:Bash` on this computer); a `.git/config` a run wrote before
