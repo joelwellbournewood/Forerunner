@@ -3612,8 +3612,9 @@ growth, and a new file eight times its local time:
 | `apps/ui/test/real-daemon-repository.test.ts` | UI 1 | 60 → 63 | 58.24 → 61.56 | 396.5 → 419.1 |
 | `apps/ui/test/real-daemon-skills.test.ts` | UI 1 | 25 → 26 | 57.18 → 58.64 | 360.4 → 369.6 |
 
-- `git.test.ts` grew by U-110's clone cases between 72de8ccb and 7b077f58 too; its factor starts
-  at 7b077f58, so those are counted at 72de8ccb's time.
+- `git.test.ts` grew by U-110's clone cases between 72de8ccb and 4775831f too; its factor starts
+  at 4775831f (the file is the same at 7b077f58, where it was timed), so those are counted at
+  72de8ccb's time.
 - `dependent-branches-merge.test.ts` did not change. U-108 adds git starts to each push (its push
   addresses, and its Git LFS files where the repository may carry them) and to each clone that
   carries the token (the address git uses). Locally that was 2.3% more, within the machine's noise
