@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import {
   CANNOT_HOLD_REASON,
   cannotHoldSentence,
+  dirname,
   errorMessage,
   ForerunnerError,
   isAbsolute,
@@ -13,6 +14,16 @@ import {
   type RunResult,
   run,
 } from "@forerunner/platform";
+import {
+  copyVerifiedObject,
+  type LfsPointer,
+  lfsEndpointOf,
+  lfsObjectPath,
+  lfsPushError,
+  POINTER_MAX_BYTES,
+  parsePointer,
+  sameLfsEndpoint,
+} from "./lfs.ts";
 import { NEVER_PUSHED_CAUSE, neverPushedWords, underNeverPushed } from "./local-only.ts";
 
 /**
@@ -37,6 +48,14 @@ export interface GitAuth {
    * Callers derive it from the clone URL with `gitAuthFor()`.
    */
   origin?: string;
+  /**
+   * U-108 (W8j-skfind-httptokentest): git follows no redirect while it carries the token
+   * (`http.followRedirects=false`). Once git follows one, it sends the rest of the command,
+   * header and all, to the address the redirect named, on whatever host; a redirect now fails
+   * the command ("returned error: 302"). The skills reader sets it. A project's own clone, fetch
+   * and push do not: GitHub answers a renamed repository with a redirect on its own host.
+   */
+  noRedirects?: boolean;
 }
 
 /**
@@ -109,6 +128,35 @@ export function tokenScope(
   const resets = ["http.extraheader", `http.${url.origin}/.extraheader`];
   if (path) resets.push(key);
   return { resets, key };
+}
+
+/**
+ * U-108 round 2: the environment that gives git-lfs the token for its requests to the LFS
+ * address `endpoint` (Forerunner's own upload, `GitOps.push`), or nothing when the address lies
+ * outside `auth.origin`. Not `tokenScope()`'s layout: git-lfs takes the values of the one most
+ * specific key that matches, picks at random between `http.<url>.extraheader` and
+ * `http.<url>/.extraheader` (it reads them as the same address), and reads an empty value as no
+ * header rather than a reset, so the path's empty reset next to ours sent no token on about one
+ * run in three (seen with git-lfs 3.4.1). Ours is the only key at the address's path; the
+ * unscoped and origin resets are kept from `tokenScope()`'s layout.
+ */
+export function lfsTokenEnv(endpoint: string, auth?: GitAuth): NodeJS.ProcessEnv {
+  if (!auth?.token) return {};
+  const scope = tokenScope(endpoint, auth.origin);
+  if (!scope) return {};
+  const origin = new URL(endpoint).origin;
+  let env: NodeJS.ProcessEnv = { ...process.env };
+  const out: NodeJS.ProcessEnv = {};
+  for (const [key, value] of [
+    ["http.extraheader", ""],
+    [`http.${origin}/.extraheader`, ""],
+    [scope.key, tokenAuthHeader(auth.token)],
+  ] as const) {
+    const entry = gitConfigEnv(env, key, value);
+    env = { ...env, ...entry };
+    Object.assign(out, entry);
+  }
+  return out;
 }
 
 /**
@@ -228,6 +276,43 @@ export const UNTRANSLATED_ENV: Readonly<Record<string, string>> = {
 };
 /** The name git commits under when the person never set one (the address is `EMAIL`'s). */
 const FALLBACK_NAME = "Forerunner";
+/**
+ * U-108: where Forerunner's own git looks for hooks (`core.hooksPath`): the running program's
+ * own file, on every platform. Git looks for `<it>/pre-push` and the like, and a file has
+ * nothing under it, so no hook is ever found. Nothing is made on disk or left behind, and no
+ * one can put a hook there, as they could in a folder made for it in the temporary folder.
+ */
+const NO_HOOKS = process.execPath;
+
+/**
+ * U-108 round 3 (the review of 19344537): `ForerunnerError.details.cause` of a push refused
+ * because the push URL the folder's git config gives holds a control character (its words are
+ * `pushFailedWords`'s). git-lfs reads its settings from `git config -l` one line at a time, so a
+ * push URL with a line break, passed on to Forerunner's own LFS upload (`uploadLfs`), became more
+ * settings there (a transfer agent the run named ran with the token's header in its
+ * environment), while git read it as one URL.
+ */
+export const PUSH_URL_CAUSE = "push_url";
+
+/**
+ * U-108 round 3: the transports a command that carries the token may use (`git()`), as
+ * `GIT_ALLOW_PROTOCOL`, which overrides every `protocol.*.allow` setting: http(s) only, so no
+ * transport that runs a command the folder's git config names does (a local path's
+ * upload-pack, ssh and its `core.sshCommand`, `ext::`, git:// through `core.gitProxy`, a remote
+ * helper `remote.<name>.vcs` names by a path). With it goes an empty `core.alternateRefsCommand`
+ * (a command-line setting, read after the folder's own): no alternate refs command runs.
+ * Round 5: every such command but a clone, which reads no folder's config.
+ */
+const TOKEN_PROTOCOLS = "http:https";
+
+/** Whether `text` holds a control character (U+0000 to U+001F, U+007F), as no real address does. */
+function holdsControlChar(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x20 || c === 0x7f) return true;
+  }
+  return false;
+}
 
 export interface RebaseResult {
   ok: boolean;
@@ -251,7 +336,16 @@ export class GitOps {
     // the helper list from every config level (Git Credential Manager from Git for Windows'
     // system config included): git never offers the human's cached credential in place of
     // ours, never stores ours, and never erases theirs when a request fails.
+    // U-108 (review of W8j-skchk-pushtoken): no hook and no file-system monitor runs. A run's
+    // folder holds its own `.git`, which its commands can write (the sandbox mounts the folder);
+    // git ran a `pre-push` hook planted there on this computer during our push, with the
+    // token's header in its environment, and `core.fsmonitor` on every commit. `NO_HOOKS` is
+    // a file, so no hook can be put under it.
     argv.push(
+      "-c",
+      `core.hooksPath=${NO_HOOKS}`,
+      "-c",
+      "core.fsmonitor=false",
       "-c",
       "credential.helper=",
       "-c",
@@ -302,6 +396,21 @@ export class GitOps {
       // the only Authorization git sends.
       for (const k of scope.resets) Object.assign(env, gitConfigEnv(env, k, ""));
       Object.assign(env, gitConfigEnv(env, scope.key, tokenAuthHeader(this.opts.auth.token)));
+      if (this.opts.auth.noRedirects)
+        Object.assign(env, gitConfigEnv(env, "http.followRedirects", "false"));
+      // U-108 round 3 (the review of 19344537): a command the folder's git config names must not
+      // run with the token's header in its environment. A command that carries it talks only
+      // http(s) (`TOKEN_PROTOCOLS`): a promisor remote's lazy fetch over a local path, ssh,
+      // git:// or a remote helper ran the upload-pack, ssh command, proxy command or helper the
+      // folder named. And it runs no alternate refs command: with an alternates file, every
+      // fetch ran `core.alternateRefsCommand` (empty, git finds no command to run and reads no
+      // alternate refs). Round 5 (the reviews of 62024041): not a clone, which makes a new
+      // repository and so reads no folder's config; with the rule, a clone that the person's own
+      // includeIf file sent to ssh was refused ("transport 'ssh' not allowed", see `clone`).
+      if (args[0] !== "clone") {
+        env.GIT_ALLOW_PROTOCOL = TOKEN_PROTOCOLS;
+        Object.assign(env, gitConfigEnv(env, "core.alternateRefsCommand", ""));
+      }
     }
     const runner = this.opts.runner ?? run;
     if (this.opts.identity?.ready && COMMIT_MAKERS.has(args[0] ?? ""))
@@ -389,6 +498,16 @@ export class GitOps {
    * start (`--config`), as `pinLineEndings` keeps it: any other git used in the folder reads and
    * writes files as ours does. `noCheckout` (W8j-win-skfindred): no files are checked out (the
    * caller reads the tree itself; a checkout on Windows refuses names like `what?.md`).
+   *
+   * U-108 round 4: with the token, the token's header follows the URL git really clones from
+   * (`urlGitUses`), as fetch and push follow `remote get-url`'s. Round 5 (the reviews of
+   * 62024041): a clone carries no http(s)-only rule (`git()`). A person's insteadOf in a file
+   * their global config includes only for some repositories (`includeIf "hasconfig:remote.*.url:
+   * ..."` or `"gitdir:..."`) applies once git has made the new repository, so `urlGitUses` still
+   * read the https URL, and with the rule every clone that include sent to ssh failed with
+   * "transport 'ssh' not allowed". The header then stays in git's environment, scoped to the
+   * https URL: git sends it over no other transport and to no other address, and the commands
+   * that see it are the person's own (their ssh command), as before U-108.
    */
   async clone(
     url: string,
@@ -400,7 +519,8 @@ export class GitOps {
     // U-110 (W8j-wf-wincopy): the files are checked out only after the tree's names are checked.
     args.push("--no-checkout");
     args.push(url, this.opts.cwd);
-    this.must(await this.git(args, { cwd: undefined }, url), "clone");
+    const used = this.opts.auth?.token ? await this.urlGitUses(url) : url;
+    this.must(await this.git(args, { cwd: undefined }, used), "clone");
     if (opts.noCheckout) return;
     // U-110 (W8j-wf-wincopy): a tree with a name this computer cannot hold (on Windows: what?.md,
     // a:b.txt, CON.txt, README.md beside readme.md) is never checked out. Git for Windows refuses
@@ -421,7 +541,7 @@ export class GitOps {
     // token as the clone's own checkout did (review of U-110): Git LFS's smudge filter downloads
     // a private repository's LFS files during it, and that header is its only token.
     if (!(await this.resolveRef("HEAD"))) return;
-    const out = await this.git(["reset", "--hard", "-q"], {}, url);
+    const out = await this.git(["reset", "--hard", "-q"], {}, used);
     if (out.code !== 0 || out.timedOut) rmSync(this.opts.cwd, { recursive: true, force: true });
     this.must(out, "checkout");
   }
@@ -437,6 +557,47 @@ export class GitOps {
       "ls-tree",
     );
     return pathsThisComputerCannotHold(r.stdout.split("\0").filter(Boolean));
+  }
+
+  /**
+   * U-108 round 4 (the recheck of 4bdda6f3): the URL git really talks to for `url`, with the
+   * person's own global and system `url.<x>.insteadOf` applied, as `git ls-remote --get-url`
+   * gives it (it talks to no one). A person whose git sends GitHub's https addresses to ssh got
+   * "transport 'ssh' not allowed" on every clone that carried the token: the token went by the
+   * URL given, git by the rewritten one. Over ssh, a local path or another host, the clone now
+   * carries no token, and the person's own sign-in does the work. Asked in an empty folder of
+   * its own, which `GIT_DIR` names (no repository, so git looks for none) with
+   * `GIT_CEILING_DIRECTORIES` above it (a search would stop there too), so no repository's config
+   * takes part: not a task folder's, not one at Forerunner's own working folder, and not one
+   * around the temporary folder (git's clone reads none of them). An include that matches only
+   * the new repository (`clone`) is not read here. The URL as given when git gives no answer or
+   * the folder cannot be made, so the token keeps to http(s) then too.
+   */
+  private async urlGitUses(url: string): Promise<string> {
+    let none: string | null = null;
+    try {
+      none = mkdtempSync(join(tmpdir(), "fr-url-"));
+      const r = await (this.opts.runner ?? run)(
+        [...this.base(), "ls-remote", "--get-url", "--", url],
+        {
+          cwd: none,
+          timeoutMs: this.timeoutMs(),
+          allowFailure: true,
+          env: {
+            ...process.env,
+            GIT_DIR: none,
+            GIT_CEILING_DIRECTORIES: dirname(none),
+            GIT_TERMINAL_PROMPT: "0",
+          },
+        },
+      );
+      const got = r.code === 0 ? r.stdout.replace(/\n$/, "") : "";
+      return got && !holdsControlChar(got) ? got : url;
+    } catch {
+      return url;
+    } finally {
+      if (none) rmSync(none, { recursive: true, force: true });
+    }
   }
 
   /** A new repository in opts.cwd, its own config saying our line endings (`pinLineEndings`). */
@@ -764,6 +925,18 @@ export class GitOps {
    * (F18 round 4, with `force`): the commit the remote branch must still be at, so the push is
    * refused when anyone pushed to it since (`--force-with-lease=<branch>:<lease>`); without it
    * the lease is the remote-tracking ref, which a fetch just before moves to whatever is there.
+   *
+   * U-108 (review of W8j-skchk-pushtoken): the branch goes to the branch of the same name on the
+   * remote (`refs/heads/<branch>:refs/heads/<branch>`), so a push refspec in the folder's own
+   * config (`remote.origin.push`, which a run can write: its folder's `.git` is in the sandbox)
+   * never sends it anywhere else; with only the name, git mapped the task's branch to main. With
+   * `defaultBranch` declared, a push to it is refused forced or not ("pushing main needs a
+   * human"); only a first commit to an empty repository (`ensureBaseBranch`) or a new one
+   * (`repo-create`) pushes its default branch, and they declare none.
+   *
+   * U-108 rounds 3 and 4: a push URL holding a control character is refused before anything is
+   * uploaded or pushed, every push URL on every push (`pushUrlOf`, `details.cause:
+   * PUSH_URL_CAUSE`).
    */
   async push(
     branch: string,
@@ -775,8 +948,11 @@ export class GitOps {
         `force-pushing ${branch} needs the repository's default branch declared (defaultBranch), so a default branch is never forced`,
       );
     }
-    if (opts.force && opts.defaultBranch && branch === opts.defaultBranch) {
-      throw new ForerunnerError("autonomy_insufficient", `force-pushing ${branch} needs a human`);
+    if (opts.defaultBranch && branch === opts.defaultBranch) {
+      throw new ForerunnerError(
+        "autonomy_insufficient",
+        `${opts.force ? "force-pushing" : "pushing"} ${branch} needs a human`,
+      );
     }
     const remote = opts.remote ?? "origin";
     if (this.opts.neverPush?.length) {
@@ -786,20 +962,283 @@ export class GitOps {
           details: { cause: NEVER_PUSHED_CAUSE, paths: held.slice(0, 20) },
         });
     }
-    const args = ["push", "-u", remote, branch];
+    const args = ["push", "-u", remote, `refs/heads/${branch}:refs/heads/${branch}`];
     if (opts.force)
       args.splice(
         1,
         0,
         opts.lease ? `--force-with-lease=${branch}:${opts.lease}` : "--force-with-lease",
       );
-    // The push URL as git will use it (pushurl and insteadOf / pushInsteadOf applied).
-    let url: string | null = null;
-    if (this.opts.auth?.token) {
-      const r = await this.git(["remote", "get-url", "--push", remote]);
-      url = r.code === 0 ? r.stdout.trim() : null;
-    }
+    const url = await this.pushUrlOf(remote, `git push ${branch}`);
+    // U-108 round 2: the Git LFS files the commits carry go up first, by Forerunner itself
+    // (`uploadLfs`); git-lfs's own pre-push hook no longer runs.
+    const pointers = this.mayCarryLfs()
+      ? await this.lfsPointersIn(`refs/heads/${branch}`, remote)
+      : [];
+    if (pointers.length) await this.uploadLfs(branch, remote, pointers, url);
     this.must(await this.git(args, {}, url), `push ${branch}`);
+  }
+
+  /**
+   * The push URL of `remote` as git will use it (pushurl and insteadOf / pushInsteadOf
+   * applied): the first, which the token and the LFS upload go by; null when there is no such
+   * remote. U-108 round 3: no real address holds a control character, and one with a line break
+   * became more settings in git-lfs's view of Forerunner's own upload (it reads `git config -l`
+   * one line at a time), a command the run named among them. Round 4: git pushes to every push
+   * URL, so each is checked, on every push, token or not (`remote get-url --push --all`, one per
+   * line); a line break inside one is read from the config values themselves (`-z`): the
+   * pushurls, or the urls when there is none. Refused before git runs (`PUSH_URL_CAUSE`).
+   */
+  private async pushUrlOf(remote: string, what: string): Promise<string | null> {
+    const refuse = () =>
+      new ForerunnerError(
+        "validation",
+        `${what} refused: the push URL of ${remote} holds a control character`,
+        { details: { cause: PUSH_URL_CAUSE, remote } },
+      );
+    const set = await this.git([
+      "config",
+      "-z",
+      "--get-regexp",
+      `^remote\\.${remote.replace(/[^A-Za-z0-9_-]/g, ".")}\\.(push)?url$`,
+    ]);
+    const values = (set.code === 0 ? set.stdout.split("\0") : [])
+      .filter((entry) => entry.includes("\n"))
+      .map((entry) => ({
+        push: entry.slice(0, entry.indexOf("\n")).toLowerCase().endsWith(".pushurl"),
+        value: entry.slice(entry.indexOf("\n") + 1),
+      }));
+    const pushed = values.some((v) => v.push) ? values.filter((v) => v.push) : values;
+    if (pushed.some((v) => holdsControlChar(v.value))) throw refuse();
+    const r = await this.git(["remote", "get-url", "--push", "--all", remote]);
+    if (r.code !== 0) return null;
+    // Round 5: each line as git printed it (git ends its lines with a line feed alone, Git for
+    // Windows too), so a carriage return a `pushInsteadOf` base puts at a URL's end is refused.
+    const urls = r.stdout.replace(/\n$/, "").split("\n");
+    if (urls.some((u) => holdsControlChar(u))) throw refuse();
+    return urls[0]?.trim() || null;
+  }
+
+  /**
+   * U-108 round 2: whether this folder may hold Git LFS files: git-lfs has run in it (its
+   * `.git/lfs` exists: the clean or smudge filter made it) or its `.gitattributes` names the LFS
+   * filter. No process runs for a folder that does neither; a folder whose `.git` is not a
+   * folder (a linked worktree) is always looked at.
+   */
+  private mayCarryLfs(): boolean {
+    const dotGit = join(this.opts.cwd, ".git");
+    try {
+      if (!statSync(dotGit).isDirectory() || existsSync(join(dotGit, "lfs"))) return true;
+    } catch {
+      return true;
+    }
+    try {
+      return /\bfilter=lfs\b/.test(readFileSync(join(this.opts.cwd, ".gitattributes"), "utf8"));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * U-108 round 2: the Git LFS pointers that the commits of `ref` no branch of `remote` has yet
+   * carry, each with the first path it is at; plumbing only (no filter, no hook). A pointer is a
+   * blob under 1024 bytes in git-lfs's pointer form, whatever the attributes say, as git-lfs's
+   * own pre-push read them.
+   */
+  async lfsPointersIn(ref: string, remote = "origin"): Promise<LfsPointer[]> {
+    const big = { maxOutputBytes: 256 * 1024 * 1024 };
+    const listed = this.must(
+      await this.git(
+        [
+          "rev-list",
+          "--objects",
+          `--filter=blob:limit=${POINTER_MAX_BYTES}`,
+          ref,
+          "--not",
+          `--remotes=${remote}`,
+        ],
+        big,
+      ),
+      `rev-list ${ref}`,
+    );
+    const names = new Map<string, string>();
+    for (const line of listed.stdout.split("\n")) {
+      const m = /^([0-9a-f]{40,64}) (.*)$/.exec(line);
+      if (m?.[1] && !names.has(m[1])) names.set(m[1], m[2] ?? "");
+    }
+    if (!names.size) return [];
+    const checked = this.must(
+      await this.git(["cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"], {
+        ...big,
+        input: `${[...names.keys()].join("\n")}\n`,
+      }),
+      "cat-file --batch-check",
+    );
+    const small: { sha: string; size: number }[] = [];
+    for (const line of checked.stdout.split("\n")) {
+      const m = /^([0-9a-f]{40,64}) blob (\d+)$/.exec(line);
+      if (m?.[1] && Number(m[2]) < POINTER_MAX_BYTES) small.push({ sha: m[1], size: Number(m[2]) });
+    }
+    if (!small.length) return [];
+    const read = this.must(
+      await this.git(["cat-file", "--batch"], {
+        ...big,
+        input: `${small.map((s) => s.sha).join("\n")}\n`,
+      }),
+      "cat-file --batch",
+    ).stdout;
+    // Each answer is "<sha> blob <size>\n<content>\n". The content ends where the next asked
+    // object's line starts: a blob that is not text does not keep its byte count once read as
+    // text, and a pointer is plain ASCII.
+    const found = new Map<string, LfsPointer>();
+    let at = 0;
+    for (let i = 0; i < small.length; i++) {
+      const s = small[i] as { sha: string; size: number };
+      const head = `${s.sha} blob ${s.size}\n`;
+      const start = read.indexOf(head, at);
+      if (start < 0) break;
+      const from = start + head.length;
+      const next = small[i + 1];
+      const end = next ? read.indexOf(`\n${next.sha} blob ${next.size}\n`, from) : read.length - 1;
+      if (end < from) break;
+      const pointer = parsePointer(read.slice(from, end));
+      if (pointer && !found.has(pointer.oid))
+        found.set(pointer.oid, { ...pointer, path: names.get(s.sha) ?? "" });
+      at = end;
+    }
+    return [...found.values()];
+  }
+
+  /**
+   * U-108 round 2: upload the Git LFS files `pointers` name before `branch` is pushed, as
+   * git-lfs's pre-push hook did, with none of the folder's git config files or hooks in play
+   * (`lfs.ts` says why): each file's content is copied out of the folder's LFS storage, checked
+   * against its pointer, into a repository of Forerunner's own in the temporary folder, and
+   * `git lfs push --object-id` runs there. Its config names the push URL (`pushUrl`) as the
+   * remote and pins the LFS address to the push URL's (`lfs.url`, `lfs.pushurl`) for an http(s)
+   * remote, where the token's header is scoped to that address; `core.askPass` is emptied as
+   * `GIT_ASKPASS` is. The pins only repeat the address git-lfs derives from that remote by
+   * itself: what keeps the folder's settings out is this clean repository, and the push URL,
+   * the one setting here from the folder, has passed `pushUrlOf`, which refuses every push URL
+   * with a control character before this runs (`PUSH_URL_CAUSE`). Refused before
+   * git pushes, with the cause `lfs.ts` names, when git-lfs is not installed, a file's content is
+   * not here, the `.lfsconfig` on the branch keeps the files on another server, or the upload
+   * fails.
+   */
+  private async uploadLfs(
+    branch: string,
+    remote: string,
+    pointers: LfsPointer[],
+    pushUrl: string | null,
+  ): Promise<void> {
+    const files = pointers.map((p) => p.path);
+    const named = files.slice(0, 3).join(", ");
+    const own = mkdtempSync(join(tmpdir(), "fr-lfs-"));
+    try {
+      const clean = new GitOps({
+        cwd: own,
+        auth: this.opts.auth,
+        runner: this.opts.runner,
+        timeoutMs: this.opts.timeoutMs,
+        untranslated: this.opts.untranslated,
+      });
+      clean.must(await clean.git(["init", "-q", own], { cwd: undefined }), "init");
+      // Asked in Forerunner's own repository: without git-lfs, `git lfs` in the folder would run
+      // an `alias.lfs` the folder's config names (git tries an alias after a missing command).
+      if ((await clean.git(["lfs", "version"])).code !== 0)
+        throw lfsPushError(
+          { why: "not_installed", files },
+          `git push ${branch} refused: its commits carry Git LFS files (${named}) and git-lfs is not installed`,
+        );
+      if (!pushUrl)
+        throw lfsPushError(
+          { why: "upload", files },
+          `git push ${branch} failed: ${remote} has no push URL for its Git LFS files`,
+        );
+      const endpoint = lfsEndpointOf(pushUrl);
+      const elsewhere = await this.lfsConfigElsewhere(branch, remote, endpoint ?? pushUrl);
+      if (elsewhere)
+        throw lfsPushError(
+          { why: "elsewhere", files, host: elsewhere },
+          `git push ${branch} refused: the branch's .lfsconfig keeps its Git LFS files (${named}) on ${elsewhere}`,
+        );
+      const common = this.must(
+        await this.git(["rev-parse", "--git-common-dir"]),
+        "rev-parse --git-common-dir",
+      ).stdout.trim();
+      const lfsDir = join(isAbsolute(common) ? common : join(this.opts.cwd, common), "lfs");
+      const missing: string[] = [];
+      for (const p of pointers) {
+        const copied = await copyVerifiedObject(
+          lfsObjectPath(lfsDir, p.oid),
+          lfsObjectPath(join(own, ".git", "lfs"), p.oid),
+          p,
+        );
+        if (!copied) missing.push(p.path);
+      }
+      if (missing.length)
+        throw lfsPushError(
+          { why: "missing", files: missing },
+          `git push ${branch} refused: the content of its Git LFS files (${missing.slice(0, 3).join(", ")}) is not on this computer`,
+        );
+      const pins = [
+        "-c",
+        `remote.${remote}.url=${pushUrl}`,
+        "-c",
+        "core.askPass=",
+        ...(endpoint ? ["-c", `lfs.url=${endpoint}`, "-c", `lfs.pushurl=${endpoint}`] : []),
+      ];
+      // A hundred at a time: Windows limits a command line to 32,767 characters.
+      for (let i = 0; i < pointers.length; i += 100) {
+        const oids = pointers.slice(i, i + 100).map((p) => p.oid);
+        // The token goes in through `lfsTokenEnv`, not `git()`'s scope (it says why).
+        const up = await clean.git([...pins, "lfs", "push", "--object-id", remote, ...oids], {
+          env: endpoint ? lfsTokenEnv(endpoint, this.opts.auth) : {},
+        });
+        if (up.timedOut) this.must(up, `push ${branch}`);
+        if (up.code !== 0) {
+          const detail = redactToken(`${up.stderr}\n${up.stdout}`.trim(), this.opts.auth?.token);
+          throw lfsPushError(
+            { why: "upload", files },
+            `git push ${branch} failed: git lfs push: ${detail.slice(-800)}`,
+            { code: up.code, ...(up.signal ? { signal: up.signal } : {}) },
+          );
+        }
+      }
+    } finally {
+      rmSync(own, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * U-108 round 2: the server the `.lfsconfig` on `branch` keeps its LFS files on, when it names
+   * one other than `own` (the push URL's LFS address); null when it names none or that one. The
+   * file is read as data (`git config --blob`, which follows no include).
+   */
+  private async lfsConfigElsewhere(
+    branch: string,
+    remote: string,
+    own: string,
+  ): Promise<string | null> {
+    const keys = `^(lfs\\.(push)?url|remote\\.${remote.replace(/[^A-Za-z0-9_-]/g, ".")}\\.lfs(push)?url)$`;
+    const r = await this.git([
+      "config",
+      "--blob",
+      `refs/heads/${branch}:.lfsconfig`,
+      "--get-regexp",
+      keys,
+    ]);
+    if (r.code !== 0) return null;
+    for (const line of r.stdout.split("\n")) {
+      const value = line.slice(line.indexOf(" ") + 1).trim();
+      if (!value || line.indexOf(" ") < 0 || sameLfsEndpoint(value, own)) continue;
+      try {
+        return new URL(value).host || value;
+      } catch {
+        return value;
+      }
+    }
+    return null;
   }
 
   /**
@@ -1237,11 +1676,8 @@ export class GitOps {
     if (!opts.defaultBranch || branch === opts.defaultBranch)
       throw new ForerunnerError("autonomy_insufficient", `deleting ${branch} needs a human`);
     const remote = opts.remote ?? "origin";
-    let url: string | null = null;
-    if (this.opts.auth?.token) {
-      const r = await this.git(["remote", "get-url", "--push", remote]);
-      url = r.code === 0 ? r.stdout.trim() : null;
-    }
+    // U-108 round 4: no push URL with a control character is used here either.
+    const url = await this.pushUrlOf(remote, `git push --delete ${branch}`);
     const r = await this.git(["push", remote, "--delete", branch], {}, url);
     if (r.code !== 0) return false;
     await this.git(["update-ref", "-d", `refs/remotes/${remote}/${branch}`]);

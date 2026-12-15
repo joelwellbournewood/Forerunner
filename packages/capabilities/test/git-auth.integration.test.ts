@@ -10,11 +10,19 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join, type RunOptions, run } from "@forerunner/platform";
+import { basename, join, type RunOptions, run } from "@forerunner/platform";
 import { locateHttpBackend } from "@forerunner/testenv";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type GitAuth, GitOps, gitAuthFor } from "../src/githost/git.ts";
@@ -288,12 +296,9 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
       const seed = join(root, "seed-assets");
       // git-lfs puts its pre-push hook in the seed at the first `git add` and would upload an
       // object the seed does not hold; the stand-in already serves it, so that push skips it.
-      const g = new GitOps({
-        cwd: seed,
-        identity,
-        runner: (argv, opts = {}) =>
-          run(argv, { ...opts, env: { ...opts.env, GIT_LFS_SKIP_PUSH: "1" } }),
-      });
+      const skipLfsPush = (argv: readonly string[], opts: RunOptions = {}) =>
+        run(argv, { ...opts, env: { ...(opts.env ?? process.env), GIT_LFS_SKIP_PUSH: "1" } });
+      const g = new GitOps({ cwd: seed, identity, runner: skipLfsPush });
       await g.clone(bare);
       // The pointer git-lfs commits in place of the file, and the attribute that names it.
       writeFileSync(
@@ -303,7 +308,9 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
       await g.commitAll("the pointer");
       writeFileSync(join(seed, ".gitattributes"), "*.bin filter=lfs diff=lfs merge=lfs -text\n");
       await g.commitAll("the attribute");
-      await g.push("main");
+      // The seed stands for GitHub's side, so plain git pushes it: Forerunner's own push uploads
+      // a commit's LFS files itself and refuses one whose content is not here (U-108).
+      await skipLfsPush(["git", "push", "-q", "origin", "main"], { cwd: seed });
 
       const lfsConfig = join(root, "human-lfs.gitconfig");
       writeFileSync(
@@ -413,4 +420,350 @@ describe.skipIf(skipReason)(suite, { timeout: 120_000 }, () => {
       }
     }
   });
+
+  /**
+   * U-108 round 4 (the recheck of 4bdda6f3): a command that carries the token talks http(s)
+   * only, and the clone chose its token from the URL it was given. A person whose own git sends
+   * GitHub's https addresses to ssh (`url."git@github.com:".insteadOf "https://github.com/"`, a
+   * common setup) then got "transport 'ssh' not allowed" on every clone. The clone now takes the
+   * URL git really uses, the person's insteadOf applied: over ssh it carries neither the token
+   * nor the http(s)-only rule, and the person's own ssh sign-in does the work. A POSIX script
+   * stands in for ssh (it runs the remote's command here, as the server would).
+   */
+  it.skipIf(process.platform === "win32")(
+    "clones over ssh when the person's own insteadOf sends the token's URL there, and the token reaches no command (U-108 round 4)",
+    async () => {
+      const bare = join(root, "srv", "acme", "service.git");
+      const sshLog = join(root, "insteadof-ssh.log");
+      const fakeSsh = join(root, "insteadof-ssh.sh");
+      writeFileSync(
+        fakeSsh,
+        `#!/bin/sh\necho "ssh $*" >> '${sshLog}'\nenv | grep -i 'authorization' >> '${sshLog}'\nfor a; do last="$a"; done\nexec sh -c "$last"\n`,
+      );
+      chmodSync(fakeSsh, 0o755);
+      const config = join(root, "insteadof-ssh.gitconfig");
+      writeFileSync(
+        config,
+        [
+          `[url "ssh://git@github.example${bare}"]`,
+          `\tinsteadOf = ${base}/acme/service.git`,
+          "[core]",
+          `\tsshCommand = ${fakeSsh}`,
+          "",
+        ].join("\n"),
+      );
+      const asPerson = (argv: readonly string[], opts: RunOptions = {}) =>
+        run(argv, { ...opts, env: { ...opts.env, GIT_CONFIG_GLOBAL: config } });
+      seen.length = 0;
+      const cwd = join(root, "clone-insteadof-ssh");
+      const g = new GitOps({
+        cwd,
+        identity,
+        auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
+        runner: asPerson,
+      });
+      await g.clone(`${base}/acme/service.git`);
+      expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
+      // It went over the person's ssh, nothing reached the token's server, and the ssh command
+      // ran without the token's header in its environment.
+      const ssh = readFileSync(sshLog, "utf8");
+      expect(ssh).toContain("git-upload-pack");
+      expect(ssh).not.toMatch(/authorization/i);
+      expect(seen).toEqual([]);
+    },
+  );
+
+  /**
+   * U-108 round 5 (the reviews of 62024041): the insteadOf that sends GitHub to ssh often sits in
+   * a file the person's global config includes only for some repositories (per account or
+   * organisation): `includeIf "hasconfig:remote.*.url:..."`, or `includeIf "gitdir:..."` for the
+   * folders under one place. Neither matches until git's clone has made the new repository, so
+   * the URL read beforehand (`ls-remote --get-url`) was still the https one, the clone carried
+   * the http(s)-only rule, and git refused the ssh it then rewrote to: "transport 'ssh' not
+   * allowed". A clone makes a new repository and reads no task folder's config, so it now carries
+   * no such rule, and it goes over the person's ssh with their own key, as at 19344537.
+   */
+  it.skipIf(process.platform === "win32").each([
+    { how: "hasconfig", when: (_cwd: string) => `hasconfig:remote.*.url:${base}/acme/**` },
+    { how: "gitdir", when: (cwd: string) => `gitdir:${cwd}/` },
+  ])(
+    "clones over ssh when the person's insteadOf sits in an includeIf $how file (U-108 round 5)",
+    async ({ how, when }) => {
+      const bare = join(root, "srv", "acme", "service.git");
+      const sshLog = join(root, `include-${how}-ssh.log`);
+      const fakeSsh = join(root, `include-${how}-ssh.sh`);
+      writeFileSync(
+        fakeSsh,
+        `#!/bin/sh\necho "ssh $*" >> '${sshLog}'\nfor a; do last="$a"; done\nexec sh -c "$last"\n`,
+      );
+      chmodSync(fakeSsh, 0o755);
+      const included = join(root, `include-${how}.gitconfig`);
+      writeFileSync(
+        included,
+        [
+          `[url "ssh://git@github.example${bare}"]`,
+          `\tinsteadOf = ${base}/acme/service.git`,
+          "[core]",
+          `\tsshCommand = ${fakeSsh}`,
+          "",
+        ].join("\n"),
+      );
+      const cwd = join(root, `clone-include-${how}`);
+      const config = join(root, `include-${how}-global.gitconfig`);
+      writeFileSync(config, [`[includeIf "${when(cwd)}"]`, `\tpath = ${included}`, ""].join("\n"));
+      const asPerson = (argv: readonly string[], opts: RunOptions = {}) =>
+        run(argv, { ...opts, env: { ...opts.env, GIT_CONFIG_GLOBAL: config } });
+      seen.length = 0;
+      const g = new GitOps({
+        cwd,
+        identity,
+        auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
+        runner: asPerson,
+      });
+      await g.clone(`${base}/acme/service.git`);
+      expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
+      // It went over the person's ssh, and nothing reached the token's server.
+      expect(readFileSync(sshLog, "utf8")).toContain("git-upload-pack");
+      expect(seen).toEqual([]);
+      // The folder's later fetch takes the same road (`remote get-url` reads the includes there).
+      await g.fetch();
+      expect(seen).toEqual([]);
+    },
+  );
+
+  /**
+   * U-108 round 4: the URL git really uses is read where no repository's config applies, so a
+   * repository at Forerunner's own working folder (the daemon's) never chooses it: git's clone
+   * reads none of that repository's config, and the token and the http(s)-only rule go with the
+   * address the clone really talks to.
+   */
+  it("a repository at Forerunner's working folder never steers which address the clone's token goes with (U-108 round 4)", async () => {
+    const outer = join(root, "outer-repo");
+    await run(["git", "init", "-q", outer]);
+    await run([
+      "git",
+      "config",
+      "--file",
+      join(outer, ".git", "config"),
+      `url.${join(root, "nowhere.git")}.insteadOf`,
+      `${base}/acme/service.git`,
+    ]);
+    // Forerunner's git runs with this repository as the working folder whenever it names none.
+    const inOuter = (argv: readonly string[], opts: RunOptions = {}) =>
+      asHuman(argv, { ...opts, cwd: opts.cwd ?? outer });
+    seen.length = 0;
+    const cwd = join(root, "clone-outer");
+    const g = new GitOps({
+      cwd,
+      identity,
+      auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
+      runner: inOuter,
+    });
+    await g.clone(`${base}/acme/service.git`);
+    expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
+    expect(seen.length).toBeGreaterThan(0);
+    for (const h of seen) expect(accepted(h)).toBe(true);
+  });
+
+  /**
+   * U-108 round 5 (the reviews of 62024041): the empty folder the URL is read in is made in the
+   * temporary folder, which can sit inside a repository (a person's TMPDIR under their home's
+   * own repository). `GIT_DIR` names the empty folder, so git looks for no repository, and
+   * `GIT_CEILING_DIRECTORIES` above it would stop a search there too: with neither, `ls-remote`
+   * read that repository's insteadOf and the clone went without the token.
+   */
+  it("a repository around the temporary folder never steers which address the clone's token goes with (U-108 round 5)", async () => {
+    const outer = join(root, "outer-tmp-repo");
+    await run(["git", "init", "-q", outer]);
+    await run([
+      "git",
+      "config",
+      "--file",
+      join(outer, ".git", "config"),
+      `url.${join(root, "nowhere.git")}.insteadOf`,
+      `${base}/acme/service.git`,
+    ]);
+    const temporary = join(outer, "tmp");
+    mkdirSync(temporary);
+    seen.length = 0;
+    const cwd = join(root, "clone-outer-tmp");
+    const g = new GitOps({
+      cwd,
+      identity,
+      auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
+      runner: asHuman,
+    });
+    // os.tmpdir() reads TMPDIR on POSIX, TEMP and TMP on Windows.
+    const kept = { TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP };
+    Object.assign(process.env, { TMPDIR: temporary, TEMP: temporary, TMP: temporary });
+    try {
+      await g.clone(`${base}/acme/service.git`);
+    } finally {
+      for (const [k, v] of Object.entries(kept)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+    expect(readFileSync(join(cwd, "README.md"), "utf8")).toBe("# seed\n");
+    expect(seen.length).toBeGreaterThan(0);
+    for (const h of seen) expect(accepted(h)).toBe(true);
+  });
+
+  /**
+   * U-108 round 3 (the review of 19344537): a task's folder is the run's to write, `.git` and
+   * all (the sandbox mounts it). Commands its git config names ran during Forerunner's own
+   * push and fetch, which carry the token in git's environment, so each saw the token's header:
+   * a promisor remote's upload-pack (the folder made into a partial clone with an object
+   * missing: the push's lazy fetch runs it; over ssh, git:// or a remote helper, the ssh
+   * command, `core.gitProxy` or helper the folder names) and `core.alternateRefsCommand` (with
+   * an alternates file: every fetch runs it). A command that carries the token now talks only
+   * http(s) (`GIT_ALLOW_PROTOCOL`, whatever `protocol.*.allow` the folder sets) and runs no
+   * alternate refs command. POSIX shell scripts stand for the run's commands.
+   */
+  const planted: {
+    name: string;
+    step: "push" | "fetch";
+    plant: (cwd: string, evil: string, other: string) => Promise<void>;
+  }[] = [
+    {
+      name: "a promisor remote whose upload-pack is the run's command, on a push",
+      step: "push",
+      plant: async (cwd, evil, other) => {
+        await dropNewBlob(cwd);
+        for (const [k, v] of [
+          ["core.repositoryformatversion", "1"],
+          ["extensions.partialClone", "evil"],
+          ["remote.evil.url", other],
+          ["remote.evil.promisor", "true"],
+          ["remote.evil.uploadpack", evil],
+        ] as const)
+          await run(["git", "config", k, v], { cwd });
+      },
+    },
+    {
+      name: "a promisor remote over ssh with the run's command as the ssh command, on a push",
+      step: "push",
+      plant: async (cwd, evil) => {
+        await dropNewBlob(cwd);
+        for (const [k, v] of [
+          ["core.repositoryformatversion", "1"],
+          ["extensions.partialClone", "evil"],
+          ["remote.evil.url", "ssh://git.example.invalid/acme/other.git"],
+          ["remote.evil.promisor", "true"],
+          ["core.sshCommand", evil],
+        ] as const)
+          await run(["git", "config", k, v], { cwd });
+      },
+    },
+    {
+      name: "a promisor remote over ext:: that the folder allows, on a push",
+      step: "push",
+      plant: async (cwd, evil) => {
+        await dropNewBlob(cwd);
+        for (const [k, v] of [
+          ["core.repositoryformatversion", "1"],
+          ["extensions.partialClone", "evil"],
+          ["remote.evil.url", `ext::${evil} %S`],
+          ["remote.evil.promisor", "true"],
+          ["protocol.ext.allow", "always"],
+        ] as const)
+          await run(["git", "config", k, v], { cwd });
+      },
+    },
+    {
+      name: "a promisor remote over git:// with the run's command as core.gitProxy, on a push",
+      step: "push",
+      plant: async (cwd, evil) => {
+        await dropNewBlob(cwd);
+        for (const [k, v] of [
+          ["core.repositoryformatversion", "1"],
+          ["extensions.partialClone", "evil"],
+          ["remote.evil.url", "git://git.example.invalid/acme/other.git"],
+          ["remote.evil.promisor", "true"],
+          ["core.gitProxy", evil],
+        ] as const)
+          await run(["git", "config", k, v], { cwd });
+      },
+    },
+    {
+      // git runs the helper `git-remote-<vcs>` names as a path when it holds a slash, from the
+      // folder: `x/../../<script>` is `git-remote-x/../../<script>`, once the run made the folder.
+      name: "a promisor remote whose remote.<name>.vcs names the run's command by a path, on a push",
+      step: "push",
+      plant: async (cwd, evil) => {
+        await dropNewBlob(cwd);
+        mkdirSync(join(cwd, "git-remote-x"));
+        for (const [k, v] of [
+          ["core.repositoryformatversion", "1"],
+          ["extensions.partialClone", "evil"],
+          ["remote.evil.url", "anything"],
+          ["remote.evil.vcs", `x/../../${basename(evil)}`],
+          ["remote.evil.promisor", "true"],
+        ] as const)
+          await run(["git", "config", k, v], { cwd });
+      },
+    },
+    {
+      name: "core.alternateRefsCommand with an alternates file, on a fetch",
+      step: "fetch",
+      plant: async (cwd, evil, other) => {
+        mkdirSync(join(cwd, ".git", "objects", "info"), { recursive: true });
+        writeFileSync(join(cwd, ".git", "objects", "info", "alternates"), `${other}/objects\n`);
+        await run(["git", "config", "core.alternateRefsCommand", evil], { cwd });
+      },
+    },
+  ];
+
+  /** Removes the loose object of the file the branch's new commit added (`new.txt`). */
+  async function dropNewBlob(cwd: string): Promise<void> {
+    const blob = (await run(["git", "rev-parse", "HEAD:new.txt"], { cwd })).stdout.trim();
+    rmSync(join(cwd, ".git", "objects", blob.slice(0, 2), blob.slice(2)));
+  }
+
+  it.skipIf(process.platform === "win32").each(planted.map((c, i) => ({ ...c, i })))(
+    "$name: the command never runs, so the token reaches no command of the folder's (U-108 round 3)",
+    async ({ i, step, plant }) => {
+      const ran = join(root, `planted-${i}.log`);
+      const evil = join(root, `planted-${i}.sh`);
+      writeFileSync(
+        evil,
+        `#!/bin/sh\necho "ran $0 $*" >> '${ran}'\nenv | grep -i 'authorization' >> '${ran}'\nexit 1\n`,
+      );
+      chmodSync(evil, 0o755);
+      const other = join(root, "srv", "acme", "service.git");
+      const cwd = join(root, `planted-${i}`);
+      const g = new GitOps({
+        cwd,
+        identity,
+        auth: gitAuthFor(TOKEN, `${base}/acme/service.git`),
+        runner: asHuman,
+      });
+      await g.clone(`${base}/acme/service.git`);
+      await g.createBranch(`fr/planted-${i}`, "origin/main");
+      writeFileSync(join(cwd, "new.txt"), `new ${i} ${Date.now()}\n`);
+      await g.commitAll("Add new.txt");
+      let onHost: string | null = null;
+      if (step === "fetch") {
+        // Something new on the host, so the fetch has objects to negotiate.
+        const seed = new GitOps({ cwd: join(root, "seed"), identity });
+        writeFileSync(join(root, "seed", `more-${i}.txt`), "more\n");
+        await seed.commitAll(`More ${i}`);
+        await seed.push("main");
+        onHost = await seed.headSha();
+      }
+      await plant(cwd, evil, other);
+      if (step === "push")
+        await g
+          .push(`fr/planted-${i}`, { defaultBranch: "main" })
+          // A push of a commit whose object is gone fails; what matters is what ran.
+          .catch(() => undefined);
+      else {
+        // U-108 round 4 (the recheck's nit): the fetch still works with the alternate refs
+        // command emptied, and brings what the host has.
+        await g.fetch();
+        expect(await g.resolveRef("origin/main")).toBe(onHost);
+      }
+      expect(existsSync(ran) ? readFileSync(ran, "utf8") : "").toBe("");
+    },
+  );
 });

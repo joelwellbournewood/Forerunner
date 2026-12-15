@@ -68,7 +68,10 @@ export interface DataImporterDeps {
   clock?: Clock;
   /** Resolves `tokenRef` for a repository import; without it a reference is `not_supported`. */
   vault?: Vault;
-  /** Where `owner/name` resolves to (`<base>/<owner>/<name>.git`). Default `https://github.com`. */
+  /**
+   * Where `owner/name` resolves to (`<base>/<owner>/<name>.git`): the GitHub server the install's
+   * token belongs to (the daemon passes `githubTokenHome`, U-108). Default `https://github.com`.
+   */
   gitRemoteBase?: string;
   /**
    * The install's token reference (`secret:<name>`) used when an import names none, the vault

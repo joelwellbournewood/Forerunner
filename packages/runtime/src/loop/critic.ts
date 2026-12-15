@@ -312,8 +312,14 @@ export class GitDiffPort implements DiffPort {
     const dir =
       worktree ?? (this.worktreeRoot ? join(this.worktreeRoot, safeSegment(task.id)) : undefined);
     if (!dir) return null;
+    // `core.fsmonitor=false`: the folder's git config is the task's to write, and a monitor
+    // command named there would run on this computer at every `git diff` (U-108 round 2).
     const git = (args: string[]) =>
-      this.runFn(["git", ...args], { cwd: dir, allowFailure: true, timeoutMs: 60_000 });
+      this.runFn(["git", "-c", "core.fsmonitor=false", ...args], {
+        cwd: dir,
+        allowFailure: true,
+        timeoutMs: 60_000,
+      });
     try {
       const inside = await git(["rev-parse", "--is-inside-work-tree"]);
       if (inside.code !== 0) return null;

@@ -25,7 +25,7 @@ Status: accepted | superseded by NNNN
 | 0004 | Agent drivers: Claude Agent SDK for live runs, in-process loop for the fake provider |
 | 0005 | Shared state schema: one TypeScript schema, two SQL dialects, versioned migrations |
 | 0006 | Vault: OS keychain via @napi-rs/keyring with an encrypted file store fallback |
-| 0007 | Sandbox: Docker/Podman adapter with a process sandbox stand-in when no daemon exists; amended by 0101: tier 2+ never use the stand-in and wait for the Docker sandbox (U-079) |
+| 0007 | Sandbox: Docker/Podman adapter with a process sandbox stand-in when no daemon exists; amended by 0101: tier 2+ never use the stand-in and wait for the Docker sandbox (U-079); amended 2026-12-14: Forerunner's own git in the mounted folder names its push's destination and runs no hook (U-108) |
 | 0008 | Money: USD micro-units in the ledger, CHF at a daily rate, plan usage as a share |
 | 0009 | Device identity and auth for the state service: Ed25519 device keys, scoped tokens |
 | 0010 | Test environment: fake provider with recorded replies, simulated clock, fake git host |

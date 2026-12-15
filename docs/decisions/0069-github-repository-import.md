@@ -131,3 +131,53 @@ kept, how a token reaches git, and what the import records.
 - **Bound the clone's size with a partial clone (`--filter=blob:limit`).** The checkout
   fetches the filtered blobs lazily anyway, so the limit would not hold; the time limit is
   the bound that does.
+
+## Amendment 2026-12-14 (U-108): the install's token server is the one setup names
+
+Items 1 to 5 stand, with item 3's "git remote base" and the consequence "`owner/name` resolves
+against `DataImporterDeps.gitRemoteBase`" read as below. On an install set up for a company
+GitHub server (Settings, the GitHub API address `https://ghe.example.com/api/v3`), an
+`owner/name` import resolved on `https://github.com` and sent the company server's token there,
+because the daemon passed the importer `ComposeOptions.data.gitRemoteBase` only (never set
+outside tests) and never read `githubApiBase`; a private repository of that server then failed
+to import (W8j-skfind-importtoken).
+
+6. **The server the token belongs to.** The daemon builds the importer with
+   `gitRemoteBase: githubTokenHome({ githubApiBase, gitRemoteBase })`
+   (`packages/runtime/src/skills/source-git.ts`): the GitHub API base's server without a leading
+   `api.` (`https://ghe.example.com/api/v3` is `https://ghe.example.com`), and for GitHub itself
+   (no API base, or `api.github.com`) `https://github.com`, or the address that stands for it in
+   tests (`ComposeOptions.data.gitRemoteBase`). `owner/name` resolves there, and the install's
+   own `secret:github_token` goes only there: a github.com address on such an install clones
+   without it. An explicit `tokenRef` still goes to whatever host the URL names. The skills
+   reader uses the same function, which now lets the API base decide first; before, a git
+   remote base won over it.
+
+7. **No hook sees the token** (the review of W8j-skchk-pushtoken). Item 3's environment is
+   inherited by every hook git runs, and a task's folder is a clone whose `.git` a run can write
+   (the sandbox mounts the folder): a `pre-push` hook planted there ran during the pull request
+   step's push with the header in its environment and pushed main itself. Every `GitOps`
+   command now runs with no hook and no file-system monitor, and a push names its destination
+   (ADR 0007, amendment of 2026-12-14).
+
+Known limit: the import's git, like the PR executor's clone, fetch and push, follows a redirect
+on the first request of a command (git's default) and then sends the rest of that command,
+token and all, to the address the redirect named. GitHub answers a renamed repository with a
+redirect on its own host, so these keep following; only the skills reader, which reads other
+people's servers, turns it off (ADR 0124, amendment of 2026-12-14).
+
+Tests: `apps/ui/test/real-daemon-repository.test.ts` ("U-108: the Data tab's import on a company
+GitHub server sends the token to that server only"), with two recording HTTP fronts (the
+company server and github.com) before one fake GitHub host: `acme/service` is imported from
+the company server with the token and github.com receives nothing; a private repository by the
+company server's own address is imported with the token; a public one by its github.com address
+is imported without it. All three failed before the change (the import named github.com's
+address; "no token configured"; github.com received the token three times).
+
+Alternatives considered for this amendment:
+
+- **Refuse a short name on a company server's install.** Rejected: setup names that server as
+  the person's GitHub, so `owner/name` means a repository there, as it does everywhere else the
+  install reads GitHub.
+- **Follow no redirect in the import too.** Rejected for now: a renamed repository on GitHub
+  itself would stop importing, and the token's server is the person's own GitHub.

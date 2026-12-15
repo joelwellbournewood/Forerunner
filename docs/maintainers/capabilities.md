@@ -107,7 +107,10 @@ with their milestone.
   sources' reader does, since a checkout on Windows refuses a whole tree that holds one name like
   `what?.md`: W8j-win-skfindred), fetch, branch, commit, rebase onto
   the base before a PR (conflicts are reported by file and the rebase aborted, leaving the tree
-  clean), push with `--force-with-lease` only when asked and never on the default branch,
+  clean), push with `--force-with-lease` only when asked and never on the default branch
+  (U-108: the branch goes to the remote branch of its own name, `refs/heads/<b>:refs/heads/<b>`,
+  so a push refspec in the folder's config never sends it elsewhere, and with `defaultBranch`
+  declared a push to it is refused forced or not: "pushing main needs a human"),
   `isAncestor(base, of)` (has the base moved past the branch; any git failure throws rather
   than reading as "moved"), changed files, log, `remoteDefaultBranch()` (from
   `refs/remotes/origin/HEAD`; `validation` for an empty repository) and
@@ -146,15 +149,112 @@ with their milestone.
   every time (20 of 20 checkouts failed); git's own requests carried none of them. A remote
   outside `GitAuth.origin` gets no header at all. Every
   caller scopes the auth to its clone URL's origin (`gitAuthFor()` in intake, merge, the PR
-  executor and project docs; the data import sets the origin itself). The reset drops every
-  `http.extraheader` in the human's own git config for our git calls, auth or not (a proxy or
-  SSO header included): a deliberate choice for an agent's clone. Every command runs with
+  executor and project docs; the data import sets the origin itself). With
+  `GitAuth.noRedirects` the command also gets `http.followRedirects=false`: by default git follows
+  a redirect on a command's first request and sends the rest of the command, header and all, to
+  the address it named, on any host. The skills reader sets it (a redirect then fails with
+  "returned error: 302" and the reader tries once more without the token; U-108,
+  `runtime.md`/`extensions.md`); the import, the PR executor and the merge do not, because GitHub
+  answers a renamed repository with a redirect on its own host. A command that carries the
+  header, other than a clone, also runs with `GIT_ALLOW_PROTOCOL=http:https` (`TOKEN_PROTOCOLS`;
+  it overrides every `protocol.*.allow` setting) and `core.alternateRefsCommand` empty (U-108
+  round 3): every command git starts inherits the header from git's environment, and in a task's
+  folder, whose `.git` the run writes, a promisor remote's lazy fetch over a local path, ssh,
+  ext::, git:// or a remote helper ran the upload-pack, ssh command, ext:: command,
+  `core.gitProxy` or helper (`remote.<name>.vcs` holding a path into the folder) the folder
+  named, and an alternates file made every fetch run `core.alternateRefsCommand`, each with the
+  token's header in its environment (`git-auth.integration.test.ts`; `git.test.ts` pins both
+  settings on a fetch and a push). The header and these two settings follow the URL git really
+  uses, never the one written (U-108 round 4): `fetch` and `fetchRef` ask `git remote get-url`,
+  `push` and `deleteRemoteBranch` ask `git remote get-url --push --all` (`pushUrlOf`), in the
+  folder, where every include of the person's config applies as it does for the command. Only
+  when that URL is http(s) inside `GitAuth.origin` does the command get the header and
+  `GIT_ALLOW_PROTOCOL=http:https`. A `clone` gets no such rule (round 5): it makes a new
+  repository and reads no folder's config, which is all the rule is for. With a token it places
+  the header by `git ls-remote --get-url -- <url>` (`urlGitUses`), asked in an empty folder made
+  in the temporary folder, with `GIT_DIR` set to it (no repository, so git looks for none) and
+  `GIT_CEILING_DIRECTORIES` at its parent (a search would stop there too), so the person's global
+  and system `url.<x>.insteadOf` apply and no repository's config does: a repository at the
+  daemon's working folder steered `ls-remote` when it ran there, and one around the temporary
+  folder would without both settings (the clone itself reads neither). When the folder cannot be
+  made, or git gives no answer, the URL as given counts. A person whose git sends
+  `https://github.com/` to ssh with `insteadOf` clones, fetches and pushes over ssh with their own
+  key: at 4bdda6f3 the clone took its scope from the URL as written and carried the rule, and
+  every clone failed with "transport 'ssh' not allowed" once a token was set; at 62024041 an
+  `insteadOf` in a file an `includeIf "hasconfig:remote.*.url:..."` or `includeIf "gitdir:..."`
+  pulls in still failed so, because it applies only once git has made the new repository, after
+  `ls-remote` read the https URL. That clone keeps the header for the https URL in git's
+  environment, where the person's own ssh command sees it; git sends it over no other transport
+  and to no other address. The reset
+  drops every `http.extraheader` in the human's own git config for our git calls, auth or not (a
+  proxy or SSO header included): a deliberate choice for an agent's clone. Every command runs with
   `-c credential.helper=`, which
   empties the helper list from all config levels: Git Credential Manager (Git for Windows'
   system default) or any other helper is never asked for, never given and never told to
   erase a credential, so git uses exactly our token and the human's store is untouched. A
   consequence: a tokenless clone of a private repository no longer borrows the human's saved
-  credentials; it fails with `provider_auth` "no token configured for <origin>".
+  credentials; it fails with `provider_auth` "no token configured for <origin>". Every command
+  also runs with `-c core.hooksPath=<the running program's own file>` and
+  `-c core.fsmonitor=false` (U-108): no hook and no file-system monitor runs, neither one a
+  run's command planted in its folder's `.git` (the sandbox mounts the whole folder; a planted
+  `pre-push` hook ran on this computer during our push, the token's header in its
+  environment) nor one in the person's own config. A file has nothing under it, so no hook is
+  found, and nothing is made on disk. The repository's own commit hooks (husky, lint-staged) and
+  Git LFS's hooks do not run on our commits and pushes either, so `push()` uploads a task's Git
+  LFS files itself before git pushes (U-108 round 2; `uploadLfs`, helpers in `lfs.ts`). Only a
+  folder that may hold LFS files is looked at (`.git/lfs` exists, `.gitattributes` names
+  `filter=lfs`, or `.git` is not a folder); no process runs for any other. `lfsPointersIn` lists
+  the pointers the branch's commits carry that no branch of the remote has, with plumbing only
+  (`rev-list --objects --filter=blob:limit=1024`, `cat-file --batch-check`, `cat-file --batch`;
+  a blob under 1024 bytes in git-lfs's pointer form, as git-lfs's own `pre-push` read them).
+  Each file's content is copied out of the folder's LFS storage (`<git-common-dir>/lfs/objects`;
+  a regular file only, opened without following a link, its size and sha256 checked against the
+  pointer while it is copied) into a repository made in the temporary folder, and
+  `git lfs push --object-id <remote> <oids>` runs there, a hundred at a time, with
+  `remote.<remote>.url` set to the push URL (the first line of `git remote get-url --push --all`
+  in the folder), `core.askPass=`, and for an http(s) push URL `lfs.url` and `lfs.pushurl`
+  pinned to its LFS address (`<url>.git/info/lfs`), and the token's header on one key at that
+  address (`lfsTokenEnv()`: `tokenScope()`'s key with only the unscoped and origin resets, never
+  the path's own; an address outside `GitAuth.origin` gets none). Git-lfs there reads none of the
+  folder's config files, its `.lfsconfig` or its hooks: no `lfs.url`, `remote.<r>.lfsurl`,
+  `lfs.standalonetransferagent`, `lfs.customtransfer.*`, `lfs.<url>.access`, credential helper,
+  `http.<url>.extraheader`, `url.<x>.insteadOf`, `http.proxy` or `include.path` written there
+  steers the upload. What guards that is the clean repository and the push URL check below; the
+  two pins only repeat the address git-lfs derives from `remote.<remote>.url` by itself, and
+  removing them fails no test. The push URL is the one setting it takes from the folder.
+  `pushUrlOf` refuses every push URL of the remote that holds a control character (U+0000 to
+  U+001F, U+007F), on every `push()` (token or none, Git LFS files or none) before anything is
+  uploaded or pushed, and on `deleteRemoteBranch`, with `details.cause: "push_url"`
+  (`PUSH_URL_CAUSE`, `holdsControlChar()`; U-108 rounds 3 and 4): it reads the raw values with
+  `git config -z --get-regexp` (the `pushurl` entries, or the `url` entries when there are none),
+  then every line of `git remote get-url --push --all` after `insteadOf`. Git-lfs reads its
+  settings from `git config -l` one line at a time, so a line break in `remote.<r>.url` became
+  more settings there (a transfer agent the run named ran with the token's header in its
+  environment), while git read it as one URL; at 4bdda6f3 only the first push URL was checked,
+  and only with a token or LFS files, so git still pushed to a second `pushurl` holding a line
+  break. `pushFailure()` reads
+  that refusal as "other" and `pushFailedWords()` gives "Forerunner did not push the work to
+  o/sample: the push address in the task's folder holds a line break or another control
+  character, which no real address has, so the task's run may have changed the folder's git
+  settings. Cancel the task, and look at what it changed before you push its branch yourself."
+  Refused before git pushes, with `details.cause: "lfs"` and `why`
+  (`lfsPushRefusalOf()`): `not_installed` (asked in our own repository: in the folder, `git lfs`
+  without git-lfs runs an `alias.lfs` the folder's config names), `missing` (a file's content is
+  not here, or differs from its pointer, or is a link), `elsewhere` (the `.lfsconfig` on the
+  branch, read as data with `git config --blob`, keeps the files on another server; the token
+  goes to the push URL's host only, so Forerunner does not upload there) and `upload` (git-lfs
+  failed; its words, redacted, end the message, and the sentence names the token and the
+  repository's Git LFS storage only when that line names an HTTP status or a sign-in, access or
+  storage problem, `LFS_SERVER_SAID`; otherwise it says "Press Try again; if it fails again,
+  look at the repository on GitHub."). Only commits that hold pointers are refused:
+  without a Git LFS filter in the person's git config (git-lfs not installed, or `git lfs
+  install` never run), our `git add` stores the file whole and it is pushed as an ordinary
+  file. `pushFailure()` reads an LFS refusal as "other"
+  (never as a token without access, so no access hold) and a network failure of the upload as
+  GitHub not answering; `pushFailedWords()` gives the task's sentence from `lfsPushWords()`
+  (for example "Forerunner did not push the work to o/sample: the task changed files kept in
+  Git LFS (logo.bin), and Git LFS is not installed on this computer, so it cannot upload them.
+  Install Git LFS from git-lfs.com, then press Try again.").
   `GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS=""`, `SSH_ASKPASS=""` and `GCM_INTERACTIVE=never`
   keep it from prompting. Every command runs with `-c core.autocrlf=false -c core.safecrlf=false`
   (files byte for byte as committed, on both platforms), and every folder our git makes says the
@@ -1010,7 +1110,50 @@ non-http origins refused), a killed command reported as `timeout` with the limit
 `remoteDefaultBranch()`, `remoteUrl()` and `localBranches(prefix)`, no force-push of the
 default branch, redacted errors. The recording runner also pins the auth shape: a Basic
 `x-access-token` header after an empty reset entry, no `bearer`, no raw token in argv or env,
-`-c credential.helper=` before the subcommand with or without a token. Line endings
+`-c credential.helper=` before the subcommand with or without a token, and
+`http.followRedirects=false` only on a command that carries the token with `noRedirects` (U-108).
+On a real clone whose `.git` holds a `pre-commit`, `post-checkout`, `pre-push` and
+`reference-transaction` hook, a `core.fsmonitor` script and `remote.origin.push
+refs/heads/fr/notes:refs/heads/main` (what a run can write), a branch, commit and push run none
+of them, the branch lands under its own name, main stays, and an unforced push of the declared
+default branch is refused (U-108). Git LFS (U-108 round 2): with the person's git as
+`git lfs install` leaves it and a local bare repository (git-lfs's standalone file transfer
+stands in for GitHub's LFS server), a committed `.bin` file's content lands in `<bare>/lfs` with
+the push; content missing, differing from its pointer or behind a link, and an `.lfsconfig`
+naming another server, are refused with nothing pushed. `git-lfs-push.integration.test.ts` runs
+the upload over HTTP against a stand-in GitHub (git's smart HTTP and an LFS batch API that
+accept only our token, uploads sent to a separate storage server with its own grant) with each
+of twelve hostile settings in the folder's config: the content arrives, the token reaches only
+the push URL's host, no folder command runs (POSIX; it needs `git http-backend` and git-lfs).
+Round 3: a `remote.origin.pushurl` with line breaks that name a transfer agent, and a
+`url.<x>.pushInsteadOf` that makes one out of `remote.origin.url`, are refused with `push_url`:
+nothing reaches a server, nothing runs, and `pushFailedWords` says why (`git.test.ts` does the
+other control characters on a local remote). Round 4 (`git.test.ts`): a single `pushurl` with a
+line break is refused on a push with no token and no LFS file, a second `pushurl` with a line
+break after a good first one is refused with and without the token and neither remote gets the
+branch, and `deleteRemoteBranch` refuses the same and the branch stays; a clone with the token
+goes where the person's global `insteadOf` sends it (a local path) with neither the header nor
+`GIT_ALLOW_PROTOCOL` on the clone. Round 5 (`git.test.ts`, every platform): the same with the
+`insteadOf` in a file an `includeIf "hasconfig:remote.*.url:..."` or `includeIf "gitdir:..."`
+pulls in (at 62024041: "transport 'file' not allowed"); a fetch and a push with the token carry
+`GIT_ALLOW_PROTOCOL` and the empty `core.alternateRefsCommand`, a clone neither; a push URL that
+a `pushInsteadOf` base makes with a tab inside or a carriage return at its end is refused with
+`push_url` and nothing pushed (the carriage return reached git at 62024041; the tab case fails
+without the check of `remote get-url --push --all`'s lines); a clone with the token still works
+when the temporary folder cannot be written (Node's "ENOENT ... mkdtemp" at 62024041). The proxy
+case's title in `git-lfs-push.integration.test.ts`
+names its exception (git's own push of the branch goes through the proxy with the token,
+`security.md` limit 2). `push-words.test.ts` checks the `upload` sentence names the token and
+the LFS storage for git-lfs lines with an HTTP status, a sign-in, access or storage word, and
+says "Press Try again; if it fails again, look at the repository on GitHub." for "EOF".
+`pr-executor.test.ts` ("U-108 round 2: ...") runs
+the whole pull request step, with and without git-lfs on this computer, and with a run that
+plants that push URL (round 3). git-lfs gets the token from `lfsTokenEnv`, not `tokenScope()`: it
+takes the values of the one most specific matching `extraheader` key, picks at random between
+`http.<url>.extraheader` and `http.<url>/.extraheader`, and reads an empty value as no header,
+so git's layout (an empty reset at the path next to ours) sent no token on about one upload in
+three (git-lfs 3.4.1; 4 to 9 of the twelve cases per run). `git.test.ts` pins the layout (one key
+at the LFS address); the integration file passed 40 runs in a row with it. Line endings
 (R-copystuck): a clone and an `init` say `core.autocrlf=false` in their own config, the
 person's git set up as Git for Windows' default (`core.autocrlf=true` in a `GIT_CONFIG_GLOBAL`
 file, never a `-c`, which would beat the folder's config) puts a file back as committed and our
@@ -1027,6 +1170,25 @@ a stale global `http.extraheader`. Clone, branch, push and fetch succeed with th
 unscoped and scoped to the origin, every request carries our credential and nothing else, and
 the helper is never called; a wrong token fails with the token redacted, the helper still not
 called (the old code asked it to `get` and then `erase`) and the stale credential never sent.
+Round 3 of U-108 (POSIX): in a clone whose config the test writes as a run would, a promisor
+remote with a missing object (its upload-pack over a local path, its ssh command, an ext::
+command the folder allows, a git:// remote's `core.gitProxy`, a remote helper named by a path)
+on a push, and `core.alternateRefsCommand` with an alternates file on a fetch, never run with
+the token; before the fix each ran with the token's header in its environment. Without
+`GIT_ALLOW_PROTOCOL` the five promisor cases fail, without the empty `core.alternateRefsCommand`
+the last; the alternates case also checks that the fetch itself succeeds (`origin/main` at the
+seed). Round 4 (POSIX): with the person's global `insteadOf` sending the stand-in's repository
+URL to ssh (a stand-in ssh command that logs what it gets and runs the upload-pack locally), a
+clone with the token succeeds over ssh, the ssh command never sees the header and the server no
+request; at 4bdda6f3 it failed with "transport 'ssh' not allowed". A repository at the daemon's
+working folder with its own `insteadOf` for that URL does not change where the clone goes or
+where its token is sent (with `ls-remote` run at the process's working folder it read that
+repository and the clone failed). Round 5 (POSIX): the same ssh `insteadOf` in a file an
+`includeIf "hasconfig:remote.*.url:..."` or `includeIf "gitdir:..."` pulls in: the clone with the
+token and its later fetch go over the stand-in ssh and the server gets no request (at 62024041
+"transport 'ssh' not allowed"); and a repository around the temporary folder, with its own
+`insteadOf` for that URL, does not change where the token goes (the case fails only without both
+`GIT_DIR` and `GIT_CEILING_DIRECTORIES` in `urlGitUses`; each alone keeps it out).
 
 `pr-executor.test.ts` runs `PrTaskExecutor` against local bare repositories and
 `MemoryGitHost`: the PR flow end to end, a push the host refuses (a pre-receive hook) failing

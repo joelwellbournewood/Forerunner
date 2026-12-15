@@ -56,6 +56,11 @@ const TOOLCHAIN_FILES = new Set(["go.mod", "go.sum", "Cargo.lock", "Cargo.toml"]
 const READ_BATCH = 64;
 
 type GitRun = (argv: readonly string[], opts: RunOptions) => Promise<RunResult>;
+/**
+ * The folder's git config is the task's to write: a `core.fsmonitor` command named there would
+ * run on this computer at every look git takes at the work tree (U-108 round 2).
+ */
+const NO_FOLDER_MONITOR = ["-c", "core.fsmonitor=false"] as const;
 
 export interface HoldOptions {
   /** Who wrote, in the note's words. Default "the test run". */
@@ -354,7 +359,16 @@ export class FolderWatch {
     if (!existsSync(join(this.root, ".git"))) return null;
     try {
       const r = await this.git(
-        ["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"],
+        [
+          "git",
+          ...NO_FOLDER_MONITOR,
+          "ls-files",
+          "-z",
+          "--others",
+          "--ignored",
+          "--exclude-standard",
+          "--directory",
+        ],
         { cwd: this.root, allowFailure: true, timeoutMs: 60_000, maxOutputBytes: 16 * 1024 * 1024 },
       );
       if (r.code !== 0 || r.truncated) return null;
@@ -375,7 +389,7 @@ export class FolderWatch {
   private async notIgnored(files: string[]): Promise<string[]> {
     if (!files.length || !existsSync(join(this.root, ".git"))) return files;
     try {
-      const r = await this.git(["git", "check-ignore", "-z", "--stdin"], {
+      const r = await this.git(["git", ...NO_FOLDER_MONITOR, "check-ignore", "-z", "--stdin"], {
         cwd: this.root,
         allowFailure: true,
         timeoutMs: 60_000,

@@ -1323,6 +1323,16 @@ fake host's `settle()` waits for the host, not for the daemon's status writes (L
 the Windows UI run at 894b872f). `testing.md`, "A press's GitHub writes and the status issue's
 timer", has the evidence.
 
+A real-daemon case that must show which server a request reached, with which Authorization
+header, puts `recordingFront(target, moves)` (`test/real-daemon-harness.ts`, U-108) before a fake
+host: a plain HTTP server on 127.0.0.1 that records each request's method, path and
+Authorization header, answers a path that starts with a `moves` key with a 302 to that key's
+address, and passes everything else to `target`. Two or three fronts before one `FakeGitHost`
+stand for different servers (a company GitHub and github.com; a second server and the address a
+moved source points to): `real-daemon-repository.test.ts` and `real-daemon-skills.test.ts`
+"U-108: ...". `FakeGitHost.requests()` alone would not do: one host is one address, and its log
+names an Authorization header only for a token it issued.
+
 Every doc comment in apps/ui/src sits on its member (w8i-redo-minor-b, W8i-rw-jsdoc): a block
 followed at once by another documents nothing in the editor. SummaryTab.tsx's Overview doc is on
 `SummaryTab` and its On GitHub doc on `OnGitHub`, `withKeys` and `ON_GITHUB_CHANGED` keep their

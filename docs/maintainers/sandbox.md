@@ -573,6 +573,46 @@ same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
   the source filter) is still the only place that decides.
 - The process sandbox is a stand-in: no filesystem isolation, no socket filtering, no cgroup
   limits (cpus/memoryMb/pidsLimit are ignored and documented as container-only).
+- In the process stand-in the egress rule holds for a well-behaved client only: the proxy is
+  set through the environment and `HOME` is kept, so a command that turns git's proxy off
+  (`git -c remote.origin.proxy= push origin HEAD:main`, tried for U-108) reached the git host
+  and pushed main with the person's own git sign-in (their credential helper). A plain
+  `git push` is refused ("forerunner egress: host not allowed") and audited
+  (`security-push-to-main.test.ts`). The container is the guard against a command that sets
+  out to get around the proxy; tier 2 and above never use the stand-in.
+- A task's folder is mounted whole, its `.git` with it, so a run's command can write the folder's
+  git config and hooks with a local command no network rule sees, in the container as in the
+  stand-in; Forerunner's own git then works in that folder on this computer (the commit, rebase
+  and push of the run's work with the token, the review's diff, the folder watch). Since U-108
+  `GitOps` names its push's destination, refuses a push to the declared default branch, runs no
+  hook and no `core.fsmonitor` (`capabilities.md`, `GitOps`), and uploads a task's Git LFS files
+  itself from a repository of its own, where git-lfs reads none of the folder's config files, so
+  no LFS setting in the folder chooses where the token goes or runs a command
+  (`git-lfs-push.integration.test.ts`); the push URL is the one setting it takes from the folder,
+  and a push whose remote has any push URL with a control character is refused, on every push
+  (round 3: a line break in it made the upload run a transfer agent the run named, with the
+  token; round 4: every push URL, not the first only). A fetch or push that carries the token
+  talks to remotes over http(s) only (`GIT_ALLOW_PROTOCOL`) and runs no
+  `core.alternateRefsCommand` (round 3, `git-auth.integration.test.ts`); it carries the token
+  only when the URL git really uses, after the person's own `insteadOf`, is http(s) on the
+  token's server (round 4). A clone reads no folder's config and carries no such rule (round 5:
+  with it, a clone the person's own `includeIf` file sent to ssh was refused). The review's diff
+  (`GitDiffPort`) and the folder watch run their git with `core.fsmonitor=false` too
+  (`folder-git-fsmonitor.test.ts`). Before, a
+  `remote.origin.push` refspec sent the pull request step's push to main, a planted `pre-push`
+  hook ran here with the token's header in its environment (`security-push-to-main.test.ts`), a
+  command a promisor remote names (upload-pack, ssh, `core.gitProxy`, a remote helper) and an
+  alternate refs command ran during Forerunner's push and fetch with it too, and a
+  `core.fsmonitor` command ran at the review's `git diff`. The rest of that config still applies
+  here: a command the run names runs on this computer (for example, tried for U-108: a
+  `filter.<x>.clean` on `git add`, a `diff.<x>.textconv` on the review's `git diff --no-ext-diff`,
+  a promisor remote's upload-pack on a `rev-list` of a folder made into a partial clone,
+  `core.alternateRefsCommand` on a fetch without the token), a proxy or TLS setting applies to
+  Forerunner's push with the token, and a `pushurl` on another server receives the task's branch
+  and its history from Forerunner's push, and its Git LFS files when it is the first push URL,
+  without the token. The fix is to keep a run's git data out of the mount, as a
+  helper's copy is (ADR 0125); it is open in `docs/status/BLOCKERS.md` ("A run writes its folder's
+  git config, ..."), with the stand-in's proxy bullet above.
 - `killTree` on Linux falls back to the direct pid for non-detached children (see
   platform-notes); the container path kills through `docker rm -f` and the in-container
   `timeout`, so this only concerns the process sandbox.

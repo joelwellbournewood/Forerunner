@@ -804,7 +804,10 @@ describe("l4-github-link, run L4: the scaffold's branch starts from the default 
               .catch(() => undefined);
         }
         await seed.commitAll(message);
-        await seed.push(branch, { defaultBranch: "main" });
+        // The seed stands in for the person (and another Forerunner) pushing to the repository,
+        // main included; Forerunner's own pushes declare the default branch and never push it
+        // (U-108), so this one declares none.
+        await seed.push(branch);
       };
       return { bare, seedDir, seed, commit };
     };

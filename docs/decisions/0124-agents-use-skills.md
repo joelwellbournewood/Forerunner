@@ -792,3 +792,39 @@ Alternatives considered for this amendment:
   it.") and a session log line saying so. Not done in this fixup: a new message on both drivers
   for a rare moment, and the owner's rule for this round is the smallest change that stops the
   person being misled; the words now say what happens. Left for the owner to choose.
+
+## Amendment 2026-12-14 (U-108): the token's server and no redirect while git carries it
+
+Items 1 to 57 stand, with item 17's "the configured GitHub" read as below. Nothing over HTTP
+proved that a source on another server never received the person's GitHub token, and git did
+send it elsewhere: a source whose server answered with a redirect (a moved repository) had git
+follow it on the first request and send the rest of the read, the token in its header, to the
+address the redirect named, on any host (W8j-skfind-httptokentest).
+
+58. **The token's server.** `githubTokenHome` is the GitHub API base's server without a leading
+    `api.`, and for GitHub itself (no API base, or `api.github.com`) github.com, or the address
+    that stands for it in tests; before, that test address won over the API base. The data
+    import uses the same function (ADR 0069, amendment of 2026-12-14).
+59. **No redirect while git carries the token.** The reader runs git with
+    `http.followRedirects=false` when it sends the token (`GitAuth.noRedirects`,
+    `packages/capabilities/src/githost/git.ts`). A redirect then fails the read, which is tried
+    once more without the token, following the move as for any other address: a public source
+    that moved is read; a private one says "<source> cannot be read now: it moved to another
+    address." in Find skills. A private repository renamed on GitHub itself is one of these
+    (GitHub redirects its old name on its own host): before, it was read at its new name; now
+    the person adds it again by that name.
+
+Tests: `apps/ui/test/real-daemon-skills.test.ts` ("U-108: skill sources over HTTP: the token
+goes only to the GitHub server it belongs to"), three recording HTTP fronts before one fake
+GitHub host: the GitHub server's private source is read with the token, a second server's
+source and the server two moved sources point to see no Authorization header at all, and the
+moved private source reads "it moved to another address". With the redirect rule removed, the
+moved-to server received the token on four requests; with the origin check in `tokenFor`
+removed, the second server received it on three.
+
+Alternatives considered for this amendment:
+
+- **Never send a token to a source.** Rejected: a private source on the person's own GitHub is
+  a case SK-17 supports.
+- **Follow the redirect when it stays on the same host.** Rejected: git has no such setting,
+  and reading the redirect ourselves would mean a second HTTP client next to git's.
