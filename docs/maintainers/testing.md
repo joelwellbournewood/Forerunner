@@ -3358,16 +3358,14 @@ every file ran), and the slowest of the four times 1.3:
 Of ci.yml's jobs only `unit tests 1 of 2` was near its limit. Of the Desktop app workflow's jobs
 (`.github/workflows/desktop.yml`) one was too, `UI unit tests (windows-latest)`, now two shards
 ("Two Windows UI unit shards" below). The file times of `unit tests 1 of 2` did not grow alone: the
-three
-intake-docs order files of the merging rounds took 1282.7, 764.5 and 534.3 s
+three intake-docs order files of the merging rounds took 1282.7, 764.5 and 534.3 s
 (`intake-docs-orders-added.test.ts`, `intake-docs-orders.test.ts`,
-`intake-docs-no-conflict.test.ts`; 212.9, 93.8 and 64.2 s on Linux in `check (ubuntu-latest)`:
-their cases run git many times, six to eight times slower on windows-latest). What made the
-shard long was when they started. vitest starts a project's files largest first when it has no
-results cache, and these files are small (9896, 3685 and 30292 bytes), so the first two started
-997 and 1196 s into the shard. From 20:30:00, when the last other file ended, to 20:47:14 only
-those two ran (the second ended at 20:41:55). Over the shard, one file ran alone for 444 s and two
-for 1134 s of its 2279.
+`intake-docs-no-conflict.test.ts`; 212.9, 93.8 and 64.2 s on Linux in `check (ubuntu-latest)`: their
+cases run git many times, six to eight times slower on windows-latest). What made the shard long was
+when they started. vitest starts a project's files largest first when it has no results cache, and
+these files are small (9896, 3685 and 30292 bytes), so the first two started 997 and 1196 s into the
+shard. From 20:30:00, when the last other file ended, to 20:47:14 only those two ran (the second
+ended at 20:41:55). Over the shard, one file ran alone for 444 s and two for 1134 s of its 2279.
 
 How the shards were chosen. A schedule of three workers, each file taking its measured time plus
 1.8 s and starting in the sequencer's order, gives each of the eight measured shard Durations of
@@ -3477,7 +3475,8 @@ vitest's cut for the UI suite is computed from the paths relative to `apps/ui` (
 its test script), as for the unit project. Two shards of the 166 files hold 83 and 83. Predicted
 at f4a314a6's file times (the slowest run), with about 1.3 minutes of the job outside vitest (1.31
 at f4a314a6, 0.80 to 1.03 in the other three, the approvals web step included); the job with the
-margin is the predicted Duration plus 1.3 minutes, times 1.3:
+margin is the predicted Duration plus 1.3 minutes, times 1.3. This section gives every margin that
+way, the 1.3 rule on the whole job as in the job table above, never on a file's time alone:
 
 | Shard | Files | Sum of file times (s) | Its files of 200 s or more at f4a314a6 (s) | Predicted Duration (min) | Job with the margin (min) |
 | --- | --- | --- | --- | --- | --- |
@@ -3485,21 +3484,24 @@ margin is the predicted Duration plus 1.3 minutes, times 1.3:
 | `UI unit tests 2 of 2 (windows-latest)` | 83 | 3728 | `two-installs-feed-tail` 1335, `real-daemon-merge` 603, `real-daemon-tasks` 381, `real-daemon-core` 290, `real-daemon-takeout` 247 | 22.3 | 30.7 |
 
 At 2d9dab5f's file times the two shards are 14.2 and 16.8 minutes. Shard 2 is
-`two-installs-feed-tail.test.ts` alone: it is the largest file of its shard (261736 bytes), so it
-starts first, and its 1334.6 s plus 3.4 s are the whole predicted Duration. A third shard would
-not shorten it (three shards give 16.4, 10.4 and 22.3 minutes at f4a314a6's times), so the
-Windows leg is two shards: `UI unit tests 1 of 2 (windows-latest)` runs `--shard=1/2` and the
-approvals web tests, `2 of 2` runs `--shard=2/2`; `UI unit tests (ubuntu-22.04)` runs
-`--shard=1/1`, every file, and the approvals web tests. Jobs `installers` and `drop-unchecked`
-need `ui-unit` as a whole: GitHub gives a matrix job one result, success only when all three
-jobs succeeded. `scripts/desktop-workflow.test.ts` pins the matrix and the commands, and cuts the
-UI files with vitest's `BaseSequencer` for each system's shards: every UI file is in exactly one
-shard (83 and 83 on windows-latest, 166 on ubuntu-22.04). The two lists of the table are that cut
-(the same 83 and 83 files), and pnpm hands `--shard` to vitest:
+`two-installs-feed-tail.test.ts` alone. It is the third largest file of its shard (261736 bytes at
+f4a314a6, by `git cat-file -s`), after `real-daemon-tasks.test.ts` (519117) and
+`real-daemon-core.test.ts` (504941); with three workers the three largest files start at once, so it
+starts when the shard starts, and its 1334.6 s plus 3.4 s are the whole predicted Duration. A third
+shard would not shorten it (three shards give 16.4, 10.4 and 22.3 minutes at f4a314a6's times), so
+the Windows leg is two shards: `UI unit tests 1 of 2 (windows-latest)` runs `--shard=1/2` and the
+approvals web tests, `2 of 2` runs `--shard=2/2`; `UI unit tests (ubuntu-22.04)` runs `--shard=1/1`,
+every file, and the approvals web tests. Jobs `installers` and `drop-unchecked` need `ui-unit` as a
+whole: GitHub gives a matrix job one result, success only when all three jobs succeeded.
+`scripts/desktop-workflow.test.ts` pins the matrix and the commands, and cuts the UI files with
+vitest's `BaseSequencer` for each system's shards: every UI file is in exactly one shard (83 and 83
+on windows-latest, 166 on ubuntu-22.04). The two lists of the table are that cut (the same 83 and 83
+files), and pnpm hands `--shard` to vitest:
 `pnpm --filter @forerunner/ui test --shard=1/2 test/test-tmp.test.ts` runs that one file, and
-`--shard=2/2` runs none. When `two-installs-feed-tail.test.ts` nears the limit (its slowest time,
-22.2 minutes, is 28.9 with the margin), it is split by its describes, as the real-daemon files
-were.
+`--shard=2/2` runs none. When `two-installs-feed-tail.test.ts` nears the limit, it is split by its
+describes, as the real-daemon files were. At its slowest time (1334.6 s, 22.2 minutes) shard 2's job
+is 30.7 minutes with the margin: 22.3 minutes predicted Duration, plus 1.3, times 1.3, the table's
+figure.
 
 ### The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)
 
