@@ -409,9 +409,9 @@ Decided:
    cut; a scaffold refresh that rewrites a description the person edited; the Reject words of an
    empty repository; two tests tasks that write the same doc. A push that lands between the
    resumed write's read of the branch and its own push is refused by the lease. (Amended in the
-   sixth round: the start did not only log it; the card fell back to this computer's folder
-   with git's words while the pull request was open on GitHub. The sixth round keeps the pull
-   request instead, and the case RLR drives that window.)
+   sixth round: the start did not only log it; the docs were written to this computer's folder
+   and the stored card kept git's words while the pull request was open on GitHub. The sixth
+   round keeps the pull request instead, and the case RLR drives that window.)
 
 ## Amendment (2026-12-14, step 3 of the real-project round, sixth round): words that stay true after a press, the kept write closes the replaced docs, Merge's wait pinned (F18, U-107)
 
@@ -428,8 +428,8 @@ The review of the fifth round found:
   one read and every test still passed.
 - Smaller: point 1 of the fifth round named `docsPushCovers` as if it guarded the resumed
   write's record; a push the person made between the resumed write's look at the branch and its
-  own push sent the card to this computer's folder with git's words while the pull request was
-  open; and a failed look for the open pull request failed the whole docs write.
+  own push sent the docs to this computer's folder and the stored card kept git's words while the
+  pull request was open; and a failed look for the open pull request failed the whole docs write.
 
 Decided:
 

@@ -1460,8 +1460,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      Settings: "Opens Settings, where you raise the limit that paused it." Click it: Settings
      opens. Open the task: the drawer offers **Open Settings**, **Edit** and **Cancel**. Raise
      the cap again afterwards.
-  5. Start a task and press **Stop now** while the critic reviews it (the session page says it
-     is being reviewed). The session's log ends 'Stopped by you during "<task>". It keeps its
+  5. Start a task and press **Stop now** while the critic reviews it: the session's row in the
+     bar at the top reads '<project> · the critic checks "<task>"', the session page's Current
+     task reads 'The critic checks "<task>"', and the task reads **Being reviewed** on the
+     **Tasks** tab. The session's log ends 'Stopped by you during "<task>". It keeps its
      work on this computer; your next Start reviews it without running it again.', and its
      result says '"<task>" keeps its work on this computer; your next Start reviews it without
      running it again.', with no "ready to continue". Press **Start**: the session reviews the
