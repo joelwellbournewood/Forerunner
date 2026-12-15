@@ -119,14 +119,14 @@ details li{margin:6px 0}
 <div class="wrap">
 
 <h1>Forerunner: where we stand</h1>
-<p class="answer"><b>Step 3 of 5:</b> fixing what the real project found, plus known problems. 13 of 27 items done; 11 passed review; 3 being fixed. Hand-over about <b>Wednesday 23 December</b>.</p>
-<p class="stamp">Updated Tuesday 15 December 2026, 04:30 UTC. All times UTC.</p>
+<p class="answer"><b>Step 3 of 5:</b> fixing what the real project found, plus known problems. 20 of 27 items done; the other 7 passed review and are being combined. Hand-over about <b>Wednesday 23 December</b>.</p>
+<p class="stamp">Updated Tuesday 15 December 2026, 08:15 UTC. All times UTC.</p>
 
 <div class="figs" role="list">
- <div class="fig" role="listitem"><div class="n">13 of 27</div><div class="l">step 3 items done; the other 14 in progress</div>
-  <div class="bar" aria-label="13 done, 14 in progress"><i style="width:48.1%;background:var(--green)"></i><i style="width:51.9%;background:var(--blue)"></i></div></div>
+ <div class="fig" role="listitem"><div class="n">20 of 27</div><div class="l">step 3 items done; the other 7 passed review</div>
+  <div class="bar" aria-label="20 done, 7 passed review"><i style="width:74.1%;background:var(--green)"></i><i style="width:25.9%;background:var(--blue)"></i></div></div>
  <div class="fig" role="listitem"><div class="n">about 23 Dec</div><div class="l">hand-over (estimate; 21 to 29 Dec)</div></div>
- <div class="fig" role="listitem"><div class="n">about 110 h</div><div class="l">of my work left (estimate; 95 to 130)</div></div>
+ <div class="fig" role="listitem"><div class="n">about 75 h</div><div class="l">of my work left (estimate; 60 to 105)</div></div>
  <div class="fig" role="listitem"><div class="n">USD 5.20</div><div class="l">of USD 100 for real-model checks (measured)</div>
   <div class="bar" aria-label="USD 5.20 of 100"><i style="width:5.2%;background:var(--ink)"></i></div></div>
  <div class="fig" role="listitem"><div class="n">no reading</div><div class="l">of your Claude usage since the reset on Sun 13 Dec. I stop at 92%. Next reset Sun 20 Dec.</div></div>
@@ -134,12 +134,12 @@ details li{margin:6px 0}
 
 <div class="duo">
  <div class="box now">
-  <h2>Right now <span class="when">at 04:30</span></h2>
+  <h2>Right now <span class="when">at 08:15</span></h2>
   <ul>
-   <li><b>Done 14 Dec at 20:48:</b> chat, sandbox and setup, and merging (7 items), with the Quit fix. Every GitHub check passed on Windows and Linux.</li>
-   <li><b>The 7 rough edges</b> are combined with the split of the two slow Windows check jobs (no test dropped). Every test suite passed at 02:45. The checks asked for a corrected commit message and one style warning in a test to be silenced; both are done, with no change to what the app does. The suites are running once more, then they go to GitHub.</li>
-   <li><b>Known fixes:</b> agents reading their skills, and the GitHub fixes, passed review. The coder/main fix (3 items) closed the token hole the last review found, but this review found it now stops cloning with your GitHub token if your own Git sends GitHub addresses over SSH, plus one wrong sentence in a check step. A fourth round is written and its test suites passed; two reviews started at 04:27. None of this is in the app yet.</li>
-   <li><b>Next:</b> the rough edges go to GitHub; then the known fixes are combined.</li>
+   <li><b>Done at 05:28:</b> the 7 rough edges, with the slow Windows check jobs split. The longest Windows job took 23 of its 60 minutes (it was 41).</li>
+   <li><b>Passed review at 06:05:</b> the coder/main fix (3 items), after a fifth round. A clone with your token now works however your own Git sends GitHub addresses.</li>
+   <li><b>Skills and GitHub (4 items):</b> every test suite passed. The check asked for three small fixes: one test could not fail, one timing figure was low, one note was out of date. They are being fixed, then rechecked and sent to GitHub.</li>
+   <li><b>Coder/main (3 items):</b> combined on top, tested and checked. It is being placed again on the fixed version, to follow. None of this is in the app yet.</li>
   </ul>
  </div>
  <div class="box you">
@@ -162,7 +162,7 @@ details li{margin:6px 0}
 <ol class="route" aria-label="The plan, in order">
  <li class="done"><span class="dot"></span><div class="name">1. Money rounding fixes added</div><div class="meta">Done 10 Dec</div></li>
  <li class="done"><span class="dot"></span><div class="name">2. A real project on the installed app</div><div class="meta">Done 10 Dec · a kite club's season website · USD 3.82 · 22 findings</div></li>
- <li class="now"><span class="dot"></span><div class="name">3. Fix what it found, plus known problems</div><div class="meta">Since 10 Dec · 13 of 27 done · about 55 h left (estimate), to about 20 Dec</div></li>
+ <li class="now"><span class="dot"></span><div class="name">3. Fix what it found, plus known problems</div><div class="meta">Since 10 Dec · 20 of 27 done · about 20 h left (estimate), to about 18 Dec</div></li>
  <li><span class="dot"></span><div class="name">4. Independent final check with the real model</div><div class="meta">About 20 to 23 Dec · about 33 to 60 h (estimate) · up to USD 73</div></li>
  <li><span class="dot"></span><div class="name">5. Hand-over</div><div class="meta">About Wed 23 Dec · about 8 h</div></li>
  <li class="you"><span class="dot"></span><div class="name">Your turn</div><div class="meta">From about 23 Dec: install it on Linux and Windows and try the listed steps in the app. After that, I review the phone app.</div></li>
@@ -170,14 +170,14 @@ details li{margin:6px 0}
 
 <div class="board" aria-label="Step 3, one square per item">
  <div class="head"><b>Step 3, one square per item</b>
-  <div class="legend"><span class="k-d">done (13)</span><span class="k-r">passed review, being combined (11)</span><span class="k-n">being fixed (3)</span></div></div>
+  <div class="legend"><span class="k-d">done (20)</span><span class="k-r">passed review, being combined (7)</span></div></div>
  <div class="groups">
   <div class="grp"><div class="gl">Found in the real project, or while fixing it · 12</div><div class="cells">
    <i class="cell d" title="Done: false refusal at Merge"></i><i class="cell d" title="Done: a late skill never reached planned tasks"></i><i class="cell d" title="Done: research task ran out of budget"></i><i class="cell d" title="Done: Continue started from nothing"></i><i class="cell d" title="Done: the reviewer accepted real misses"></i><i class="cell d" title="Done: nothing merged today"></i><i class="cell d" title="Done: go on with a paused task"></i><i class="cell d" title="Done: change read back without its words"></i><i class="cell d" title="Done: sandbox card stuck on downloading"></i><i class="cell d" title="Done: setup screen's Docker line"></i><i class="cell d" title="Done: the app's own conflict"></i><i class="cell d" title="Done: wrong lines after a chain of merges stops"></i></div></div>
   <div class="grp"><div class="gl">Known fixes · 8</div><div class="cells">
-   <i class="cell d" title="Done: a skill might not reach the reviewer"></i><i class="cell r" title="Passed review: agents can skip skills"></i><i class="cell r" title="Passed review: GitHub's request limit"></i><i class="cell r" title="Passed review: a check needing unmerged work"></i><i class="cell r" title="Passed review: Windows file names"></i><i class="cell n" title="Being fixed"></i><i class="cell n" title="Being fixed"></i><i class="cell n" title="Being fixed"></i></div></div>
+   <i class="cell d" title="Done: a skill might not reach the reviewer"></i><i class="cell r" title="Passed review: agents can skip skills"></i><i class="cell r" title="Passed review: GitHub's request limit"></i><i class="cell r" title="Passed review: a check needing unmerged work"></i><i class="cell r" title="Passed review: Windows file names"></i><i class="cell r" title="Passed review: token to a company server"></i><i class="cell r" title="Passed review: token only to the skill's server"></i><i class="cell r" title="Passed review: agent cannot change main"></i></div></div>
   <div class="grp"><div class="gl">Rough edges you would notice · 7</div><div class="cells">
-   <i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i><i class="cell r" title="Passed review"></i></div></div>
+   <i class="cell d" title="Done: a waiting plan shown twice"></i><i class="cell d" title="Done: folder path instead of the project's name"></i><i class="cell d" title="Done: nothing said the work was kept after Stop"></i><i class="cell d" title="Done: Start silent until GitHub replies"></i><i class="cell d" title="Done: silent wait for the project's skills"></i><i class="cell d" title="Done: a Merge lost at Quit"></i><i class="cell d" title="Done: Answer with nothing to answer"></i></div></div>
  </div>
 </div>
 <p class="small">Hours and dates are my middle estimates. A check on 14 Dec found step 3 has taken about 1.8 times its estimate so far, so the hours left assume the rest runs the same way. A week of your Claude allowance holds about 62 to 87 hours of my work (my estimate). This week's 92% line will probably come on 15 or 16 Dec; then I pause until the reset on Sunday 20 December. That puts the hand-over at about 23 December (21 to 29).</p>
@@ -212,9 +212,9 @@ details li{margin:6px 0}
    <tr><td class="what">Paid work is marked failed when GitHub's request limit stops the pull request from opening.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">paidlimit</td></tr>
    <tr><td class="what">A plan can give a task a check that needs another task's unmerged work. The task is then sent back again and again.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">plan-check</td></tr>
    <tr><td class="what">On Windows, the app cannot work on a repository whose file names Windows does not allow.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">wincopy</td></tr>
-   <tr><td class="what">With a company GitHub server, importing a skill by its short name sends your token to public GitHub.</td><td class="st"><span class="pill p-fix">Being fixed</span></td><td class="dt">14 Dec</td><td class="code">importtoken</td></tr>
-   <tr><td class="what">Nothing yet proves your GitHub token goes only to the server a skill comes from.</td><td class="st"><span class="pill p-fix">Being fixed</span></td><td class="dt">14 Dec</td><td class="code">httptokentest</td></tr>
-   <tr><td class="what">Nothing yet proves a coding agent cannot change your main branch directly.</td><td class="st"><span class="pill p-fix">Being fixed</span></td><td class="dt">14 Dec</td><td class="code">pushtoken</td></tr>
+   <tr><td class="what">With a company GitHub server, importing a skill by its short name sends your token to public GitHub.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">importtoken</td></tr>
+   <tr><td class="what">Nothing yet proves your GitHub token goes only to the server a skill comes from.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">httptokentest</td></tr>
+   <tr><td class="what">Nothing yet proves a coding agent cannot change your main branch directly.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">15 Dec</td><td class="code">pushtoken</td></tr>
   </tbody>
  </table></div>
 
@@ -222,13 +222,13 @@ details li{margin:6px 0}
   <caption>Rough edges you would notice (7)</caption>
   <thead><tr><th>What a person sees</th><th>Status</th><th>Date</th><th>Code</th></tr></thead>
   <tbody>
-   <tr><td class="what">The Overview shows a waiting plan twice, with both Open and Answer.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">14 Dec</td><td class="code">plan-answer</td></tr>
-   <tr><td class="what">The Overview shows an internal folder path with a code instead of the project's name.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">14 Dec</td><td class="code">folder-id</td></tr>
-   <tr><td class="what">After Stop, nothing says the finished work was kept.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">14 Dec</td><td class="code">stopkept-words</td></tr>
-   <tr><td class="what">Pressing Start shows nothing until GitHub replies (20 seconds in one test).</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">14 Dec</td><td class="code">startgate</td></tr>
-   <tr><td class="what">When GitHub is slow, a Start can sit silent for up to a minute while it reads the project's skills.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">14 Dec</td><td class="code">skillreadwait</td></tr>
-   <tr><td class="what">A Merge pressed just before quitting can silently not happen, if GitHub is slow to answer.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">14 Dec</td><td class="code">mergehang</td></tr>
-   <tr><td class="what">A task stopped by the monthly cap shows an Answer button with nothing to answer.</td><td class="st"><span class="pill p-rev">Passed review</span></td><td class="dt">14 Dec</td><td class="code">captask-answer</td></tr>
+   <tr><td class="what">The Overview shows a waiting plan twice, with both Open and Answer.<span class="res">Now the plan shows once, with Open the plan.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">plan-answer</td></tr>
+   <tr><td class="what">The Overview shows an internal folder path with a code instead of the project's name.<span class="res">Now it names the folder, such as "Atlas's folder", with the full path on hover.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">folder-id</td></tr>
+   <tr><td class="what">After Stop, nothing says the finished work was kept.<span class="res">Now it says the task keeps its work and the next Start reviews it without running it again.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">stopkept-words</td></tr>
+   <tr><td class="what">Pressing Start shows nothing until GitHub replies (20 seconds in one test).<span class="res">Now the session starts at once and says it is reading the project's skills.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">startgate</td></tr>
+   <tr><td class="what">When GitHub is slow, a Start can sit silent for up to a minute while it reads the project's skills.<span class="res">Now a wait over 3 seconds says it is waiting for GitHub, then how it ended.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">skillreadwait</td></tr>
+   <tr><td class="what">A Merge pressed just before quitting can silently not happen, if GitHub is slow to answer.<span class="res">Now Quit waits for the merge and says so; if GitHub gives up, the pull request says so after the restart.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">mergehang</td></tr>
+   <tr><td class="what">A task stopped by the monthly cap shows an Answer button with nothing to answer.<span class="res">Now it offers Open Settings and Cancel.</span></td><td class="st"><span class="pill p-done">Done</span></td><td class="dt">15 Dec</td><td class="code">captask-answer</td></tr>
   </tbody>
  </table></div>
 </section>
@@ -266,6 +266,7 @@ details li{margin:6px 0}
 
 <section class="band">
  <details><summary>Log, newest first</summary><ul>
+  <li><b>15 Dec.</b> The 7 rough edges and the split of the slow Windows check jobs went to GitHub at 05:04; every check passed at 05:28, so 20 of 27 are done. The coder/main fix passed review at 06:05 after a fifth round; all 7 left are now being combined.</li>
   <li><b>14 Dec.</b> Chat, sandbox and setup fixes passed review and went to GitHub. A Windows check found a real fault in Quit; fixed and accepted the same day. Merging pushed with it at 20:06; every check passed at 20:48, so 13 of 27 are done. The 7 rough edges passed review.</li>
   <li><b>13 Dec.</b> Work resumed after the weekly reset. The research budget and Continue fixes pushed at 11:57, the reviewer fix at 19:45; every GitHub check green on both. Seven more fixes started at 19:26.</li>
   <li><b>10 Dec.</b> Money rounding fixes added. The real project ran in one morning for USD 3.82, with 22 findings. Step 3 began; its first two fixes pushed at 15:57. Paused for the weekly reset.</li>
