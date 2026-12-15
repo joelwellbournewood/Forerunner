@@ -257,7 +257,8 @@ describe("W8j-sg-skillreadwait: a repository project's run reads its skills once
     expect(listing(planned)).toBe(
       [
         "## Skills you may use",
-        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        // U-109: the skills' text is quoted after the listing.
+        "These are the only skills this run has; their instructions are quoted under \"Skills to follow\" below. Call use_skill with a skill's name to read one that is not quoted there, or one of a skill's files.",
         "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.",
         "- a: Write release notes.",
         "- b: Check links.",
@@ -287,7 +288,8 @@ describe("W8j-sg-skillreadwait: a repository project's run reads its skills once
     expect(listing(w)).toBe(
       [
         "## Skills you may use",
-        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        // U-109: the skills' text is quoted after the listing.
+        "These are the only skills this run has; their instructions are quoted under \"Skills to follow\" below. Call use_skill with a skill's name to read one that is not quoted there, or one of a skill's files.",
         "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.",
         "- a: Write release notes, newest first.",
       ].join("\n"),

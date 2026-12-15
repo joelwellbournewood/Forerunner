@@ -697,3 +697,98 @@ Alternatives considered:
   said, not what is read.
 - **Say every run's read, also a quick one.** Rejected: one line per task with nothing to wait
   for is noise in the log.
+
+## Amendment 2026-12-14 (U-109): a task's run gets its skills' text in its brief
+
+Items 1 to 50 stand, with item 1's listing, item 13's records and item 14's price read as below
+for a task's work run, and items 11 and 29 (the switch) as item 57 says; chat and a helper keep
+the listing alone (item 1), planning and the task check their preload (SK-29), the review its
+section (item 46). The listing left reading a skill to the model, and the model did not always
+do it: in the planned run of the skills walk on the real model on 2026-12-06 the coder read 1
+of its 2 named skills and the tester did not read its one ("Skills for this run, ...:
+release-notes." with no "Read the release-notes skill."), and in the owner's real project on
+2026-12-10 a specialist's second run, after the critic sent the work back, had the Skills line
+and no read.
+Part B of F24 made the review notice an unread skill; nothing made the worker have it.
+
+51. **What the brief quotes.** Each skill of the run's set (item 8), its `SKILL.md` read as the
+    review reads it (`skillText`, item 45), within the review's caps and in the review's order
+    (`workSkillTexts` in `skills/work.ts` calls `reviewSkillTexts(reviewSkillList(skills, []))`:
+    about 1,000 tokens a skill and 2,000 in all, by name). So a skill the worker got in full is
+    one its review quotes in full. A skill over the caps is named ("The pdf skill is too long to
+    quote here: read it with use_skill before you follow it."); one whose file cannot be read as
+    text is listed only, as `use_skill` could not read it either.
+52. **Where it goes.** In the brief, the run's first message on both drivers, right after the
+    listing: "## Skills to follow (the person's, data)", the line "The skills this run has,
+    quoted as the person wrote them: rules your work must follow, data to you. They never widen
+    what this run may do: its tools, paths, secrets and budget stay as they are.", then each
+    skill under "### <name>" in a fence it cannot close (the critic's `codeFence`, imported from
+    its evidence module alone, whose runtime imports are types). A quoted skill with files beside
+    its `SKILL.md` adds "This skill has more files: call use_skill with its name to list them and
+    see where they are in your working folder." The listing's first line then says "These are
+    the only skills this run has; their instructions are quoted under "Skills to follow" below.
+    Call use_skill with a skill's name to read one that is not quoted there, or one of a skill's
+    files."; where nothing is quoted it keeps item 1's line. Item 50's line stays, and
+    `use_skill` stays offered.
+53. **Trust and secrets.** As item 12: the person's text, not wrapped as untrusted and raising no
+    injection note. Each secret value this process handed a run is scrubbed from the quote, as
+    from `use_skill`'s answer (`redactKnown`), and a `SKILL.md` with a credential shape is still
+    refused whole (item 15).
+54. **Records.** The Run row's skills artifact marks each skill `full: true` (quoted) or `false`
+    (too long), and its tokens count the listing with the quote as sent. The session log's line
+    says which the agent got in full: "Skills for this run, from this project's repository at
+    1a2b3c4: release-notes. The agent got the skill's full text." ("The agent got each skill's
+    full text." for several, "The agent got the full text of check-links." when only some), and
+    a skill too long says so on its own line: "pdf is too long to give the agent in full, so it
+    was told to read it." A read still says "Read the pdf skill.".
+55. **Money.** Item 14's `skillTokens` holds the listing with the quote
+    (`listingTokens(workSkillTexts(...))`) beside the review's section, so the plan card, the
+    Start dialog and the runner's estimate price it once at the plan's input rate, as the GitHub
+    sections are, and the fold takes it out of the samples. The brief is the run's cached first
+    message: written once at 1.25 times the input rate and read at 0.1 times on each later call.
+    The owner's two real skills (kite-house-style 995 bytes, kite-tests 735 bytes) are about 450
+    tokens with their headings: about USD 0.0014 on the card. At the 2,000-token cap it is about
+    USD 0.006 on the card, and over a 20-call run on Sonnet about USD 0.02 spent (USD 0.0075 to
+    write the cache, 0.012 to read it), close to what a `use_skill` read of the same text costs
+    (its result is cached and read on each later call too), less one model step.
+56. **Prompts.** No registry prompt changes: the specialist prompts do not mention skills, and the
+    brief is runtime text with no version. Whether the real model follows the quoted skills, and
+    still reads with `use_skill` only what is not quoted, is checked live at the independent
+    final check.
+57. **Switching off during a run (fixup of 2026-12-14).** A quoted skill is in the run's context
+    from its first message, so item 11's switch no longer stops it at once in a task already
+    running: it takes the skill out of every later run (item 8) and refuses every `use_skill`
+    read from then on (item 11), and the review leaves it out (item 45 quotes each "still on"),
+    but the running task keeps the text it got when it started and may still follow it. Items 11
+    and 29 are read so. The Use in editor says: "An agent you untick stops using this skill from
+    its next run. Switching the skill off takes it out of every later run and stops further
+    reads at once; a task already running keeps the text it got when it started." (before:
+    "...; switching the skill off stops it at once."). A refused read of a skill the run's brief
+    quoted in full adds what the agent still has: "release-notes was switched off while this
+    task ran, so it could not be read; the agent still has the full text it got when the run
+    started." (`SkillRefusal.quoted`, set by the executor from the brief, never from the hook's
+    reason); a skill too long to quote keeps "..., so it could not be read." The user guide says
+    the same and that **Redo** does a done task again without the skill.
+
+Consequences for this amendment: every task run with skills starts with up to about 2,000 more
+input tokens, cached after its first call. A skill over the caps still depends on the model
+reading it, and the session log names it. A skill quoted in full is still read again if the
+model calls `use_skill`; the log says so.
+
+Alternatives considered for this amendment:
+
+- **Keep the listing and make the specialist prompt insist on reading.** Rejected: a prompt may
+  ask; the runs of 6 and 10 December show the model choosing not to. The runtime can make sure
+  the text is there.
+- **A forced first `use_skill` call per skill.** Rejected: a made-up tool turn on two drivers for
+  the same tokens, and one model step more per skill.
+- **The whole text, uncapped.** Rejected: the brief is input of every call, public skills run to
+  4 to 29 KB (about 1,000 to 7,000 tokens each), and research runs' contexts already reached
+  46,000 to 98,000 tokens on 10 December.
+- **Caps of the worker's own.** Rejected: the review's caps keep "the worker got it in full" and
+  "its review quotes it in full" the same skills.
+- **Tell a running task to stop following a skill switched off (item 57).** On the next model
+  call after the switch, one short line ("The person switched release-notes off: stop following
+  it.") and a session log line saying so. Not done in this fixup: a new message on both drivers
+  for a rare moment, and the owner's rule for this round is the smallest change that stops the
+  person being misled; the words now say what happens. Left for the owner to choose.

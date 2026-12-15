@@ -265,6 +265,11 @@ describe("skills-run fixup: a refused or failed skill read in the person's words
     expect(skillRefusedLine({ name: "release-notes", switchedOff: true })).toBe(
       "release-notes was switched off while this task ran, so it could not be read.",
     );
+    // U-109 fixup: a skill the brief quoted in full is in the run's context from its first
+    // message, so switching it off cannot take it back; the line says the agent still has it.
+    expect(skillRefusedLine({ name: "release-notes", switchedOff: true, quoted: true })).toBe(
+      "release-notes was switched off while this task ran, so it could not be read; the agent still has the full text it got when the run started.",
+    );
   });
 
   it("no step line says 'use skill': a refused, invalid or failed read names the skill and what happened", () => {

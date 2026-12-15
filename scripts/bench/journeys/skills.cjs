@@ -8,9 +8,10 @@
 // 2. Makes a project with that repository and opens Extensions: release-notes under the project,
 //    On, "Used in: <project>: every agent".
 // 3. Runs a coder task "Write the release notes in NOTES.md": the session log says "Skills for
-//    this run, from this project's repository at <commit>: release-notes." and "Read the
-//    release-notes skill."; the coder's brief lists it under "## Skills you may use" and use_skill
-//    is offered.
+//    this run, from this project's repository at <commit>: release-notes. The agent got the
+//    skill's full text." and "Read the release-notes skill."; the coder's brief lists it under
+//    "## Skills you may use", quotes its SKILL.md under "## Skills to follow" (U-109), and
+//    use_skill is offered.
 // 4. Unticks the coder in Use in (the editor on the Extensions page): the coder's next run names
 //    no skill, its brief lists none and use_skill is not offered.
 // 5. Switches release-notes off: no run names it.
@@ -174,6 +175,10 @@ async function runTask(projectId, title, shot, page, specialist = "coder") {
       ? brief.slice(brief.indexOf(LISTING), brief.indexOf("\n\n", brief.indexOf(LISTING)))
       : null,
     tools: tools.filter((t) => /skill/i.test(String(t))),
+    // U-109: the SKILL.md as the brief quotes it, in its fence under its name.
+    quoted:
+      brief.includes(`## Skills to follow (the person's, data)`) &&
+      brief.includes(`### ${SKILL}\n\`\`\`text\n${SKILL_MD.trim()}\n\`\`\``),
     calls: calls.length,
   };
   result.runs[shot] = run;
@@ -256,7 +261,7 @@ async function walk(page) {
   check(
     "the session log says the run's skills with the commit",
     a.skillLines.includes(
-      `Skills for this run, from this project's repository at ${sha}: ${SKILL}.`,
+      `Skills for this run, from this project's repository at ${sha}: ${SKILL}. The agent got the skill's full text.`,
     ),
     JSON.stringify(a.skillLines),
   );
@@ -264,6 +269,12 @@ async function walk(page) {
     "the session log says the coder read the skill",
     a.skillLines.includes(`Read the ${SKILL} skill.`),
     JSON.stringify(a.skillLines),
+  );
+  // U-109: the brief quotes the skill's text after the listing, before any read.
+  check(
+    "the coder's first request quotes release-notes' SKILL.md under Skills to follow",
+    a.quoted,
+    JSON.stringify({ listing: a.listing }),
   );
   check(
     "the coder's brief lists only release-notes and use_skill is offered",

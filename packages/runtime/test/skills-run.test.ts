@@ -238,9 +238,16 @@ async function switchedOnRow(w: World, name: string): Promise<void> {
   } as never);
 }
 
+/**
+ * U-109: the listing's first line in a task run's brief, whose skills' text is quoted under
+ * "Skills to follow" after it (skills-brief-text.test.ts pins the quote).
+ */
+const QUOTED_INTRO =
+  "These are the only skills this run has; their instructions are quoted under \"Skills to follow\" below. Call use_skill with a skill's name to read one that is not quoted there, or one of a skill's files.";
+
 const LISTED_AB = [
   "## Skills you may use",
-  "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+  QUOTED_INTRO,
   "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.",
   "- a: Write release notes.",
   "- b: Check links.",
@@ -278,7 +285,7 @@ describe("skills-run: a task run on an API key lists exactly its skills and read
     expect(listingOf(brief())).toBe(
       [
         "## Skills you may use",
-        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        QUOTED_INTRO,
         "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.",
         "- c: Edit prose.",
       ].join("\n"),
@@ -300,7 +307,7 @@ describe("F24 part B (vii): the worker's brief, where its skills are listed, say
     const brief = String(w.provider.calls.at(-1)?.messages[0]?.content ?? "");
     expect(listingOf(brief).split("\n").slice(0, 3)).toEqual([
       "## Skills you may use",
-      "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+      QUOTED_INTRO,
       LINE,
     ]);
     w.provider.calls.length = 0;
@@ -358,7 +365,7 @@ describe("skills-run: a task run on a Claude subscription lists exactly its skil
     expect(listingOf(calls.at(-1)?.prompt ?? "")).toBe(
       [
         "## Skills you may use",
-        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        QUOTED_INTRO,
         "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.",
         "- c: Edit prose.",
       ].join("\n"),
@@ -446,7 +453,7 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
     expect(listingOf(typeof next === "string" ? next : "")).toBe(
       [
         "## Skills you may use",
-        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        QUOTED_INTRO,
         "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.",
         "- b: Check links.",
       ].join("\n"),
@@ -473,7 +480,7 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
     expect(listingOf(typeof brief === "string" ? brief : "")).toBe(
       [
         "## Skills you may use",
-        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        QUOTED_INTRO,
         "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.",
         "- a: Write release notes.",
       ].join("\n"),
@@ -566,7 +573,7 @@ describe("skills-agents, SK-28: a run never holds a skill its parent may not use
     expect(listingOf(typeof brief === "string" ? brief : "")).toBe(
       [
         "## Skills you may use",
-        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        QUOTED_INTRO,
         "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.",
         "- a: Write release notes.",
       ].join("\n"),
@@ -646,7 +653,7 @@ describe("skills-agents, SK-28: a run never holds a skill its parent may not use
     expect(listingOf(typeof brief === "string" ? brief : "")).toBe(
       [
         "## Skills you may use",
-        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        QUOTED_INTRO,
         "A file you change follows every skill you were given, even where the plan says to leave the rest of the file as it was: where the plan's words and a skill disagree, follow the skill and say so in your report.",
         "- a: Write release notes.",
       ].join("\n"),

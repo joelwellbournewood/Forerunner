@@ -39,9 +39,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
-  U-106, U-107, U-111 and U-112 are open; U-036 is won't fix. U-089 to U-098 are already named
-  in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their
-  entries are not written here yet.
+  U-106, U-107, U-109, U-111 and U-112 are open; U-036 is won't fix. U-089 to U-098 are already
+  named in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`);
+  their entries are not written here yet.
 
 ## Open and fixed, not released
 
@@ -128,6 +128,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-105 | 2026-12-10, the owner's real project (F15, F13, F6) | Two minutes after you merged the docs pull request with Merge, the chat said "Nothing has been merged yet today", and while it waited the chat did not know it, though the header said "and the docs one". 'I have seen the season page now, go on with "<a task you paused>"' got "Nothing changed, and nothing waits for your yes." with only Make this a task under it. A chat change to a task read back only 'Change "Build kite/season.html with month filter and Next club day line": what done looks like?' and, after Yes, 'Changed "…": what done looks like.', so you could not see the new words (a change of criteria said only "the criteria"). | The chat is told about the docs pull request that waits and every pull request merged as it is with Merge (docs and take-outs), with the day it merged, from what the header reads; the header stops counting a docs pull request as soon as Merge merges it. "Go on with X" (carry on, continue) on a task you paused asks 'Resume "X"? It is ready again. It runs at your next Start.' with Yes and Undo, with no model call; the words are matched against all the project's tasks, so a ready task's title never resumes another. A change's question and its done line quote the new outcome and each criterion added, changed or removed; a long one is quoted from where it changes, the unchanged start cut to "…" (ADR 0114, 0111 and 0030, amendments of 2026-12-13). Join review: "thanks" also after a comma; words two paused tasks share get both titles; after a change the chat claimed but did not make, 'go ahead with "X"' or "go on with it" asks to resume the paused task (not "go ahead with that"); a new outcome that drops words adds ', removing "…"' (not for words that only moved). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-106 | 2026-12-10, the owner's real project (F3, F1) | After **Download the sandbox** finished (637 MB in 21 s), Settings → Sandbox (Docker) kept "downloading", the bar at "9 of 11 parts" and "image ... is not on this computer", with Check again greyed out, although its own log ended "the sandbox ... is downloaded"; only leaving Settings and coming back cleared it. The last setup step said "For safer coding tasks, install Docker Desktop; Forerunner works without it." while Docker was running on that Linux computer and only the sandbox was not downloaded, and full-review tasks do not run without it: they wait. | The background service looks at Docker again before it ends the download's progress, so the card reads the new state; the card also reads again until the download no longer shows as running, says so if it still does after about 20 seconds, and Check again is greyed out only while it follows a download. The last setup step says where the sandbox stands on this computer, what waits without it, and the one next step (ADR 0101 and 0092, amendments of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-107 | 2026-12-10, the owner's real project (F18); 2026-12-13, reading the merge code after it (F25) | After the person merged the approved plan's docs pull request (#65), the plan's tests task's pull request (#74) read "conflicts with main in docs/testing.md": both had written that file. And when Merge on a chain stopped at one pull request, every pull request after it in the order read "#M builds on #N, which is not merged yet: merge #N first.", also one that does not build on #N. | The plan's docs pull request leaves a doc a planned task writes (the tests task's docs/testing.md, or a doc a task names, such as README.md) to that task and says so ("Left to the tasks that write them: docs/testing.md"), and the docs pull request Forerunner opens later for the repository guide leaves it out too while that task's pull request is open and never adds a doc main already has, so they merge in any order. A docs pull request already open is made again without a doc a task about to start writes; the approved plan's docs close the older docs pull request ("Replaced by #N, ..."); one that clashes with main says "Merge rebuilds Forerunner's docs on the current main and merges them, or closes #N if nothing is left to add." and Merge does that, after waiting for GitHub's answer when GitHub has not worked it out yet ("Closed #N: ..." is shown as an outcome, not an error). Only a docs pull request that is Forerunner's work alone is ever rebuilt or closed: a commit of yours on it keeps it as it is, also after Forerunner refreshes the guide on top of it, also while GitHub's pull request does not show your commit yet, and also when the plan's docs are sent again at the next start after a cut. A pull request a Merge closes in the background reads "Closed #N: ..." on the Overview, not "Merged #N.", and a docs pull request whose checks were still running at Merge says "#N was not merged: its checks were still running. Press Merge again once they pass.", which stays true after they end. The plan's docs sent again at the next start close a rejected plan's docs pull request also when they keep your commit. Reject says it still opens a pull request with the standard docs the repository lacks. Two tasks writing the same doc are still left to Redo. A docs pull request Forerunner closes is no longer counted in the header or told to the chat as waiting. When a chain stops, only the pull requests that build on the stopped one say so; another keeps its plain Merge and merges on its own (ADR 0058 amendments of 2026-12-13 and 2026-12-14 (third to sixth rounds, and the join with U-105), ADR 0111 amendment of 2026-12-13). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-109 | 2026-12-06, the skills walk on the real model (bench); 2026-12-10, the owner's real project | Agents may skip the skills you switched on. A task's specialist got only the names of its skills and was told to read one before following it; in the walk of 6 December the coder read 1 of its 2 skills and the tester did not read its one ("Skills for this run, ...: release-notes." with no "Read the release-notes skill."), and in the owner's project a specialist's second run, after the critic sent the work back, had the Skills line and no read. | Each task run's specialist gets the text of each of its skills in its first message, under "Skills to follow", within the review's limits (about 1,000 tokens a skill, 2,000 in all); a longer skill is named and the specialist is told to read it. The session log's line ends "The agent got each skill's full text." (or names the ones it got), a skill too long for that has its own line ("pdf is too long to give the agent in full, so it was told to read it."), and the task's estimate and the Start dialog's figure count the text (ADR 0124 amendment of 2026-12-14). Since a task already running keeps that text, the **Use in** editor no longer says switching a skill off stops it at once, and a refused read of such a skill says the agent still has its full text. | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-111 | 2026-12-06, the broad walk with the real model (W8j-lce-plan-answer, W8j-lce-folder-id, W8j-lce-captask-answer, W8j-lce-stopkept-words) | While a plan waited for approval, the Overview showed it twice: "Waiting for you: approve the plan." with **Open**, and again under Needs you with **Answer**. Your files showed a long path ending in the project's id. A task paused at this month's cap showed **Answer** on the Tasks tab, which opened a card offering only Open Settings and Cancel task. After Stop now during a review, the session said only that the task "is ready to continue" and "It is ready again.", though its finished work was kept and the next Start only reviews it. | The plan shows once, above the tabs, with **Open the plan**, which opens its card; Needs you leaves it out. Your files and Files name the folder ("Atlas's folder", or a linked folder's own name), with the full path on hover and in Copy path and Open folder. A task paused at this month's cap or the project's budget offers **Open Settings** and **Cancel** (a pause at its own budget keeps Answer). After Stop now, the log and the result say '... It keeps its work on this computer; your next Start reviews it without running it again.' (ADR 0102 and ADR 0112, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-112 | 2026-12, review probes with GitHub held (W8j-stf-startgate, W8j-sg-skillreadwait, W8j-mgsk-mergehang); added to this round by the owner on 2026-12-09 | With GitHub slow, Start sat with nothing on screen: the press answered only once GitHub had given the project's skills, 20 seconds in one probe and about a minute when GitHub hangs, with no session row. The Start dialog waited too. A task's start waited for the same read while its row said "picks the next task" and the log said nothing, also when the read failed. A Merge pressed while GitHub was slow, then Quit: Forerunner quit at once, the merge never happened, and nothing said so. | A start pressed no longer waits for that read: the session starts at once, its row says "reads the project's skills" and its log "Reading the project's skills."; when GitHub gives up, the log says so. The Start dialog waits for it at most 3 seconds, and its review price uses the skills read last. A task's read that takes more than 3 seconds says 'Waiting for GitHub to read the project's skills before "X" starts.', then how it ended. The time limits are unchanged. Quit waits for a Merge from the moment it is pressed and says "Finishing a merge on GitHub; Forerunner quits when it is done.", and the next start merges it. If GitHub gives up before the Merge went through, the pull request's row says so after the restart: "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again." (ADR 0124 and ADR 0111, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
@@ -1588,6 +1589,103 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      line goes and the pull request merges.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
+### U-109 Agents may skip the skills you switched on
+
+- **Found:**
+  - 2026-12-06, the skills walk on the real model (bench, `scripts/bench/journeys/skills.cjs`,
+    its planned session): the coder read 1 of its 2 skills ("Read the notes-style skill.") and
+    the tester did not read its one: its log said "Skills for this run, ...: release-notes."
+    with no "Read the release-notes skill." after it.
+  - 2026-12-10, the owner's real project: the specialists of three tasks read
+    kite-house-style, and the tester read its skill too, but one task's second run, after the
+    critic sent the work back, had the Skills line and no read.
+- **Cause:** at 04149e7e a task run's brief listed its skills and nothing more:
+  `renderSkillsSection` (`packages/runtime/src/brief.ts`, lines 99 to 112) wrote each skill's
+  name and description under "Call use_skill with a skill's name to read its instructions
+  before you follow them", the executor copied only the names and descriptions into the brief
+  (`packages/runtime/src/session/executor.ts`, line 1508) and offered `use_skill` (line 1588),
+  and the brief is the run's first message (line 1816). Whether the skill's rules reached the
+  work depended on the model choosing to call `use_skill`. The review, in contrast, quotes the
+  same skills' text (`reviewSkillTexts`, `packages/runtime/src/skills/review.ts`, lines 56 to
+  69, F24 part B), so the critic held the work to rules the specialist may never have read.
+- **Fix:** branch `fix/step3-skills`; ADR 0124, amendment of 2026-12-14.
+  - The brief quotes each skill's SKILL.md in a fence under "## Skills to follow (the person's,
+    data)", after the listing, with the same reading and the same limits as the review's quote
+    (`workSkillTexts`, `packages/runtime/src/skills/work.ts`): about 1,000 tokens a skill, 2,000
+    in all, in name order. A skill over them is named with a line that says to read it with
+    `use_skill`; one with more files says so. The listing's first line now says the text is
+    quoted below and `use_skill` reads one that is not, or a skill's file. The quote is data
+    and never widens what the run may do; a secret value this process gave a run is taken out
+    of it, as from `use_skill`'s answer. Both ways a run talks to the model (the loop and the
+    Agent SDK) send it in the first message, written to the prompt cache once.
+  - The session log's "Skills for this run" line ends "The agent got the skill's full text.",
+    "The agent got each skill's full text." or "The agent got the full text of check-links and
+    release-notes."; each skill too long for that has a line of its own: "pdf is too long to
+    give the agent in full, so it was told to read it." The Run row's skills record says which
+    skills were given in full.
+  - The Run row's skills tokens, the task's estimate and the Start dialog's figure count the
+    quote. The two real kite skills (995 and 735 bytes) come to about 450 tokens, about USD
+    0.0014 on the figure; at the 2,000-token limit the figure grows by about USD 0.006, and a
+    run of 20 calls spends about USD 0.02 more (one cache write, then cache reads). The figure
+    is shown to the cent, so a skill of a few lines does not move it; the test below checks the
+    price.
+  - Switching a skill off while a task runs (review of the fix, ADR 0124 item 57): the running
+    task already has the skill's text from its first message, so the switch can no longer stop
+    it at once. It still takes the skill out of every later run and refuses every read from then
+    on, and the review leaves it out. The words now say so: the **Use in** editor says "An agent
+    you untick stops using this skill from its next run. Switching the skill off takes it out of
+    every later run and stops further reads at once; a task already running keeps the text it
+    got when it started." (before: "...; switching the skill off stops it at once."), a refused
+    read of a skill the agent got in full says "release-notes was switched off while this task
+    ran, so it could not be read; the agent still has the full text it got when the run
+    started." (before, the line read as if the switch had taken the skill away), and the user
+    guide says that **Redo** does a done task again without the skill.
+  - No role prompt changed. Live calibration with the real model is due at the independent
+    final check.
+- **Tests:** `packages/runtime/test/skills-brief-text.test.ts` (U-109: the coder's and the
+  tester's first request through the real composed runtime, the Agent SDK's prompt, a skill
+  over the limit and its log line, a skill with backticks and more files, a secret taken out,
+  and the Run row's tokens), the run-line and listing cases in `skills-run`, `skills-late-join`,
+  `skills-records`, `skills-read-once` and `skills-agents-paths`, `apps/ui/test/real-daemon-skills.test.ts`
+  (the real background service: the first request quotes release-notes and the session log's
+  line says the agent got its full text; switched off through the UI's client while the coder's
+  first call waits, the refused read says the agent still has the full text) and the skills walk
+  (`scripts/bench/journeys/skills.cjs`: the coder's first request quotes release-notes'
+  SKILL.md). The switch: `skills-brief-text.test.ts` ("U-109 fixup": a quoted skill and one too
+  long to quote, both switched off before the run's first read), `estimates-skills.test.ts`
+  (the line) and `apps/ui/test/extensions.test.tsx` (the **Use in** editor's words).
+- **Check in the app:**
+  1. Put `.claude/skills/house-style/SKILL.md` on the default branch of a project's repository
+     (for a project that is a folder on this computer, in that folder): `name: house-style` and
+     a `description` in its frontmatter, then one line: End every README with the line "Checked
+     by the house style". More → Extensions: under the project's name, "house-style", **On**,
+     "Used in: <project>: every agent (not on the cloud runner yet)". If its **Use in** was
+     changed before, tick the coder there and press **Save**.
+  2. Add a task for the coder that changes the README and start a session. In the session log,
+     the run's line reads "Skills for this run, from this project's repository at <7
+     characters>: house-style. The agent got the skill's full text." ("from this project's
+     folder" for a folder). The work follows the skill (the README ends with that line),
+     whether or not a "Read the house-style skill." line follows.
+  3. More → Extensions → **Use in** on house-style: under the agents it says "An agent you
+     untick stops using this skill from its next run. Switching the skill off takes it out of
+     every later run and stops further reads at once; a task already running keeps the text it
+     got when it started." Press **Cancel**. Add another coder task that changes the README and
+     start a session; when its log shows the line of step 2, press **On** on house-style (it
+     reads **Off**). The task goes on with the skill's text: its README still ends with that
+     line. A coder task started after that has no house-style in its "Skills for this run"
+     line (and no such line when house-style was the only skill on). Press **Off** again so it
+     reads **On**.
+  4. Extensions → Skills → **Find skills**: search "pdf"; under **Use in**, untick **All
+     projects**, tick this project and only **the coder**, and press **Fetch** on pdf (as in
+     U-099, steps 8 to 10). If pdf already reads **Fetched** (U-099's step 10 on this install),
+     it has no **Fetch**: close the dialog and use its **Use in** under Extensions instead (on
+     pdf's row in the Skills group: tick this project, keep only **the coder** ticked, press
+     **Save**). Start a coder task in this project. The log says "pdf is too long
+     to give the agent in full, so it was told to read it." and the run's line names only the
+     skills the agent got in full ("The agent got the full text of house-style."). A "Read the
+     pdf skill." line follows when the agent reads it.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
 ### U-102 Merge on a chain stopped with "changed after the review" when nothing had changed
 
 - **Found:** 2026-12-10, the owner's real project (finding F19): Merge on #70 ("Merges #66, #67,
@@ -1832,7 +1930,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     and the header's count includes them. The editor names each agent once, as the cards name
     it ("the coder", "the writer", "the project manager", "the chat", "the critic"), offers only
     agents there are, and says "An agent you untick stops using this skill from its next run;
-    switching the skill off stops it at once." A "Used in" line that names a specialist ends
+    switching the skill off stops it at once." (U-109 changed the second half, since a task's run
+    now gets its skills' text at its start: see U-109.) A "Used in" line that names a specialist ends
     "(not on the cloud runner yet)" (`NOT_ON_CLOUD_RUNNER` in `skills/uses.ts`). A skill that
     cannot be used (its row says why) has no switch, is not counted in the header, and
     `POST /skills/:key/toggle` refuses to switch it on.
@@ -2030,7 +2129,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      "Read the release-notes skill."
   4. **Use in**: the editor names each agent once ("the coder", "the writer", "the project
      manager", "the chat", "the critic") and says "An agent you untick stops using this skill
-     from its next run; switching the skill off stops it at once." Untick the coder → **Save**:
+     from its next run. Switching the skill off takes it out of every later run and stops
+     further reads at once; a task already running keeps the text it got when it started."
+     (words since U-109). Untick the coder → **Save**:
      the row says "Used in: <project>: every agent but the coder (not on the cloud runner
      yet)"; the coder's next run names no skill, and a task another agent runs still lists it.
      Then **Use in** → tick the coder → **Save**: the row says "every agent" again.
@@ -2042,9 +2143,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   7. Switched off while a session runs: with the skill **On**, add two coder tasks and start a
      session; while the first one runs, press **On** (it reads **Off**). The second task lists
      no skill. A run that listed it and calls `use_skill` for it after the switch gets
-     "release-notes was switched off while this task ran, so it could not be read." in the
-     session log; that moment cannot be timed by hand, so the line is checked by the test
-     above, not here.
+     "release-notes was switched off while this task ran, so it could not be read; the agent
+     still has the full text it got when the run started." in the session log (since U-109; a
+     skill too long to give in full keeps "..., so it could not be read."); that moment cannot
+     be timed by hand, so the line is checked by the test above, not here.
   8. Extensions → Skills → **Find skills**: under "Sources you trust", "anthropics/skills" with
      "Not read yet." or when it was last read.
   9. Type "pdf" in **Search every source** and press **Search**: "pdf", "from

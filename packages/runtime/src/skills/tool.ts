@@ -79,6 +79,11 @@ export interface SkillRefusal {
   name: string;
   /** True: the skill was switched off while the task ran; false: not one of the run's skills. */
   switchedOff: boolean;
+  /**
+   * U-109 fixup: the run's brief quoted this skill in full, so the agent still has its text
+   * after the switch (set by the executor, never read from the hook's reason).
+   */
+  quoted?: boolean;
 }
 
 /**

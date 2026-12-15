@@ -132,6 +132,18 @@ Problems and their status, released or not, are tracked in
   next start "The Merge you pressed before quitting did not go through: GitHub did not answer.
   Press Merge again." until you press Merge again. Before, the row offered Merge with no word,
   so you could take the Merge for done (U-112, ADR 0111).
+- A task's specialist now gets the text of each skill the task has in its instructions when it
+  starts, so it follows them without choosing to read them first. Before, it got only a list of
+  the skills' names and was told to read one; in a planned run on the real model on 6 December
+  the coder read one of its two skills and the tester did not read its one. A skill too long to
+  give in full (about 1,000 tokens each, 2,000 in all, as the review quotes) is named, and the
+  specialist reads it itself. The session log's "Skills for this run" line now says which skills
+  the agent got in full, and the task's estimate includes their text (U-109, ADR 0124).
+- Extensions no longer says that switching a skill off stops it at once. A task already running
+  got the skill's text when it started and keeps it; the switch takes the skill out of every
+  later run and stops further reads. The **Use in** editor says so, and a refused read of such a
+  skill in the session log now ends "the agent still has the full text it got when the run
+  started." (U-109, ADR 0124).
 - The chat now knows about a docs pull request merged with Merge on the Overview. Before, it
   said "Nothing has been merged yet today" two minutes after such a merge, and while the docs
   pull request waited it did not know about it, though the header said "and the docs one". The

@@ -152,9 +152,11 @@ import {
   skillNameOfClaim,
   skillRefusalOf,
   skillScriptsLine,
+  skillTooLongLine,
   specialistLabel,
   USE_SKILL_TOOL,
 } from "../skills/index.ts";
+import { workSkillTexts } from "../skills/work.ts";
 import { pricingFor as tablePricingFor } from "../wiring/billing-ports.ts";
 import {
   sitesCover,
@@ -647,10 +649,20 @@ export function skillNameRefusedLine(name: string): string {
   return `This task did not start: the skill ${shown} has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.`;
 }
 
-/** skills-run fixup (SK-2): a refused use_skill step's `refusedSkill`, when its reason is ours. */
-function refusedSkillOf(reason: string): { refusedSkill: SkillRefusal } | Record<string, never> {
+/**
+ * skills-run fixup (SK-2): a refused use_skill step's `refusedSkill`, when its reason is ours.
+ * U-109 fixup: `quoted` when the run's brief quoted that skill in full (`quotedNames`).
+ */
+function refusedSkillOf(
+  reason: string,
+  quotedNames: ReadonlySet<string>,
+): { refusedSkill: SkillRefusal } | Record<string, never> {
   const refusal = skillRefusalOf(reason);
-  return refusal ? { refusedSkill: refusal } : {};
+  if (!refusal) return {};
+  return {
+    refusedSkill:
+      refusal.switchedOff && quotedNames.has(refusal.name) ? { ...refusal, quoted: true } : refusal,
+  };
 }
 
 /**
@@ -1511,10 +1523,24 @@ export class LoopTaskExecutor implements TaskExecutor {
       this.deps.onEvent?.(task.id, { type: "warning", message: runSkills.refused });
       return { outcome: "needs_human", summary: runSkills.refused, costUsdMicro: 0 };
     }
-    brief.skills = runSkills.skills.map((s) => ({ name: s.name, description: s.description }));
-    // SK-9, SK-10: the Run row keeps the run's skills and the listing's tokens, from its insert
-    // to its end (an error's end too), so the fold takes the listing's price out of the sample.
-    const skillsArtifact = runSkillsArtifact(runSkills.skills);
+    // U-109 (ADR 0124 amendment 2026-12-14): the brief quotes each skill's text, within the
+    // review's caps, so the work follows them whether or not the model reads them; each secret
+    // value handed to a run is scrubbed from the quote, as from use_skill's answer.
+    const briefSkills = workSkillTexts(
+      runSkills.skills,
+      (text) => this.deps.driver.redactKnown?.(text) ?? text,
+    );
+    brief.skills = briefSkills;
+    // U-109 fixup: the skills the brief quoted in full, which a switch-off cannot take back.
+    const quotedNames = new Set(
+      briefSkills.filter((s) => typeof s.text === "string").map((s) => s.name),
+    );
+    // SK-9, SK-10: the Run row keeps the run's skills and the listing's tokens (U-109: with the
+    // quote), from its insert to its end (an error's end too), so the fold takes their price out
+    // of the sample.
+    const skillsArtifact = runSkillsArtifact(
+      runSkills.skills.map((s, i) => ({ ...s, ...briefSkills[i] })),
+    );
     // 'web-search' (the owner's decision of 2026-11-02): Anthropic's web search on the API key,
     // for an entry that names `cc:WebSearch` and reads pages (a search alone sources nothing),
     // on a provider that runs it, while the key and the project's lists are not refused and the
@@ -1727,6 +1753,9 @@ export class LoopTaskExecutor implements TaskExecutor {
     // left out, in the same words as the run's events.
     if (skillsArtifact.length)
       ctx.onStep?.({ kind: "skills", skills: runSkillsOf({ artifacts: skillsArtifact }) });
+    // U-109: each skill too long to give in the brief, on a line of its own.
+    for (const s of briefSkills)
+      if (s.text === null) ctx.onStep?.({ kind: "skill_note", text: skillTooLongLine(s.name) });
     // skills-run fixup (SK-3): the person's lines, not Details (before: a `note`, a Details line).
     for (const line of runSkills.dropped) ctx.onStep?.({ kind: "skill_note", text: line });
     // R-lateusage: usage a killed SDK run reports after it returned, added to its Run row once
@@ -1956,9 +1985,10 @@ export class LoopTaskExecutor implements TaskExecutor {
           // L3-run-7: the step line says what was refused and why, from the hook's code.
           ...(ev.type === "tool_denied" ? { deniedCode: ev.code } : {}),
           // skills-run fixup (SK-2): which skill a refused use_skill read asked for, and why,
-          // read strictly from the hook's reason (the person's line says it).
+          // read strictly from the hook's reason (the person's line says it). U-109 fixup: and
+          // whether this run's brief quoted it in full, so the line says the agent still has it.
           ...(ev.type === "tool_denied" && ev.code === "skill_not_allowed"
-            ? refusedSkillOf(ev.reason)
+            ? refusedSkillOf(ev.reason, quotedNames)
             : {}),
         });
       }

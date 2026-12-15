@@ -1,3 +1,4 @@
+import type { BriefSkill } from "../brief.ts";
 import { SKILLS_ARTIFACT_KEY } from "../estimates/model.ts";
 import type { SkillEntry } from "./resolve.ts";
 import { listingTokens } from "./tokens.ts";
@@ -16,15 +17,26 @@ export type RunSkillRecord = {
   origin: SkillEntry["origin"];
   /** A fetched skill's source as the person added it; null for one from the project. */
   source: string | null;
+  /**
+   * U-109: the brief quoted the skill's whole text (true) or named it as too long to quote
+   * (false); absent for a skill only listed (its file could not be read as text) and on a row
+   * written before.
+   */
+  full?: boolean;
 };
 
 export type RunSkillsArtifact = {
   [SKILLS_ARTIFACT_KEY]: { list: RunSkillRecord[]; tokens: number };
 };
 
-type RecordInput = Pick<SkillEntry, "name" | "version" | "origin" | "source" | "description">;
+type RecordInput = Pick<SkillEntry, "name" | "version" | "origin" | "source" | "description"> &
+  Pick<BriefSkill, "text" | "more">;
 
-/** The Run row artifact of a run with skills; none for a run without. */
+/**
+ * The Run row artifact of a run with skills; none for a run without. U-109: a skill given with
+ * its text (`workSkillTexts`) says whether the brief quoted it in full, and the tokens count the
+ * quote as sent.
+ */
 export function runSkillsArtifact(skills: readonly RecordInput[]): RunSkillsArtifact[] {
   if (skills.length === 0) return [];
   return [
@@ -35,6 +47,7 @@ export function runSkillsArtifact(skills: readonly RecordInput[]): RunSkillsArti
           version: s.version,
           origin: s.origin,
           source: s.source,
+          ...(s.text !== undefined ? { full: s.text !== null } : {}),
         })),
         tokens: listingTokens(skills),
       },
@@ -91,7 +104,36 @@ export function runSkillsLine(skills: readonly RunSkillRecord[]): string {
     else groups.set(where, [s.name]);
   }
   const parts = [...groups].map(([where, names]) => `${where}: ${names.join(", ")}`);
-  return `Skills for this run, ${parts.join("; ")}.`;
+  return `Skills for this run, ${parts.join("; ")}.${fullTextWords(skills)}`;
+}
+
+/**
+ * U-109: which skills the agent got in full in its brief, after the line's sentence: " The agent
+ * got the skill's full text.", " ... got each skill's full text." or " ... got the full text of
+ * check-links and release-notes." (the others are each said on a line of their own,
+ * `skillTooLongLine`); "" when none was, or for a row written before.
+ */
+function fullTextWords(skills: readonly RunSkillRecord[]): string {
+  const full = skills.filter((s) => s.full === true).map((s) => s.name);
+  if (full.length === 0) return "";
+  if (full.length < skills.length) return ` The agent got the full text of ${namesWords(full)}.`;
+  return full.length === 1
+    ? " The agent got the skill's full text."
+    : " The agent got each skill's full text.";
+}
+
+function namesWords(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * U-109: the session log's line for a skill of the run too long to give in its brief: "pdf is
+ * too long to give the agent in full, so it was told to read it." Its read then says "Read the
+ * pdf skill." as any read does.
+ */
+export function skillTooLongLine(name: string): string {
+  return `${name} is too long to give the agent in full, so it was told to read it.`;
 }
 
 /** One place a run's skills come from, in the line's words ("from this project's repository at bdda29e"). */
@@ -123,9 +165,16 @@ export function skillReadLine(name: string, path?: string | null): string {
  * use_skill read: 'pdf is not one of this run's skills, so it could not be read.' or
  * 'release-notes was switched off while this task ran, so it could not be read.' Written from
  * `skillRefusalOf`'s strict read of the refusal (a name that passes the name rule).
+ *
+ * U-109 fixup (ADR 0124 item 57): a skill the run's brief quoted in full is in its context from
+ * its first message, so the switch cannot take it back; the line says so: 'release-notes was
+ * switched off while this task ran, so it could not be read; the agent still has the full text
+ * it got when the run started.' (before, the bare line read as if the switch had stopped it).
  */
 export function skillRefusedLine(refusal: SkillRefusal): string {
   const why = refusal.switchedOff ? switchedOffLine(refusal.name) : notOneOfLine(refusal.name);
+  if (refusal.switchedOff && refusal.quoted)
+    return `${why}, so it could not be read; the agent still has the full text it got when the run started.`;
   return `${why}, so it could not be read.`;
 }
 

@@ -583,10 +583,19 @@ describe("the UI client against the real daemon: a project's repository skills (
       ).toBe(2);
       expect(text).not.toContain("draft-only");
       expect((first?.tools ?? []).map((t) => t.name)).toContain("use_skill");
+      // U-109: the first request's brief already quotes release-notes' SKILL.md, before any
+      // read, under its own heading.
+      const brief = String(first?.messages[0]?.content ?? "");
+      expect(brief).toContain("## Skills to follow (the person's, data)\n");
+      expect(brief).toContain("### release-notes\n```text\n---\nname: release-notes\n");
+      expect(brief).toContain("Read CHANGES.md, then write the notes.");
       expect((await client.task(task.id)).task.id).toBe(task.id);
-      // SK-13: the stand-in read the skill its task names, once, and its report says so.
+      // SK-13: the stand-in read the skill its task names, once, and its report says so: a
+      // later message than the brief carries use_skill's answer.
       const reads = specialistCalls.flatMap((c) =>
-        JSON.stringify(c.messages).includes("Read CHANGES.md, then write the notes.") ? [c] : [],
+        JSON.stringify(c.messages.slice(1)).includes("Read CHANGES.md, then write the notes.")
+          ? [c]
+          : [],
       );
       expect(reads.length, "use_skill's result reached the coder").toBeGreaterThan(0);
       // SK-9: the Session page's log (the person's lines) says which skills the run had, from
@@ -598,7 +607,7 @@ describe("the UI client against the real daemon: a project's repository skills (
       expect(skillsLine).toHaveLength(1);
       // skills-find (W8j-skrv-runlinelong): the place said once, the commit with it.
       expect(skillsLine[0]).toMatch(
-        /^Skills for this run, from this project's repository at [0-9a-f]{7}: release-notes\.$/,
+        /^Skills for this run, from this project's repository at [0-9a-f]{7}: release-notes\. The agent got the skill's full text\.$/,
       );
       expect(person.filter((l) => l === "Read the release-notes skill.")).toHaveLength(1);
       expect(person.join("\n")).not.toContain("draft-only");
@@ -852,7 +861,7 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
     }
   }, 120_000);
 
-  it("switched off through the UI's client while the coder's run waits: its read is refused, and the person's lines say 'release-notes was switched off while this task ran'", async () => {
+  it("switched off through the UI's client while the coder's run waits: its read is refused, and the person's lines say the agent still has the full text it got when the run started", async () => {
     const { h, first } = hold();
     const provider = standIn(first);
     const { rt, client } = await composeWithRolePlayer({}, { gitHost: host, provider });
@@ -886,11 +895,15 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
         person.filter(
           (l) =>
             l.startsWith("Skills for this run, from this project's repository at ") &&
-            l.endsWith(": release-notes."),
+            l.endsWith(": release-notes. The agent got the skill's full text."),
         ),
       ).toHaveLength(1);
-      const line = "release-notes was switched off while this task ran, so it could not be read.";
-      // Before: no line; the card and Details said "was not allowed to use use skill".
+      // U-109 fixup: the brief quoted release-notes, so the agent keeps it after the switch;
+      // before, the line said only "..., so it could not be read." after "The agent got the
+      // skill's full text.", as if the switch had taken it away. (Before SK-2: no line; the card
+      // and Details said "was not allowed to use use skill".)
+      const line =
+        "release-notes was switched off while this task ran, so it could not be read; the agent still has the full text it got when the run started.";
       expect(person.filter((l) => l === line)).toHaveLength(1);
       expect(person).not.toContain("Read the release-notes skill.");
       const finished = events.findIndex((e) => e.type === "task.finished");
@@ -2205,7 +2218,7 @@ describe("F20: a skill fetched after the plan joins the planned task's next run 
       expect(runLines).toHaveLength(1);
       expect(runLines[0]).toMatch(
         // Both fetched at the source's one commit: one place, both names.
-        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\.$/,
+        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\. The agent got each skill's full text\.$/,
       );
       expect(person.join("\n")).not.toContain("kite-style-notes");
       const brief = told(
@@ -2314,7 +2327,7 @@ describe("F20: a skill fetched after the plan joins the planned task's next run 
       const firstLines = [...new Set(firstRun.filter((l) => l.startsWith("Skills for this run")))];
       expect(firstLines).toHaveLength(1);
       expect(firstLines[0]).toMatch(
-        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\.$/,
+        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\. The agent got each skill's full text\.$/,
       );
       const brief = told(
         specialistCalls.slice(before).find((c) => told(c).includes(testTask.title)),
@@ -2356,7 +2369,7 @@ describe("F20: a skill fetched after the plan joins the planned task's next run 
       const redoLines = [...new Set(redone.filter((l) => l.startsWith("Skills for this run")))];
       expect(redoLines).toHaveLength(1);
       expect(redoLines[0]).toMatch(
-        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\.$/,
+        /^Skills for this run, from .*kite-skills\.git, folder skills at [0-9a-f]{7}: kite-house-style, kite-tests\. The agent got each skill's full text\.$/,
       );
       expect(redone.join("\n")).not.toContain("kite-style-notes");
       const redoBrief = told(

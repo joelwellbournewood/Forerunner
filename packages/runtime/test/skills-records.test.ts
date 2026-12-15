@@ -8,6 +8,7 @@ import { createDaemonApp } from "../src/daemon/server.ts";
 import { SKILLS_ARTIFACT_KEY, skillListingUsdMicro } from "../src/estimates/model.ts";
 import { listingTokens } from "../src/skills/index.ts";
 import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../src/skills/review.ts";
+import { workSkillTexts } from "../src/skills/work.ts";
 import {
   AcceptingCriticProvider,
   removeHomes,
@@ -134,8 +135,9 @@ describe("skills-run, wave 8: a run's skills on its Run row, in the session log 
       ["a", "folder"],
       ["b", "folder"],
     ]);
-    const tokens = listingTokens(ab);
-    expect(tokens).toBeGreaterThan(0);
+    // U-109: the run's brief lists a and b and quotes their text.
+    const tokens = listingTokens(workSkillTexts(ab));
+    expect(tokens).toBeGreaterThan(listingTokens(ab));
 
     // The Start dialog's figure includes the listing's price; with a and b off, it does not.
     const figure = async () => {
@@ -200,14 +202,21 @@ describe("skills-run, wave 8: a run's skills on its Run row, in the session log 
     );
     expect(skillsArtifact).toEqual({
       skills: {
-        list: ab.map((e) => ({ name: e.name, version: e.version, origin: "folder", source: null })),
+        list: ab.map((e) => ({
+          name: e.name,
+          version: e.version,
+          origin: "folder",
+          source: null,
+          full: true,
+        })),
         tokens,
       },
     });
 
     // The session log says which skills the run had and the skill it read, as person lines.
     // skills-find (W8j-skrv-runlinelong): the place is said once for its skills.
-    const SKILLS_LINE = "Skills for this run, from this project's folder: a, b.";
+    const SKILLS_LINE =
+      "Skills for this run, from this project's folder: a, b. The agent got each skill's full text.";
     const READ_LINE = "Read the a skill.";
     const personLines = async (call: typeof first.call) => {
       const r = await call<Line[]>(`/sessions/${result.sessionId}/events`);

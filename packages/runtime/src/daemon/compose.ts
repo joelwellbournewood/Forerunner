@@ -425,6 +425,7 @@ import {
   useSkillTool,
 } from "../skills/index.ts";
 import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../skills/review.ts";
+import { workSkillTexts } from "../skills/work.ts";
 import { SourceDiscovery } from "../sources/discovery.ts";
 import { repoHostsFor } from "../sources/locators.ts";
 import { chatLinkCheck, chatTogetherOffer, RepositoryUse } from "../sources/repository-use.ts";
@@ -4090,7 +4091,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   const skillTokensNow = (task: TaskSkillsInput): number => {
     if (!task.project_id) return 0;
-    // skills-agents (SK-26, SK-27): the listing of the skills its run would be given.
+    // skills-agents (SK-26, SK-27): the listing of the skills its run would be given, and
+    // (U-109) their text, quoted in its brief within the review's caps.
     const skills = taskSkillsNow(task);
     // skills-agents (SK-31), F24 part B: the review's skills section (the texts of the task's
     // skills and the critic's own), input of the review's calls, in the task's figure the same
@@ -4102,7 +4104,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       declared: null,
     }).skills;
     return (
-      listingTokens(skills) + reviewSkillsTokens(reviewSkillTexts(reviewSkillList(skills, critic)))
+      listingTokens(workSkillTexts(skills)) +
+      reviewSkillsTokens(reviewSkillTexts(reviewSkillList(skills, critic)))
     );
   };
   /**
