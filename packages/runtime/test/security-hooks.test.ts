@@ -9,7 +9,9 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -400,6 +402,19 @@ describe("U-114: a run never writes its folder's git", () => {
     signal: new AbortController().signal,
     cwd: work,
   });
+  /**
+   * Whether `name` in the folder is an entry of its own, not .git under another name. The stat
+   * follows a link, and on Windows Node's bigint stat gives the volume's serial number as `dev`
+   * and the file's 64-bit index as `ino` (a plain number keeps only 53 bits of it), so .git's
+   * short name GIT~1 there, and a link to .git that stands in for it elsewhere (the first case
+   * below), both read as .git itself; a file or folder a write made does not.
+   */
+  const ownEntry = (name: string): boolean => {
+    const st = statSync(join(work, name), { bigint: true, throwIfNoEntry: false });
+    if (st === undefined) return false;
+    const git = statSync(join(work, ".git"), { bigint: true });
+    return st.dev !== git.dev || st.ino !== git.ino;
+  };
   /** What git's folders hold, to show a refusal wrote nothing. */
   const gitState = () => ({
     config: readFileSync(join(work, ".git", "config"), "utf8"),
@@ -408,7 +423,9 @@ describe("U-114: a run never writes its folder's git", () => {
     marker: existsSync(join(work, ".git", "forerunner-local-only.json")),
     dotted: existsSync(join(work, ".git.")),
     spaced: existsSync(join(work, ".git ")),
-    short: existsSync(join(work, "GIT~1")),
+    // On Windows with 8.3 names on, GIT~1 is .git's own short name from the start (CI on
+    // 5eeb3517); only an entry of its own is a write.
+    short: ownEntry("GIT~1"),
     // On Windows these names are .git itself; elsewhere a write would make them.
     stream: process.platform !== "win32" && existsSync(join(work, ".git::$INDEX_ALLOCATION")),
     i30: process.platform !== "win32" && existsSync(join(work, ".git:$I30:$INDEX_ALLOCATION")),
@@ -429,6 +446,33 @@ describe("U-114: a run never writes its folder's git", () => {
     i30: false,
     hfs: false,
   };
+
+  // Windows gives .git the short name GIT~1 when 8.3 names are on (CI on 5eeb3517: the runner's
+  // temp folder is on such a volume), and every gitState call below met it there. Elsewhere a
+  // link to .git stands in for it here, and only here: the shared folder has no GIT~1, so
+  // `short` still catches a write that makes one, and the cases below still fail if the git~1
+  // name rule is dropped. Skipped on Windows, and a link named GIT~1 is never made there: with
+  // 8.3 names on that name is .git's own already, so every case below meets it, and a link of
+  // that name cannot be made. First in this describe, so it compares with the folder as gitWorld
+  // made it, before any case could have written there; it leaves the folder as it found it.
+  it.skipIf(!canSymlink || isWindows)(
+    "the check that nothing was written reads .git under another name, as Windows' short name GIT~1 is, as .git itself, and a GIT~1 of its own as a write",
+    () => {
+      const short = join(work, "GIT~1");
+      symlinkSync(".git", short, "dir");
+      try {
+        expect(gitState()).toEqual(untouched);
+      } finally {
+        unlinkSync(short); // the link itself, not the folder it leads to
+      }
+      mkdirSync(short);
+      try {
+        expect(gitState().short).toBe(true);
+      } finally {
+        rmSync(short, { recursive: true });
+      }
+    },
+  );
 
   it("the hooks refuse write_file into .git in every spelling, with words that say it is read-only, and audit each", async () => {
     const h = harness();
