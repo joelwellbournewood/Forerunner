@@ -119,8 +119,8 @@ details li{margin:6px 0}
 <div class="wrap">
 
 <h1>Forerunner: where we stand</h1>
-<p class="answer"><b>Step 3 of 5 is done:</b> all 27 items are in the app, and every GitHub check passed on 15 December. Work resumed at 08:00 today after the weekly reset: the sandbox fix, the last known safety hole, is being finished, then step 4, the final check with the real model. Hand-over about <b>Saturday 26 December</b> (estimate).</p>
-<p class="stamp">Updated Sunday 20 December 2026, 09:51 UTC. All times UTC.</p>
+<p class="answer"><b>Step 3 of 5 is done:</b> all 27 items are in the app, and every GitHub check passed on 15 December. The sandbox fix, the last known safety hole, is in: every GitHub check passed at 16:21 today, on Linux and Windows. Next is step 4, the final check with the real model; its plan comes to you before any money is spent. Hand-over about <b>Saturday 26 December</b> (estimate).</p>
+<p class="stamp">Updated Sunday 20 December 2026, 16:22 UTC. All times UTC.</p>
 
 <div class="figs" role="list">
  <div class="fig" role="listitem"><div class="n">27 of 27</div><div class="l">step 3 items done, every GitHub check passed</div>
@@ -134,12 +134,12 @@ details li{margin:6px 0}
 
 <div class="duo">
  <div class="box now">
-  <h2>Right now <span class="when">at 09:51</span></h2>
+  <h2>Right now <span class="when">at 16:22</span></h2>
   <ul>
-   <li><b>Resumed at 08:00</b> after the weekly reset. The app's branch is as it was: every GitHub check on it passed on 15 December.</li>
-   <li><b>Sandbox fix: both reviews accepted it at 09:47.</b> A test runs a whole task in a real container, the way you would. A hostile task tried every route found so far. Before the fix, it got five commands run on your computer and copied your Local only files into another of your folders. Now nothing of it runs and nothing is written outside the task's folder, while its ordinary work still arrives.</li>
-   <li><b>The first reviews:</b> the one trying to break out accepted it; the second found four problems. Fixed: the Windows spelling of the git folder's name, and the lost changes to a project's linked sub-repository. The fast trick that slipped one write through is closed only for Forerunner's own file tool on Linux. It stays open on Mac and Windows, and with Claude Code's own file tools on any computer. Upper-case spellings on Mac and Windows Docker cannot be tested here. These go on the hand-over's list of known limits.</li>
-   <li><b>One test failed once, by chance:</b> five of the six test suites passed. In the browser suite, an old test of the connection indicator failed. It passes on its own, and it failed the same way on 5 December; the sandbox fix does not touch it. I never re-run tests until they pass, so its cause is being fixed now, then reviewed. Then the two small changes, a last run of every test, and the push.</li>
+   <li><b>The sandbox fix is in.</b> Every GitHub check passed at 16:21: 18 passed, 1 skipped as it should be (it only runs after a failure). That includes the two fixes for the 14:27 failures: the serious problem published in Vite, the tool that builds the app's screens, and a test on Windows that took <code>.git</code>'s short Windows name (<code>GIT~1</code>) for a newly written folder. On Windows the 7 sandbox tests that failed now pass.</li>
+   <li><b>Now:</b> writing the plan for step 4, feature by feature: what is tested, how, the pass mark for each, the cost, and how Windows is tested. You get it to read before any money is spent.</li>
+   <li><b>What it does:</b> A test runs a whole task in a real container, the way you would. A hostile task tried every route found so far. Before the fix, it got five commands run on your computer and copied your Local only files into another of your folders. Now nothing of it runs and nothing is written outside the task's folder, while its ordinary work still arrives.</li>
+   <li><b>Reviews and chance failures:</b> every review accepted the sandbox fix. Three tests that failed by chance had their causes fixed, not re-run (the connection indicator, GitHub's limit time, and a raw error when a command keeps swapping a folder for a link). What stays open (Mac and Windows file-tool spellings, Claude Code's own file tools) goes on the hand-over's list of known limits.</li>
   </ul>
  </div>
  <div class="box you">
@@ -147,8 +147,8 @@ details li{margin:6px 0}
   <p class="lead">One thing, when you can: your usage figure.</p>
   <ul>
    <li><b>Your usage:</b> the weekly figure your Claude account shows. From 90% I finish the piece in hand and stop; your line is 92%.</li>
-   <li><b>The sandbox fix is under way again.</b> Without it, a task could get commands run on your computer, outside the sandbox, with your files and your GitHub sign-in. If you would rather list it as a known limit, say stop.</li>
-   <li><b>Optional, before step 4 starts (about 21 Dec):</b> (1) a second GitHub account, to try two real people on one repository; (2) your Claude login, to try paying through your subscription; (3) the final check's limit: USD 73, or USD 45 if you want to spend less. Without (1) and (2), those two stay untried.</li>
+   <li><b>Windows for step 4:</b> will you connect your Windows PC to this session (Claude desktop app: Settings, Claude Code, Remote Control), or should I use GitHub's Windows machines? Your PC tests the app as you would use it; GitHub's machines cannot run the sandbox's containers.</li>
+   <li><b>Optional, before step 4 starts (about 21 Dec):</b> (1) a second GitHub account, to try two real people on one repository; (2) your Claude login, to try paying through your subscription. Without them, those two stay untried. The final check's limit is USD 73, more if needed (your answer, 20 Dec).</li>
   </ul>
   <p class="sub">Defaults I use unless you say no</p>
   <ul>
@@ -267,7 +267,7 @@ details li{margin:6px 0}
 
 <section class="band">
  <details><summary>Log, newest first</summary><ul>
-  <li><b>20 Dec.</b> Work resumed at 08:00 after the weekly reset, where the sandbox fix stopped on 15 Dec: its suites and both reviews run again on its second repair. Before the pause, at 23:50 on 15 Dec, its first repair had passed every suite and the review trying to break out; the branch and my notes were saved to GitHub.</li>
+  <li><b>20 Dec.</b> Work resumed at 08:00 after the weekly reset. The sandbox fix went to GitHub at 14:00; two checks failed (a security problem published in Vite, and a Windows test that took <code>.git</code>'s short name for a new folder). Both fixed, reviewed and sent at 15:53; every check passed at 16:21. You set the final check's limit at USD 73, more if needed; its plan is being written.</li>
   <li><b>15 Dec.</b> The 7 rough edges and the split of the slow Windows check jobs went to GitHub at 05:04; every check passed at 05:28, so 20 of 27 are done. The coder/main fix passed review at 06:05 after a fifth round. The skills and GitHub fixes went to GitHub at 09:50; three Windows test jobs failed on two faults in tests. Fixed, reviewed, and sent with the coder/main fix at 13:18; every check passed at 13:59, so all 27 are done. The safety fix for names and links in a repository passed its third review and went to GitHub at 17:50, with two more splits of slow test jobs; every check passed at 18:23. The sandbox fix started at 17:54.</li>
   <li><b>14 Dec.</b> Chat, sandbox and setup fixes passed review and went to GitHub. A Windows check found a real fault in Quit; fixed and accepted the same day. Merging pushed with it at 20:06; every check passed at 20:48, so 13 of 27 are done. The 7 rough edges passed review.</li>
   <li><b>13 Dec.</b> Work resumed after the weekly reset. The research budget and Continue fixes pushed at 11:57, the reviewer fix at 19:45; every GitHub check green on both. Seven more fixes started at 19:26.</li>

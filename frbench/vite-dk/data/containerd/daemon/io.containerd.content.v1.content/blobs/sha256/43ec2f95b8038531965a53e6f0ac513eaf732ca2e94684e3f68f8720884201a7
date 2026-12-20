@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:d20e0f18835b356209e9c295de6c2be08028865857f67aee055338c5ff2a2703",
+    "size": 6716
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:7a0f09ed50fc45b7720dfd8e71b473402e44de0efabdc9f035e153a488a19033",
+      "size": 48533776
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:947a1ddac05962828b377dd99187238e77dba9c240bdc36c788f0b9d61ad614d",
+      "size": 23873314
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:ed3691e25b330046d75e04544f29e59b59c6b0fd531b884644deae890d083a56",
+      "size": 64432519
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:d55abb2a91a4b88cbfd3695edc4d0eb74534aa13938e03eff8cc3386bbdeac96",
+      "size": 212049202
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:149b9d96e22c099e5ed462dd2b5fb971b5edf122566795166f53dc540709f6d5",
+      "size": 3321
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:241a103bf5560aadd8b8223ccc029d4a73e9026aad410bbcaa307b92a956eee1",
+      "size": 58624111
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:b6368a1eefe892aed0e332dffa13fd85ec1baddb8d143b057e5ace389e9fec0c",
+      "size": 1250672
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:a676935e70d5d728c1bb3520a7d16a5fc2470e29133a5a1612d85e7a41832797",
+      "size": 445
+    }
+  ],
+  "annotations": {
+    "com.docker.official-images.bashbrew.arch": "amd64",
+    "org.opencontainers.image.base.digest": "sha256:d58d31e7fb9803d0479ba69caa3e077e2653152ab179caa7f8dce7405d60a1d6",
+    "org.opencontainers.image.base.name": "buildpack-deps:bookworm",
+    "org.opencontainers.image.created": "2026-12-19T05:17:04Z",
+    "org.opencontainers.image.revision": "b2c4882ec26580c99b471818debd76e04aac40d7",
+    "org.opencontainers.image.source": "https://github.com/nodejs/docker-node.git#b2c4882ec26580c99b471818debd76e04aac40d7:22/bookworm",
+    "org.opencontainers.image.url": "https://hub.docker.com/_/node",
+    "org.opencontainers.image.version": "22"
+  }
+}

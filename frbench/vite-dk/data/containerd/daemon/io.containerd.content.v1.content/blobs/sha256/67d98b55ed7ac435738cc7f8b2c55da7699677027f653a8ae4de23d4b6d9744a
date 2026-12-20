@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:2666e4e3db5474cb43f872e28d11703a3a15d68dfc85738cb3a9af1b41195b05",
+    "size": 241
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.in-toto+json",
+      "digest": "sha256:e06ac5d36f756f2676784d2c21e7176770fa94b3c7565adb19bec8a19de92f1b",
+      "size": 8010528,
+      "annotations": {
+        "in-toto.io/predicate-type": "https://spdx.dev/Document"
+      }
+    },
+    {
+      "mediaType": "application/vnd.in-toto+json",
+      "digest": "sha256:5ac7980c6ddee410ad5511be1ce5823f2271f40c043ed8ea8af2c99cb19fb1d0",
+      "size": 7310,
+      "annotations": {
+        "in-toto.io/predicate-type": "https://slsa.dev/provenance/v0.2"
+      }
+    }
+  ]
+}

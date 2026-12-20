@@ -1,0 +1,5 @@
+7bef3b88072b9f70478f87ea29436ebb  usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-svg.so
+dd5435ad7650f9c756ccde8c2f766f5d  usr/share/doc/librsvg2-common/changelog.Debian.gz
+a82eb1570fd31de2757dc63eb21b82a5  usr/share/doc/librsvg2-common/copyright
+d25bcaf9c068d393724af896005b3e74  usr/share/lintian/overrides/librsvg2-common
+f74cadd80378bc32dd1c59e57f9bcbe8  usr/share/thumbnailers/librsvg.thumbnailer

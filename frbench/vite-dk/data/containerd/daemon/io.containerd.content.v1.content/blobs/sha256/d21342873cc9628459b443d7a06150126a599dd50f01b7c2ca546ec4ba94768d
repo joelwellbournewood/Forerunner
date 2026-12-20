@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:c5c0e58e74a3e9455f325add05a31aef8cd475ae8e1dc8d51571aee0acd216cb",
+    "size": 1188
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:7a0f09ed50fc45b7720dfd8e71b473402e44de0efabdc9f035e153a488a19033",
+      "size": 48533776
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:947a1ddac05962828b377dd99187238e77dba9c240bdc36c788f0b9d61ad614d",
+      "size": 23873314
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:ed3691e25b330046d75e04544f29e59b59c6b0fd531b884644deae890d083a56",
+      "size": 64432519
+    }
+  ],
+  "annotations": {
+    "com.docker.official-images.bashbrew.arch": "amd64",
+    "org.opencontainers.image.base.digest": "sha256:b1d39bf198981718c83dfda02769a2c6797a98179373bf66f1483602551ae201",
+    "org.opencontainers.image.base.name": "buildpack-deps:bookworm-curl",
+    "org.opencontainers.image.created": "2026-12-19T03:25:53Z",
+    "org.opencontainers.image.revision": "d0ecd4b7313e9bc6b00d9a4fe62ad5787bc197ae",
+    "org.opencontainers.image.source": "https://github.com/docker-library/buildpack-deps.git#d0ecd4b7313e9bc6b00d9a4fe62ad5787bc197ae:debian/bookworm/scm",
+    "org.opencontainers.image.url": "https://hub.docker.com/_/buildpack-deps",
+    "org.opencontainers.image.version": "bookworm-scm"
+  }
+}

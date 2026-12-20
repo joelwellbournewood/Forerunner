@@ -1,0 +1,6 @@
+2b71a5418ed7bb6024b9219165f75985  usr/lib/x86_64-linux-gnu/libbrotlicommon.so.1.0.9
+758871fb886b8b85ca661250da8360de  usr/lib/x86_64-linux-gnu/libbrotlidec.so.1.0.9
+466c321134943269da98ab253c460d08  usr/lib/x86_64-linux-gnu/libbrotlienc.so.1.0.9
+b3a191a782e5910734ad9d58de1f2fa3  usr/share/doc/libbrotli1/changelog.Debian.gz
+88a64abee92ba0e2810574d815fa4900  usr/share/doc/libbrotli1/copyright
+45a863a88b8a62194767671f7d666eab  usr/share/lintian/overrides/libbrotli1

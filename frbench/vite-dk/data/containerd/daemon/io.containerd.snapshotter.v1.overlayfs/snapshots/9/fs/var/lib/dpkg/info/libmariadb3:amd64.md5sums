@@ -1,0 +1,8 @@
+b81ccd7e6b89a9454d7d3e2f0cd167a5  usr/lib/x86_64-linux-gnu/libmariadb.so.3
+d7e6ca2a836fc912057ef04c889a4ebe  usr/lib/x86_64-linux-gnu/libmariadb3/plugin/caching_sha2_password.so
+b145394a4cdd069ba934c1deb81e27c8  usr/lib/x86_64-linux-gnu/libmariadb3/plugin/client_ed25519.so
+78206f0cb4b2fcd4655ef622f0c317a2  usr/lib/x86_64-linux-gnu/libmariadb3/plugin/dialog.so
+bb3a011682f10760ae84a7c8c9485775  usr/lib/x86_64-linux-gnu/libmariadb3/plugin/mysql_clear_password.so
+19f5d7b8abd82e52b52f7355c87a18fc  usr/lib/x86_64-linux-gnu/libmariadb3/plugin/sha256_password.so
+94aa20bcd3488626671a1dcd62e92d1a  usr/share/doc/libmariadb3/changelog.Debian.gz
+ea51e0f543151819f399b65441e80ffb  usr/share/doc/libmariadb3/copyright
