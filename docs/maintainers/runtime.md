@@ -7005,7 +7005,20 @@ a refusal (`path_not_allowed`, the same words), never `.git`; on macOS and Windo
 checks the names and opens by path, which a swap at that moment still gets around (sandbox.md,
 Known issues). A named pipe, a socket or a device at the path is refused at once,
 "<path> is not a plain file (a named pipe, a socket or a device), so nothing was written to it."
-(before, the write waited for a reader and the daemon's event loop with it). `fr daemon [--provider fake] [--port N]` starts the server; `fr status`
+(before, the write waited for a reader and the daemon's event loop with it). A way the walk
+gives up on (a loop of links, or folders on it that kept changing while it wrote, as a command
+of the run that keeps exchanging a folder with a link does) is refused as well, with platform's
+`pathLoopRefusal`: "Forerunner did not write `sub/config`: the folders on the way to it kept
+changing while it was being written, or the links on the way lead round in a loop. Stop any
+command that keeps changing them, or write the file by a path without links, then try again."
+(`path_not_allowed`; the U-114 follow-up: before, the walk's plain error, "too many links or
+changes on the way to sub/config", was passed on as it was, and the loop driver showed the model
+"ERROR: too many links ..."). The hooks refuse a loop of links that stands before the call ("path
+outside the run's allowed roots": a link they cannot resolve), so through them only a folder that
+changes between their check and the write reaches this refusal; Claude Code's own Write and Edit
+write by path in its subprocess and never meet this walk (`security-hooks.test.ts`, "a loop of
+links only the write's walk meets"; `sandbox.integration.test.ts`, the same left by a command in
+a real container). `fr daemon [--provider fake] [--port N]` starts the server; `fr status`
 reads `daemon.json` and reports health. `--provider` is picked by `daemonProvider()` in
 `cli/main.ts` before anything is composed: none or `anthropic` injects nothing (the vault's
 credentials decide), `fake` is the echoing shim, an unknown name is refused, and the test

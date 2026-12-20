@@ -1,10 +1,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import {
+  type FolderWriteRefusal,
   ForerunnerError,
   gitFolderRefusal,
   inGitFolder,
   isInside,
   join,
+  pathLoopRefusal,
   resolve,
   run,
   writeFileInFolder,
@@ -69,18 +71,21 @@ export function fileTools(): ToolRegistry {
       // U-114 review: checked above, then written by a walk that holds each folder on the way
       // open (`writeFileInFolder`), so a link a command of the run swaps in between the check
       // and the write cannot carry the write into .git or out of the folder; a named pipe the
-      // run left at the path is refused at once, never waited on (round 2).
+      // run left at the path is refused at once, never waited on (round 2); a way the walk
+      // gives up on (a loop of links, or folders that kept changing under it) is refused in
+      // words that say so, where it was a plain error before (U-114 follow-up).
       const root = ctx.allowedPaths.find((r) => isInside(r, abs)) ?? abs;
       writeFileInFolder(root, abs, input.content, {
-        refuse: (reason) =>
-          new ForerunnerError(
-            "path_not_allowed",
-            reason === "git"
-              ? gitFolderRefusal(input.path)
-              : reason === "special"
-                ? `${input.path} is not a plain file (a named pipe, a socket or a device), so nothing was written to it.`
-                : `path outside the worktree: ${input.path}`,
-          ),
+        refuse: (reason) => {
+          const words: Record<FolderWriteRefusal, () => string> = {
+            git: () => gitFolderRefusal(input.path),
+            special: () =>
+              `${input.path} is not a plain file (a named pipe, a socket or a device), so nothing was written to it.`,
+            loop: () => pathLoopRefusal(input.path),
+            outside: () => `path outside the worktree: ${input.path}`,
+          };
+          return new ForerunnerError("path_not_allowed", words[reason]());
+        },
       });
       return { content: `wrote ${input.path} (${input.content.length} chars)` };
     },

@@ -216,10 +216,13 @@ export function inGitFolder(root: string, abs: string, rules: PathRules = path):
 }
 
 /**
- * Why `writeFileInFolder` refused: git's folder on the way, a way out of the folder, or a name
- * that is not a plain file (a named pipe, a socket or a device a run left there).
+ * Why `writeFileInFolder` refused: git's folder on the way, a way out of the folder, a name
+ * that is not a plain file (a named pipe, a socket or a device a run left there), or a way it
+ * gave up on (`loop`: a loop of links on it, more links than the walk follows, or names on it
+ * that kept changing while it was walked, as a command of the run that keeps exchanging a
+ * folder with a link does).
  */
-export type FolderWriteRefusal = "git" | "outside" | "special";
+export type FolderWriteRefusal = "git" | "outside" | "special" | "loop";
 
 export interface FolderWriteOptions {
   /** The new file's mode, less the umask (default 0o666, as `writeFileSync`). */
@@ -286,8 +289,10 @@ function errno(e: unknown): string | undefined {
  * waiting (`O_NONBLOCK`) and written only when it is a plain file: a named pipe a run left at
  * the path (`mkfifo`) is refused at once, where the open used to wait for a reader and stop the
  * daemon's whole event loop with it (U-114 review, round 2). Refused writes throw
- * `opts.refuse(reason, rel)`; other failures (a file where a folder goes, a loop of links)
- * throw the file system's error.
+ * `opts.refuse(reason, rel)`, and so does a way the walk gives up on (`"loop"`: too many links
+ * on it, or names that kept changing under it; before the U-114 follow-up a plain `Error` with
+ * code ELOOP, which the writers passed on as it was). Other failures (a file where a folder
+ * goes) throw the file system's error.
  */
 export function writeFileInFolder(
   root: string,
@@ -303,7 +308,9 @@ export function writeFileInFolder(
           ? gitFolderRefusal(p)
           : reason === "special"
             ? `${p} is not a plain file`
-            : `${p} is not inside the folder it is written in`,
+            : reason === "loop"
+              ? pathLoopRefusal(p)
+              : `${p} is not inside the folder it is written in`,
       ));
   const rootAbs = path.resolve(root);
   const asked = path.relative(rootAbs, path.resolve(abs));
@@ -328,15 +335,12 @@ export function writeFileInFolder(
   const pending = namesOf(asked, path);
   // A name read again (it changed between two looks) and a link followed both count, so a
   // process that keeps changing the folder ends the write as a loop of links ends the kernel's;
-  // each folder made on the way counts once more.
+  // each folder made on the way counts once more. The end is a refusal like the others
+  // (`"loop"`), so the caller tells the run what happened (U-114 follow-up).
   let turns = 0;
   let room = MAX_LINKS + pending.length;
   const count = () => {
-    if (++turns > room) {
-      throw Object.assign(new Error(`too many links or changes on the way to ${asked}`), {
-        code: "ELOOP",
-      });
-    }
+    if (++turns > room) throw refuse("loop", asked);
   };
   const again = (name: string) => {
     count();
@@ -461,6 +465,18 @@ export function writeFileInFolder(
   } finally {
     while (held.length) leave(held.pop());
   }
+}
+
+/**
+ * What a run is told when `writeFileInFolder` gave up on the way to `p` (`refuse("loop")`): the
+ * folders on it kept changing while it wrote, or its links loop. "Forerunner did not write
+ * `sub/config`: the folders on the way to it kept changing while it was being written, or the
+ * links on the way lead round in a loop. Stop any command that keeps changing them, or write
+ * the file by a path without links, then try again." No file was opened for writing (a folder
+ * the walk made on the way stays).
+ */
+export function pathLoopRefusal(p: string): string {
+  return `Forerunner did not write ${codeSpan(p)}: the folders on the way to it kept changing while it was being written, or the links on the way lead round in a loop. Stop any command that keeps changing them, or write the file by a path without links, then try again.`;
 }
 
 /** The words every `gitFolderRefusal` opens with (`isGitFolderRefusal` reads them). */

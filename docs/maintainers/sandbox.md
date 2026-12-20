@@ -112,7 +112,16 @@ and the open is not caught (Known issues). It writes only a plain file, opened w
 a named pipe a run leaves at the path (the try's driver goes to a fixed one,
 `.forerunner-try/serve.cjs`) is refused at once, "sandbox path refused (not a plain file: a named
 pipe, a socket or a device)", where the open used to wait for a reader with the daemon's whole
-event loop (U-114 review, round 2; `try-run.test.ts`). A link that
+event loop (U-114 review, round 2; `try-run.test.ts`). A way the walk gives up on, a loop of
+links or folders on it that kept changing while it wrote (a command of the run that keeps
+exchanging `sub` with a link to `.git`), is refused too: "sandbox path refused (the folders on
+the way to it kept changing while it was being written, or the links on the way lead round in a
+loop; nothing was written): <path>" (`path_not_allowed`). Before the U-114 follow-up it was the
+walk's plain error ("too many links or changes on the way to <path>"), passed on as it was; the
+try says "the try could not be prepared (...)" with the new words (`try-run.test.ts`, the try's
+folder left as a loop of links only the walk meets; `sandbox.integration.test.ts`, the same loop
+left by a command in a real container, and the exchange case, which failed 2 times in 7 runs on
+the old error and passed 30 of 30 after). A link that
 stays inside the worktree is followed and the real path is used. The process sandbox resolves its `cwd` the
 same way, because the child runs on the host. `writeWorktreeFile` writes into no git folder
 (`refuseGitFolderWrite`, platform's `inGitFolder`: ".git" in any spelling git reads as it, ".."

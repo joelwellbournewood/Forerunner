@@ -239,8 +239,26 @@ through `refuse("special", rel)` before a byte is written (a named pipe nothing 
 waited for a reader and stopped the daemon's event loop with it). Its real path (`readlink` of its
 `/proc/self/fd` entry) is checked once more (strictly inside the real root, no git folder name),
 and only then is it cut to zero and written. A name that changes kind under it (a folder becomes a link: `ENOTDIR`, `ENOENT` or
-`ELOOP`) is read again, at most 40 links plus one more per folder it made, then `ELOOP` ("too
-many links or changes on the way to <path>"). Where `/proc/self/fd` is missing (macOS,
+`ELOOP`) is read again, at most 40 links plus one more per folder it made; then the walk gives
+up through `refuse("loop", rel)`, with nothing opened for writing (a folder it made on the way
+stays), as it does for a loop of links. Its own error has `pathLoopRefusal(p)`'s words, what
+`write_file` tells the run: "Forerunner did not write `sub/config`: the folders on the way to it
+kept changing while it was being written, or the links on the way lead round in a loop. Stop any
+command that keeps changing them, or write the file by a path without links, then try again."
+Before the U-114 follow-up it threw a plain `Error` (code `ELOOP`, "too many links or changes on
+the way to <path>"), which `write_file` and the sandbox's writer passed on as it was: the
+container's exchange case (a command that keeps exchanging `sub` with a link to `.git`) failed
+2 times in 7 runs on it. `FolderWriteRefusal` is `"git" | "outside" | "special" | "loop"`; both
+callers map each reason to their words in a `Record` over it, so a new reason does not compile
+until each says it. A file where a folder goes (`ENOTDIR`, "<name> is not a folder, on the way
+to <path>") still throws the file system's error, and so does, on the walk by path of macOS and
+Windows only, the kernel's own `ELOOP` when a folder the walk already read is swapped for a loop
+of links before the next name is looked up through it (no folder is held open there; not
+tested, it needs that swap at that moment). Tests: `tree-paths.test.ts`, "a loop of links
+only the walk meets" (`l1` is `missing/../m/../back`: `inGitFolder` stops at `missing`, not
+there yet, and reads the rest by its text, so the check lets `l1/x` go; the walk makes
+`missing`, follows `m` into `sub/deep`, and `sub/back` leads to `l1` again), on both walks.
+Where `/proc/self/fd` is missing (macOS,
 Windows) it walks and checks the same names by path and opens the file by path, with `O_TRUNC`:
 a link swapped between that walk and the open is not caught there (sandbox.md, Known issues).
 Used by `write_file` (runtime.md) and the sandbox's `writeWorktreeFile` (sandbox.md). The option

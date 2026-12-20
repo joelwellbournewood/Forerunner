@@ -1653,7 +1653,16 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   only a plain file, opened without waiting: a named pipe at the path (`mkfifo`, as at the try's
   fixed driver path `.forerunner-try/serve.cjs`) is refused at once with "not a plain file (a
   named pipe, a socket or a device)"; before, the open waited for a reader, and the daemon's
-  whole event loop with it. A link to the task's folder by its full path is a way into the
+  whole event loop with it. A way the walk gives up on (a loop of links, or folders on it that
+  keep changing while it writes, as a command that keeps exchanging `sub` with a link to `.git`
+  does) is refused as well, `path_not_allowed`: `write_file` says "Forerunner did not write
+  `sub/config`: the folders on the way to it kept changing while it was being written, or the
+  links on the way lead round in a loop. Stop any command that keeps changing them, or write
+  the file by a path without links, then try again.", the sandbox's writer "sandbox path
+  refused (the folders on the way to it kept changing while it was being written, or the links
+  on the way lead round in a loop; nothing was written)"; before the follow-up the walk threw a
+  plain error ("too many links or changes on the way to sub/config") that both passed on as it
+  was. A link to the task's folder by its full path is a way into the
   folder and is written through (the walk took it for a way out, "path outside the worktree").
   The refusal is
   `path_not_allowed` with words that let the agent go on: "A git folder (.git) is read-only for
@@ -1741,7 +1750,19 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     `node:22-bookworm`, three tries each, Google's mirror when Docker Hub refuses) "U-114: the
     read-only git cases are required on this job > could run" fails with that reason instead
     (red at 1ff4cb39: with the variable set on an engine that could pull nothing, the four
-    cases skipped and the file passed, with no image and with only the slim one).
+    cases skipped and the file passed, with no image and with only the slim one). The exchange
+    case failed 2 times in 7 runs at cb4acf78 on a working engine with the variable set: when
+    `sub` kept changing under the walk, it gave up with a plain error ("too many links or changes
+    on the way to sub/config", code ELOOP) that `write_file` passed on, where the case expects
+    `path_not_allowed`. "A loop of links a command in the container leaves, which only the
+    write's walk meets" (follow-up) meets that give-up every time: a command in the container
+    makes `l1` a link to `missing/../m/../back` (the checks before the write stop at `missing`,
+    not there yet, and read the rest by its text; the walk makes it, follows `m` into
+    `sub/deep`, and `sub/back` leads to `l1` again); `write_file` and `ContainerSandbox.writeFile`
+    refuse `l1/x` with `path_not_allowed` in the loop's words, nothing is written, `.git` is
+    unchanged (red at cb4acf78: "too many links or changes on the way to tool/l1/x", a plain
+    `Error`). After the fix the exchange case alone passed 30 of 30 runs on a working engine
+    with the variable set.
   - `packages/platform/test/tree-paths.test.ts`: the git folder in every spelling, through
     real links (to `.git`, to `.git/hooks`, a dangling link, `sub/up` to `..`, a loop), and
     not `git~2` or `.github` on Linux; the NTFS stream names `.git::$INDEX_ALLOCATION` and
@@ -1752,7 +1773,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     name": `writeFileInFolder` writes through `deep` (`../copy/inner`) and `inner/up` (out two
     folders and back in by both names) on both walks, and refuses `away` (`../copy-not`) and
     `gitback/config` (`../copy/.git`) (red at 2c39d9ea: "deep/a-true.txt is not inside the
-    folder it is written in").
+    folder it is written in"). Follow-up: "a loop of links only the walk meets": `inGitFolder`
+    lets `l1/x` go (`l1` is `missing/../m/../back`), and `writeFileInFolder` on both walks
+    refuses it through `refuse("loop", "l1/x")`, its own error in `pathLoopRefusal`'s words;
+    nothing is written (red at cb4acf78: "too many links or changes on the way to l1/x").
   - `packages/runtime/test/security-hooks.test.ts`: the hooks refuse `write_file` on
     `.git/config`, `.GIT/config`, `a/../.git/hooks/x`, `.git/forerunner-local-only.json`,
     `sub/.git/config`, `.git./config`, `.git /config` and `GIT~1/config` with an audit row
@@ -1777,6 +1801,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     `writeWorktreeFile` write through a relative link that leaves the folder and comes back by
     its own name (`../<folder>`, `../<folder>/inner`), and refuse `again/.git/config` and a link
     to `../<folder>-not` (red at 2c39d9ea: "path outside the worktree: again/through-again.txt").
+    Follow-up: through the same loop only the write's walk meets, `write_file` (without the
+    hooks, which refuse the loop as it stands: "path outside the run's allowed roots") and
+    `writeWorktreeFile` refuse `l1/x` with `path_not_allowed` in the loop's words and write
+    nothing (red at cb4acf78: "too many links or changes on the way to loop-tool/l1/x", a plain
+    `Error`).
     Through the composed daemon (`composeRuntime`, the loop driver,
     the stand-in model): a coder's `write_file` of `.git/config` and of the marker is answered
     "DENIED (path_not_allowed): A git folder (.git) is read-only ...", `.git/config` keeps its
@@ -1789,7 +1818,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     driver path: the server try is not tried, at once, and says "the try could not be prepared
     (sandbox path refused (not a plain file: a named pipe, a socket or a device): ...)" (red at
     6932c200: the review waited 3 s for a reader with the daemon's event loop, then failed in
-    `ftruncate`).
+    `ftruncate`). Follow-up: the try's folder left as the loop only the write's walk meets
+    (`.forerunner-try` a link to `missing/../m/../back`): the server try is not tried and says
+    "the try could not be prepared (sandbox path refused (the folders on the way to it kept
+    changing while it was being written, or the links on the way lead round in a loop; nothing
+    was written): .forerunner-try/serve.cjs)" (red at cb4acf78: "(too many links or changes on
+    the way to .forerunner-try/serve.cjs)").
   - `packages/runtime/test/executor-brief.test.ts` and `handover-job.test.ts`: the person's
     lines above, and the brief's line that git only reads in the folder.
   - `packages/capabilities/test/git.test.ts`, "U-114" (red at fb887442, item 1 only; the staged

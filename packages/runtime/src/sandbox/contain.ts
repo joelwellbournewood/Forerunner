@@ -1,6 +1,7 @@
 import { lstat, readFile, readlink, realpath, stat } from "node:fs/promises";
 import {
   dirname,
+  type FolderWriteRefusal,
   ForerunnerError,
   fromPosix,
   inGitFolder,
@@ -144,6 +145,16 @@ export function refuseGitFolderWrite(worktree: string, relPath: string): void {
   }
 }
 
+/** Why `writeWorktreeFile`'s walk refused, in the words of `refuse` (`sandbox path refused (...)`). */
+const WRITE_REFUSED: Record<FolderWriteRefusal, string> = {
+  git: "inside a git folder, which is read-only for a run",
+  special: "not a plain file: a named pipe, a socket or a device",
+  // U-114 follow-up: the walk gave up (a loop of links, or folders that kept changing under it);
+  // a plain error before, passed on as it was.
+  loop: "the folders on the way to it kept changing while it was being written, or the links on the way lead round in a loop; nothing was written",
+  outside: "escapes the worktree",
+};
+
 /**
  * Write a text file inside the worktree with LF endings, creating parents. Checked first
  * (`containPathReal`, `refuseGitFolderWrite`), then written by `writeFileInFolder`, which walks
@@ -153,7 +164,9 @@ export function refuseGitFolderWrite(worktree: string, relPath: string): void {
  * O_NOFOLLOW on the file where the OS has it (macOS). Never into a git folder (U-114), and only
  * into a plain file: a named pipe a run left at the path (the try's driver goes to a fixed one)
  * is refused at once, where the write used to wait for a reader with the daemon's whole event
- * loop (U-114 review, round 2).
+ * loop (U-114 review, round 2). A way the walk gives up on (a loop of links, or folders on it
+ * that kept changing while it wrote) is refused too, "sandbox path refused (the folders on the
+ * way to it kept changing ...)", where it was the walk's plain error before (U-114 follow-up).
  */
 export async function writeWorktreeFile(
   worktree: string,
@@ -168,15 +181,7 @@ export async function writeWorktreeFile(
     normalizeNewlines(content),
     {
       mode: 0o644,
-      refuse: (reason) =>
-        refuse(
-          relPath,
-          reason === "git"
-            ? "inside a git folder, which is read-only for a run"
-            : reason === "special"
-              ? "not a plain file: a named pipe, a socket or a device"
-              : "escapes the worktree",
-        ),
+      refuse: (reason) => refuse(relPath, WRITE_REFUSED[reason]),
     },
   );
 }
