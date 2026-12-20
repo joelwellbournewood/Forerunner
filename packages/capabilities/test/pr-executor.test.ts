@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { ForerunnerError, join, run, SimulatedClock } from "@forerunner/platform";
+import { errorMessage, ForerunnerError, join, run, SimulatedClock } from "@forerunner/platform";
 import {
   KillSwitch,
   SessionBudget,
@@ -1490,6 +1490,77 @@ describe("Local only: the person's folder the run can use and that never leaves 
     expect(res).toBeInstanceOf(ForerunnerError);
     expect((res as ForerunnerError).code).toBe("path_not_allowed");
     expect(treeHash(join(other, ".git"))).toEqual(before);
+    await w.store.close();
+  });
+
+  it("a run that makes the project's submodule folder a repository of its own, whose config names an ssh command, gets nothing run by Forerunner's fetches, before the push or at the next run (U-114)", async () => {
+    // Before: the fetch ahead of the push (`git fetch --prune origin`) went on into the
+    // submodule, as the work tree's `.gitmodules` asked (`fetchRecurseSubmodules = true`), and
+    // ran the ssh command of the repository the run made there, on this computer. That
+    // repository's `.git` is in the work tree, outside the read-only bind of the folder's
+    // `.git`, and `diff.ignoreSubmodules=all` does not reach a fetch. Without a token for the
+    // repository's server (here a local one), no `GIT_ALLOW_PROTOCOL` keeps git off ssh.
+    const { w, exec, ctx, onHost } = await setup();
+    const seed = join(w.root, "seed");
+    const sg = (...args: string[]) =>
+      run(["git", "-c", "user.name=p", "-c", "user.email=p@x.test", ...args], { cwd: seed });
+    // The project's own submodule on main, a gitlink nobody has fetched the repository of.
+    const pointer = (await sg("rev-parse", "HEAD")).stdout.trim();
+    const gitmodules =
+      '[submodule "vendor"]\n\tpath = vendor\n\turl = https://example.invalid/vendor.git\n';
+    writeFileSync(join(seed, ".gitmodules"), gitmodules);
+    await sg("update-index", "--add", "--cacheinfo", `160000,${pointer},vendor`);
+    await sg("add", ".gitmodules");
+    await sg("commit", "-qm", "vendor");
+    await sg("push", "-q", "origin", "HEAD:main");
+    // The ssh command the run's repository names: it logs each run and fails, outside every
+    // folder a run writes.
+    const tools = mkdtempSync(join(tmpdir(), "fr-sub-ssh-"));
+    const ran = join(tools, "ran.log");
+    const script = join(tools, "ssh.cjs");
+    writeFileSync(
+      script,
+      `require("node:fs").appendFileSync(${JSON.stringify(ran)}, process.argv.slice(2).join(" ") + "\\n");\nprocess.exit(1);\n`,
+    );
+    const slash = (p: string) => p.replace(/\\/g, "/");
+    const ranLog = () => (existsSync(ran) ? readFileSync(ran, "utf8") : "");
+    // What the run's container lets it write: the work tree's `.gitmodules`, and a repository
+    // of its own in the submodule's folder (`/work/vendor/.git`).
+    const plant = async (dir: string) => {
+      writeFileSync(join(dir, ".gitmodules"), `${gitmodules}\tfetchRecurseSubmodules = true\n`);
+      const vendor = join(dir, "vendor");
+      await run(["git", "init", "-q", vendor]);
+      await run(
+        ["git", "config", "core.sshCommand", `"${slash(process.execPath)}" "${slash(script)}"`],
+        { cwd: vendor },
+      );
+      await run(["git", "remote", "add", "origin", "ssh://example.invalid/vendor.git"], {
+        cwd: vendor,
+      });
+    };
+    // Before, the fetch failed on the ssh command's exit: the planted command's log is read
+    // first, so a failure says what ran.
+    const res = await exec(
+      agent(async (dir) => {
+        writeFileSync(join(dir, "page.html"), "<h1>page</h1>\n");
+        await plant(dir);
+      }),
+    )
+      .execute(await ctx())
+      .catch((e: unknown) => ({ outcome: errorMessage(e), branch: undefined }));
+    expect(ranLog()).toBe("");
+    expect(res.outcome).toBe("in_review");
+    expect(await onHost(res.branch)).toEqual([".gitmodules", "README.md", "page.html", "vendor"]);
+    // The next run on the same task starts with a fetch in the folder the first one left.
+    const again = await exec(
+      agent((dir) => {
+        writeFileSync(join(dir, "page.html"), "<h1>page, again</h1>\n");
+      }),
+    )
+      .execute(await ctx())
+      .catch((e: unknown) => ({ outcome: errorMessage(e) }));
+    expect(ranLog()).toBe("");
+    expect(again.outcome).toBe("in_review");
     await w.store.close();
   });
 

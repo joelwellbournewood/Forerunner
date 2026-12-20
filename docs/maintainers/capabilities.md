@@ -205,7 +205,12 @@ with their milestone.
   `-c diff.ignoreSubmodules=all` (U-114, ADR 0126 item 2): `status` and `diff` never look into a
   repository inside the folder, which a run can make (`git init sub`) with a filter, a textconv
   or a monitor in its own `.git/config`; once tracked, git ran `git status` inside it, and so
-  those, here. `git add` does not read that setting, so `commitAll`, `stageAll` and
+  those, here. Nor does a fetch, so every command also runs with
+  `-c fetch.recurseSubmodules=false` (U-114 round 3): `fetch` and `fetchRef` went on into the
+  project's own submodule when the work tree's `.gitmodules` said `fetchRecurseSubmodules = true`,
+  and ran the ssh command of a repository the run made in its folder, here
+  (`pr-executor.test.ts`, "the project's submodule folder a repository of its own"). `git add`
+  does not read `diff.ignoreSubmodules` either, so `commitAll`, `stageAll` and
   `commitAllExcept` add through `addAll`: `git add -A -- . ':(exclude,literal)<path>'` for each
   path `nestedRepositories()` names (the index's gitlinks, mode 160000, and each untracked folder
   `ls-files --others --exclude-standard` lists as "path/", which git does for a folder that holds

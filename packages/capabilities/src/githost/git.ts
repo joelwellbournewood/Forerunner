@@ -353,6 +353,11 @@ export class GitOps {
     // (`git init sub`) with a `.git/config` of its own; once the folder tracks it, `git status`
     // and `git diff` ran `git status` inside it, and so a filter or textconv it names, here.
     // `addAll` keeps such a repository out of `git add` too, which does not read this setting.
+    // Nor does a fetch, which went on into a submodule when the work tree's `.gitmodules` asked
+    // (`fetchRecurseSubmodules = true`): in the project's own submodule's folder the run can
+    // make a repository whose config names an ssh command, and `git fetch --prune origin` ran it
+    // here, where no token's `GIT_ALLOW_PROTOCOL` kept git off ssh (U-114 round 3). A fetch
+    // looks into no submodule; Forerunner never checks one out.
     argv.push(
       "-c",
       `core.hooksPath=${NO_HOOKS}`,
@@ -360,6 +365,8 @@ export class GitOps {
       "core.fsmonitor=false",
       "-c",
       "diff.ignoreSubmodules=all",
+      "-c",
+      "fetch.recurseSubmodules=false",
       "-c",
       "credential.helper=",
       "-c",

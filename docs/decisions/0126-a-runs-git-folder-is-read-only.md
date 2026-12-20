@@ -125,7 +125,21 @@ What stays open names).
      branch's commits show the repository's own diff, through its textconv;
    - the folder watch's `ls-files` and `check-ignore` carry it too. Neither looked into such a
      repository before (its test was green at 91871cf8); the setting is there for a later
-     `status` or `diff` in the watch.
+     `status` or `diff` in the watch;
+   - every `GitOps` command also runs with `-c fetch.recurseSubmodules=false` (round 3, the
+     review of 2c39d9ea): `diff.ignoreSubmodules` does not reach a fetch, and
+     `git fetch --prune origin` (at the start of a run in a folder Forerunner made before, and
+     before the push) went on into the project's own submodule when the work tree's
+     `.gitmodules`, which the run writes, said `fetchRecurseSubmodules = true`. In that
+     submodule's folder the run can make a repository of its own (`/work/vendor/.git` is in the
+     work tree, not under the read-only bind), and git ran the ssh command its config named, on
+     this computer, wherever no token's `GIT_ALLOW_PROTOCOL` kept git off ssh: a repository with
+     no token for its server, or a token for another server (`pr-executor.test.ts`, "the
+     project's submodule folder a repository of its own": the ssh command ran twice at
+     2c39d9ea). With a token for the repository's server, git still fetched into it over
+     http(s), from this computer to an address the run chose, a path of its own in the request
+     (a probe on git 2.43; none with the setting). Forerunner never checks out a submodule, so a
+     fetch has nothing to bring into one.
 
    What becomes of the repository: it stays in the folder as the run left it, with its files and
    its commits, and none of it is in Forerunner's commit or the pull request: no gitlink for one
@@ -307,7 +321,10 @@ In `docs/status/BLOCKERS.md` (the U-108 row and the U-114 row):
   the run's choosing; Forerunner pushes nothing while the branch's `.lfsconfig` names another
   LFS server (U-108).
 - **A repository a run made in its folder:** its files are not in the pull request, and nothing
-  tells the person or the review so.
+  tells the person or the review so. The person's own git in the task's folder (their
+  `git status`, `git fetch` or `git pull`) carries none of Forerunner's settings, so it still
+  looks into such a repository, or fetches into the project's submodule, and runs what that
+  repository's config names.
 - **A refused Local only note** loses the run's changes to Local only files; at the start the
   refusal is a log line only, and a deleted task's copy is refused too.
 - **A person's own linked worktree:** the skills copy still follows its `.git` file, by design.
