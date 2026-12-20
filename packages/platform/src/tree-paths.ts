@@ -233,6 +233,23 @@ export interface FolderWriteOptions {
   anchored?: boolean;
 }
 
+/**
+ * The names left once a ".." at `root` and the names after it come back into `root` by its real
+ * place (`..`, `<root's name>`, `sub` from `root` leaves `sub`), read by their text alone: they
+ * are outside `root`, so nothing there is opened or followed. Null when they never come back in.
+ */
+function backIn(root: string, pending: readonly string[]): string[] | null {
+  let at = path.dirname(root);
+  for (let i = 0; i < pending.length; i++) {
+    const name = pending[i] as string;
+    if (name === ".") continue;
+    at = name === ".." ? path.dirname(at) : path.join(at, name);
+    // One name at a time, the walk is back in only through `root` itself.
+    if (at === root) return pending.slice(i + 1);
+  }
+  return null;
+}
+
 const PROC_FD = "/proc/self/fd";
 let procFd: boolean | undefined;
 
@@ -331,7 +348,15 @@ export function writeFileInFolder(
       const name = pending.shift() as string;
       if (name === ".") continue;
       if (name === "..") {
-        if (held.length === 1) throw refuse("outside", asked);
+        if (held.length === 1) {
+          // Out of the folder, unless the names after it come straight back in by the folder's
+          // own name (a link `../<folder>/sub` in it, as the kernel reads one from the folder's
+          // real place; U-114 review, round 3): those are read by their text alone, never opened.
+          const back = backIn(rootReal, pending);
+          if (back === null) throw refuse("outside", asked);
+          pending.splice(0, pending.length, ...back);
+          continue;
+        }
         leave(held.pop());
         continue;
       }

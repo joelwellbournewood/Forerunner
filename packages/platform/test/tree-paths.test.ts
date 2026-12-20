@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -10,6 +18,7 @@ import {
   strictlyInside,
   treePathUnder,
   writableTreePath,
+  writeFileInFolder,
 } from "../src/tree-paths.ts";
 
 /**
@@ -282,6 +291,46 @@ describe("a run's write into a git folder (U-114)", () => {
         expect(inGitFolder(copy, at(p)), p).toBe(true);
       for (const p of ["plain/a.ts", "src/a.ts", "new/deep/x.md", "sub/x.md"])
         expect(inGitFolder(copy, at(p)), p).toBe(false);
+      rmSync(root, { recursive: true, force: true });
+    },
+  );
+
+  // U-114 review, round 3: a relative link in the folder that climbs out of it and comes back by
+  // the folder's own name leads into the folder, as the kernel reads it. Before, the walk refused
+  // the first ".." at the folder. Both walks: Linux's, through the folders it holds open, and
+  // the walk by path of macOS and Windows.
+  it.skipIf(process.platform === "win32")(
+    "a relative link that climbs out of the folder and back in by its own name is written through on both walks; one that stays out, or reaches .git, is refused",
+    () => {
+      const root = mkdtempSync(path.join(tmpdir(), "fr-back-in-"));
+      const copy = path.join(root, "copy");
+      mkdirSync(path.join(copy, ".git"), { recursive: true });
+      mkdirSync(path.join(copy, "inner"), { recursive: true });
+      writeFileSync(path.join(copy, ".git", "config"), "[core]\n");
+      symlinkSync(path.join("..", "copy", "inner"), path.join(copy, "deep"));
+      // From copy/inner: out of copy and of root, back in by root's name and then copy's.
+      symlinkSync(
+        path.join("..", "..", "..", path.basename(root), "copy"),
+        path.join(copy, "inner", "up"),
+      );
+      symlinkSync(path.join("..", "copy-not"), path.join(copy, "away"));
+      symlinkSync(path.join("..", "copy", ".git"), path.join(copy, "gitback"));
+      for (const anchored of process.platform === "linux" ? [true, false] : [false]) {
+        writeFileInFolder(copy, path.join(copy, "deep", `a-${anchored}.txt`), "ok", { anchored });
+        expect(readFileSync(path.join(copy, "inner", `a-${anchored}.txt`), "utf8")).toBe("ok");
+        writeFileInFolder(copy, path.join(copy, "inner", "up", `b-${anchored}.txt`), "ok", {
+          anchored,
+        });
+        expect(readFileSync(path.join(copy, `b-${anchored}.txt`), "utf8")).toBe("ok");
+        expect(() =>
+          writeFileInFolder(copy, path.join(copy, "away", "x.txt"), "x", { anchored }),
+        ).toThrow(/is not inside the folder/);
+        expect(() =>
+          writeFileInFolder(copy, path.join(copy, "gitback", "config"), "x", { anchored }),
+        ).toThrow(/\.git/);
+      }
+      expect(existsSync(path.join(root, "copy-not"))).toBe(false);
+      expect(readFileSync(path.join(copy, ".git", "config"), "utf8")).toBe("[core]\n");
       rmSync(root, { recursive: true, force: true });
     },
   );

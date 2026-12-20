@@ -224,7 +224,13 @@ holds each folder open (`O_RDONLY|O_DIRECTORY|O_NOFOLLOW`) and reaches the next 
 (`/proc/self/fd/<n>/<name>`, as `openat` would), so no name is looked up through a link; a link
 it meets is read and its text walked instead (relative to the folder it is in, or from `root`
 when absolute and naming the root itself or a place in it), a folder that is missing is made,
-".." goes back one folder and never above `root`, and a git folder name (`gitFolderName` with
+".." goes back one folder and never above `root` (a ".." at `root` is followed only when the
+names after it come straight back in by `root`'s own real place, as a link `../<folder>/sub` in
+it does: those names are read by their text alone, nothing outside is opened, and the walk goes on
+from `root`; before round 3 of the U-114 review such a link was refused as "not inside the
+folder"; tests: `tree-paths.test.ts`, "a relative link that climbs out of the folder and back in
+by its own name", and `security-hooks.test.ts`, the same for `write_file` and the sandbox's
+writer), and a git folder name (`gitFolderName` with
 this computer's rules) or a path out of `root` is refused through `refuse("git" | "outside",
 rel)` (a caller's error, else a plain `Error` with `gitFolderRefusal`'s words). The file itself is
 opened with `O_NOFOLLOW`, `O_NONBLOCK` and no `O_TRUNC`; anything but a plain file is refused
@@ -245,7 +251,9 @@ real folder exchanged with a link to .git while a file tool writes" (Linux), and
 one link for another does not tell the two walks apart (each reads the link itself); the
 exchange of a real folder with a link to `.git` in one step (`renameat2` with `RENAME_EXCHANGE`,
 python3's `ctypes`; the Linux unit job needs `python3`) does: a walk by path is sent into
-`.git/config` within a few writes (each file's first case shows it), and the anchored walk never
+`.git/config` within a few writes (in `security-hooks.test.ts` the exchange describe's first
+case, "the exchange beats a walk by path", shows it; in `sandbox.integration.test.ts` the last
+step of the exchange case does), and the anchored walk never
 is, so those cases fail when `canAnchor` is lost (red in the fixup's round 2 with it forced to
 false). Named pipes: `security-hooks.test.ts` and `try-run.test.ts`, "named pipe".
 

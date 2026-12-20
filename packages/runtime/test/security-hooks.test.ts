@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -14,6 +15,8 @@ import {
 import { tmpdir } from "node:os";
 import {
   appDirs,
+  basename,
+  dirname,
   errorMessage,
   ForerunnerError,
   isGitFolderRefusal,
@@ -504,6 +507,38 @@ describe("U-114: a run never writes its folder's git", () => {
         write.execute({ path: "here/.git/config", content: "x" }, toolCtx()),
       );
       expect(e.message).toMatch(READ_ONLY_WORDS);
+      expect(gitState()).toEqual(untouched);
+    },
+  );
+
+  // U-114 review, round 3: the same with a relative link that climbs out of the folder and comes
+  // back by the folder's own name (`again -> ../<folder>`, `deep -> ../<folder>/inner`). Before,
+  // the walk refused the first ".." at the folder ("path outside the worktree"). A link that
+  // climbs out and stays out is still refused, and `.git` is refused after the way back in.
+  it.skipIf(!canSymlink)(
+    "a relative link that climbs out of the folder and back in by its own name: write_file and the sandbox's writer write through it",
+    async () => {
+      const name = basename(realpathSync(work));
+      mkdirSync(join(work, "inner"), { recursive: true });
+      symlinkSync(join("..", name), join(work, "again"), "dir");
+      symlinkSync(join("..", name, "inner"), join(work, "deep"), "dir");
+      symlinkSync(join("..", `${name}-not`), join(work, "away"), "dir");
+      const write = fileTools().get("write_file") as ToolSpec;
+      await write.execute({ path: "again/through-again.txt", content: "ok\n" }, toolCtx());
+      expect(readFileSync(join(work, "through-again.txt"), "utf8")).toBe("ok\n");
+      await write.execute({ path: "deep/through-deep.txt", content: "ok\n" }, toolCtx());
+      expect(readFileSync(join(work, "inner", "through-deep.txt"), "utf8")).toBe("ok\n");
+      await writeWorktreeFile(work, "deep/through-deep-2.txt", "ok\n");
+      expect(readFileSync(join(work, "inner", "through-deep-2.txt"), "utf8")).toBe("ok\n");
+      const git = await refusal(() =>
+        write.execute({ path: "again/.git/config", content: "x" }, toolCtx()),
+      );
+      expect(git.message).toMatch(READ_ONLY_WORDS);
+      const out = await refusal(() =>
+        write.execute({ path: "away/x.txt", content: "x" }, toolCtx()),
+      );
+      expect(out.code).toBe("path_not_allowed");
+      expect(existsSync(join(dirname(work), `${name}-not`))).toBe(false);
       expect(gitState()).toEqual(untouched);
     },
   );
