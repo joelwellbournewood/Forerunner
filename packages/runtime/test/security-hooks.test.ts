@@ -25,6 +25,7 @@ import {
   resolve,
   run,
   SimulatedClock,
+  sep,
   writeFileInFolder,
 } from "@forerunner/platform";
 import { MemoryVault, SecretResolver, type Vault } from "@forerunner/vault";
@@ -357,6 +358,36 @@ const INTO_GIT = [
 const READ_ONLY_WORDS =
   /A git folder \(\.git\) is read-only for a run: nothing was written to `[^`]+`\. Write the work's own files instead/;
 
+/**
+ * The words of a write the walk gave up on (a loop of links, or folders on the way that kept
+ * changing while it wrote), so the model knows nothing was written and what to do next.
+ */
+const LOOP_WORDS =
+  /Forerunner did not write `[^`]+`: the folders on the way to it kept changing while it was being written, or the links on the way lead round in a loop\. Stop any command that keeps changing them, or write the file by a path without links, then try again\./;
+
+/**
+ * Under `base`, a loop of links only a write's walk meets: `l1` is `missing/../m/../back`. The
+ * checks before a write (`inGitFolder`; the sandbox's `containPathReal`) stop at `missing`, not
+ * there yet, and read the rest by its text (`back`, not there either), so they let a write to
+ * `l1/x` go; the walk makes `missing`, goes back up, follows `m` into `sub/deep`, back up into
+ * `sub`, and `sub/back` leads to `l1` again, until it gives up. The same as a folder on the way
+ * that keeps changing while the walk writes, every time (U-114 follow-up).
+ */
+function loopOnlyTheWalkMeets(base: string): void {
+  mkdirSync(join(base, "sub", "deep"), { recursive: true });
+  symlinkSync(join("sub", "deep"), join(base, "m"), "dir");
+  symlinkSync(join("..", "l1"), join(base, "sub", "back"), "dir");
+  // Joined by hand: `join` would read the ".." and leave `back`.
+  symlinkSync(["missing", "..", "m", "..", "back"].join(sep), join(base, "l1"), "dir");
+}
+
+/** Nothing the loop's write could have made: no `x` anywhere it leads. */
+function nothingWrittenThrough(base: string): boolean {
+  return [["back"], ["x"], ["sub", "x"], ["sub", "deep", "x"], ["missing", "x"]].every(
+    (p) => !existsSync(join(base, ...p)),
+  );
+}
+
 describe("U-114: a run never writes its folder's git", () => {
   const { work, canSymlink } = gitWorld;
   afterAll(() => rmSync(work, { recursive: true, force: true }));
@@ -539,6 +570,47 @@ describe("U-114: a run never writes its folder's git", () => {
       );
       expect(out.code).toBe("path_not_allowed");
       expect(existsSync(join(dirname(work), `${name}-not`))).toBe(false);
+      expect(gitState()).toEqual(untouched);
+    },
+  );
+
+  // U-114 follow-up: the write's walk gives up on a loop of links, and on folders on the way
+  // that keep changing while it writes (a command of the run that keeps exchanging `sub` with a
+  // link to .git: 2 failures in 7 runs of the container's exchange case). It threw a plain
+  // Error then ("too many links or changes on the way to sub/config", code ELOOP), which
+  // write_file and the sandbox's writer passed on as it was. Both refuse it now, path_not_allowed
+  // with words that say what happened. The hooks refuse this loop as it stands, before any
+  // write (a link they cannot resolve is outside the run's roots), so through them only a folder
+  // that changes between their check and the write reaches the walk, as in the container's
+  // exchange case; write_file is called here without them, as its own checks above are.
+  it.skipIf(!canSymlink)(
+    "a loop of links only the write's walk meets: write_file and the sandbox's writer refuse it, path_not_allowed in the words of a path that kept changing or loops; nothing is written",
+    async () => {
+      loopOnlyTheWalkMeets(join(work, "loop-tool"));
+      loopOnlyTheWalkMeets(join(work, "loop-sandbox"));
+      const h = harness();
+      const t = issue(h, { allowedPaths: [work], allowedTools: ["write_file"], autonomy: 3 });
+      const write = fileTools().get("write_file") as ToolSpec;
+      const hook = await refusal(() =>
+        h.hooks.beforeToolCall(ctxFor(h, t, { cwd: work }), write, {
+          path: "loop-tool/l1/x",
+          content: "x",
+        }),
+      );
+      expect(hook.message).toBe("path outside the run's allowed roots: loop-tool/l1/x");
+      const e = await refusal(() =>
+        write.execute({ path: "loop-tool/l1/x", content: "x" }, toolCtx()),
+      );
+      expect(e.code).toBe("path_not_allowed");
+      expect(e.message).toMatch(LOOP_WORDS);
+      expect(e.message).toContain("`loop-tool/l1/x`");
+      const s = await refusal(() => writeWorktreeFile(work, "loop-sandbox/l1/x", "x"));
+      expect(s.code).toBe("path_not_allowed");
+      expect(s.message).toBe(
+        "sandbox path refused (the folders on the way to it kept changing while it was being written, or the links on the way lead round in a loop; nothing was written): loop-sandbox/l1/x",
+      );
+      expect(nothingWrittenThrough(join(work, "loop-tool"))).toBe(true);
+      expect(nothingWrittenThrough(join(work, "loop-sandbox"))).toBe(true);
       expect(gitState()).toEqual(untouched);
     },
   );

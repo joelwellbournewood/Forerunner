@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "@forerunner/platform";
+import { join, sep } from "@forerunner/platform";
 import { afterAll, describe, expect, it } from "vitest";
 import { planTries, TRY_FOLDER } from "../src/loop/try-plan.ts";
 import { COMMAND_KEEPS_RUNNING_MS, runTries, SERVER_START_MS } from "../src/loop/try-run.ts";
@@ -432,6 +432,58 @@ describe("a named pipe the run left at the try's driver path never stops the dae
         expect(ms).toBeLessThan(2_000);
       } finally {
         reader.kill("SIGKILL");
+        await sandbox.destroy();
+      }
+    },
+    60_000,
+  );
+});
+
+/**
+ * U-114 follow-up: the sandbox's writer walks the driver's path one name at a time and gives up
+ * on a loop of links, or on folders on the way that keep changing while it writes. It threw a
+ * plain Error then ("too many links or changes on the way to .forerunner-try/serve.cjs", code
+ * ELOOP), and the review passed those file system words on. The run leaves the try's folder as
+ * a loop only the walk meets: `.forerunner-try` is `missing/../m/../back`, so the checks before
+ * the write stop at `missing`, not there yet, and read the rest by its text (`back`, not there
+ * either); the walk makes `missing`, follows `m` into `sub/deep`, back up into `sub`, and
+ * `sub/back` leads to `.forerunner-try` again. The writer refuses it now, path_not_allowed, and
+ * the review says the try could not be prepared, in words that say why.
+ */
+describe("the try's folder left as a loop of links only the write's walk meets (U-114)", () => {
+  it.skipIf(process.platform === "win32")(
+    "the server try is not tried, and the review says the way to the driver kept changing or loops; nothing is written",
+    async () => {
+      const root = dir("fr try loop ");
+      writeFileSync(join(root, "slow.js"), slowServer(join(dir("fr try loop pids "), "pids.json")));
+      mkdirSync(join(root, "sub", "deep"), { recursive: true });
+      symlinkSync(join("sub", "deep"), join(root, "m"));
+      symlinkSync(join("..", TRY_FOLDER), join(root, "sub", "back"));
+      // Joined by hand: `join` would read the ".." and leave `back`.
+      symlinkSync(["missing", "..", "m", "..", "back"].join(sep), join(root, TRY_FOLDER));
+      const sandbox = await ProcessSandbox.create({
+        worktree: root,
+        limits: { timeoutMs: 5_000 },
+        network: { mode: "none" },
+      });
+      try {
+        const plan = serverPlan(root);
+        expect(plan.servers.map((s) => s.target)).toHaveLength(1);
+        const out = await runTries(plan, { sandbox, root, node: process.execPath });
+        expect(out.tried).toEqual([]);
+        expect(out.notTried).toEqual([
+          expect.stringContaining(
+            "was not tried: the try could not be prepared (sandbox path refused (the folders on the way to it kept changing while it was being written, or the links on the way lead round in a loop; nothing was written): .forerunner-try/serve.cjs)",
+          ),
+        ]);
+        for (const p of [
+          ["back"],
+          ["serve.cjs"],
+          ["sub", "serve.cjs"],
+          ["sub", "deep", "serve.cjs"],
+        ])
+          expect(existsSync(join(root, ...p)), p.join("/")).toBe(false);
+      } finally {
         await sandbox.destroy();
       }
     },

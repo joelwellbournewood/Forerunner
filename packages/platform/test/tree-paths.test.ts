@@ -334,4 +334,48 @@ describe("a run's write into a git folder (U-114)", () => {
       rmSync(root, { recursive: true, force: true });
     },
   );
+
+  // U-114 follow-up: when the walk gives up (a loop of links, or a folder on the way that keeps
+  // changing while it writes, as a command of the run that keeps exchanging `sub` with a link
+  // to .git does), it refuses through `refuse("loop", rel)` like every other refusal, with words
+  // that say what happened. Before, it threw a plain Error (code ELOOP, "too many links or
+  // changes on the way to ..."), which write_file and the sandbox's writer passed on as it was
+  // (2 failures in 7 runs of the container's exchange case). The loop here is one only the walk
+  // meets: `l1` is `missing/../m/../back`, and a check by path (`inGitFolder`) stops at
+  // `missing`, which is not there yet, and reads the rest by its text (`back`, not there
+  // either); the walk makes `missing`, goes back up, follows `m` into `sub/deep`, back up into
+  // `sub`, and `sub/back` leads to `l1` again.
+  it.skipIf(process.platform === "win32")(
+    "a loop of links only the walk meets is refused as a loop on both walks, in the words of a path that kept changing or loops; nothing is written",
+    () => {
+      const root = mkdtempSync(path.join(tmpdir(), "fr-loop-"));
+      const copy = path.join(root, "copy");
+      mkdirSync(path.join(copy, ".git"), { recursive: true });
+      writeFileSync(path.join(copy, ".git", "config"), "[core]\n");
+      mkdirSync(path.join(copy, "sub", "deep"), { recursive: true });
+      symlinkSync(path.join("sub", "deep"), path.join(copy, "m"));
+      symlinkSync(path.join("..", "l1"), path.join(copy, "sub", "back"));
+      symlinkSync(["missing", "..", "m", "..", "back"].join(path.sep), path.join(copy, "l1"));
+      const target = path.join(copy, "l1", "x");
+      expect(inGitFolder(copy, target)).toBe(false);
+      for (const anchored of process.platform === "linux" ? [true, false] : [false]) {
+        expect(() =>
+          writeFileInFolder(copy, target, "x", {
+            anchored,
+            refuse: (reason, rel) => new Error(`refused (${reason}): ${rel}`),
+          }),
+        ).toThrow(`refused (loop): ${path.join("l1", "x")}`);
+        expect(() => writeFileInFolder(copy, target, "x", { anchored })).toThrow(
+          /^Forerunner did not write `l1.x`: the folders on the way to it kept changing while it was being written, or the links on the way lead round in a loop\. Stop any command that keeps changing them, or write the file by a path without links, then try again\.$/,
+        );
+      }
+      expect(readFileSync(path.join(copy, ".git", "config"), "utf8")).toBe("[core]\n");
+      expect(existsSync(path.join(copy, "back"))).toBe(false);
+      expect(existsSync(path.join(copy, "x"))).toBe(false);
+      expect(existsSync(path.join(copy, "sub", "x"))).toBe(false);
+      expect(existsSync(path.join(copy, "sub", "deep", "x"))).toBe(false);
+      expect(existsSync(path.join(copy, "missing", "x"))).toBe(false);
+      rmSync(root, { recursive: true, force: true });
+    },
+  );
 });

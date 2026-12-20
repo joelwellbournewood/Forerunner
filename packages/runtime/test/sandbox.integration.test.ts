@@ -812,6 +812,82 @@ describe.skipIf(ready.engine === null || gitImageMissing !== null)(
         await rm(root, { recursive: true, force: true, maxRetries: 3 });
       }
     }, 240_000);
+
+    // U-114 follow-up: the case above failed 2 times in 7 runs with "too many links or changes
+    // on the way to sub/config" (code ELOOP), a plain Error the writers' walk threw when `sub`
+    // kept changing under it, which write_file and the sandbox's writer passed on as it was.
+    // The same give-up, every time: a command in the container leaves a loop of links only the
+    // write's walk meets (`l1` is `missing/../m/../back`; the checks before the write stop at
+    // `missing`, not there yet, and read the rest by its text; the walk makes it, follows `m`
+    // into `sub/deep`, and `sub/back` leads to `l1` again). Both writers refuse it now,
+    // path_not_allowed, in words that say the way kept changing or loops; nothing is written.
+    it("a loop of links a command in the container leaves, which only the write's walk meets: write_file and the sandbox's writer refuse it as a path that kept changing or loops, and write nothing", async () => {
+      const fs = await import("node:fs");
+      const root = await mkdtemp(join(tmpdir(), "fr-int-git-loop-"));
+      try {
+        const worktree = await taskFolder(root, { "README.md": "base\n" });
+        const gitDir = join(worktree, ".git");
+        const configBefore = fs.readFileSync(join(gitDir, "config"), "utf8");
+        const gitBefore = fs.readdirSync(gitDir).sort();
+        const sb = await ContainerSandbox.create({
+          engine,
+          image: GIT_IMAGE,
+          worktree,
+          limits,
+          network: { mode: "none" },
+          taskId: "int-git-loop",
+          user: hostUser(),
+          env: { HOME: "/tmp" },
+        });
+        let tool: unknown = null;
+        let writer: unknown = null;
+        try {
+          const made = await sb.run([
+            "sh",
+            "-c",
+            "for d in tool writer; do mkdir -p $d/sub/deep && ln -s sub/deep $d/m && ln -s ../l1 $d/sub/back && ln -s missing/../m/../back $d/l1 || exit 1; done",
+          ]);
+          expect(made.code, made.stderr).toBe(0);
+          const write = fileTools().get("write_file") as ToolSpec;
+          const ctx = {
+            runId: "r",
+            sessionId: "s",
+            agentId: "a",
+            humanId: "j",
+            allowedPaths: [worktree],
+            signal: new AbortController().signal,
+            cwd: worktree,
+          };
+          tool = await write.execute({ path: "tool/l1/x", content: "x" }, ctx).then(
+            () => "written",
+            (e: unknown) => e,
+          );
+          writer = await sb.writeFile("writer/l1/x", "x").then(
+            () => "written",
+            (e: unknown) => e,
+          );
+        } finally {
+          await sb.destroy();
+        }
+        expect(tool, String(tool)).toBeInstanceOf(ForerunnerError);
+        expect((tool as ForerunnerError).code).toBe("path_not_allowed");
+        expect((tool as ForerunnerError).message).toBe(
+          "Forerunner did not write `tool/l1/x`: the folders on the way to it kept changing while it was being written, or the links on the way lead round in a loop. Stop any command that keeps changing them, or write the file by a path without links, then try again.",
+        );
+        expect(writer, String(writer)).toBeInstanceOf(ForerunnerError);
+        expect((writer as ForerunnerError).code).toBe("path_not_allowed");
+        expect((writer as ForerunnerError).message).toBe(
+          "sandbox path refused (the folders on the way to it kept changing while it was being written, or the links on the way lead round in a loop; nothing was written): writer/l1/x",
+        );
+        for (const d of ["tool", "writer"])
+          for (const p of [["back"], ["x"], ["sub", "x"], ["sub", "deep", "x"], ["missing", "x"]])
+            expect(fs.existsSync(join(worktree, d, ...p)), `${d}/${p.join("/")}`).toBe(false);
+        expect(fs.readFileSync(join(gitDir, "config"), "utf8")).toBe(configBefore);
+        expect(fs.readdirSync(gitDir).sort()).toEqual(gitBefore);
+      } finally {
+        await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      }
+    }, 240_000);
   },
 );
 
