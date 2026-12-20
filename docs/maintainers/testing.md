@@ -1690,7 +1690,14 @@ got before its merge, and that run is gone. The work now reaches CI when it is m
 `workflow_dispatch`. The same `ci.yml` runs the dependency audit
 (`pnpm audit --audit-level high`): a high or critical advisory fails it, and the fix is a
 patched version (a raised range, or a `pnpm.overrides` entry in the root `package.json` for a
-dependency of a dependency), never an ignore.
+dependency of a dependency), never an ignore. A dependency of a dependency that other packages
+also take as a peer, such as the `vite` the root `vitest` runs on, is named instead in the root
+`devDependencies` at its patched release: an override with a version selector rewrites peer
+ranges too (on 20 December 2026 `"vite@>=8.0.0 <8.3.7": "~8.3.8"` left the root `vitest` and
+approvals-web's `vitest` and Vite plugins with unmet peers and kept vite 8.3.4), and
+`pnpm update --depth Infinity vite` left it where it was. That root `vite` entry (`~8.3.8`)
+only holds the root `vitest` on a patched release: move it, or drop it, when the root `vitest`
+moves to a later Vite line.
 
 ### How to change it
 

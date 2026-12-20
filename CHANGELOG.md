@@ -513,6 +513,10 @@ Problems and their status, released or not, are tracked in
   file is started on Windows, GHSA-ghv9-86vm-4v8m; it comes with the MCP SDK, and Forerunner
   starts connector processes itself), react-router 7.18.5 or later (GHSA-2rq8-3rm6-2w8f,
   GHSA-qhgm-jj2j-75wj) and ws 8.23 (GHSA-37g9-w4hg-h9qr).
+- Vite moved to its patched releases (GHSA-p4f5-76q4-ffq7: a Vite development server reachable
+  from the network let others run code on the computer): 7.3.8 for the desktop app and the web
+  fallback for approvals and chat, 8.3.8 for the repository's own tests. Vite only builds the
+  apps and serves them during development and tests; the installed app does not contain it.
 
 ## [1.0.4] - 2026-10-30
 
