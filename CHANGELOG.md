@@ -480,15 +480,15 @@ Problems and their status, released or not, are tracked in
   kept in the app. The same holds for the Local only folder of this computer's copy, whose
   name Windows and macOS read in any capitals: a repository that tracks `local only` gets no
   Local only folder, and one that is a link is given to no task (U-113).
-- With Docker or Podman, a task can no longer change its folder's git settings or Forerunner's
-  records there: the task's commands see the folder's `.git` read-only, so a command such as
+- With Docker or Podman, a task's commands can no longer change its folder's git settings or
+  Forerunner's records there: they see the folder's `.git` read-only, so a command such as
   `git config` fails with "Read-only file system", nothing it would have set runs on your
-  computer, and the task's work still arrives as before. This was tried on Linux; with Docker
-  Desktop on a Mac or on Windows, or Podman machine on Windows, whose folders read names in any
-  capitals, a command that writes `.GIT/config` instead has not been tried yet and may still get
-  through. Without a
-  container engine, lighter tasks still can: their commands run on your computer, in the task's
-  folder (U-114).
+  computer, and the task's work still arrives as before. A file the task writes with a tool
+  rather than a command can still be sent there, as the next item says. This was tried on
+  Linux; with Docker Desktop on a Mac or on Windows, or Podman machine on Windows, whose folders
+  read names in any capitals, a command that writes `.GIT/config` instead has not been tried
+  yet and may still get through. Without a container engine, lighter tasks' commands still
+  can: they run on your computer, in the task's folder (U-114).
 - A task's run is no longer allowed to write the files in its folder's `.git` with its file
   tools: a setting it wrote in `.git/config` could name a program that Forerunner's own git
   commands in that folder then ran on this computer, outside the sandbox. The agent is told "A git folder
@@ -499,8 +499,8 @@ Problems and their status, released or not, are tracked in
   Claude Code's own file tools (a subscription run) on every computer. A named pipe a task
   leaves where Forerunner writes a file is refused at once; before, Forerunner waited there for
   a reader and stopped answering. Forerunner's own git no
-  longer looks into a git repository the run made inside its folder, so a program that
-  repository's own settings name does not run either; the files in such a repository stay in
+  longer looks into a git repository the run made inside its folder, nor fetches into one, so a
+  program that repository's own settings name does not run either; the files in such a repository stay in
   the task's folder and are not part of the pull request. A new commit the task checked out in
   the project's own submodule is still part of it (U-114).
 - A run that rewrites the note Forerunner keeps in its folder's `.git` no longer gets its Local

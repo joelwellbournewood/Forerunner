@@ -529,8 +529,10 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
    * a little more, and at USD 0.30 the last call it could ask in came before its share reached
    * past the line; USD 0.301 until U-114, whose brief line says git in the task folder reads
    * only: each call costs a little more again, and at USD 0.301 the ask came one call earlier,
-   * with room for a helper; it is refused from about USD 0.3031 to USD 0.3046). Either way the parent, with its helper, reaches its wrap-up with the reserve
-   * its start line names whole. Each figure is the app's; no usage is inflated (each call bills
+   * with room for a helper. Measured at U-114: USD 0.3029 starts one, at USD 0.303 the coder
+   * asks for none, USD 0.3033 to USD 0.3045 are refused, USD 0.3047 starts one again). Either
+   * way the parent, with its helper, reaches its wrap-up with the reserve its start line names
+   * whole. Each figure is the app's; no usage is inflated (each call bills
    * what it was sent, at most its worst case).
    */
   it("a coder that asks for a helper close to its wrap-up line: the helper's cap is what is left below the line, or the ask is refused there when that is less than one call; the reserve is whole at the wrap-up and the lines add up", async () => {

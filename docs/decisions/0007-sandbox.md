@@ -157,9 +157,13 @@ that turns git's proxy off pushes main with the person's own git sign-in (`sandb
 means keeping a run's git data out of the mount, as a helper's copy is (ADR 0125); both are open
 in `docs/status/BLOCKERS.md` ("A run writes its folder's git config, ...").
 
-> In the container this limit is closed by the amendment of 2026-12-15 (U-114, below): the
-> folder's `.git` is mounted read-only there (tried on Linux; on Docker Desktop for macOS and
-> Windows, and Podman machine on Windows, a path to it in other capitals is not tried yet).
+> For a run's commands in the container this limit is closed by the amendment of 2026-12-15
+> (U-114, below): the folder's `.git` is mounted read-only there (tried on Linux; on Docker
+> Desktop for macOS and Windows, and Podman machine on Windows, a path to it in other capitals is
+> not tried yet). A file tool's write that a link a run's command swaps at that moment sends into
+> `.git` can still write that config there: `write_file` and the sandbox's writer on macOS and
+> Windows, and on a subscription Claude Code's own Write, Edit, MultiEdit and NotebookEdit on
+> every computer (ADR 0126, What stays open).
 
 Tests: `packages/runtime/test/security-push-to-main.test.ts` ("U-108: what a coder's run writes
 into its folder's git never steers Forerunner's own push to main": the whole task through the
