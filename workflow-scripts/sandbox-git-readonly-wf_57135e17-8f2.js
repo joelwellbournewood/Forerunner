@@ -6,6 +6,8 @@ export const meta = {
     { title: 'Combine', detail: 'one branch from both strands, the run-level Docker case, docs and the join nits' },
     { title: 'Verify', detail: 'every suite on a private dockerd, an escape review and a correctness review' },
     { title: 'Fixup', detail: 'must-fix items, then the same checks again' },
+    { title: 'Flake', detail: 'the connection pill browser test failed once in the full suite: fix its cause red first, reviewed' },
+    { title: 'Follow-ups', detail: 'F1 container cases fail on CI instead of skipping, F2 Mac walk step not walked; reviewed' },
     { title: 'Close', detail: 'status note last, every suite on the final head' },
   ],
 }
@@ -166,12 +168,77 @@ while (round < 3 && ((esc && esc.verdict !== 'accept') || (cor && cor.verdict !=
   ])
   rounds.push({ round, fix: lastFix, esc, cor, suites })
 }
-const accepted = esc && cor && esc.verdict === 'accept' && cor.verdict === 'accept' && !failed(suites)
+let flake = null
+let flakeRev = null
+if (esc && cor && esc.verdict === 'accept' && cor.verdict === 'accept' && failed(suites)) {
+  phase('Flake')
+  const FLAKE = `
+Both reviews accepted the U-114 fix at the head of ${WT} (branch fix/sandbox-git-ro), but the full Playwright run on that head failed one test, and the rules forbid re-running a suite to get green. Fix the flake's cause, in ${WT}. The suites report:
+---
+${suites}
+---
+The test is apps/ui/e2e/connection.spec.ts:15 (W8i-rv8-connectedpill), failing at line 40 ("end-streams" ended 0). It passes alone at the head and at ${BASE}; this branch does not change the spec, apps/ui/test/fake-daemon.ts or the Playwright config. The same line failed once on 5 Dec (noted then as "earlier tests left connections open"). The suites agent's reading, which it did not reproduce: the fake daemon's /events handler marks a stream closed on abort but leaves its ender in streamEnders until the heartbeat sleep ends (up to heartbeatMs, 1 s); /__test/reset does not clear it; so the spec's poll of /__test/streams can be satisfied by the previous test's closing stream, which then leaves the set before POST /__test/end-streams.
+Private dockerd: not needed.
+1. Read the code and confirm or correct that reading with your own evidence (file:line at the head).
+2. Red first, reliably. A test that fails at the head every time for this cause, at the boundary that matters: for example a case against the fake daemon that opens /events, aborts it, and reads /__test/streams at once. Also the browser order: the spec that runs before it in the full suite (read the order from the failing run's log), then connection.spec.ts, run --workers=1 in a loop of N runs (N at least 20), giving a measured failure rate at the head. If the ordered loop never fails at the head, say so plainly and rely on the deterministic case. Save logs under ${EVID}/flake/.
+3. Fix the cause in the test harness (the fake daemon and/or the spec's wait), never by weakening the test. The spec must still prove that the pill says "not connected" when the live stream drops with the service stopped, and "connected" when it is back. No retry, no longer timeout, no skip, no looser assertion, no removed expect. If the real daemon (packages/*) has the same pattern (a stream counted after its client has gone), say so and whether a person could meet it; do not change the real daemon in this step.
+4. Green: the new case passes; the ordered loop passes N of N (the same N); the whole Playwright suite passes three times in a row (report each run's counts; if any run fails, stop and report it, do not run again to get green); the UI unit suite passes.
+5. Docs: docs/maintainers/apps.md (about line 385) and docs/maintainers/testing.md (about line 2975) describe this spec and the fake's end-streams; make them say what the fake daemon now does with a dropped stream. No person-facing doc changes unless one is wrong.
+One or two signed commits (the test, then the fix), with subjects in the repo's style ("ui: ... (W8i-rv8-connectedpill)"). Then under the lock: lint (0 warnings), typecheck, docs:check, docs:links. Return the head sha, git log --oneline of the new commits, the confirmed cause with file:line, the red and green evidence (the measured rates and log paths), and what you changed in each file.`
+  const FLAKE_REVIEW = (rep, prior) => `
+You are an independent reviewer of a fix for a flaky browser test on ${WT} (branch fix/sandbox-git-ro). Change no file in ${WT}; work in a temp worktree (git -C ${WT} worktree add --detach <temp dir> HEAD, removed after); never cd. The fix was asked for as follows:
+${FLAKE}
+Its report:
+---
+${rep}
+---
+${prior ? `Your previous findings, to recheck first:\n${prior}\n` : ''}
+Check with your own commands, under flock /tmp/frbench/heavy.lock env TMPDIR=/tmp/w36/RUNNER-1-AppData-Local-Temp and PLAYWRIGHT_BROWSERS_PATH=${S}/pw-browsers: the new commits fast-forward the previous head; read every changed line; the cause is real (with the fix reverted in your temp worktree, the new case fails for that cause; restore it and it passes); the spec still proves both pill states and nothing was weakened (compare every expect, timeout and wait in connection.spec.ts and any other changed test against the previous head: no assertion removed or loosened, no timeout raised, no retry or skip added); the fake daemon's change cannot hide a real failure in other specs that use /__test/streams or end-streams (grep them); the full Playwright suite passes once in your temp worktree and the UI unit suite passes; docs say what the code does; every new commit is SSH-signed and ends with exactly the two trailer lines (git interpret-trailers --parse gives only those two) with no model identifier; pnpm -C ${WT} lint ends with 0 warnings. must-fix: a cause not shown, a weakened test, a change that can hide a real failure, a false doc, a commit-rule break, or a suite that fails. Verdict accept only with no must-fix.`
+  flake = await agent(RULES(WT, 'wt-sbx-a, wt-sbx-b') + FLAKE, { label: 'fix the connection pill flake', phase: 'Flake' })
+  flakeRev = await agent(FLAKE_REVIEW(flake, ''), { label: 'review the flake fix', phase: 'Flake', schema: VERDICT })
+  let flRound = 0
+  while (flRound < 2 && (!flakeRev || flakeRev.verdict !== 'accept')) {
+    flRound++
+    flake = await agent(RULES(WT, 'wt-sbx-a, wt-sbx-b') + FIX((flakeRev ? flakeRev.must_fix : ['the flake review returned nothing; re-check the flake fix']).map((m) => `[flake review] ${m}`).join('\n'), `flake${flRound}`), { label: `fix the flake fix ${flRound}`, phase: 'Flake' })
+    flakeRev = await agent(FLAKE_REVIEW(flake, JSON.stringify(flakeRev)), { label: `recheck the flake fix ${flRound}`, phase: 'Flake', schema: VERDICT })
+  }
+  if (!flakeRev || flakeRev.verdict !== 'accept') {
+    return { accepted: false, stoppedAt: 'flake', a, b, comb, rounds, esc, cor, suites, flake, flakeRev }
+  }
+}
+const flakeFixed = !!(flakeRev && flakeRev.verdict === 'accept')
+const accepted = esc && cor && esc.verdict === 'accept' && cor.verdict === 'accept' && (!failed(suites) || flakeFixed)
 if (!accepted) {
   return { accepted: false, a, b, comb, rounds, esc, cor, suites }
 }
 
+phase('Follow-ups')
+const F_ITEMS = `
+F1. The U-114 cases in packages/runtime/test/sandbox.integration.test.ts (the describe near line 402, skipIf(ready.engine === null || gitImageMissing !== null), image node:22-bookworm) skip, with a visible reason, when the engine or an image is missing. CI's Linux integration step sets FORERUNNER_HELPER_CONTAINER_REQUIRED=1 but pre-pulls only buildpack-deps:bookworm-scm (.github/workflows/ci.yml, step "Pull the helper container case's image"), so a Docker Hub 429 on node:22-bookworm-slim or node:22-bookworm would let these never-cut safety cases skip on CI and the job stay green. Make them fail instead of skipping when FORERUNNER_HELPER_CONTAINER_REQUIRED=1, the same way sandbox-git-run.integration.test.ts (around line 111) and helpers-container.integration.test.ts (around line 99) do with a "required on this job > could run" case, covering both the engine/slim-image detection (ready.engine === null) and gitImageMissing. Red first: show, with REQUIRED=1 and the images made unpullable (for example a private dockerd F=/tmp/frbench/sbx-dk-fu1 started without the proxy variables so every pull fails, or an engine with neither image and no mirror), that at the current head the U-114 cases skip and the file exits 0, and that after the change the file fails with a plain reason; save logs under ${EVID}/followups/. Without REQUIRED the cases still skip visibly (local runs on a computer without Docker stay green). In ci.yml, pull all three images the integration step needs (buildpack-deps:bookworm-scm, node:22-bookworm-slim, node:22-bookworm) with the same three tries and the mirror.gcr.io fallback plus docker tag, and rename the step to say so. Update docs/maintainers/testing.md (where the REQUIRED guard and the pre-pulled images are described) and the U-114 Tests line in docs/status/UPDATE-LOG.md. Never weaken, skip or loosen any test.
+F2. docs/status/UPDATE-LOG.md U-114 "Check in the app" steps 13 to 15 include a Docker Desktop on macOS step. The owner walks Linux and Windows only. Make that step say plainly that it is not part of the owner's walk (not walked), keep the Windows Docker Desktop step walkable, and keep the case-insensitive-host gap named open (ADR 0126 What stays open, BLOCKERS U-114 item 8) without any claim that the Mac case was checked.
+Make each a signed commit with the two trailer lines (no other trailer, no model identifier). Then under the lock: the changed test file (with REQUIRED=1 on a working private dockerd, where every case must RUN), lint (0 warnings), typecheck, docs:check, docs:links. Stop the private dockerd by its pid and remove its folder. Return the head sha, git log --oneline of the new commits, the red and green evidence, and what you changed in each file.`
+let fu = await agent(RULES(WT, 'wt-sbx-a, wt-sbx-b') + CONTEXT + `\nFollow-ups in ${WT} (branch fix/sandbox-git-ro), after both reviews accepted the fix. The owner paused work at 96% of the weekly allowance on 15 Dec and it resumed on 20 Dec.\n` + F_ITEMS, { label: 'follow-ups F1, F2', phase: 'Follow-ups' })
+const FU_REVIEW = (rep, prior) => `
+You are an independent reviewer of two small follow-up commits on ${WT} (branch fix/sandbox-git-ro). Change no file in ${WT}; work in temp copies; never cd. The follow-ups asked for:
+${F_ITEMS}
+Their report:
+---
+${rep}
+---
+${prior ? `Your previous findings, to recheck first:\n${prior}\n` : ''}
+Check with your own commands: the new commits fast-forward the previous head; read every changed line; the REQUIRED guard really fails when an image cannot be pulled (reproduce it yourself, e.g. a private dockerd at /tmp/frbench/sbx-dk-fr started without the proxy variables, stopped by its pid and removed after) and the cases still skip visibly without REQUIRED; the ci.yml step pulls all three images with the mirror fallback and would fail the job if it cannot; no test was weakened, skipped or loosened; the docs say exactly what the code does; the Mac step says it is not walked; every new commit is SSH-signed and ends with exactly the two trailer lines (git interpret-trailers --parse gives only those two) with no model identifier; pnpm -C ${WT} lint ends with 0 warnings. must-fix: a guard that does not fail when it should, a weakened test, a false doc, a commit-rule break. Verdict accept only with no must-fix.`
+let fuRev = await agent(FU_REVIEW(fu, ''), { label: 'review follow-ups', phase: 'Follow-ups', schema: VERDICT })
+let fuRound = 0
+while (fuRound < 2 && (!fuRev || fuRev.verdict !== 'accept')) {
+  fuRound++
+  fu = await agent(RULES(WT, 'wt-sbx-a, wt-sbx-b') + CONTEXT + FIX((fuRev ? fuRev.must_fix : ['the follow-up review returned nothing; re-check F1 and F2']).map((m) => `[follow-up review] ${m}`).join('\n'), `fu${fuRound}`), { label: `fix follow-ups ${fuRound}`, phase: 'Follow-ups' })
+  fuRev = await agent(FU_REVIEW(fu, JSON.stringify(fuRev)), { label: `recheck follow-ups ${fuRound}`, phase: 'Follow-ups', schema: VERDICT })
+}
+if (!fuRev || fuRev.verdict !== 'accept') {
+  return { accepted: false, stoppedAt: 'follow-ups', a, b, comb, rounds, esc, cor, fu, fuRev }
+}
+
 phase('Close')
-const status = await agent(RULES(WT, 'wt-sbx-a, wt-sbx-b') + STATUS + `\nNits left by the last reviews, for the note's hand-over list:\n${JSON.stringify({ escape: esc.nits, correctness: cor.nits })}`, { label: 'status note', phase: 'Close' })
+const status = await agent(RULES(WT, 'wt-sbx-a, wt-sbx-b') + STATUS + `\nAlso say in the note: work paused at the owner's 96% reading of the weekly allowance on 15 Dec at 23:50 UTC and resumed on 20 Dec; the two follow-ups F1 (the U-114 container cases fail instead of skipping on CI's Linux integration job, which now pre-pulls all three images) and F2 (the Mac Docker Desktop walk step is not walked by the owner).${flakeFixed ? ` Also the browser test e2e/connection.spec.ts failed once in the full Playwright run on the reviewed head (it passed alone there and at ${BASE}); its cause was fixed red first and reviewed, not re-run to green. Flake fix report:\n${flake}\n` : ''} Follow-up report:\n${fu}\nNits left by the last reviews, for the note's hand-over list:\n${JSON.stringify({ escape: esc.nits, correctness: cor.nits, followups: fuRev.nits, flake: flakeRev ? flakeRev.nits : [] })}`, { label: 'status note', phase: 'Close' })
 const finalSuites = await agent(RULES(WT, 'wt-sbx-a, wt-sbx-b') + SUITES('The status note is the last commit; verify the final head.', 'sbx-suites-final', '/tmp/frbench/sbx-dk-final'), { label: 'every suite on the final head', phase: 'Close' })
 return { accepted: true, a, b, comb, rounds, esc, cor, status, finalSuites, finalFailed: failed(finalSuites) }

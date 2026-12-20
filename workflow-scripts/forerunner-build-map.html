@@ -119,36 +119,36 @@ details li{margin:6px 0}
 <div class="wrap">
 
 <h1>Forerunner: where we stand</h1>
-<p class="answer"><b>Step 3 of 5 is done:</b> all 27 items are in the app, and every GitHub check passed at 13:59. Before step 4, the final check with the real model, the last known safety hole, in the sandbox, is being fixed. Hand-over about <b>Saturday 26 December</b>.</p>
-<p class="stamp">Updated Tuesday 15 December 2026, 23:03 UTC. All times UTC.</p>
+<p class="answer"><b>Step 3 of 5 is done:</b> all 27 items are in the app, and every GitHub check passed on 15 December. Work resumed at 08:00 today after the weekly reset: the sandbox fix, the last known safety hole, is being finished, then step 4, the final check with the real model. Hand-over about <b>Saturday 26 December</b> (estimate).</p>
+<p class="stamp">Updated Sunday 20 December 2026, 09:51 UTC. All times UTC.</p>
 
 <div class="figs" role="list">
  <div class="fig" role="listitem"><div class="n">27 of 27</div><div class="l">step 3 items done, every GitHub check passed</div>
   <div class="bar" aria-label="27 of 27 done"><i style="width:100%;background:var(--green)"></i></div></div>
- <div class="fig" role="listitem"><div class="n">about 26 Dec</div><div class="l">hand-over (estimate; 23 to 31 Dec)</div></div>
+ <div class="fig" role="listitem"><div class="n">about 26 Dec</div><div class="l">hand-over (estimate; 24 to 31 Dec)</div></div>
  <div class="fig" role="listitem"><div class="n">about 80 h</div><div class="l">of my work left (estimate; 65 to 100)</div></div>
  <div class="fig" role="listitem"><div class="n">USD 5.20</div><div class="l">of USD 100 for real-model checks (measured)</div>
   <div class="bar" aria-label="USD 5.20 of 100"><i style="width:5.2%;background:var(--ink)"></i></div></div>
- <div class="fig" role="listitem"><div class="n">no reading</div><div class="l">of your Claude usage since the reset on Sun 13 Dec. I stop at 92%. Next reset Sun 20 Dec.</div></div>
+ <div class="fig" role="listitem"><div class="n">no reading</div><div class="l">of your Claude usage since the reset at about 05:00 on Sun 20 Dec. I stop at 92%.</div></div>
 </div>
 
 <div class="duo">
  <div class="box now">
-  <h2>Right now <span class="when">at 23:03</span></h2>
+  <h2>Right now <span class="when">at 09:51</span></h2>
   <ul>
-   <li><b>Every GitHub check passed at 18:23</b> for the safety fix (no name or link in a repository makes the app write outside the project's folder) and the two splits of slow test jobs. The longest test job now takes 32 of its 60 minutes; before the split, one took 40.</li>
-   <li><b>Sandbox fix, started at 17:54: repaired at 22:05, now in its second review.</b> A test runs a whole task in a real container, the way you would. A hostile task tried every route found so far. Before the fix, it got five commands run on your computer and copied your Local only files into another of your folders. Now nothing of it runs and nothing is written outside the task's folder, while its ordinary work still arrives.</li>
+   <li><b>Resumed at 08:00</b> after the weekly reset. The app's branch is as it was: every GitHub check on it passed on 15 December.</li>
+   <li><b>Sandbox fix: both reviews accepted it at 09:47.</b> A test runs a whole task in a real container, the way you would. A hostile task tried every route found so far. Before the fix, it got five commands run on your computer and copied your Local only files into another of your folders. Now nothing of it runs and nothing is written outside the task's folder, while its ordinary work still arrives.</li>
    <li><b>The first reviews:</b> the one trying to break out accepted it; the second found four problems. Fixed: the Windows spelling of the git folder's name, and the lost changes to a project's linked sub-repository. The fast trick that slipped one write through is closed only for Forerunner's own file tool on Linux. It stays open on Mac and Windows, and with Claude Code's own file tools on any computer. Upper-case spellings on Mac and Windows Docker cannot be tested here. These go on the hand-over's list of known limits.</li>
-   <li><b>Second look:</b> every test suite passed on the repaired fix, with every container test run in a real container. The review trying to break out accepted it again, with nothing to fix. The second review is still reading. Then I make two small changes: the new container tests will fail on GitHub instead of skipping, and the Mac step will say you don't check it.</li>
+   <li><b>One test failed once, by chance:</b> five of the six test suites passed. In the browser suite, an old test of the connection indicator failed. It passes on its own, and it failed the same way on 5 December; the sandbox fix does not touch it. I never re-run tests until they pass, so its cause is being fixed now, then reviewed. Then the two small changes, a last run of every test, and the push.</li>
   </ul>
  </div>
  <div class="box you">
   <h2>What I need from you</h2>
-  <p class="lead">Nothing is waiting on you; the work goes on.</p>
+  <p class="lead">One thing, when you can: your usage figure.</p>
   <ul>
-   <li><b>The sandbox fix is under way</b> since 17:54. Without it, a task could get commands run on your computer, outside the sandbox, with your files and your GitHub sign-in. If you would rather list it as a known limit and keep the hand-over at about 23 December, say stop.</li>
-   <li><b>When you can:</b> the weekly usage figure your Claude account shows. From 90% I finish the piece in hand and stop; your line is 92%.</li>
-   <li><b>Optional, before about 18 Dec:</b> (1) a second GitHub account, to try two real people on one repository; (2) your Claude login, to try paying through your subscription; (3) the final check's limit: USD 73, or USD 45 if you want to spend less. Without (1) and (2), those two stay untried.</li>
+   <li><b>Your usage:</b> the weekly figure your Claude account shows. From 90% I finish the piece in hand and stop; your line is 92%.</li>
+   <li><b>The sandbox fix is under way again.</b> Without it, a task could get commands run on your computer, outside the sandbox, with your files and your GitHub sign-in. If you would rather list it as a known limit, say stop.</li>
+   <li><b>Optional, before step 4 starts (about 21 Dec):</b> (1) a second GitHub account, to try two real people on one repository; (2) your Claude login, to try paying through your subscription; (3) the final check's limit: USD 73, or USD 45 if you want to spend less. Without (1) and (2), those two stay untried.</li>
   </ul>
   <p class="sub">Defaults I use unless you say no</p>
   <ul>
@@ -181,7 +181,7 @@ details li{margin:6px 0}
    <i class="cell d" title="Done: a waiting plan shown twice"></i><i class="cell d" title="Done: folder path instead of the project's name"></i><i class="cell d" title="Done: nothing said the work was kept after Stop"></i><i class="cell d" title="Done: Start silent until GitHub replies"></i><i class="cell d" title="Done: silent wait for the project's skills"></i><i class="cell d" title="Done: a Merge lost at Quit"></i><i class="cell d" title="Done: Answer with nothing to answer"></i></div></div>
  </div>
 </div>
-<p class="small">Hours and dates are my middle estimates. A check on 14 Dec found step 3 had taken about 1.8 times its estimate, so the hours left assume the rest runs the same way. A week of your Claude allowance holds about 62 to 87 hours of my work (my estimate). This week's 92% line will probably come on 15 or 16 Dec; then I pause until the reset on Sunday 20 December. With the sandbox fix, that puts the hand-over at about 26 December (23 to 31).</p>
+<p class="small">Hours and dates are my middle estimates. A check on 14 Dec found step 3 had taken about 1.8 times its estimate, so the hours left assume the rest runs the same way. A week of your Claude allowance holds about 62 to 87 hours of my work (my estimate). Last week's 92% line came on 15 Dec (your reading: 96%), and I paused until the reset on Sunday 20 December, as this estimate already assumed; I was wrong to move the date on 15 Dec. If this week's allowance runs out before the end, the rest waits for the reset on 27 Dec. That puts the hand-over at about 26 December (24 to 31).</p>
 
 <section class="band">
  <h2>Step 3, item by item</h2>
@@ -267,6 +267,7 @@ details li{margin:6px 0}
 
 <section class="band">
  <details><summary>Log, newest first</summary><ul>
+  <li><b>20 Dec.</b> Work resumed at 08:00 after the weekly reset, where the sandbox fix stopped on 15 Dec: its suites and both reviews run again on its second repair. Before the pause, at 23:50 on 15 Dec, its first repair had passed every suite and the review trying to break out; the branch and my notes were saved to GitHub.</li>
   <li><b>15 Dec.</b> The 7 rough edges and the split of the slow Windows check jobs went to GitHub at 05:04; every check passed at 05:28, so 20 of 27 are done. The coder/main fix passed review at 06:05 after a fifth round. The skills and GitHub fixes went to GitHub at 09:50; three Windows test jobs failed on two faults in tests. Fixed, reviewed, and sent with the coder/main fix at 13:18; every check passed at 13:59, so all 27 are done. The safety fix for names and links in a repository passed its third review and went to GitHub at 17:50, with two more splits of slow test jobs; every check passed at 18:23. The sandbox fix started at 17:54.</li>
   <li><b>14 Dec.</b> Chat, sandbox and setup fixes passed review and went to GitHub. A Windows check found a real fault in Quit; fixed and accepted the same day. Merging pushed with it at 20:06; every check passed at 20:48, so 13 of 27 are done. The 7 rough edges passed review.</li>
   <li><b>13 Dec.</b> Work resumed after the weekly reset. The research budget and Continue fixes pushed at 11:57, the reviewer fix at 19:45; every GitHub check green on both. Seven more fixes started at 19:26.</li>
