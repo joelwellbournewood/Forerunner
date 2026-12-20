@@ -307,7 +307,9 @@ The second mount covers `/work/.git` as written. On Linux a path in other capita
 on Podman machine on Windows (the same NTFS folder through WSL2), the shared folder's disk reads
 names in any capitals, so `/work/.GIT/config` (and on Windows
 `/work/GIT~1/config`) may open the folder's `.git` past the read-only mount. Not tried: no engine
-here or in CI is on such a disk (Known issues; U-114's check in the app, steps 13 to 15).
+here or in CI is on such a disk (Known issues). U-114's check in the app tries it on Windows
+(steps 13 to 15, in the owner's walk); its Mac step (16) is not part of that walk, so on macOS
+nobody has tried it.
 
 **Allowlist mode, step by step.** Before the task container starts:
 

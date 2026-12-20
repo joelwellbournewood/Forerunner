@@ -335,7 +335,9 @@ In `docs/status/BLOCKERS.md` (the U-108 row and the U-114 row):
   read-only mount is over
   `/work/.git`; where the shared folder's disk reads names in any capitals, a command may write
   `/work/.GIT/config` (and on Windows `/work/GIT~1/config`) past it. No engine here or in CI is
-  on such a disk; U-114's check in the app has the step that tries it.
+  on such a disk; U-114's check in the app tries it on Windows (steps 13 to 15, in the owner's
+  walk). On macOS nobody has tried it: the owner walks Linux and Windows only, and the check's
+  Mac step (16) says it is not walked.
 - **A link swapped while a file is written, on macOS and Windows:** `writeFileInFolder` opens
   by path there after its walk (no `/proc/self/fd`), so a run's command that swaps a link on the
   way at that moment can still send `write_file` or the sandbox's writer into `.git`.

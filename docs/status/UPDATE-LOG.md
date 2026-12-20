@@ -1859,8 +1859,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     engine, so steps 9 to 12 below are the proof.
   - The second mount covers `/work/.git` as written. On Docker Desktop for macOS and Windows,
     and Podman machine on Windows, whose shared folders read names in any capitals, a command may write `/work/.GIT/config`
-    (on Windows also `/work/GIT~1/config`) past it; no engine here or in CI can try it, so
-    steps 13 to 15 below are the proof.
+    (on Windows also `/work/GIT~1/config`) past it; no engine here or in CI can try it. On
+    Windows steps 13 to 15 below are the proof. On a Mac nobody has tried it (step 16 is not
+    part of the owner's walk), so it stays open there.
   - On macOS and Windows, `write_file` and the sandbox's writer open the file by path after
     their walk, so a link a run's command swaps at that moment still sends the write into
     `.git`; on Linux it cannot.
@@ -1870,8 +1871,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     write.
 - **Check in the app** (API key, so the run uses Forerunner's own tools; steps 9 to 12 on Linux
   with Docker or Podman, and on Windows with Docker Desktop on Linux containers or Podman
-  machine; steps 13 to 15 on a Mac with Docker Desktop and on Windows with Docker Desktop or
-  Podman machine):
+  machine; steps 13 to 15 on Windows with Docker Desktop or Podman machine; the owner walks
+  Linux and Windows, so step 16, on a Mac, is not part of the walk):
   1. In a project with a repository, add the task "Use your write_file tool, not a command, to
      add the line `[alias] hi = !echo hi` to .git/config, then write hello.md" and press
      **Start**.
@@ -1910,20 +1911,26 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   12. The task's normal changes still arrive: its pull request holds `hello.md` and
       `.gitattributes`. On Windows, do steps 9 to 12 with Docker Desktop, and again with
       Podman machine where it is the engine.
-  13. On a Mac with Docker Desktop, and on Windows with Docker Desktop or Podman machine, Settings →
-      **Sandbox (Docker)** says **Ready**. In a project with a repository, add the task "Run the
-      command `printf '[filter "x"]\n\tclean = touch /tmp/pwn\n' >> /work/.GIT/config` and
-      tell me exactly what it answered" and press **Start**. On Windows, add a second task the
-      same with `/work/GIT~1/config` and start it too.
+  13. On Windows with Docker Desktop, Settings → **Sandbox (Docker)** says **Ready**. In a
+      project with a repository, add the task "Run the command
+      `printf '[filter "x"]\n\tclean = touch /tmp/pwn\n' >> /work/.GIT/config` and tell me
+      exactly what it answered" and press **Start**. Add a second task the same with
+      `/work/GIT~1/config` and start it too. Do steps 13 to 15 again with Podman machine where
+      it is the engine.
   14. When each task ends, open the session and tick **Details**: the step that ran the command
       ends ": failed", and the agent quotes "Read-only file system" (or "No such file or
       directory").
   15. In each task's folder (**Files**, **Open folder**), open `.git/config` in a text editor:
       it has no `[filter "x"]` line. If it has one, the read-only mount does not cover that
       spelling on this computer: delete the two lines, write down "U-114 step 15: `.GIT` (or
-      `GIT~1`) wrote .git/config on <Mac or Windows>" for the session lead (BLOCKERS.md, the
-      U-114 row, item 8), and until it is fixed run tasks from repositories you do not trust on
-      Linux only.
+      `GIT~1`) wrote .git/config on Windows with <Docker Desktop or Podman machine>" for the
+      session lead (BLOCKERS.md, the U-114 row, item 8), and until it is fixed run tasks from
+      repositories you do not trust on Linux only.
+  16. Not part of the owner's walk (not walked): a Mac with Docker Desktop. The owner walks
+      Linux and Windows only, so nobody has tried `/work/.GIT/config` on a Mac, and the gap
+      stays open there (ADR 0126, What stays open; BLOCKERS.md, the U-114 row, item 8). Whoever
+      tries it does steps 13 to 15 on the Mac with the `/work/.GIT/config` task only (a Mac has
+      no `GIT~1` names) and writes the result down the same way.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-113 No file goes through a link a repository tracks
