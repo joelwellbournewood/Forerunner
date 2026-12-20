@@ -607,7 +607,10 @@ fails). A third keeps a command running in the container that swaps the link `su
 `.git/config` and the `.git` listing on this computer are unchanged (red at 984fc809, which
 checked the path and then wrote by path). Without an engine or without the image (network policy) the suite
 skips; on the sidecar route without `host-gateway` the allowlist
-test skips, each with the reason in its name. Linux CI runs it with the Docker service (gateway
+test skips, each with the reason in its name. Where `FORERUNNER_HELPER_CONTAINER_REQUIRED=1`
+(CI's Linux integration job, which pulls both images first) the U-114 cases fail instead: "U-114:
+the read-only git cases are required on this job > could run" names the missing engine or image
+(testing.md "The container cases on CI"). Linux CI runs it with the Docker service (gateway
 route); the sidecar route is covered by the fake-engine tests and was run by hand against the
 same daemon. Windows CI covers the process sandbox and the selection logic.
 

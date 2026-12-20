@@ -22,6 +22,9 @@ import { defaultEgressRoute } from "../src/sandbox/factory.ts";
  * Container adapter against a real engine. Skips visibly when no daemon is reachable, when the
  * test image cannot be pulled (network policy) or, for the allowlist case on the sidecar
  * route, when the engine cannot route `host-gateway` (the sidecar needs it to reach the host).
+ * U-114's read-only git cases fail instead of skipping where
+ * FORERUNNER_HELPER_CONTAINER_REQUIRED=1 (CI's Linux integration job; the guard after
+ * `gitImageMissing`).
  */
 const IMAGE = "node:22-bookworm-slim";
 
@@ -349,7 +352,9 @@ if (ready.engine === null) {
  *
  * The image needs git, npm and node: Debian's Node image (the slim one has no git; the runner
  * image has all three). Pulled like the helper case's image, from Google's mirror of Docker
- * Hub's library when Docker Hub refuses; skips visibly, with the reason, when neither answers.
+ * Hub's library when Docker Hub refuses; skips visibly, with the reason, when neither answers,
+ * and fails instead where the job says it has an engine and both images
+ * (FORERUNNER_HELPER_CONTAINER_REQUIRED=1, CI's Linux integration job; the guard below).
  */
 const GIT_IMAGE = "node:22-bookworm";
 
@@ -379,6 +384,24 @@ try {
 } catch (e) {
   gitImageMissing = errorMessage(e);
 }
+
+/**
+ * U-114's cases are never cut. Where the job has an engine and pulls both images first (CI's
+ * Linux integration job sets FORERUNNER_HELPER_CONTAINER_REQUIRED=1), a case that cannot run
+ * fails here instead of skipping: no engine, the slim image missing (`ready`), or Debian's Node
+ * image missing (`gitImageMissing`), as when Docker Hub answers 429 and the mirror does not.
+ * Without the variable they skip with the reason in their title, as on a computer without Docker.
+ */
+describe.runIf(
+  (ready.engine === null || gitImageMissing !== null) &&
+    process.env.FORERUNNER_HELPER_CONTAINER_REQUIRED === "1",
+)("U-114: the read-only git cases are required on this job", () => {
+  it("could run", () => {
+    throw new Error(
+      `the U-114 read-only git cases could not run: ${ready.engine === null ? ready.reason : gitImageMissing}`,
+    );
+  });
+});
 
 /** Git on this computer, with an identity of its own (the test's global config is empty). */
 async function hostGit(cwd: string, args: readonly string[]): Promise<string> {

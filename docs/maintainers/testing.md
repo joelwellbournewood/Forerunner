@@ -5324,14 +5324,24 @@ it proves the wiring only (6 of 10 decisions on the last run); the real model's 
 step F's. Tests: `evals/test/checks.test.ts`, `evals/test/eval-sets.test.ts`,
 `packages/runtime/test/helpers-eval-driver.test.ts`, `scripts/helpers-eval.test.ts`.
 
-**The container case on CI.** `helpers-container.integration.test.ts` falls back to
+**The container cases on CI.** `helpers-container.integration.test.ts` falls back to
 `mirror.gcr.io/library/buildpack-deps:bookworm-scm` when Docker Hub refuses the pull (a 429 made
-it skip at the helpers-core merge); the Linux job pulls the image with retries first and sets
-`FORERUNNER_HELPER_CONTAINER_REQUIRED=1`, so a case that still cannot run fails instead of
-skipping. Locally without Docker it skips with the reason in its title; a private `dockerd` and
-`DOCKER_HOST` run it. U-114's run-level case (`sandbox-git-run.integration.test.ts`, a task
-through the composed daemon in a container; sandbox.md) uses the same image, the same mirror and
-the same variable.
+it skip at the helpers-core merge). Before the integration step, the Linux job's step "Pull the
+three images the integration step's container cases need" pulls `buildpack-deps:bookworm-scm`,
+`node:22-bookworm-slim` and `node:22-bookworm`, each with three tries and, when Docker Hub
+refuses, from `mirror.gcr.io/library/` plus `docker tag` (it fails with the image's name when
+neither answers). The integration step sets `FORERUNNER_HELPER_CONTAINER_REQUIRED=1`, so a case
+that still cannot run fails instead of skipping. Locally without Docker it skips with the reason
+in its title; a private `dockerd` and `DOCKER_HOST` run it. U-114's run-level case
+(`sandbox-git-run.integration.test.ts`, a task through the composed daemon in a container;
+sandbox.md) uses the same image, the same mirror and the same variable. U-114's read-only git
+cases in `sandbox.integration.test.ts` need an engine with `node:22-bookworm-slim` (the file's
+engine check) and `node:22-bookworm` (git, npm and node); with the variable set, "U-114: the
+read-only git cases are required on this job > could run" fails with the reason (no engine, or
+the image neither Docker Hub nor the mirror gave) where those cases would skip. Without the slim
+image every case in that file skips and the guard fails the file. Red at 1ff4cb39: with the
+variable set on an engine that could pull nothing, the four U-114 cases skipped and the file
+passed, with no image and with only the slim one.
 
 ## GitHub held for a run's own skills read (U-112, 2026-12-14)
 

@@ -1734,7 +1734,14 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     `.git` is unchanged, some writes landed in the real folder and some were refused; then the
     walk by path of macOS and Windows (`anchored: false`) is sent into `.git/config` by the same
     exchange. Red with Linux's walk taken away (`canAnchor` forced false): `.git/config` held
-    the filter (the link-for-link case above still passed that way).
+    the filter (the link-for-link case above still passed that way). Without an engine, or
+    without `node:22-bookworm-slim` or `node:22-bookworm`, these cases skip with the reason in
+    their title; where `FORERUNNER_HELPER_CONTAINER_REQUIRED=1` (CI's Linux integration job,
+    whose step before it now pulls `buildpack-deps:bookworm-scm`, `node:22-bookworm-slim` and
+    `node:22-bookworm`, three tries each, Google's mirror when Docker Hub refuses) "U-114: the
+    read-only git cases are required on this job > could run" fails with that reason instead
+    (red at 1ff4cb39: with the variable set on an engine that could pull nothing, the four
+    cases skipped and the file passed, with no image and with only the slim one).
   - `packages/platform/test/tree-paths.test.ts`: the git folder in every spelling, through
     real links (to `.git`, to `.git/hooks`, a dangling link, `sub/up` to `..`, a loop), and
     not `git~2` or `.github` on Linux; the NTFS stream names `.git::$INDEX_ALLOCATION` and
