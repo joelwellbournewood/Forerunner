@@ -15,6 +15,195 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-20 13:13 UTC (U-114: the sandbox's git folder is read-only)
+
+**Head: this status note**, on top of `fix/sandbox-git-ro`: 26 commits on the work branch's
+91871cf8, U-114's 23 (the sandbox fix the 17:09 note named, its review rounds, and the follow-ups
+F1, F2 and X1 below) and the two flake fixes below (W8i, W8j). It fast-forwards the work branch
+and goes to `claude/nifty-knuth-f9udt0` with the next push; nothing of it is pushed yet.
+
+- **Pause:** work paused at the owner's 96% reading of the weekly allowance on 2026-12-15 at
+  23:50 UTC and resumed on 2026-12-20.
+- **CI on 91871cf8** (the 17:09 note's push; run 49607517313, CI, and run 49607517395, Desktop
+  app): every job that ran passed, none is still running, and `no installers from a red run` was
+  skipped, as it is whenever every test job passes. Wall minutes, from each job's start to its end:
+  `check (ubuntu-latest)` 6.85, `unit tests (ubuntu-latest)` 23.12, `app tests (ubuntu-latest)`
+  12.33, `check (windows-latest)` 14.83, `unit tests 1 of 3 (windows-latest)` 32.47, `2 of 3`
+  26.47, `3 of 3` 25.00, `gitleaks` 0.85, `dependency audit` 0.27, `sandbox and runner image`
+  2.07, `full-review task in the Docker sandbox` 2.03; `tauri build (ubuntu-22.04)` 8.03,
+  `tauri build (windows-latest)` 23.53, `UI unit tests (ubuntu-22.04)` 13.38, `UI unit tests 1
+  of 2 (windows-latest)` 18.45, `2 of 2` 26.80, `desktop window check (windows-latest)` 2.48,
+  `installers (every test job passed)` 1.08.
+- **The two splits, measured** (testing.md's 1.3 rule, the job's minutes times 1.3 against its
+  `timeout-minutes`): `unit tests 1 of 3 (windows-latest)` 42.2 of 60, `2 of 3` 34.4 of 60 and
+  `3 of 3` 32.5 of 60 (shard 3 took 40.28 minutes, 52.4 with the margin, before the split);
+  `check (ubuntu-latest)` 8.9 of 45 (29.13 and 37.9 before) and `unit tests (ubuntu-latest)` 30.1
+  of 45. The 17:09 note predicted 46.3, 32.0, 33.2, 9.8 and 29.4. No job is near its limit: the
+  closest are `unit tests (ubuntu-latest)`, 14.9 minutes short of its 45, and Windows unit shard
+  1, 17.8 short of its 60. Of the other jobs the longest with the margin is `UI unit tests 2 of 2
+  (windows-latest)`, 34.8 of 60.
+- **U-114 (a run's git folder is read-only), what it closes** (ADR 0126; UPDATE-LOG U-114): with
+  Docker or Podman the task folder's `.git` is bound read-only over `/work/.git` in the run's
+  container, so a run's commands there no longer write `.git/config`, a hook or Forerunner's
+  Local only note (tried on Linux), and a `.git` file or link refuses to start the sandbox in
+  words. On every tier a run's file tools (`write_file`, and Claude Code's Write, Edit, MultiEdit
+  and NotebookEdit through the hooks) and the review's try samples are refused any path into a
+  git folder, in any spelling git reads as one; on Linux Forerunner's own two writers also hold
+  against a link a command swaps while they write. A named pipe where a file is written is
+  refused at once. Forerunner's own git never looks into, or fetches into, a repository a run
+  made inside its folder. What Forerunner keeps in the folder's `.git` steers no write outside
+  it, which closes the U-113 row of `docs/status/BLOCKERS.md`, "A run rewrites what Forerunner
+  keeps in its task folder's `.git`, and Forerunner follows it on this computer" (now under
+  "Closed on 2026-12-15 (U-114)"). A run's brief says git only reads there and how to undo a
+  change.
+- **What stays open** (`docs/status/BLOCKERS.md`): the U-108 row, "A run writes its folder's git
+  config, and Forerunner's git reads it on this computer", now only where a run can still write
+  that config; and the new U-114 row, "A run's command, or a file tool's write a command
+  redirects, writes its folder's git", items (1) to (10): in the process stand-in (tier 0 and 1
+  while the container sandbox is not ready) and through Claude Code's Bash with host commands a
+  command still writes `.git`; a `.git/config` a run wrote before U-114 stays; `.gitattributes`
+  and `.lfsconfig` stay the run's to write; a file in a repository the run made in its folder is
+  left out of the pull request with no word, and the person's own git there carries none of
+  Forerunner's settings; a refused Local only note loses the run's Local only changes; the
+  second mount of a Windows path is checked by its argv only; `/work/.GIT/config` (and
+  `GIT~1/config` on Windows) on Docker Desktop for macOS and Windows and on Podman machine on
+  Windows is not tried (item 8); on macOS and Windows `write_file` and the sandbox's writer open
+  by path after their walk, and Claude Code's own file tools write by path on every computer, so
+  a link swapped at that moment still reaches `.git` (items 9 and 10). In the container a run
+  cannot commit, stash or check out, and a `prepare` that runs `git config` fails there. U-114,
+  like U-113, is open until CI on this head is green and the owner has walked its "Check in the
+  app" steps.
+- **F1 and F2** (dace2dd3, cb4acf78):
+  - F1: on CI's Linux integration job (`check (ubuntu-latest)`, where
+    `FORERUNNER_HELPER_CONTAINER_REQUIRED=1`) the U-114 container cases of
+    `sandbox.integration.test.ts` no longer skip quietly when the engine or an image is missing:
+    the guard "U-114: the read-only git cases are required on this job > could run" fails with
+    the reason; the step before them now pulls all three images (`buildpack-deps:bookworm-scm`,
+    `node:22-bookworm-slim`, `node:22-bookworm`), three tries each, from `mirror.gcr.io` with a
+    tag when Docker Hub refuses, and fails the job in words when none works. Red at 1ff4cb39:
+    with the variable set on an engine that could pull nothing, the four cases skipped and the
+    file passed (with no image, and with only the slim one); after it the guard fails with the
+    reason (no images, the slim one only, no engine), and without the variable the cases still
+    skip with the reason in their title. The step itself was tried under `bash -e`: all three
+    pulled; with every Docker Hub pull answered 429, all three came from the mirror; with
+    nothing pullable it ended with its `::error::` line and exit 1.
+  - F2: U-114's step 16, a Mac with Docker Desktop, says it is not part of the owner's walk (the
+    owner walks Linux and Windows): nobody has tried `/work/.GIT/config` on a Mac, and the gap
+    stays open there (ADR 0126, What stays open; the U-114 row, item 8). Windows' steps 13 to 15
+    stay in the walk.
+- **X1, U-114's own exchange case** (c30a9d8f, the test; 4e663517, the fix): "keeps exchanging a
+  real folder with a link to .git" failed 2 in 7 runs at cb4acf78 on a working engine with the
+  variable set (F1's run of record, and six runs of that case alone to measure the rate). A walk
+  that gave up (`writeFileInFolder`'s `count()`, on a loop of links or a folder that keeps
+  changing) reached `write_file` as a plain error ("too many links or changes on the way to
+  sub/config", code ELOOP), where the case expects a refusal. It is now a refusal like the
+  others, `refuse("loop", ...)` and `path_not_allowed` in every caller that writes for a run:
+  `write_file` says "Forerunner did not write `sub/config`: the folders on the way to it kept
+  changing while it was being written, or the links on the way lead round in a loop. ...", and
+  the sandbox's writer (`ContainerSandbox.writeFile`, `ProcessSandbox.writeFile`, the review's
+  try) "sandbox path refused (...; nothing was written)". Red first: a loop of links only the
+  walk meets (`l1` a link to `missing/../m/../back`) failed with the plain error in
+  `tree-paths.test.ts`, `security-hooks.test.ts` and `try-run.test.ts`, and in a new container
+  case that ran at cb4acf78. After the fix the exchange case alone passed 30 of 30 runs on a
+  private engine (one plain run each, no retry), and the whole file passed once with all 9
+  container cases run.
+- **Two flakes fixed on the way**, each red first:
+  - W8i (400df419, 80353051): `e2e/connection.spec.ts`, "the connection pill says not connected
+    ...", failed once in the full Playwright run at 7211f8e2 ("end-streams ended 0"); it passed
+    alone there and at 91871cf8. Cause: the fake daemon kept a stream whose client had gone in
+    the count `GET /__test/streams` reads until its next heartbeat, so the spec's wait could be
+    met by the stream of the page `chat.spec.ts` had just closed. Now such a stream leaves the
+    count at once, and the spec waits for its own window's `/events` answer first; every expect,
+    timeout and step is as before. Red: a new case in `fake-daemon-streams.test.ts` failed 10 of
+    10 at 7211f8e2. At 80353051 the fix's three full Playwright runs passed 48 of 48 each; the
+    failed run of record was not re-run, and the full suite has not run on this head. Watch it on
+    CI.
+  - W8j (1ff4cb39): the UI suite's "live-early fixup 5: one GitHub limit holds four kept pull
+    requests" failed once at 80353051 with two limit sentences a minute apart. Cause: a Start
+    asked GitHub once for each kept pull request, and each refusal's time came from its own
+    `Retry-After`. Now the first refusal holds the Start's other kept pull requests (`heldBy`),
+    with no further ask, so all say its one time. Red: the test's GitHub host now makes each
+    refusal's next `Retry-After` a minute longer (four sentences, 13:30 to 13:33), and
+    `pr-executor.test.ts`'s new `heldBy` case pushed and opened; both green after, and
+    `real-daemon-github-limit` and `real-daemon-github-waits` pass 31 of 31.
+- **The tests and the private-engine runs that show it** (every run under the shared lock with
+  the 36-character `TMPDIR`; each container case on a private dockerd of its own with
+  `FORERUNNER_HELPER_CONTAINER_REQUIRED=1`):
+  - UPDATE-LOG U-114, Tests, names each case and where it was red:
+    `sandbox-git-run.integration.test.ts` (a task through the composed daemon's Start route on a
+    real engine: at 91871cf8 five planted commands ran on this computer, none since),
+    `sandbox.integration.test.ts`, `sandbox-container.test.ts`, `tree-paths.test.ts`,
+    `security-hooks.test.ts`, `security-sdk.test.ts`, `try-run.test.ts`, `git.test.ts`,
+    `pr-executor.test.ts`, `folder-git-fsmonitor.test.ts`, `loop-docs.test.ts`,
+    `executor-brief.test.ts` and `handover-job.test.ts`.
+  - Every suite (`pnpm check`, the UI suite, Playwright, integration, e2e, injection) ran at
+    6932c200, 2c39d9ea and 7211f8e2, and all passed but the one Playwright failure at 7211f8e2
+    above. In each integration run every container case ran and passed: both
+    `sandbox-git-run` cases, the three adapter cases, the U-114 cases of
+    `sandbox.integration.test.ts`, SK-8 and the two helper container cases; of those files only
+    the "required on this job" guards skipped, as they do when the engine and images are there.
+  - At cb4acf78 every container case of `sandbox.integration.test.ts` ran on a working private
+    engine and the exchange case failed (X1); F1's red and green ran on another private engine,
+    whose pulls all failed. X1's runs were on a private engine too: the loop case's red at
+    cb4acf78, the 30 runs, and at 4e663517 the whole file, 9 passed and 1 skipped (the guard),
+    all 9 container cases run.
+  - Since 7211f8e2 each fix ran its own and its related files, lint (0 warnings), typecheck,
+    `docs:check` and `docs:links`; every suite together has not run on this head yet. Each
+    private dockerd was stopped by its pid and its folder removed.
+- **Money:** this round spent no real-model money (every case uses the fake provider).
+- **Corrections to the 17:09 note:**
+  - "`tree-paths.test.ts` (0.3 s here)": the whole vitest run of that one file took under 0.3 s;
+    its own cases take 10 to 25 ms.
+  - "among them `pr-executor.test.ts` in shard 1": U-113 also added cases to shard 1's
+    `git.test.ts`, `docs.test.ts` and `data-import.test.ts`, not only to `pr-executor.test.ts`.
+    This head adds no unit file (693, cut 231, 231 and 231); the UI suite gains
+    `fake-daemon-streams.test.ts`.
+- **Review nits left for the hand-over list:**
+  - `backIn`'s comment and `platform-notes.md` say a link comes back in "straight" by the
+    folder's name; the walk also takes a detour such as `../x/../<folder>/sub` by its text, even
+    where `x` does not exist (harmless: the write lands inside and is checked for `.git`).
+  - The sandbox writer's loop words (`WRITE_REFUSED.loop`) say what happened, not what to do;
+    only the review's try lines read them, never the agent.
+  - The new `security-hooks.test.ts` loop case is gated by `canSymlink` only, so it can run on
+    the Windows unit shards, where nobody has run it (the `tree-paths` and `try-run` loop cases
+    skip on Windows): watch the shard, or give it the same gate.
+  - `testing.md`, "The container cases on CI", says the guard names the image neither Docker Hub
+    nor the mirror gave; for `node:22-bookworm-slim` the test's own pull tries Docker Hub only,
+    so a local run with the variable names Docker Hub's refusal alone.
+  - The exchange case's walk by path (`anchored: false`) rethrows anything but the git refusal,
+    so a give-up there would now fail it with the loop's words (not seen in 31 runs; the test is
+    unchanged).
+  - `inGitFolder` takes a loop, or more than 40 links, for a git folder and refuses it in the
+    git words (kept on purpose); a file where a folder goes (ENOTDIR) still throws the file
+    system's own error from the walk; on macOS and Windows a kernel ELOOP, when a folder is
+    swapped for a loop between two looks, still throws raw (`platform-notes.md`; not testable
+    here).
+  - Not reachable with Docker and the default settings: the critic's diff passes
+    `--no-ext-diff` but not `--no-textconv`; `scriptsBefore` (`project-checks.ts`) runs git on
+    this computer without `core.fsmonitor=false` (only rev-parse, log, merge-base and show); a
+    person's own `submodule.recurse` or `submodule.active` could make Forerunner's checkout or
+    `reset --hard` recurse into an initialized submodule (not probed).
+  - Carried: a refused SDK PreToolUse step names no path; `read_file` still blocks on a named
+    pipe (before U-114); there is no large-tree `status() -z -uall` test; the budget window edges
+    in `real-daemon-helpers.test.ts`'s comment are not checked (a comment only).
+  - `keptForGitHub` reads only the hold file's task and `waitsForGitHub`, not whether the branch
+    still points at the held commit (`readHeld` does, and removes a stale hold), so under
+    `heldBy` a stale hold reads as waiting for the limit until the first Start after it lifts;
+    `runtime.md` and `capabilities.md` do not say so.
+  - UPDATE-LOG U-110's Fix says "A Start before the limit lifts asks GitHub nothing for it"; such
+    a Start still asks once, for its first kept pull request.
+  - Only the kept pull requests at a Start are held: a run's own pull request later in that
+    Start, or accepts refused at different minutes, take their own `Retry-After` and can give a
+    second limit sentence (no test expects them grouped).
+  - No CHANGELOG or UPDATE-LOG entry for `heldBy` (unreleased live-early work under U-110 and
+    W8j); say if one is wanted.
+- **Next:** every suite on this head before the push, then CI on this head (it measures the
+  three pulls and the container cases in `check (ubuntu-latest)`). Then step 4, the final check
+  with the real model, as the 01:54 note says. No versioned prompt was bumped by this change
+  (nothing under `evals/registry/` changed since 91871cf8), so step 4 calibrates the versions
+  named there: critic 1.7.0, project-manager 1.2.0, coder 1.2.0 and tester 1.3.0. A run's brief
+  gains one line from code, `GIT_READ_ONLY_BRIEF_LINE`, which no real model has read yet.
+
 ## Status at 2026-12-15 17:09 UTC (U-113 joined; the Windows unit 3 of 3 and Linux check jobs split)
 
 **Head: this status note**, on top of `merge/step3-u113`: the two CI splits (`fix/split-dbm` at
