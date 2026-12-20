@@ -3646,6 +3646,58 @@ describe("w8j-quit-wait, wave 8: the work is kept ahead of its push (W8i-ma-quit
     expect(kept.at(-1)?.prWaitsForGitHub).toBeUndefined();
     await w.store.close();
   });
+
+  // live-early fixup 5, the flake (W8j-stf-sourcewords): GitHub's limit refused an earlier kept
+  // pull request of the Start (`heldBy`), so this task's work kept for GitHub waits for that
+  // limit, with no push and no GitHub call: every kept pull request of the Start says its one
+  // time. Before, it was pushed and asked for, and its refusal had a time of its own.
+  it("heldBy: work kept for GitHub waits for the Start's limit with no push and no GitHub call, and its hold stays; a hold that keeps no work for GitHub reads as without the limit", async () => {
+    const w = await world();
+    const { task, exec, hold, held } = await pushing(w, false);
+    const stop = new AbortController();
+    const kept: (TaskExecutionResult | null)[] = [];
+    const cut = vi.spyOn(GitOps.prototype, "push").mockImplementationOnce(async (branch) => {
+      throw new ForerunnerError("provider_error", `git push ${branch} failed: Killed`, {
+        details: { code: null, signal: "SIGKILL" },
+      });
+    });
+    const res = await exec.execute(ctxOf(w, task, stop.signal, kept, () => stop.abort()));
+    cut.mockRestore();
+    expect(held()).toMatchObject({ taskId: task.id, waitsForGitHub: true });
+    const limit = {
+      liftsAt: new Date(w.clock.now() + 3_600_000).toISOString(),
+      secondary: true,
+      use: "changes" as const,
+    };
+    const pushes = vi.spyOn(GitOps.prototype, "push");
+    const lists = vi.spyOn(w.host, "listPullRequests");
+    const opens = vi.spyOn(w.host, "createPullRequest");
+    try {
+      const ctx = {
+        task: { ...task, branch: res.branch ?? null },
+        session: w.session,
+        token: w.token,
+        heldBy: limit,
+      };
+      expect(await exec.openWaitingPullRequest(ctx)).toEqual({ status: "waits", limit });
+      expect(pushes).not.toHaveBeenCalled();
+      expect(lists).not.toHaveBeenCalled();
+      expect(opens).not.toHaveBeenCalled();
+      expect(held()).toMatchObject({ taskId: task.id, waitsForGitHub: true });
+      // A hold that keeps no work for GitHub (a refused push's) is answered as without it.
+      writeFileSync(hold, `${JSON.stringify({ ...held(), waitsForGitHub: false })}\n`);
+      expect(await exec.openWaitingPullRequest(ctx)).toEqual({ status: "none" });
+      expect(opens).not.toHaveBeenCalled();
+    } finally {
+      pushes.mockRestore();
+      lists.mockRestore();
+      opens.mockRestore();
+    }
+    expect(await w.host.listPullRequests({ owner: "o", name: "sample" }, { state: "all" })).toEqual(
+      [],
+    );
+    await w.store.close();
+  });
 });
 
 /**

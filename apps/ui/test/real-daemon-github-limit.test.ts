@@ -935,8 +935,16 @@ describe("live-early fixup 4: a Start that does a new task while GitHub's limit 
 // right before " did not open"): beside Next, which says when each opens, the Overview's Last
 // result said the whole sentence a second time, and once the kept work was gone the Last result
 // and the session page still said the pull requests open at the next Start once the limit lifts.
+//
+// The flake of 2026-12-20 (the review's UI run at 80353051): the Start asked GitHub for all four
+// pull requests, and each refusal's time came from its own answer's Retry-After, so four answers
+// that fell on both sides of a minute said "until 13:14" for two tasks and "until 13:15" for the
+// other two: two sentences, never "and 1 more". Here each refused open makes the next answer's
+// Retry-After a minute longer, so a Start that asks GitHub again always gets a second time. Now
+// the first refusal holds the Start's other kept pull requests: GitHub is asked for no other while
+// its limit holds, and all four wait for its one time.
 describe("live-early fixup 5: one GitHub limit holds four kept pull requests (W8j-stf-sourcewords)", () => {
-  it("four tasks' work kept while GitHub did not answer; at the next Start GitHub's secondary limit refuses all four pull requests: the Overview's Last result says their wait once and short beside Next, which names three and '1 more'; when one task's kept work goes, the session page and the Last result say it is gone and the other three still wait; when all four are gone, they say so for all four and promise no pull request, also after a restart", async () => {
+  it("four tasks' work kept while GitHub did not answer; at the next Start GitHub's secondary limit refuses the first pull request and the Start asks GitHub for none of the other three while it holds, so the log, the session page and Next say one time for all four (GitHub's answers a minute apart): the Overview's Last result says their wait once and short beside Next, which names three and '1 more'; when one task's kept work goes, the session page and the Last result say it is gone and the other three still wait; when all four are gone, they say so for all four and promise no pull request, also after a restart", async () => {
     let off = false;
     const unreachable = () =>
       new ForerunnerError(
@@ -944,6 +952,8 @@ describe("live-early fixup 5: one GitHub limit holds four kept pull requests (W8
         "GitHub API unreachable at http://127.0.0.1:9: connection refused",
         { retryable: true },
       );
+    /** The branches GitHub was asked to open a pull request for, in order. */
+    const opensAsked: string[] = [];
     const w = await limitWorld(
       "limitfour",
       { "README.md": "# limitfour\n" },
@@ -952,10 +962,18 @@ describe("live-early fixup 5: one GitHub limit holds four kept pull requests (W8
           get(target, prop) {
             const value = Reflect.get(target, prop);
             if (typeof value !== "function") return value;
-            return (...args: unknown[]) =>
-              off
-                ? Promise.reject(unreachable())
-                : (value as (...a: unknown[]) => unknown).apply(target, args);
+            return (...args: unknown[]) => {
+              if (off) return Promise.reject(unreachable());
+              const answer = (value as (...a: unknown[]) => unknown).apply(target, args);
+              if (prop !== "createPullRequest") return answer;
+              opensAsked.push(String((args[1] as { head?: unknown } | undefined)?.head ?? ""));
+              // GitHub's limit refused it: its next answer says a minute later.
+              return (answer as Promise<unknown>).catch((e: unknown) => {
+                const limit = w.host.secondaryLimit;
+                if (limit?.retryAfterSec !== undefined) limit.retryAfterSec += 60;
+                throw e;
+              });
+            };
           },
         }) as GitHubHost,
     );
@@ -1012,14 +1030,16 @@ describe("live-early fixup 5: one GitHub limit holds four kept pull requests (W8
         (await w.github.listPullRequests(w.REPO, { state: "open" })).map((p) => p.title);
       const openBefore = (await pullsOpen()).length;
 
-      // GitHub answers again, but its secondary limit refuses every pull request the Start opens:
-      // a 403 with a Retry-After of an hour on the open (a change).
+      // GitHub answers again, but its secondary limit refuses every pull request the Start asks
+      // it to open: a 403 with a Retry-After of an hour on the open (a change), a minute longer
+      // at each later answer (the Proxy above).
       w.host.secondaryLimit = {
         status: 403,
         retryAfterSec: HOUR,
         method: "POST",
         path: /\/repos\/alice\/limitfour\/pulls$/,
       };
+      const askedBefore = opensAsked.length;
       const before = Date.now();
       const id = await start(project.id);
       const after = Date.now();
@@ -1048,12 +1068,30 @@ describe("live-early fixup 5: one GitHub limit holds four kept pull requests (W8
         ),
         page,
       ).toContain(page.split("\n")[0]);
+      // One time for all four, the one GitHub said: the session log says each task's refusal
+      // with it, and Next says it for each.
+      const one = clauses.findIndex((c) => page.startsWith(`${c}, `));
+      const said = (await client.sessionEvents(id))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        said.filter((l) => l.includes(", so the pull request of ")),
+        said.join("\n"),
+      ).toEqual(
+        q.map(
+          (t) =>
+            `${clauses[one]}, so the pull request of ${t} did not open: it opens at your next Start once the limit lifts.`,
+        ),
+      );
       let summary = await client.projectSummary(project.id);
       let next = summary.next ?? [];
       expect(next, next.join("\n")).toHaveLength(4);
       for (const [i, title] of TITLES.slice(0, 3).entries())
-        expect(limitNext(title), next.join("\n")).toContain(next[i]);
+        expect(next[i], next.join("\n")).toBe(limitNext(title)[one]);
       expect(next[3]).toBe("and 1 more");
+      // GitHub was asked for one pull request: its limit holds the other three (before: four
+      // asks, each refusal with its own time).
+      expect(opensAsked.slice(askedBefore), opensAsked.join("\n")).toHaveLength(1);
       let last = summary.lastSession?.summary ?? "";
       expect(last.split("\n")[0], last).toBe(
         `${q[0]}, ${q[1]}, ${q[2]} and 1 more: their pull requests wait for GitHub's limit to lift.`,

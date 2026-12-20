@@ -16094,6 +16094,33 @@ and after all four are gone (failed before with the gone task still named as wai
 fixup 5: a Sessions row never says a gone task's pull request waits' in
 `packages/runtime/test/session-list.test.ts`.
 
+### One limit, one time, for a Start's kept pull requests (live-early fixup 5, the flake of 2026-12-20)
+
+The UI suite failed once (the review's run at 80353051) at the four-task case above: the session
+page said 'GitHub's limit on changes is reached until 20 December 13:14, so the pull requests of
+"Write kite/one.txt" and "Write kite/two.txt" did not open: ...' and a second sentence "until 20
+December 13:15" for the other two, never "and 1 more". The Start asked GitHub for each kept pull
+request (`openOrKeepWaiting` per task), and each refusal's `liftsAt` came from its own answer's
+Retry-After (github.ts, `resetAt`); `limitClause` writes it to the minute and `prLimitResultLines`
+groups the sentences by that clause, so four answers on both sides of a minute said two times. It
+also asked GitHub three more times right after GitHub said its limit holds.
+
+Now the Start's kept-pull-request loop passes the first refusal on (`heldBy`, the `GithubLimit`
+that `openOrKeepWaiting` returns as `refusal`). While it holds (`liftsAt` in the future, or none
+given), `TaskExecutor.openWaitingPullRequest` gets it, and work kept for GitHub waits for it with no
+push and no GitHub call (capabilities.md): each such task still gets its own `pull_request_limited`
+line, its reason (`prLimitReason`) and its place in the result, all with that one limit's time, so
+the result is one sentence. A task that keeps no work for GitHub answers as without it. Only the
+loop at the Start's beginning does this: a run's own pull request later in the same Start, and an
+accept (`refusedBy`, U-110), are unchanged.
+
+Cases: the four-task case above now makes each refused open's next answer a minute later (the test's
+GitHub host wrapper raises `retryAfterSec` by 60 after each refusal), so a Start that asks GitHub
+again always gets a second time; it checks one ask, the four log lines and Next with one time, and
+failed before with the four sentences "until 13:30", "13:31", "13:32", "13:33"; and 'heldBy: work
+kept for GitHub waits for the Start's limit ...' in `packages/capabilities/test/pr-executor.test.ts`
+(failed before with `opened`: the head pushed and opened it).
+
 ## A specialist's helpers (helpers-core, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
 
 A specialist's task run can hand one precise piece of work to a helper with Forerunner's own

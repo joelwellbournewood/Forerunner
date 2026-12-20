@@ -1274,6 +1274,19 @@ export class PrTaskExecutor implements TaskExecutor {
     return join(dir, ".git", PUSH_HELD_FILE);
   }
 
+  /**
+   * Whether the folder's hold keeps this task's work for GitHub (`waitsForGitHub`), read from the
+   * hold file alone, with no git and no GitHub call (`readHeld` also checks the branch's head).
+   */
+  private keptForGitHub(dir: string, taskId: string): boolean {
+    try {
+      const held = JSON.parse(readFileSync(this.pushHeldPath(dir), "utf8")) as PushHeld | null;
+      return held?.taskId === taskId && held.waitsForGitHub === true;
+    } catch {
+      return false;
+    }
+  }
+
   private async keepPushHeld(git: GitOps, dir: string, held: PushHeld): Promise<void> {
     try {
       writeFileSync(this.pushHeldPath(dir), `${JSON.stringify(held)}\n`, "utf8");
@@ -1587,16 +1600,31 @@ export class PrTaskExecutor implements TaskExecutor {
    * GitHub's rate limit keeps it with the limit (`waits` with `limit`: when it lifts and whether
    * it was a read or a change); nothing kept so is `none` (no GitHub call at all). Never throws
    * for GitHub's sake.
+   *
+   * live-early fixup 5, the flake (W8j-stf-sourcewords): `heldBy`, GitHub's limit that refused an
+   * earlier kept pull request at this Start: work kept for GitHub waits for that limit (`waits`
+   * with it) and GitHub is asked nothing for it, so every kept pull request of the Start says the
+   * limit's one time.
    */
   async openWaitingPullRequest(ctx: {
     task: TaskRow;
     session: ExecuteCtx["session"];
     token: ExecuteCtx["token"];
+    heldBy?: GithubLimit;
   }): Promise<WaitingPullRequest> {
     const { task } = ctx;
     const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
     // Read first, with no GitHub call: most tasks keep nothing.
     if (!existsSync(this.pushHeldPath(dir))) return { status: "none" };
+    if (ctx.heldBy && this.keptForGitHub(dir, task.id)) {
+      this.logger.info("kept work's pull request waits for GitHub's limit", {
+        taskId: task.id,
+        liftsAt: ctx.heldBy.liftsAt,
+        use: ctx.heldBy.use,
+        heldBy: "an earlier pull request of this Start",
+      });
+      return { status: "waits", limit: ctx.heldBy };
+    }
     return inWorktree(dir, async () => {
       try {
         const target = await this.targetOf(task);

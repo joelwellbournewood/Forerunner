@@ -828,6 +828,12 @@ export interface TaskExecutor {
     task: TaskRow;
     session: SessionRow;
     token: SignedToken;
+    /**
+     * GitHub's limit that refused an earlier kept pull request at this Start, while it holds:
+     * work kept for GitHub waits for it (`waits` with this limit) and GitHub is asked nothing
+     * for it; a task that keeps no such work is `none` as without it.
+     */
+    heldBy?: GithubLimit;
   }): Promise<WaitingPullRequest>;
 }
 
@@ -2427,8 +2433,19 @@ export class SessionRunner {
             status: ["done", "in_review", "needs_human"],
           })
         ).filter((t) => !!t.branch);
+        // live-early fixup 5, the flake (W8j-stf-sourcewords): once GitHub's limit refused one
+        // of them, it holds the others (`heldBy`): GitHub is asked for none of them while it
+        // holds, and all wait for its one time, one sentence in the result.
+        let heldBy: GithubLimit | undefined;
         for (const t of kept) {
-          const opened = await this.openOrKeepWaiting(t, { session, token, emit }, "start");
+          const opened = await this.openOrKeepWaiting(
+            t,
+            { session, token, emit },
+            "start",
+            undefined,
+            heldBy,
+          );
+          heldBy ??= opened.refusal;
           // live-early fixup 3: with GitHub's limit when that held it, for the result's words.
           if (opened.status === "waits")
             keptPullRequests.waits.push({
@@ -7126,6 +7143,7 @@ export class SessionRunner {
    * `limit`): the log's line, the result's (`limit`, the clause in the owner's zone), the task's
    * reason (`prLimitReason`, read by its row, Next and the header) say it is GitHub's limit and
    * when it lifts, at a Start and at the accept alike. Before, "GitHub still did not answer".
+   * `refusal`: that limit as GitHub said it, for the Start's other kept pull requests (`heldBy`).
    */
   private async openOrKeepWaiting(
     task: TaskRow,
@@ -7141,17 +7159,33 @@ export class SessionRunner {
      * nothing more is said: the task waits for it, and a Start after it opens the pull request.
      */
     refusedBy?: GithubLimit,
-  ): Promise<{ status: WaitingPullRequest["status"]; limit?: string }> {
+    /**
+     * live-early fixup 5, the flake (W8j-stf-sourcewords): GitHub's limit that refused an
+     * earlier kept pull request at this Start. While it holds, GitHub is asked nothing for this
+     * task's kept work (GitHub asks integrations not to keep making requests while they are
+     * rate limited): it waits for that limit, and the log, its reason and the result say its one
+     * time. Before, the Start asked GitHub for every kept pull request and each refusal took its
+     * time from its own answer's Retry-After, so answers on both sides of a minute said two
+     * times and the result split into two sentences.
+     */
+    heldBy?: GithubLimit,
+  ): Promise<{ status: WaitingPullRequest["status"]; limit?: string; refusal?: GithubLimit }> {
     const { store, executor, clock } = this.deps;
     if (!executor.openWaitingPullRequest) return { status: "none" };
-    const stillHeld =
-      !!refusedBy && (!refusedBy.liftsAt || Date.parse(refusedBy.liftsAt) > clock.now());
+    const holds = (limit: GithubLimit | undefined): limit is GithubLimit =>
+      !!limit && (!limit.liftsAt || Date.parse(limit.liftsAt) > clock.now());
+    const stillHeld = holds(refusedBy);
     let r: WaitingPullRequest;
     try {
       r =
         refusedBy && stillHeld
           ? { status: "waits", limit: refusedBy }
-          : await executor.openWaitingPullRequest({ task, session: c.session, token: c.token });
+          : await executor.openWaitingPullRequest({
+              task,
+              session: c.session,
+              token: c.token,
+              ...(holds(heldBy) ? { heldBy } : {}),
+            });
     } catch (e) {
       this.logger.warn("kept work's pull request not opened", {
         taskId: task.id,
@@ -7218,7 +7252,11 @@ export class SessionRunner {
           kind: "pull_request_limited",
           line: prLimitLine(task.title, limited.clause),
         });
-      return { status: "waits", limit: limited.clause };
+      return {
+        status: "waits",
+        limit: limited.clause,
+        ...(r.status === "waits" && r.limit ? { refusal: r.limit } : {}),
+      };
     }
     // w8g-start-tail (W8g-sm2-holdgone): kept work whose hold is gone from this computer opens
     // no pull request ever: the task stops promising one and the log says so once (before: the
