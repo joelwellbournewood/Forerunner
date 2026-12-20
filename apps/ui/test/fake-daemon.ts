@@ -2456,7 +2456,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const token = options.token ?? randomBytes(16).toString("hex");
   const eventDelayMs = options.eventDelayMs ?? 150;
   const heartbeatMs = options.heartbeatMs ?? 1000;
-  /** w8j-carried-rest (W8i-rv8-connectedpill): how each open `/events` stream is ended. */
+  /**
+   * w8j-carried-rest (W8i-rv8-connectedpill): how each open `/events` stream is ended. A stream
+   * whose client went (a closed page, a reload) leaves the set at once, not at its next heartbeat.
+   */
   const streamEnders = new Set<() => void>();
   const tokenDelayMs = options.tokenDelayMs ?? 5;
   // The human as `/me` answers (`options.me` shapes the answer only); the one device row this
@@ -3112,7 +3115,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   });
   // w8j-carried-rest (W8i-rv8-connectedpill): end every open install-wide stream, as a daemon
   // that stops does. A browser test that also refuses the window's next requests (page.route)
-  // sees what a person sees when Forerunner's background service stops.
+  // sees what a person sees when Forerunner's background service stops. Both count only streams
+  // whose client is still there: the stream of a page an earlier test closed is not one.
   app.get("/__test/streams", (c) => c.json({ open: streamEnders.size }));
   app.post("/__test/end-streams", (c) => {
     const ended = streamEnders.size;
@@ -12931,9 +12935,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         void stream.writeSSE({ event, data: JSON.stringify(data) });
       };
       state.listeners.add(listener);
+      // The client went: the stream leaves what /__test/streams counts and /__test/end-streams
+      // ends at once, and its loop stops now, not at its next heartbeat (up to `heartbeatMs`
+      // later). Before, e2e/connection.spec.ts's wait for an open stream could be met by the
+      // stream of the page the test before had closed, which then left the set before
+      // end-streams ran (it ended nothing), or was the only stream it ended
+      // (fake-daemon-streams.test.ts).
       stream.onAbort(() => {
-        open = false;
         state.listeners.delete(listener);
+        streamEnders.delete(endNow);
+        endNow();
       });
       await stream.writeSSE({
         event: "inbox.changed",

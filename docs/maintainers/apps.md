@@ -382,9 +382,14 @@ stream opening again, calls `onUp`. A probe that answers leaves the browser's ow
 it (one probe at a time). Tests: shell.test.tsx "w8j-carried-rest, wave 8: the connection pill
 follows the live stream" (a stream lost with the daemon down reads "not connected" and one
 /health read; with the daemon up, "connecting" then "connected" when the stream opens), and the
-browser test e2e/connection.spec.ts (the fake's `POST /__test/end-streams` ends the open
+browser test e2e/connection.spec.ts (it waits for its own window's `/events` response and for
+the fake to count an open stream; the fake's `POST /__test/end-streams` then ends the open
 streams as a stopped daemon's process does while `page.route` refuses every request: "not
-connected" within 4 s, "connected" within 12 s of the service answering). The live
+connected" within 4 s, "connected" within 12 s of the service answering). The fake counts and
+ends only streams whose client is still there: a stream whose page closed leaves the count the
+moment its client goes, not at its next heartbeat (before, the stream of the page the test
+before had closed could meet the wait and then leave before end-streams, which ended nothing:
+the flake of 5 and 20 Dec; apps/ui/test/fake-daemon-streams.test.ts). The live
 session view (`SessionPage`) does not subscribe to a session that has ended (`ENDED`:
 completed, stopped, failed, killed; the daemon ends that stream, so an EventSource would
 reconnect and the fallback poll for good) and shows no stream badge (its status says it ended); a session that ends while

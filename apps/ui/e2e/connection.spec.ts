@@ -16,11 +16,21 @@ test("the connection pill says 'not connected' when the service stops, and 'conn
   page,
   request,
 }) => {
+  // This window's own live stream. The pill says "connected" from the first /health read, and
+  // the window opens /events only after its first reads, so the wait below must not be met by
+  // anything else: before, it could be met by the stream of the page the test before had just
+  // closed, and page.route below then refused this window's stream before it opened (5 and
+  // 20 Dec: end-streams ended nothing, or only that closed stream).
+  const live = page.waitForResponse((r) => {
+    const url = new URL(r.url());
+    return url.origin === daemonUrl() && url.pathname === "/events" && r.status() === 200;
+  });
   await page.goto("/");
   const pill = page.getByTestId("connection-status");
   await expect(pill).toHaveText("connected");
+  await live;
   const headers = { Authorization: `Bearer ${process.env.FORERUNNER_UI_FAKE_TOKEN ?? ""}` };
-  // The window's live stream is open (the pill says "connected" from the first /health read).
+  // The window's live stream is open, as the fake counts it.
   await expect
     .poll(
       async () =>

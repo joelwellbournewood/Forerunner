@@ -2972,9 +2972,18 @@ order, as the live model does (`testenv/test/bench-role-player.test.ts`); the fa
 (before, a session that ended first sent it down an "already Done" branch under load).
 `GET /__test/streams` counts the open install-wide `/events` streams and `POST
 /__test/end-streams` ends them, as a stopped daemon's process does (w8j-carried-rest,
-W8i-rv8-connectedpill): `apps/ui/e2e/connection.spec.ts` waits for an open stream, refuses every
-request of the page with `page.route(..., abort("connectionrefused"))`, ends the streams and
-reads the header's pill ("not connected", then "connected" once the route is lifted).
+W8i-rv8-connectedpill): `apps/ui/e2e/connection.spec.ts` waits for its own window's `/events`
+response and for an open stream, refuses every request of the page with `page.route(...,
+abort("connectionrefused"))`, ends the streams and reads the header's pill ("not connected",
+then "connected" once the route is lifted). Both routes count only streams whose client is still
+there: when a client goes (a page closed, a reload) the fake takes its stream out of the count at
+once and stops its loop, not at its next heartbeat. Before, a closed page's stream stayed counted
+for up to `heartbeatMs` (1 s), so the spec's wait could be met by the stream of the page
+`chat.spec.ts` had just closed; `page.route` then refused the window's own stream before it
+opened, and end-streams ended only the closed stream (a pass that proved nothing) or, when that
+stream left between the wait and end-streams, nothing (the failures of 5 and 20 Dec, `ended: 0`).
+`apps/ui/test/fake-daemon-streams.test.ts` checks it over a real socket: a stream whose client
+went leaves the count, end-streams then ends nothing, and ends exactly the next window's stream.
 
 `scripts/bench/` starts the real daemon (`fr daemon` on an isolated `FORERUNNER_HOME`) and the
 real UI dev server, and gives Playwright scripts a recorder (`recorder.cjs`: `openApp`, `step`
