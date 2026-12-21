@@ -164,8 +164,10 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
     // line. The tasks it skipped are plain ready rows (no card, no wake), and the next session
     // has no note of the share until a call of its own meets it. So the words say what the
     // person does, never "it goes on once ...", the 100% stop's words for a paused card that
-    // does wait for the reset.
-    const way = "press Start again once your subscription's usage resets";
+    // does wait for the reset. The share is the month's, against the subscription's allowance
+    // (Settings -> Claude subscription allowance), so a reset of Claude's own usage limit does
+    // not lift it: the allowance or next month does.
+    const way = "raise its allowance in Settings, or wait for next month, then press Start again";
     const said = events.filter((e) => e.type === "session.budget_line");
     expect(said).toHaveLength(1);
     expect(said[0]?.payload.text).toBe(
@@ -219,7 +221,7 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
       [],
     );
     expect(first.stopReason).toBe("budget_plan_line");
-    // A Start before the usage resets: the new session has no note of the share and the boundary
+    // A Start before the allowance is raised or the month turns: the new session has no note of the share and the boundary
     // reads only the month and the project, so "Second" starts; its call meets the line again,
     // and "Third" waits. Nothing started by itself in between.
     const ran: string[] = [];

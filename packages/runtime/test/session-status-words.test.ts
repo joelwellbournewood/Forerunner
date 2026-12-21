@@ -332,9 +332,11 @@ describe("R0-16 (U-116): the 80% line of an outer limit, in words", () => {
     );
     // Past the subscription's line nothing goes on by itself (no card, no wake: the tasks are
     // plain ready rows), so the words say what the person does; "it goes on once ..." is the
-    // 100% stop's, whose paused card does wait for the reset.
+    // 100% stop's, whose paused card does wait for the reset. The share is the month's (its
+    // allowance is per month, Settings -> Claude subscription allowance), so its way out is that
+    // allowance or next month, never a reset of Claude's own usage limit.
     expect(lineSentence("plan", undefined, true)).toBe(
-      "No new task started past 80% of your Claude subscription's share: press Start again once your subscription's usage resets.",
+      "No new task started past 80% of your Claude subscription's share: raise its allowance in Settings, or wait for next month, then press Start again.",
     );
     expect(lineSentence("plan", undefined, true)).not.toMatch(/goes on/);
     // The log names the tasks that did not start, at most three, then how many more.
@@ -351,7 +353,7 @@ describe("R0-16 (U-116): the 80% line of an outer limit, in words", () => {
       '"A", "B", "C" and 2 more did not start: no new task starts past 80% of the project\'s budget of CHF 1.00; raise it in Settings.',
     );
     expect(outerLineLogText({ level: "plan", capUsdMicro: 1 }, ["A", "B"], 0.8)).toBe(
-      '"A" and "B" did not start: no new task starts past 80% of your Claude subscription\'s share; press Start again once your subscription\'s usage resets.',
+      '"A" and "B" did not start: no new task starts past 80% of your Claude subscription\'s share; raise its allowance in Settings, or wait for next month, then press Start again.',
     );
   });
 
