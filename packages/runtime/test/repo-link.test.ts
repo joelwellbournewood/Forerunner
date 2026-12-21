@@ -56,6 +56,11 @@ const REPOSITORIES: [string, { owner: string; name: string }][] = [
   // A managed user's repository on an enterprise: the login ends in `_` and the short code.
   ["alice_acme/site", { owner: "alice_acme", name: "site" }],
   ["https://github.com/alice_acme/site.git", { owner: "alice_acme", name: "site" }],
+  // An older account's login that ends in a hyphen (GitHub took such logins once). New project's
+  // link check refuses it, but the Data tab's import adds it to the project as `owner/name`, and
+  // the readers before the one rule took it.
+  ["old-account-/site", { owner: "old-account-", name: "site" }],
+  ["https://github.com/old-account-/site.git", { owner: "old-account-", name: "site" }],
 ];
 
 describe("U-115: a project's link names a repository on GitHub only when it is one (R0-15)", () => {
@@ -97,6 +102,16 @@ describe("U-115: a project's link names a repository on GitHub only when it is o
     expect(isFolderLink(link)).toBe(true);
     expect(repositoryOfLink(link)).toBeNull();
   });
+
+  // A dot is in no GitHub login, so `github.com/site` is no `owner/name` (the readers before the
+  // one rule took `github.com` as the owner).
+  it.each(["github.com/site", "a.b/site", "site", "https://github.com/o"])(
+    "the one rule reads %s as neither a folder nor a repository",
+    (link) => {
+      expect(isFolderLink(link)).toBe(false);
+      expect(repositoryOfLink(link)).toBeNull();
+    },
+  );
 
   it.each(REPOSITORIES)(
     "the one rule reads %s as no folder and as its repository",

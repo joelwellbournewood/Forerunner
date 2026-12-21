@@ -5901,10 +5901,13 @@ describe("U-115 (R0-15): a project linked to a folder on this computer is never 
         },
       },
     );
-    const askedAboutTheFolder = () =>
+    // A folder names no repository, so GitHub is asked about none: no repository read
+    // (`/repos/...`) and no git command (`/<owner>/<name>.git/...`), whichever part of the path a
+    // reader might take for an owner or a name (the cloud runner's reader took `/tmp`).
+    const askedAboutARepository = () =>
       host
         .requests()
-        .filter((r) => /fr4-work|watch-check/i.test(r.path))
+        .filter((r) => r.path.startsWith("/repos/") || /\.git(?:\/|$)/.test(r.path))
         .map((r) => `${r.method} ${r.path} ${r.status}`);
     try {
       const project = await client.createProject({
@@ -5915,7 +5918,7 @@ describe("U-115 (R0-15): a project linked to a folder on this computer is never 
         intake: true,
       });
       await rt.intake.inFlight(project.id);
-      expect(askedAboutTheFolder(), "after planning").toEqual([]);
+      expect(askedAboutARepository(), "after planning").toEqual([]);
       const me = await client.me();
       const card = (await client.inbox(me.id)).requests.find(
         (r) => r.projectId === project.id && r.status === "open",
@@ -5966,7 +5969,7 @@ describe("U-115 (R0-15): a project linked to a folder on this computer is never 
       await client.docs(project.id);
       await client.projectPullRequests(project.id);
       await client.onGitHub(project.id).catch(() => null);
-      expect(askedAboutTheFolder(), "after Approve and start, the session and the pages").toEqual(
+      expect(askedAboutARepository(), "after Approve and start, the session and the pages").toEqual(
         [],
       );
     } finally {
@@ -5976,4 +5979,73 @@ describe("U-115 (R0-15): a project linked to a folder on this computer is never 
       rmSync(work, { recursive: true, force: true });
     }
   }, 240_000);
+
+  it("a repository the Data tab imports whose owner is an older account's login ending in a hyphen stays the project's repository: the Overview names it and reads its pull requests from GitHub", async () => {
+    // The one rule reads a link's owner as a GitHub login. GitHub took logins that end in a
+    // hyphen once; New project's link check refuses them, but the Data tab's import adds such a
+    // repository to the project as `owner/name`, and the readers before the one rule took it.
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-u115h-"));
+    const clock = new SystemClock();
+    const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
+    host.createUser({ login: "old-account-", name: "Old account", email: "old@example.test" });
+    await host.createRepo({
+      owner: "old-account-",
+      name: "site",
+      private: false,
+      defaultBranch: "main",
+      initialFiles: { "README.md": "# site\n" },
+    });
+    const token = host.createToken({
+      owner: "old-account-",
+      kind: "classic",
+      scopes: ["repo"],
+    }).token;
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const vault = new MemoryVault();
+    await vault.set(SECRET_NAMES.github, token);
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault,
+        tryIt: false,
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "Europe/Zurich",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        },
+      },
+    );
+    try {
+      const project = await client.createProject({ name: "Old site", goal: "The old site" });
+      const imported = await client.importProject(project.id, {
+        source: "github",
+        locator: "old-account-/site",
+      });
+      expect(imported.repository).toMatchObject({ slug: "old-account-/site" });
+      const listed = await client.projectPullRequests(project.id);
+      expect(listed.repository?.fullName).toBe("old-account-/site");
+      expect(listed.error).toBeNull();
+      expect(
+        host
+          .requests()
+          .filter((r) => r.path === "/repos/old-account-/site/pulls")
+          .map((r) => `${r.method} ${r.path} ${r.status}`),
+      ).toEqual(["GET /repos/old-account-/site/pulls 200"]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await host.stop();
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 120_000);
 });
