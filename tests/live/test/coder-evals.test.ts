@@ -11,6 +11,7 @@ import {
 } from "@forerunner/runtime";
 import { FakeProvider, type ScriptedReply, textReply } from "@forerunner/testenv";
 import { afterEach, describe, expect, it } from "vitest";
+import type { Refusal } from "../src/budget.ts";
 import {
   CODER_BAR,
   CODER_EVAL_TASKS,
@@ -49,8 +50,8 @@ import { writeReport } from "../src/report.ts";
  * allowed here, never in the live run). Checks the task choice, `maxTasks`, the bar's reasons,
  * the per-task cost from the metered calls and the report's fields, with the prompt version
  * and the system prompt's hash read from the registry and each request; the live run's split
- * in two parts (each part's report written as it ends, the budget guard before each part) and
- * the combine that judges the bar over both.
+ * in two parts (each part's report written as it ends with the calls the live budget refused
+ * during it, the budget guard before each part) and the combine that judges the bar over both.
  */
 
 const MODEL = "fake-sonnet";
@@ -442,6 +443,7 @@ describe("live-9 coder evals, dry run (scripted provider, process stand-in, no n
         run?: string;
         tasks?: string[];
         reasons?: string[];
+        refusals?: Refusal[];
       },
     ) => {
       if (!p) throw new Error("no part");
@@ -476,13 +478,20 @@ describe("live-9 coder evals, dry run (scripted provider, process stand-in, no n
         })),
         wallMs: 1,
         reasons: o.reasons ?? [],
+        refusals: o.refusals ?? [],
       };
       writeReport(dir, `coder-evals-part${p.part}`, report);
     };
     const judge = () => combineCoderParts({ files, run, tasks: ten });
     write(parts[0], { passed: 5, failed: 0 });
     write(parts[1], { passed: 5, failed: 0 });
-    expect(judge()).toMatchObject({ decided: 10, passRate: 1, pass: true, reasons: [] });
+    expect(judge()).toMatchObject({
+      decided: 10,
+      passRate: 1,
+      pass: true,
+      reasons: [],
+      refusals: [],
+    });
     expect(judge().perTask.map((t) => t.task)).toEqual(ten.map((t) => t.id));
     write(parts[1], { passed: 4, failed: 1 });
     expect(judge()).toMatchObject({ decided: 10, passRate: 0.9, pass: true, reasons: [] });
@@ -504,6 +513,34 @@ describe("live-9 coder evals, dry run (scripted provider, process stand-in, no n
     expect(judge().reasons).toEqual([
       `the parts chose ${[...firstFive, ...firstFive].join(", ")}; the harness chose ${ten.map((t) => t.id).join(", ")}`,
     ]);
+    // A call the live budget refused in part 1 fails the run, named, whatever the pass rate,
+    // and the refusal is in the combined report.
+    const refused: Refusal = {
+      at: "2026-12-21T06:30:00.000Z",
+      model: MODEL,
+      estimateUsd: 0.168,
+      reason:
+        "a call on fake-sonnet estimated at USD 0.1680 would take this run to USD 5.0500, over the per-run cap of USD 5.0000 (this run USD 4.8820, in flight USD 0.0000, ledger total USD 4.8820)",
+      snapshot: {
+        capUsd: 100,
+        runCapUsd: 5,
+        ledgerUsd: 4.882,
+        runUsd: 4.882,
+        inFlightUsd: 0,
+        remainingUsd: 95.118,
+        remainingRunUsd: 0.118,
+        warnedCap: false,
+        warnedRun: true,
+      },
+    };
+    write(parts[0], { passed: 5, failed: 0, refusals: [refused] });
+    write(parts[1], { passed: 5, failed: 0 });
+    const withRefusal = judge();
+    expect(withRefusal).toMatchObject({ decided: 10, passRate: 1, pass: false });
+    expect(withRefusal.reasons).toEqual(["part 1 had 1 refused call(s)"]);
+    expect(withRefusal.refusals).toEqual([{ part: 1, ...refused }]);
+    const file = writeReport(dir, "coder-evals-run1", withRefusal);
+    expect(JSON.parse(readFileSync(file, "utf8")).refusals).toEqual([{ part: 1, ...refused }]);
   });
 
   it("the budget guard before each part: part 2 does not start when what part 1 spent leaves less of the run cap than part 2's ceiling", async () => {
@@ -543,6 +580,57 @@ describe("live-9 coder evals, dry run (scripted provider, process stand-in, no n
     });
     expect(all.reasons).toContain(`part 2 did not run: ${two.report.skipped}`);
     expect(all.pass).toBe(false);
+  });
+
+  it("a call the live budget refuses in part 1: part 1's report lists it, part 2's own list stays empty, and the combine fails naming part 1", async () => {
+    const [t1, t2, t3] = coderEvalTasks(registry, 3);
+    if (!t1 || !t2 || !t3) throw new Error("three tasks expected");
+    // Parts of two tasks, then one, under a per-run cap of USD 1 (part 1's ceiling): coder-001's
+    // last call reports 95,000 tokens written (USD 0.95 at the dry run's prices, over its own
+    // USD 0.50), so coder-002's first call no longer fits what is left of the run and the live
+    // budget refuses it. Part 2 then does not start (its guard); its report lists no refusal.
+    const { lp } = meteredDryRun([...costlyRightReplies(t1, 95_000), ...rightReplies([t2, t3])], {
+      runCapUsd: 1,
+    });
+    const s = await standIn(lp, 3);
+    const [p1, p2] = coderEvalParts(s.tasks, 2);
+    if (!p1 || !p2) throw new Error("two parts expected");
+    expect([p1.tasks.map((t) => t.id), p2.tasks.map((t) => t.id)]).toEqual([
+      [t1.id, t2.id],
+      [t3.id],
+    ]);
+    const dir = tempDir("fr-live-dry-coder-refused-");
+    const one = await runCoderPart(s, p1, { dir, run: lp.run, estimate: partEstimate(lp, p1) });
+    console.log(
+      `dry run refusal in part 1: ${one.report.refusals.map((x) => x.reason).join("; ")}; ${one.report.error ?? one.report.reasons.join("; ")}`,
+    );
+    expect(one.report.skipped).toBeUndefined();
+    expect(
+      lp.provider.calls.filter((c) => c.status === "refused").map((c) => taskOfLabel(c.label)),
+    ).toEqual([t2.id]);
+    expect(lp.budget.refusals).toHaveLength(1);
+    expect(one.report.refusals).toEqual(lp.budget.refusals);
+    expect(one.report.refusals[0]?.model).toBe(MODEL);
+    expect(one.report.refusals[0]?.reason).toMatch(/over the per-run cap of USD 1\.0000/);
+    expect(JSON.parse(readFileSync(one.file, "utf8")).refusals).toEqual(one.report.refusals);
+
+    const two = await runCoderPart(s, p2, { dir, run: lp.run, estimate: partEstimate(lp, p2) });
+    expect(two.report.skipped).toMatch(/^live-9-coder-evals part 2 refused to start: /);
+    // The run's refusal list still holds part 1's call; part 2's own list does not.
+    expect(lp.budget.refusals).toHaveLength(1);
+    expect(two.report.refusals).toEqual([]);
+    expect(JSON.parse(readFileSync(two.file, "utf8")).refusals).toEqual([]);
+
+    const all = combineCoderParts({ files: [one.file, two.file], run: lp.run, tasks: s.tasks });
+    console.log(`dry run refusal, combined: ${all.reasons.join("; ")}`);
+    expect(all.pass).toBe(false);
+    expect(all.reasons.filter((r) => r.includes("refused call"))).toEqual([
+      "part 1 had 1 refused call(s)",
+    ]);
+    expect(all.reasons).toContain(`part 2 did not run: ${two.report.skipped}`);
+    expect(all.refusals).toEqual(lp.budget.refusals.map((x) => ({ part: 1, ...x })));
+    const file = writeReport(dir, "coder-evals-run1", all);
+    expect(JSON.parse(readFileSync(file, "utf8")).refusals).toEqual(all.refusals);
   });
 
   it("a part stopped by its signal (the test's timeout) writes its report; the next part still runs when the run cap allows it", async () => {

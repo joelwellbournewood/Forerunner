@@ -23,6 +23,7 @@ import { composeSandbox } from "@forerunner/runtime/daemon/sandbox-wiring";
 import { fileTools } from "@forerunner/runtime/daemon/tools";
 import { withHelpersSection } from "@forerunner/runtime/helpers/prompt";
 import type { EngineDetection } from "@forerunner/runtime/sandbox/detect";
+import type { Refusal } from "./budget.ts";
 import { shortSha } from "./critic-skills.ts";
 import { estimateSpend, type PlannedCalls, preflight, type SpendEstimate } from "./estimate.ts";
 import { type LiveProvider, removeTreeOrWarn, repositoryRegistryDir } from "./harness.ts";
@@ -43,8 +44,9 @@ import { writeReport } from "./report.ts";
  * The live run is split in two parts of {@link CODER_PART_SIZE} tasks (coder-001 to 005, coder-006
  * to 010), each its own test under the test timeout: a part runs the runner on a copy of the eval
  * set that holds only its tasks' files (`evalSetView`), writes its report as soon as it ends
- * (`runCoderPart`, `coder-evals-part<n>.json`), and is checked on the harness conditions only;
- * the bar is judged over both parts' reports (`combineCoderParts`).
+ * (`runCoderPart`, `coder-evals-part<n>.json`, with the calls the live budget refused while that
+ * part ran), and is checked on the harness conditions only; the bar is judged over both parts'
+ * reports (`combineCoderParts`), and a part with a refused call fails it.
  *
  * Used by `test/live-9-coder-evals.live.test.ts` (live) and `test/coder-evals.test.ts` (the
  * offline dry run: a scripted provider on two tasks, the process stand-in allowed).
@@ -216,9 +218,11 @@ export async function openCoderEvals(opts: {
   maxTasks: number;
   sandbox: CoderSandbox;
   /**
-   * Default: `repositoryRegistryDir()`, which goes through `resolveRegistryDir` and so reads
-   * `FORERUNNER_REGISTRY_DIR` first, as the daemon does; without it, the checkout's
-   * `evals/registry`.
+   * Default: `repositoryRegistryDir()`, which goes through `resolveRegistryDir` as the daemon
+   * does: `FORERUNNER_REGISTRY_DIR` first; without it, the checkout's `evals/registry`, unless the
+   * checkout carries the bundled-runtime marker (`runtime.json`, the runtime a desktop installer
+   * carries): then, and when no checkout is found, the app-data registry
+   * (`appDirs().data/registry`).
    */
   registryDir?: string;
   env?: NodeJS.ProcessEnv;
@@ -482,6 +486,11 @@ export interface CoderPartReport {
   wallMs: number;
   /** The harness conditions this part did not meet (the bar is judged over both parts). */
   reasons: string[];
+  /**
+   * The calls the live budget refused while this part ran (`budget.refusals` from the part's
+   * start), never an earlier part's.
+   */
+  refusals: Refusal[];
   /** The part did not finish: what stopped it (a timeout's abort, a refusal, an error). */
   error?: string;
   /** The part did not start: why (the budget guard's refusal). */
@@ -517,7 +526,9 @@ export function coderPartEstimate(
  * the live budget and the per-run cap still have, after what earlier parts spent: a refusal
  * starts nothing and the report says so), then the part's tasks through the runner, checked on
  * the harness conditions. The report is written as soon as the part ends, whether it finished,
- * was stopped (`signal`) or failed, with the per-task cost of whatever its tasks spent.
+ * was stopped (`signal`) or failed, with the per-task cost of whatever its tasks spent and the
+ * calls the live budget refused during the part (the guard's refusal to start is not one: it
+ * records none, and the report says `skipped`).
  */
 export async function runCoderPart(
   s: CoderEvalSession,
@@ -537,6 +548,8 @@ export async function runCoderPart(
     ...(opts.estimate ? { estimate: opts.estimate } : {}),
   };
   const from = s.lp.provider.calls.length;
+  const refusedFrom = s.lp.budget.refusals.length;
+  const refusals = (): Refusal[] => s.lp.budget.refusals.slice(refusedFrom);
   const started = Date.now();
   const unfinished = (key: "error" | "skipped", why: string): CoderPartReport => {
     const perTask = perTaskCosts(s.lp.provider.calls.slice(from), part.tasks);
@@ -553,6 +566,7 @@ export async function runCoderPart(
       perTask,
       wallMs: Date.now() - started,
       reasons: [],
+      refusals: refusals(),
       ...(key === "error" ? { error: why } : { skipped: why }),
     };
   };
@@ -587,6 +601,7 @@ export async function runCoderPart(
         perTask: r.perTask,
         wallMs: r.wallMs,
         reasons: r.check.reasons,
+        refusals: refusals(),
       };
     } catch (e) {
       report = unfinished("error", errorMessage(e));
@@ -612,14 +627,17 @@ export interface CoderCombined {
   bar: CoderBar;
   pass: boolean;
   reasons: string[];
+  /** Every call the live budget refused, from the parts' reports, each with its part. */
+  refusals: (Refusal & { part: number })[];
 }
 
 /**
  * Reads the parts' reports from disk and judges the bar over them: a missing report, a report
- * from another run, a part that did not run or did not finish, and each part's unmet harness
- * conditions are reasons; with every part read, the parts must have run exactly the chosen
- * tasks in order; then the bar over the totals (fewer than `bar.minDecided` decided tasks, or a
- * pass rate under `bar.passRate`, fails).
+ * from another run, a part that did not run or did not finish, a part with a call the live
+ * budget refused ("part <n> had <k> refused call(s)", the refusals copied into the result), and
+ * each part's unmet harness conditions are reasons; with every part read, the parts must have
+ * run exactly the chosen tasks in order; then the bar over the totals (fewer than
+ * `bar.minDecided` decided tasks, or a pass rate under `bar.passRate`, fails).
  */
 export function combineCoderParts(opts: {
   files: readonly string[];
@@ -630,6 +648,7 @@ export function combineCoderParts(opts: {
   const bar = opts.bar ?? CODER_BAR;
   const reasons: string[] = [];
   const parts: CoderPartReport[] = [];
+  const refusals: CoderCombined["refusals"] = [];
   opts.files.forEach((file, i) => {
     const n = i + 1;
     if (!existsSync(file)) {
@@ -644,6 +663,10 @@ export function combineCoderParts(opts: {
     parts.push(r);
     if (r.skipped) reasons.push(`part ${n} did not run: ${r.skipped}`);
     if (r.error) reasons.push(`part ${n} did not finish: ${r.error}`);
+    if (r.refusals.length > 0) {
+      reasons.push(`part ${n} had ${r.refusals.length} refused call(s)`);
+      refusals.push(...r.refusals.map((x) => ({ part: n, ...x })));
+    }
     for (const why of r.reasons) reasons.push(`part ${n}: ${why}`);
   });
   const want = opts.tasks.map((t) => t.id);
@@ -673,6 +696,7 @@ export function combineCoderParts(opts: {
     bar,
     pass: reasons.length === 0,
     reasons,
+    refusals,
   };
 }
 

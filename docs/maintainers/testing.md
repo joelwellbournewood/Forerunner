@@ -2395,20 +2395,23 @@ config's 30 minute test timeout: a part's runner reads a copy of the eval set th
 its tasks' files (`evalSetView`, the files copied byte for byte under their own names, so the
 order is the set's), and the part writes `coder-evals-part<n>.json` as soon as it ends (totals,
 pass rate, the runner's cost and the metered cost, per-task calls, cost and tokens, the harness
-reasons, and `error` or `skipped` when it did not finish or did not start). Each part is held
+reasons, the calls the live budget refused while that part ran (`refusals`, never an earlier
+part's), and `error` or `skipped` when it did not finish or did not start). Each part is held
 to the harness conditions: the runner ran exactly the part's tasks (a task id that two eval
 files carry is copied twice and run twice, which only this count names), every request came
 from one of them and carried the registry's coder system prompt (its hash; the report names the
 version, `coder@<version>+<hash>`), every task made at least one call, and no task spent more
 than its own budget in the eval set (its metered calls against `brief.budgetUsdMicro`, USD 0.50
 for each of the ten; an overspend fails with "task <id> spent USD <x>, over its budget of USD
-0.50", and the per-task cost in the reports carries `budgetUsd`). The third test reads
-both part reports from the report directory and judges the bar over the ten
-(`combineCoderParts`): a pass rate of at least 0.9 over at least 10 decided tasks; a missing
-report, a report from another run, a part that did not run or did not finish, a harness
-condition a part did not meet, or parts that together ran other tasks than the ten chosen,
-fail it. The runner returns totals only, so each task's calls, cost and tokens are read from
-the metered calls (the runner labels them `eval <task> on <model> at <effort>`). Estimate:
+0.50", and the per-task cost in the reports carries `budgetUsd`). A part's test also fails on
+a call the live budget refused during that part (its report's own `refusals`, so a refusal in
+part 1 does not fail part 2's test). The third test reads both part reports from the report
+directory and judges the bar over the ten (`combineCoderParts`): a pass rate of at least 0.9
+over at least 10 decided tasks; a missing report, a report from another run, a part that did
+not run or did not finish, a part with a refused call ("part <n> had <k> refused call(s)"), a
+harness condition a part did not meet, or parts that together ran other tasks than the ten
+chosen, fail it. The runner returns totals only, so each task's calls, cost and tokens are read
+from the metered calls (the runner labels them `eval <task> on <model> at <effort>`). Estimate:
 expected about USD 3, ceiling USD 5.00 (the ten task budgets of USD 0.50; each task's session
 stops at its own), so the per-run cap must be at least USD 5. The budget guard with two parts:
 `beforeAll` checks the USD 5.00 ceiling against what the live budget and the per-run cap have
@@ -2418,8 +2421,8 @@ and is written as the part's `skipped`. A part that fails or times out still wri
 (the test's `signal` stops the runner, and the next part waits until it has stopped), and part
 2 then runs only if the run cap still covers its USD 2.50. Reports `coder-evals-part1.json`,
 `coder-evals-part2.json`, `coder-evals-run1.json` (the combined totals, pass rate, per-task
-cost, the bar's reasons) and `coder-evals-live.json` (the estimate, both part reports, the
-combined result, the ledger and every call).
+cost, the bar's reasons, every refused call with its part) and `coder-evals-live.json` (the
+estimate, both part reports, the combined result, the ledger and every call).
 
 ### Measured on 2026-10-20
 
@@ -2591,10 +2594,10 @@ is `pnpm --filter @forerunner/live test`, which skips every live case).
 
 ### Tests
 
-`pnpm --filter @forerunner/live test`: the unit tests in 11 files and the dry-run cases of
-`live-5`, `live-6` and `live-7` (the effort probe, `probe.test.ts`: one request at
-the effort and `max_tokens` 64 through the metered provider and in the ledger, a rejection
-failing with the provider's reason, its ceiling at the model's prices; the cleanup,
+`pnpm --filter @forerunner/live test` runs the unit tests in 11 files and the dry-run cases of
+`live-5`, `live-6` and `live-7`. Between them they cover the effort probe, `probe.test.ts`:
+one request at the effort and `max_tokens` 64 through the metered provider and in the ledger, a
+rejection failing with the provider's reason, its ceiling at the model's prices; the cleanup,
 `cleanup.test.ts`: a tree that cannot be removed warns and returns false instead of throwing;
 the metered call record's `effort`, on sent and refused calls; the pre-run estimate, `estimate.test.ts`: the
 planned shapes priced at the cache-write and output rates from the billing table, an unknown
@@ -2642,7 +2645,7 @@ environment and nowhere else, `PreToolUse` denying a path outside the worktree, 
 the subscription source, `subscription` store rows, the key's ledger untouched, the USD 0 spend
 row with the note settled once, the audit row, the host-session scrub and the note of a killed
 run; the chat cache dry run in `live-5-chat-cache`: seven composed chat turns on the
-prefix-cache stand-in, the warm-up a cache write, every warm turn a read).
+prefix-cache stand-in, the warm-up a cache write, every warm turn a read.
 
 The dry runs of `live-8` and `live-9` are two of those unit files. `critic-skills.test.ts`
 (`live-8`): each case's right answer meets its bar on three scripted runs, with the headings,
@@ -2679,10 +2682,14 @@ one task each where part 1's report is on disk with its totals and per-task cost
 runs and before the combine (a combine then names part 2's missing report) and the combine of
 both refuses with "2 decided task(s); the bar needs at least 10", the combine over written
 part reports (ten decided at 1.0 and at 0.9 pass; 0.8 fails, nine decided fail, a part from
-another run, a part's unmet harness condition and parts that ran other tasks are named), the
-budget guard (part 1's last call reporting 75,000 tokens written under a USD 1 run cap: part 1
-over its task budget, part 2 refused before any call, its report `skipped`, the combine naming
-it), a part stopped by its
+another run, a part's unmet harness condition and parts that ran other tasks are named, and a
+part report with a refused call fails with "part 1 had 1 refused call(s)", the refusal in the
+combined report), the budget guard (part 1's last call reporting 75,000 tokens written under a
+USD 1 run cap: part 1 over its task budget, part 2 refused before any call, its report
+`skipped`, the combine naming it), a call the live budget refuses in part 1 (parts of two tasks and one under a USD 1 run cap:
+`coder-001`'s last call reports 95,000 tokens written, so `coder-002`'s first call no longer
+fits; part 1's report lists the refusal, part 2, which its guard then keeps from starting,
+lists none of its own, and the combine names part 1's), a part stopped by its
 signal writing its report with `error` while part 2 still runs, the container sandbox not
 ready refused before any call, and the estimate for ten tasks under their USD 5 ceiling. On
 Windows: the grader's commands are the eval files' own argv arrays (`node

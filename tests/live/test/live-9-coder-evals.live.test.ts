@@ -37,9 +37,11 @@ import { liveEnabled, reportDir, SKIP_REASON, writeReport } from "../src/report.
  * tasks, every request carries the registry's coder prompt (the report names its version,
  * `coder@<version>+<hash>`), every task made at least one call, and no task's metered cost is
  * over its own budget in the eval set (USD 0.50 each; the reason names the task and both
- * figures). The third test reads both
+ * figures); and no call of the part was refused by the live budget (the report lists the
+ * refusals made while that part ran, never an earlier part's). The third test reads both
  * part reports and judges the bar over the ten (`coder-evals-run1.json`): a pass rate of at
- * least 0.9 over at least 10 decided tasks.
+ * least 0.9 over at least 10 decided tasks, and no part with a refused call ("part <n> had <k>
+ * refused call(s)", the refusals written into the combined report).
  *
  * The budget guard: before any call, the ten tasks' budgets together (USD 5, the ceiling) must
  * fit in what the live budget and the per-run cap have left; before each part, that part's
@@ -145,12 +147,14 @@ describe(`live-9 coder evals on the first ${CODER_EVAL_TASKS} coder tasks in ${P
         reports.push(report);
         console.log(
           `part ${n}: ${report.skipped ? `did not run: ${report.skipped}` : report.error ? `did not finish: ${report.error}` : `${report.passed} passed, ${report.failed} failed, ${report.needsModel} left to the critic, USD ${report.meteredUsd.toFixed(4)}`}; ` +
-            `${report.reasons.length ? report.reasons.join("; ") : "harness conditions met"}; report ${file}`,
+            `${report.reasons.length ? report.reasons.join("; ") : "harness conditions met"}; ` +
+            `${report.refusals.length} refused call(s); report ${file}`,
         );
         expect(report.skipped).toBeUndefined();
         expect(report.error).toBeUndefined();
         expect(report.reasons).toEqual([]);
-        expect(p.budget.refusals).toEqual([]);
+        // This part's own refusals: one in an earlier part fails that part, not this one.
+        expect(report.refusals).toEqual([]);
       },
     );
   }
