@@ -167,7 +167,7 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
     // does wait for the reset. The share is the month's, against the subscription's allowance
     // (Settings -> Claude subscription allowance), so a reset of Claude's own usage limit does
     // not lift it: the allowance or next month does.
-    const way = "raise its allowance in Settings, or wait for next month, then press Start again";
+    const way = "press Start next month, or raise its allowance first";
     const said = events.filter((e) => e.type === "session.budget_line");
     expect(said).toHaveLength(1);
     expect(said[0]?.payload.text).toBe(
@@ -177,9 +177,12 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
     expect(res.summary).toContain(sentence);
     expect(res.summary).toContain('"Second" and "Third" did not start.');
     expect(res.summary).not.toMatch(/ready to continue|goes on/);
-    // The Inbox's Update says the same sentence.
+    // The Inbox's Update says the same sentence, whole: the one line keeps at most 120
+    // characters of what it adds after the gist (result.ts sessionUpdateLine), and a way out cut
+    // at "wait for next…" would hide what to do.
     const updates = (await w.store.message.inbox({ humanId: w.human })).map((m) => m.body);
     expect(updates.join(" | ")).toContain(sentence);
+    expect(updates.join(" | ")).not.toMatch(/…/);
     expect(updates.join(" | ")).not.toMatch(/goes on/);
     // The session's end notification (as compose builds its facts from the result) carries it.
     const note = sessionEnded(w.human, {

@@ -336,9 +336,13 @@ describe("R0-16 (U-116): the 80% line of an outer limit, in words", () => {
     // allowance is per month, Settings -> Claude subscription allowance), so its way out is that
     // allowance or next month, never a reset of Claude's own usage limit.
     expect(lineSentence("plan", undefined, true)).toBe(
-      "No new task started past 80% of your Claude subscription's share: raise its allowance in Settings, or wait for next month, then press Start again.",
+      "No new task started past 80% of your Claude subscription's share: press Start next month, or raise its allowance first.",
     );
     expect(lineSentence("plan", undefined, true)).not.toMatch(/goes on/);
+    // It fits whole in the Inbox's Update, which keeps at most 120 characters of what it adds
+    // after the gist (result.ts sessionUpdateLine).
+    for (const level of ["month", "project", "plan"] as const)
+      expect(lineSentence(level, 40_000_000, true).length, level).toBeLessThanOrEqual(120);
     // The log names the tasks that did not start, at most three, then how many more.
     expect(outerLineLogText({ level: "month", capUsdMicro: 1_250_000 }, ["A"], 0.8)).toBe(
       '"A" did not start: no new task starts past 80% of this month\'s cap of CHF 1.00; raise it in Settings, or wait for next month.',
@@ -353,7 +357,7 @@ describe("R0-16 (U-116): the 80% line of an outer limit, in words", () => {
       '"A", "B", "C" and 2 more did not start: no new task starts past 80% of the project\'s budget of CHF 1.00; raise it in Settings.',
     );
     expect(outerLineLogText({ level: "plan", capUsdMicro: 1 }, ["A", "B"], 0.8)).toBe(
-      '"A" and "B" did not start: no new task starts past 80% of your Claude subscription\'s share; raise its allowance in Settings, or wait for next month, then press Start again.',
+      '"A" and "B" did not start: no new task starts past 80% of your Claude subscription\'s share; press Start next month, or raise its allowance first.',
     );
   });
 
