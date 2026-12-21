@@ -492,6 +492,66 @@ lines, and A's bullet is one line longer than the one it replaces, so the JSON e
 changed no role prompt (its sentence is in the `submit_review` description). The live calibration
 with the real model is due on 1.7.0 at the independent final check.
 
+**Critic 1.8.0** (U-117, 2026-12-21; ADR 0104 amendment of 2026-12-21, new rules for the owner
+to confirm at hand-over). The live calibration subset of step 4, run R3a-01 (19:46 UTC on 21 Dec
+2026, `critic@1.7.0+587f0cd1`, tier 1, coder-001 to coder-010), caught 10 of 10 seeded defects
+and accepted only 8 of 10 clean outputs, under the 0.9 bar. Clean coder-008 and coder-010 came
+back `revise` at 72 because criteria 2 and 3 had no test of the worker's own (their reference
+outputs test criterion 1 only; the code is right), while clean coder-005 to coder-007, with no
+test at all, were accepted under "Change only the files named in the goal". 1.7.0's step 5 had
+one exception, keyed to the brief ("unless the brief leaves the tests to another task"), and
+called "a change that adds behaviour with no test" major: the model held a partial test major
+and excused an absent one by reading the file limit as that exception. It also credited step 5
+to the brief (coder-008: "The brief says new behaviour needs a test that runs it"; coder-010:
+"The brief's own rule"), which says no such thing. 1.8.0's step 5 decides in this order:
+
+1. **An ask.** Tests the brief, a criterion, the person's words, a note or a skill the work must
+   follow ask for are judged as that ask, whatever a file limit says: a test or case the ask
+   names and the work lacks is unmet (an unmet criterion is a high "Acceptance criterion not
+   met: " finding in code, so coder-032's "covers ms, s, m and h" marked unmet for a missing case
+   is sent back), and a gap it does not name is minor at most (coder-001's goal names
+   test/clamp.test.ts, not its cases). A line on how tests are written
+   or run, or what the code lets a test do (coder-007's "so the test can use node:test mock
+   timers"), asks for none. The critic's own skills ("Skills for your review") are never an ask:
+   they stay guidance (F24 part B fixup, item 3).
+2. **Left out.** Where nothing asks and one of those sources leaves tests out, to another task or
+   by an explicit limit such as "change only src/a.ts", a missing or partial test is no finding.
+   An outcome that lists the files it makes is not a limit.
+3. **Otherwise** (the app's own brief, "title: outcome" with no limit): new behaviour in code
+   comes with a test that runs it. None, or one that runs none of it, is a major finding, so the
+   live miss of 2026-11-01 (a "title: outcome" brief, no test) stays caught as in 1.7.0; one that
+   runs part of it is minor at most.
+4. **Step 4 decides where the person disagrees** (their words, notes and skills before the
+   plan's), and a brief's or criterion's limit never makes an added test widened scope; a limit
+   the person wrote themselves still applies through steps 4 and 7. The project's conventions
+   decide how tests are written, never whether.
+
+A new bullet under "## Rules" says every rule in the prompt is one of Forerunner's review rules
+("the review rules"): the critic never credits one to the brief, the goal, a criterion, the
+person's words, a note, a skill, the plan, the project or the worker, and quotes a line as a
+section's only when that section has it. It covers the rules under "What you are given" and
+"Grading" too, such as the linked file that is "this task's problem unless the brief leaves it to
+another task". A finding that leans on step 5 should name the review rules, not the brief (the
+live re-run shows whether it does); the user guide's Reviews paragraph says what those words
+mean. The body stays at the loader's 120 lines: the change adds nine lines (six for step 5, three
+for the bullet) and removes nine blank lines (after "# Critic", before and after "## What you are
+given", after "## How you review", "## Grading", "## What you return" and "## Rules", and before
+and after the JSON block); no other line changed besides the version, every new line is at most
+100 characters wide, and the next change to the prompt must shorten something. The system prompt
+with `SYSTEM_SUFFIX` grows from 9202 to 10066 characters (2301 to 2517 tokens by the fake
+provider's count, through the loader): the review price pin in `task-budget-all.test.ts` moves
+from [46_233, 107_673] to [46_773, 108_213], the UI's L4-money-112 figure from 1456% to 1460%,
+and the Alpha:10500 money edge in `real-daemon-session-log-money.test.ts` measures CHF 0.0697,
+still under its CHF 0.07 edge. Tests: `test/test-rule.test.ts` (T1 step 5 and T2 the bullet, both
+read from the system text the fake provider received; guards that a coder eval brief's file limit
+reaches the critic inside its own Brief section, and that a criterion naming test cases, marked
+unmet, sends the work back) and `test/calibration.test.ts` "U-117 (T3)" (below). They pin what the
+model is told and cannot show its verdict: **the behaviour proof is step 4's live R3a re-run on
+1.8.0** (the subset, then the full set, R3a-02 and R3a-03), and U-117 stays open until it passes.
+Calibration cannot see the "Otherwise" branch (Known issues, Open). The worker's own line
+(`TESTS_FOR_BEHAVIOUR`, `packages/runtime/src/loop/verification.ts`) is unchanged: under a file
+limit a worker that adds a test, or does not, is accepted either way.
+
 ### Rules in code (`rules.ts`)
 
 Applied to every verdict, tier 0 included, and recorded as `adjustments` so the review shows
@@ -864,7 +924,13 @@ this one, so the runner is loaded with a dynamic import (or injected through `ev
 review whose run did not complete keeps the run's error on its result (`ReviewOutput.runError`,
 `{ code, message }`, absent for a completed run) and each variant carries it
 (`CalibrationVariantResult.runError`), so the monthly job says a credential's hold in words
-instead of "(error)" (w8i-redo-minor-b, W8i-tc-heldreason).
+instead of "(error)" (w8i-redo-minor-b, W8i-tc-heldreason). Each variant also keeps its review's
+findings in words (`findingTexts`: `{ severity, description, where? }` for every finding, the
+model's and the code's, U-117), with the work directory and its bare name replaced by
+`<work dir>` exactly as in the check output (`workDirScrubber`), beside `findings`, which stays
+their count (the phase 3 gate reads the count). Before, the report kept only the count, so a miss
+or a false send-back of a live run could be read only from the review's summary (R3a-01's bar
+asks for the findings' text of each).
 
 Monthly (spec H.7 "so drift is visible", ADR 0060): the runtime's `CalibrationJob`
 (`packages/runtime/src/jobs/calibration.ts`, `runtime.md` "Monthly jobs") calls `calibrate()`
@@ -882,10 +948,11 @@ out).
   the system prompt. Every run stores the prompt version (`critic@<semver>+<sha8>`), so a change
   shows in the calibration report; bump `version` in the frontmatter with a change of meaning
   (1.1.0 is ADR 0042) and re-run the live calibration. Keep the prompt under 120 lines (the
-  registry loader enforces it). The prompt names the evidence sections, the three confidence
-  words and the escalation reasons; `test/evidence.test.ts` fails when they drift from
-  `EVIDENCE_SECTIONS` and `ESCALATION_REASONS`. The prompt may ask for care; it cannot loosen a
-  rule.
+  registry loader enforces it; never raise the limit). Since 1.8.0 the body is at 120 of 120 with
+  no blank line after a heading, so a new line needs another one shortened or removed. The
+  prompt names the evidence sections, the three confidence words and the escalation reasons;
+  `test/evidence.test.ts` fails when they drift from `EVIDENCE_SECTIONS` and
+  `ESCALATION_REASONS`. The prompt may ask for care; it cannot loosen a rule.
 - Escalation grounds: `rules.ts#escalationCheck` (the order and the matching); the reasons the
   model may give are `ESCALATION_REASONS` in `schema.ts`. A new ground needs a line there, a
   row in the rules table test and a prompt sentence.
@@ -994,6 +1061,17 @@ requires.
   confidence above the line, the defects are caught, and the evidence every review read
   carries the fixture in full, the verified heading, the files as a diff and the "nothing
   missing" close, and never `seeded_defect`, the driver's note or a work directory name.
+  "U-117 (T3)": the real coder-008 through `calibrate()` with its own checks, a scripted minor
+  finding that names the work folder: the clean row is an accept at 88 whose `findingTexts` holds
+  that finding at `low` with `<work dir>` in place of the folder, the seeded row holds it and the
+  code's high "Check failed: ... test/grader.test.ts", and the report on disk names neither folder.
+- `test-rule.test.ts` (U-117, critic 1.8.0): step 5 whole and its parts (the ask, "a missing or
+  partial test is no finding", "one that runs part of it, minor at most", "Step 4 decides where
+  the person disagrees") in the system text between steps 4 and 6, 1.7.0's words gone; the
+  review-rules bullet under "## Rules"; coder-005's and coder-008's file limit inside the
+  critic's own Brief section (the slice ends at "## Acceptance criteria", since the brief renders
+  its own "## Goal") with the changed files showing whether a test was added; coder-032's
+  criterion marked unmet giving revise with "Acceptance criterion not met: ".
 
 The phase 3 gate (catch at least 80% of seeded defects, pass at least 90% of clean work on the
 real eval sets with a live model) is run with `calibrate` over `loadEvalSet("evals/registry/evals/coder")`
@@ -1074,6 +1152,13 @@ and next to a pending approval).
 
 ### Open
 
+- Calibration does not measure step 5's "Otherwise" branch (U-117, `docs/status/BLOCKERS.md`).
+  All 20 golden coder briefs carry "Change only the files named in the goal" with a goal that
+  names its files (only coder-001 asks for a test file), so under 1.8.0 every golden coder case
+  falls in the ask branch or the left-out branch, and none has the app's own brief ("title:
+  outcome", no limit) where no test is a major finding. A regression there would pass the gate
+  unseen. The eval cases are not changed for this; step 4's R1 (real use) is where an untested
+  coder task under a plain app brief is watched, and `test-rule.test.ts` pins the branch's words.
 - The runtime's `CriticLoop` passes no `inputFiles`, `unavailable` or `limits` yet (ADR 0042):
   a production tier 1 review grades the diff with the project's check commands listed under
   "Checks not run at this tier" and the "nothing missing" close. Wiring the worker's run outcome

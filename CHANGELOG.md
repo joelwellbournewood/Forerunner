@@ -92,6 +92,19 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- The reviewer's test rule is rewritten so that correct code is not sent back for a test that
+  covers only part of it when the task's brief limits the change to named files, and so that the
+  review does not say your brief asked for tests when it did not. Before, a coder task whose brief
+  said "Change only the files named in the goal" came back "revise 72" because its own test
+  covered one criterion of three, while tasks under the same limit with no test at all were
+  accepted. Now, where nothing asks for tests and the brief limits the files, a missing or
+  partial test is not held against the work; tests a brief, a criterion, your words, a note or a
+  skill ask for are judged as that ask; and without a limit, new behaviour with no test is still
+  sent back, while a test that covers part of it is a minor point at most. A review that leans on
+  one of its own rules calls it "the review rules", never your brief (U-117, ADR 0104 amendment
+  of 2026-12-21, for the owner to confirm; critic 1.8.0). The calibration report also keeps each
+  review's findings in words. These are the reviewer's instructions; the live calibration run
+  that shows the reviewer follows them is still to come.
 - At 80% of this month's spending cap or a project's budget, no new task starts. Before, nothing
   you could see marked the 80% line (an internal warning was raised and nothing read it), the
   next task started anyway, and the session ended Done. Now the task that runs finishes and the

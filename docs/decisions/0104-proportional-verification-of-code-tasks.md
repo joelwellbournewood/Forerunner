@@ -216,3 +216,52 @@ once a check's deletion pulled the 5001st file into the look after the run.
    made; any are left in place" is said only with a check whose run wrote into the files the
    review watched. Said under every check of a large project, it told the person and the critic
    of new files no run had written.
+
+## Amendment 2026-12-21 (U-117, critic 1.8.0: the test rule; for the owner to confirm at hand-over)
+
+Point 5 has the critic's prompt say that new behaviour in code comes with a test. Critic 1.7.0
+said it with one exception, keyed to the brief ("unless the brief leaves the tests to another
+task"), and called a change with no test a major finding; it said nothing of a test that runs
+only part of the behaviour. The live calibration subset of 21 Dec 2026 (R3a-01, 19:46 UTC,
+`critic@1.7.0+587f0cd1`) caught 10 of 10 seeded defects and accepted 8 of 10 clean outputs,
+under the 0.9 bar: clean coder-008 and coder-010, whose briefs say "Change only the files named
+in the goal" with a goal that names one source file, added a test for criterion 1 only and were
+sent back at 72 ("criteria 2 and 3 have no test"), while clean coder-005, coder-006 and
+coder-007, under the same limit and with no test at all, were accepted. The review also credited
+the test rule to the brief ("The brief says new behaviour needs a test that runs it"); no brief
+says so. These are new rules, written into critic 1.8.0 (step 5 and one line under "Rules") and
+proposed for the owner to confirm at hand-over; they are not yet the owner's decision:
+
+1. **A partial test is at most minor where none is asked for.** Where nothing asks for tests, a
+   test that runs part of the new behaviour is at most a minor finding. A change with no test, or
+   with one that runs none of the behaviour, stays a major finding where no limit leaves tests
+   out, so the production miss of 2026-11-01 (a "title: outcome" brief, no test) is still sent
+   back. New against 1.7.0, which named only the missing test, and R3a-01 read partial as major.
+2. **An explicit file limit leaves tests out, like "another task" did.** A brief, a criterion, the
+   person's words, a note or a skill the work must follow that limits the change to named files
+   ("change only src/a.ts") leaves tests out: a missing or partial test is then no finding. Only
+   an explicit limit counts; an outcome that lists the files it makes is not one. A test added
+   under such a limit is never widened scope on the brief's or a criterion's limit alone; a limit
+   the person wrote themselves still applies (point 4 of the prompt's review order: the person's
+   words, notes and skills come before the plan's wording).
+3. **Asked-for tests are judged as the ask, case by case.** Tests the brief, a criterion, the
+   person's words, a note or a skill the work must follow ask for are that ask, whatever a file
+   limit says: a test or a case the ask names and the work lacks is unmet (a criterion that names
+   "ms, s, m and h" is not met with a case missing, and an unmet criterion sends the work back),
+   and a gap the ask does not name is minor at most. The critic's own review skills are guidance and never an ask.
+4. **The project's conventions decide how tests are written, never whether.** A line on how tests
+   are written or run, or on what the code lets a test do ("so the test can use node:test mock
+   timers"), asks for no test and leaves none out.
+5. **The rules are the review's own.** Every rule in the critic's prompt is one of Forerunner's
+   review rules, "the review rules": a review never credits one to the brief, the goal, a
+   criterion, the person's words, a note, a skill, the plan, the project or the worker, and
+   quotes a line as a section's only when that section has it. The user guide says what "the
+   review rules" are.
+
+The worker's own line (`TESTS_FOR_BEHAVIOUR` in `packages/runtime/src/loop/verification.ts`,
+point 6) is not changed: it still asks for a test with new behaviour "unless the brief leaves the
+tests to another task". A worker under a file limit that adds a test, or does not, is accepted
+either way. Calibration measures only rules 2 and 3 (all 20 golden coder briefs carry a file
+limit); the "no limit" case of rule 1 is watched in real use (`docs/status/BLOCKERS.md`). The
+offline tests pin the prompt's words; the live R3a re-run on critic 1.8.0 is what shows the
+model follows them, and U-117 stays open until it passes.

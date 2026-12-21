@@ -360,7 +360,8 @@ and goes to `claude/nifty-knuth-f9udt0` with the next push; nothing of it is pus
   three pulls and the container cases in `check (ubuntu-latest)`). Then step 4, the final check
   with the real model, as the 01:54 note says. No versioned prompt was bumped by this change
   (nothing under `evals/registry/` changed since 91871cf8), so step 4 calibrates the versions
-  named there: critic 1.7.0, project-manager 1.2.0, coder 1.2.0 and tester 1.3.0. A run's brief
+  named there: critic 1.8.0 (1.7.0 when this note was written; U-117 changed its test rule
+  after R3a-01), project-manager 1.2.0, coder 1.2.0 and tester 1.3.0. A run's brief
   gains one line from code, `GIT_READ_ONLY_BRIEF_LINE`, which no real model has read yet.
 
 ## Status at 2026-12-15 17:09 UTC (U-113 joined; the Windows unit 3 of 3 and Linux check jobs split)
@@ -655,8 +656,9 @@ Windows CI split (`fix/ci-win-margin`). It goes to `claude/nifty-knuth-f9udt0` w
   2026-12-20 at about 05:00 UTC.
 - **Next:** join U-108, U-109 and U-110, each with every suite. Then step 4, the independent
   final check (real model up to USD 73): it must see a task budget and the monthly cap stop work
-  midway, and it calibrates critic 1.7.0, project-manager 1.2.0, coder 1.2.0 and tester 1.3.0
-  with the real model. Then step 5, the hand-over, about Wednesday 2026-12-23.
+  midway, and it calibrates critic 1.8.0 (1.7.0 when this note was written; U-117 changed its
+  test rule after R3a-01), project-manager 1.2.0, coder 1.2.0 and tester 1.3.0 with the real
+  model. Then step 5, the hand-over, about Wednesday 2026-12-23.
 - **Known limits, each written down where named:**
   - Quit and skills (`docs/status/BLOCKERS.md`, "Open review findings of 2026-12-14"): git that
     Find skills, Fetch, Check for updates or Update starts inside a request is not waited for at

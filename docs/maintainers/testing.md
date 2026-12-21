@@ -2257,7 +2257,10 @@ eval runner's checks, from `calibrate`'s `onTask` callbacks, `taskPairWallMs`) a
 every critic model call from the metered provider (`modelCallMs`), both as `n`, min, median, p90,
 max and mean. Reports: `calibration-<date>.json` from the critic package and `phase3-live.json`
 (which also carries every metered call with its `at` and `durationMs`, so any other derivation can
-be recomputed).
+be recomputed). Since U-117 each variant in `calibration-<date>.json` carries its findings in words
+(`findingTexts`, the work folder written `<work dir>`; critic.md, "Calibration"), so a miss or a
+false send-back is read from the report, not only from the review's summary. R3a-01 (21 December
+2026, critic 1.7.0) accepted 8 of 10 clean coder outputs; its re-run on critic 1.8.0 is due.
 
 **Pre-run estimate** (`src/estimate.ts`, used by `live-6` to `live-9`). Before its first
 call a file prices its planned calls from the billing package's table (`estimateSpend`: each

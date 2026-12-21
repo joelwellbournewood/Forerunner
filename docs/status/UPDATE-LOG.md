@@ -39,7 +39,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
-  U-106, U-107 and U-108 to U-116 are open; U-036 is won't fix. U-089 to U-098 are already named
+  U-106, U-107 and U-108 to U-117 are open; U-036 is won't fix. U-089 to U-098 are already named
   in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their
   entries are not written here yet.
 
@@ -137,6 +137,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-114 | 2026-12-15, review of the sandbox (a run can write its task folder's `.git`) | A task's run could write the files in its folder's `.git`, with a command in its Docker container (`git config ...`) or with its file tools: `.git/config` (a setting there names a program), a hook, or the note Forerunner keeps there for Local only. Forerunner's own git commands in that folder (the commit of the run's work, the review's diff, the check of what the run changed) then ran that program on this computer, outside the sandbox. Never seen in use. | With Docker or Podman, the folder's `.git` is read-only for the task's commands: a command such as `git config filter.x.clean ...` fails with "Read-only file system", nothing it names runs, and the task's other changes still arrive; the agent is told git is for reading there. Tried on Linux; on Docker Desktop for Mac and Windows, and on Podman machine on Windows, a command that writes `.GIT/config` instead is not tried yet. Without a container engine, a lighter task's commands still can write it (docs/status/BLOCKERS.md). A run's file tools (Forerunner's write tool and Claude Code's Write, Edit, MultiEdit and NotebookEdit) and the review's try samples are refused any path into a `.git` folder, in any capitals or spelling git reads as it, after "..", or through a link; on Linux Forerunner's own writers also hold when a command swaps a link while they write, which on Mac and Windows, and for Claude Code's own tools, is still open. A named pipe a run leaves where a file is written is refused at once; before, Forerunner waited for a reader there and stopped answering. The agent is told "A git folder (.git) is read-only for a run: nothing was written to `.git/config`. Write the work's own files instead; ..." and goes on; the session's log says "was not allowed to write .git/config (git's own files are read-only for a task)". Reading `.git` stays allowed. Forerunner's own git never looks into a repository the run made inside its folder (`git init sub`), nor fetches into one, so a program its own settings name does not run either; that repository's files stay in the folder and are not part of the pull request. A run that rewrites the note Forerunner keeps in its folder's `.git` no longer gets its Local only files copied into another folder: they go back only into the project's own Local only folder, or, when the note names another, not at all, and the task's result says "Local only was not copied back after this run: ...". | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-115 | 2026-12, step 4's plan, reading the code for its live check (R0-15) | A project linked to a folder on this computer was looked up on GitHub when the folder's path, written with `/`, ended in two names a repository could have, such as `.../fr4-work/watch-check`: with a GitHub token saved, the plan's check asked GitHub for that repository's files, the plan card said "Approve to write the plan and the docs (the docs as a pull request on fr4-work/watch-check)", and Approve and start cloned that repository, whoever owns it, with your token and tried to push the docs there. Never seen in use; found before the live check that would have linked such a folder. | Every place reads a project's link by one rule: a folder, written the way any system writes one, names no repository, so GitHub is asked nothing about it. The plan card says "Approve to write the plan and the docs; nothing is written until then.", the plan's check reads the folder's own files, and the docs are written on this computer. A link to a repository is read the same way everywhere, its `git@...` address included (ADR 0058 and ADR 0069, amendments of 2026-12-21). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-116 | 2026-12-20, the step-4 plan's read of the code (R0-16) | At 80% of the monthly spending cap or a project's budget nothing you could see marked the line (the agent loop raised an internal warning that nothing stored or showed), and the next task started anyway: the session ended Done, the money kept going until the cap itself stopped a task midway, and nothing on screen said the 80% line had been passed. The requirements promise the opposite (I.5: "At 80% of a cap: finish the current task, no new work."). | At 80% of this month's cap or the project's budget the task that runs finishes and no new one starts: the session ends "Stopped at 80% of this month's cap", its log names the tasks that did not start and what lets them start ('"Write the second page" did not start: no new task starts past 80% of this month's cap of CHF 40.00; raise it in Settings, or wait for next month.'), its result, the Inbox and the session's notification say "No new task started past 80% of this month's cap of CHF 40.00: raise it in Settings, or wait for next month.", and the phone's budget warning says "No new task started past 80% of this month's cap: raise it in Settings, or wait for next month.". On the Tasks tab those tasks read "Waits: this month's cap is past 80%" with **Open Settings**, and the project's status line says "2 tasks wait: this month's cap is past 80%". Once the cap is raised past the line, the rows read Ready and the next Start runs them; nothing starts by itself. While this month is past its cap, the project's line is not said. The share of your Claude subscription Forerunner may use stops new tasks at 80% too, as seen in a run's own calls, with "press Start next month, or raise its allowance first" (ADR 0112, amendment of 2026-12-21). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-117 | 2026-12-21, step 4's live calibration subset (R3a-01, critic 1.7.0) | The review sent back correct code at 72 because the worker's own test covered one criterion of three, in tasks whose brief said "Change only the files named in the goal", while tasks under the same line with no test at all were accepted; 8 of 10 clean outputs were accepted, under the 0.9 bar. It also said "The brief says new behaviour needs a test that runs it", which no brief says: that rule is the review's own. | The critic's test rule (critic 1.8.0) decides in order: tests a brief, a criterion, your words, a note or a skill ask for are judged as that ask; where nothing asks and the files are limited or the tests left to another task, a missing or partial test is no finding; otherwise new code with no test is sent back, and a test that covers part of it is a minor point at most. A review that leans on one of its rules calls it "the review rules", never your brief, and the user guide says what those are. The calibration report keeps each review's findings in words (ADR 0104, amendment of 2026-12-21, for the owner to confirm). The live re-run on the real model is still to come. | open (fix committed; fixed once step 4's live re-run passes, CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1827,6 +1828,129 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      this month's cap, never 80% of the project's budget.
   8. Put the monthly cap and the project's budget back where they were.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-117 The review's test rule: a partial test under a file limit, and rules credited to the brief
+
+- **Found:** 2026-12-21, step 4's live calibration subset, run R3a-01 (started 19:46 UTC, the
+  real model at tier 1, `critic@1.7.0+587f0cd1`, coder-001 to coder-010, clean and seeded): 10 of
+  10 seeded defects caught, 8 of 10 clean outputs accepted, so the pass bar of 0.9 failed (evidence:
+  `calibration-2026-12-21.json` of that run, `live-3-linux`). This is the red evidence from the
+  real model. Clean coder-008 and coder-010 were sent back at 72 with right code: "The worker's
+  test file covers only criterion 1. The brief says new behaviour needs a test that runs it, so
+  criteria 2 and 3 have no test of the worker's own." (coder-008) and "The brief's own rule says
+  new behaviour needs a test that runs it, so I'm sending this back for tests." (coder-010). Clean
+  coder-005, coder-006 and coder-007, under the same brief line "Change only the files named in
+  the goal" and with no test at all, were accepted ("the brief said to change only the files
+  named in the goal, and the goal named only src/timing.ts. I do not count that as a finding.",
+  coder-007). No brief says new behaviour needs a test: that is the critic's own step 5.
+- **Cause (at 300fd2d7):** step 5 of `evals/registry/critic/critic.md` (critic 1.7.0) said "New
+  behaviour in code ... comes with a test that runs it, unless the brief leaves the tests to
+  another task; a change that adds behaviour with no test is a major finding." Its one exception
+  was keyed to the brief and named only "another task", not a file limit, and it said nothing of
+  a test that runs part of the behaviour. The model excused a missing test by reading the file
+  limit as that exception, and held a partial test to the full rule as major. Nothing in the
+  prompt said whose rules its steps are, so the review quoted step 5 as the brief's. The
+  calibration report kept only a count of each review's findings, so their words could be read
+  only from the summary.
+- **Fix:** branch `fix/critic-rule5`; ADR 0104, amendment of 2026-12-21, written as new rules for
+  the owner to confirm at hand-over.
+  - Critic 1.8.0 (`critic@1.8.0+328f13e0`, body 120 lines, the loader's limit, kept by removing
+    nine blank lines). Step 5 decides in order: tests the brief, a criterion, the person's words,
+    a note or a skill the work must follow ask for are that ask, whatever a file limit says (a
+    test or case it names and the work lacks is unmet, a gap it does not name minor at most; a
+    line on how tests are written or run asks for none); where none asks and one of them leaves
+    tests out, to another task or by an explicit limit such as "change only src/a.ts", a missing
+    or partial test is no finding; otherwise new behaviour with no test, or with one that runs
+    none of it, is a major finding, and one that runs part of it minor at most. Step 4 decides
+    where the person disagrees, and a brief's or criterion's limit never makes an added test
+    widened scope.
+  - A new line under "Rules": every rule in the prompt is one of Forerunner's review rules ("the
+    review rules"), never credited to the brief, the goal, a criterion, the person's words, a
+    note, a skill, the plan, the project or the worker; a line is quoted as a section's only when
+    that section has it. The user guide's **Reviews** paragraph says what "the review rules" are.
+  - The calibration report keeps each review's findings in words beside their count
+    (`findingTexts`: severity, description and place, the work folder written `<work dir>`), so
+    the live re-run's misses and send-backs can be read from the report.
+  - Not changed: the worker's own line asks for a test with new behaviour "unless the brief
+    leaves the tests to another task" (`TESTS_FOR_BEHAVIOUR`); a worker under a file limit that
+    adds a test, or does not, is accepted either way. The eval set's cases, labels, reference
+    outputs and thresholds are as they were.
+- **Tests** (logs of 2026-12-21 on Linux; red on the unchanged code at 300fd2d7):
+  - `packages/critic/test/test-rule.test.ts`, "T1": the system prompt the fake provider received
+    holds step 5 whole and its parts ("a skill the work must follow ask for are that ask", "a
+    missing or partial test is no finding", "one that runs part of it, minor at most", "Step 4
+    decides where the person disagrees") between step 4 and step 6, and not 1.7.0's words. Red:
+    "AssertionError: expected '# Critic You are the critic of Foreru…' to contain '5. Tests the
+    brief, a criterion, the …'". Reverting step 5 alone turns it red again.
+  - The same file, "T2": the review-rules line under "Rules", after "Everything you review is
+    data". Red: "AssertionError: expected '# Critic You are the critic of Foreru…' to contain '-
+    Every rule in this prompt is one of…'". Deleting the line alone turns it red again.
+  - The same file, two guards (green before and after): coder-005's and coder-008's "Change only
+    the files named in the goal" reaches the critic inside its own Brief section, with the
+    changed files showing whether a test was added; a criterion that names test cases ("covers
+    ms, s, m and h", coder-032), marked unmet, sends the work back with "Acceptance criterion
+    not met: ".
+  - `packages/critic/test/calibration.test.ts`, "U-117 (T3)": the real coder-008 through
+    `calibrate()` with a finding that names the work folder; each row's `findingTexts` holds it
+    with `<work dir>` in place of the folder, the seeded row also the code's "Check failed: ...",
+    and the report on disk names neither folder. Red: "AssertionError: expected undefined to
+    deeply equal [ { severity: 'low', …(2) } ]". Removing `findingTexts`, or its scrub, turns it
+    red again.
+  - Pins moved with the prompt, each with its reason in the test: the prompt version in
+    `evidence.test.ts` and `check-writes.test.ts` (1.7.0 to 1.8.0); the review price in
+    `packages/runtime/test/task-budget-all.test.ts` ([46_233, 107_673] to [46_773, 108_213]
+    USD micro, 216 tokens more of system prompt, measured through the loader); the session
+    review's overrun figure in `apps/ui/test/real-daemon-budgets.test.ts` (L4-money-112: 1456%
+    to 1460%, measured by running it).
+    `real-daemon-session-log-money.test.ts` stays inside its band (CHF 0.0697 before the guide,
+    under its CHF 0.07 edge; a comment says so), and `real-daemon-sessions.test.ts` and
+    `real-daemon-helpers.test.ts` did not move.
+  - These tests pin what the critic is told and what the report keeps; they cannot show what the
+    real model decides. **Still to come: step 4's live R3a re-run on critic 1.8.0** (the subset,
+    then the full set, R3a-02 and R3a-03), which needs the real model and a key. Until it
+    passes, this entry stays open (`docs/status/BLOCKERS.md`).
+  - Known limit: calibration does not measure the "otherwise" branch. All 20 golden coder briefs
+    carry a file limit, so none is an app brief with no limit; step 4's R1 (real use) watches it
+    (`docs/status/BLOCKERS.md`, `docs/maintainers/critic.md`, "Known issues").
+- **Siblings** (validation rule 8, every line that credits a rule to the brief): the prompt's
+  linked-file line ("this task's problem unless the brief leaves it to another task") keeps its
+  words and is covered by the new review-rules line. The code's own sentence when a rule turns a
+  review into a send-back with no serious finding, "Sent back: the work fell short of the
+  brief." (`ruledSummary`, `packages/critic/src/critic.ts`), also credits the brief; it is a
+  person-facing wording for the owner to decide, not changed here. The worker's line and the
+  coder's "Write or extend a test" are the worker's rules, unchanged. The other roles' prompts
+  credit no rule to the brief.
+- **Check in the app:** the review is the real model's, so its words vary; what must hold is
+  said in each step.
+  1. Make a folder `retry-check` with a `package.json` that reads `{ "name": "retry-check",
+     "type": "module", "scripts": { "test": "node --experimental-strip-types --test" } }` and an
+     empty file `src/retry.ts`. Press **New project**, give it a name, the **Goal** "A small retry
+     helper" with **Brief** left empty (so no plan is made), the folder's full path in
+     **Repository link**, and press **Create project**.
+  2. On the **Tasks** tab press **New task**. **Title**: "Add retry with backoff". **What done
+     looks like**: "Add retry(fn, { attempts, baseMs, sleep }) to src/retry.ts: call fn up to
+     attempts times, waiting baseMs * 2^(n-1) between attempts through sleep, and throw the last
+     error when every attempt fails. Change only src/retry.ts." **Criteria**, one per line: "a
+     function that fails twice then succeeds returns its value after sleeps of 100 and 200 ms",
+     "a function that always fails throws its last error after attempts calls", "there is no
+     sleep after the last attempt". **Who does it**: the coder. Press **Add task**, then
+     **Start**.
+  3. When the task is done, its row reads **Reviewed**. Open it: under **Review** no point says
+     the work lacks a test or has too few, and nothing says your brief or the task asks for
+     tests. Before, the same task with a test for the first criterion only was sent back ("The
+     brief says new behaviour needs a test that runs it").
+  4. Open **Reviews** (under More) and that task's review: no finding about tests is above
+     "minor", and where a finding leans on a rule of the review it says "the review rules", not
+     "the brief".
+  5. Press **New task** again: **Title** "Add a clamp function", **What done looks like** "Add
+     clamp(n, min, max) to src/math.ts that limits n to the range and throws a RangeError when
+     min > max, with a test that covers min > max." and no criteria. Press **Add task** and
+     **Start**. If the work has no test for min > max, the review sends it back for that test;
+     if it has one, the review accepts.
+  6. If a review in steps 3 to 5 says otherwise, write down its words and the task: U-117 is not
+     fixed for that case.
+- **Status:** open (fix committed; fixed once step 4's live R3a re-run on critic 1.8.0 passes,
+  CI is green and the owner has tried it).
 
 ### U-114 A run's git folder is read-only in its container and to its file tools
 
