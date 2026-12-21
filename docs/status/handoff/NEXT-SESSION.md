@@ -15,7 +15,57 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
-## Status at 2026-12-21 05:45 UTC (R0-10, U-115 and U-116 joined before step 4)
+## Status at 2026-12-21 07:28 UTC (the pre-step-4 fixes pushed and green; the live-8 and live-9 harness joined)
+
+**Head: this status note**, on `merge/s4-live8`: the merge of `fix/s4-live8` (7c082503; the
+harness's 9 commits, 75d322fa to 83934a43) and this note, on the work branch's 037648c9. It
+fast-forwards the work branch and goes to `claude/nifty-knuth-f9udt0` with the next push;
+nothing of it is pushed yet.
+
+- **Pushed since the 05:45 note:** the pre-step-4 fixes went out as 037648c9, the 05:45 note's
+  head; a `git fetch` of `claude/nifty-knuth-f9udt0` before this join read that sha. CI on
+  Linux and Windows was green on it: run 50743590269 (CI) and run 50743590258 (Desktop app),
+  18 jobs passed and `no installers from a red run` skipped. Those run ids and counts are as
+  this round's instructions report them; no file in the repository records them.
+- **The live-8 and live-9 harness** (test-only, in `tests/live`; `docs/maintainers/testing.md`,
+  "Critic skills" and "Coder evals"): two opt-in live files for step 4's items R3a-02, R3a-03
+  and R3a-06, each with an offline dry run.
+  - `live-8-critic-skills` (R3a-02, R3a-03): tier 1 task reviews through the real critic, with
+    the skills a production review carries, on a kite club's `index.html`. S1-clean: the work
+    follows the work skill `house-style`, so the review accepts it. S1-seeded: the work also
+    deletes a paragraph nothing asks to remove, so it is sent back with a finding that names
+    the paragraph. S2: the work does not follow the skill, so it is sent back with a finding
+    that starts "Does not follow the house-style skill: ". S3: the critic's own skill
+    `review-links` on clean work, accepted. A case passes at 3 of 3 runs, or at 5 of 6 when
+    exactly 2 of the first 3 pass. Each review has a USD 0.25 budget; the gate's ceiling is USD
+    1.80 (expected about USD 1.23 for twelve reviews), run with `FORERUNNER_LIVE_RUN_CAP_USD=2`.
+    S4 (the critic's own `meta-description` skill, a record, never a gate) runs only with
+    `FORERUNNER_LIVE8_S4=1`, after the owner answers Q11, and needs a run cap of at least USD
+    2.25.
+  - `live-9-coder-evals` (R3a-06): the daemon's eval runner on coder-001 to coder-010 at the
+    ladder's coder mode, each task graded by its own checks in its container, in two parts of
+    five, then a combine over both: a pass rate of at least 0.9 over at least 10 decided tasks,
+    no task over its own USD 0.50 budget and no refused call. It needs a run cap of at least USD
+    5 (expected about USD 3) and Docker or Podman running with the runner image; without a ready
+    container sandbox it fails before any call.
+  - Neither file makes a model call unless `FORERUNNER_LIVE=1`: without it their live cases
+    skip, and their dry runs (`test/critic-skills.test.ts`, `test/coder-evals.test.ts`) use a
+    scripted fake provider. With it, each refuses to start, spending nothing, when the run cap
+    or the live budget is short of its ceiling (`preflight`).
+  - The join had one conflict, the live harness's file list in `testing.md`: both sides' text is
+    kept, and it lists the 11 unit test files and the nine live files that are in `test/`. On
+    this head, under the shared lock with the 36-character `TMPDIR` and with no key or
+    `FORERUNNER_LIVE` set, the live harness's offline tests passed (20 files: 14 passed, 6
+    skipped; 106 cases passed, 25 skipped, every one a live case), and so did the phase 3 gate
+    file (3 passed; 1 skipped, its live case). The full suites have not run on this head yet.
+- **Step 4:** no step 4 money is spent, and this round spent no real-model money. Step 4 starts
+  only on the owner's go, once both of his items exist in the cloud environment's settings (the
+  second GitHub account's token and the Claude login token the 05:45 note below names).
+- **Next:** every suite on this head, the push, CI on Linux and Windows, the step 4 readiness
+  steps on the stand-in model, then step 4, only on the owner's go once both of his items exist;
+  step 5, the hand-over.
+
+**The 05:45 UTC note**, as written on 037648c9:
 
 **Head: this status note**, on the work branch's a08c9618: 18 commits, the three merges of the
 fixes made before step 4 (ae355a2f `fix/s4-livecount`, R0-10; e2d0bd6c `fix/s4-repolink`,
