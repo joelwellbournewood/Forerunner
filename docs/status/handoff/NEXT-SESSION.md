@@ -15,6 +15,115 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-21 05:45 UTC (R0-10, U-115 and U-116 joined before step 4)
+
+**Head: this status note**, on the work branch's a08c9618: 18 commits, the three merges of the
+fixes made before step 4 (ae355a2f `fix/s4-livecount`, R0-10; e2d0bd6c `fix/s4-repolink`,
+U-115; d51c8af5 `fix/s4-eighty`, U-116; 12 commits of theirs), the small points from their three
+reviews (17632178), the join review's nits (224fa96b: two test comments moved into the JSDoc
+above them, and the user guide's 80% paragraph moved after the cap paragraph it had split) and
+this note. It fast-forwards the work branch and goes to `claude/nifty-knuth-f9udt0` with the
+next push; nothing of it is pushed yet.
+
+- **Since the 13:13 note:** CI on its head 5eeb3517 failed `dependency audit` and `unit tests 1
+  of 3 (windows-latest)` (run 50634577766). Both fixes were pushed together: bf07e0ae, Vite
+  patched for the audit (GHSA-p4f5-76q4-ffq7: 7.3.8 for the desktop UI and approvals-web, 8.3.8
+  for the root vitest), and a08c9618, U-114's check that nothing was written, which read `.git`'s
+  Windows short name `GIT~1` as a folder a write made and now compares the two entries' identity.
+  bf07e0ae has no CI run of its own.
+- **CI on a08c9618** (gh api, its check runs): run 50646573095 (CI) and run 50646573290 (Desktop
+  app), both on `push` to `claude/nifty-knuth-f9udt0`, both success. Of the 19 jobs 18 passed,
+  every test job among them, and `no installers from a red run` was skipped, as it is whenever
+  `build`, `ui-unit` and `window` all pass (its `if:` in `desktop.yml`). Wall minutes, from each
+  job's start to its end in the API: `unit tests (ubuntu-latest)` 20.12, `unit tests 1 of 3
+  (windows-latest)` 27.97, `2 of 3` 17.33, `3 of 3` 16.00, `check (windows-latest)` 12.25,
+  `check (ubuntu-latest)` 5.77, `tauri build (windows-latest)` 19.90, `UI unit tests 2 of 2
+  (windows-latest)` 16.73.
+- **What a person sees now:**
+  - **U-115** (a folder is never a repository; UPDATE-LOG U-115, ADR 0069 and ADR 0058
+    amendments of 2026-12-21): a project whose Repository link is a folder on this computer is
+    never looked up on GitHub, whatever its last two folders are called. Its plan card ends
+    "Approve to write the plan and the docs; nothing is written until then." and names no pull
+    request, the plan's check reads the folder's own files, and the docs are written on this
+    computer. Before, with a GitHub token saved, a folder at `.../fr4-work/watch-check` made the
+    daemon read, clone and try to push to the GitHub repository `fr4-work/watch-check`. A
+    repository the Data tab imports under an older login that ends in a hyphen
+    (`old-account-/site`) is still the project's repository. The link's hint in New project now
+    reads "Optional. A GitHub repository to import from, or a folder's full path on this
+    computer." (17632178).
+  - **U-116** (the 80% line; UPDATE-LOG U-116, ADR 0112 amendment of 2026-12-21): at 80% of this
+    month's cap or a project's budget the task that runs finishes with its review and no new
+    task starts. The words, from `packages/runtime/src/session/stop-words.ts`: the session ends
+    "Stopped at 80% of this month's cap"; its log says '"Write the second page" did not start: no
+    new task starts past 80% of this month's cap of CHF 40.00; raise it in Settings, or wait for
+    next month.'; its result, the Inbox and the session's notification say "No new task started
+    past 80% of this month's cap of CHF 40.00: raise it in Settings, or wait for next month."
+    (with the cap's own amount). The way out for a project's budget is "raise it in Settings",
+    and for the share of the Claude subscription "press Start next month, or raise its allowance
+    first". The phone's "Budget warning" (`LINE_WARNING_BODIES`,
+    `services/state-api/src/push/fanout.ts`) names no amount: "No new task started past 80% of
+    this month's cap: raise it in Settings, or wait for next month.", "No new task started past
+    80% of the project's budget: raise it in Settings." and "No new task started past 80% of your
+    Claude subscription's share: press Start next month, or raise its allowance first." On the
+    Tasks tab the ready tasks read "Waits: this month's cap is past 80%" with **Open Settings**.
+    Nothing starts by itself: after a raise past the line (or, for the monthly cap, the new
+    month) the next Start runs them.
+  - **R0-10** (test-only): the live check of the critic's calibration (`live-3` in `tests/live`,
+    and the phase 3 gate's live case in `tests/e2e`) reviews the 40 golden tasks, coder-001 to
+    coder-020 and researcher-001 to researcher-020, not all 64: each set holds 32, and its 12
+    `helper` delegation cases are left out, as the monthly calibration job and the fake-provider
+    gate already did. `test/calibration-sets.test.ts` checks the tasks offline. Nothing on screen
+    changes.
+- **Step 4** (the independent final check with the real model): its feature-by-feature plan for
+  Linux and Windows (wf_3e280c29-11c, whose read of the code found R0-16; UPDATE-LOG U-116) is
+  in its last checking rounds and goes to the owner next. The step 4 limit is USD 73, as the
+  2026-12-15 01:54 note below gives it; no step 4 money is spent. It starts only when the owner
+  has added two items in the cloud environment's settings, a second GitHub account's token
+  limited to the sandbox repository and a Claude login token from `claude setup-token` (the
+  2026-12-09 22:56 note named a second GitHub account and a Claude login as optional), and says
+  go. The plan's state and the two items' exact form are as this round's instructions give them;
+  no file in the repository records them.
+- **Money:** `docs/status/COST.md` gives the real-model spend as its live ledger,
+  `tests/live/spend.json`: 1,107 rows and USD 11.131482, as it stood on 2026-10-25. COST.md has
+  not been updated since 2026-10-25, so that is not today's total: later rows of `spend.json`
+  and December's real-model money for checks (the notes below) are not in it. This round spent
+  no real-model money (every case here uses the fake provider).
+- **The tests on the joined tree:** the merges' only conflict was `docs/status/UPDATE-LOG.md` in
+  the U-116 merge (both entries kept, in id order). The one code file both U-115 and U-116
+  changed, `packages/runtime/src/daemon/compose.ts`, holds both sides' hunks apart. Where the two
+  meet, 9 unit files (310 cases) and the UI's `real-daemon-budgets`, `real-daemon-repository` and
+  `tasks` files (224 cases) passed, and the files the small points touched passed too; the hint's
+  new case in `home.test.tsx` was red on the old hint and green after. Every suite then passed,
+  each alone, from 05:03 to 05:40 UTC, on 818e7c6c, the first version of this note on 17632178
+  (a local commit this history replaced): `pnpm check` (695 files, 8,043 cases passed and 8
+  skipped; 0 Biome warnings), the UI suite (169 files, 2,501 cases), Playwright (48 cases),
+  `pnpm test:integration` (59 passed, 107 skipped: no `FORERUNNER_TEST_PG` and no container
+  engine here), `pnpm test:e2e` (28 passed; 1 skipped, the phase 3 gate's live case) and the live
+  harness's offline tests (65 passed; 17 skipped, every one a live case, as `FORERUNNER_LIVE` is
+  not set). Nothing under `apps/desktop/src-tauri` changed, so cargo did not run. This head adds
+  only 224fa96b (comments and a paragraph moved, no words changed) and this note to that tree;
+  on it, the two test files 224fa96b touched passed again, and lint (0 warnings), typecheck and
+  the docs checks passed. Every run but the hint's red and green, which ran alone, was under the
+  shared lock with the 36-character `TMPDIR`.
+- **Left for the hand-over** (from the three reviews; not folded; paths under
+  `packages/runtime/src` unless written in full):
+  - Readers that check only `isAbsolute(repos[0])` show a `file:///`, `~/` or `./` folder link as
+    a repository in some places (`daemon/views.ts:1538`,
+    `packages/commands/src/commands/task.ts:589`, `daemon/task-display.ts:185`,
+    `session/person-questions.ts:555`, `skills/repo.ts:197`, `session/intake.ts:1304`, lines at
+    this head): display only, no request carries the token.
+  - `isLinkOwner` (`sources/locators.ts`) strips every trailing hyphen (`/-+$/`).
+  - `lineBody` (`notifications/producers.ts`) drops the rest of a result that does not fit with
+    the 80% sentence.
+  - 9d8d3220's message says the old loop "logged" the 80% line. It never did; a150a3ed's message
+    and U-116 say what happened.
+  - From e0aa3e15 up to a150a3ed the UI typecheck fails (a real-daemon budgets case called
+    `composeWithRolePlayer()` without its argument; a150a3ed fixed it): it matters only to a
+    bisect.
+- **Next:** the push, CI on Linux and Windows, the Desktop app build and an install on Linux, a
+  rehearsal of step 4 on the stand-in model, then step 4 on the owner's go; step 5, the
+  hand-over.
+
 ## Status at 2026-12-20 13:13 UTC (U-114: the sandbox's git folder is read-only)
 
 **Head: this status note**, on top of `fix/sandbox-git-ro`: 26 commits on the work branch's
