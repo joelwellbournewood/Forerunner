@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { OuterLine } from "../src/enforcement/budget.ts";
 import { KillSwitch } from "../src/enforcement/killswitch.ts";
 import { TokenIssuer } from "../src/enforcement/token.ts";
+import { sessionEnded } from "../src/notifications/producers.ts";
 import {
   SessionRunner,
   type SessionRunnerDeps,
@@ -143,7 +144,7 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
   });
   afterEach(() => w.store.close());
 
-  it("a line a run's call noted (the subscription's share): the task finishes, no new one starts, the log and the result say why", async () => {
+  it("a line a run's call noted (the subscription's share): the task finishes, no new one starts, the log, the result, the Update and the notification say why and what to do", async () => {
     const ran: string[] = [];
     const events: { type: string; payload: Record<string, unknown> }[] = [];
     const res = await start(
@@ -159,22 +160,82 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
     expect(res.status).toBe("completed");
     expect(res.stopReason).toBe("budget_plan_line");
     expect(res.skipped).toHaveLength(2);
+    // Review of fix/s4-eighty (must-fix 2): nothing goes on by itself past the subscription's
+    // line. The tasks it skipped are plain ready rows (no card, no wake), and the next session
+    // has no note of the share until a call of its own meets it. So the words say what the
+    // person does, never "it goes on once ...", the 100% stop's words for a paused card that
+    // does wait for the reset.
+    const way = "press Start again once your subscription's usage resets";
     const said = events.filter((e) => e.type === "session.budget_line");
     expect(said).toHaveLength(1);
     expect(said[0]?.payload.text).toBe(
-      '"Second" and "Third" did not start: no new task starts past 80% of your Claude subscription\'s share; it goes on once your subscription\'s usage resets.',
+      `"Second" and "Third" did not start: no new task starts past 80% of your Claude subscription's share; ${way}.`,
     );
-    expect(res.summary).toContain(
-      "No new task started past 80% of your Claude subscription's share: it goes on once your subscription's usage resets.",
-    );
+    const sentence = `No new task started past 80% of your Claude subscription's share: ${way}.`;
+    expect(res.summary).toContain(sentence);
     expect(res.summary).toContain('"Second" and "Third" did not start.');
-    expect(res.summary).not.toMatch(/ready to continue/);
+    expect(res.summary).not.toMatch(/ready to continue|goes on/);
+    // The Inbox's Update says the same sentence.
+    const updates = (await w.store.message.inbox({ humanId: w.human })).map((m) => m.body);
+    expect(updates.join(" | ")).toContain(sentence);
+    expect(updates.join(" | ")).not.toMatch(/goes on/);
+    // The session's end notification (as compose builds its facts from the result) carries it.
+    const note = sessionEnded(w.human, {
+      sessionId: res.sessionId,
+      status: res.status,
+      stopReason: res.stopReason,
+      summary: res.summary,
+      news: res.news,
+      spentUsdMicro: res.spentUsdMicro,
+      completed: res.completed,
+      needsHuman: res.needsHuman,
+      failed: res.failed,
+      retried: res.retried,
+      inReview: res.inReview,
+      skipped: res.skipped,
+      projectId: w.project,
+      projectName: "Sample",
+    });
+    expect(note.kind).toBe("session_ended");
+    expect(`${note.title} ${note.body}`).toContain(way);
+    expect(`${note.title} ${note.body}`).not.toMatch(/goes on/);
     for (const title of ["Second", "Third"]) {
       const t = (await w.store.task.list({ project_id: w.project } as never)).find(
         (x) => x.title === title,
       );
       expect(t?.status, title).toBe("ready");
     }
+  });
+
+  it("after a subscription's line the next Start runs one task before its calls meet the line again: the share is read only in a run's calls", async () => {
+    // The first session stops at the share's line after "First".
+    const first = await start(
+      w,
+      runner(w, {
+        executor: executor([], {
+          First: (b) => b.noteOuterLine({ level: "plan", capUsdMicro: 1, spentUsdMicro: 0.85 }),
+        }),
+      }),
+      [],
+    );
+    expect(first.stopReason).toBe("budget_plan_line");
+    // A Start before the usage resets: the new session has no note of the share and the boundary
+    // reads only the month and the project, so "Second" starts; its call meets the line again,
+    // and "Third" waits. Nothing started by itself in between.
+    const ran: string[] = [];
+    const again = await start(
+      w,
+      runner(w, {
+        executor: executor(ran, {
+          Second: (b) => b.noteOuterLine({ level: "plan", capUsdMicro: 1, spentUsdMicro: 0.86 }),
+        }),
+        outerLine: async () => null,
+      }),
+      [],
+    );
+    expect(ran).toEqual(["Second"]);
+    expect(again.stopReason).toBe("budget_plan_line");
+    expect(again.summary).toContain('"Third" did not start.');
   });
 
   it("the boundary's fresh read of the month: the next task waits once its line is passed, with the cap's amount", async () => {

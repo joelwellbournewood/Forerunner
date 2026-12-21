@@ -330,9 +330,13 @@ describe("R0-16 (U-116): the 80% line of an outer limit, in words", () => {
     expect(lineSentence("project", 2_500_000, true)).toBe(
       "No new task started past 80% of the project's budget of CHF 2.50: raise it in Settings.",
     );
+    // Past the subscription's line nothing goes on by itself (no card, no wake: the tasks are
+    // plain ready rows), so the words say what the person does; "it goes on once ..." is the
+    // 100% stop's, whose paused card does wait for the reset.
     expect(lineSentence("plan", undefined, true)).toBe(
-      "No new task started past 80% of your Claude subscription's share: it goes on once your subscription's usage resets.",
+      "No new task started past 80% of your Claude subscription's share: press Start again once your subscription's usage resets.",
     );
+    expect(lineSentence("plan", undefined, true)).not.toMatch(/goes on/);
     // The log names the tasks that did not start, at most three, then how many more.
     expect(outerLineLogText({ level: "month", capUsdMicro: 1_250_000 }, ["A"], 0.8)).toBe(
       '"A" did not start: no new task starts past 80% of this month\'s cap of CHF 1.00; raise it in Settings, or wait for next month.',
@@ -347,7 +351,7 @@ describe("R0-16 (U-116): the 80% line of an outer limit, in words", () => {
       '"A", "B", "C" and 2 more did not start: no new task starts past 80% of the project\'s budget of CHF 1.00; raise it in Settings.',
     );
     expect(outerLineLogText({ level: "plan", capUsdMicro: 1 }, ["A", "B"], 0.8)).toBe(
-      '"A" and "B" did not start: no new task starts past 80% of your Claude subscription\'s share; it goes on once your subscription\'s usage resets.',
+      '"A" and "B" did not start: no new task starts past 80% of your Claude subscription\'s share; press Start again once your subscription\'s usage resets.',
     );
   });
 

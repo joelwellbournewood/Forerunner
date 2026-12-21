@@ -449,6 +449,48 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
       await rt.close();
     }
   }, 120_000);
+
+  // Review of fix/s4-eighty (nit 1): with this month already past its cap and the project past
+  // its 80% line, the month's cap is what binds. Before, the boundary's read skipped the month
+  // (a limit at its cap is no line) and returned the project's line: the row said "Waits: the
+  // project's budget is past 80%", and a Start ended at once "Stopped at 80% of the project's
+  // budget" with "raise it in Settings.", though raising the project's budget would not have let
+  // anything run. A limit at or past its cap is no line for either: the task starts and meets the
+  // month's stop, whose words name the month.
+  it("this month past its cap and the project past its line: no 80% words for the project; the Start meets this month's cap and says so", async () => {
+    const { rt, client } = await composeWithRolePlayer();
+    try {
+      await setMonthlyCapChf(client, 1);
+      const me = await client.me();
+      const project = await client.createProject({ name: "Both limits", goal: "Two pages" });
+      const set = await client.executeCommands({
+        commands: [
+          { name: "budget.set", params: { scope: "project", amountChf: 1, project: project.id } },
+        ],
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(set.status, JSON.stringify(set)).toBe("done");
+      const projectCap = (await rt.store.project.mustGet(project.id)).budget_usd_micro ?? 0;
+      expect(projectCap).toBeGreaterThan(0);
+      // This month: past its cap. The project: 85% of its budget, past its line, short of it.
+      await plant(rt, Math.round(me.monthlyCap.usdMicro * 1.05));
+      await plant(rt, Math.round(projectCap * 0.85), project.id);
+      const { first } = await twoTasks(client, project.id);
+      const row = (await client.tasks(project.id)).find((t) => t.id === first.id);
+      expect(row?.display?.label ?? "").not.toMatch(/project's budget|80%/);
+      expect(row?.display?.key, JSON.stringify(row?.display)).toBe("ready");
+      const session = await startAndEnd(client, project.id);
+      const seen = `${session.status} ${session.statusText}: ${session.summary ?? ""}`;
+      expect(session.statusText, seen).not.toMatch(/80%|project's budget/);
+      expect(session.statusText, seen).toMatch(/this month's cap/);
+      expect(session.summary ?? "", seen).not.toMatch(/80%|project's budget/);
+      expect(session.summary ?? "", seen).toMatch(/this month's cap/);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
 });
 
 describe("the UI client against the real daemon: a task paused at this month's cap offers Open Settings, not Answer (U-111)", () => {
