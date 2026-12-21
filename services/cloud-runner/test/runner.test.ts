@@ -52,7 +52,12 @@ interface World {
 }
 
 async function world(
-  opts: { env?: NodeJS.ProcessEnv; start?: string; schedules?: unknown[] } = {},
+  opts: {
+    env?: NodeJS.ProcessEnv;
+    start?: string;
+    schedules?: unknown[];
+    gitHost?: MemoryGitHost;
+  } = {},
 ): Promise<World> {
   const home = tempHome();
   const clock = new SimulatedClock(opts.start ?? "2026-03-02T22:00:00Z");
@@ -100,7 +105,7 @@ async function world(
     clock,
     vault,
     provider,
-    gitHost: new MemoryGitHost("alice"),
+    gitHost: opts.gitHost ?? new MemoryGitHost("alice"),
     registryDir: REGISTRY,
     sandboxDetection: { engine: "none", reason: "test", checkedAt: clock.nowIso() },
     mailboxFactory: async () => new TestMailbox({ server, address: AGENT_ADDRESS, clock }),
@@ -691,5 +696,45 @@ describe("cloud runner: tasks run here use no skill, and the session log says so
       (e) => e.type === "task.skill_note",
     );
     expect(notes).toEqual([]);
+  });
+});
+
+/**
+ * U-115 (R0-15): the runner's executor took a project's link apart at its slashes, so a folder's
+ * path (`/home/frp/fr4-work/watch-check`) became the repository `/home` of no owner, and the
+ * runner asked GitHub about it with the person's token. A link names a repository only by the
+ * rule every reader uses (`repositoryOfLink`): a folder names none, so its task runs without a
+ * branch or pull request and the git host is asked nothing about it.
+ */
+describe("U-115: a project linked to a folder is never looked up on GitHub by the runner (R0-15)", () => {
+  /** The git host, keeping each repository it is asked about. */
+  class AskedHost extends MemoryGitHost {
+    readonly asked: string[] = [];
+    override async getRepo(repo: Parameters<MemoryGitHost["getRepo"]>[0]) {
+      this.asked.push(`${repo.owner}/${repo.name}`);
+      return super.getRepo(repo);
+    }
+  }
+
+  it("a task of a project whose link is a folder runs, and the git host is asked about no repository", async () => {
+    const host = new AskedHost("alice");
+    w = await world({ schedules: [], gitHost: host });
+    const folder = join(w.home, "fr4-work", "watch-check");
+    mkdirSync(folder, { recursive: true });
+    await w.store.project.patch(w.seed.project.id, { repos: [folder] });
+    const task = await addReadyTask(w.store, w.seed.project.id, "Write the readme");
+    expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
+      "started",
+    );
+    await waitFor(
+      async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+        return rows?.find((s) => s.status === "completed");
+      },
+      { saw: sessionsSeen },
+    );
+    expect(host.asked).toEqual([]);
+    const runs = (await w.store.run.forTask(task.id)).filter((r) => r.specialist === "coder");
+    expect(runs.length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -5845,3 +5845,135 @@ describe("U-108: the Data tab's import on a company GitHub server sends the toke
     expect(calls.map((r) => r.authorization)).toEqual(calls.map(() => null));
   }, 120_000);
 });
+
+describe("U-115 (R0-15): a project linked to a folder on this computer is never looked up on GitHub", () => {
+  // Step 4's plan (R0-15): the parser of a project's link read the last two parts of any path of
+  // three or more as a repository, so a folder at `.../fr4-work/watch-check` was planned, written
+  // and checked as the GitHub repository `fr4-work/watch-check`, with the person's GitHub token,
+  // whoever owns that name. The stand-in GitHub records every request it gets.
+  it("a folder whose path ends in two names a repository could have: planning, Approve and start, the session and the project's pages ask GitHub nothing about it; the plan card says the docs stay on this computer and reads the folder's own files; Approve writes the plan and the docs here and the session runs", async () => {
+    const BRIEF =
+      "A small static site for the team: a home page, an about page and a contact page; plain HTML and CSS; no build step";
+    const HOME = "Create the home page in index.html";
+    const SITEMAP = "List the pages in sitemap.xml";
+    const README = "Write the README: what the site holds and how to open it";
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-u115-"));
+    const clock = new SystemClock();
+    const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    // Someone else's public repository with the name the folder's path ends in.
+    host.createUser({ login: "fr4-work", name: "Someone else", email: "else@example.test" });
+    await host.createRepo({
+      owner: "fr4-work",
+      name: "watch-check",
+      private: false,
+      defaultBranch: "main",
+      initialFiles: { "README.md": "# someone else's project\n" },
+    });
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const folder = join(work, "fr4-work", "watch-check");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "index.html"), "<!doctype html><title>Team</title>\n");
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const vault = new MemoryVault();
+    await vault.set(SECRET_NAMES.github, token);
+    // No injected git host: the daemon makes its GitHub client from the profile's token, as the
+    // app does.
+    const { rt, client } = await composeWithRolePlayer(
+      { FORERUNNER_BENCH_PLAN: "sibling-files" },
+      {
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault,
+        tryIt: false,
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "Europe/Zurich",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        },
+      },
+    );
+    const askedAboutTheFolder = () =>
+      host
+        .requests()
+        .filter((r) => /fr4-work|watch-check/i.test(r.path))
+        .map((r) => `${r.method} ${r.path} ${r.status}`);
+    try {
+      const project = await client.createProject({
+        name: "Watch check",
+        goal: "A small site",
+        repos: [folder],
+        brief: BRIEF,
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id);
+      expect(askedAboutTheFolder(), "after planning").toEqual([]);
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      if (!card) throw new Error("no plan card");
+      const shown = intakeCardOf(card.changeCard);
+      if (!shown) throw new Error("the plan card does not read");
+      // The docs stay on this computer: no pull request on a repository named like the folder.
+      expect(card.why).not.toContain("pull request");
+      expect(shown.docsTarget).toBe("workspace");
+      expect(intakeTotalLine(shown, "Total CHF 1.00.")).toBe("Total CHF 1.00.");
+      // The plan check reads the folder the tasks run in: index.html is there, so the sitemap
+      // and the README wait for nothing.
+      const tasks = [...shown.milestones.flatMap((m) => m.tasks), ...shown.looseTasks];
+      expect(tasks.find((t) => t.title === SITEMAP)?.dependsOn).toEqual([]);
+      expect(tasks.find((t) => t.title === README)?.dependsOn).toEqual([]);
+      expect(tasks.some((t) => t.title === HOME)).toBe(true);
+
+      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+      const states = async () =>
+        (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      await eventually(
+        async () => (await client.sessions({ projectId: project.id })).length > 0,
+        "the first session to start",
+        states,
+        30_000,
+      );
+      await eventually(
+        async () =>
+          (await client.sessions({ projectId: project.id })).every((s) => s.status !== "running"),
+        "the session to end",
+        states,
+        120_000,
+      );
+      await settleSessions(rt);
+      const plan = await client.intakeStatus(project.id);
+      expect(plan.state).toBe("approved");
+      expect((plan.docs as { target?: string } | null)?.target).toBe("workspace");
+      expect((await client.tasks(project.id)).length).toBe(tasks.length);
+      // The session took the plan's tasks: none is still waiting to be picked up.
+      expect(
+        (await client.tasks(project.id)).filter((t) => t.status === "ready" && t.title === HOME),
+        await states(),
+      ).toEqual([]);
+      // The project's pages read as the person opens them.
+      await client.project(project.id);
+      await client.projectSummary(project.id);
+      await client.docs(project.id);
+      await client.projectPullRequests(project.id);
+      await client.onGitHub(project.id).catch(() => null);
+      expect(askedAboutTheFolder(), "after Approve and start, the session and the pages").toEqual(
+        [],
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await host.stop();
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 240_000);
+});
