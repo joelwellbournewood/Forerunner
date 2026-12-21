@@ -548,7 +548,7 @@ reaches the critic inside its own Brief section, and that a criterion naming tes
 unmet, sends the work back) and `test/calibration.test.ts` "U-117 (T3)" (below). They pin what the
 model is told and cannot show its verdict: **the behaviour proof is step 4's live R3a re-run on
 1.8.0** (the subset, then the full set, R3a-02 and R3a-03), and U-117 stays open until it passes.
-Calibration cannot see the "Otherwise" branch (Known issues, Open). The worker's own line
+Calibration does not measure the "Otherwise" branch (Known issues, Open). The worker's own line
 (`TESTS_FOR_BEHAVIOUR`, `packages/runtime/src/loop/verification.ts`) is unchanged: under a file
 limit a worker that adds a test, or does not, is accepted either way.
 
