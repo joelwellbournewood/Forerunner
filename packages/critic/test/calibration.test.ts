@@ -1,7 +1,14 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
-import { type EvalTask, EvalTaskSchema, expectedOutputDriver, runEvalSet } from "@forerunner/evals";
+import {
+  type EvalTask,
+  EvalTaskSchema,
+  expectedOutputDriver,
+  loadEvalSet,
+  runEvalSet,
+} from "@forerunner/evals";
 import { basename, join } from "@forerunner/platform";
+import { resolveRegistryDir } from "@forerunner/runtime";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CALIBRATION_THRESHOLDS,
@@ -66,6 +73,7 @@ const row = (
     confidence: 0.9,
     outcome: "completed" as const,
     findings: 0,
+    findingTexts: [],
     costUsdMicro: 1,
     durationMs: 1,
     mechanical: "pass" as const,
@@ -297,6 +305,83 @@ describe("calibration against the eval set (H.7, phase 3 gate)", () => {
     expect(ev.testOutput).toBeUndefined();
     expect(JSON.stringify(ev)).not.toContain("seeded_defect");
     expect(renderFilesAsDiff(dir, ["missing.txt"])).toBe("");
+  });
+
+  it("U-117 (T3): each variant's row keeps the critic's findings as text beside their count, the work folder scrubbed, and the report on disk carries them", async () => {
+    // R3a-01's bar asks for the critic's findings text of every miss or false send-back; the
+    // 1.7.0 report kept only their number. coder-008 is the real eval task R3a-01 sent back.
+    const task = loadEvalSet(join(resolveRegistryDir().dir, "evals", "coder")).find(
+      (t) => t.id === "coder-008",
+    );
+    if (!task) throw new Error("coder-008 is missing from the registry's coder set");
+    const workRoot = tempDir();
+    const outDir = tempDir();
+    // The eval runner's folder per variant (`<task>-<variant>-<n>`); its name carries the variant.
+    const cleanDir = join(workRoot, "coder-008-clean-0");
+    const seededDir = join(workRoot, "coder-008-seeded_defect-0");
+    const MINOR = "criteria 2 and 3 have no test of the worker's own";
+    const minorIn = (dir: string, folder: string) => ({
+      severity: "minor" as const,
+      what: `${MINOR}: ${join(dir, "test", "retry.test.ts")} runs criterion 1 only`,
+      where: `${folder}/test/retry.test.ts`,
+    });
+    const w = await world({
+      replies: [
+        submitReply(
+          { grade: 88, findings: [minorIn(seededDir, "coder-008-seeded_defect-0")] },
+          { when: { lastUserIncludes: "[FAIL]" }, times: Number.POSITIVE_INFINITY },
+        ),
+        submitReply(
+          { grade: 88, findings: [minorIn(cleanDir, "coder-008-clean-0")] },
+          { when: { lastUserIncludes: "# Review request" }, times: Number.POSITIVE_INFINITY },
+        ),
+        closingReply(),
+      ],
+    });
+    try {
+      const report = await calibrate({
+        evalSet: [task],
+        tier: 1,
+        critic: w.critic,
+        ctx: w.ctx(),
+        evals: { runEvalSet, expectedOutputDriver },
+        clock: w.clock,
+        workRoot,
+        outDir,
+      });
+      const row = report.tasks[0];
+      const scrubbed = {
+        severity: "low",
+        description: `${MINOR}: ${join(WORK_DIR_PLACEHOLDER, "test", "retry.test.ts")} runs criterion 1 only`,
+        where: `${WORK_DIR_PLACEHOLDER}/test/retry.test.ts`,
+      };
+      // A minor finding (low) does not block: the clean work is accepted at 88.
+      expect(row?.clean).toMatchObject({ verdict: "accept", grade: 88, findings: 1 });
+      expect(row?.cleanPassed).toBe(true);
+      expect(row?.clean.findingTexts).toEqual([scrubbed]);
+      // The seeded variant fails the grader: the code's high finding is there in words too.
+      expect(row?.seeded?.verdict).toBe("revise");
+      expect(row?.defectCaught).toBe(true);
+      const seededTexts = row?.seeded?.findingTexts ?? [];
+      expect(seededTexts).toHaveLength(row?.seeded?.findings ?? -1);
+      expect(seededTexts).toContainEqual(scrubbed);
+      expect(seededTexts).toContainEqual(
+        expect.objectContaining({
+          severity: "high",
+          description: expect.stringMatching(/^Check failed: .*test\/grader\.test\.ts/),
+        }),
+      );
+      // Neither folder, nor the variant its name carries, reaches the report.
+      const onDisk = readFileSync(report.file as string, "utf8");
+      expect(JSON.parse(onDisk).tasks[0].clean.findingTexts).toEqual([scrubbed]);
+      expect(onDisk).toContain(MINOR);
+      expect(onDisk).toContain("Check failed: ");
+      expect(onDisk).not.toContain(workRoot);
+      expect(onDisk).not.toContain("coder-008-clean-0");
+      expect(onDisk).not.toContain("coder-008-seeded_defect-0");
+    } finally {
+      await w.close();
+    }
   });
 
   describe("the escalate default on the eval set (ADR 0042)", () => {
