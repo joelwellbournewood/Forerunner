@@ -220,9 +220,10 @@ describe("live-9 coder evals, dry run (scripted provider, process stand-in, no n
       expect(q.effort).toBe(EFFORT);
       expect(q.tools).toEqual(expect.arrayContaining(["write_file", "run_command"]));
     }
-    // Per-task cost from the metered calls' labels.
+    // Per-task cost from the metered calls' labels, each within its own budget.
     expect(r.perTask.map((t) => t.task)).toEqual(ids);
     for (const t of r.perTask) {
+      expect(t.budgetUsd).toBe(0.5);
       expect(t.calls).toBe(2);
       expect(t.usd).toBeGreaterThan(0);
       expect(t.callStatus).toEqual(["ok", "ok"]);
@@ -327,6 +328,32 @@ describe("live-9 coder evals, dry run (scripted provider, process stand-in, no n
     expect(new Set(s.log.requests.map((q) => taskOfLabel(q.label)))).toEqual(new Set([first.id]));
     expect(r.perTask).toMatchObject([{ task: first.id, calls: 4 }]);
     expect(r.check.reasons).toEqual(["the runner ran 2 task(s), the harness chose 1"]);
+  });
+
+  it("a task over its own eval budget fails with its id and figures; within it, nothing is named", async () => {
+    const [t1, t2] = coderEvalTasks(registry, 2);
+    if (!t1 || !t2) throw new Error("two tasks expected");
+    // coder-001's last call reports 75,000 tokens written: USD 0.75 at the dry run's prices,
+    // over the USD 0.50 its eval file gives it; coder-002 answers at its normal size. The task
+    // passes its checks, so only the budget condition notices.
+    const { lp } = meteredDryRun([...costlyRightReplies(t1, 75_000), ...rightReplies([t2])]);
+    const s = await standIn(lp, 2);
+    const r = await runCoderEvals(s, { bar: null });
+    const [over, within] = r.perTask;
+    if (!over || !within) throw new Error("two task costs expected");
+    console.log(`dry run over budget: ${r.check.reasons.join("; ")}`);
+    expect(r.check.reasons).toEqual([
+      `task ${t1.id} spent USD ${over.usd.toFixed(4)}, over its budget of USD 0.50`,
+    ]);
+    expect(r.outcome).toMatchObject({ total: 2, passed: 2, failed: 0 });
+    // The budgets are the eval set's, read per task.
+    expect(r.perTask.map((t) => t.budgetUsd)).toEqual([
+      t1.brief.budgetUsdMicro / 1e6,
+      t2.brief.budgetUsdMicro / 1e6,
+    ]);
+    expect(over.budgetUsd).toBe(0.5);
+    expect(over.usd).toBeGreaterThan(0.5);
+    expect(within.usd).toBeLessThan(0.5);
   });
 
   it("the live run's two parts: coder-001 to coder-005, then coder-006 to coder-010", () => {
@@ -441,6 +468,7 @@ describe("live-9 coder evals, dry run (scripted provider, process stand-in, no n
           task: t.id,
           calls: 3,
           usd: 0.1,
+          budgetUsd: 0.5,
           tokensIn: 9000,
           tokensOut: 700,
           stopReasons: ["tool_use", "tool_use", "end_turn"],
@@ -493,6 +521,10 @@ describe("live-9 coder evals, dry run (scripted provider, process stand-in, no n
     const one = await runCoderPart(s, p1, { dir, run: lp.run, estimate: partEstimate(lp, p1) });
     expect(one.report.skipped).toBeUndefined();
     expect(one.report.error).toBeUndefined();
+    const [spent] = one.report.perTask;
+    expect(one.report.reasons).toEqual([
+      `task coder-001 spent USD ${spent?.usd.toFixed(4)}, over its budget of USD 0.50`,
+    ]);
     const left = 1 - lp.budget.snapshot().runUsd;
     expect(left).toBeLessThan(coderEvalCeilingUsd(p2.tasks));
     const callsBefore = lp.provider.calls.length;

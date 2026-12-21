@@ -2395,7 +2395,10 @@ reasons, and `error` or `skipped` when it did not finish or did not start). Each
 to the harness conditions: the runner ran exactly the part's tasks (a task id that two eval
 files carry is copied twice and run twice, which only this count names), every request came
 from one of them and carried the registry's coder system prompt (its hash; the report names the
-version, `coder@<version>+<hash>`), every task made at least one call. The third test reads
+version, `coder@<version>+<hash>`), every task made at least one call, and no task spent more
+than its own budget in the eval set (its metered calls against `brief.budgetUsdMicro`, USD 0.50
+for each of the ten; an overspend fails with "task <id> spent USD <x>, over its budget of USD
+0.50", and the per-task cost in the reports carries `budgetUsd`). The third test reads
 both part reports from the report directory and judges the bar over the ten
 (`combineCoderParts`): a pass rate of at least 0.9 over at least 10 decided tasks; a missing
 report, a report from another run, a part that did not run or did not finish, a harness
@@ -2645,7 +2648,9 @@ the gate's estimate under its ceiling. `coder-evals.test.ts` (`live-9`): the fir
 non-helper coder tasks chosen in file order, two tasks on the process stand-in with scripted
 right answers both passing with only those two run, every request on the registry's coder
 prompt and the per-task cost from the metered calls, scripted wrong answers both failing with
-the pass rate named, a request without the registry's prompt named, a registry copy whose
+the pass rate named, a request without the registry's prompt named, a task whose last call
+reports 75,000 tokens written (USD 0.76, over its USD 0.50) failing on its own budget with its
+id and figures while it passes its checks and the other task stays within, a registry copy whose
 coder set has a second file with `coder-001`'s id (the part's copy runs it twice, every other
 condition is met, and only "the runner ran 2 task(s), the harness chose 1" names it), the live
 split (`coder-001` to `coder-005` and `coder-006` to `coder-010`, USD 2.50 each), two parts of
@@ -2654,8 +2659,9 @@ runs and before the combine (a combine then names part 2's missing report) and t
 both refuses with "2 decided task(s); the bar needs at least 10", the combine over written
 part reports (ten decided at 1.0 and at 0.9 pass; 0.8 fails, nine decided fail, a part from
 another run, a part's unmet harness condition and parts that ran other tasks are named), the
-budget guard (part 1's last call reporting 75,000 tokens written under a USD 1 run cap: part 2
-refused before any call, its report `skipped`, the combine naming it), a part stopped by its
+budget guard (part 1's last call reporting 75,000 tokens written under a USD 1 run cap: part 1
+over its task budget, part 2 refused before any call, its report `skipped`, the combine naming
+it), a part stopped by its
 signal writing its report with `error` while part 2 still runs, the container sandbox not
 ready refused before any call, and the estimate for ten tasks under their USD 5 ceiling.
 

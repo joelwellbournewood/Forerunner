@@ -307,6 +307,8 @@ export interface TaskCost {
   task: string;
   calls: number;
   usd: number;
+  /** The task's own budget in the eval set (`brief.budgetUsdMicro`), USD. */
+  budgetUsd: number;
   tokensIn: number;
   tokensOut: number;
   stopReasons: string[];
@@ -324,6 +326,7 @@ export function perTaskCosts(
       task: t.id,
       calls: mine.length,
       usd: mine.reduce((s, c) => s + c.usd, 0),
+      budgetUsd: t.brief.budgetUsdMicro / 1e6,
       tokensIn: mine.reduce((s, c) => s + c.tokensIn, 0),
       tokensOut: mine.reduce((s, c) => s + c.tokensOut, 0),
       stopReasons: mine.map((c) => c.stopReason ?? "none"),
@@ -348,7 +351,9 @@ export interface CoderRunContext {
 /**
  * The bar and the harness conditions: the runner ran the chosen tasks (no more, no other);
  * every request came from one of them and carried the registry's coder prompt; every task made
- * at least one call; at least `bar.minDecided` decided tasks at a pass rate of `bar.passRate`.
+ * at least one call and spent no more than its own budget in the eval set (its metered calls
+ * against `brief.budgetUsdMicro`); at least `bar.minDecided` decided tasks at a pass rate of
+ * `bar.passRate`.
  * `bar` null: the harness conditions only (a part of the live run, whose bar is judged over
  * both parts by `combineCoderParts`).
  */
@@ -397,6 +402,11 @@ export function coderRunReasons(out: EvalRunOutcome, ctx: CoderRunContext): stri
   });
   for (const t of perTaskCosts(ctx.calls, ctx.tasks)) {
     if (t.calls === 0) reasons.push(`task ${t.task} made no model call`);
+    if (Math.round(t.usd * 1e6) > Math.round(t.budgetUsd * 1e6)) {
+      reasons.push(
+        `task ${t.task} spent USD ${t.usd.toFixed(4)}, over its budget of USD ${t.budgetUsd.toFixed(2)}`,
+      );
+    }
   }
   return reasons;
 }

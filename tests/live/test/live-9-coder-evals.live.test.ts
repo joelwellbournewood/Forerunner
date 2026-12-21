@@ -35,7 +35,9 @@ import { liveEnabled, reportDir, SKIP_REASON, writeReport } from "../src/report.
  * own test under the test timeout. Each part writes `coder-evals-part<n>.json` (totals and the
  * per-task cost) as soon as it ends and is checked on the harness conditions: the runner ran its
  * tasks, every request carries the registry's coder prompt (the report names its version,
- * `coder@<version>+<hash>`), every task made at least one call. The third test reads both
+ * `coder@<version>+<hash>`), every task made at least one call, and no task's metered cost is
+ * over its own budget in the eval set (USD 0.50 each; the reason names the task and both
+ * figures). The third test reads both
  * part reports and judges the bar over the ten (`coder-evals-run1.json`): a pass rate of at
  * least 0.9 over at least 10 decided tasks.
  *
