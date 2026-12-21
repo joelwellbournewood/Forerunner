@@ -51,21 +51,40 @@ afterAll(() => {
 const tierRank = (tier: ModelTier | null): number =>
   DEFAULT_LADDER.findIndex((r) => r.tier === tier);
 
+/** helpers-visible (HL-15): a 'helper' case grades a decision to delegate, not a review. */
+const reviewable = (set: EvalTask[]) => set.filter((t) => !t.tags.includes(HELPER_EVAL_TAG));
+
+/**
+ * The tasks both calibration cases of this file review, the fake-provider case and the live
+ * opt-in below, so the fake case's counts prove the live case's selection offline. The 'helper'
+ * cases (021 to 032, helpers-visible HL-15) measure a decision to delegate, not a review: the
+ * calibration job leaves them out (jobs/calibration.ts), and so does this gate. The 20 cases
+ * each that remain are the sets the gate was fixed on.
+ */
+function calibrationSets(): {
+  coderAll: EvalTask[];
+  researcherAll: EvalTask[];
+  coder: EvalTask[];
+  researcher: EvalTask[];
+  tasks: EvalTask[];
+} {
+  const coderAll = loadEvalSet(join(REGISTRY, "evals", "coder"));
+  const researcherAll = loadEvalSet(join(REGISTRY, "evals", "researcher"));
+  const coder = reviewable(coderAll);
+  const researcher = reviewable(researcherAll);
+  return { coderAll, researcherAll, coder, researcher, tasks: [...coder, ...researcher] };
+}
+
 describe("phase 3 gate: critic calibration on the eval sets (fake provider)", () => {
   it("calibrate() over the coder and researcher sets: every seeded defect caught from the diff, every clean result accepted, the 0.8 / 0.9 gate evaluated and the report written", async () => {
-    // The 'helper' cases (021 to 032, helpers-visible HL-15) measure a decision to delegate,
-    // not a review: the calibration job leaves them out (jobs/calibration.ts), and so does this
-    // gate. The 20 cases each that remain are the sets the gate was fixed on.
-    const reviewable = (set: EvalTask[]) => set.filter((t) => !t.tags.includes(HELPER_EVAL_TAG));
-    const coderAll = loadEvalSet(join(REGISTRY, "evals", "coder"));
-    const researcherAll = loadEvalSet(join(REGISTRY, "evals", "researcher"));
+    // The golden 20 of each set, without the 'helper' cases (calibrationSets above): the same
+    // list the live opt-in at the end of this file reviews.
+    const { coderAll, researcherAll, coder, researcher, tasks } = calibrationSets();
     expect(coderAll.length - reviewable(coderAll).length).toBe(12);
     expect(researcherAll.length - reviewable(researcherAll).length).toBe(12);
-    const coder = reviewable(coderAll);
-    const researcher = reviewable(researcherAll);
     expect(coder).toHaveLength(20);
     expect(researcher).toHaveLength(20);
-    const tasks: EvalTask[] = [...coder, ...researcher];
+    expect(tasks.map((t) => t.id)).toEqual([...coder, ...researcher].map((t) => t.id));
     const script = evalCriticScript(tasks);
     // Every seeded defect adds a distinctive line, so the scripted critic judges the diff,
     // not the check results; a task without one would fall back to a failed check.
@@ -389,10 +408,7 @@ describe("phase 3 gate: critic calibration on the eval sets (live model, opt-in)
   it.skipIf(!LIVE || !LIVE_KEY)(
     "FORERUNNER_E2E_LIVE=1: calibrate() over both sets on the real critic at tier 1, under the cap",
     async () => {
-      const tasks: EvalTask[] = [
-        ...loadEvalSet(join(REGISTRY, "evals", "coder")),
-        ...loadEvalSet(join(REGISTRY, "evals", "researcher")),
-      ];
+      const { tasks } = calibrationSets();
       const capUsd = Number(process.env.FORERUNNER_E2E_CALIBRATION_BUDGET_USD ?? "10");
       expect(Number.isFinite(capUsd) && capUsd > 0).toBe(true);
       const workspace = process.env.FORERUNNER_ANTHROPIC_WORKSPACE_ID;

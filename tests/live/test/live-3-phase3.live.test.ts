@@ -6,12 +6,18 @@ import {
   formatCalibrationReport,
 } from "@forerunner/critic";
 import { gateWorld } from "@forerunner/e2e";
-import { type EvalTask, expectedOutputDriver, loadEvalSet, runEvalSet } from "@forerunner/evals";
+import { type EvalTask, expectedOutputDriver, runEvalSet } from "@forerunner/evals";
 import { join, systemClock } from "@forerunner/platform";
 import { MODE_DEFAULTS, pricingFor } from "@forerunner/runtime";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { budgetLine } from "../src/budget.ts";
-import { type LiveProvider, liveProvider, repositoryRegistryDir } from "../src/harness.ts";
+import {
+  CALIBRATION_CODER_TASKS,
+  CALIBRATION_FULL_TASKS,
+  CALIBRATION_SUBSET,
+  calibrationSets,
+} from "../src/calibration-sets.ts";
+import { type LiveProvider, liveProvider } from "../src/harness.ts";
 import { liveEnabled, reportDir, SKIP_REASON, usd, writeReport } from "../src/report.ts";
 import { summarize } from "../src/stats.ts";
 
@@ -20,13 +26,16 @@ import { summarize } from "../src/stats.ts";
  * passes at least 90% of clean work"): `calibrate()` over a 10-task subset of the coder eval
  * set (10 clean + 10 seeded reviews) with the real critic at tier 1 (Sonnet, ADR 0028), then
  * the full 40-task run (coder and researcher, 80 reviews) only when the ledger allows it under
- * the per-run cap. The escalation-ceiling half of the gate stays on the fake provider
- * (tests/e2e). Every review runs under the e2e world's hooks with a session budget the hooks
- * enforce, behind the metered provider's own gate.
+ * the per-run cap. The tasks come from `calibrationSets()` (src/calibration-sets.ts): the
+ * golden 20 of each set, without the 'helper' delegation cases (ADR 0125 point 6), as the
+ * monthly calibration job and the fake-provider gate select them; `test/calibration-sets.test.ts`
+ * proves these counts offline. The escalation-ceiling half of the gate stays on the fake
+ * provider (tests/e2e). Every review runs under the e2e world's hooks with a session budget the
+ * hooks enforce, behind the metered provider's own gate.
  */
 const LIVE = liveEnabled();
 const live = it.skipIf(!LIVE);
-const SUBSET = 10;
+const SUBSET = CALIBRATION_SUBSET;
 /** Enough for a Sonnet review of a small diff with its rationale; the 30 s target is reported, not enforced. */
 const REVIEW_TIMEOUT_MS = 120_000;
 const FULL_RUN_SAFETY = 1.5;
@@ -170,9 +179,9 @@ describe(`phase 3 gate, critic calibration on the live model${LIVE ? "" : ` (${S
   live(
     `calibrate() over ${SUBSET} coder tasks (${SUBSET} clean + ${SUBSET} seeded reviews) on the real tier 1 critic`,
     async () => {
-      const coder = loadEvalSet(join(repositoryRegistryDir(), "evals", "coder"));
-      expect(coder).toHaveLength(20);
-      const subset = coder.slice(0, SUBSET);
+      const { coder, subset } = calibrationSets();
+      expect(coder).toHaveLength(CALIBRATION_CODER_TASKS);
+      expect(subset).toHaveLength(SUBSET);
       const { report, timing } = await runCalibration("subset", subset);
       const summary = summarizeReport("coder subset", report, timing);
       evidence.subset = summary;
@@ -201,13 +210,14 @@ describe(`phase 3 gate, critic calibration on the live model${LIVE ? "" : ` (${S
   );
 
   live(
-    "the full 40-task run (coder and researcher, 80 reviews) only when the ledger allows it under the per-run cap",
+    `the full ${CALIBRATION_FULL_TASKS}-task run (coder and researcher, ${2 * CALIBRATION_FULL_TASKS} reviews) only when the ledger allows it under the per-run cap`,
     async () => {
       const subset = evidence.subset as CalibrationEvidence | undefined;
       expect(subset, "the subset ran first").toBeDefined();
       if (!subset) return;
       const perReview = subset.costUsd / subset.reviews;
-      const estimateUsd = Math.round(perReview * 80 * FULL_RUN_SAFETY * 1e6) / 1e6;
+      const estimateUsd =
+        Math.round(perReview * 2 * CALIBRATION_FULL_TASKS * FULL_RUN_SAFETY * 1e6) / 1e6;
       const remaining = lp.budget.snapshot().remainingRunUsd;
       const decision = {
         perReviewUsd: Math.round(perReview * 1e6) / 1e6,
@@ -221,21 +231,22 @@ describe(`phase 3 gate, critic calibration on the live model${LIVE ? "" : ` (${S
       console.log(`full run decision: ${JSON.stringify(decision)}`);
       if (!decision.allowed) {
         console.log(
-          `full 40-task run skipped: estimated ${usd(estimateUsd)} exceeds the remaining per-run allowance of ${usd(remaining)}`,
+          `full ${CALIBRATION_FULL_TASKS}-task run skipped: estimated ${usd(estimateUsd)} exceeds the remaining per-run allowance of ${usd(remaining)}`,
         );
         evidence.full = null;
         return;
       }
-      const tasks: EvalTask[] = [
-        ...loadEvalSet(join(repositoryRegistryDir(), "evals", "coder")),
-        ...loadEvalSet(join(repositoryRegistryDir(), "evals", "researcher")),
-      ];
-      expect(tasks).toHaveLength(40);
+      const tasks: EvalTask[] = calibrationSets().full;
+      expect(tasks).toHaveLength(CALIBRATION_FULL_TASKS);
       const { report, timing } = await runCalibration("full", tasks);
       const summary = summarizeReport("full set", report, timing);
       evidence.full = summary;
       console.log(JSON.stringify(summary, null, 2));
-      expect(report.counts).toMatchObject({ tasks: 40, cleanReviewed: 40, seededReviewed: 40 });
+      expect(report.counts).toMatchObject({
+        tasks: CALIBRATION_FULL_TASKS,
+        cleanReviewed: CALIBRATION_FULL_TASKS,
+        seededReviewed: CALIBRATION_FULL_TASKS,
+      });
       expect(lp.budget.refusals).toEqual([]);
       expect(
         report.catchRate,
