@@ -6,6 +6,7 @@ import { KillSwitch } from "../src/enforcement/killswitch.ts";
 import { TokenIssuer } from "../src/enforcement/token.ts";
 import { sessionEnded } from "../src/notifications/producers.ts";
 import {
+  type SessionResult,
   SessionRunner,
   type SessionRunnerDeps,
   StaticPlanner,
@@ -136,6 +137,32 @@ async function start(
   return res;
 }
 
+/**
+ * The session end's notification, built from the result as compose builds its facts. Review of
+ * fix/s4-eighty (must-fix 2): the line's sentence is what the person does next, so it reaches
+ * them whole; the body's 140 characters cut it at "raise its…" before.
+ */
+function endNote(w: World, res: SessionResult) {
+  return sessionEnded(w.human, {
+    sessionId: res.sessionId,
+    status: res.status,
+    stopReason: res.stopReason,
+    ...(res.stopCapChfMicro !== undefined ? { stopCapChfMicro: res.stopCapChfMicro } : {}),
+    summary: res.summary,
+    news: res.news,
+    spentUsdMicro: res.spentUsdMicro,
+    ...(res.spentChfMicro !== undefined ? { spentChfMicro: res.spentChfMicro } : {}),
+    completed: res.completed,
+    needsHuman: res.needsHuman,
+    failed: res.failed,
+    retried: res.retried,
+    inReview: res.inReview,
+    skipped: res.skipped,
+    projectId: w.project,
+    projectName: "Sample",
+  });
+}
+
 describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () => {
   let w: World;
   beforeEach(async () => {
@@ -184,26 +211,13 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
     expect(updates.join(" | ")).toContain(sentence);
     expect(updates.join(" | ")).not.toMatch(/…/);
     expect(updates.join(" | ")).not.toMatch(/goes on/);
-    // The session's end notification (as compose builds its facts from the result) carries it.
-    const note = sessionEnded(w.human, {
-      sessionId: res.sessionId,
-      status: res.status,
-      stopReason: res.stopReason,
-      summary: res.summary,
-      news: res.news,
-      spentUsdMicro: res.spentUsdMicro,
-      completed: res.completed,
-      needsHuman: res.needsHuman,
-      failed: res.failed,
-      retried: res.retried,
-      inReview: res.inReview,
-      skipped: res.skipped,
-      projectId: w.project,
-      projectName: "Sample",
-    });
+    // The session's end notification carries the same sentence, whole.
+    const note = endNote(w, res);
     expect(note.kind).toBe("session_ended");
-    expect(`${note.title} ${note.body}`).toContain(way);
-    expect(`${note.title} ${note.body}`).not.toMatch(/goes on/);
+    expect(note.title).toBe('Sample: did 1 task: "First"');
+    expect(note.body).toContain(sentence);
+    expect(note.body.length).toBeLessThanOrEqual(140);
+    expect(`${note.title} ${note.body}`).not.toMatch(/goes on|…/);
     for (const title of ["Second", "Third"]) {
       const t = (await w.store.task.list({ project_id: w.project } as never)).find(
         (x) => x.title === title,
@@ -264,9 +278,14 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
     ).toEqual([
       '"Second" and "Third" did not start: no new task starts past 80% of this month\'s cap of CHF 1.00; raise it in Settings, or wait for next month.',
     ]);
-    expect(res.summary).toContain(
-      "No new task started past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.",
-    );
+    const sentence =
+      "No new task started past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.";
+    expect(res.summary).toContain(sentence);
+    // The end notification says it whole (before: cut at "wait for next…").
+    const note = endNote(w, res);
+    expect(note.body).toContain(sentence);
+    expect(note.body.length).toBeLessThanOrEqual(140);
+    expect(`${note.title} ${note.body}`).not.toMatch(/…/);
   });
 
   it("a project already past its line at Start: no task starts, and the session says so once, naming them", async () => {
@@ -287,10 +306,16 @@ describe("R0-16 (U-116): the session runner at an outer limit's 80% line", () =>
     ).toEqual([
       '"First", "Second" and "Third" did not start: no new task starts past 80% of the project\'s budget of CHF 1.00; raise it in Settings.',
     ]);
-    expect(res.summary).toContain(
-      "No new task started past 80% of the project's budget of CHF 1.00: raise it in Settings.",
-    );
+    const sentence =
+      "No new task started past 80% of the project's budget of CHF 1.00: raise it in Settings.";
+    expect(res.summary).toContain(sentence);
     expect(res.summary).not.toMatch(/ready to continue/);
+    // Nothing ran: the end notification still says the sentence whole, never as a title cut at
+    // 60 characters.
+    const note = endNote(w, res);
+    expect(note.body).toContain(sentence);
+    expect(note.title.length).toBeLessThanOrEqual(60);
+    expect(`${note.title} ${note.body}`).not.toMatch(/…/);
   });
 
   it("a cap raised while the task ran: the boundary reads it under its line, and the next task starts", async () => {
