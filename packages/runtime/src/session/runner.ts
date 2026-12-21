@@ -45,7 +45,7 @@ import {
   withoutNoActionGiven,
 } from "../daemon/task-words.ts";
 import type { AutonomyLevel } from "../enforcement/autonomy.ts";
-import { SessionBudget } from "../enforcement/budget.ts";
+import { type OuterLine, SessionBudget } from "../enforcement/budget.ts";
 import type { KillSwitch } from "../enforcement/killswitch.ts";
 import type { SignedToken, TokenIssuer } from "../enforcement/token.ts";
 import {
@@ -272,7 +272,11 @@ import {
   budgetStopReasonOf,
   endedStatusText,
   endWordsReason,
+  lineLevelOf,
+  lineSentence,
+  lineStopReasonOf,
   outerLimitPassed,
+  outerLineLogText,
   type PersonStop,
   personStopOf,
   stopLimitWords,
@@ -1280,6 +1284,14 @@ export interface SessionRunnerDeps {
    */
   statusBoard?: StatusBoardPort;
   /**
+   * R0-16 (U-116, spec I.5): this month's cap and the project's budget read now, with nothing
+   * cached, against their 80% lines with no estimate: the outer limit whose line the spend has
+   * reached, or null while both are under theirs (or unset). Read at each task boundary, so a
+   * session that passed a line during its task starts no new one, and a cap the person raised
+   * meanwhile lets the next task start. Absent: only the lines a run's calls met apply.
+   */
+  outerLine?: (scope: { humanId: string; projectId: string }) => Promise<OuterLine | null>;
+  /**
    * w8-status-read (W8-read-1, -2, -4, -5, -7; ADR 0117 amendment of 2026-11-29): GitHub's status
    * read at the session's start (a checklist step after the git fetch, before the plan) and before
    * every task: what another Forerunner announces on the status issue, by files (never by branch),
@@ -2183,6 +2195,8 @@ export class SessionRunner {
     let stopReason = "completed";
     /** The amount of the outer limit a task's pause ended the session at (ADR 0112), if any. */
     let stopCapUsdMicro: number | null = null;
+    /** R0-16 (U-116): the session's log said the outer 80% line it met (`session.budget_line`). */
+    let outerLineSaid = false;
     let status: SessionRow["status"] = "completed";
     /** The queue items each task's brief carried (design §4.7: used up by finished work). */
     const notesGiven = new Map<string, string[]>();
@@ -2927,6 +2941,27 @@ export class SessionRunner {
           }
           return sum;
         };
+        /**
+         * R0-16 (U-116, spec I.5): the outer limit whose 80% line is passed now, or null. The
+         * month and the project are read again (a call's own check may have found one, and the
+         * person may have raised it since); a line the subscription's share passed in a run's
+         * calls stays (`SessionBudget.refreshOuterLine`). A read that fails keeps what the calls
+         * found: the caps check before every call still stops at 100%.
+         */
+        const outerLineNow = async (): Promise<OuterLine | null> => {
+          if (project && this.deps.outerLine)
+            try {
+              budget.refreshOuterLine(
+                await this.deps.outerLine({ humanId: agent.owner_human_id, projectId: project.id }),
+              );
+            } catch (e) {
+              this.logger.warn("outer caps not read at the task boundary", {
+                sessionId: session.id,
+                error: errorMessage(e),
+              });
+            }
+          return budget.outerLine;
+        };
         /** What the work budget has left for a newcomer now. */
         const roomForNewcomers = async (): Promise<number> =>
           workBudgetUsdMicro - budget.snapshot().sessionSpentUsdMicro - (await stillNeeded());
@@ -2935,7 +2970,9 @@ export class SessionRunner {
           (liveHandle?.closing ?? false) ||
           budget.noNewWork ||
           controller.signal.aborted ||
-          (await store.session.get(session.id))?.status === "paused";
+          (await store.session.get(session.id))?.status === "paused" ||
+          // R0-16 (U-116): past an outer 80% line nothing new joins either.
+          (await outerLineNow()) !== null;
         /** Remaining room each promised task split into parts still offers its parts (D7). */
         const partRoom = new Map<string, number>();
         // The handover test's session takes no work made ready while it runs (none is its own).
@@ -3468,7 +3505,8 @@ export class SessionRunner {
           if (queue.length === 0) {
             // "Stop after this task" (the pause port marks the row `paused`): nothing more.
             if ((await store.session.get(session.id))?.status === "paused") break;
-            if (!budget.noNewWork) {
+            // R0-16 (U-116): past an outer 80% line no new work is looked for either.
+            if (!budget.noNewWork && (await outerLineNow()) === null) {
               // S-7: the last look closes the session to newcomers first, so work prepared
               // between an empty look and the session's end never hears "joins".
               if (liveHandle) liveHandle.closing = true;
@@ -3484,6 +3522,30 @@ export class SessionRunner {
           }
           let item = queue.shift() as PlanItem;
           if (budget.noNewWork) {
+            skipped.push(item.taskId);
+            continue;
+          }
+          // R0-16 (U-116, spec I.5): past 80% of this month's cap, the project's budget or the
+          // subscription's share the task that ran is the last: this one and those after it do
+          // not start, and the log says why and what lets them start, once. Before, the line was
+          // a warning nobody read and the next task started.
+          const line = await outerLineNow();
+          if (line) {
+            if (!outerLineSaid) {
+              outerLineSaid = true;
+              await emit("session.budget_line", {
+                level: line.level,
+                tasks: [item, ...queue].map((i) => ({ id: i.taskId, title: i.title })),
+                ...(line.level === "plan"
+                  ? {}
+                  : { capUsdMicro: line.capUsdMicro, spentUsdMicro: line.spentUsdMicro }),
+                text: outerLineLogText(
+                  line,
+                  [item, ...queue].map((i) => i.title),
+                  this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
+                ),
+              });
+            }
             skipped.push(item.taskId);
             continue;
           }
@@ -5276,6 +5338,13 @@ export class SessionRunner {
           stopReason = handover ? HANDOVER_CLAUDE_STOP : CREDENTIAL_WAIT_STOP;
         if (stopReason === "completed" && budget.noNewWork && skipped.length)
           stopReason = "budget_finish_current";
+        // R0-16 (U-116): the session ended at an outer 80% line, with its amount (the share has
+        // none in money).
+        const passedLine = budget.outerLine;
+        if (stopReason === "completed" && outerLineSaid && passedLine && skipped.length) {
+          stopReason = lineStopReasonOf(passedLine.level);
+          stopCapUsdMicro = passedLine.level === "plan" ? null : passedLine.capUsdMicro;
+        }
       }
     } catch (e) {
       const code = e instanceof ForerunnerError ? e.code : "internal";
@@ -5377,7 +5446,9 @@ export class SessionRunner {
     const stoppedAtEnd =
       endStop !== null &&
       status === "completed" &&
-      (stopReason === "completed" || stopReason === "budget_finish_current");
+      (stopReason === "completed" ||
+        stopReason === "budget_finish_current" ||
+        lineLevelOf(stopReason) !== null);
     if (stoppedAtEnd) stopReason = "stopped_by_message";
     if (endInbox.read.length)
       await emit("session.end_inbox", {
@@ -5656,7 +5727,8 @@ export class SessionRunner {
       // w8i-redo-minor-b (W8i-tc-failedresult): the result says the session stopped on an error.
       ...(status === "failed" ? { endedOnError: true as const } : {}),
       // The outer limit's amount, while the session still ends there (ADR 0112).
-      ...(stopCapUsdMicro !== null && stopLimitWords(stopReason) !== null
+      ...(stopCapUsdMicro !== null &&
+      (stopLimitWords(stopReason) !== null || lineLevelOf(stopReason) !== null)
         ? { stopCapChfMicro: usdToChfMicro(stopCapUsdMicro, rate) }
         : {}),
       ...(credentialWait
@@ -6146,6 +6218,10 @@ export class SessionRunner {
       !outcome.failed.length &&
       !outcome.needsYou.length &&
       !inReviewNow.length;
+    const passedLevel = lineLevelOf(stopReason);
+    const lineSentences = passedLevel
+      ? [lineSentence(passedLevel, outcome.stopCapChfMicro, true)]
+      : [];
     const update = sessionUpdateLine(
       project?.name ?? null,
       news,
@@ -6153,8 +6229,9 @@ export class SessionRunner {
       // d1109-selftasks-run: the one Update counts the agent's changes to its tasks.
       tasksChanged,
       // w8h-words-redo (W8g-feed2-inbox): and names what it left for another's pull request or
-      // for GitHub, after what it did.
-      leftBehindSentences(outcome),
+      // for GitHub, after what it did. R0-16 (U-116): and that no new task started past an 80%
+      // line, with the way out, in the result's own words.
+      [...leftBehindSentences(outcome), ...lineSentences],
     );
     if (
       update &&
@@ -6176,6 +6253,7 @@ export class SessionRunner {
       status === "completed" &&
       stopReason !== "completed" &&
       stopReason !== "budget_finish_current" &&
+      lineLevelOf(stopReason) === null &&
       stopReason !== NOTHING_RUNNABLE
         ? "stopped"
         : status;

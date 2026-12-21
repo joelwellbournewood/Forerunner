@@ -426,6 +426,10 @@ export const TASK_DISPLAY_KEYS = [
   // credential ("Waits until 15:40 (your subscription's limit)", "Waits for a new API key");
   // before, it was "waiting", which the Status filter calls "Waiting for a task".
   "claude",
+  // R0-16 (U-116, appended): a ready task no session starts because this month's cap or the
+  // project's budget is past its 80% line ("Waits: this month's cap is past 80%"); before, it
+  // said "Ready" while no Start would run it.
+  "cap",
 ] as const;
 export type TaskDisplayKey = (typeof TASK_DISPLAY_KEYS)[number];
 
@@ -452,6 +456,8 @@ export const TASK_DISPLAY_FILTERS: ReadonlyArray<{ key: TaskDisplayKey; label: s
   { key: "gone", label: "Not seen lately" },
   // w8f-words-fake (W8h-ghwd-credfilter, appended).
   { key: "claude", label: "Waiting for Claude" },
+  // R0-16 (U-116, appended).
+  { key: "cap", label: "Waiting at 80% of a limit" },
 ];
 
 export const TaskDisplay = z.object({
@@ -464,10 +470,13 @@ export const TaskDisplay = z.object({
   /** Running: the name of the agent that runs it (never an id) and when its run began. */
   agentName: z.string().nullable(),
   since: z.string().nullable(),
-  /** What holds it, for the row's link: the task it waits for, Docker, or its Inbox card. */
+  /**
+   * What holds it, for the row's link: the task it waits for, Docker, its Inbox card, or (R0-16,
+   * U-116) a limit past its 80% line, whose `settings` names where it is raised.
+   */
   blocker: z
     .object({
-      kind: z.enum(["task", "docker", "card"]),
+      kind: z.enum(["task", "docker", "card", "limit"]),
       taskId: z.string().nullable(),
       requestId: z.string().nullable(),
       title: z.string().nullable(),
@@ -491,7 +500,8 @@ export const TaskDisplay = z.object({
        * cap, the project's budget, the subscription's share; `outerLimitHold`) offers only Open
        * Settings and Cancel task, so the Tasks tab offers Open Settings (this link) and Cancel,
        * never Answer. Absent for a card that asks (the task's own budget) and from an older
-       * service.
+       * service. R0-16 (U-116): a `limit` blocker's Settings link too ("/settings" for this
+       * month's cap, "/settings#other-settings" for the project's budget).
        */
       settings: z.string().optional(),
     })

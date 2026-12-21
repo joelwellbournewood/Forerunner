@@ -28,7 +28,7 @@ tool (`merge_pr`) never inherits the session's skills.
 
 | Hook | Checks, in order |
 | --- | --- |
-| `beforeModelCall(ctx, estimate)` | token valid and not revoked, kill state, session wall clock, run deadline, step cap, run cap, session cap with 80% finish-current and review reserve, outer caps (task, project, month, plan share) via `CapsPort` |
+| `beforeModelCall(ctx, estimate)` | token valid and not revoked, kill state, session wall clock, run deadline, step cap, run cap, session cap with 80% finish-current and review reserve, outer caps (task, project, month, plan share) via `CapsPort`; a `finish_current` at the month, the project or the plan share is noted on the session's budget for the runner (`SessionBudget.noteOuterLine`, U-116) |
 | `afterModelCall(ctx, usage, usd)` | records spend in `SessionBudget` and the ledger |
 | `beforeToolCall(ctx, tool, input)` | token/kill, step, tool allowlist, zod schema, path containment for `pathFields` (`pathInsideRoot`: inside a root as written and once the symlinks of the path's existing part are resolved, so a committed `link -> ~/.ssh/id_ed25519` or a linked directory in the worktree is refused for reads and writes alike, and a link that cannot be resolved counts as outside; then, for every tool that is not a read, no path in a git folder: `inGitFolder`, `.git` in any spelling git reads as it, ".." resolved, through a link, refused with `gitFolderRefusal`'s words so the model writes the work's files instead, U-114, ADR 0126), domain allowlist for `domainFields`, autonomy decision (may ask `ApprovalPort`; the key an approval is remembered under is `tool:<SHA-256 of the canonical raw input>`, `approvalKeyFor`, computed before the input is cut for the card and handed to the port as `ApprovalRequest.key`, which `StateApprovals` writes into `change_card.key` beside the display copy (`input`), so two inputs that display alike never share a key; an approval of an always-human class (`ALWAYS_HUMAN`) admits one call and is taken out of `ctx.approvals` as it is used, and the durable port spends its row the same way (ADR 0052), so the resume path re-makes the paused call once, in the same run or a later run of the session, and every further identical delete, purchase or send asks again behind a new request, while any other approval holds for the run and, durably, for the session; pending pauses the run; skipped for a tool with `gate: "registry"`, a command of the command registry whose executor confirms by risk itself, so the change card is the one approval and the hooks file no second request), secret-ref resolution for granted names only (an allowed decision carries `approvalKey`, the key above over the input before resolution, which the agent loop hands the tool as `ToolExecutionContext.approvalKey` so a tool that asks a human itself, the Cloudflare deployer, matches the hooks' row although it sees the resolved input, and `approvalInput`, the hooks'
 display copy of the input with `secret:` references unresolved, handed on as
@@ -1020,7 +1020,9 @@ names and nothing run, validated brief, the billing source picked for the task a
 that follows it, derived narrower token, specialist prompt and model from the registry, Run
 row recorded; ADR 0044), then moves it to done (tier 0 with checks passed), in review,
 needs human or failed; the inbox is re-checked between tasks and a human "stop" ends the
-session; at 80% of the budget or a mid-task cap no new task starts. A run the session's own
+session; at 80% of the budget or a mid-task cap no new task starts, nor at 80% of this month's
+cap, the project's budget or the subscription's share (U-116, "The 80% line of an outer limit"
+below). A run the session's own
 budget stops (`budget_exceeded` with the session's remaining budget as the cap) ends the
 session, and its task goes back to ready by its claim's release, its attempt count unchanged,
 listed with the tasks left for next time ('The session's budget is used. "X" and "Y" are ready
@@ -16549,3 +16551,105 @@ and what to do in the first sentence, the one the session log and a card's first
 why (`WINDOWS_REFUSES_SENTENCE`, with no "? " that would cut it into sentences there). Case:
 `apps/ui/test/real-daemon-wincopy.test.ts` (Windows' rules applied off Windows with
 `useNameRulesOf`; the task, its card, the log, nothing pushed, no folder left, and the Files route).
+
+## The 80% line of an outer limit (U-116, R0-16, 2026-12-21, [ADR 0112](../decisions/0112-a-budget-stop-is-a-clean-pause.md))
+
+Spec I.5: at 80% of a cap the session finishes its current task and starts no new work. Before,
+`CapChecker`'s `finish_current` at the month, the project or the subscription's share reached
+only the agent loop, which raised "budget at 80% or reserve reached: finish the current task,
+start nothing new" as a `warning` on its in-process `run` event bus (`agent/loop.ts`) and went
+on. Nothing read it: compose's listener (`daemon/compose.ts`) takes only `run_end` and
+`injection_flagged`, so no log line, stored event or screen showed it. The runner read only
+`budget.noNewWork`, which
+the session's own line and its review reserve set, so the next task started and the session
+ended "Done". Now (the owner's route (i): new tasks wait):
+
+- **Who notes the line.** `EnforcementHooks.beforeModelCall` (`enforcement/hooks.ts`) notes a
+  `finish_current` whose level is `month`, `project` or `plan` on the session's budget
+  (`SessionBudget.noteOuterLine`, `enforcement/budget.ts`: `OuterLine` with `level`,
+  `capUsdMicro`, `spentUsdMicro`; the first note is kept). A task's own or the session's line is
+  not noted there (the session's keeps `noNewWork`).
+- **The task boundary.** `SessionRunner`'s `outerLineNow` (`session/runner.ts`) calls
+  `deps.outerLine` (compose's `outerLineOf`, `daemon/compose.ts`): the person's monthly cap and the
+  project's budget read from the store, checked through `CapChecker` with estimate 0 and no
+  minute cache (`DynamicCaps` caches 60 s), so a raise counts at once; the first `finish_current`
+  is the line, the month before the project. A level at or past its cap (`stop`) is no line: the
+  task starts and its first call meets the cap's pause with its card (ADR 0112), as before.
+  While the month or the project is at or past its cap there is no line at all: `outerLineOf`
+  returns null, so a month past its cap never lets the project's 80% line speak (review of
+  fix/s4-eighty, nit 1: before, the row and the session said to raise the project's budget,
+  which would not have let anything run).
+  `refreshOuterLine` replaces a month or project note with the fresh read (null clears it) and
+  keeps a `plan` note, which has no reading between runs. A read that throws keeps the note and
+  logs "outer caps not read at the task boundary"; the caps check before every call still
+  stops at 100%. `takesNothingNew` includes the line (so a task made ready while the session
+  runs does not join, and no task check runs), the empty queue looks for no new work (`replan`) past it, and at its turn
+  each queued task is skipped (`skipped`, still ready, no run, no try counted).
+- **The words.** Once per session the runner emits `session.budget_line` (`level`, `tasks` with id
+  and title, `capUsdMicro` and `spentUsdMicro` unless `plan`, `text`), a person event
+  (`event-audience.ts`) whose line is its `text` (`event-lines.ts`): `outerLineLogText` in
+  `session/stop-words.ts` ('"Write the second page" did not start: no new task starts past 80% of
+  this month's cap of CHF 1.00; raise it in Settings, or wait for next month.'; up to three
+  titles, then "and N more"; the cap at the session's rate). A session that skipped tasks there
+  ends `completed` with stop reason `budget_month_line`, `budget_project_line` or
+  `budget_plan_line` (`lineStopReasonOf`, `lineLevelOf`; not a budget stop for
+  `isBudgetStopReason`, the session row stays `completed`, a person's stop at the end still wins
+  as `stopped_by_message`) and `stopCapChfMicro` for the month and the project. The badge is
+  `lineStatusText` ("Stopped at 80% of this month's cap"), the result's stop sentence and the Inbox
+  Update's added sentence `lineSentence(level, cap, true)` ("No new task started past 80% of
+  this month's cap of CHF 1.00: raise it in Settings, or wait for next month."; the project's
+  "raise it in Settings."; the share's "press Start next month, or raise its allowance first."),
+  and the leftover line says '"X" did not start.' instead of "is ready to continue"
+  (`result.ts`). The ways out are `lineWayOut`'s. Nothing starts by itself past a line (the
+  skipped tasks are plain ready rows: no card, no `wakeLimitWaits` or `wakeBudgetWaits`), so they
+  say what the person does; the share is the month's ledger against the allowance
+  (`planShareAfter`), so a reset of Claude's own usage limit does not lift it. Review of
+  fix/s4-eighty (must-fix 2): the share's words were the 100% stop's `goOnAfter` ("it goes on
+  once your subscription's usage resets"), true there of a paused card, false here. Each
+  sentence stays within the 120 characters the Update keeps after its gist
+  (`sessionUpdateLine`; asserted in `session-status-words.test.ts`).
+- **The notification.** `sessionEnded` (`notifications/producers.ts`) takes the line's sentence
+  out of the result's lines (so it is never the title) and ends the body with it whole
+  (`lineBody`), in place of "Open the session for the details."; the rest of the result comes
+  first only where it fits whole within the 140 characters, and "Answer it in the Inbox." follows
+  where a card was not pointed to and it fits. A session that ran nothing gets the title
+  `lineStatusText` ("stopped at 80% of ...") when nothing else is left for it. Before (review of
+  fix/s4-eighty), `bodyOf` cut the sentence at "raise its…" or "wait for next…", and a session
+  that started past the line had it as its title, cut at 60 characters. The phone's warning
+  (`services/state-api/src/push/fanout.ts`, `LINE_WARNING_BODIES`) says the same way out.
+- **The rows.** The Tasks route, the project card and the project summary give
+  `TaskDisplayContext.moneyLine` from `server.ts`'s `moneyLineOf` (`RuntimeApp.outerLine`, the
+  same fresh read; null for the share and when nothing is past its line). A ready task then gets
+  the display key `cap` (`task-words.ts`): "Waits: this month's cap is past 80%", tone `warn`,
+  detail `lineSentence(level, cap)` ("No new task starts ..."), blocker kind `limit` (new in
+  `api-types.ts`) with `settings` from `lineSettingsLink` (`/settings`, or
+  `/settings#other-settings` for the project's budget, as its budget card links it).
+  `TASK_DISPLAY_FILTERS` gains "Waiting at 80% of a limit"; `project-status.ts` ranks `cap` before
+  the work that can run and says "N tasks wait: this month's cap is past 80%" with Open Settings
+  to the blocker's link. The UI side is in apps.md (U-116), the phone's warning in
+  state-service.md (U-116).
+
+Not changed: the Start dialog still lists the ready tasks, and a session started past a line
+skips them all and ends with the same words (a hands-off start too, with its Update). The
+share's line has no reading between runs, so a Start after it (before the month turns or the
+allowance is raised) runs one task, whose first call notes the line again; the tasks after it
+are skipped. `preparedExplain` and the Make ready and Resume
+explanations still say the task runs at the next Start. The `/projects/:id/speak` summary is
+built without `moneyLine`. `reviewStopWords` (`task-display.ts`) has no case for the line
+reasons (a review is never cut there: the task that runs finishes with its review).
+
+Tests: `runner-outer-line.test.ts` (a `plan` note from a run's call with its words in the log,
+the result, the Inbox Update and the notification; the next Start after the share's line
+running one task; the boundary's read of the month; a project past its line at Start; each
+limit's sentence whole in the notification; a raise before the boundary, a read that fails),
+`hooks.test.ts`, `budget.test.ts` and `session-status-words.test.ts` ("R0-16 (U-116)", with each
+sentence within 120 characters), the UI's `real-daemon-budgets.test.ts` ("at 80% of the monthly
+cap or the project's budget no new task starts (U-116)", and "this month past its cap and the
+project past its line"), `tasks.test.tsx` ("U-116") and the state API's `push.test.ts` (the
+three warnings with their ways out). One case changed with the rule:
+`budget-pause.test.ts`'s third case under "a stop at the month's cap names the month" began a new
+task at 90% of the month's cap (CHF 0.01 left, "too little to wrap up") and woke it after a raise.
+That start no longer happens, so the case now asserts that the task does not start (no run, the
+line's words, its row) and runs the same budget-resume checks on the two tasks the case's earlier
+runs paused at the cap; the month's "too little to wrap up" words with nothing kept for a review
+are kept as a unit case in "an outer limit's start line is whole".

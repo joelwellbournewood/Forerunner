@@ -378,6 +378,10 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
     case "task.retrying":
     case "session.stopped":
       return s("text") ? cutAtWord(plainLine(s("text")), 200) : null;
+    // R0-16 (U-116): the tasks an outer 80% line kept from starting, the limit and the way out
+    // (up to three titles are named, so the way out is never cut off).
+    case "session.budget_line":
+      return s("text") ? cutAtWord(plainLine(s("text")), 500) : null;
     case "session.sandbox_waiting":
     case "task.sandbox_waiting": {
       const titles = list(p, "tasks")

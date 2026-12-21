@@ -420,6 +420,27 @@ function outerLimitPassed(row: SessionRow): boolean {
 }
 /** The runner stopped starting new work at the warning share and finished what was running. */
 const BUDGET_WARNING_REASONS: ReadonlySet<string> = new Set(["budget_finish_current"]);
+/**
+ * R0-16 (U-116, ADR 0112): the session started no new task past 80% of an outer limit (the
+ * runtime's `budget_month_line`, `budget_project_line`, `budget_plan_line`). The warning names
+ * that limit: "its budget" (the session's own) would be false, as its own budget was not near.
+ * It says what to do as the desktop does (runtime `lineWayOut`): nothing starts by itself past
+ * the line (review of fix/s4-eighty; before, it named the limit only).
+ */
+const LINE_WARNING_BODIES: ReadonlyMap<string, string> = new Map([
+  [
+    "budget_month_line",
+    "No new task started past 80% of this month's cap: raise it in Settings, or wait for next month.",
+  ],
+  [
+    "budget_project_line",
+    "No new task started past 80% of the project's budget: raise it in Settings.",
+  ],
+  [
+    "budget_plan_line",
+    "No new task started past 80% of your Claude subscription's share: press Start next month, or raise its allowance first.",
+  ],
+]);
 const ENDED: ReadonlySet<SessionRow["status"]> = new Set(["completed", "failed", "stopped"]);
 
 function stopReasonOf(row: SessionRow): string | null {
@@ -440,7 +461,9 @@ function stopReasonOf(row: SessionRow): string | null {
  *   failed with spend at the cap;
  * - budget warning (normal): `stop_reason` `budget_finish_current` (the hook stopped new work
  *   at 80 %), or spend at `BUDGET_WARNING_SHARE` of the cap on a row that records spend while
- *   it runs; not sent when the session ended at the budget stop, which says more;
+ *   it runs; not sent when the session ended at the budget stop, which says more; a session
+ *   that started no new task past 80% of an outer limit (`budget_month_line`,
+ *   `budget_project_line`, `budget_plan_line`) gets the warning naming that limit;
  * - session ended (normal `session_ended`): completed, failed or stopped otherwise.
  */
 export function sessionNotices(row: SessionRow, humanId: string): PushNotice[] {
@@ -458,7 +481,7 @@ export function sessionNotices(row: SessionRow, humanId: string): PushNotice[] {
     !budgetStop &&
     !stopReason &&
     (ended || row.status === "running" || row.status === "paused") &&
-    ((reason !== null && BUDGET_WARNING_REASONS.has(reason)) ||
+    ((reason !== null && (BUDGET_WARNING_REASONS.has(reason) || LINE_WARNING_BODIES.has(reason))) ||
       (cap > 0 && row.spent_usd_micro >= cap * BUDGET_WARNING_SHARE));
   const out: PushNotice[] = [];
   if (warned) {
@@ -469,7 +492,9 @@ export function sessionNotices(row: SessionRow, humanId: string): PushNotice[] {
       urgency: "normal",
       key: `budget:${id}:warn`,
       title: "Budget warning",
-      body: `A session has used ${Math.round(BUDGET_WARNING_SHARE * 100)}% of its budget.`,
+      body:
+        (reason !== null ? LINE_WARNING_BODIES.get(reason) : undefined) ??
+        `A session has used ${Math.round(BUDGET_WARNING_SHARE * 100)}% of its budget.`,
     });
   }
   if (budgetStop) {

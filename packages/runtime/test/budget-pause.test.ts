@@ -620,21 +620,41 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
     expect(String(stop.body)).not.toMatch(/larger budget|session's budget/);
   }, 60_000);
 
-  it("once the month's cap has room again the paused task goes on by itself: its card closes and it is ready (budget-resume)", async () => {
+  // R0-16 (U-116, spec I.5, ADR 0112 amended): the two runs above spent CHF 0.09 of the month's
+  // CHF 0.10, past its 80% line, so a new task does not start there at all. Before, "Members map"
+  // started at 90% of the cap, heard "This run may spend CHF 0.01, the rest of this month's cap:
+  // too little to wrap up (two steps may cost CHF 0.01), so it pauses and keeps its work." and
+  // paused at once; those words are kept in "an outer limit's start line is whole" below. The
+  // budget-resume checks are unchanged, on the tasks the runs above paused at the month's cap.
+  it("past the month's 80% line a new task does not start; once the month's cap has room again the paused tasks go on by themselves: their cards close and they are ready (budget-resume, U-116)", async () => {
     const r = await runOne(req, rt, "Members map", { budgetUsdMicro: 2_000_000 });
-    // l4c-workstate: the run is deterministic. CHF 0.01 is left of the month's cap, too little
-    // to wrap up ("This run may spend CHF 0.01, the rest of this month's cap: too little to wrap
-    // up ..."), so it stops with its work kept, and the row says so, exactly. fixup-w8-l4-leftovers
-    // (L4i-left-28): its next step would have gone over the cap, so it paused before the cap ran
-    // out (what the task spent is below it), as its card says (before: "Paused at this month's
-    // cap" beside "Ended before this month's cap ran out").
-    expect(r.view.display).toMatchObject({
-      label: "Paused before this month's cap ran out",
-      detail: "Ready again once that limit is raised or resets, for your next Start; or cancel it.",
-    });
-    expect(lines(r.events)).toContain(
-      "This run may spend CHF 0.01, the rest of this month's cap: too little to wrap up (two steps may cost CHF 0.01), so it pauses and keeps its work.",
+    // No run, no spend: the session ends at the line and says once which task did not start.
+    expect(r.runs).toEqual([]);
+    expect(r.session.status).toBe("completed");
+    expect(r.session.statusText).toBe("Stopped at 80% of this month's cap");
+    expect(String(r.session.summary)).toContain(
+      "No new task started past 80% of this month's cap of CHF 0.10: raise it in Settings, or wait for next month.",
     );
+    expect(lines(r.events)).toContain(
+      '"Members map" did not start: no new task starts past 80% of this month\'s cap of CHF 0.10; raise it in Settings, or wait for next month.',
+    );
+    expect((await rt.store.task.mustGet(r.taskId)).status).toBe("ready");
+    // Its row says it waits at the line, with where the cap is raised (before: "Ready").
+    expect(r.view.display).toMatchObject({
+      key: "cap",
+      label: "Waits: this month's cap is past 80%",
+      detail:
+        "No new task starts past 80% of this month's cap of CHF 0.10: raise it in Settings, or wait for next month.",
+      blocker: { kind: "limit", settings: "/settings" },
+    });
+    // The tasks the runs above paused at the month's cap, with their cards.
+    const all = await rt.store.task.list({} as never, { limit: 100 });
+    const paused = ["Members list", "Members page"].map((title) => {
+      const t = all.find((x) => x.title === title);
+      expect(t, title).toBeDefined();
+      return t as NonNullable<typeof t>;
+    });
+    for (const t of paused) expect((await rt.store.task.mustGet(t.id)).status).toBe("needs_human");
     // As the daemon's own wake asks (compose.ts): the caps read again, not from the minute's
     // cache, so the session that goes on does not meet the old cap.
     const roomFor = async (projectId: string) => {
@@ -661,24 +681,30 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
     // Room alone is not a change (the review of budget-resume: a pause under the 80% line woke
     // at every tick and paused again at once): the cap is what the card names, so it stays.
     expect(await wake(async () => true)).toBe(0);
-    expect((await rt.store.task.mustGet(r.taskId)).status).toBe("needs_human");
+    for (const t of paused) expect((await rt.store.task.mustGet(t.id)).status).toBe("needs_human");
     // The person raises the monthly cap in Settings.
     // W8i-chf-anchor: raised as the person raises it (budget.set month, CHF 120 at 0.80, where
     // the case once wrote USD 150 to the row). budget.set wakes the waits of the limit it raised
     // itself (its woken line), so the daemon's next wake finds nothing left to wake.
     await setMonthlyCapChf(rt, 120);
-    // It (and the other tasks paused at the month's cap) goes on.
+    // The tasks paused at the month's cap go on.
     expect(await wake()).toBe(0);
-    const task = await rt.store.task.mustGet(r.taskId);
-    expect(task.status).toBe("ready");
-    expect(task.reason).toBe("its limit has room again: it continues from where it stopped");
-    const card = ((await (await req("/inbox")).json()) as { requests: Json[] }).requests.find(
-      (q) => q.taskId === r.taskId,
+    const requests = ((await (await req("/inbox")).json()) as { requests: Json[] }).requests;
+    for (const t of paused) {
+      const task = await rt.store.task.mustGet(t.id);
+      expect(task.status, t.title).toBe("ready");
+      expect(task.reason).toBe("its limit has room again: it continues from where it stopped");
+      const card = requests.find((q) => q.taskId === t.id);
+      expect(card?.status).toBe("withdrawn");
+      expect(card?.outcome).toBe(
+        `"${t.title}" is ready again: its limit has room; it runs at your next Start.`,
+      );
+    }
+    // The raised cap is far from its line: the task that waited there is plainly ready again.
+    const mapRow = ((await (await req(`/projects/${r.projectId}/tasks`)).json()) as Json[]).find(
+      (t) => t.id === r.taskId,
     );
-    expect(card?.status).toBe("withdrawn");
-    expect(card?.outcome).toBe(
-      '"Members map" is ready again: its limit has room; it runs at your next Start.',
-    );
+    expect(mapRow?.display).toMatchObject({ key: "ready", label: "Ready" });
   }, 60_000);
 });
 
@@ -3242,6 +3268,11 @@ describe("l4-money-pause, run L4: an outer limit's start line is whole, with eve
     );
     expect(budgetLineWords(wrapUpLineOf(75_000, 5_000), chf, 0, "project")).toBe(
       "This run may spend CHF 0.06, the rest of the project's budget: it is told to wrap up before a step could pass CHF 0.05, keeping at least CHF 0.01 to finish.",
+    );
+    // R0-16 (U-116): the month's form with nothing kept for a review, which "Members map" said at
+    // 90% of the cap before no new task started past the 80% line.
+    expect(budgetLineWords(wrapUpLineOf(12_500, 7_500), chf, 0, "month")).toBe(
+      "This run may spend CHF 0.01, the rest of this month's cap: too little to wrap up (two steps may cost CHF 0.01), so it pauses and keeps its work.",
     );
     expect(budgetLineWords(wrapUpLineOf(25_000, 20_000), chf, 12_500, "month")).toBe(
       "This run may spend CHF 0.02, the rest of this month's cap after CHF 0.01 for its review: too little to wrap up (two steps may cost CHF 0.03), so it pauses and keeps its work.",

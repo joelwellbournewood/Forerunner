@@ -95,6 +95,12 @@ export interface FakeTaskMeta {
    * paused at its budget whose run wrote something (W15-56). A test adds them.
    */
   heldWork?: Set<string>;
+  /**
+   * R0-16 (U-116): projects whose spend is past 80% of this month's cap or their budget, as the
+   * daemon's `TaskDisplayContext.moneyLine` reads it (`RuntimeApp.outerLine`): their ready tasks
+   * wait ("Waits: this month's cap is past 80%") and the status line says so. A test sets one.
+   */
+  moneyLines?: Map<string, { level: "month" | "project"; capChfMicro?: number }>;
 }
 
 export function createTaskMeta(tasks: readonly TaskView[]): FakeTaskMeta {
@@ -106,6 +112,7 @@ export function createTaskMeta(tasks: readonly TaskView[]): FakeTaskMeta {
     ownFolder: new Set(),
     merges: new Map(),
     heldWork: new Set(),
+    moneyLines: new Map(),
   };
 }
 
@@ -193,6 +200,7 @@ export function projectTaskViews(
     ...(meta.merges?.size ? { merges: meta.merges } : {}),
     ...(meta.heldWork?.size ? { heldWork: meta.heldWork } : {}),
     ...(gone?.size ? { gone } : {}),
+    moneyLine: meta.moneyLines?.get(projectId) ?? null,
   };
   const byId = new Map(mine.map((t) => [t.id, t]));
   return runOrder(rows).map((row, i) => {

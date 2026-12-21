@@ -2914,6 +2914,70 @@ describe("w8i-words-nc, wave 8: a dependency change on a task planned for you (W
   });
 });
 
+// R0-16 (U-116): past 80% of this month's cap or the project's budget no session starts a new
+// task. Before, the ready row said "Ready" and the header "waits for your Start" while a Start ran
+// nothing; now the row says it waits and why, offers Open Settings first (to where that limit is
+// raised), and the header says the same.
+describe("U-116: ready tasks wait past 80% of a limit", () => {
+  it("past 80% of this month's cap the row says it waits and why, Open Settings first; the header says so", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    for (const t of harness.daemon.state.tasks.filter((t) => t.projectId === "proj_atlas"))
+      t.status = "done";
+    const others = harness.daemon.state.requests.filter((r) => r.projectId !== "proj_atlas");
+    harness.daemon.state.requests.splice(0, Infinity, ...others);
+    harness.daemon.state.sessions.splice(0, Infinity);
+    addTask(harness, "t_line", "Write the second page", { status: "ready" });
+    harness.daemon.state.taskMeta.moneyLines?.set("proj_atlas", {
+      level: "month",
+      capChfMicro: 1_000_000,
+    });
+    renderApp("/projects/proj_atlas/tasks?task=t_line", harness);
+    const row = await rowOf("t_line");
+    expect(within(row).getByTestId("task-status")).toHaveTextContent(
+      "Waits: this month's cap is past 80%",
+    );
+    expect(actionsOf(row)[0]).toBe("Open Settings");
+    expect(within(row).getByTestId("action-open_settings")).toHaveAttribute(
+      "title",
+      "Opens Settings, where you raise the limit it waits for.",
+    );
+    const drawer = await screen.findByTestId("task-drawer");
+    expect(drawer).toHaveTextContent(
+      "No new task starts past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.",
+    );
+    const status = await screen.findByTestId("project-status");
+    expect(status).toHaveTextContent("1 task waits: this month's cap is past 80%");
+    expect(status.textContent).not.toMatch(/your Start|Ready/);
+    await user.click(within(row).getByTestId("action-open_settings"));
+    expect(await screen.findByTestId("settings-accounts")).toBeInTheDocument();
+  });
+
+  it("past 80% of the project's budget Open Settings goes to the project's budget, and the filter finds the row", async () => {
+    const harness = createHarness();
+    addTask(harness, "t_pline", "Write the menu", { status: "ready" });
+    harness.daemon.state.taskMeta.moneyLines?.set("proj_atlas", {
+      level: "project",
+      capChfMicro: 1_000_000,
+    });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    const row = await rowOf("t_pline");
+    expect(within(row).getByTestId("task-status")).toHaveTextContent(
+      "Waits: the project's budget is past 80%",
+    );
+    const view = (await harness.client.tasks("proj_atlas")).find((t) => t.id === "t_pline");
+    expect(view?.display).toMatchObject({
+      key: "cap",
+      detail:
+        "No new task starts past 80% of the project's budget of CHF 1.00: raise it in Settings.",
+      blocker: { kind: "limit", settings: "/settings#other-settings" },
+    });
+    expect(
+      filterTasks([view as never], { status: "cap", specialist: "", text: "" }).map((t) => t.id),
+    ).toEqual(["t_pline"]);
+  });
+});
+
 // U-111 (W8j-lce-captask-answer, seen with the real model): a task paused at this month's cap
 // offered Answer on its row, which opened a card that asks nothing (Open Settings and Cancel
 // task). The row and the drawer offer what the card offers: Open Settings, to raise that limit.

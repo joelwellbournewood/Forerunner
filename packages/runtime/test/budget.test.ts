@@ -439,3 +439,25 @@ describe("l4-chat-depth, run L4: SessionBudget.wrapReasonOf", () => {
     expect(b.wrapReasonOf("spend")).toBe("line");
   });
 });
+
+describe("R0-16 (U-116): SessionBudget's outer 80% line", () => {
+  it("keeps the first line a call found; a task boundary's fresh read replaces the month's or the project's, never the plan's", () => {
+    const b = mk();
+    expect(b.outerLine).toBeNull();
+    b.noteOuterLine({ level: "month", capUsdMicro: 1_000_000, spentUsdMicro: 810_000 });
+    b.noteOuterLine({ level: "project", capUsdMicro: 2_000_000, spentUsdMicro: 1_700_000 });
+    expect(b.outerLine).toEqual({ level: "month", capUsdMicro: 1_000_000, spentUsdMicro: 810_000 });
+    // The person raised the cap: the boundary reads both under their lines.
+    b.refreshOuterLine(null);
+    expect(b.outerLine).toBeNull();
+    b.refreshOuterLine({ level: "project", capUsdMicro: 2_000_000, spentUsdMicro: 1_700_000 });
+    expect(b.outerLine?.level).toBe("project");
+    // The session's own line is apart: noNewWork stays false.
+    expect(b.noNewWork).toBe(false);
+    // The subscription's share is reported only with a run's calls: it stays for the session.
+    const p = mk();
+    p.noteOuterLine({ level: "plan", capUsdMicro: 1, spentUsdMicro: 0.85 });
+    p.refreshOuterLine(null);
+    expect(p.outerLine?.level).toBe("plan");
+  });
+});

@@ -115,6 +115,7 @@ import { DataImporter } from "../data/import.ts";
 import { registerDataTools } from "../data/tools.ts";
 import type { DataLimits } from "../data/types.ts";
 import { DeviceManager } from "../devices/index.ts";
+import type { OuterLine } from "../enforcement/budget.ts";
 import type { EnforcementHooks, HookDeps, RunBilling, RunContext } from "../enforcement/hooks.ts";
 import { clearKillRequest, KillFileWatcher, writeKillRequest } from "../enforcement/killfile.ts";
 import { KillSwitch } from "../enforcement/killswitch.ts";
@@ -958,6 +959,13 @@ export interface RuntimeApp {
   hooks: EnforcementHooks;
   /** The outer caps every model call is checked against (the human's month, the project's budget). */
   caps: CapsPort;
+  /**
+   * R0-16 (U-116, spec I.5): this month's cap or the project's budget whose 80% line the spend
+   * has reached now, read with nothing cached (`outerLineOf`); null while both are under theirs.
+   * The Tasks route's ready rows and the runner's task boundary read it. Absent in a world that
+   * does not wire it: no row says the line.
+   */
+  outerLine?: (projectId: string) => Promise<OuterLine | null>;
   driver: LoopAgentDriver;
   providers: ProviderRegistry;
   provider: ModelProvider | null;
@@ -2580,6 +2588,45 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     caps: { monthUsdMicro: Number.MAX_SAFE_INTEGER, sessionUsdMicro: Number.MAX_SAFE_INTEGER },
   });
   const caps = new DynamicCaps(store, checker, clock, chfPerUsd);
+  /**
+   * R0-16 (U-116, spec I.5): the month's cap or the project's budget whose 80% line the spend has
+   * reached, read now with nothing cached (a raise counts at once, unlike the calls' minute
+   * cache) and no estimate. The month first, as the caps checker orders them. A limit at or past
+   * its cap is not a line here: a task then starts and its first call meets the cap's stop (the
+   * pause with its card, ADR 0112), as before. While either is at or past its cap there is no
+   * line at all (review of fix/s4-eighty, nit 1): the cap that binds speaks with its own stop.
+   * Before, a month past its cap was skipped and the project's 80% line returned, so the row
+   * and the session said to raise the project's budget, which would not have let anything run.
+   */
+  const outerLineOf = async (scope: {
+    humanId: string;
+    projectId: string;
+  }): Promise<OuterLine | null> => {
+    const person = await store.human.get(scope.humanId);
+    const project = await store.project.get(scope.projectId);
+    const monthUsdMicro = person ? monthlyCapAt(person, chfPerUsd()).usdMicro : 0;
+    const projectUsdMicro = project?.budget_usd_micro ?? 0;
+    if (!(monthUsdMicro > 0) && !(projectUsdMicro > 0)) return null;
+    const r = await checker.check(scope, 0, {
+      phase: "work",
+      caps: {
+        monthUsdMicro: monthUsdMicro > 0 ? monthUsdMicro : Number.MAX_SAFE_INTEGER,
+        ...(projectUsdMicro > 0 ? { projectUsdMicro } : {}),
+        sessionUsdMicro: Number.MAX_SAFE_INTEGER,
+      },
+    });
+    const counted = (l: { level: string }) =>
+      (l.level === "month" && monthUsdMicro > 0) || (l.level === "project" && projectUsdMicro > 0);
+    if (r.levels.some((l) => l.decision === "stop" && counted(l))) return null;
+    for (const l of r.levels) {
+      if (l.decision !== "finish_current") continue;
+      if (l.level === "month" && monthUsdMicro > 0)
+        return { level: "month", capUsdMicro: l.cap, spentUsdMicro: l.spent };
+      if (l.level === "project")
+        return { level: "project", capUsdMicro: l.cap, spentUsdMicro: l.spent };
+    }
+    return null;
+  };
 
   // Enforcement.
   const tokens = new TokenIssuer({ now: () => clock.now() });
@@ -4146,6 +4193,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // w8-start-money (W8b-left-44): a review under the project's budget or the month's cap is
     // sized to what is left of it (the hooks' own reading, as the executor caps a run).
     outerRemainder: (scope, ceiling) => hooks.outerRemainder(scope, ceiling),
+    // R0-16 (U-116): the month's and the project's 80% lines, read at each task boundary.
+    outerLine: outerLineOf,
     live: liveSessions,
     // d1109-selftasks-run (ADR 0119): the agent keeps its task list right between tasks: one
     // planning call routed as the intake's (purpose interactive), changes through the command
@@ -8214,6 +8263,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     kill,
     hooks,
     caps,
+    outerLine: (projectId) => outerLineOf({ humanId: human.id, projectId }),
     driver,
     providers,
     provider,

@@ -19,6 +19,8 @@ import {
 import { aboutWords, moneyWords, moneyWordsFirst } from "./money-words.ts";
 import { keptHereSentence, namesOf } from "./recovery.ts";
 import {
+  lineLevelOf,
+  lineSentence,
   MONTH_CAP_STOP,
   outerLimitPassed,
   PLAN_SHARE_STOP,
@@ -481,6 +483,9 @@ export function stopWords(
   // fixup-w8-l4-leftovers (L4i-left-28): "Stopped at" only when the session's spend reached the
   // limit (a call billed more than it was checked for), as its badge says (`outerLimitPassed`).
   const passed = outerLimitPassed({ spentChfMicro, stopCapChfMicro: capChfMicro });
+  // R0-16 (U-116): the session finished its task and started no new one past an 80% line.
+  const line = lineLevelOf(stopReason);
+  if (line) return lineSentence(line, capChfMicro, true);
   switch (stopReason) {
     // w8-l4-leftovers (L4i-left-28): the session ended before the limit ran out (a run under it
     // is capped at what is left); before, "Stopped at the project's budget of CHF 0.06. CHF
@@ -822,9 +827,16 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
         // so, as a restart's Update does; the rest are ready to continue.
         const kept = (o.reviewKept ?? []).filter((k) => o.leftOver.some((t) => t.id === k.id));
         const rest = o.leftOver.filter((t) => !kept.some((k) => k.id === t.id));
+        // R0-16 (U-116): past an 80% line they wait for the raise the line before names, so
+        // they are said not started, never "ready to continue".
+        const notStarted = lineLevelOf(o.stopReason) !== null;
         return [
           ...(rest.length
-            ? [`${namesOf(titlesOf(rest))} ${plural(rest.length, "is", "are")} ready to continue.`]
+            ? [
+                notStarted
+                  ? `${namesOf(titlesOf(rest))} did not start.`
+                  : `${namesOf(titlesOf(rest))} ${plural(rest.length, "is", "are")} ready to continue.`,
+              ]
             : []),
           ...(kept.length
             ? [keptHereSentence(kept.map((k) => ({ title: k.title, pr_url: k.prUrl })))]

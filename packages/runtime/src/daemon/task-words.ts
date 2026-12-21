@@ -42,6 +42,12 @@ import {
   reviewRoomWords,
 } from "../session/review-room-words.ts";
 import { FULL_REVIEW_TIER } from "../session/sandbox-gate.ts";
+import {
+  lineLimitWords,
+  lineSentence,
+  lineSettingsLink,
+  type OuterLineLevel,
+} from "../session/stop-words.ts";
 import type { TaskAction, TaskDisplay } from "./api-types.ts";
 import { cancelWorkKind, cancelWorkLine, prNumberOf } from "./cancel-words.ts";
 import { outerLimitHold } from "./held-words.ts";
@@ -126,6 +132,13 @@ export interface TaskDisplayContext {
   >;
   /** Whether the Docker sandbox is ready; null when it was not checked yet. */
   sandboxReady: boolean | null;
+  /**
+   * R0-16 (U-116, spec I.5): this month's cap or the project's budget whose 80% line the spend
+   * has reached now (`RuntimeApp.outerLine`), with its amount in CHF: no session starts a new
+   * task, so a ready task says it waits and why ("Waits: this month's cap is past 80%"). Absent
+   * or null where the caller does not read it, or while both are under their lines.
+   */
+  moneyLine?: { level: Exclude<OuterLineLevel, "plan">; capChfMicro?: number } | null;
   /**
    * The latest run of each task: when it began, who runs it and whether it still runs (the
    * executor writes its row with `outcome` "running"; a run that ended has its result).
@@ -1170,6 +1183,25 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       if (ctx.credentialWait && task.reason === CREDENTIAL_WAIT_REASON)
         return display("claude", ctx.credentialWait.label, "warn", {
           detail: ctx.credentialWait.detail,
+        });
+      // R0-16 (U-116, spec I.5): past 80% of this month's cap or the project's budget no session
+      // starts a new task; the row says so and what lets it start (Open Settings), as the
+      // session's result does. Before, it said "Ready" while no Start would run it.
+      if (ctx.moneyLine)
+        return display("cap", `Waits: ${lineLimitWords(ctx.moneyLine.level)} is past 80%`, "warn", {
+          detail: lineSentence(ctx.moneyLine.level, ctx.moneyLine.capChfMicro),
+          ...(ctx.heldWork?.has(task.id)
+            ? { cancelWork: cancelWorkOf(task, ctx, { paused: true }) }
+            : {}),
+          // Open Settings goes where the limit is raised (the project's budget is under Other
+          // settings, as its budget card links it).
+          blocker: {
+            kind: "limit",
+            taskId: null,
+            requestId: null,
+            title: null,
+            settings: lineSettingsLink(ctx.moneyLine.level),
+          },
         });
       // P7-20: work in progress from a paused run is set aside by a Cancel (before: "Drops it.").
       return display(

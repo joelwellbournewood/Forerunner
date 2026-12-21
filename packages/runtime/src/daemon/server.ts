@@ -270,7 +270,7 @@ import {
   taskDetail,
   taskDisplay,
 } from "./task-display.ts";
-import { shortTitle } from "./task-words.ts";
+import { shortTitle, type TaskDisplayContext } from "./task-words.ts";
 import {
   agentView,
   bookedMoney,
@@ -1367,6 +1367,8 @@ export function createDaemonApp(
       stopped: rt.kill.isFrozen({ agentId: rt.agent.id }),
       // W15-67: the ready line names a credential wait now, kept or not (as the Start check).
       credentialWaitNow: (projectId) => rt.billing.waits.now(projectId),
+      // R0-16 (U-116): ready tasks past an 80% line wait; the status line and Next say so.
+      moneyLine: (projectId) => moneyLineOf(projectId),
       // W8a-left-8: the docs pull requests the last listing offered with Merge (no GitHub call).
       docsWaiting: (projectId) => rt.pullRequests.docsWaiting(projectId),
       // fixup-w8-feed-tail (W8d-left-9): ready tasks another Forerunner's fresh line holds.
@@ -1633,6 +1635,8 @@ export function createDaemonApp(
         startMissedNext: missed?.next ?? null,
         // fixup-w8g-start-tail: work the person's other computer kept opens at a Start there.
         here: hereNow(),
+        // R0-16 (U-116): Next says a ready task waits at an 80% line, as its row does.
+        moneyLine: (projectId) => moneyLineOf(projectId),
       }),
     );
   });
@@ -1657,6 +1661,19 @@ export function createDaemonApp(
       return null;
     }
   };
+  /**
+   * R0-16 (U-116, spec I.5): this month's cap or the project's budget whose 80% line the spend has
+   * reached now, with its amount in CHF at the day's rate, for the ready rows; null while both are
+   * under theirs, or when it cannot be read (the row then says "Ready", as before).
+   */
+  const moneyLineOf = async (projectId: string): Promise<TaskDisplayContext["moneyLine"]> => {
+    const line = await rt.outerLine?.(projectId).catch(() => null);
+    if (!line || line.level === "plan") return null;
+    return {
+      level: line.level,
+      ...(line.capUsdMicro > 0 ? { capChfMicro: usdToChfMicro(line.capUsdMicro, chf()) } : {}),
+    };
+  };
   const projectTaskViews = async (projectId: string): Promise<TaskView[]> => {
     // w8g-start-tail (W8g-sm2-holdgone): a row never promises a pull request whose kept work is
     // gone from this computer.
@@ -1668,6 +1685,8 @@ export function createDaemonApp(
       // GitHub says so on the row and in the drawer, never "kept on this computer".
       ...(await loadTaskDisplayContext(rt.store, rows, sandboxReady(), hereNow())),
       live: (taskId: string) => rt.kill.hasTask(taskId),
+      // R0-16 (U-116): past 80% of this month's cap or the project's budget a ready task waits.
+      moneyLine: await moneyLineOf(projectId),
     };
     // W15-20: what each task cost, its reviews included, as Costs > By task reads the ledger.
     // d1116-budget-all (BA-9): every row of each task now in the project, whatever project the

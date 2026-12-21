@@ -223,6 +223,276 @@ describe("the UI client against the real daemon: a session ended at this month's
   }, 60_000);
 });
 
+// R0-16 (U-116, never cut: money; spec I.5, ADR 0112 amended): at 80% of this month's cap or of
+// the project's budget the session finishes its current task and starts no new one. Before, the
+// line was only a warning event no one read: the runner took its next task while the month's
+// spend was past 80%, the session ended "Done", and the second task's row said "Ready".
+describe("the UI client against the real daemon: at 80% of the monthly cap or the project's budget no new task starts (U-116)", () => {
+  const twoTasks = async (client: DaemonClient, projectId: string) => {
+    const make = (title: string, file: string) =>
+      client.createTask(projectId, {
+        title,
+        outcome: `${file} exists`,
+        acceptanceCriteria: [`${file} exists`],
+        priority: "medium",
+        status: "ready",
+        dependsOn: [],
+        specialist: "coder",
+        riskTier: 1,
+      });
+    // Run order: the first is older, at the same priority.
+    const first = await make("Write the first page", "first.md");
+    const second = await make("Write the second page", "second.md");
+    return { first, second };
+  };
+  /** A model call's spend booked before the session (this month, the project when named). */
+  const plant = async (rt: RuntimeApp, usdMicro: number, projectId?: string) => {
+    const rate = rt.chfPerUsd();
+    await rt.store.costLedger.record({
+      human_id: rt.human.id,
+      agent_id: rt.agent.id,
+      ...(projectId ? { project_id: projectId } : {}),
+      kind: "api",
+      usd_micro: usdMicro,
+      chf_micro: Math.round(usdMicro * rate),
+      rate_chf_per_usd: rate,
+      model: "stand-in",
+      tokens_in: 0,
+      tokens_out: 0,
+      cache_read_tokens: 0,
+      cache_write_tokens: 0,
+      occurred_at: rt.clock.nowIso(),
+    } as never);
+  };
+  const startAndEnd = async (client: DaemonClient, projectId: string) => {
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const started = await client.startSession({ agentId, projectId });
+    const sessionId = started.session?.id ?? "";
+    expect(sessionId, JSON.stringify(started)).toBeTruthy();
+    await eventually(
+      async () =>
+        !["running", "paused", "planned"].includes((await client.session(sessionId)).status),
+      "the session to end",
+      async () => {
+        const s = await client.session(sessionId);
+        return `${s.status}: ${s.summary ?? ""}`;
+      },
+      30_000,
+    );
+    return client.session(sessionId);
+  };
+  /** A limit raised as Settings sends it: a raise waits for this PC's OK. */
+  const confirmed = async (
+    client: DaemonClient,
+    rt: RuntimeApp,
+    sent: Awaited<ReturnType<DaemonClient["executeCommands"]>>,
+  ) => {
+    if (sent.status !== "pending") return sent;
+    const me = await client.me();
+    const deviceId =
+      me.desktopDeviceId ??
+      (
+        await rt.store.device.register({
+          owner_human_id: rt.human.id,
+          name: "Desk",
+          platform: "linux",
+          public_key: ["pk-", "D".repeat(40)].join(""), // not-a-secret
+          kind: "desktop",
+        })
+      ).id;
+    return client.confirmCommand(sent.pendingId ?? "", { answer: "device", deviceId });
+  };
+
+  it("the month: the first task finishes, the second does not start, the session, its log, the Inbox and the row say why and what to do; a raised cap lets the next Start run it", async () => {
+    // Each call of the first task's coder bills 40,000 more input tokens (about USD 0.04).
+    const { rt, client } = await composeWithRolePlayer({
+      FORERUNNER_BENCH_USAGE: "Write the first page:40000",
+    });
+    try {
+      await setMonthlyCapChf(client, 1);
+      const me = await client.me();
+      // Spent before the session: 75% of the cap. The first task's calls take it past 80%.
+      await plant(rt, Math.round(me.monthlyCap.usdMicro * 0.75));
+      const project = await client.createProject({ name: "Month line", goal: "Two pages" });
+      const { first, second } = await twoTasks(client, project.id);
+      const session = await startAndEnd(client, project.id);
+      const spent = (await rt.store.costLedger.sum({ humanId: rt.human.id })).usd_micro;
+      const seen = `${session.status} ${session.statusText}: ${session.summary ?? ""}`;
+      // Past the line, short of the cap: the 80% rule decided, not the cap's stop.
+      expect(spent, seen).toBeGreaterThanOrEqual(Math.round(me.monthlyCap.usdMicro * 0.8));
+      expect(spent, seen).toBeLessThan(me.monthlyCap.usdMicro);
+      // The first task finished; the second never started (no run, still ready).
+      expect((await client.task(first.id)).task.status, seen).toBe("done");
+      const two = await client.task(second.id);
+      expect(two.task.status, seen).toBe("ready");
+      expect(two.runs, seen).toEqual([]);
+      // The session's badge, its result, its log line and the Inbox Update say the line and the
+      // way out. Before: "Done" and nothing of the line.
+      expect(session.statusText).toBe("Stopped at 80% of this month's cap");
+      const said =
+        "No new task started past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.";
+      expect(session.summary ?? "").toContain(said);
+      expect(session.summary ?? "").toContain('"Write the second page" did not start.');
+      const lines = (await client.sessionEvents(session.id)).map((e) => e.text);
+      expect(
+        lines.some((l) =>
+          /^"Write the second page" did not start: no new task starts past 80% of this month's cap of CHF 1\.00; raise it in Settings, or wait for next month\.$/.test(
+            l,
+          ),
+        ),
+        lines.join(" | "),
+      ).toBe(true);
+      const updates = (await client.inbox(me.id)).messages
+        .filter((m) => m.projectId === project.id)
+        .map((m) => m.body);
+      expect(updates.join(" | ")).toContain(said);
+      // The second task's row says it waits, why, and offers Open Settings.
+      const row = (await client.tasks(project.id)).find((t) => t.id === second.id);
+      expect(row?.display).toMatchObject({
+        key: "cap",
+        label: "Waits: this month's cap is past 80%",
+        tone: "warn",
+        detail:
+          "No new task starts past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.",
+        blocker: { kind: "limit", settings: "/settings" },
+      });
+      expect(actionsFor(row?.display?.key ?? "ready", row)).toContain("open_settings");
+      // Raised to CHF 2.00 (its 80% line is CHF 1.60): the row is ready again, and the next
+      // Start runs the second task.
+      await setMonthlyCapChf(client, 2, rt);
+      const again = (await client.tasks(project.id)).find((t) => t.id === second.id);
+      expect(again?.display?.key).toBe("ready");
+      const next = await startAndEnd(client, project.id);
+      expect((await client.task(second.id)).task.status, next.summary ?? "").toBe("done");
+      expect(next.statusText).not.toMatch(/80%/);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("the project's budget: the first task finishes, the second does not start, every place says the project's budget; a raised budget lets the next Start run it", async () => {
+    const { rt, client } = await composeWithRolePlayer({
+      FORERUNNER_BENCH_USAGE: "Write the first page:40000",
+    });
+    try {
+      const project = await client.createProject({ name: "Project line", goal: "Two pages" });
+      const set = await client.executeCommands({
+        commands: [
+          { name: "budget.set", params: { scope: "project", amountChf: 1, project: project.id } },
+        ],
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(set.status, JSON.stringify(set)).toBe("done");
+      const capUsdMicro = (await rt.store.project.mustGet(project.id)).budget_usd_micro ?? 0;
+      expect(capUsdMicro).toBeGreaterThan(0);
+      // Spent on this project before the session: 75% of its budget.
+      await plant(rt, Math.round(capUsdMicro * 0.75), project.id);
+      const me = await client.me();
+      const { first, second } = await twoTasks(client, project.id);
+      const session = await startAndEnd(client, project.id);
+      const spent = (await rt.store.costLedger.sum({ projectId: project.id })).usd_micro;
+      const seen = `${session.status} ${session.statusText}: ${session.summary ?? ""}`;
+      expect(spent, seen).toBeGreaterThanOrEqual(Math.round(capUsdMicro * 0.8));
+      expect(spent, seen).toBeLessThan(capUsdMicro);
+      expect((await client.task(first.id)).task.status, seen).toBe("done");
+      const two = await client.task(second.id);
+      expect(two.task.status, seen).toBe("ready");
+      expect(two.runs, seen).toEqual([]);
+      expect(session.statusText).toBe("Stopped at 80% of the project's budget");
+      const said =
+        "No new task started past 80% of the project's budget of CHF 1.00: raise it in Settings.";
+      expect(session.summary ?? "").toContain(said);
+      const lines = (await client.sessionEvents(session.id)).map((e) => e.text);
+      expect(
+        lines.some((l) =>
+          /^"Write the second page" did not start: no new task starts past 80% of the project's budget of CHF 1\.00; raise it in Settings\.$/.test(
+            l,
+          ),
+        ),
+        lines.join(" | "),
+      ).toBe(true);
+      const updates = (await client.inbox(me.id)).messages
+        .filter((m) => m.projectId === project.id)
+        .map((m) => m.body);
+      expect(updates.join(" | ")).toContain(said);
+      const row = (await client.tasks(project.id)).find((t) => t.id === second.id);
+      expect(row?.display).toMatchObject({
+        key: "cap",
+        label: "Waits: the project's budget is past 80%",
+        tone: "warn",
+        detail:
+          "No new task starts past 80% of the project's budget of CHF 1.00: raise it in Settings.",
+        // The project's budget is under Other settings, as its budget card links it.
+        blocker: { kind: "limit", settings: "/settings#other-settings" },
+      });
+      expect(actionsFor(row?.display?.key ?? "ready", row)).toContain("open_settings");
+      const raised = await confirmed(
+        client,
+        rt,
+        await client.executeCommands({
+          commands: [
+            { name: "budget.set", params: { scope: "project", amountChf: 2, project: project.id } },
+          ],
+          source: "ui",
+        }),
+      );
+      expect(raised.status, JSON.stringify(raised)).toBe("done");
+      expect((await client.tasks(project.id)).find((t) => t.id === second.id)?.display?.key).toBe(
+        "ready",
+      );
+      const next = await startAndEnd(client, project.id);
+      expect((await client.task(second.id)).task.status, next.summary ?? "").toBe("done");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  // Review of fix/s4-eighty (nit 1): with this month already past its cap and the project past
+  // its 80% line, the month's cap is what binds. Before, the boundary's read skipped the month
+  // (a limit at its cap is no line) and returned the project's line: the row said "Waits: the
+  // project's budget is past 80%", and a Start ended at once "Stopped at 80% of the project's
+  // budget" with "raise it in Settings.", though raising the project's budget would not have let
+  // anything run. A limit at or past its cap is no line for either: the task starts and meets the
+  // month's stop, whose words name the month.
+  it("this month past its cap and the project past its line: no 80% words for the project; the Start meets this month's cap and says so", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      await setMonthlyCapChf(client, 1);
+      const me = await client.me();
+      const project = await client.createProject({ name: "Both limits", goal: "Two pages" });
+      const set = await client.executeCommands({
+        commands: [
+          { name: "budget.set", params: { scope: "project", amountChf: 1, project: project.id } },
+        ],
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(set.status, JSON.stringify(set)).toBe("done");
+      const projectCap = (await rt.store.project.mustGet(project.id)).budget_usd_micro ?? 0;
+      expect(projectCap).toBeGreaterThan(0);
+      // This month: past its cap. The project: 85% of its budget, past its line, short of it.
+      await plant(rt, Math.round(me.monthlyCap.usdMicro * 1.05));
+      await plant(rt, Math.round(projectCap * 0.85), project.id);
+      const { first } = await twoTasks(client, project.id);
+      const row = (await client.tasks(project.id)).find((t) => t.id === first.id);
+      expect(row?.display?.label ?? "").not.toMatch(/project's budget|80%/);
+      expect(row?.display?.key, JSON.stringify(row?.display)).toBe("ready");
+      const session = await startAndEnd(client, project.id);
+      const seen = `${session.status} ${session.statusText}: ${session.summary ?? ""}`;
+      expect(session.statusText, seen).not.toMatch(/80%|project's budget/);
+      expect(session.statusText, seen).toMatch(/this month's cap/);
+      expect(session.summary ?? "", seen).not.toMatch(/80%|project's budget/);
+      expect(session.summary ?? "", seen).toMatch(/this month's cap/);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
 describe("the UI client against the real daemon: a task paused at this month's cap offers Open Settings, not Answer (U-111)", () => {
   let rt: RuntimeApp;
   let client: DaemonClient;
