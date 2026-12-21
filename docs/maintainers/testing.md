@@ -2379,9 +2379,10 @@ and every call.
 **Coder evals, step 4 item R3a-06** (`live-9-coder-evals.live.test.ts`, built on
 `src/coder-evals.ts`): the daemon's eval runner (`LoopEvalRunner`, the one the model watch and
 the specialist approval use) on the first ten coder eval tasks that are not `helper` cases
-(`coder-001` to `coder-010`, `maxTasks` 10), on the coder's registry default (its `default_tier`
-at medium effort, as a tier 1 task runs), through the metered provider and the gate world's hooks, tokens and
-ledger. The sandbox port is the daemon's (`composeSandbox`, as `composeRuntime` wires it) with
+(`coder-001` to `coder-010`, `maxTasks` 10), on the tier and effort of `MODE_DEFAULTS.coder`
+(the ladder's coder mode: the model is `modelIdFor` of its tier, at its effort, medium), not on
+the registry's `default_tier` (the same tier today; the file reads only `MODE_DEFAULTS`),
+through the metered provider and the gate world's hooks, tokens and ledger. The sandbox port is the daemon's (`composeSandbox`, as `composeRuntime` wires it) with
 the process stand-in refused, as the daemon's default setting refuses it, and the file checks
 that the container sandbox is ready before the set: when it is not, `beforeAll` fails with the
 sandbox's reason and nothing is spent, so the run needs Docker or Podman with the runner image.
@@ -2520,13 +2521,28 @@ or the environment (`FORERUNNER_ANTHROPIC_KEY`, by reference, never pasted into 
 FORERUNNER_LIVE=1 FORERUNNER_LIVE_RUN_CAP_USD=2 pnpm --filter @forerunner/live exec vitest run --config vitest.config.ts test/live-8-critic-skills.live.test.ts
 ```
 
-The gate cases only (S4 skips, its title naming Q11); a run cap of USD 2 covers their USD 1.80
-ceiling, and `FORERUNNER_LIVE_BUDGET_USD` (default 100) must leave that much above the ledger's
-total. Once Q11 is answered, add `FORERUNNER_LIVE8_S4=1` and raise the run cap to at least USD
-2.25 to record S4 in the same run. R3a-06 (`live-9`) is the same command with
-`test/live-9-coder-evals.live.test.ts` and a run cap of at least USD 5, on a machine whose
-container sandbox is ready (Docker or Podman with the runner image; the file refuses to start
-otherwise).
+The gate cases only (S4 skips, its title naming Q11). Once Q11 is answered, add
+`FORERUNNER_LIVE8_S4=1` to record S4 in the same run. R3a-06 (`live-9`) is the same command with
+`test/live-9-coder-evals.live.test.ts`:
+
+```
+FORERUNNER_LIVE=1 FORERUNNER_LIVE_RUN_CAP_USD=5 pnpm --filter @forerunner/live exec vitest run --config vitest.config.ts test/live-9-coder-evals.live.test.ts
+```
+
+What each needs before its first call (`preflight` checks the file's ceiling against the
+per-run cap `FORERUNNER_LIVE_RUN_CAP_USD` and against what the live budget
+`FORERUNNER_LIVE_BUDGET_USD`, default 100, leaves above the ledger's total in
+`tests/live/spend.json`, and refuses to start, spending nothing, when either is short):
+
+- `live-8`, the gate cases: a run cap of at least USD 1.80 (their ceiling; the command above
+  uses 2), and a live budget of at least the ledger's total plus the run cap.
+- `live-8` with S4 (`FORERUNNER_LIVE8_S4=1`): a run cap of at least USD 2.25 (the gate's 1.80
+  and S4's 0.45), and a live budget of at least the ledger's total plus the run cap.
+- `live-9`: a run cap of at least USD 5 (the ten task budgets; each part's USD 2.50 is checked
+  again before that part starts), a live budget of at least the ledger's total plus the run
+  cap, and a ready container sandbox: Docker or Podman running with the runner image, or the
+  file refuses before any call (the coder evals never run their commands in the process
+  stand-in live).
 
 The key is read from `.env.build` at the repository root (`FORERUNNER_ANTHROPIC_KEY`,
 `FORERUNNER_ANTHROPIC_WORKSPACE_ID`), or from the environment; the subscription half also
@@ -2663,7 +2679,14 @@ budget guard (part 1's last call reporting 75,000 tokens written under a USD 1 r
 over its task budget, part 2 refused before any call, its report `skipped`, the combine naming
 it), a part stopped by its
 signal writing its report with `error` while part 2 still runs, the container sandbox not
-ready refused before any call, and the estimate for ten tasks under their USD 5 ceiling.
+ready refused before any call, and the estimate for ten tasks under their USD 5 ceiling. On
+Windows: the grader's commands are the eval files' own argv arrays (`node
+--experimental-strip-types --test test/<name>.test.ts`), run by the process stand-in through
+`@forerunner/platform`'s `run` (never a shell; `node` looked up on `PATH` with `PATHEXT`, the
+`/` in the relative test path read by node on either OS); the task files, the reference answers
+and the setup files are written through `fromPosix` and the file tools' `resolve`; and every
+path the harness and the dry run build (the work and set copies, the registry copy, the reports)
+goes through `join` under `os.tmpdir()`.
 
 The 25 live cases in the nine `live-*` files are reported as skipped without
 `FORERUNNER_LIVE=1` (the subscription file also without a token, with that reason). No network,

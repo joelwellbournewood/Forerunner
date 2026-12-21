@@ -215,7 +215,11 @@ export async function openCoderEvals(opts: {
   pricing: PricingTable;
   maxTasks: number;
   sandbox: CoderSandbox;
-  /** Default: the repository's registry (FORERUNNER_REGISTRY_DIR is not read here). */
+  /**
+   * Default: `repositoryRegistryDir()`, which goes through `resolveRegistryDir` and so reads
+   * `FORERUNNER_REGISTRY_DIR` first, as the daemon does; without it, the checkout's
+   * `evals/registry`.
+   */
   registryDir?: string;
   env?: NodeJS.ProcessEnv;
   /** Tests only: a fixed engine detection instead of asking Docker or Podman (`composeSandbox`'s seam). */
