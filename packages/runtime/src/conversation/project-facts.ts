@@ -1,4 +1,3 @@
-import { isAbsolute } from "@forerunner/platform";
 import type {
   ChangeLogRow,
   HumanRequestRow,
@@ -22,7 +21,6 @@ import {
   taskDisplay,
 } from "../daemon/task-display.ts";
 import { TASK_PROPOSAL_KEY } from "../daemon/task-proposal-words.ts";
-import { parseRepoRef } from "../loop/docs.ts";
 import {
   MERGED_THROUGH,
   type MergeMode,
@@ -33,6 +31,7 @@ import { chfMicroWords, chfWordsAt } from "../money-words.ts";
 import type { IntakeState } from "../session/intake.ts";
 import { elsewhereOf, goneComputerWhat } from "../session/recovery.ts";
 import { type LastSessionOutcome, stopWords } from "../session/result.ts";
+import { repositoryOfLink } from "../sources/locators.ts";
 import {
   ANSWER_CARD_KEYS,
   blockedFindingsAnswer,
@@ -1034,12 +1033,13 @@ export async function cancelledPullRequests(
     .map((t) => ({ taskId: t.id, title: t.title, url: t.pr_url ?? "" }));
 }
 
-/** The repository a project is linked to ("owner/name"), or null for a folder project. */
+/**
+ * The repository a project is linked to ("owner/name"), or null for a folder project: a local
+ * folder (spec A.4), in any system's form, is not a repository on a host (`repositoryOfLink`,
+ * U-115).
+ */
 export function repositoryNameOf(project: Pick<ProjectRow, "repos">): string | null {
-  const first = project.repos[0]?.trim() ?? "";
-  // A local folder (spec A.4) is an absolute path, not a repository on a host.
-  if (!first || isAbsolute(first)) return null;
-  const ref = parseRepoRef(first);
+  const ref = repositoryOfLink(project.repos[0]);
   return ref ? `${ref.owner}/${ref.name}` : null;
 }
 

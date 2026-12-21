@@ -12,6 +12,7 @@ import {
 } from "@forerunner/platform";
 import type { TaskExecutionResult, TaskExecutor, WaitingPullRequest } from "@forerunner/runtime";
 import { type GithubLimit, githubLimitOf } from "@forerunner/runtime/github-limit-words";
+import { repositoryOfLink } from "@forerunner/runtime/sources/locators";
 import type {
   HumanRequestRow,
   JsonObject,
@@ -1264,9 +1265,10 @@ export class PrTaskExecutor implements TaskExecutor {
     )
       return null;
     const project = await this.deps.store.project.get(task.project_id);
-    const named = (project?.repos[0] ?? "").toLowerCase().replace(/\.git$/, "");
-    const full = `${t.repo.owner}/${t.repo.name}`.toLowerCase();
-    return named === full || named.endsWith(`/${full}`) ? t : null;
+    // The project's link read by the one rule (U-115): a folder names no repository.
+    const named = repositoryOfLink(project?.repos[0]);
+    const same = (x: string, y: string) => x.toLowerCase() === y.toLowerCase();
+    return named && same(named.owner, t.repo.owner) && same(named.name, t.repo.name) ? t : null;
   }
 
   /** W8d-left-4: where the folder keeps a refused push's finished work. */

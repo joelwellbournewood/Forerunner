@@ -181,3 +181,16 @@ Alternatives considered for this amendment:
   install reads GitHub.
 - **Follow no redirect in the import too.** Rejected for now: a renamed repository on GitHub
   itself would stop importing, and the token's server is the person's own GitHub.
+
+## Amendment 2026-12-21 (U-115): the token is used only for a repository the project names
+
+8. **A folder is never a repository.** Item 6 says which server the install's token goes to;
+   it goes there only for a repository a project's link names. A project linked to a folder on
+   this computer names none, whatever its last two folders are called: every reader of
+   `project.repos[0]` (the intake, the PR executor, the docs, the status issue, the watcher,
+   the chat, Settings, the projects mirror, the cloud runner) reads it with `repositoryOfLink`
+   (`packages/runtime/src/sources/locators.ts`), which is null for a folder in any system's
+   form. Before, a folder at `.../fr4-work/watch-check` made the daemon read, clone and try to
+   push to the GitHub repository `fr4-work/watch-check` with the person's token (ADR 0058,
+   amendment of 2026-12-21). Tests: `apps/ui/test/real-daemon-repository.test.ts` ("U-115
+   (R0-15)") and `packages/runtime/test/repo-link.test.ts`.

@@ -113,7 +113,11 @@ The runtime's own variables apply too (`FORERUNNER_REGISTRY_DIR`, `FORERUNNER_HE
    sandbox port, context layer, estimates, extensions) without the daemon's scheduler,
    kill-file watcher or connector start. Then `extensions.start()` so bridged tools exist.
 4. Choose the billing source (below), build the session stack: `LoopTaskExecutor` with that
-   source inside `PrTaskExecutor` (as the daemon), a `SessionRunner` whose planner limits an
+   source inside `PrTaskExecutor` (as the daemon; its `repoFor` reads the project's link with the
+   runtime's `repositoryOfLink`, so a folder linked on the PC names no repository and is never
+   asked about on GitHub, and a web or SSH address names its own; before, the link was split at
+   `/`, so a path asked GitHub for a repository named after its first folders and a URL was not
+   read, U-115, `test/runner.test.ts` "U-115"), a `SessionRunner` whose planner limits an
    email session to its own task, sessions recorded with `runner: "cloud"` and the runner's
    device id. The executor gets no `projectCeiling` reader; it reads the project's
    `critic_ceiling` itself at every run (`projectCeilingOf`, runtime.md), so a task the PC left

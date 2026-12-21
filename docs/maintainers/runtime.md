@@ -1887,7 +1887,8 @@ audit row; the mark is `markAnswer`'s (`answer-mark.ts`, the version-conditional
 plan and late approvals share), so of two producers on one store (two installs of the human,
 an overlapping sync) exactly one writes the plan and the other's transaction rolls back
 (`applied_elsewhere`, nothing counted); then the docs: with a repository
-(`repoRefOf(repos[0])`, `owner/name` or a URL) the executor's branch-and-PR flow (`GitOps`
+(`repoRefOf(repos[0])`, `owner/name` or a URL, read by `repositoryOfLink`: a folder linked on
+this computer names none, U-115) the executor's branch-and-PR flow (`GitOps`
 clone or fetch into `<worktrees>/intake/<project>`, branch `intakeDocsBranch`:
 `fr/intake-<8 characters of the id's random end>-<the name>-docs` (L4-github-111, R-branch's
 form; the name's dots become dashes, as in `scaffoldBranchesOf`, since git refuses ".." and a
@@ -5092,7 +5093,7 @@ guesswork; a `failed` row never ran (`SESSION_START_NOT_RUN_REASON`).
 The standard doc set (`README.md`, `docs/overview.md`, `architecture.md`, `status.md`,
 `decisions/`, `runbook.md`, `data.md`, `testing.md`; templates and the status format in
 `@forerunner/memory`, memory.md "Project docs") lives in the project's first repository
-(`project.repos[0]`, as `owner/name` or a clone URL, parsed by `parseRepoRef`; the PR
+(`project.repos[0]`, as `owner/name` or a clone URL, read by `repositoryOfLink`, U-115; the PR
 executor resolves the same way) and is written like any other code change: on a branch and
 through a pull request, never by a push to the default branch, and never over an existing
 file. `scaffoldProject(project)` runs for every way a project comes into being:
@@ -5287,7 +5288,8 @@ daemon's chat route, before the listing, after it and after a restart).
 in order and without cloning or fetching: a local folder the project is linked to (an absolute
 `repos[0]`, spec A.4), this install's docs clone `<worktreeRoot>/<project id>` (made by the
 scaffold and the status updates, on the default branch), and the workspace, each only when it exists (empty when none
-does). A linked folder is not a host repository (`parseRepoRef` is null for a path), so G.5
+does). A linked folder is not a host repository (`repositoryOfLink` is null for a folder in any
+system's form, U-115), so G.5
 writes such a project's set to the workspace and the list carries both; the search lets the
 first root win on the same repo-relative path.
 
@@ -7695,9 +7697,36 @@ normalisation. Rows are `source` and `source_candidate` (`packages/state`, migra
   event, the conversation's active project) with `repos: [locator]` (`owner/name`, or the
   folder path) and **no brief**: the intake into docs, milestones and tasks is spec A.2.
   The candidate becomes `accepted` with `project_id`; the same key in any other source
-  turns `duplicate` of that project. `PrTaskExecutor.repoFor` in `compose.ts` treats an
-  absolute path in `repos[0]` as "no host repository" (the inner executor runs without the
-  branch-and-PR flow) instead of splitting it as `owner/name`.
+  turns `duplicate` of that project. `PrTaskExecutor.repoFor` in `compose.ts` reads `repos[0]`
+  with `repositoryOfLink`, so a folder is "no host repository" (the inner executor runs without
+  the branch-and-PR flow) instead of being split as `owner/name`.
+- **One rule for a project's link (U-115, R0-15).** `project.repos[0]` holds a repository
+  (`owner/name`, a web, SSH or scp address) or a folder on this computer: New project's
+  "Repository link" takes either. `isFolderLink` (`locators.ts`) says a link is a folder in any
+  system's form: a POSIX path (`/home/me/site`, `//server/share`), a Windows path (a backslash,
+  `C:/...`), a `file:` address, a `~`, `./` or `../` path, or what this computer's
+  `isAbsolute` takes. `repositoryOfLink` is null for a folder and otherwise reads the link as
+  `parseRepoLocator` does (any host), with a managed user's login on an enterprise (`alice_acme`)
+  also taken as the owner, as the readers before took it. Every reader that turns the link into a repository on the
+  git host goes through it: the intake (`repoRefOf`: the plan check, the plan card's docs
+  target, the docs pull request, its retry and rebuild), `compose.ts` (`repoOfProject`, the PR
+  executor's `repoFor`, the repository skills' copy, the watcher's `repositoryProjects`, the
+  chat's `openPullRequests`), `ProjectDocs` (`repositoryOf`, `statusDocRoot`), the status
+  issue (`statusRepoOf`), the chat's facts (`repositoryNameOf`), the Overview's pull requests
+  (`projectRepository`), Settings (`onHostRepository`), and outside this package the projects
+  mirror's `ownerFromLocator`, the PR executor's `knownTarget` and the cloud runner's `repoFor`.
+  Before, the intake read the last two parts of any path of three or more as owner and name,
+  so a folder at `.../fr4-work/watch-check` was planned, written and checked as the GitHub
+  repository `fr4-work/watch-check` with the person's token (the real daemon cloned someone
+  else's public repository of that name and tried to push the docs branch there), and the
+  other readers each had their own parser (the status issue read only `https` and
+  `owner/name`; `file://localhost/home/...` gave the mirror the owner `home`; the cloud runner
+  split the link at `/` and asked GitHub for a repository named after the path's first folder). For a folder project the intake's plan check reads the
+  folder itself, then the workspace, for a file a criterion names. Tests:
+  `test/repo-link.test.ts` (every reader, folders in POSIX, Windows, UNC, `file:`, `~` and
+  relative form, and every spelling of a GitHub address), `apps/ui` `real-daemon-repository`
+  "U-115" (the stand-in GitHub logs no request about the folder's path through planning,
+  Approve and start, the session and the project's pages).
 - **Remove.** Deletes the candidates and the source in one transaction; projects are never
   touched. **Owner rule.** Every row carries `author_human`; `list` shows the actor's own
   sources and every other operation on another human's source throws `tool_not_allowed`

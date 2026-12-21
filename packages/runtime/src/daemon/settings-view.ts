@@ -13,14 +13,12 @@ import {
   type PricingTable,
 } from "@forerunner/billing";
 import { monthlyCapAt, startByItselfDescription } from "@forerunner/commands";
-import { isAbsolute } from "@forerunner/platform";
 import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
 // The subpath: the UI's fake daemon bundles this module, and the package root loads node:sqlite.
 import { budgetAt } from "@forerunner/state/budget-chf";
 import type { z } from "zod";
 import { DEFAULT_CALIBRATION_RUN_CHF, jobRunChf } from "../jobs/calibration.ts";
 import { DEFAULT_HANDOVER_RUN_CHF } from "../jobs/handover.ts";
-import { parseRepoRef } from "../loop/docs.ts";
 import { MERGE_MODE_SETTING, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
 import {
   STATUS_ISSUE_SETTING,
@@ -30,6 +28,7 @@ import {
 import { FAST_MODE_SETTING, fastModeDescription, fastModeOf } from "../models/fast-mode.ts";
 import { DEFAULT_CEILING, speedQualityOffsetOf } from "../models/ladder.ts";
 import { PUSH_UNFINISHED_SETTING, pushUnfinishedOf } from "../session/push-unfinished.ts";
+import { repositoryOfLink } from "../sources/locators.ts";
 import { WEB_ACCESS_ROW_WORDS, WEB_ACCESS_SETTING, webAccessOf } from "../wiring/web-access.ts";
 import type { Money, SettingView } from "./api-types.ts";
 import { money } from "./views.ts";
@@ -63,8 +62,7 @@ export const PROXY_ROW_WORDS =
 
 /** Whether the project's first repository is one on a git host (not a folder on this PC). */
 function onHostRepository(p: ProjectRow): boolean {
-  const first = p.repos[0]?.trim() ?? "";
-  return !isAbsolute(first) && parseRepoRef(first) !== null;
+  return repositoryOfLink(p.repos[0]) !== null;
 }
 
 /** The notification channels `settings.set notify_channel` accepts, desktop when unset. */

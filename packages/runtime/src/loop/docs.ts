@@ -75,6 +75,7 @@ import {
   writableTreePath,
 } from "@forerunner/platform";
 import type { ProjectRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
+import { repositoryOfLink } from "../sources/locators.ts";
 import {
   INSTALL_MARKER_FILE,
   type InstallMarkerWrite,
@@ -522,11 +523,12 @@ function stillThere(dir: string, kept: readonly string[] | undefined): string[] 
   return (kept ?? []).filter((k) => existsSync(join(dir, ...k.split("/"))));
 }
 
-/** A project's repository as `owner/name` from its first entry; null for a folder or none. */
+/**
+ * A project's repository as `owner/name` from its first entry; null for a folder, in any system's
+ * form, or none (`repositoryOfLink`, U-115).
+ */
 function repositoryOf(project: Pick<ProjectRow, "repos">): RepoRef | null {
-  const first = project.repos[0]?.trim() ?? "";
-  if (!first || isAbsolute(first)) return null;
-  return parseRepoRef(first);
+  return repositoryOfLink(project.repos[0]);
 }
 
 /**
@@ -625,7 +627,7 @@ export class ProjectDocs implements ProjectDocsPort {
    * GitHub's copy of the status is the status issue, never a file in the repository.
    */
   statusDocRoot(project: ProjectRow): string | null {
-    if (!parseRepoRef(project.repos[0] ?? "") || isAbsolute(project.repos[0] ?? "")) return null;
+    if (!repositoryOf(project)) return null;
     const dir = this.statusInAppDir(project.id);
     return existsSync(join(dir, fromPosix(STATUS_DOC))) ? dir : null;
   }
@@ -636,7 +638,8 @@ export class ProjectDocs implements ProjectDocsPort {
    * `repos[0]`, spec A.4: the human's own docs), this install's docs clone of its repository
    * (`<worktreeRoot>/<project id>`, kept by the scaffold and the status updates), and the
    * data-dir workspace, where G.5 writes the set of a project without a host repository, a
-   * linked folder's project included (`parseRepoRef` is null for a path; review finding 4).
+   * linked folder's project included (`repositoryOfLink` is null for a folder, U-115; review
+   * finding 4).
    * Only the roots that exist; empty when none does yet. The search lets the first root win
    * on the same repo-relative path.
    */
