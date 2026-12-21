@@ -988,7 +988,11 @@ requires.
 
 The phase 3 gate (catch at least 80% of seeded defects, pass at least 90% of clean work on the
 real eval sets with a live model) is run with `calibrate` over `loadEvalSet("evals/registry/evals/coder")`
-and `.../researcher`; the result and the report path go to `docs/status/gates.md`.
+and `.../researcher` without their `helper` cases (021 to 032, ADR 0125 point 6: they grade a
+decision to delegate, not work to review), the golden 20 of each, as the monthly job selects
+them (`calibrationSets()` in `tests/live/src/calibration-sets.ts` and the one in
+`tests/e2e/scenarios/phase3-gate.integration.test.ts` select the same 40, and offline tests
+check the counts); the result and the report path go to `docs/status/gates.md`.
 
 ### Output tokens and the shape of a review (ADR 0028, amendment of 2026-10-26)
 

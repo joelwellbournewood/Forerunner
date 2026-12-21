@@ -1660,7 +1660,10 @@ FORERUNNER_E2E_LIVE=1 FORERUNNER_ANTHROPIC_KEY=<key> FORERUNNER_ANTHROPIC_WORKSP
 ```
 
 It runs `calibrate()` over both sets on `AnthropicMessagesProvider` at tier 1 (Sonnet, the
-production pick; `ANTHROPIC_API_KEY` is accepted in place of `FORERUNNER_ANTHROPIC_KEY`), with
+production pick; `ANTHROPIC_API_KEY` is accepted in place of `FORERUNNER_ANTHROPIC_KEY`): the
+golden 20 tasks of each set, the `helper` cases left out, from the file's `calibrationSets()`,
+the list the fake-provider case checks offline (until 21 December 2026 it took all 64 tasks and
+could fail its 40-review count only after paying for the extra reviews), with
 the real `pricingFor`, capped in code by the session budget (`FORERUNNER_E2E_CALIBRATION_BUDGET_USD`,
 default 10 USD: the hooks refuse a call past it), prints one line per task and the formatted
 report, writes `phase3-calibration-live.txt` and the JSON report to the report directory
@@ -2010,13 +2013,15 @@ names for the SDK path, `LIVE_SDK_CODER_OVERRIDES`), `src/harness.ts` (`liveProv
 `composeLive()` through `composeRuntime`, the fake git host, the audit sink, the subscription
 composition, `settleSubscriptionRuns`, `scrubHostSessionEnv`, `removeTreeOrWarn`: a temp tree
 that cannot be removed, a Windows EPERM, is a warning, never a failure), `src/tasks.ts` (the three
-phase 1 tasks and the kill task, shared by both halves), `src/dry-run.ts` (fake credentials,
+phase 1 tasks and the kill task, shared by both halves), `src/calibration-sets.ts`
+(`calibrationSets()`: the tasks the phase 3 half reviews, the golden coder and researcher
+tasks without the `helper` delegation cases, and the counts the live file checks), `src/dry-run.ts` (fake credentials,
 the fake ladder priced like the real one, and `PrefixCacheFake`, the prompt-cache stand-in of
 the chat cache dry run), `src/estimate.ts` (the pre-run cost estimate and
 `preflight`, below), `src/probe.ts` (`probeEffort`: one tiny request at a model and effort
 before work that depends on them), `src/stats.ts`, `src/report.ts` (`reportDir`,
 `writeReport`, `readPhase1Evidence`); the tests under `test/`: `env`, `budget`, `metered`,
-`estimate`, `probe`, `cleanup`, `harness` (the dry runs of both halves; on under the package's own `test` script,
+`estimate`, `probe`, `cleanup`, `calibration-sets`, `harness` (the dry runs of both halves; on under the package's own `test` script,
 which `ci.yml` runs on both OS, step "Live harness offline tests") and the seven
 `live-*.live.test.ts` files (opt-in; `live-5`, `live-6` and `live-7` also carry their own dry run, which
 runs in every mode, so CI's offline step runs it too).
@@ -2232,7 +2237,14 @@ over the first ten coder tasks (ten clean + ten seeded reviews) with a 120 s rev
 (the 30 s target is reported, not enforced), the e2e session budget set to the run's
 remaining allowance so the hooks cap it too; then the full 40-task run only when the subset's
 measured cost per review times 80 times 1.5 fits the remaining allowance, else the skip and
-its numbers are recorded. Timing is measured by the harness itself, because the calibration
+its numbers are recorded. The tasks come from `calibrationSets()` (`src/calibration-sets.ts`):
+each set holds 32 tasks, and the 12 `helper` delegation cases (021 to 032, ADR 0125 point 6)
+grade a decision to delegate by its tool calls, not work the critic reviews, so the live half
+leaves them out, as the monthly calibration job (`packages/runtime/src/jobs/calibration.ts`)
+and the fake-provider gate do: 20 coder tasks, 40 in all. `test/calibration-sets.test.ts`
+checks those counts and ids on the tasks the live file selects, offline, so a change to the
+sets fails `pnpm --filter @forerunner/live test` rather than a live run before its first call
+(until 21 December 2026 the file took all 32 tasks of each set and failed at its own count). Timing is measured by the harness itself, because the calibration
 world runs on a `SimulatedClock` and the critic's own `durationMs` reads 0 there: wall time per
 task pair (clean and seeded review plus the eval runner's checks, from `calibrate`'s `onTask`
 callbacks, `taskPairWallMs`) and the duration of every critic model call from the metered
@@ -2446,7 +2458,7 @@ is `pnpm --filter @forerunner/live test`, which skips every live case).
 
 ### Tests
 
-`pnpm --filter @forerunner/live test`: the unit tests in 8 files and the dry-run cases of
+`pnpm --filter @forerunner/live test`: the unit tests in 9 files and the dry-run cases of
 `live-5`, `live-6` and `live-7` (the effort probe, `probe.test.ts`: one request at
 the effort and `max_tokens` 64 through the metered provider and in the ledger, a rejection
 failing with the provider's reason, its ceiling at the model's prices; the cleanup,
@@ -2461,7 +2473,10 @@ eval's mechanical checks, and the preflight both ways; the critic tiers dry run:
 on `fake-opus` at high and max, every request recorded with that model and effort, tier 3
 ending `human` with the scripted verdict kept as the model's own, the probe before them, the
 stop reasons and "checked after the fact" in the printed line, and the `no_verdict` at
-`max_tokens` note; the researcher dry run also checks that only the run's own calls (both at
+`max_tokens` note; the calibration sets (`calibration-sets.test.ts`): what the phase 3 half
+reviews is coder-001 to coder-020 (the first ten as the subset) and researcher-001 to
+researcher-020, 40 in all, each with reference and seeded-defect files, and exactly the
+`helper` cases are left out; the researcher dry run also checks that only the run's own calls (both at
 high) are attributed to it; and the parser, quoted values with
 trailing comments, credential sources and the subscription token from the file or the
 environment, its redaction and its absence from the description; ledger round trip and

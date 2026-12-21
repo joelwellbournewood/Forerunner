@@ -5,6 +5,7 @@
  * gates plus the response-time table. See docs/maintainers/testing.md, "Live runs".
  */
 export * from "./budget.ts";
+export * from "./calibration-sets.ts";
 export * from "./dry-run.ts";
 export * from "./env.ts";
 export * from "./estimate.ts";
