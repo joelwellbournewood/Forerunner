@@ -1,4 +1,4 @@
-import { formatChf } from "@forerunner/billing";
+import { formatChf, usdToChfMicro } from "@forerunner/billing";
 import { type StopBy, stopByOf } from "../enforcement/killswitch.ts";
 import type { BudgetStopSource } from "./budget-pause.ts";
 import { CREDENTIAL_WAIT_STOP, HANDOVER_CLAUDE_STOP } from "./credential-wait.ts";
@@ -78,6 +78,119 @@ export function budgetStopReasonOf(source: BudgetStopSource): string {
   }
 }
 
+/**
+ * R0-16 (U-116, spec I.5, ADR 0112 amended): the stop reasons of a session that finished its
+ * current task and started no new one because this month's spend, the project's spend or the
+ * subscription's share passed 80% of its limit. Before, that line was a warning event nobody
+ * read: the runner took its next task, and the session ended "Done". The session's own 80% line
+ * keeps `budget_finish_current`. None of these is a budget stop (`isBudgetStopReason`): no task
+ * paused, the session ended cleanly between tasks.
+ */
+export const MONTH_LINE_STOP = "budget_month_line";
+export const PROJECT_LINE_STOP = "budget_project_line";
+export const PLAN_LINE_STOP = "budget_plan_line";
+
+/** The outer limits that have an 80% line a session meets between tasks. */
+export type OuterLineLevel = "month" | "project" | "plan";
+
+/** The session's stop reason for the 80% line of this limit. */
+export function lineStopReasonOf(level: OuterLineLevel): string {
+  return level === "month"
+    ? MONTH_LINE_STOP
+    : level === "project"
+      ? PROJECT_LINE_STOP
+      : PLAN_LINE_STOP;
+}
+
+/** The limit a stop at an 80% line names, or null for any other stop. */
+export function lineLevelOf(stopReason: string | null | undefined): OuterLineLevel | null {
+  switch (stopReason) {
+    case MONTH_LINE_STOP:
+      return "month";
+    case PROJECT_LINE_STOP:
+      return "project";
+    case PLAN_LINE_STOP:
+      return "plan";
+    default:
+      return null;
+  }
+}
+
+/**
+ * The limit whose 80% line was passed, with its amount when known ("this month's cap of CHF
+ * 1.00", "the project's budget of CHF 1.00", "your Claude subscription's share").
+ */
+export function lineLimitWords(level: OuterLineLevel, capChfMicro?: number): string {
+  const of =
+    typeof capChfMicro === "number" && capChfMicro > 0
+      ? ` of ${moneyWords(formatChf(capChfMicro), capChfMicro)}`
+      : "";
+  return level === "month"
+    ? `this month's cap${of}`
+    : level === "project"
+      ? `the project's budget${of}`
+      : "your Claude subscription's share";
+}
+
+/**
+ * What lets work start again past an 80% line, as the budget stop's notification and a paused
+ * task's card say it for the limit itself (`goOnAfter`, `outerLimitHold`).
+ */
+export function lineWayOut(level: OuterLineLevel): string {
+  return level === "month"
+    ? "raise it in Settings, or wait for next month"
+    : level === "project"
+      ? "raise it in Settings"
+      : "it goes on once your subscription's usage resets";
+}
+
+/**
+ * Where the limit past its line is raised: Settings for this month's cap, Other settings for the
+ * project's budget (as its budget card links it, P7-19). The subscription's share is no setting.
+ */
+export function lineSettingsLink(level: Exclude<OuterLineLevel, "plan">): string {
+  return level === "project" ? "/settings#other-settings" : "/settings";
+}
+
+/**
+ * One sentence for every place that says the line (the task row's detail, the session's result,
+ * the Inbox Update): "No new task starts past 80% of this month's cap of CHF 1.00: raise it in
+ * Settings, or wait for next month." `ended`: said of a session that ended there ("started").
+ */
+export function lineSentence(level: OuterLineLevel, capChfMicro?: number, ended = false): string {
+  return `No new task ${ended ? "started" : "starts"} past 80% of ${lineLimitWords(level, capChfMicro)}: ${lineWayOut(level)}.`;
+}
+
+/**
+ * The session log's line where an 80% line kept tasks from starting, once per session: '"Write
+ * the second page" did not start: no new task starts past 80% of this month's cap of CHF 1.00;
+ * raise it in Settings, or wait for next month.' The month's and the project's amounts are the
+ * caps checker's USD at the day's rate, as the result's stop line says them.
+ */
+export function outerLineLogText(
+  line: { level: OuterLineLevel; capUsdMicro: number },
+  titles: readonly string[],
+  chfPerUsd: number,
+): string {
+  const quoted = titles.map((t) => `"${t}"`);
+  const names =
+    quoted.length <= 1
+      ? (quoted[0] ?? "The next task")
+      : quoted.length <= 3
+        ? `${quoted.slice(0, -1).join(", ")} and ${quoted[quoted.length - 1]}`
+        : `${quoted.slice(0, 3).join(", ")} and ${quoted.length - 3} more`;
+  const cap =
+    line.level === "plan" || !(line.capUsdMicro > 0)
+      ? undefined
+      : usdToChfMicro(line.capUsdMicro, chfPerUsd);
+  return `${names} did not start: no new task starts past 80% of ${lineLimitWords(line.level, cap)}; ${lineWayOut(line.level)}.`;
+}
+
+/** The badge of a session that ended at an 80% line ("Stopped at 80% of this month's cap"). */
+export function lineStatusText(level: OuterLineLevel): string {
+  return `Stopped at 80% of ${lineLimitWords(level)}`;
+}
+
 /** Whether a session ended at a budget: its own (`budget_exceeded`) or an outer limit's. */
 export function isBudgetStopReason(stopReason: string | null | undefined): boolean {
   return stopReason === "budget_exceeded" || (!!stopReason && OUTER_LIMIT_STOPS.has(stopReason));
@@ -145,6 +258,11 @@ export function sessionStatusText(
     case "budget_exceeded":
     case "budget_finish_current":
       return "Stopped: the budget is used";
+    // R0-16 (U-116): the session finished its task and started no new one past an 80% line.
+    case MONTH_LINE_STOP:
+    case PROJECT_LINE_STOP:
+    case PLAN_LINE_STOP:
+      return lineStatusText(lineLevelOf(stopReason) ?? "month");
     // w8-l4-leftovers (L4i-left-28): the task paused before the limit, which is never passed
     // (its room was too small for what came next): before, "Stopped at the project's budget"
     // read as all of it spent while part of it was left.

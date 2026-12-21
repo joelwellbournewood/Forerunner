@@ -552,6 +552,22 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
       action: { kind: "link", label: "Open Settings", to: "/settings" },
     };
 
+  // R0-16 (U-116, spec I.5): past 80% of this month's cap or the project's budget no session
+  // starts a new task: the line says what the ready tasks wait for, with Open Settings, as their
+  // rows do. Before, it read "Ready: 1 task waits for your Start" while a Start ran nothing.
+  const capped = input.tasks.filter((t) => keyOf(t) === "cap");
+  if (capped[0]) {
+    const shown = input.displays.get(capped[0].id);
+    const limit = (shown?.label ?? "").replace(/^Waits: /, "");
+    return {
+      kind: "paused",
+      text: fitStatus(
+        `${plural(capped.length, "task waits", "tasks wait")}${limit ? `: ${limit}` : ""}`,
+      ),
+      action: { kind: "link", label: "Open Settings", to: shown?.blocker?.settings ?? "/settings" },
+    };
+  }
+
   // 4. Work that can run now. Continue opens the Start dialog, so the line offers it only when
   // the dialog would start (`start-blocked.ts`): without Claude it is Connect Claude, and with
   // Stop all on the header's stopped bar has Allow sessions again (design §5 rule 4: true now;
@@ -904,6 +920,8 @@ const NEXT_RANK: Record<TaskDisplay["key"], number> = {
   gone: 0,
   // w8f-words-fake (W8h-ghwd-credfilter): where it was as "waiting", before the key existed.
   claude: 4,
+  // R0-16 (U-116): with the ready ones, as Next said it before the key existed.
+  cap: 2,
 };
 
 /**

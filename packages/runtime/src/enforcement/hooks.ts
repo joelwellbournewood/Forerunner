@@ -192,6 +192,18 @@ export class EnforcementHooks {
         },
       );
     }
+    // R0-16 (U-116, spec I.5): past 80% of this month's cap, the project's budget or the
+    // subscription's share the session finishes this task and starts no new one; the runner reads
+    // the note at its next task boundary. Before, the decision only reached the loop's warning.
+    if (
+      outer.decision === "finish_current" &&
+      (outer.level === "month" || outer.level === "project" || outer.level === "plan")
+    )
+      ctx.budget.noteOuterLine({
+        level: outer.level,
+        capUsdMicro: outer.capUsdMicro ?? 0,
+        spentUsdMicro: outer.spentUsdMicro ?? 0,
+      });
     return {
       decision:
         local.decision === "wrap_up"

@@ -812,3 +812,44 @@ CHF 0.36", the Inbox card said "It stopped before it wrote anything.", and Conti
    the next Start uses (`reviewWaitsFor`), instead of "It is ready again." and "is ready to
    continue" (W8j-lce-stopkept-words). The line stays within the log's 200 characters: a long
    title is cut first.
+
+## Amendment 2026-12-21 (U-116, R0-16 'fix/s4-eighty'): at an outer limit's 80% line no new task starts
+
+Context: spec I.5 says "At 80% of a cap: finish the current task, no new work." The caps
+checker decided `finish_current` at 80% of this month's cap, the project's budget and the
+subscription's share, but only the agent loop heard it, as a warning in the log ("finish the
+current task, start nothing new"); the session runner took its next task, since it read only
+the session's own line. The session ended Done and the money ran on to the cap's pause. The
+step-4 plan found it (R0-16) and the owner chose route (i): new tasks wait at the line, rather
+than route (ii), changing only the words.
+
+1. **The line is read at every task boundary.** A model call that meets the month's, the
+   project's or the share's 80% line notes it on the session's budget. Between tasks the runner
+   reads the month's cap and the project's budget again, with nothing cached and no estimate, so
+   a limit raised meanwhile counts at once and a line passed by another session's spend is seen
+   too. The share has no reading between runs: a line its calls met holds for the session. A
+   limit at or past its cap is not a line: the next task starts and its first call meets the
+   cap's pause (point 6 and the amendment of 2026-11-08), as before.
+2. **Past the line the session finishes what runs and takes nothing new.** The running task
+   finishes with its review. The tasks after it are not started (no run, no try, still ready),
+   no new work is looked for, and no task joins. The session ends cleanly, `completed`, with its
+   own stop reason per limit (`budget_month_line`, `budget_project_line`, `budget_plan_line`),
+   which are not budget stops: no task paused and no card is filed.
+3. **Every place says the line and the way out, in one sentence.** The badge "Stopped at 80% of
+   this month's cap"; the log once: '"X" did not start: no new task starts past 80% of this
+   month's cap of CHF 40.00; raise it in Settings, or wait for next month.'; the result and the
+   Inbox Update: "No new task started past 80% of this month's cap of CHF 40.00: raise it in
+   Settings, or wait for next month." with '"X" did not start.' in place of "is ready to
+   continue"; the phone's normal "Budget warning". While the month or the project is past its
+   line, each ready task's row reads "Waits: this month's cap is past 80%" with **Open Settings**
+   (a `limit` blocker carrying the Settings link), and the project's status line says how many
+   wait. A raise past the line makes them Ready again.
+4. **What it costs.** A session started past the line runs nothing and ends at once with the
+   same words, and the Start dialog still lists the ready tasks as if they would run; a
+   hands-off start ends the same way. Work on a limit close to its cap now stops at 80% of it:
+   whoever plans spend near a cap (the step-4 runs on a CHF 40.00 cap, for one) raises it first.
+
+Alternatives considered: (ii) keep starting tasks and only change the words (the owner chose
+(i)); stop at the line only for the next session (a long session would still run past it);
+read the line only from the calls (a raise between tasks would not count until a call was made,
+and a session past the line at its start would run its first task).

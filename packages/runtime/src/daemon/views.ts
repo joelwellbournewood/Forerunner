@@ -170,6 +170,7 @@ import {
   isPausedByPerson,
   plainPlurals,
   reviewFindingWords,
+  type TaskDisplayContext,
   withoutIds,
 } from "./task-words.ts";
 
@@ -292,6 +293,12 @@ export interface ProjectCardFacts {
   /** Stop all is on: a ready project offers no Continue the Start dialog would refuse. */
   stopped?: boolean | null;
   /**
+   * R0-16 (U-116): this month's cap or the project's budget whose 80% line the spend has reached
+   * now (the Tasks route's `moneyLineOf`): its ready tasks wait, and the status line and Next say
+   * so. Absent or null: none.
+   */
+  moneyLine?: (projectId: string) => Promise<TaskDisplayContext["moneyLine"]>;
+  /**
    * W15-67: why no ready task of the project can run now, when its credential rests or was
    * refused (`RuntimeApp.billing.waits.now`, read only; the Start check's words), recorded or
    * not; null when one would run. Asked only while a task is ready.
@@ -362,7 +369,11 @@ export async function projectCard(
   const { health, needsYou } = await projectHealth(store, p.id, humanId, tasks, failed);
   const last = (p.summary_cache as { last_session?: { ended_at?: string } }).last_session;
   // The status sentence (design §2), from the tasks, cards, plan and session as they are now.
-  const ctx = await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null);
+  const ctx = {
+    ...(await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null)),
+    // R0-16 (U-116): ready tasks past an 80% line wait, as their rows say.
+    moneyLine: (await facts?.moneyLine?.(p.id).catch(() => null)) ?? null,
+  };
   const displays = new Map(tasks.map((t) => [t.id, taskDisplay(t, ctx)]));
   // The open cards as the Inbox shows them: the chat's read-back of an answer to a card is the
   // conversation's, never a second card (phase E, `isChatOnlyCard`), so the status sentence,
@@ -597,7 +608,7 @@ export async function projectSummary(
   store: StateStore,
   projectId: string,
   chfPerUsd: number,
-  facts?: Pick<ProjectCardFacts, "sandboxReady" | "heldByOthers" | "heldWhy"> & {
+  facts?: Pick<ProjectCardFacts, "sandboxReady" | "heldByOthers" | "heldWhy" | "moneyLine"> & {
     /**
      * w8f-start-money (W8e-left-9), fixup: a kept start the month's cap refused at its time, in
      * words computed when shown (server.ts `missedWordsOf`); said first in Next.
@@ -649,7 +660,11 @@ export async function projectSummary(
   // Design §3.4 "Next", computed when shown (§5 rule 4): the open tasks in run order, each
   // with its status in words, at most three, then "and N more".
   const tasks = await store.task.list({ project_id: p.id } as never, { limit: 2000 });
-  const ctx = await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null, facts?.here);
+  const ctx = {
+    ...(await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null, facts?.here)),
+    // R0-16 (U-116): ready tasks past an 80% line wait, as their rows say.
+    moneyLine: (await facts?.moneyLine?.(p.id).catch(() => null)) ?? null,
+  };
   const held = facts?.heldByOthers?.(p.id, tasks) ?? new Map<string, string>();
   const heldWhy = facts?.heldWhy?.(p.id, tasks) ?? new Map<string, HeldByOther>();
   const nextLines = overviewNext(

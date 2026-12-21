@@ -5100,3 +5100,31 @@ added waits read as any "after" (`intakeCardOf`, desktop and phone), and a check
 changed (a wait that would make a loop: '... (index.html comes from the task "..." and may not be
 there yet)', review of U-110) reads as any criterion. The phone reads no copy line;
 its Inbox and plan card read the same fields as before, so nothing changed there.
+
+## Ready tasks that wait at an 80% line (U-116, R0-16, 2026-12-21, [ADR 0112](../decisions/0112-a-budget-stop-is-a-clean-pause.md))
+
+Past 80% of this month's cap or the project's budget no new task starts (runtime.md, U-116), so
+the daemon gives a ready task the display key `cap` ("Waits: this month's cap is past 80%", tone
+`warn`, the detail "No new task starts past 80% of this month's cap of CHF 1.00: raise it in
+Settings, or wait for next month.", blocker kind `limit` with `settings`: `/settings`, or
+`/settings#other-settings` for the project's budget). The UI reads it as any display:
+
+- `actionsFor` (`lib/task-actions.ts`) gives `cap` `["open_settings", "pause", "edit",
+  "dependencies", "cancel"]` (the row hides Edit and Dependencies, as for every key), and
+  `actionExplain` says "Opens Settings, where you raise the limit it waits for." for Open Settings
+  on such a row (a pause at a limit keeps "... the limit that paused it."). `TasksTab` navigates
+  to the blocker's `settings` as for U-111's pause.
+- The status filter lists "Waiting at 80% of a limit" from the daemon's `TASK_DISPLAY_FILTERS`,
+  and the project's status line ("1 task waits: this month's cap is past 80%", with Open
+  Settings) comes from `project-status.ts` with no UI change.
+- The fake daemon's tasks go through the runtime's `taskDisplay`; `FakeTaskMeta.moneyLines`
+  (`test/fake-tasks.ts`, a map of project id to `{ level, capChfMicro }`) sets the
+  `moneyLine` the real daemon reads from its caps, empty by default.
+- The phone shows no Tasks rows. A session that ended there shows its result (with "No new task
+  started past 80% ...") and its log line as event text, and the state service sends the
+  normal "Budget warning" (state-service.md, U-116).
+
+Tests: `tasks.test.tsx` "U-116: ready tasks wait past 80% of a limit" (the row, Open Settings
+first and its explanation, the drawer's detail, the project's status line without "Start" or
+"Ready", the click to Settings, the filter) and `real-daemon-budgets.test.ts` "at 80% of the
+monthly cap or the project's budget no new task starts (U-116)".

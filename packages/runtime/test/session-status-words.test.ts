@@ -11,6 +11,11 @@ import {
   endWordsReason,
   endWordsReasonOfHandoff,
   isBudgetStopReason,
+  lineLevelOf,
+  lineSentence,
+  lineSettingsLink,
+  lineStopReasonOf,
+  outerLineLogText,
   sessionStatusText,
 } from "../src/session/stop-words.ts";
 
@@ -288,5 +293,66 @@ describe("w8h-words-redo, wave 8: the badge of a Start that only waited for GitH
       "Ended: nothing could run",
     );
     expect(endWordsReason("completed", 2)).toBe("completed");
+  });
+});
+
+/**
+ * R0-16 (U-116, spec I.5): past 80% of this month's cap, the project's budget or the
+ * subscription's share the session finishes its task and starts no new one. Each place says the
+ * limit and the way out; none of these is a budget stop (no task paused).
+ */
+describe("R0-16 (U-116): the 80% line of an outer limit, in words", () => {
+  it("each limit has its own stop reason, read back to the limit; none is a budget stop", () => {
+    expect(lineStopReasonOf("month")).toBe("budget_month_line");
+    expect(lineStopReasonOf("project")).toBe("budget_project_line");
+    expect(lineStopReasonOf("plan")).toBe("budget_plan_line");
+    for (const level of ["month", "project", "plan"] as const) {
+      expect(lineLevelOf(lineStopReasonOf(level))).toBe(level);
+      expect(isBudgetStopReason(lineStopReasonOf(level))).toBe(false);
+    }
+    expect(lineLevelOf("budget_finish_current")).toBeNull();
+    expect(lineLevelOf("budget_month")).toBeNull();
+  });
+
+  it("the badge, the sentence and the log line name the limit, its amount and the way out", () => {
+    expect(sessionStatusText("completed", "budget_month_line")).toBe(
+      "Stopped at 80% of this month's cap",
+    );
+    expect(sessionStatusText("completed", "budget_project_line")).toBe(
+      "Stopped at 80% of the project's budget",
+    );
+    expect(sessionStatusText("completed", "budget_plan_line")).toBe(
+      "Stopped at 80% of your Claude subscription's share",
+    );
+    expect(lineSentence("month", 1_000_000)).toBe(
+      "No new task starts past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for next month.",
+    );
+    expect(lineSentence("project", 2_500_000, true)).toBe(
+      "No new task started past 80% of the project's budget of CHF 2.50: raise it in Settings.",
+    );
+    expect(lineSentence("plan", undefined, true)).toBe(
+      "No new task started past 80% of your Claude subscription's share: it goes on once your subscription's usage resets.",
+    );
+    // The log names the tasks that did not start, at most three, then how many more.
+    expect(outerLineLogText({ level: "month", capUsdMicro: 1_250_000 }, ["A"], 0.8)).toBe(
+      '"A" did not start: no new task starts past 80% of this month\'s cap of CHF 1.00; raise it in Settings, or wait for next month.',
+    );
+    expect(
+      outerLineLogText(
+        { level: "project", capUsdMicro: 1_250_000 },
+        ["A", "B", "C", "D", "E"],
+        0.8,
+      ),
+    ).toBe(
+      '"A", "B", "C" and 2 more did not start: no new task starts past 80% of the project\'s budget of CHF 1.00; raise it in Settings.',
+    );
+    expect(outerLineLogText({ level: "plan", capUsdMicro: 1 }, ["A", "B"], 0.8)).toBe(
+      '"A" and "B" did not start: no new task starts past 80% of your Claude subscription\'s share; it goes on once your subscription\'s usage resets.',
+    );
+  });
+
+  it("Open Settings goes where the limit is raised", () => {
+    expect(lineSettingsLink("month")).toBe("/settings");
+    expect(lineSettingsLink("project")).toBe("/settings#other-settings");
   });
 });

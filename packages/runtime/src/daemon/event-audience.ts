@@ -122,6 +122,8 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   "session.plan_filed",
   "session.plan_approved",
   "session.stopped",
+  // R0-16 (U-116): the tasks an outer 80% line kept from starting.
+  "session.budget_line",
   "session.error",
   "session.ended",
   "session.sandbox_waiting",

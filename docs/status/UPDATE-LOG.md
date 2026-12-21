@@ -39,7 +39,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
-  U-106, U-107 and U-108 to U-114 are open; U-036 is won't fix. U-089 to U-098 are already named
+  U-106, U-107, U-108 to U-114 and U-116 are open; U-036 is won't fix. U-089 to U-098 are already named
   in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their
   entries are not written here yet.
 
@@ -135,6 +135,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-112 | 2026-12, review probes with GitHub held (W8j-stf-startgate, W8j-sg-skillreadwait, W8j-mgsk-mergehang); added to this round by the owner on 2026-12-09 | With GitHub slow, Start sat with nothing on screen: the press answered only once GitHub had given the project's skills, 20 seconds in one probe and about a minute when GitHub hangs, with no session row. The Start dialog waited too. A task's start waited for the same read while its row said "picks the next task" and the log said nothing, also when the read failed. A Merge pressed while GitHub was slow, then Quit: Forerunner quit at once, the merge never happened, and nothing said so. | A start pressed no longer waits for that read: the session starts at once, its row says "reads the project's skills" and its log "Reading the project's skills."; when GitHub gives up, the log says so. The Start dialog waits for it at most 3 seconds, and its review price uses the skills read last. A task's read that takes more than 3 seconds says 'Waiting for GitHub to read the project's skills before "X" starts.', then how it ended. The time limits are unchanged. Quit waits for a Merge from the moment it is pressed and says "Finishing a merge on GitHub; Forerunner quits when it is done.", and the next start merges it. If GitHub gives up before the Merge went through, the pull request's row says so after the restart: "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again." (ADR 0124 and ADR 0111, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-113 | 2026-12-15, review of c0f4b8ab (hostile tree paths) | A repository whose files include a link (for example `docs` pointing to another folder of the computer) made Forerunner write there: the docs pull request's documents, the project's `.forerunner/project.json` and the intake's drafted docs went where the link pointed, outside the repository's folder. In a project without a repository, a link a run left in the project's folder did the same for the session's status update, the decision record of Inbox answers and the folder's `.gitignore`. Never seen in use. | Forerunner writes no file through a link a repository tracks, nor outside its folder or into its `.git` folder: the documents behind such a link are left out, and the docs pull request (or its comment) names them: "Not written: `docs/overview.md`, ... Forerunner writes no file outside the repository's folder, into its .git folder, through a link, or where the repository has a file in place of a folder." In a project's folder the status update and the answers are not written through a link (the session's log says why, under Details) and the session's work is still committed. A repository that tracks `local only` (other capitals) gets no Local only folder, and a Local only folder that is a link is given to no task; Files says why. | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-114 | 2026-12-15, review of the sandbox (a run can write its task folder's `.git`) | A task's run could write the files in its folder's `.git`, with a command in its Docker container (`git config ...`) or with its file tools: `.git/config` (a setting there names a program), a hook, or the note Forerunner keeps there for Local only. Forerunner's own git commands in that folder (the commit of the run's work, the review's diff, the check of what the run changed) then ran that program on this computer, outside the sandbox. Never seen in use. | With Docker or Podman, the folder's `.git` is read-only for the task's commands: a command such as `git config filter.x.clean ...` fails with "Read-only file system", nothing it names runs, and the task's other changes still arrive; the agent is told git is for reading there. Tried on Linux; on Docker Desktop for Mac and Windows, and on Podman machine on Windows, a command that writes `.GIT/config` instead is not tried yet. Without a container engine, a lighter task's commands still can write it (docs/status/BLOCKERS.md). A run's file tools (Forerunner's write tool and Claude Code's Write, Edit, MultiEdit and NotebookEdit) and the review's try samples are refused any path into a `.git` folder, in any capitals or spelling git reads as it, after "..", or through a link; on Linux Forerunner's own writers also hold when a command swaps a link while they write, which on Mac and Windows, and for Claude Code's own tools, is still open. A named pipe a run leaves where a file is written is refused at once; before, Forerunner waited for a reader there and stopped answering. The agent is told "A git folder (.git) is read-only for a run: nothing was written to `.git/config`. Write the work's own files instead; ..." and goes on; the session's log says "was not allowed to write .git/config (git's own files are read-only for a task)". Reading `.git` stays allowed. Forerunner's own git never looks into a repository the run made inside its folder (`git init sub`), nor fetches into one, so a program its own settings name does not run either; that repository's files stay in the folder and are not part of the pull request. A run that rewrites the note Forerunner keeps in its folder's `.git` no longer gets its Local only files copied into another folder: they go back only into the project's own Local only folder, or, when the note names another, not at all, and the task's result says "Local only was not copied back after this run: ...". | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-116 | 2026-12-20, the step-4 plan's read of the code (R0-16) | At 80% of the monthly spending cap or a project's budget the session's log said "finish the current task, start nothing new", and the next task started anyway: the session ended Done, the money kept going until the cap itself stopped a task midway, and nothing on screen said the 80% line had been passed. The requirements promise the opposite (I.5: "At 80% of a cap: finish the current task, no new work."). | At 80% of this month's cap or the project's budget the task that runs finishes and no new one starts: the session ends "Stopped at 80% of this month's cap", its log names the tasks that did not start and what lets them start ('"Write the second page" did not start: no new task starts past 80% of this month's cap of CHF 40.00; raise it in Settings, or wait for next month.'), its result and the Inbox say "No new task started past 80% of this month's cap of CHF 40.00: raise it in Settings, or wait for next month.", and the phone gets a budget warning that names the limit. On the Tasks tab those tasks read "Waits: this month's cap is past 80%" with **Open Settings**, and the project's status line says "2 tasks wait: this month's cap is past 80%". Once the cap is raised past the line, the rows read Ready and the next Start runs them. The share of your Claude subscription Forerunner may use stops new tasks at 80% too, as seen in a run's own calls (ADR 0112, amendment of 2026-12-21). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1591,6 +1592,114 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      quitting did not go through: GitHub did not answer. Press Merge again." and GitHub shows it
      open. Quit and start Forerunner once more: the line is still there. Press **Merge**: the
      line goes and the pull request merges.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-116 At 80% of a cap no new task starts
+
+- **Found:** 2026-12-20, the step-4 plan's read of the code (R0-16, plan wf_3e280c29-11c): at
+  80% of the monthly spending cap or a project's budget the session's log said "budget at 80% or
+  reserve reached: finish the current task, start nothing new", and the next task started
+  anyway. The session ended **Done** ("Did 2 tasks"), the money kept going until the cap itself
+  paused a task midway, and no screen said the 80% line had been passed. The requirements
+  promise the opposite (I.5: "At 80% of a cap: finish the current task, no new work."). Shown
+  through the real daemon at a08c9618: with this month at 75% of a CHF 1.00 cap and a first task
+  that takes it past 80%, the second task ran too ("completed Done: Did 2 tasks ...", the second
+  task "done" where "ready" was expected).
+- **Cause (at a08c9618):**
+  - The caps checker decides `finish_current` at 80% of the month's cap, the project's budget
+    and the subscription's share (`packages/billing/src/caps.ts`, lines 8 to 13). The hooks
+    handed that decision only back to the agent loop (`enforcement/hooks.ts`, lines 199 to 200),
+    which logged the warning once and went on with the task (`agent/loop.ts`, lines 865 to 870).
+  - The session runner chose its next task by `takesNothingNew` (`session/runner.ts`, lines 2934
+    to 2938) and `budget.noNewWork` (line 3486). Only the session's own 80% line and its review
+    reserve set that flag (`enforcement/budget.ts`, `_noNewWork`), never an outer limit, so the
+    next task started.
+  - Nothing else knew: the session ended `completed`, the task rows read **Ready**, and the
+    phone's budget warning listened only for the session's own line (`budget_finish_current`).
+- **Fix:** branch `fix/s4-eighty`; ADR 0112, amendment of 2026-12-21 (the owner's route (i): new
+  tasks wait at the 80% line).
+  - When a model call meets the 80% line of this month's cap, the project's budget or the
+    subscription's share, the hooks note it on the session's budget. At each task boundary the
+    runner reads the month's cap and the project's budget again, with nothing cached, so a cap
+    raised meanwhile counts at once. A limit at or past its cap is not a line: the task starts
+    and its first call meets the cap's pause with its card, as before.
+  - Past a line the task that runs finishes, with its review. No new task starts: the rest stay
+    ready, with no run and no try counted, and no new work is looked for. The session ends with
+    the badge **Stopped at 80% of this month's cap** (or "of the project's budget", "of your
+    Claude subscription's share"), and its log says once which tasks did not start and why:
+    '"Write the second page" did not start: no new task starts past 80% of this month's cap of
+    CHF 1.00; raise it in Settings, or wait for next month.' The result and the Inbox Update say
+    "No new task started past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait
+    for next month." and '"Write the second page" did not start.', not "is ready to continue".
+    At the project's budget the way out is "raise it in Settings."; at the subscription's share,
+    "it goes on once your subscription's usage resets.".
+  - On the **Tasks** tab, while this month or the project is past its line, each ready task
+    reads "Waits: this month's cap is past 80%" (or "the project's budget"). Its drawer says "No
+    new task starts past 80% of this month's cap of CHF 1.00: raise it in Settings, or wait for
+    next month.". The row offers **Open Settings** first ("Opens Settings, where you raise the
+    limit it waits for."), then Pause and Cancel; the drawer also Edit and Dependencies. Open
+    Settings goes to Settings, or for the project's budget to its Other settings. The status
+    filter gains "Waiting at 80% of a limit". The project's status line says "1 task waits: this
+    month's cap is past 80%" with **Open Settings**. Once the limit is raised past the line, the
+    rows read Ready again.
+  - The phone gets a **Budget warning**, "No new task started past 80% of this month's cap." (or
+    of the project's budget, or of your Claude subscription's share), before "Session finished".
+  - Not changed: the subscription's share has no reading of its own between tasks, so its line
+    stops new tasks only once a run's call has met it, and the Tasks rows do not show it. The
+    Start dialog still lists the ready tasks, and a session started past a line ends at once with
+    the same words and runs no task. The explanations of Make ready and Resume still say the task
+    runs at your next Start.
+- **Tests:** `apps/ui/test/real-daemon-budgets.test.ts` ("at 80% of the monthly cap or the
+  project's budget no new task starts (U-116)": for the month and for the project's budget, the
+  first task done and the second still ready with no run, the badge, the result, the log line,
+  the Inbox Update, the row with its Settings link and Open Settings, then a raised limit and the
+  next Start running the second task), `apps/ui/test/tasks.test.tsx` ("U-116: ready tasks wait
+  past 80% of a limit": the row, Open Settings first and its explanation, the drawer, the
+  project's status line, the click to Settings, the filter),
+  `packages/runtime/test/runner-outer-line.test.ts` (a line a run's call noted for the
+  subscription's share, the boundary's read of the month, a project already past its line at
+  Start running no task, a cap raised before the boundary, a read that fails),
+  `packages/runtime/test/hooks.test.ts`, `packages/runtime/test/budget.test.ts`,
+  `packages/runtime/test/session-status-words.test.ts` (the words) and
+  `services/state-api/test/push.test.ts` (the three warnings). Red on a08c9618: the two
+  real-daemon cases ("completed Done: Did 2 tasks"), the two screen cases, and every new unit case
+  but the raised cap and the failed read, which pass there by design. One older case changed with
+  the rule: in `packages/runtime/test/budget-pause.test.ts` ("a stop at the month's cap names the
+  month") the third task began at 90% of the month's cap and paused at once. It now does not start
+  (asserted: no run, the line's words, its row; red on a08c9618, where it ran), and the same
+  wake-after-raise checks run on the two tasks paused at the cap before it; the month's "too
+  little to wrap up" sentence it said is kept as a unit case in the same file.
+- **Check in the app:**
+  1. Make a project without a repository with two small tasks ready, "Write the first page" and
+     "Write the second page" (the Start dialog shows each at about CHF 0.10). In Settings, read
+     what this month has spent, and set the monthly spending cap so that its 80% line falls
+     inside the first task: this month's spend plus half the first task's figure, divided by
+     0.8. For CHF 20.00 spent and a first task of about CHF 0.10, that is CHF 25.07. Press
+     **Start** (if the dialog says the budget is more than is left of your monthly cap, type
+     CHF 1.00).
+  2. The first task finishes and the second does not start. The session's badge reads
+     **Stopped at 80% of this month's cap**. Its log ends with '"Write the second page" did not
+     start: no new task starts past 80% of this month's cap of CHF 25.07; raise it in Settings,
+     or wait for next month.' Its result and the Inbox's Update say "No new task started past 80%
+     of this month's cap of CHF 25.07: raise it in Settings, or wait for next month." and
+     '"Write the second page" did not start.'. With the phone paired, it shows **Budget
+     warning**, "No new task started past 80% of this month's cap.", then **Session finished**.
+  3. On the **Tasks** tab the second task reads "Waits: this month's cap is past 80%" with
+     **Open Settings** first. Point at Open Settings: "Opens Settings, where you raise the limit
+     it waits for." Open the task: the drawer says "No new task starts past 80% of this month's
+     cap of CHF 25.07: raise it in Settings, or wait for next month." The status filter "Waiting
+     at 80% of a limit" lists it. The Overview's status line reads "1 task waits: this month's cap
+     is past 80%". Click **Open Settings**: Settings opens.
+  4. Press **Start** again without raising the cap: the session ends at once with the same
+     words, and the second task still has no run.
+  5. Raise the monthly cap to CHF 30.00 (above this month's spend divided by 0.8). The second
+     task reads Ready again, and **Start** runs it.
+  6. Do steps 1 to 5 with the project's budget instead (Settings → Other settings, the
+     project's budget, set the same way from what the project has spent) and the monthly cap
+     well above. The badge reads **Stopped at 80% of the project's budget**, the words say "...
+     past 80% of the project's budget of CHF ...: raise it in Settings.", and **Open Settings**
+     opens Settings at Other settings.
+  7. Put the monthly cap and the project's budget back where they were.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-114 A run's git folder is read-only in its container and to its file tools

@@ -129,6 +129,10 @@ export function actionsFor(
     // w8f-words-fake (W8h-ghwd-credfilter): it waits for a Claude credential, as before the key.
     case "claude":
       return ["pause", "edit", "dependencies", "cancel"];
+    // R0-16 (U-116): it waits for a limit past its 80% line to be raised (or the month to turn):
+    // Open Settings first, where the person raises it.
+    case "cap":
+      return ["open_settings", "pause", "edit", "dependencies", "cancel"];
     case "stuck":
       return ["dependencies", "edit", "cancel"];
     // w8g-github-work (W8f-left-4): another Forerunner's work holds it; no Start runs it now, so
@@ -209,6 +213,9 @@ export function actionExplain(
   // w8-l4-leftovers-chat (W8b-left-14): Make ready and Resume say what a ready task meets now,
   // from the daemon (a running session, the person's next Start, the hands-off setting), as the
   // Inbox's options do; before, a fixed line named a running session that did not exist.
+  // R0-16 (U-116): a ready task past an 80% line is not paused: it waits for that limit.
+  if (key === "open_settings" && task.display?.key === "cap")
+    return "Opens Settings, where you raise the limit it waits for.";
   const ready = task.readyClause?.trim();
   if (ready && key === "make_ready") return `Ready to run: ${ready}.`;
   if (ready && key === "resume") return `It is ready again: ${ready}.`;

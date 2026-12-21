@@ -29,6 +29,19 @@ export interface SpendSnapshot {
   warnedAt80: boolean;
 }
 
+/**
+ * R0-16 (U-116, spec I.5): an outer limit whose 80% line a model call's check or a task
+ * boundary's read found passed: this month's cap, the project's budget, or the subscription's
+ * share (`level`). The session finishes its current task and starts no new one. `capUsdMicro` and
+ * `spentUsdMicro` are USD micro-units for the month and the project; for the plan they are shares
+ * (0..1), as the caps checker reports that level.
+ */
+export interface OuterLine {
+  level: "month" | "project" | "plan";
+  capUsdMicro: number;
+  spentUsdMicro: number;
+}
+
 /** The share of a run's cap kept to wrap up (ADR 0112): about a fifth. */
 export const WRAP_UP_SHARE = 0.2;
 /** ...or the worst case of this many calls, when that is more (ADR 0112). */
@@ -214,6 +227,8 @@ export class SessionBudget {
   private stepCount = 0;
   private _noNewWork = false;
   private _warned80 = false;
+  /** R0-16 (U-116): the outer limit whose 80% line was passed, if any (`noteOuterLine`). */
+  private _outerLine: OuterLine | null = null;
   /**
    * Each work run's wrap-up line, whether its wrap-up was given (ADR 0112), and the step its last
    * call was checked at (F7: the reserve follows it, `lineAtStep`).
@@ -243,6 +258,31 @@ export class SessionBudget {
 
   get noNewWork(): boolean {
     return this._noNewWork;
+  }
+
+  /**
+   * R0-16 (U-116): the outer limit whose 80% line was passed, or null. Apart from `noNewWork`
+   * (the session's own line and reserve, which nothing lifts within the session): the month's
+   * and the project's lines are read again at each task boundary (`refreshOuterLine`), so a cap
+   * the person raised meanwhile lets the next task start.
+   */
+  get outerLine(): OuterLine | null {
+    return this._outerLine;
+  }
+
+  /** A model call's caps check found an outer limit past its 80% line; the first is kept. */
+  noteOuterLine(line: OuterLine): void {
+    if (!this._outerLine) this._outerLine = line;
+  }
+
+  /**
+   * A task boundary read the month and the project again: that read replaces what a call found
+   * of them (null: both are under their lines now). The subscription's share is reported only
+   * with a run's calls, so a line passed there stays for the session.
+   */
+  refreshOuterLine(fresh: OuterLine | null): void {
+    if (this._outerLine?.level === "plan") return;
+    this._outerLine = fresh;
   }
 
   snapshot(): SpendSnapshot {

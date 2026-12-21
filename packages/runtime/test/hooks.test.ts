@@ -78,6 +78,32 @@ describe("enforcement hooks: model calls", () => {
     expect((await h.hooks.beforeModelCall(c, 5)).decision).toBe("finish_current");
   });
 
+  it("R0-16 (U-116): a finish_current at the month, the project or the subscription's share is noted for the runner; a task's own is not", async () => {
+    for (const level of ["month", "project", "plan"] as const) {
+      const caps: CapsPort = {
+        check: () => ({
+          decision: "finish_current",
+          level,
+          capUsdMicro: 1_000_000,
+          spentUsdMicro: 820_000,
+        }),
+      };
+      const h = harness({ caps });
+      const c = ctx(h);
+      expect((await h.hooks.beforeModelCall(c, 5)).decision).toBe("finish_current");
+      expect(c.budget.outerLine, level).toEqual({
+        level,
+        capUsdMicro: 1_000_000,
+        spentUsdMicro: 820_000,
+      });
+    }
+    const task: CapsPort = { check: () => ({ decision: "finish_current", level: "task" }) };
+    const h = harness({ caps: task });
+    const c = ctx(h);
+    await h.hooks.beforeModelCall(c, 5);
+    expect(c.budget.outerLine).toBeNull();
+  });
+
   it("enforces the step cap, the wall clock and the kill switch", async () => {
     const h = harness();
     const c = ctx(h, issue(h), { budget: budget("sess-1", 5_000_000, h.clock, 2) });
