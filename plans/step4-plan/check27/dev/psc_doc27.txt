@@ -1,0 +1,13 @@
+Check 27 (W1-W4: section 9s): R6-W17's switch-back-time.txt holds the UTC time in the daemon log's own ISO form,
+written with PowerShell (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ'), and step (8) and
+check-route.cmd compare it as text with each log line's first field, in daemon-shell.log and daemon-shell.log.1 (also
+in route C's click 6); R0-04's card names the rehearsal's main faults and the count of the rest, and says the
+placeholder went to Anthropic and was refused (70 words for that card); R1-17's pass times the press-to-app delay (over
+5 seconds is a fault; the rehearsal saw 12 to 24 seconds) and six other stop cards add the short form (60 words for
+those passes); route C's click 6 sets 'API key only' before remove-test-token.cmd and names nogit-inuse.cmd (also in
+R6-W17's step (4) and launcher list); the subscription coverage row says two tasks on the PC if Git was missing;
+R6-W17's pass is the lead's (50 words) and its title the lead's (18 words); the card note says 'the second Windows test
+profile'; route A's click 11 names 'Open the setup assistant', 'Claude subscription' and 'Subscription token'; the
+known limit says nothing deletes a saved Claude credential; R6-W01 cites compose.ts:2022. Totals unchanged. The checks
+changed for it (each message says 'check 27'): the verification order (v16 to v26 move one place), the coverage
+comparisons (the subscription row's how), and the pins W1-W4 replace (named in section 9s's comment).

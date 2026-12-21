@@ -1,0 +1,114 @@
+{
+ "planCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "plan.v4.json items[R6-W17] and runs[R6].item_ids; owner page Q4 text (page line 33) and Q9; R6-W19, R6-19, R6-20, R6-W18, R6-W14, R6-W21",
+    "problem": "Nothing switches the Windows test profile back to the API key after R6-W17. The app's default credential rule puts a saved subscription first, so every paid Windows item listed after R6-W17 would run on the owner's subscription through Claude Code. That includes R6-19's coder and tester runs and R6-W19's chat and coder run. Three things follow. (a) These later runs test the subscription (sdk) path, not the API key (loop) path the plan prices and describes. (b) They keep writing %USERPROFILE%\\.claude after R6-W17's after-record, so R7-03 never lists those new entries. (c) This contradicts the page's 'Step 4 otherwise uses only the API key' and 'I record them right before and right after that check, show you what is new'.",
+    "evidence": "packages/billing/src/policy.ts:67 `export const DEFAULT_CREDENTIAL_POLICY: CredentialPolicyId = \"subscription_then_wait\";`. docs/user-guide.md:1425: 'Until you pick one, the rule is **Subscription first,'. packages/runtime/src/wiring/billing-pick.ts:778 `const driver = decision.source.kind === \"subscription\" ? \"sdk\" : \"loop\";`. runs[R6].item_ids: [..., \"R6-W16\", \"R6-W17\", \"R6-W18\", \"R6-W14\", \"R6-W19\", \"R6-19\", \"R6-20\", \"R6-W21\"], so R6-W17 is 18th of 24. R6-W17's only Settings step is 'Settings -> switch to the Claude subscription, sign in, run one small coder task'. A search of R6-W17 through R6-W21 for 'API key only', 'Which Claude', 'sign out' or 'remove the token' finds nothing. R6-19 (USD 1.27) is priced 'CAL-4a USD 0.20-0.50 and CAL-4b 0.35-0.60 per run', i.e. as API runs. Page line 33: 'Step 4 otherwise uses only the API key ... I record them right before and right after that check, show you what is new, and remove only the entries you agree to.'",
+    "fix": "Add a step to R6-W17, right after the after-record and token scan: set 'Which Claude does the work' back to API key only, or remove the subscription token from the test profile. Read it back with a screenshot, and check that the next task's daemon log shows the loop driver. Name the step in R6-W17's method and bar, in R6-W20's list of PC changes, and on the page next to Q4. Alternatively, move R6-W17 to the end of R6's paid items and say that no paid Windows item follows it.",
+    "severity": "must_fix"
+   },
+   {
+    "where": "plan.v4.json items[R6-W17] method and bar (the T6 token scan); items[R6-W02] findstr command",
+    "problem": "The T6 rule for .claude counts any file that changed during the window and contains the literal 'sk-ant-'. That literal is typed on the scan's own command line, and the plan itself says the owner's own Claude Code keeps its sign-in under .claude. Two things can therefore fail the R6-W17 bar without any leak of the test token. One is a Claude Code session file that records the command line (the plan already knows Claude Code writes per-folder session files under .claude\\projects). The other is the owner's own Claude Code sign-in file being rewritten while the Claude app stays open on route A. The owner would then be told about a token finding that is not real. This is plausible rather than proven: it depends on what Claude Code writes on his PC during the window.",
+    "evidence": "R6-W02: `findstr /s /m /c:\"sk-ant-\" /c:\"github_pat_\" \"C:\\FrTest\\home\\*\"`. R6-W17 method: 'a file counts if it is new and matches, or its sha256 changed and it matches (his own Claude Code may keep its own sign-in there, ...)'. R6-W17 bar: 'no file under %USERPROFILE%\\.claude or .claude.json counts (new and matching, or changed and matching)'. R7-03: 'the .claude\\projects folder named after the test task's folder under C:\\FrTest, and the session files under it'. Route A setup: 'Keep the PC plugged in and the Claude app open'.",
+    "fix": "Keep the search strings in a pattern file in C:\\FrTest\\logs and run findstr /g:, so the literal never appears on a command line or in a transcript. In the bar, name the expected non-token cases (the owner's own sign-in file, session files that are not the test task's) and say how a match in them is told apart, for example by a launcher that tests for the exact test token from the test profile and prints only file names. Or record such matches as 'to check with the owner', not as a failure.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json windows.items_by_option entry for R6-W17; route C owner_clicks",
+    "problem": "On route C, R6-W17 is marked plain 'yes'. Its new before and after records (Get-ChildItem -Recurse -File piped to Get-FileHash), the copy to %USERPROFILE%\\.claude.json.before-step4 and the two findstr scans are commands that route C can only run through launchers, and route C's clicks do not mention them.",
+    "evidence": "items_by_option: {\"item\": \"R6-W17\", ... \"A\": \"yes\", \"C\": \"yes\", \"B\": \"excluded (hard rules)\"}. R6-W17 method: '(Get-ChildItem -Recurse -File piped to Get-FileHash; names, sizes and hashes only), and R6-W02's names-only findstr over both, written to C:\\FrTest\\logs\\claude-before.txt ... one copy command makes %USERPROFILE%\\.claude.json.before-step4'.",
+    "fix": "Set route C to 'yes, with the launcher' for R6-W17 and add a launcher for the before record and the copy, and one for the after record and the scans, to route C's checklist.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json items[R3b-08].method",
+    "problem": "The citation for 'its brief has no git read-only line' points at the wrong lines. executor.ts:697-699 is the branch-project case. The linked-folder case is :693-696, which R6-19 and R6-W09 cite correctly.",
+    "evidence": "R3b-08: '...its brief has no git read-only line (docs/maintainers/sandbox.md:299-300; packages/runtime/src/session/executor.ts:697-699)'. In wt-s4-join, executor.ts:695-696 reads `if (!branch && linked) return [\"Do not commit, push or open a pull request: the person keeps the history.\"];` and :697-699 reads `return [ branch ? `Forerunner commits your changes on the branch ${branch}...`.",
+    "fix": "Change the citation to packages/runtime/src/session/executor.ts:693-696.",
+    "severity": "nit"
+   },
+   {
+    "where": "owner/items-1.json, R1-17 pass",
+    "problem": "T9 moved the start point of R1-17's 3-second measure into the plan bar, but the owner's pass sentence still says 'within 3 seconds' with no start point. The free run saw 12-24 s from the press to the daemon, so a reader would take this as from the press.",
+    "evidence": "owner/items-1.json: \"'Stop now' ends within 3 seconds, nothing more spent; the next Start reviews without rerunning.\"",
+    "fix": "Say what the 3 seconds are measured from, as the plan bar does (from the daemon's stop log line), e.g. \"'Stop now' ends within 3 seconds of the app receiving it\".",
+    "severity": "nit"
+   },
+   {
+    "where": "owner/revise-summary.json changes[13] and changes[23]",
+    "problem": "Two lines in this owner-facing summary contradict the live plan: the build R1 lines 1-28 run on, and the run hours.",
+    "evidence": "changes[13]: 'R1 lines 1-28 stay on a08c9618.' overview.order: 'R1 lines 1-28 (on the installed fix build 037648c9)'. changes[23]: 'hours (runs 42.75 + fixes 14.5)'. totals.hours_runs = 44.75 (44.75 + 14.5 = 59.25).",
+    "fix": "Update changes[13] to 'on the installed fix build 037648c9' and changes[23] to 'runs 44.75 + fixes 14.5', or mark both lines as superseded.",
+    "severity": "nit"
+   },
+   {
+    "where": "owner/items-0.json R0-04 title (T7)",
+    "problem": "The R0-04 owner title does not use the lead's exact T7 wording; it was shortened to meet the 12-word limit. The change is recorded as a deviation, so the lead only needs to accept it.",
+    "evidence": "Owner title: 'A free rehearsal of every step the stand-in can do, before spending'.",
+    "fix": "The lead confirms the shortened title, or allows the longer wording.",
+    "severity": "nit"
+   },
+   {
+    "where": "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/plan.v4.md",
+    "problem": "Disclosure: during this review I ran `python3 -I gen_v4_md.py --help` by mistake. The script ignores arguments and regenerated plan.v4.md from plan.v4.json. plan.v4.json itself was not touched (mtime 13:44:23). The generator has no date or time input, so the content should equal the fixer's output, but I found no recorded checksum to prove it.",
+    "evidence": "plan.v4.md mtime changed from 13:44 to 13:54:43; it now has md5 ea6c5f4adf53e59dedc4484100c6a0fc and 3907 lines. plan.v4.json mtime is still 13:44:23.",
+    "fix": "The lead regenerates plan.v4.md with gen_v4_md.py from the current plan.v4.json, or diffs it against the fixer's copy if one was kept.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": [
+   "T9 (where R1-17's 3 s is measured): only partly fixed. The plan bar now measures from the daemon's stop log line, but the owner pass in owner/items-1.json still reads \"'Stop now' ends within 3 seconds\" with no start point (recorded as a deviation)."
+  ]
+ },
+ "pageCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "Windows run (Run 10 / R6): R6-W17 and the paid checks after it; route A click list, step 'For the subscription check'; Q4 and Q9 on the page",
+    "problem": "Nothing in the Windows run ends the subscription after R6-W17. No step switches the test profile back to the API key or removes the subscription token, and the app's default credential policy puts the subscription first. So every paid Windows check after R6-W17 would also run through the subscription, on his plan instead of API money, and would write more Claude Code files into his user folder after the 'after' record. R7-03 does not list those files, the token scan does not cover them, and the page's promise ('I record them right before and right after that check, show you what is new') would not hold. R6-19 would also stop running 'exactly as R3b-05 and R3b-06'. Route A's click 'paste your Claude subscription token' sits in the set-up list and does not say to wait for that check. If he pastes it during set-up, the checks before R6-W17 also run on the subscription, before the 'before' record is taken.",
+    "evidence": "R6 item order in plan.v4.json: ... 'R6-W16', 'R6-W17', 'R6-W18', 'R6-W14', 'R6-W19', 'R6-19', 'R6-20', 'R6-W21'. Paid checks after R6-W17: R6-W18 0.03, R6-W14 0.10, R6-W19 0.15, R6-19 1.27, R6-20 0.35, R6-W21 0.05 (USD 1.95). R6-W17 method: 'Settings -> switch to the Claude subscription, sign in, run one small coder task'; no R6 item switches back. Build 037648c9, packages/billing/src/policy.ts:68: 'export const DEFAULT_CREDENTIAL_POLICY: CredentialPolicyId = \"subscription_then_wait\";'. billing-pick.ts:302: 'default preset (subscription first, then wait) for every call'. Page line 1054, under 'What you would click' (set-up, before 'When asked, look at...'): 'For the subscription check: in Forerunner's Settings -> Accounts and keys paste your Claude subscription token yourself'. Page Q4 (line 33): 'I record them right before and right after that check, show you what is new, and remove only the entries you agree to.' Plan Q4.why: 'saved under the test profile ... and deleted in R7-03'.",
+    "fix": "In R6-W17 and on the page: paste the token only when R6-W17 starts (route A click: 'when this session says the subscription check is next'). Right after the check, set the credential order back to API key first or remove the subscription token, then take the 'after' record. Or run R6-W17 last among the paid Windows checks. Say this in Q4, in the R6-W17 card and in route A's clicks.",
+    "severity": "must_fix"
+   },
+   {
+    "where": "Page, R7-03 card (Clean-up), lines 817-818",
+    "problem": "The clean-up card the owner reads does not mention the .claude list or the .claude.json decision, which T1 and the plan's R7-03 now require. Its pass line says nothing about entries in his Windows user folder.",
+    "evidence": "Page line 817: 'How: Quit all, delete test profiles and keys, undo set-up and approved PC changes, scan for secrets, reinstall your build; ...'. Line 818: 'Passes when: Nothing running; no test keys left; ...; your projects and voice folder as before.' Plan R7-03 step 5b: 'show the owner a list of every entry under %USERPROFILE%\\.claude that is new between them ... remove those only with his yes ... never put .claude.json back ... tell him whether its sha256 or size changed and where the copy is'. T1's bar: 'the owner saw the list; only entries he agreed to are gone; every other entry is untouched'.",
+    "fix": "Add to the R7-03 card's How: 'on your PC, show you the new entries in .claude and whether .claude.json changed, and remove only those you agree to'. Add to Passes: 'you saw the list; only entries you agreed to are gone; every other entry is untouched'.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Page Q4 (line 33) and Q9 (line 46) versus plan R7-03 step 5b",
+    "problem": "The page tells the owner any new entry he agrees to is removed. The plan removes only the entries traced to the check, with his yes, 'and nothing else'. If he agrees to remove an untraced new entry, the page and the plan give different answers.",
+    "evidence": "Page: 'show you what is new, and remove only the entries you agree to.' Plan R7-03 5b: 'marking those that can be traced to the check (the .claude\\projects folder named after the test task's folder under C:\\FrTest, and the session files under it); remove those only with his yes in that same list, and nothing else'.",
+    "fix": "Make the two agree. Either the page says 'remove only the entries made by that check, and only if you agree', or the plan lets him pick any new entry.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page never-cut section, line 828 (gen_page.py:628)",
+    "problem": "A leftover from R3b-08's dropped fallback. 'Or find a simpler way' no longer describes any never-cut check. The only conditional never-cut check left is R5b-05, which runs only if the real project had no sent-back task.",
+    "evidence": "Page line 828: 'One of them runs only if an earlier run did not already show the result or find a simpler way; it is tagged 'only if needed', and USD 0.35 of that figure is for it.' R5b-05 (USD 0.35) is the only never-cut check marked conditional; T4 made R3b-08 no longer conditional.",
+    "fix": "Say what R5b-05 waits for: 'One of them runs only if the real project had no sent-back task; it is tagged only if needed, and USD 0.35 of that figure is for it.'",
+    "severity": "nit"
+   },
+   {
+    "where": "Page R0-04 card title (lines 313 and 831)",
+    "problem": "The title is not the one T7 set.",
+    "evidence": "Page: 'A free rehearsal of every step the stand-in can do, before spending'. T7: '..., before any money is spent'.",
+    "fix": "Use the title T7 set: 'A free rehearsal of every step the stand-in can do, before any money is spent'.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json R6-W07 method (plan only)",
+    "problem": "The method says the check makes no model call, but the check costs USD 0.40 and its step runs a full-review task.",
+    "evidence": "R6-W07 method: '... recorded as not tried (route A's go/no-go; check 24). No model call.' cost_usd 0.4. Page line 742: 'run one full-review task'.",
+    "fix": "Drop 'No model call.' or limit it to the Docker steps: 'The Docker steps make no model call; the full-review task does.'",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ }
+}

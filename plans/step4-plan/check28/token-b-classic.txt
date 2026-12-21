@@ -1,0 +1,13 @@
+Lead input for round 28 (found 21 Dec while listing what the owner must do; not yet in the plan).
+Q3's answer, R6-22 and R0-06 say token B is "a token for it, limited to forerunner-sandbox". GitHub cannot issue that:
+forerunner-sandbox is public and owned by a personal account (gh api: owner.type User, visibility public), and GitHub's docs
+list "contributing to repositories where the user is an outside or repository collaborator" as unsupported for fine-grained
+tokens (docs.github.com .../managing-your-personal-access-tokens). The second account can only use a classic token.
+The app's own check (packages/runtime/src/setup/validators.ts:178-191, :116, ok = blocking === 0) needs the classic 'repo'
+scope (public_repo alone is a blocking problem) and warns on admin:org / delete_repo.
+Plan change: token B = classic token on the second account, scope 'repo' only, expiry past the hand-over (at least 31 Jan 2027);
+the second account should own no repositories and collaborate on nothing else, so the token reaches only forerunner-sandbox;
+R6-22 reads the setup check's list of reachable repositories and stops if anything other than forerunner-sandbox is listed.
+Also: FORERUNNER_TEST_GITHUB_TOKEN expires 2027-01-08 13:40:19 UTC (direct read, 10 Dec); runs after that need a renewed token.
+Product finding (findings.md): the setup guide and "Create a token on GitHub" only offer fine-grained tokens, which a second
+person on someone's personal repository cannot use for Work together.

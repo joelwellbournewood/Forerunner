@@ -1,0 +1,14 @@
+Check 26 (V1-V6: section 9r): R6-W17 names the test profile in use wherever it removes the token or reads the log
+(forerunner-step4 with C:\\FrTest\\home\\logs\\daemon-shell.log, or forerunner-step4b with
+C:\\FrTest\\home2\\logs\\daemon-shell.log on R6-W16b's yes route), its second run without Git keeps that profile and
+changes only PATH, and step (8) reads only the newest 'billing source picked' line written after the switch-back; route
+C's click 6 adds check-route.cmd (OK or STOP, stop on STOP); R6's sixth stop and question 4 say what a yes and a no
+mean; route A's click 11, question 4 and the R6-W17 card name the second paste into find-test-token.ps1; the owner's
+R6-W17 card in the app's order; every findstr prefix scan has /i; question 9 lists the subscription token; R7-03's
+route C cell 'yes, with the launcher'; the switch-back sentences say 'right after its task (or its second task, if Git
+was missing)'; the R7-03 card keeps the projects and voice folder and history promises (45 words for that card only);
+R6-W17 and totals.known_limits record that the app cannot remove a saved Claude credential, and the R6-W17 card says it
+in plain words. Totals unchanged. The checks changed for it (each message says 'check 26'): E6's R7-03 row, the
+verification order (v16 to v25 move one place), the S1-S8 and check 25 word limits (45 for R7-03's card), check 25's
+R6-W17 card, step (5), log path, lead bar, R6-W20 entry, question 4 sentence, pattern-file scan (/i) and R7-03 pass.
+The coverage comparison also reads check26/backup and allows no row change.

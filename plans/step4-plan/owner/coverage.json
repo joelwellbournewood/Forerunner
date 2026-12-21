@@ -303,7 +303,7 @@
    ],
    "must_run": false,
    "platforms": "Linux and Windows",
-   "how": "On Linux, the subscription test profile, with only your subscription token, runs one chat answer and one task; on your PC one task too, cut first if money runs short.",
+   "how": "On Linux, the subscription test profile runs one chat answer and one task; on your PC one task (two if Git was missing), cut first if money runs short.",
    "why_not": ""
   },
   {

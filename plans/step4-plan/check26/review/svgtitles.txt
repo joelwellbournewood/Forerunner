@@ -1,0 +1,24 @@
+Run 1: Readiness (about one cent of model money): USD 0.01 planned
+Run 2: Reviewer calibration in the test kit: USD 8.46 planned
+Run 3: A real small project: 'Book swap shelf': USD 7.89 planned
+Run 4: Money stops: USD 4.35 planned
+Run 5: Calibration inside the app: planner, coder and tester: USD 5.60 planned
+Run 6: Sandbox lab: the container and git's read-only rule: USD 5.15 planned
+Run 7: A test copy of the app with sample history: USD 0.50 planned
+Run 8: A test copy of the app with a stand-in for GitHub: USD 0.19 planned
+Run 9: Targeted checks on the installed app: USD 5.60 planned
+Run 10: Windows on your PC: USD 6.90 planned
+allowances: USD 5.65 (USD 5.00 for retries, USD 0.65 for checks that run only if an earlier run did not already show the result)
+checks that run only with your yes, counted as if you say yes: USD 0.55 (Find skills: fetch one of Anthropic's skills for the coder only (question 10, USD 0.30); A project with a very long file path on Windows (question 2, USD 0.10); Repository file names Windows cannot hold are explained, then fixed (question 2, USD 0.10); Voice on your PC installs and works (question 5, USD 0.05))
+reserve for repeat tries of must-run checks and re-checks after fixes: USD 15
+Run 1: Readiness (about one cent of model money): USD 0.01 planned; likely range of the whole run, retries included, optional checks not: USD 0 to 0.05
+Run 2: Reviewer calibration in the test kit: USD 8.46 planned; likely range of the whole run, retries included, optional checks not: USD 5.6 to 12.4
+Run 3: A real small project: 'Book swap shelf': USD 7.89 planned; likely range of the whole run, retries included, optional checks not: USD 7 to 14
+Run 4: Money stops: USD 4.35 planned; likely range of the whole run, retries included, optional checks not: USD 5 to 10
+Run 5: Calibration inside the app: planner, coder and tester: USD 5.60 planned; likely range of the whole run, retries included, optional checks not: USD 4.1 to 8.9
+Run 6: Sandbox lab: the container and git's read-only rule: USD 5.15 planned; likely range of the whole run, retries included, optional checks not: USD 3.5 to 7
+Run 7: A test copy of the app with sample history: USD 0.50 planned; likely range of the whole run, retries included, optional checks not: USD 0.5 to 1
+Run 8: A test copy of the app with a stand-in for GitHub: USD 0.19 planned; likely range of the whole run, retries included, optional checks not: USD 0.3 to 0.8
+Run 9: Targeted checks on the installed app: USD 5.60 planned; likely range of the whole run, retries included, optional checks not: USD 4.3 to 9.2
+Run 10: Windows on your PC: USD 6.90 planned; likely range of the whole run, retries included, optional checks not: USD 4.8 to 8
+Run 11: Independent judging and records: USD 0.00 planned; likely range of the whole run, retries included, optional checks not: USD 0 to 0

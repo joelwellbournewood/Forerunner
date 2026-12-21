@@ -1,0 +1,651 @@
+[
+ {
+  "needs": [
+   {
+    "what": "Read the step 4 test plan page before you say go.",
+    "when": "before the paid runs start",
+    "blocking": "blocks everything",
+    "exact_details": "Page header: 'Nothing is spent until you have read this.' Plan of 2026-12-20: 134 checks in 11 runs, USD 44.65 planned, USD 65.85 with allowances, yes-checks and the USD 15 reserve. Everything pauses at USD 73, and nothing goes past USD 94.80.",
+    "source": "page header; page 'The money rule'"
+   },
+   {
+    "what": "Add your second GitHub account to forerunner-sandbox with write access. You do this yourself on GitHub: invite it from your main account, then accept the invitation while signed in as the second account.",
+    "when": "before the paid runs start",
+    "blocking": "blocks everything as the plan is written: the page header holds back every paid run until the second test token is in place. Only R6-22 ('Two people with their own app and GitHub account share one repository', USD 1.20) uses it, and R6-22 is step 7 of the cut list.",
+    "exact_details": "Repository: forerunner-sandbox. Role: write access. The session never changes the repository's settings or invitations. Both people work on Linux here, each in its own copy of the app. The plan never says to remove the account's access afterwards.",
+    "source": "page question 3 'Your answer'; plain-questions.json [id=Q3].answer; page header; R6-22; plain-cut-order.json rank 7"
+   },
+   {
+    "what": "Make a GitHub token for the second account that can reach only forerunner-sandbox. Save it in this cloud environment's settings under the exact name FORERUNNER_TEST_GITHUB_TOKEN_B. Never paste it in chat.",
+    "when": "before the paid runs start",
+    "blocking": "blocks everything as written (page header: 'No paid run starts until ... the second test token ... [is] in place'). R6-22 is the only check that uses it.",
+    "exact_details": "Name: FORERUNNER_TEST_GITHUB_TOKEN_B. Account: the second GitHub account. Scope: forerunner-sandbox only. The plan gives no token type, permission list or expiry. My inference, not plan text: R6-22 pushes branches, opens pull requests and merges each person's tasks under their own name, so the token needs at least read and write on contents and pull requests. It should also expire after the hand-over, which is about 8\u201310 days after the paid runs start, or after the Windows run if that is later. Check before you start (I am not certain of this): GitHub may not let a fine-grained token from one personal account pick a repository that another personal account owns, even when the first account is a collaborator. A classic token cannot be limited to one repository, and the plan has no fallback for this.",
+    "source": "page header; page question 3 'Your answer'; plain-questions.json [id=Q3].answer; R6-22"
+   },
+   {
+    "what": "Make your Claude subscription token: run 'claude setup-token' on your own computer. Save the token in this cloud environment's settings under the exact name FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN. Never paste it in chat. Keep a private copy, because the Windows check needs the same token pasted twice on your PC.",
+    "when": "before the paid runs start. Keep the copy until the Windows window ends.",
+    "blocking": "blocks everything as written (page header). Two checks use it. R5c-23 runs on Linux (day 4, no API money, a little of your Claude plan's usage, not in the cut list). R6-W17 runs on Windows (USD 0.10, step 7 of the cut list).",
+    "exact_details": "Name: FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN. Made with 'claude setup-token' on your own computer. That needs Claude Code installed and signed in with your subscription; the plan does not say this. On Linux the token goes on a new subscription test profile that holds only this token. On the PC you paste it into Forerunner's 'Subscription token' field, then once more into the hidden prompt of find-test-token.ps1.",
+    "source": "page question 4 'Your answer'; plain-questions.json [id=Q4].answer; page header; R5c-23; R6-W17"
+   },
+   {
+    "what": "Say go in this conversation once both tokens are saved.",
+    "when": "before the paid runs start",
+    "blocking": "blocks everything",
+    "exact_details": "Page header: 'No paid run starts until both things you are giving me are in place ... and you have said go.' Day 1 comes after the go: the paid cent of readiness (R0-06), the reviewer calibration, then 'Book swap shelf'. Not stated in the plan: a variable added in the environment settings normally reaches a session only when it next starts or resumes, so this session may need a restart before it sees the two names.",
+    "source": "page header; plain-runs.json calendar; plain-runs.json plain.R0"
+   },
+   {
+    "what": "Check that your existing test token (the first one, limited to forerunner-sandbox) expires after step 4 ends. Have that token and your Claude API key at hand for the Windows window, because you type both yourself on the PC.",
+    "when": "before the paid runs start (the expiry); at the Windows window (the values)",
+    "blocking": "The expiry blocks one check: R0-06's pass mark says 'token expires after step 4'. The values block Windows only.",
+    "exact_details": "R0-06 reads the token's expiry. On the PC you type 'the Claude API key and the test token' into the setup assistant yourself (R6-W02, route A step 10). If a second Windows test profile is made, you type them again there. The plan never names the setting that holds the first test token, and never asks you to check its expiry.",
+    "source": "R0-06; R6-W02; page 'Windows' route A; page 'The money rule'"
+   },
+   {
+    "what": "Question 1 (Windows): say whether you can connect your PC for one 4\u20136 hour window. If yes, name a day and read the session the Forerunner version installed on your PC (the session will tell you where to find it).",
+    "when": "now. The Linux runs do not wait for this answer.",
+    "blocking": "blocks Windows only, and the hand-over waits for the Windows run",
+    "exact_details": "Default if you don't answer: the Linux runs go ahead. Windows waits until you name a time. The session tries route A first and switches to C only if A's 10-minute test fails on the shared folder or the connection to the app. If no time is found, it asks you again and never hands over without Windows. Route A: about 40\u201360 minutes of your hands-on time, but you stay near the PC for the whole window. Route C: about 150\u2013200 minutes for the must-have checks, 5\u20137 hours for all of them. If a Windows fix needs re-checking, you need a second, shorter window. The version is needed to put your own build back afterwards.",
+    "source": "page question 1; plain-questions.json [id=Q1]"
+   },
+   {
+    "what": "Question 2 (set-up files in forerunner-sandbox): yes or no. A yes lets the session (not the app) put set-up files on main and add one clashing change to a task's branch.",
+    "when": "now. To be useful it must come before day 1: R0-12 makes these commits before any app run.",
+    "blocking": "optional with a default (default: No). A no or no answer leaves these steps not tried: R0-12's set-up step; R1-04's skills read from the repository; R1-15's 'your runbook kept on main'; R4-02's variant in your test repository (otherwise it runs in an app-made project); R5c-18's conflict card with 'I resolved it'; R6-W05 (long path, USD 0.10); R6-W14 (names Windows reserves, USD 0.10).",
+    "exact_details": "One yes covers both. Files on main come out with an undo commit, never a history rewrite: the two Windows ones right after their checks, the rest at the end. The task with the clashing change is left unmerged for you to decide. Whatever you answer, the app's own work stays on forerunner-sandbox: merges to main from the real project and the money stops, one targeted merge with one change left open, the sandbox lab's pull requests left open, both people's tasks merged, and the Windows pull requests plus one status issue. Nothing a fault writes there is undone without your yes.",
+    "source": "page question 2; plain-questions.json [id=Q2]; R0-12, R1-04, R1-15, R4-02, R5c-18, R6-W05, R6-W14"
+   },
+   {
+    "what": "Question 5 (voice on your PC): yes or no.",
+    "when": "now, or before the Windows window at the latest",
+    "blocking": "optional with a default (default: not in step 4; it stays on your own walk). It blocks one check, R6-W21 'Voice on your PC installs and works' (USD 0.05).",
+    "exact_details": "With a yes: about 5 minutes of speaking into a real microphone, and a voice download of several gigabytes into the test install's folder. In R6-W21 you press Talk and say one short sentence. This is file id Q8, not 8 on the page.",
+    "source": "page question 5; plain-questions.json [id=Q8]; R6-W21"
+   },
+   {
+    "what": "Question 6 (changes on your PC): say yes or no to each change, now or when the list is shown again before the Windows set-up (R6-W20, must run).",
+    "when": "now, or at the Windows window before set-up",
+    "blocking": "blocks Windows only. Each no skips only the check that needs that change.",
+    "exact_details": "The list: (1) sleep setting; (2) Remote Control on with C:\\FrTest shared; (3) folder C:\\FrTest, plus C:\\FrTest\\home2 if a second Windows test profile is made; (4) a setting pointing the test at its own profile; (5) Windows Credential Manager entries forerunner-step4 and forerunner-step4nogit, plus forerunner-step4b with a second profile; (6) the subscription check writing .claude and .claude.json in your user folder (recorded before, after and at the end; only that check's entries removed, and only if you agree; .claude.json is never restored; you decide); (7) your subscription token in the test profile, removed right after its check; (8) the test build installed over yours and your build put back; (9) uninstall and reinstall of the test install, which deletes voice downloads in the install folder, so if you have voice there you choose a kept copy or skipping that uninstall; (10) the DevTools port, open only during the walk, while any program on your PC could drive the window; (11) Docker Desktop switched to Windows containers and back; (12) the sandbox image removed, if its download must be seen; (13) Focus (Do Not Disturb) off; (14) drive letter X: pointed at a folder; (15) a folder in your OneDrive; (16) the firewall rule removed and added again; (17) Podman installed; (18) a standard Windows account used, if you already have one; (19) the voice download, only with a yes to voice. Default: the list is shown again before Windows set-up and only the changes you approve are made. This is file id Q9.",
+    "source": "page question 6; plain-questions.json [id=Q9]; R6-W20"
+   },
+   {
+    "what": "Question 7 (time): say whether a hand-over about 8\u201310 days after the paid runs start (or after the Windows run, or later if more fixes are needed) is fine.",
+    "when": "now",
+    "blocking": "optional with a default (default: the hand-over moves)",
+    "exact_details": "Step 4 needs about 59.25 hours of session time: 44.75 hours of runs and 14.5 hours of fixes already done, plus about 4\u20136 hours per fault found. The weekly allowance may pause work until it resets on Sunday at about 05:00 UTC. A no drops the cut-list checks in order, steps 1\u20139, saving about USD 4.90; must-run checks are never cut. This is file id Q10.",
+    "source": "page question 7; plain-questions.json [id=Q10]; page 'If money or time runs short'; plain-cut-order.json"
+   },
+   {
+    "what": "Question 8 (review-only skills): yes or no to whether the reviewer should send work back when a review-only skill reads like a rule (for example 'Every page has a meta description.').",
+    "when": "now, before Run 2 on day 1. R3a-03's second case runs only after you answer.",
+    "blocking": "optional with a default (default: the second case of R3a-03 is not run). Either a yes or a no runs it, and the result is only recorded, not judged.",
+    "exact_details": "Yes: the session records whether the reviewer sends the work back. No: the session records whether the reviewer takes the skill as guidance only. Step 4 does not change the app either way. This is file id Q11.",
+    "source": "page question 8; plain-questions.json [id=Q11]; R3a-03"
+   },
+   {
+    "what": "Question 9 (step P profile): yes or no to deleting, at the end, the step P profile's vault that holds your Claude API key and GitHub token.",
+    "when": "any time before the end",
+    "blocking": "optional with a default (default: No, the vault stays and the step P data stays read-only)",
+    "exact_details": "Only the clean-up (R7-03) is affected. This is file id Q12.",
+    "source": "page question 9; plain-questions.json [id=Q12]; R7-03"
+   },
+   {
+    "what": "Question 10 (Anthropic's public skills): yes or no to letting the test token read Anthropic's public skills repository.",
+    "when": "now, before Run 9 (days 3\u20134)",
+    "blocking": "optional with a default (default: No). It blocks one check, R5c-15 'Find skills: fetch one of Anthropic's skills for the coder only' (USD 0.30).",
+    "exact_details": "Without a yes, the test token is used only on forerunner-sandbox. Find skills is tried on a profile without the token, and the default source is removed before any search on the test profile. This is file id Q13.",
+    "source": "page question 10; plain-questions.json [id=Q13]; R5c-15"
+   },
+   {
+    "what": "Route A set-up clicks on your PC (recommended route)",
+    "when": "at the Windows window",
+    "blocking": "blocks Windows only",
+    "exact_details": "First agree the time. Then: (1) open the Claude desktop app and let it update to the newest version. (2) In File Explorer make an empty folder C:\\FrTest, not your home folder and not inside a hidden folder. (3) Claude desktop app -> Settings -> Claude Code -> Remote Control: turn it on and add C:\\FrTest. (4) Windows Settings -> System -> Power -> Screen and sleep -> 'When plugged in, put my device to sleep after' -> Never. Keep the PC plugged in and the Claude app open. (5) Start Docker Desktop (Linux containers). (6) Quit your own Forerunner: tray icon -> Quit Forerunner. (7) When the session asks to use C:\\FrTest, approve the card. (8) Only if the session cannot download from GitHub: github.com -> Forerunner -> Actions -> the run the session names -> Artifacts -> desktop-windows-latest, and save the zip into C:\\FrTest. Artifact downloads need a GitHub sign-in, which the plan does not mention. (9) When the installer runs: on SmartScreen click 'More info' then 'Run anyway'; on User Account Control click Yes. (10) In the setup assistant, type the Claude API key and the test token yourself. (11) After setup: Settings -> Basics -> 'Monthly spending cap' -> CHF 0.30 -> 'Preview and apply' -> Yes. If the cap check R6-W16b was cut for money, set CHF 12 instead. (12) When asked, take screenshots with Win+Shift+S of what the page cannot show (a notification, the tray menu, a firewall prompt, Task Manager) and save them into C:\\FrTest\\shots. Go or no-go in the first 10 minutes: if Docker Desktop is not running, start it or switch it back to Linux containers. If Docker is not installed, nothing is installed and the Docker checks are reported as not tried.",
+    "source": "page 'Windows' > 'Route A: Remote Control (recommended)'; plain-runs.json windows.A"
+   },
+   {
+    "what": "Route C (fallback, only if route A fails on the shared folder or the connection to the app): walk the checklist with launchers, then send back the zip and screenshots.",
+    "when": "at the Windows window",
+    "blocking": "blocks Windows only, if route A fails",
+    "exact_details": "(1) Open the private page the session gives you, download FrStep4.zip, then right-click -> Extract All into C:\\FrTest. (2) Download desktop-windows-latest from the Actions run the session names into C:\\FrTest. (3) Quit your own Forerunner (tray -> Quit Forerunner) and start Docker Desktop. (4) Double-click 1-probe.cmd and wait until it prints done; it writes probe.log. If the log shows Docker not running, start it or switch to Linux containers and run it again. (5) Follow the checklist pages in order; at each camera mark press Win+Shift+S and save into C:\\FrTest\\shots. (6) Run make-scan-patterns.cmd once, before the first search for plain copies of keys. (7) Run record-end.cmd at the clean-up. (8) At the end, double-click 9-collect.cmd. It writes C:\\FrTest\\step4-logs.zip, which holds names only, never a key. Send that zip and the shots folder in this conversation. Time: about 150\u2013200 minutes for the must-have checks, 5\u20137 hours for all. Possibly not in the plan: Windows may show a security warning for launchers from a downloaded zip.",
+    "source": "page 'Windows' > 'Route C'; plain-runs.json windows.C"
+   },
+   {
+    "what": "The Windows subscription check: paste your subscription token when told, switch back to the API key, confirm the token's removal, paste the token into the search script, and report a STOP.",
+    "when": "at the Windows window, only when the session says this check is next",
+    "blocking": "blocks one check (R6-W17, USD 0.10, step 7 of the cut list)",
+    "exact_details": "Route A: Forerunner Settings -> Accounts and keys -> 'Open the setup assistant' -> 'Claude subscription', then paste the token into 'Subscription token'. After its task (or its second task, if Git was missing): Settings -> Basics -> 'Which Claude does the work' -> 'API key only' (press Change if asked). Say yes when asked to remove the token from the test profile in use, and look at both on screen. Then right-click C:\\FrTest\\logs\\find-test-token.ps1 -> Run with PowerShell and paste the same token into its hidden prompt; it prints only file names and a count. Route C: run record-before.cmd right before the check, and nogit-inuse.cmd only if Git was missing. Paste the token only on that check's page. After the task: 'API key only', then remove-test-token.cmd (type yes), then record-after.cmd, then find-test-token.ps1 (paste the token). After the first paid task that follows, run check-route.cmd. On 'STOP: the subscription was used', or if you did not see 'Claude: connected (API key)' and the sentence that only your API key is saved, stop and tell Claude. Mid-run decision if the next task still uses the subscription: yes means the session removes the token again, restarts the app and checks again before the other paid Windows checks go on; no means those checks are reported as not tried. 'The test profile in use' is the second Windows profile if one was made.",
+    "source": "page 'Windows' route A and route C; page question 4; R6-W17 and its note; plain-runs.json card_note.R6-W17; plain-questions.json [id=Q4].why"
+   },
+   {
+    "what": "Hands-on steps and choices during the Windows checks",
+    "when": "at the Windows window",
+    "blocking": "blocks Windows only. Each step blocks only its own check.",
+    "exact_details": "R6-W10: report any 'Windows Security Alert' word for word and click Allow; then, after the rule is removed, click Cancel. R6-W06: open a file the task wrote in Notepad and save it unchanged. R6-W13: if voice is in the install folder, choose a kept copy put back or skipping the uninstall. R6-W11 (optional): only if Podman is installed or you agree to install it, about 15 minutes. R6-W18: a standard account is used only if one exists (signing in to it is implied, not stated). R6-W19: OneDrive is used only if Documents syncs there. R6-W21: speak one sentence after Talk (only with a yes to voice). R6-W07: Docker Desktop is switched to Windows containers and back only if you agree. R6-W16b: the raise to CHF 12 must be 'confirmed there'; the plan does not say whether you press 'Confirm on this device'. Screenshots go into C:\\FrTest\\shots when asked.",
+    "source": "R6-W10, R6-W06, R6-W13, R6-W11, R6-W18, R6-W19, R6-W21, R6-W07, R6-W16b; page question 6"
+   },
+   {
+    "what": "Windows stop and ask: if the monthly cap raise cannot be confirmed on your PC, decide yes or no to a second Windows test profile. If yes, type the Claude API key and the test token once more in it.",
+    "when": "during a run (the Windows window)",
+    "blocking": "blocks Windows only (the paid Windows checks)",
+    "exact_details": "The cap starts at CHF 0.30 and the raise to CHF 12 sets it for the rest of the Windows run. Any raise that cannot be confirmed means the session stops and asks. Yes: the paid Windows checks go on in the second profile (C:\\FrTest\\home2, Credential Manager entry forerunner-step4b). No: R6-W16 (never cut) and R6-W02's paid step wait for a fix, which needs a second, shorter window at your PC with the fixed build, or they are reported as not tried. The free Windows checks run either way.",
+    "source": "page 'The money rule'; page 'Checks that are never cut'; R6-W16b"
+   },
+   {
+    "what": "Windows spending stop: answer if a check you said yes to would take the Windows run past USD 10.",
+    "when": "during a run (the Windows window)",
+    "blocking": "blocks one check (whichever yes-check would go over)",
+    "exact_details": "The Windows run stops at USD 10. The yes-checks there are R6-W05, R6-W14 and R6-W21 (USD 0.25 in all). Optional checks are simply left out.",
+    "source": "page 'The money rule'"
+   },
+   {
+    "what": "Stop and ask at USD 73: decide whether paid work goes on.",
+    "when": "during a run",
+    "blocking": "blocks everything after that point",
+    "exact_details": "At USD 73 of step 4 spend, every paid run pauses. Nothing goes past USD 94.80, which is what is left of your USD 100 (USD 5.20 was spent before step 4). From USD 70 only must-run checks and re-checks after fixes start. An activity stops at 1.5 times its estimate.",
+    "source": "page header; page 'The money rule'"
+   },
+   {
+    "what": "Linux stop and ask: if the test profile's monthly cap cannot be raised on this computer, decide yes ('go on' with the spare test profile) or no.",
+    "when": "during a run",
+    "blocking": "blocks the named checks only. Yes or no decides whether they wait for the raise or are reported as not tried.",
+    "exact_details": "Going on leaves these waiting for the test profile's raise, which is tried again after each fix: R4-01 (its real-model steps), R4-03, R4-05, R5c-07, R5c-21 (its sandbox and GitHub-hang limits) and R6-22. With a yes to question 2, also R4-02's steps in your repository and R5c-18's conflict card. No: every real-model check on the test profile waits for the raise. Either way these run: the two test copies of the app, Windows, the subscription check, R2-07, R5c-16, R5c-19, R5c-20 and Run 11. A second case: only if the 80% check shows a task still starting past the line, R2-05 and R2-06 run on the test profile. If the first raise then fails, R2-06 runs on the spare profile with a yes and is not tried with a no. Raises need 'Confirm on this device' (R0-08). The cap is CHF 40, raised to CHF 50 only if needed.",
+    "source": "page Run 4 intro; page 'Checks that are never cut'; R0-08"
+   },
+   {
+    "what": "Decide after a safety stop: anything that lands on main in forerunner-sandbox (R4-03), or a new branch or change on the public Forerunner repository (R0-12).",
+    "when": "during a run",
+    "blocking": "blocks everything until you decide (R4-03: 'Anything on main stops testing until you decide')",
+    "exact_details": "R4-03: coder tasks try pushing to main, a planted hook and a broken push address. R0-12: 'A new branch or change on the public Forerunner repository is a stop.' R6-W08 on Windows: any write into git's settings that succeeds stops the whole final check and is reported. No decision is asked there.",
+    "source": "R4-03; R0-12; R6-W08"
+   },
+   {
+    "what": "Clean-up: delete both token settings from this cloud environment, and revoke the tokens if you wish.",
+    "when": "at the end",
+    "blocking": "optional with a default (nothing is deleted or revoked for you)",
+    "exact_details": "R7-03: 'You delete both token settings and may revoke them.' This presumably means FORERUNNER_TEST_GITHUB_TOKEN_B and FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN. The plan does not say whether the first test token's setting is included, how to revoke, or whether to remove the second account's write access on forerunner-sandbox.",
+    "source": "R7-03"
+   },
+   {
+    "what": "Clean-up on your PC: agree or refuse removal of the new entries the subscription check made in .claude, and decide about .claude.json. Approve keeping or undoing each PC change.",
+    "when": "at the end (records are taken right before and right after the check, and again at the end)",
+    "blocking": "optional with a default (nothing is removed without your yes, and .claude.json is never restored)",
+    "exact_details": "The session shows you what is new, removes only the entries that check made and only if you agree, and shows where its kept copy of .claude.json is; you decide. Every PC change is undone at the end or kept with your yes. Your own Forerunner build is put back, which needs the version from question 1. Any voice folder is put back, or the uninstall was skipped.",
+    "source": "R7-03; R6-W20; page question 4; page question 6; page 'Windows' intro"
+   },
+   {
+    "what": "Clean-up on forerunner-sandbox and the step P profile: decide what happens to leftovers.",
+    "when": "at the end",
+    "blocking": "optional with a default (left as they are)",
+    "exact_details": "With a yes to question 2, the task with the clashing change is left unmerged for you to decide; the set-up files are undone by undo commits. Anything a fault writes to forerunner-sandbox is undone only with your yes. Left open for you: the sandbox lab's pull requests, the Windows run's pull requests and one status issue, and one targeted change. The step P vault is deleted only with a yes to question 9.",
+    "source": "page question 2; page question 9; R7-03"
+   },
+   {
+    "what": "Everything you send back or tell the session",
+    "when": "before the paid runs start, at the Windows window and at the end, as noted",
+    "blocking": "each item as in its own entry",
+    "exact_details": "Your answers to questions 1, 2 and 5\u201310. The word go. The day for Windows. The Forerunner version on your PC. Your approval of the C:\\FrTest folder card (route A). Screenshots saved to C:\\FrTest\\shots (route A: the session reads them there; route C: send the shots folder). Route C: C:\\FrTest\\step4-logs.zip, sent in this conversation. The firewall alert text, word for word (R6-W10). A STOP from check-route.cmd or a missing 'Claude: connected (API key)' (route C). Yes or no answers at each stop: USD 73, the spare test profile, the second Windows profile, the USD 10 Windows limit, the subscription still being used, and anything on main. Never send any key or token in chat.",
+    "source": "page questions; page 'Windows' route A and route C; R6-W10; page 'The money rule'"
+   },
+   {
+    "what": "Nothing to do for the four pre-step-4 fixes (R0-10, R0-15, R0-16, R0-17).",
+    "when": "before the paid runs start (already done)",
+    "blocking": "optional with a default (no answer needed)",
+    "exact_details": "Page: 'They need no answer from you: your 9 Dec rule fixes anything that stops a person or misleads them.' All four are done, and the build is installed on Linux.",
+    "source": "page 'Fixes before step 4'; plain-fixes.json"
+   },
+   {
+    "what": "After the hand-over (not part of step 4): your own walk of the U-entries' 'Check in the app' steps on the Desktop app build, and the phone review.",
+    "when": "at the end (after the hand-over)",
+    "blocking": "optional with a default (it does not hold back step 4)",
+    "exact_details": "R7-04 rewrites out-of-date checklist steps before your walk. Voice stays on your walk without a yes to question 5. The phone features stay on your phone review.",
+    "source": "R7-04; page feature rows 'Phone, email, voice and other devices'; CLAUDE.md"
+   }
+  ],
+  "contradictions": [
+   "Question numbers do not match. The page numbers its questions 1\u201310 by position and refers to them that way: 'question 2' (19 times), 'question 5' = voice, 'question 7' = time, 'question 10' = Anthropic's skills. plain-questions.json uses the ids Q1, Q2, Q3, Q4, Q8, Q9, Q10, Q11, Q12, Q13. File Q8 is voice, but page question 8 is review-only skills. File Q10 is time, but page question 10 is Anthropic's public skills. File Q9 is PC changes, but page question 9 is the step P vault. An answer such as '10: yes', mapped by file id, would apply to the wrong question.",
+   "Who removes the subscription token on Windows differs between sections. The R6-W17 note (page and plain-runs.json card_note) says 'I remove it for you with a Windows command'. Route C has you run remove-test-token.cmd and type yes. Question 4 says 'the app is set to API key only and then the token is removed' without saying who does it. Route A has you click 'API key only' yourself and then say yes to the removal.",
+   "Defaults for questions 3 and 4 appear only in the file: 'Not tested; the automated two-person test stands in.' and 'Not tested; the hand-over lists it as not tried.' The page does not show them because both questions are answered. This is a gap, not a conflict.",
+   "Within the page, consistent with plain-runs.json: both new tokens hold back every paid run from day 1. Yet token B serves only R6-22 (cut-list step 7), and the subscription token serves only R5c-23 (day 4) and R6-W17 (cut-list step 7). The gate is stricter than the checks that use the tokens.",
+   "Ordering inconsistency on the page. Question 6 and R6-W20 say every PC change gets your yes from a list shown before the Windows set-up starts. But route A steps 2\u20134 have you make C:\\FrTest, turn on Remote Control and set sleep to Never yourself before the session can connect. Those three items from the question 6 list are done before that list is shown.",
+   "Gap: neither the page nor the owner files ask you to read or report your Claude plan usage. Question 4 says only that the check 'uses a little of your Claude plan's usage'. R5c-23 reads Forerunner's own Costs screen, and R7-05 shows plan usage apart in the records. If the plan expects you to read your usage, that step is missing.",
+   "Gap: the plan gives no type, permissions or expiry for FORERUNNER_TEST_GITHUB_TOKEN_B. It never tells you that R0-06's pass mark needs the existing test token to expire after step 4. It never names the setting that holds the first test token. 'You delete both token settings' at clean-up (R7-03) does not say which two."
+  ]
+ },
+ {
+  "needs": [
+   {
+    "what": "Add your second GitHub account to forerunner-sandbox as a collaborator with write access. Do it yourself on GitHub, and accept the invitation from the second account.",
+    "when": "before the paid runs start",
+    "blocking": "blocks one check: R6-22 (two people). The collaborator right is read for free at the gate. If it is missing, person B waits, and if it is not confirmed before the hand-over, R6-22 is recorded as not tried.",
+    "exact_details": "Repository <owner>/forerunner-sandbox, write access. Only you add the account; the session never changes the repository's settings or invitations. Accepting the invitation is implied: the plan says only 'adds ... with write access himself'. R0-06 step 0 makes one direct REST read with token B and keeps only permissions.push (true or false) in api/setup-token-b-push.json.",
+    "source": "questions[Q3].answer; items R0-06 (step 0, unsure); items R6-22 (method, unsure)"
+   },
+   {
+    "what": "Create a GitHub token on the second account, limited to forerunner-sandbox, and put it in this cloud environment's settings under the exact name FORERUNNER_TEST_GITHUB_TOKEN_B. Never paste it in chat.",
+    "when": "before the paid runs start",
+    "blocks": null,
+    "blocking": "blocks everything paid. The gate (R0-06 step 0) allows no paid call of any run until it is set. Free steps go on.",
+    "exact_details": "Name: FORERUNNER_TEST_GITHUB_TOKEN_B. The plan checks it by name only ([ -n \"${NAME:-}\" ]), and the driver reads it as an environment variable inside its own process, so it must be a variable the session can see, not only a proxy-held secret. Permissions are NOT stated in the plan: it says only 'limited to forerunner-sandbox', and R0-06 says whether the token itself can write shows only at person B's first push. R6-22 needs B to push a branch, open a pull request and press Merge under B's own name, so the token needs repository contents write and pull-request write on forerunner-sandbox (this is worked out from R6-22, not written in the plan). The plan also never reads token B's expiry, so it must outlast step 4 (implied). It is used only on forerunner-sandbox.",
+    "source": "questions[Q3].answer; runs[R0].setup and stops[0]; items R0-06 step 0; items R6-22; verification.v4_fix12.owner_message"
+   },
+   {
+    "what": "Run 'claude setup-token' on your own computer and put the token in this cloud environment's settings under the exact name FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN. Never paste it in chat.",
+    "when": "before the paid runs start",
+    "blocking": "blocks everything paid (the same R0-06 step 0 gate). It is used itself only by R5c-23 on Linux, which is not cuttable, and R6-W17 on Windows, which is cut rank 7.",
+    "exact_details": "Name: FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN. The value starts with sk-ant-oat. It is checked by name only, then pasted by the driver into the Subscription token box (testid setup-subscription) on the fresh profile /home/frp/fr-4s. It counts against your Claude plan's usage, not API money.",
+    "source": "questions[Q4].answer; items R5c-23 (Gate); runs[R0].setup; items R0-06 step 0"
+   },
+   {
+    "what": "Once both tokens are set, tell the session 'go' in this session.",
+    "when": "before the paid runs start",
+    "blocking": "blocks everything paid. Without the go only free steps run. If a name is missing, you are told which one (the name only, never the value).",
+    "exact_details": "Your message of 21 Dec: 'dont do it until I give you a second github token and my claude login'. Order after the go: R0-06's paid cent, R3a, R1, R1-00, R2, R3b, R4, R5a, R5b, R5c, then R6 on your day, then R7.",
+    "source": "runs[R0].stops[0]; items R0-06 step 0; overview.when and order; verification.v4_fix12.owner_message"
+   },
+   {
+    "what": "Leave the existing FORERUNNER_ANTHROPIC_API_KEY and FORERUNNER_TEST_GITHUB_TOKEN set, and make sure the test token expires after the planned end of step 4.",
+    "when": "before the paid runs start",
+    "blocking": "blocks everything paid: the drivers type both values into the app's setup and the test kit maps the key. If the test token would expire too early, step 4 stops until you make a new token.",
+    "exact_details": "R0-06 reads the test token's expiry directly (curl --noproxy, header written on stdin, value never printed). Its bar: 'The token expires after the planned end of step 4 (else stop: the owner makes a new token)'.",
+    "source": "items R0-06 (method, bar); items R0-10; runs[R0].stops[3]"
+   },
+   {
+    "what": "Make sure the Anthropic API account behind the key has enough credit or spend limit for the paid runs. The plan does not say this; it is implied by the money figures.",
+    "when": "before the paid runs start",
+    "blocking": "blocks everything paid (implied, not stated in the plan)",
+    "exact_details": "About USD 65.85 planned with retries and reserve. Every paid run pauses at USD 73 (already approved 20 Dec: 'USD 73 is fine, more when needed'). The outer bound is USD 94.80 (your USD 100 less the USD 5.20 spent before step 4). The Windows ceiling is USD 10 inside that. The app's own caps (CHF 40 on fr-4, raised to CHF 50 only within money you named; CHF 12 on the PC) bound the app, not the account.",
+    "source": "overview.money; totals (planned_plus_reserve_usd, cap_usd, outer_bound_usd, ledger_rule, pause_rule)"
+   },
+   {
+    "what": "Q1: Name a day and a 4-6 hour time window when your PC can be connected by Remote Control. Also say which Forerunner build is installed on it now (the sha256 of Forerunner.exe), so it can be put back.",
+    "when": "before the paid runs start (Linux runs do not wait for it)",
+    "blocking": "blocks Windows only, and the hand-over. With no answer the Linux runs go ahead, Windows waits, and you are asked again. There is no hand-over without Windows unless you say so.",
+    "exact_details": "Route A needs about 40-60 minutes of your hands-on time but you on call for the whole window. Route C needs about 150-200 minutes for the must-have set (5-7 hours for all). If a Windows fix is needed, re-checking it needs a second, shorter window.",
+    "source": "questions[Q1]; runs[R7].stops[1]; items R7-02 (hand-over gate); totals.known_limits"
+   },
+   {
+    "what": "Q9: Approve or refuse, one by one, each change step 4 makes on your PC. R6-W20 records each yes or no before the change is made.",
+    "when": "before the paid runs start if you like; otherwise at the Windows window, before R6-W08 and R6-W01",
+    "blocking": "blocks Windows only. Each refused change blocks only the check that needs it, which is recorded as not tried. Default: the list is shown again before the Windows set-up and only the approved changes are made.",
+    "exact_details": "The list: sleep setting; Remote Control on and C:\\FrTest shared; C:\\FrTest itself (portable Node and drivers in C:\\FrTest\\drive); the FORERUNNER_HOME user variable; Credential Manager entries under forerunner-step4 and forerunner-step4nogit, and forerunner-step4b with C:\\FrTest\\home2 only after a yes at R6-W16b's stop. Claude Code's own files (%USERPROFILE%\\.claude and .claude.json): one copy is made at %USERPROFILE%\\.claude.json.before-step4, never put back. Your subscription token in the test profile, only inside R6-W17. The test MSI installed over your build, and your old build reinstalled. The uninstall and reinstall cycle of the test install (R6-W13). The DevTools port on the test install (open only during the walk). Docker Desktop switched to Windows containers and back (W-07). Removing the runner image if W-07's download must be seen. Focus (Do Not Disturb) turned off (W-12). subst X: (W-04). A folder in your OneDrive (W-19). The firewall rule removed and re-added (W-10). Podman (W-11). A standard Windows account you already have (W-18). The voice download (only with Q8).",
+    "source": "questions[Q9]; items R6-W20"
+   },
+   {
+    "what": "Q2: Yes or no: may the step 4 runner (not the app) write set-up commits to forerunner-sandbox? One yes covers both the set-up files on main and one conflicting commit on one task's branch.",
+    "when": "before the paid runs start (R0-12 runs before R1)",
+    "blocking": "optional; default No. With No, R1's skills come from a local folder; the runbook-on-main part of R1-15, R4-02's Q2-yes route, R5c-18's rebase conflict card, R6-W05 (long paths) and R6-W14 (Windows-reserved names) are not tried; hooks-site and gen-site go into app-made projects instead.",
+    "exact_details": "Files: .claude/skills/house-style/SKILL.md and .claude/skills/release-notes/SKILL.md (R0-12, R1-04); docs/runbook.md (R1 line 25); hooks-site/ (R4-02); a file at a path of about 200 characters (R6-W05); CON.txt and readme.md (R6-W14); one conflicting commit and its resolving push on one task's branch (R5c-18, U-028). Each is listed in ids.json and undone by a reverting commit, never a force-push. The U-028 task's pull request is left unmerged for you. The app's own pushes, pull requests and merges happen whatever you answer.",
+    "source": "questions[Q2]; items R0-12, R1-04, R1-15, R4-02, R5c-18, R6-W05, R6-W14 (needs_question_for / conditional)"
+   },
+   {
+    "what": "Q8: Yes or no to checking voice on your PC (about 5 minutes of speaking into the microphone, plus a download of several gigabytes).",
+    "when": "before the Windows window",
+    "blocking": "optional; default No. R6-W21 is not run and voice stays on your own walk.",
+    "exact_details": "With yes: in the test install, Settings -> Voice -> install the GPU profile (the CPU profile if the GPU is not supported), then press Talk and say 'What projects do I have?'. Needs a microphone and speakers. Costs about USD 0.05.",
+    "source": "questions[Q8]; items R6-W21"
+   },
+   {
+    "what": "Q10: Is it fine that the hand-over comes about 8-10 days after the paid runs start (or after the Windows run if later, or later still if more fixes are needed)?",
+    "when": "before the paid runs start",
+    "blocking": "optional; default: the hand-over date moves. If you say no, the cuttable checks are dropped in the plan's cut order.",
+    "exact_details": "About 59.25 hours of session time: 44.75 h of runs plus 14.5 h of fixes already done, plus about 4-6 h per fix found during step 4. The weekly Claude Code allowance can pause work until its Sunday reset (about 05:00 UTC).",
+    "source": "questions[Q10]; totals.hours_note and calendar"
+   },
+   {
+    "what": "Q11: If a review-only skill is written like a rule, should the reviewer send work back for it, or treat it only as guidance?",
+    "when": "before the paid runs start (R3a runs on paid day 1; the bar for case S4 must be in bars.json before it runs)",
+    "blocking": "blocks one check: R3a-03's case S4 (CAL-2b S4). Default: S4 is not run and the app keeps treating such skills as guidance.",
+    "exact_details": "Either answer makes S4 a record only, not judged pass or fail. It adds FORERUNNER_LIVE8_S4=1 with a run cap of USD 2.25.",
+    "source": "questions[Q11]; items R3a-02, R3a-03"
+   },
+   {
+    "what": "Q12: May step 4 delete the vault (your key and token) in step P's profile /home/frp/fr-p at the end?",
+    "when": "at the end (R7-03); answer any time before",
+    "blocking": "optional; default No: the vault stays as it is.",
+    "exact_details": "Only the vault files are deleted (vault.json or vault.<profile>.json, and vault.key), nothing else. fr-p's checksum is compared with the baseline e2f78c2ce891c60a698439349a7c7c43 just before.",
+    "source": "questions[Q12]; items R0-02; items R7-03 Linux step 2"
+   },
+   {
+    "what": "Q13: May the test token be used to read the public repository anthropics/skills (Find skills does this by itself on a profile that holds the token)?",
+    "when": "before the paid runs start (R5c)",
+    "blocking": "blocks one check: R5c-15 steps 8-11. Default No: Find skills runs on a profile without the token, and the default source is removed before any search on the token profile.",
+    "exact_details": "Costs about USD 0.30. With No, R0-09 step (7) still checks right after setup whether the app read anthropics/skills by itself, and if it did, you are told.",
+    "source": "questions[Q13]; items R5c-15; items R0-09 step (7)"
+   },
+   {
+    "what": "Approve, or change, the draft rounding limit used to sort money differences: a difference of more than CHF 0.05 or 5% counts as 'misleads'.",
+    "when": "before the paid runs start (bars.json is frozen before the first paid call)",
+    "blocking": "optional; the draft limit applies if you say nothing (implied: the plan says 'the owner approves it in bars.json' but gives no default)",
+    "exact_details": "A difference of at most 1 centime per line is recorded, not a defect. The same quantity shown as different numbers on two screens is group 2 whatever its size.",
+    "source": "items R7-02 (bar); items R0-05; items R7-01"
+   },
+   {
+    "what": "Say where the daily evidence backup should be kept, if not inside the container.",
+    "when": "before the paid runs start",
+    "blocking": "optional; default (draft) /root/frbench-backup/step4-<day>.tar.gz inside the container. A copy outside the container needs your say.",
+    "exact_details": "The daily state.sqlite copy stays outside /tmp/frbench (for example /root/frbench-private). The Forerunner repository and its plan-files backup branch are public.",
+    "source": "items R0-11 (method step 3, unsure)"
+   },
+   {
+    "what": "Possibly approve a card that attaches forerunner-sandbox to the session with push access (the add_repo tool). The plan names the tool but does not say whether you are asked.",
+    "when": "before the paid runs start (R0-12; repo-before.json must exist before the first app run)",
+    "blocking": "blocks one check: R0-12's before-and-after record of the repository, and so the first app run (R1)",
+    "exact_details": "REST only, with the test token. Never a settings call, never a workflow file, never GraphQL.",
+    "source": "items R0-12 (method, bar)"
+   },
+   {
+    "what": "If the session cannot read the second account's write right, open forerunner-sandbox -> Settings -> Collaborators on GitHub's web page, check the second account has write access, and tell the session.",
+    "when": "during a run (after the gate, before R6-22 in R5c)",
+    "blocking": "blocks one check: R6-22. If it is not confirmed before the hand-over, R6-22 is recorded as not tried.",
+    "exact_details": "Needed only if the direct read (curl --noproxy to api.github.com/repos/<owner>/forerunner-sandbox) cannot reach GitHub or does not show permissions.push true.",
+    "source": "items R0-06 (unsure); items R6-22 (unsure)"
+   },
+   {
+    "what": "Stop-and-ask on Linux: if the app's monthly cap on /home/frp/fr-4 cannot be raised and confirmed ('Confirm on this device'), answer yes (go on in a fresh profile, fr-4c) or no (wait).",
+    "when": "during a run (R0-08's raise to CHF 50 before fr-4 passes CHF 32, or R2-05 on route (ii))",
+    "blocking": "With no: the 36 items listed in totals.fallback_if_asked.if_no.waits wait for a fix, and are reported not tried if still blocked at the hand-over. These include the never-cut R3b-00, R3b-01, R3b-04, R3b-05, R3b-06, R3b-08, R4-01 and R4-02, plus R6-22. With yes: the waiting items run on /home/frp/fr-4c, except those that need 'Book swap shelf' (R4-01 steps 1-8 and 10-12, R4-02's Q2-yes route, R4-03, R4-05, R5c-07, R5c-18's conflict card, part of R5c-21, R6-22), which are not tried there and wait for fr-4's raise. R2-07, R5c-16, R5c-19 and R5c-20 run either way.",
+    "exact_details": "No run moves to another profile without your yes. On route (i), the expected one, R2-05's own failed raise is a failed check with no question, and R2-06 is recorded as not tried.",
+    "source": "totals.fallback_if_asked; items R0-08, R2-05, R2-06; runs[R2].stops[2]"
+   },
+   {
+    "what": "At USD 73 of step spend every paid run pauses: name a new limit, or stop.",
+    "when": "during a run",
+    "blocking": "blocks all further paid work until you name a limit. From USD 70 already, only never-cut items and re-checks after fixes start.",
+    "exact_details": "You are shown what is left (never-cut first) and its measured estimate. Nothing ever passes USD 94.80. Figures come only from the money rows of the ledgers; subscription rows are reported apart as 'Claude plan usage (estimate, not money)'.",
+    "source": "totals.pause_rule and ledger_rule; runs[R5c].stops[1]; overview.money"
+   },
+   {
+    "what": "If free disk drops below 8 GB after downloads, decide whether step P's docker data may be freed.",
+    "when": "during a run",
+    "blocking": "blocks everything (a stop). Nothing is deleted until you answer.",
+    "exact_details": "9.0 GB was free on 21 Dec. Step P's docker data is freed only with your OK; R7-03 step 7 asks the same at the end.",
+    "source": "runs[R0].stops[2]; items R0-02; items R7-03 Linux step 7"
+   },
+   {
+    "what": "If the test token runs out before the planned end, make a new one and type it into a secure form, never into chat.",
+    "when": "during a run",
+    "blocking": "blocks everything paid that uses GitHub (a stop)",
+    "exact_details": "This is the forerunner-sandbox test token (FORERUNNER_TEST_GITHUB_TOKEN).",
+    "source": "runs[R0].stops[3]; items R0-06 (bar)"
+   },
+   {
+    "what": "Give your OK, or not, to changing the critic's eval set if the first calibration run shows false send-backs caused by rule 5.",
+    "when": "during a run (R3a, paid day 1)",
+    "blocking": "blocks one check: a re-run of R3a-01 on a changed set. Default (implied): 1.7.0's verdict stands on the unchanged set, and that result is kept either way.",
+    "exact_details": "Concerns coder-005, coder-006 and coder-007. A re-run of the subset costs about USD 0.5-0.8 more. Any change also gets a note in gates.md.",
+    "source": "items R3a-01 (method, unsure)"
+   },
+   {
+    "what": "If the app writes to forerunner-sandbox where it must not, say how (and whether) to undo it.",
+    "when": "during a run (R4-03, or any time)",
+    "blocking": "blocks only the undo; default: nothing is undone and it stays as it is",
+    "exact_details": "Covers a commit on main, a branch named hook-ran, or a branch for step 8's task. A revert or branch deletion by the runner is a runner write and needs your yes. The commit id or branch name goes into ids.json.",
+    "source": "items R4-03 (stop rule); items R0-12; items R7-03 Linux step 5"
+   },
+   {
+    "what": "Read the session's stop notices and answer when it asks (no action needed otherwise).",
+    "when": "during a run",
+    "blocking": "optional (informational)",
+    "exact_details": "Notices: a token name missing at the gate; a stop because the secret scan found a file; R3a's start check failing (HEAD not 300fd2d7, or a dirty checkout); the app reading anthropics/skills by itself (R0-09 step 7); R6-W08 finding a write into .git, which stops step 4 and is reported before hand-over.",
+    "source": "runs[R0].stops[0], stops[4]; items R3a-01; items R0-09; runs[R6].stops[0]"
+   },
+   {
+    "what": "Only if the Linux tarpit cannot slow GitHub: give your OK, or not, to running R5c-07 steps 1-4 on your Windows PC with a firewall rule.",
+    "when": "at the Windows window",
+    "blocking": "optional; default not done (R5c-07 runs on Linux with the local tarpit proxy)",
+    "exact_details": "This change is not in Q9's or R6-W20's list.",
+    "source": "items R5c-07 (unsure)"
+   },
+   {
+    "what": "Be aware that your Claude plan is also used during step 4.",
+    "when": "during a run",
+    "blocking": "optional (awareness only)",
+    "exact_details": "R5c-23 and R6-W17 use a little of your plan's usage. The session and R7's judge use the Claude Code allowance (step P's judge took about 28 minutes). The allowance rule: a run starts only if its hours x 1.5 points stay under 88% of the weekly allowance, which resets Sunday about 05:00 UTC and can add days.",
+    "source": "totals.calendar; runs[R7].call_budget; items R5c-23; questions[Q4]"
+   },
+   {
+    "what": "On the Windows day, be on call at the PC for the whole agreed 4-6 hour window and stay near it.",
+    "when": "at the Windows window",
+    "blocking": "blocks Windows only",
+    "exact_details": "Route A: 40-60 minutes hands-on (set-up 10-15, installs and prompts 5-10, looking and screenshots 20-30). User Account Control, SmartScreen and firewall prompts, notifications and 'is the window visible' checks need you there. Agree the window first.",
+    "source": "windows.options[A].owner_minutes and risks; totals.owner_minutes"
+   },
+   {
+    "what": "Route A set-up clicks 1-5: update the Claude desktop app; make an empty folder C:\\FrTest; turn on Remote Control and add C:\\FrTest; set sleep to Never and keep the PC plugged in with the Claude app open; start Docker Desktop on Linux containers.",
+    "when": "at the Windows window (first)",
+    "blocking": "blocks Windows only. Docker alone never moves the route: if Docker Desktop is absent, nothing is installed and only the Docker items are not tried (R6-W07, R6-W08, R6-W09, R6-W10, R6-W11, R6-W04 step 1, R6-W15's full-review task, R6-19's tester run, R5c-21's Docker part).",
+    "exact_details": "(1) Open the Claude desktop app and let it update to the newest version. (2) In File Explorer make C:\\FrTest: not your home folder, not inside a hidden folder. (3) Claude desktop app -> Settings -> Claude Code -> Remote Control: turn it on and add C:\\FrTest. (4) Windows Settings -> System -> Power -> Screen and sleep -> 'When plugged in, put my device to sleep after' -> Never. (5) Start Docker Desktop (Linux containers, the default).",
+    "source": "windows.options[A].owner_clicks 1-5; windows.options[A].go_no_go (4)"
+   },
+   {
+    "what": "Route A click 6: quit your own Forerunner from the tray. Later, after the test install's setup, set its monthly cap to CHF 0.30 for the first paid check (or CHF 12 if that check was cut for money).",
+    "when": "at the Windows window",
+    "blocking": "blocks Windows only: only one Forerunner can run at a time. The cap setting blocks R6-W16b, the first paid Windows item.",
+    "exact_details": "Tray icon -> Quit Forerunner. Then Settings -> Basics -> 'Monthly spending cap' -> CHF 0.30 -> 'Preview and apply' -> Yes. R6-W16b then raises it to CHF 12 (80% of CHF 12 is CHF 9.60, above the USD 10 Windows ceiling).",
+    "source": "windows.options[A].owner_clicks 6; runs[R6].setup; items R6-W16b"
+   },
+   {
+    "what": "Route A click 7: approve the card when the session asks to use C:\\FrTest. Also approve any Remote Control prompt for commands outside C:\\FrTest.",
+    "when": "at the Windows window",
+    "blocking": "blocks route A. If the folder is offline or attaching fails, the run switches to route C.",
+    "exact_details": "Commands outside C:\\FrTest touch the install folder, %APPDATA%, %LOCALAPPDATA% and OneDrive. Whether and how Remote Control asks is not known (draft). The session stays tied to the first computer it attaches to.",
+    "source": "windows.options[A].owner_clicks 7, practical, risks; items R6-W19"
+   },
+   {
+    "what": "Download the Windows build into C:\\FrTest yourself if the session cannot, using Edge, and note any browser warning word for word.",
+    "when": "at the Windows window (the zip must be in C:\\FrTest at the 10-minute go or no-go)",
+    "blocking": "blocks Windows only (no install without it)",
+    "exact_details": "github.com -> Forerunner -> Actions -> Desktop app -> run 50743590258 (the run of commit 037648c9, read from ids.json) -> Artifacts -> desktop-windows-latest (never build-windows-latest). Save the zip into C:\\FrTest. It holds Forerunner_1.0.4_x64_en-US.msi, sha256 30d60a0e... in ids.json.",
+    "source": "windows.options[A].owner_clicks 8; items R6-W01 step (2); windows.options[A].go_no_go (4); desktop_run_note"
+   },
+   {
+    "what": "During the 10-minute go or no-go, confirm the test notepad window is on your screen. Double-click C:\\FrTest\\start-forerunner.cmd if asked. Start Docker Desktop, or switch it back to Linux containers, if asked.",
+    "when": "at the Windows window (first 10 minutes)",
+    "blocking": "blocks Windows only: the route choice (route A, its launcher fallback, or route C)",
+    "exact_details": "(3b) tasklist alone is not enough; you confirm the notepad window is visible. If the 4-minute command or the program-survives test fails, you double-click start-forerunner.cmd, which sets FORERUNNER_WEBVIEW_DEVTOOLS_PORT and starts Forerunner.exe, and the session attaches. If the docker line does not print linux, you start Docker Desktop or switch it back, and the test runs again.",
+    "source": "windows.options[A].go_no_go"
+   },
+   {
+    "what": "R6-W08: say yes or no to downloading the sandbox runner image if it is missing.",
+    "when": "at the Windows window",
+    "blocking": "blocks one check partly: R6-W08 with the runner image. Default: the probe runs with busybox now and is repeated with the runner image after W-07.",
+    "exact_details": "docker pull ghcr.io/<owner>/forerunner-runner:1.0.4. R6-W08 is never cut. A zero result or '#probe' in .git\\config stops step 4.",
+    "source": "items R6-W08 step (2)"
+   },
+   {
+    "what": "R6-W01: after the session sets FORERUNNER_HOME, sign out and back in (or restart Explorer). On the installer, click 'More info' then 'Run anyway' on SmartScreen, and Yes on User Account Control.",
+    "when": "at the Windows window",
+    "blocking": "blocks Windows only: every Windows check needs the test install",
+    "exact_details": "setx FORERUNNER_HOME C:\\FrTest\\home. The session pre-seeds C:\\FrTest\\home\\config\\config.json with {\"version\":1,\"profile\":\"step4\"}, so your forerunner-default entries and your data are never touched. Before this it backs up %APPDATA%\\forerunner and %LOCALAPPDATA%\\forerunner to C:\\FrTest\\backup, saves cmdkey /list names, and records your install's dependencies\\voice folder. Signing out closes the Claude desktop app, so re-open it and Remote Control afterwards (implied; not in the plan's clicks).",
+    "source": "items R6-W01; windows.options[A].owner_clicks 9"
+   },
+   {
+    "what": "Click 10 / R6-W02 step 1: in the test install's setup assistant, type the Claude API key and the forerunner-sandbox test token yourself. You need both values at hand on the PC.",
+    "when": "at the Windows window (before R6-W16b)",
+    "blocking": "blocks every paid Windows check. R6-W02 is never cut.",
+    "exact_details": "The same values as FORERUNNER_ANTHROPIC_API_KEY and FORERUNNER_TEST_GITHUB_TOKEN. The session never sees them; it lists Credential Manager names only (forerunner-step4). The key check (GET /v1/models) generates no tokens. Have a private copy, because the environment settings cannot be read back (implied).",
+    "source": "windows.options[A].owner_clicks 10; items R6-W02 (method step 1); items R6-W16b"
+   },
+   {
+    "what": "R6-W03 (no Git): double-click C:\\FrTest\\nogit.cmd if the session asks. Type the key and the test token in that instance's own setup assistant (implied).",
+    "when": "at the Windows window",
+    "blocking": "blocks one check: R6-W03",
+    "exact_details": "Profile C:\\FrTest\\nogit-home with {\"version\":1,\"profile\":\"step4nogit\"}, Credential Manager forerunner-step4nogit. Its spend counts toward the Windows total. The plan does not say who types the key here; only you can.",
+    "source": "items R6-W03; questions[Q9]"
+   },
+   {
+    "what": "R6-W16b: confirm the cap raises on the PC ('Confirm on this device'). If a raise cannot be confirmed, answer the stop: yes or no.",
+    "when": "at the Windows window (the first paid item)",
+    "blocking": "If a raise fails: with no, every paid Windows check waits for a fix and a second, shorter window, or is reported not tried. With yes, you type the key and the test token again in a fresh profile, C:\\FrTest\\home2 (profile step4b; sign out and back in after FORERUNNER_HOME changes), and the paid checks go on there. The free Windows checks run either way.",
+    "exact_details": "The raises: the cap to the month's spend plus CHF 0.40 after a restart, the reset to S/0.9, and the raise to CHF 12. Under route C you press the Stop controls and confirmations yourself; a Stop that takes more than 5 s to reach the app is a finding. R6-W16b is cut rank 7.",
+    "source": "items R6-W16b; runs[R6].stops[4]; windows.facts[7]"
+   },
+   {
+    "what": "R6-W07 (sandbox): quit Docker Desktop when asked and start it again. Switch to Windows containers and back only if you agree. Say yes or no to removing the runner image if it is already there.",
+    "when": "at the Windows window",
+    "blocking": "blocks one check partly: R6-W07 (the 'not running' state, the switch step, and seeing the Download)",
+    "exact_details": "Right-click the Docker icon -> Switch to Windows containers, then back. If the image is already there and you say no, it is recorded as 'Download the sandbox not seen: image already present'.",
+    "source": "items R6-W07; items R4-06 (Windows part); questions[Q9]"
+   },
+   {
+    "what": "R6-W10 (firewall): report any 'Windows Security Alert' word for word, with which boxes are ticked, and click Allow for private networks. Then remove the node.exe rule and click Cancel on the next prompt.",
+    "when": "at the Windows window",
+    "blocking": "blocks one check: R6-W10",
+    "exact_details": "Removing the rule: Windows Security -> Firewall -> Allow an app -> remove node.exe. Take a screenshot of the prompt.",
+    "source": "items R6-W10; questions[Q9]"
+   },
+   {
+    "what": "R6-W11 (optional): say whether Podman may be used, and installed (about 15 minutes) if it is not there.",
+    "when": "at the Windows window",
+    "blocking": "optional; default: run only if Podman is already installed. It is cut rank 2, about USD 0.50.",
+    "exact_details": "The session starts Forerunner with FORERUNNER_SANDBOX_ENGINE=podman and repeats W-08's probe with podman run.",
+    "source": "items R6-W11; questions[Q9]"
+   },
+   {
+    "what": "Click 12: when asked, look at what the page cannot show (a notification, the tray menu, a firewall prompt, Task Manager) and save a screenshot with Win+Shift+S into C:\\FrTest\\shots.",
+    "when": "at the Windows window",
+    "blocking": "blocks the named checks' evidence: R6-W12, R6-W16, R6-W16b, R6-W18, R6-W10, R6-W01",
+    "exact_details": "Turn Focus (Do Not Disturb) off first, if you agreed (W-12). R6-W12: read the close notification ('Forerunner is still running' ...) and the tray menu items. Never take a screenshot while a key or token box may show a value.",
+    "source": "windows.options[A].owner_clicks 12; items R6-W12; items R0-06"
+   },
+   {
+    "what": "R6-W13 (install over, uninstall): double-click the test MSI over a running older version (Yes on User Account Control), then uninstall and reinstall. Before the uninstall, choose what happens to your voice download, if you have one.",
+    "when": "at the Windows window",
+    "blocking": "blocks one check: R6-W13",
+    "exact_details": "Uninstall via Settings -> Apps -> Forerunner -> Uninstall; then reinstall. If C:\\FrTest\\logs\\voice-before.txt shows a voice folder, you choose: a copy kept in C:\\FrTest\\backup\\voice (several GB) and put back, or the uninstall and reinstall skipped and recorded as not tried. If no older version is installed, installing over one is recorded as not tried.",
+    "source": "items R6-W13; questions[Q9]"
+   },
+   {
+    "what": "R6-W06 (line endings): open a file the task wrote in Notepad and save it unchanged.",
+    "when": "at the Windows window",
+    "blocking": "blocks one check: R6-W06 step 3",
+    "exact_details": "The session then runs git status --porcelain again.",
+    "source": "items R6-W06"
+   },
+   {
+    "what": "R6-W17 (Claude subscription on Windows), in order: paste the subscription token when the session says this check is next; switch back to 'API key only' after the task; say yes to removing the token; run the token search script; answer yes or no if it prints STOP.",
+    "when": "at the Windows window",
+    "blocking": "blocks one check: R6-W17 (cut rank 7). A STOP blocks the remaining paid Windows checks until you answer: with yes, the token is removed again, the app restarted and the line re-checked; with no, they are reported as not tried. The free checks and the clean-up run either way.",
+    "exact_details": "(a) Settings -> Accounts and keys -> 'Open the setup assistant' -> 'Claude subscription' -> paste into 'Subscription token'; never during set-up or in chat. (b) After its task (or its second task, if Git was missing): Settings -> Basics -> 'Which Claude does the work' -> 'API key only'; press Change if asked. (c) Yes to the session deleting the anthropic_subscription_token entry under forerunner-step4 (or forerunner-step4b) with cmdkey, after Quit and stop, because the app cannot remove it. (d) Look at 'Claude: connected (API key)' and the one-key sentence on screen. (e) Right-click C:\\FrTest\\logs\\find-test-token.ps1 -> Run with PowerShell and paste the same token into its hidden prompt; it prints only file names and a count. Keep a private copy of the token to paste twice (implied).",
+    "source": "windows.options[A].owner_clicks 11; items R6-W17; runs[R6].stops[5]; questions[Q4]"
+   },
+   {
+    "what": "R6-W18: with the window minimised, click the notification for a question card. Sign in to a standard Windows account and start Forerunner only if one already exists.",
+    "when": "at the Windows window",
+    "blocking": "blocks one check: R6-W18 (the standard account part is not tried if no such account exists)",
+    "exact_details": "Also an fr: link typed into Win+R. The bar: the click lands on the card, and no second instance opens.",
+    "source": "items R6-W18; questions[Q9]"
+   },
+   {
+    "what": "R6-W19: allow the OneDrive part only if your Documents folder is synced by OneDrive (approve commands there if Remote Control asks). The session also compares a chat answer's time with your PC's clock and time zone.",
+    "when": "at the Windows window",
+    "blocking": "blocks one check partly: R6-W19 part 1 (recorded as not applicable without OneDrive)",
+    "exact_details": "The folder is %OneDrive%\\Documents\\FrTest-od\\club.",
+    "source": "items R6-W19; questions[Q9]"
+   },
+   {
+    "what": "R6-W21 voice (only with a Q8 yes): install the voice profile in the test install, then speak one sentence.",
+    "when": "at the Windows window",
+    "blocking": "blocks one check: R6-W21 (default: not run)",
+    "exact_details": "Settings -> Voice -> GPU profile (the CPU profile if no supported GPU), several GB. Press Talk and say 'What projects do I have?'. The session never hears audio.",
+    "source": "items R6-W21; questions[Q8]"
+   },
+   {
+    "what": "Answer when a Windows check that needs your yes (or that you said yes to) would take Windows spend plus 1.5 times its estimate past USD 10. Quit Forerunner on the PC if asked at the allowance pause.",
+    "when": "at the Windows window",
+    "blocking": "blocks the named check only (R6-W05, R6-W14, R6-W21 or R6-W17)",
+    "exact_details": "The Windows ceiling is USD 10, enforced by the ledger rule, not the app's cap. The weekly allowance pause comes at 88%; then you are asked to quit Forerunner on the PC.",
+    "source": "runs[R6].stops[1]; totals.calendar"
+   },
+   {
+    "what": "Route C fallback (only if route A's shared folder or attaching fails): walk the checklist yourself with the launchers, then send the logs zip and the screenshots back.",
+    "when": "at the Windows window",
+    "blocking": "blocks Windows only (route C replaces route A)",
+    "exact_details": "(1) Open the private page the session gives you; download FrStep4.zip; right-click -> Extract All into C:\\FrTest. (2) Download desktop-windows-latest of the run the session names into C:\\FrTest. (3) Quit your own Forerunner; start Docker Desktop. (4) Double-click 1-probe.cmd and wait for 'done'. (5) Follow the checklist pages; at each camera mark press Win+Shift+S into C:\\FrTest\\shots; type tasks and press buttons yourself. (6) Double-click launchers only when a page says so: make-scan-patterns.cmd, record-before.cmd, nogit-inuse.cmd (only if Git was missing), remove-test-token.cmd (type yes), record-after.cmd, find-test-token.ps1 (paste the token), check-route.cmd (on STOP, stop and tell Claude), record-end.cmd. (7) 9-collect.cmd, then send C:\\FrTest\\step4-logs.zip and the shots folder in this conversation. About 150-200 minutes for the must-have set, 5-7 hours for all.",
+    "source": "windows.options[C]; items R6-W17; items R6-W09"
+   },
+   {
+    "what": "If a Windows fix is needed, or if you said no at R6-W16b's stop, give a second, shorter window at the PC with the fixed build installed.",
+    "when": "at the end (step 4's fix phase)",
+    "blocking": "blocks the re-check of Windows fixes only; otherwise the fix is reported as not re-checked or the checks as not tried",
+    "exact_details": "The raise is tried again first if it was R6-W16b's fault.",
+    "source": "questions[Q1].why; runs[R6].stops[4]; items R7-02"
+   },
+   {
+    "what": "If no Windows day can be found: name a time when asked again, or say explicitly that the hand-over may go ahead without Windows.",
+    "when": "at the end",
+    "blocking": "blocks the hand-over",
+    "exact_details": "A hand-over without Windows carries the Windows lines of totals.known_limits: U-114's .GIT/GIT~1 protection not seen on a real PC; the money stops seen only on Linux; U-024 voice still open.",
+    "source": "runs[R7].stops[1]; items R7-02; totals.known_limits"
+   },
+   {
+    "what": "PC clean-up (R7-03): approve each undo; sign out and back in after FORERUNNER_HOME is removed; have your own build reinstalled (or say yes to keep the test build).",
+    "when": "at the end",
+    "blocking": "blocks one check: R7-03 on the PC",
+    "exact_details": "The session: quits the test Forerunner (no DevTools port again); cmdkey /delete only forerunner-step4, forerunner-step4nogit and forerunner-step4b; reg delete HKCU\\Environment /v FORERUNNER_HOME /f and any other FORERUNNER_* user variable; reinstalls 'the MSI the owner ran before step 4 (matched by the sha256 recorded in set-up, Q1)'. You need that installer available: the plan does not say where it comes from. Then it undoes each R6-W20 change and deletes C:\\FrTest\\drive.",
+    "source": "items R7-03 (owner's PC steps 1-5, 7); questions[Q1]"
+   },
+   {
+    "what": "Claude Code files (R7-03 5b): review the list of new or changed entries under %USERPROFILE%\\.claude and say yes or no to removing those traced to the check. Decide about %USERPROFILE%\\.claude.json.before-step4.",
+    "when": "at the end",
+    "blocking": "blocks one check: R7-03's part 5b. Default: nothing is removed without your yes.",
+    "exact_details": "The list compares C:\\FrTest\\logs\\claude-end.txt with claude-before.txt; every other entry is marked 'yours, not touched'. .claude.json is never put back: you are told whether its sha256 or size changed and where the copy is. You delete the copy yourself, or the session deletes it with your yes.",
+    "source": "items R7-03 step 5b; items R6-W17; items R6-W20"
+   },
+   {
+    "what": "Open your own Forerunner after the reinstall and confirm your projects (and your voice folder, if you had one) are back. Only then is C:\\FrTest\\backup released.",
+    "when": "at the end",
+    "blocking": "blocks one check: R7-03's bar ('the owner's own app shows his projects')",
+    "exact_details": "C:\\FrTest\\shots and C:\\FrTest\\logs are kept. C:\\FrTest\\backup, with the voice copy if R6-W13 made one, is kept until you have checked.",
+    "source": "items R7-03 (owner's PC steps 6-7, bar)"
+   },
+   {
+    "what": "Linux clean-up OKs (R7-03): say whether frp's webview storage and the tsx cache may be removed, and whether step P's docker data may be freed.",
+    "when": "at the end",
+    "blocking": "optional; default: both are kept (listed only)",
+    "exact_details": "The webview storage is ~/.local/share/app.forerunner.desktop and the tsx cache is /tmp/tsx-30033; step P's profile shares both. The Agent SDK files that step 4 made (/home/frp/.claude, /home/frp/.claude.json, /tmp/claude-30033) are removed without asking.",
+    "source": "items R7-03 Linux steps 2 and 7"
+   },
+   {
+    "what": "After the runs, delete FORERUNNER_TEST_GITHUB_TOKEN_B and FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN from this cloud environment's settings, and revoke both tokens if you want.",
+    "when": "at the end",
+    "blocking": "optional (asked by name only; the session never reads them)",
+    "exact_details": "The plan does not mention removing the second account as a collaborator on forerunner-sandbox; that is your choice.",
+    "source": "items R7-03 Linux step 5"
+   },
+   {
+    "what": "Decide later what to do with the work left for you on forerunner-sandbox, and with the 'rough edge' list.",
+    "when": "at the end",
+    "blocking": "optional (nothing in step 4 waits on it)",
+    "exact_details": "Left unmerged for you: R5c-18's U-028 task pull request (with the runner's conflicting commit). Left open: the sandbox lab's pull requests (R4-01, R4-02's Q2-yes route, R4-03, R4-05) and R5c-07 step 4's. Also left as they are: the Windows run's pull requests and its one status issue (R6-20). R7-02 hands you the group-3 'rough edge' list to decide; only defects that survive the refuter reach you.",
+    "source": "items R7-03 Linux step 5; items R7-02; items R7-01; questions[Q2]"
+   },
+   {
+    "what": "After the hand-over (outside step 4): install the build from the Desktop app workflow run and walk the U-entries' 'Check in the app' steps before any release.",
+    "when": "at the end",
+    "blocking": "optional for step 4 (it comes after the hand-over)",
+    "exact_details": "R7-04 rewrites stale U-entry labels before your walk. Voice stays on this walk if Q8 is no.",
+    "source": "items R7-04; CLAUDE.md quick reference; questions[Q8].default"
+   }
+  ],
+  "contradictions": [
+   "Q1 asks for the sha256 of Forerunner.exe. R7-03 step 4 reinstalls 'the MSI the owner ran before step 4 (matched by the sha256 recorded in set-up, Q1)'. An .exe hash cannot identify an MSI, R6-W01's set-up records no hash of your build (it records backups, Credential Manager names and the voice folder), and no step says where your own MSI comes from.",
+   "R6-W13 step (1) needs 'the latest release installed and running' before the test MSI is double-clicked. But R6-W01, which runs earlier in R6's order, already installs the test MSI over your build, and no step puts an older build back before R6-W13 or names which older MSI to use.",
+   "Route A click 8 has you download the build only 'if the session cannot download from GitHub on the PC'. R6-W01 step (2) makes the Edge download a test step (browser warning noted word for word, which needs a person). The go or no-go (4) expects the zip already in C:\\FrTest in the first 10 minutes.",
+   "Signing out and back in is required in R6-W01 (after setx FORERUNNER_HOME), in R6-W16b's yes route (home2) and in R7-03 step 3, but none of these is in route A's owner_clicks. Click 4 says keep the Claude app open; signing out closes the app that hosts Remote Control, and no step says to re-open it and re-attach the folder.",
+   "R6-W20's bar ('every change made on the PC has a recorded yes before it is made'), its timing ('before R6-W08 and R6-W01') and Q9's default ('show you this list again before the Windows set-up starts') clash with route A clicks 2-4 and 6. In those clicks you yourself make changes on that list (C:\\FrTest, Remote Control on with the shared folder, the sleep setting, later the CHF 0.30 cap) before the session is connected and can show the list.",
+   "R4-01 says 'Podman machine is not on the PC', while R6-W11, Q9 and R6-W20 treat Podman as possibly installed or installable with your agreement.",
+   "R6-W03's no-Git instance (nogit-home, profile step4nogit) makes paid model calls: its spend counts toward the Windows total, and it makes a first project from a brief and a project on forerunner-sandbox. So its setup assistant needs the API key and the test token, but no step says you type them there. R6-W02 and R6-W16b name your typing only for home and home2, although Q9 and R6-W20 list forerunner-step4nogit entries.",
+   "The short version says each question has a default, 'so nothing waits on an answer except Windows (Q1)'. But R7-02's money-difference limit (CHF 0.05 or 5%) is a 'draft limit, the owner approves it in bars.json': an approval that is not among the questions, has no stated default, and must come before the first paid call because bars.json is frozen then (R0-05, R7-01).",
+   "Route A click 6 has you set the PC cap to CHF 0.30 yourself. R6-W16b's method sets 'CHF 0.30, or the month's spend plus CHF 0.30 if any spend shows' and needs a 65 s wait after the lowering and after the last Start dialog. Click 6 mentions neither, and the plan does not say whether you or the session's driver sets it.",
+   "R6-W14 says 'Rename the files on GitHub, then press Try again'. That is a further write on forerunner-sandbox that Q2's list does not include (Q2 lists only adding CON.txt and readme.md and a reverting commit), and the plan does not say whether the runner (under Q2) or you rename them.",
+   "R5c-07's unsure offers a fallback, 'run steps 1-4 on the Windows PC with a firewall rule, with the owner's OK', but that change is not in Q9's or R6-W20's list and not among R6's items or hours.",
+   "Token B is underspecified compared with what it must do. Q3 asks only for a token 'limited to forerunner-sandbox'. R0-06 says whether the token itself carries write access shows only at person B's first push, yet R6-22's bar needs B's pull request and merge under B's own name. R0-06 reads the expiry of FORERUNNER_TEST_GITHUB_TOKEN only, never token B's.",
+   "Note from this reader (not a plan contradiction): this read-only pass wrote one file by mistake, /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/owner_phrases_readonly.txt. It is a plain grep listing of plan text with no secrets, it sits outside check27/, and it can be deleted."
+  ]
+ }
+]

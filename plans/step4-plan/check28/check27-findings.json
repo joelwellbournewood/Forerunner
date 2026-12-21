@@ -1,0 +1,89 @@
+{
+ "planCheck": {
+  "problems": [
+   {
+    "where": "plan.v4.json windows.options[A] click 11; runs R6 item R6-W17 method step (2); page route A click 11",
+    "problem": "The new W4 page[5] wording says the owner presses 'Open the setup assistant' and then chooses 'Claude subscription'. On the PC test profile the API key and GitHub token are already saved, so the assistant opens on its Welcome page. The owner has to press Continue before the 'How you pay for Claude' choice appears, and the steps never say so.",
+    "evidence": "apps/ui/src/pages/SetupPage.tsx:281-287 (037648c9): `if (s.showAssistant) return \"Welcome\"; const claude = s.credentials.anthropicApiKey || s.credentials.subscription; if (!claude || claudeRefused) return \"Claude\"; if (!s.credentials.github) return \"GitHub\"; return \"Welcome\";`. Click 11: \"in Forerunner's Settings -> Accounts and keys press 'Open the setup assistant', choose 'Claude subscription' and paste ...\". Step (2): \"he presses 'Open the setup assistant' (apps/ui/src/pages/SettingsPage.tsx:1023), chooses 'Claude subscription' (apps/ui/src/pages/SetupPage.tsx:621)\".",
+    "fix": "In click 11 and step (2), add \"press Continue on its first page\" between 'Open the setup assistant' and 'Claude subscription'. Cite SetupPage.tsx:281-287.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json windows.options[C] click 6; R6-W17 method step (4); page route C click 6",
+    "problem": "Route C tells the owner to run nogit-inuse.cmd, which starts the app without Git on the search path. It never says to quit the Forerunner that is already running first. Because of the single-instance guard, a double-click while the app runs only brings the existing window forward, and that instance still has Git on its search path. So the second run without Git would not happen as described. R6-W03 states this guard rule; click 6 and step (4) leave it out. remove-test-token.cmd has the same gap, which is older than this round. Step (5) does say 'after Tray -> Quit Forerunner -> Quit and stop', but click 6 does not.",
+    "evidence": "Click 6: \"then nogit-inuse.cmd only if Git was missing, when its page says so (it starts the app without Git on the search path, in the test profile in use)\". windows.facts: \"a second start with other variables only shows the running window, windows.rs:373-379\". R6-W03: \"First Quit the normal instance, because a single-instance guard exists\".",
+    "fix": "In click 6 and step (4), add \"first quit Forerunner from the tray (Quit Forerunner -> Quit and stop)\" before nogit-inuse.cmd. Do the same before remove-test-token.cmd, and add \"then start Forerunner again\" after it where the steps need the app running.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json R6-W17 bar and evidence; runs[R6].stops[5]; runs[R6].setup",
+    "problem": "W1 made step (8) and check-route.cmd read daemon-shell.log and daemon-shell.log.1, because the log rotates (supervisor.rs:127). The item's bar and evidence, the R6 stop and the R6 setup still name only daemon-shell.log, so the live text says two different things about where the proof lies.",
+    "evidence": "Stops[5]: \"in the daemon-shell.log of the profile in use (C:\\FrTest\\home\\logs, or C:\\FrTest\\home2\\logs ...)\". Bar: \"forerunner-step4 with C:\\FrTest\\home\\logs\\daemon-shell.log\". Step (8) and the check-route.cmd paragraph read both daemon-shell.log and daemon-shell.log.1 (supervisor.rs:47-49, :61-82, :127).",
+    "fix": "Add \"(and daemon-shell.log.1 if it exists)\" after daemon-shell.log in the R6-W17 bar and evidence, runs[R6].stops[5] and runs[R6].setup.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json R6-W17 feature; coverage source title W-17; windows item list title for R6-W17",
+    "problem": "The author-facing feature or title still says one task. The owner title and the method now say a second run happens if Git is missing (route C, nogit-inuse.cmd).",
+    "evidence": "feature: \"Settings switched to the Claude subscription and one task run on Windows (G item 6; Q4 answered yes)\". v4_fix27 records the owner title as \"Settings switched to the Claude subscription, then a small task runs (a second one if Git is missing)\".",
+    "fix": "Change the feature and the two titles to \"Settings switched to the Claude subscription and a small task run on Windows (a second one if Git is missing) (G item 6; Q4 answered yes)\".",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json questions Q4 (question text and answer note)",
+    "problem": "The plan's Q4 still says the app takes the subscription token in Settings -> Accounts and keys. W4 page[5] established that Settings only links to the setup assistant, where the token is pasted. The owner file plain-questions Q4 is correct; only the plan text is out of date.",
+    "evidence": "Q4: \"(packages/runtime/src/provider/claude-code.ts:36-57; the app takes it in Settings -> Accounts and keys, :412-418)\". w4_code: \"apps/ui/src/pages/SettingsPage.tsx:1022-1024 Accounts and keys links to /setup with 'Open the setup assistant' (:1023); apps/ui/src/pages/SetupPage.tsx:621 ... :688 the box 'Subscription token'\".",
+    "fix": "Change it to \"the app takes it in its setup assistant, opened from Settings -> Accounts and keys (SettingsPage.tsx:1023, SetupPage.tsx:621, :688)\".",
+    "severity": "nit"
+   },
+   {
+    "where": "owner/plain-runs.json card_note for R6-W17",
+    "problem": "The card note says the session removes the test token for the owner with a Windows command. On route C the owner runs remove-test-token.cmd himself. This is older than this round.",
+    "evidence": "card_note R6-W17: \"I remove it for you with a Windows command\". Route C click 6 lists remove-test-token.cmd among the owner's launchers.",
+    "fix": "Change it to \"it is removed with a Windows command (on route C you double-click remove-test-token.cmd)\".",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ },
+ "pageCheck": {
+  "problems": [
+   {
+    "where": "Page, Run 1 card R0-04 'How' (page.txt line 316) and its never-cut copy (line 835); owner/items-0.json R0-04.how",
+    "problem": "The rewritten line uses 'token' in a second sense. Everywhere else on the page a token is a credential: the test token, your subscription token, 'both of your tokens', and on the card just above, R0-02, '0 keys or tokens reach it'. Here '0 tokens' means model usage. It comes right after 'a sign-in placeholder went to Anthropic', and a sign-in placeholder stands in for a subscription token, so '0 tokens' can read as 'no token was sent', which contradicts the same sentence. The same line also opens with 'Faults to fix:', which promises a fix for all ten faults. The plan only sends them to the fix phase, where R7-02 sorts each one into 'fix' or 'known-limits list'.",
+    "evidence": "R0-04 how: 'First pass: a sign-in placeholder went to Anthropic and was refused, 0 tokens, 0 cost; a fault too, files removed.' R0-02 pass (line 310): '0 keys or tokens reach it'. Header line 4: 'the second test token and your Claude subscription token'. Plan R0-04 method: 'Findings for the fix phase, by name: ...'. Page R7-02 (line 816): 'Yes: fix it ... No: known-limits list.' Lead's W2 example: 'refused it at no cost' and 'faults that go to the fix phase'. Recorded deviation: \"'Faults to fix:' for 'It found faults that go to the fix phase; the main ones:'\".",
+    "fix": "Replace '0 tokens, 0 cost' with 'at no cost' (for example 'went to Anthropic, which refused it at no cost; a fault too, files removed'). Replace 'Faults to fix:' with 'Faults for the fix phase:'. Both fit the 70-word limit (68 words now).",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Page, 'Passes when' on R2-05 (lines 494/932), R5c-18 (691), R5c-22 (707) and R6-W16b (734), plus R5b-04 (613) and R5c-07 (650); R1-17 (458/916). Owner items-0/1/2.json pass fields",
+    "problem": "W3's short form names no Stop. On four of the six cards that get it (R2-05, R5c-18, R5c-22, R6-W16b), the How line never mentions a Stop press. The owner reading 'Press-to-app time over 5 seconds is a fault' on 'A skill switched off; the plan card's skills survive a restart' or on the monthly-cap card cannot tell which press is timed. On R5c-07 it reads as the Merge press, the only press its How names. The plan times only presses of Stop controls and 'Allow sessions again'. R1-17's long form says 'your press', but on Linux the test presses Stop in the window, not the owner.",
+    "evidence": "R5c-22 How (706): 'switch it off and check new runs leave it out; add a second skill, plan three tasks, read the card's Skills lines, quit, reopen.' Pass (707): '... Press-to-app time over 5 seconds is a fault.' R2-05 How (493) and R6-W16b How (733) contain no 'Stop'. R5c-07 How (649): 'press Merge and Quit from the tray'. Plan method on all seven items: 'For each press of a Stop control here (... and 'Allow sessions again'), record the time from the press to the daemon's matching log line, pressing it in the real app window (xdotool on Xvfb :99 ...); more than 5 s is a finding.' R1-17 pass: 'The time from your press to the app getting it is timed too'.",
+    "fix": "Short form: 'A Stop press that takes over 5 seconds to reach the app is a fault.' (3 more words, within the 60-word limits). R1-17: 'The time from each Stop press to the app getting it is timed too; ...'.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Page routes, route A click 11 (line 1056); plan windows.options[A].owner_clicks[10]; items[R6-W17].method step (2)",
+    "problem": "The click sends the owner from 'Open the setup assistant' straight to 'choose Claude subscription'. When the API key and the test token are already saved, the setup assistant opens on its first page (name, agent name, time zone), and the 'Claude subscription' choice is only on the next page, after Continue. The click also leaves out that the first subscription token is used only once he finishes or leaves the assistant (the app says so on screen).",
+    "evidence": "wt-s4-join apps/ui/src/pages/SetupPage.tsx:347 'useState<Step>(\"Welcome\")'; :281-287 firstStep returns \"Welcome\" when a Claude credential and the GitHub token are saved and showAssistant is false; packages/runtime/src/setup/routes.ts:177-184 complete = github && (apiKey || subscription), showAssistant = !complete && ...; SetupPage.tsx:584-605 the Welcome page's 'Continue' calls go(\"Claude\"); :76-79 'Forerunner restarts its background service once when you finish or leave this assistant, and uses it from then on.' Click 11: \"press 'Open the setup assistant', choose 'Claude subscription' and paste ...\".",
+    "fix": "\"press 'Open the setup assistant', then Continue on its first page, choose 'Claude subscription', paste the token into 'Subscription token' yourself (never in chat), and leave the assistant\". Make the same change in R6-W17 step (2).",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json runs[R6].stops[5], runs[R6].setup and items[R6-W17].evidence",
+    "problem": "After W1, R6-W17 step (8) and check-route.cmd read daemon-shell.log and daemon-shell.log.1 and compare UTC times. The R6 stop that acts on the same line still names only daemon-shell.log, with no time form. The run setup says only 'that profile's daemon log'. So the plan states the read two ways.",
+    "evidence": "stops[5]: \"the newest 'billing source picked' line written after the switch-back in the daemon-shell.log of the profile in use (C:\\\\FrTest\\\\home\\\\logs, or C:\\\\FrTest\\\\home2\\\\logs ...)\". R6-W17 (8): 'together with daemon-shell.log.1 in the same folder if it exists ... (the UTC time at the start of the line, its first field, is later than the UTC time in ... switch-back-time.txt, compared as text ...)'. setup: 'must show the API-key route in that profile's daemon log'.",
+    "fix": "In stops[5] (and in the evidence line) say 'in daemon-shell.log and, if it exists, daemon-shell.log.1 of the profile in use, by the UTC time in switch-back-time.txt (R6-W17 step (8))'.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json changes_after_review[28].what; verification.v4_fix27.deviations (W4 plan[5])",
+    "problem": "The deviation says R0-13 was also moved to compose.ts:2022 'so the plan says one thing'. One citation of the old line is still in the plan, so that claim is not true.",
+    "evidence": "changes_after_review[28]: 'The rename route would have opened his forerunner-default entries (compose.ts:2020) and hidden the setup assistant'. In wt-s4-join, compose.ts:2020 is '    }' and :2022 is 'const vault = opts.vault ?? (await openVault({ profile: config?.profile ?? \"default\", env }));'. Deviation: 'it cites compose.ts:2022 too, so the plan says one thing.'",
+    "fix": "Change that citation to compose.ts:2022, or say in the deviation that the history record keeps its old citation.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ }
+}

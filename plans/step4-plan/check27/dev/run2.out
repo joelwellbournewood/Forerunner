@@ -1,0 +1,92 @@
+{
+ "applied": 31,
+ "totals": {
+  "planned": 44.65,
+  "conditional": 1.2,
+  "optional": 3.35,
+  "optional_conditional": 0.0,
+  "retry": 5.0,
+  "ppr": 65.85,
+  "margin": 7.15,
+  "outer": 28.95
+ },
+ "needed": 0.65,
+ "yes": 0.55,
+ "hours": [
+  44.75,
+  14.5,
+  59.25
+ ],
+ "runs_changed": {},
+ "r6_order": [
+  "R6-W20",
+  "R6-W08",
+  "R6-W01",
+  "R6-W16b",
+  "R6-W02",
+  "R6-W03",
+  "R6-W07",
+  "R6-W09",
+  "R6-W10",
+  "R6-W11",
+  "R6-W15",
+  "R6-W12",
+  "R6-W13",
+  "R6-W04",
+  "R6-W05",
+  "R6-W06",
+  "R6-W16",
+  "R6-W17",
+  "R6-W18",
+  "R6-W14",
+  "R6-W19",
+  "R6-19",
+  "R6-20",
+  "R6-W21"
+ ],
+ "coverage_counts": {
+  "rows": 171,
+  "areas": 16,
+  "tested": 84,
+  "tested (draft method)": 36,
+  "planned, cut first if money runs short": 10,
+  "optional, only if money allows": 2,
+  "only with your yes": 5,
+  "not tested in step 4": 34,
+  "must_run": 55
+ },
+ "fallback": {
+  "runs_anyway": [
+   "R2-07",
+   "R5c-16",
+   "R5c-19",
+   "R5c-20"
+  ],
+  "not_tried": [
+   "R4-01",
+   "R4-02",
+   "R4-03",
+   "R4-05",
+   "R5c-07",
+   "R5c-18",
+   "R5c-21",
+   "R6-22"
+  ],
+  "if_no_waits": 36,
+  "if_no_runs_anyway": 47
+ },
+ "written": [
+  "plan.v4.json",
+  "owner/coverage.json",
+  "owner/items-0.json",
+  "owner/items-1.json",
+  "owner/items-2.json",
+  "owner/plain-questions.json",
+  "owner/plain-runs.json",
+  "owner/plain-fixes.json",
+  "owner/plain-cut-order.json",
+  "owner/revise-summary.json",
+  "owner/revise-summary.raw.json",
+  "gen_page.py"
+ ]
+}

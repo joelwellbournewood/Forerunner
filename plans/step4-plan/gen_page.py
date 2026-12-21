@@ -439,6 +439,11 @@ def coverage_tables():
 
 
 # ---------- items by run ----------
+# check 26 (V6): a plain note under a check's card (owner/plain-runs.json card_note), each for a known check
+CARD_NOTE = pr.get("card_note", {})
+assert all(k in by_id for k in CARD_NOTE), ("a card note names no check", CARD_NOTE)
+
+
 def item_line(iid):
     it = by_id[iid]
     ln = lines.get(iid, {})
@@ -472,6 +477,8 @@ def item_line(iid):
         body += f'<p><b>How:</b> {E(how)}</p>'
     if pas:
         body += f'<p><b>Passes when:</b> {E(pas)}</p>'
+    if CARD_NOTE.get(iid):  # check 26 (V6)
+        body += f'<p class="cnote">{E(CARD_NOTE[iid])}</p>'
     return (f'<li class="it"><div class="ith"><span class="itt">{E(title)}</span>'
             f'<span class="itm">{E(plat)} · {("no API money; it uses a little of your Claude plan" if "Claude plan" in str(it.get("cost_basis", "")) else "no model money") if cost == 0 else usd(cost)}<span class="ref">ref {E(iid)}</span></span></div>'
             f'<div class="itg">{"".join(tags)}</div>{body}</li>')
@@ -622,11 +629,18 @@ for i in never_ids:
 nc_needed = [i for i in never_ids if bucket(by_id[i]) == "needed"]
 nc_needed_usd = round(sum(float(by_id[i].get("cost_usd", 0) or 0) for i in nc_needed), 2)
 NUMW = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine"}
+# check 25: what a never-cut check that runs only if needed waits for (plan condition, plain words)
+NC_WAITS = {"R5b-05": ("only if R1 had no send-back", "the real project had no sent-back task")}
 if nc_needed:
     k = len(nc_needed)
-    nc_sentence = (f" {NUMW.get(k, str(k))} of them {'runs' if k == 1 else 'run'} only if an earlier run did not "
-                   f"already show the result or find a simpler way; {'it is' if k == 1 else 'they are'} tagged "
-                   f"'only if needed', and {usd(nc_needed_usd)} of that figure is for {'it' if k == 1 else 'them'}.")
+    if k == 1 and nc_needed[0] in NC_WAITS:  # check 25 (page[3]): one such check: say what it waits for
+        assert by_id[nc_needed[0]].get("conditional") == NC_WAITS[nc_needed[0]][0], ("its condition changed", nc_needed[0])
+        nc_sentence = (f" One of them runs only if {NC_WAITS[nc_needed[0]][1]}; it is tagged 'only if needed', and "
+                       f"{usd(nc_needed_usd)} of that figure is for it.")
+    else:
+        nc_sentence = (f" {NUMW.get(k, str(k))} of them {'runs' if k == 1 else 'run'} only if an earlier run did not "
+                       f"already show the result or find a simpler way; {'it is' if k == 1 else 'they are'} tagged "
+                       f"'only if needed', and {usd(nc_needed_usd)} of that figure is for {'it' if k == 1 else 'them'}.")
 else:
     nc_sentence = ""
 # check 9, D5: the yes-checks are counted as if you say yes and each no takes its amount off; optional checks need no
@@ -791,7 +805,8 @@ assert WIN_NC_PAID == ["R6-W02", "R6-W16"], WIN_NC_PAID
 win_nc_line = (f'If the Windows raise fails and you say no, the never-cut check "{fb_title("R6-W16")}" and the '
                f'paid step of the Windows setup check, "{fb_title("R6-W02")}", also wait for the fix, and are '
                'reported as not tried if the fix comes too late; with a yes, they run on the second Windows test '
-               'profile.')
+               'profile. If Docker Desktop is not on your PC, nothing is installed for it: the never-cut check '
+               f'"{fb_title("R6-W08")}" and the other Docker checks are reported as not tried.')
 owner_minutes = plain(T.get("owner_minutes", ""))
 calendar = pr.get("calendar") or plain(T.get("calendar", ""))
 stamp = plan.get("date", "")
@@ -836,6 +851,7 @@ svg text{fill:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif}
 .runs .rng{stroke:var(--ink);stroke-width:1.5;opacity:.55}
 .runs .val{font-size:13px;font-weight:600}.runs .hrs{font-size:13px;font-weight:600}.runs .ex{font-size:12px;fill:var(--mute)}
 .cap2{font-size:13px;color:var(--mute);margin:6px 0 0}
+.cnote{margin:8px 0 0;padding:6px 10px;border-left:3px solid var(--amb);background:var(--tint);font-size:14px}
 p{margin:8px 0}
 a{color:var(--blue)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
@@ -949,7 +965,7 @@ page = f"""<title>Step 4 test plan</title>
 </div></div>
 
 <h2 id="windows">Windows</h2>
-<p>Nothing on your PC is connected to this session yet. Each change on your PC needs your yes before it is made, and each has an undo.</p>
+<p>Nothing on your PC is connected to this session yet. Each change on your PC needs your yes before it is made, and each has an undo, except .claude.json, which you decide about: the subscription check writes Claude Code's own files in your user folder (.claude and .claude.json). I record those files right before and right after that check and again at the end, show you what is new, and remove only the entries that check made, and only if you agree. If .claude.json changed, I do not put the old one back, because your own Claude Code may have written to it too. At the end I show you what changed and where the copy I kept is, and you decide.</p>
 {windows_html()}
 </div>
 """

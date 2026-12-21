@@ -1,0 +1,112 @@
+{
+ "planCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "plan.v4.json items[R6-W17] steps (5) and (8) (switch-back-time.txt and check-route.cmd), its bar; runs[R6].stops[5]; windows.options[C] click 6",
+    "problem": "The new check after the switch-back compares the time at the start of a log line with the time in switch-back-time.txt. The plan never says what time zone or format that file uses. The daemon writes its log lines in UTC. A launcher or session on the PC that writes the PC's local time (cmd's %DATE% %TIME% or PowerShell's Get-Date, both local by default) gets a time one hour ahead of the log in December on a CHF (UTC+1) PC. For about an hour after the switch-back, every new 'billing source picked' line then looks older than the switch-back. check-route.cmd finds 'no such line' and prints STOP, because it fails safe. On route C, R6 then stops and the owner is asked, although the API key was used. His 'yes' path checks the next task the same way and can stop again. So a correct switch-back can fail the bar.",
+    "evidence": "R6-W17 (5): 'Right after the removal the time is written to C:\\FrTest\\logs\\switch-back-time.txt (route A: by the session; route C: by remove-test-token.cmd); only log lines written after it count in step (8).' (8): 'the time at the start of the line is later than the one in C:\\FrTest\\logs\\switch-back-time.txt'. check-route.cmd: 'with no such line it prints STOP as well (it fails safe)'. Code: packages/platform/src/log.ts:133 'ts: new Date().toISOString()', :163 'const line = `${rec.ts} ${rec.level.toUpperCase().padEnd(5)} [${rec.scope}] ${rec.msg}...'. A real line: '2026-12-21T10:01:56.558Z INFO  [billing-pick] billing source picked {...\"kind\":\"subscription\",\"driver\":\"sdk\"...}' (/tmp/frbench/step4/logs/app-rehearsal-daemon-shell-20261221T100416Z.log:40). No R6 item, Windows option or R7-03 text contains 'UTC', 'Get-Date' or '%TIME%' for this file. The only time-zone text in R6 is R6-W19's local-time check. verification.v4_fix26.v1_code notes that the line 'starts with its UTC time' but does not carry this into the method.",
+    "fix": "In R6-W17 (5) and (8), and in check-route.cmd's description, say that switch-back-time.txt holds the UTC time in the log's own form, written for example with powershell -NoProfile -Command \"(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')\". Also say that check-route.cmd and the session compare it as text with the first field of each line.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json windows.options[C].owner_clicks[5] (route C click 6); page line 1619",
+    "problem": "Route C's click lists 'remove-test-token.cmd' before 'API key only'. It reads as removing the token first and then setting 'API key only'. The method's order is the reverse, and it has to be. Once the token is removed, only one credential is saved, so the 'Which Claude does the work' menu is gone. 'API key only' can then no longer be chosen or read back, and the bar's 'API key only is selected, read back' cannot pass.",
+    "evidence": "Click 6: 'then remove-test-token.cmd right after its task (or its second task, if Git was missing) and 'API key only' (it removes your subscription token from the test profile in use once you type yes)'. R6-W17 (5): 'while both credentials are still saved, 'Which Claude does the work' is set to 'API key only' ... Then the token is removed'. credential-policy-view.ts:621 'const both = savedKinds.includes(\"subscription\") && savedKinds.includes(\"api_key\")'; :656-664: without both, 'single' is a sentence and no menu is shown.",
+    "fix": "Reword click 6: 'right after its task (or its second task, if Git was missing), set Settings -> Basics -> 'Which Claude does the work' -> 'API key only' (press Change if asked), then remove-test-token.cmd (...)'.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json items[R6-W17] step (4) and its route C launcher list; windows.options[C] click 6",
+    "problem": "On route C, the second run without Git (same profile, only PATH changed) relies on 'the checklist's launcher for this step'. That launcher has no name and is missing from R6-W17's route C launcher list, from click 6 and from verification.v4_fix26.lists['route C launchers (V2)']. The only no-Git launcher named in the plan is R6-W03's nogit.cmd, which sets FORERUNNER_HOME=C:\\FrTest\\nogit-home. V1 says this run must not use it.",
+    "evidence": "R6-W17 (4): 'route C: the checklist's launcher for this step does the same; check 26'. Launcher list: 'record-before.cmd (1), remove-test-token.cmd (5), record-after.cmd (6 and the prefix scan), find-test-token.ps1 (7) and check-route.cmd (8; check 26)'. R6-W03: 'C:\\FrTest\\nogit.cmd (written by the session, double-clicked by you) sets the PATH without Git and FORERUNNER_HOME=C:\\FrTest\\nogit-home'.",
+    "fix": "Name the launcher (for example nogit-same-home.cmd: PATH without Git, FORERUNNER_HOME left as the user variable) and add it to R6-W17's route C list (step 4) and to click 6.",
+    "severity": "nit"
+   },
+   {
+    "where": "owner/coverage.json, row 'Claude subscription' (page: 'on your PC one task too')",
+    "problem": "The coverage row still gives one task on the PC. The R6-W17 card and the switch-back sentences, which V5 page[5] aligned, say the check runs twice if Git was missing. The page therefore still gives two counts for one check.",
+    "evidence": "Coverage how: 'On Linux, the subscription test profile, with only your subscription token, runs one chat answer and one task; on your PC one task too, cut first if money runs short.' R6-W17 card: 'one small task runs (twice if Git was missing)'.",
+    "fix": "'... on your PC one task (two if Git was missing), cut first if money runs short.'",
+    "severity": "nit"
+   },
+   {
+    "where": "owner/items-1.json R6-W17.pass (page R6-W17 card)",
+    "problem": "V5 asked for the lead's exact pass sentence. It was shortened to stay within 35 words, a deviation that is recorded. The words the owner should look for are lost: 'Settings says only your API key is saved' and 'Claude shows connected (API key)' became 'only your API key shown, connected'. For R7-03 the lead raised the word limit instead of cutting.",
+    "evidence": "Lead V5: \"'API key only' is chosen while both are saved; then the token is removed, Settings says only your API key is saved and Claude shows connected (API key); the next task uses the key; no file holds the token.\" Owner pass: \"'API key only' chosen with both saved; then token removed; only your API key shown, connected; next task uses it; no file holds the token.\" (35 words). verification.v4_fix26.deviations[0] records the cut.",
+    "fix": "Either raise this card's limit (as for R7-03) and use the lead's sentence, or keep the screen words: \"... then token removed; Settings: only your API key saved, Claude connected (API key); next task uses it; ...\"",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json totals.known_limits[5]; items[R6-W01].method",
+    "problem": "Two code citations are slightly off. (a) The new known limit says nothing in packages/runtime/src calls a vault's delete except fr runner-key remove. SharedSecretVault.delete does call one, although only as a forwarder, and the round's own code note mentions it. (b) R6-W01 cites compose.ts:2020 for the profile's vault. The openVault call is on line 2022, as R6-W17 correctly cites.",
+    "evidence": "known_limits: '(nothing in packages/runtime/src calls a vault's delete except fr runner-key remove)'. packages/runtime/src/secrets/resolver.ts:92-94: 'delete(name: string): Promise<boolean> { return this.opts.local.delete(name); }'. v6_code: 'resolver.ts:92-94 forwards one, and nothing calls it for a Claude credential'. R6-W01: '(service forerunner-step4, keyring.ts keyringServiceName; compose.ts:2020)'. compose.ts:2020 is '  }'; :2022 is 'const vault = opts.vault ?? (await openVault({ profile: config?.profile ?? \"default\", env }));'.",
+    "fix": "(a) Say 'nothing deletes a saved Claude credential (resolver.ts:92-94 only forwards a delete, and no caller uses it for one)'. (b) Change R6-W01's citation to compose.ts:2022.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ },
+ "pageCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "Page, Run 1 card R0-04 (page.txt line 316) and its copy in the never-cut section (line 835); built from owner/items-0.json R0-04",
+    "problem": "The owner card makes the free rehearsal sound clean apart from one small fault. It also gets that fault wrong. The plan records about ten faults from that rehearsal for the fix phase, and the page names none of them. The card also says 'Start was refused', but the plan says the placeholder reached Anthropic and Anthropic refused it.",
+    "evidence": "Page: 'Done: every step the stand-in can do passed. In the first pass a sign-in placeholder was saved and Start was refused at no cost; that is recorded as a fault and its files were removed.' Plan R0-04: 'the placeholder went to Anthropic (refused, 0 tokens, 0 cost)'. The plan also lists these R0-04 findings for the fix phase, folded in at check 23 (decisions23 S7): Stop presses reached the daemon 24.1 / 17.5 / 12.3 s late; the first 'Allow sessions again' showed nothing for about 28 s; the Start dialog covers the run bar; chat 'add a task' adds a task with no read-back; 'Try again' has no confirm; 'Preview and apply' stays busy for 31.5 s; Costs calls stand-in calls 'Your Claude subscription'; 'Waiting for Claude\u2026 Cancel' gets stuck; the Start dialog fills in CHF 3.00 against a project budget of 0.50; 'add a task' with no key says nothing; fr doctor exits 1. None of these is on the page.",
+    "fix": "Rewrite the How line along these lines: 'Done: every step the stand-in can do was walked. The rehearsal found faults that go to the fix phase, the main ones: Stop presses took 12-24 seconds to reach the app; the Start dialog covers the run bar and fills in CHF 3.00 against a 0.50 budget; chat adds tasks with no read-back. In the first pass a sign-in placeholder was sent to Anthropic, which refused it at no cost.' Keep it within the word limit by naming 2-3 faults and saying 'and N more, listed for the fixes'.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Page, Run 2 card R1-17, Passes when (page.txt line 458) and its never-cut copy (line 916); the same gap on the other stop cards (R2-05, R5b-04, R5c-07, R5c-18, R5c-22, R6-W16b)",
+    "problem": "The owner's pass rule times only from the moment the app gets the request. The plan also times your press to the app getting it, and calls over 5 s a fault. The page never says this, and never says that the rehearsal measured 12-24 s. An owner reading the page would think a Stop that takes 20 s from the click can still pass.",
+    "evidence": "Page: ''Stop now' ends within 3 seconds once the app has the request, nothing more spent'. Plan bar for the stop checks (decisions23 S7(a), for R1-17, R2-05, R5b-04, R5c-07, R5c-18, R5c-22, R6-W16b): 'the time from the press to that log line keeps its own rule (more than 5 s is a finding)'. Plan R0-04: Stop presses reached the daemon 24.1 / 17.5 / 12.3 s late. No owner card contains '5 seconds' for this, and none mentions those times.",
+    "fix": "Add to R1-17 Passes when, and in a short form to the other stop cards: 'The time from your press to the app getting it is timed too; over 5 seconds is a fault (the free rehearsal saw 12-24 seconds).'",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Page, Run 10 card R6-W17, Passes when (page.txt line 784)",
+    "problem": "'only your API key shown' reads as if the key itself is displayed. Elsewhere the page promises the key is never shown. What Settings actually displays is the words 'Claude: connected (API key)'.",
+    "evidence": "Page line 784: 'then token removed; only your API key shown, connected; next task uses it'. Page R0-06 / setup card (line 323): 'then the real ones (never shown)'. Plan step (5) read-back: 'Claude: connected (API key)' (SettingsPage.tsx AccountsSection, claudeHow).",
+    "fix": "Change it to 'Settings says only your API key is saved: 'Claude: connected (API key)''.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page, Run 10 card R6-W17, title and How (page.txt lines 781-783)",
+    "problem": "The same check gives two counts for its task: the title says one task runs, and the How line says it may run twice.",
+    "evidence": "Title: 'Settings switched to the Claude subscription, then one task runs'. How (line 783): 'one small task runs (twice if Git was missing)'. Routes (line 1056): 'Right after its task (or its second task, if Git was missing)'.",
+    "fix": "Title: 'Settings switched to the Claude subscription, then a small task runs (a second one if Git is missing)', or drop the count from the title.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page, Run 10 card R6-W17 note (page.txt line 785)",
+    "problem": "The card note gives the profile another name ('the second test profile'). Elsewhere the page calls it 'the second Windows test profile' (4 times). That makes two names for one thing.",
+    "evidence": "Line 785: ''The test profile in use' is the second test profile if one was made earlier, otherwise the first.' Elsewhere on the page the profile made on R6-W16b's yes route is 'the second Windows test profile'.",
+    "fix": "'The test profile in use' is the second Windows test profile if one was made earlier, otherwise the first one.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page, routes section, route A click 11 (page.txt line 1056); plan windows.options[A] click 11",
+    "problem": "It sends the owner to a Settings section where he cannot paste a token. Settings -> Accounts and keys only shows the connection state and a button that opens the setup assistant. The token field is in the setup assistant.",
+    "evidence": "Page: 'paste your Claude subscription token in Forerunner's Settings -> Accounts and keys yourself'. wt-s4-join apps/ui/src/pages/SettingsPage.tsx:946-1027 (AccountsSection) has 'Claude: connected (...)', a 'Connect Claude' / 'Save a new sign-in' link to /setup and an 'Open the setup assistant' button, and no token field. SetupPage.tsx:614-691 has the 'Claude subscription' mode with the 'Subscription token' field. The plan's own V6 read says that section 'only opens the setup assistant'.",
+    "fix": "'In Settings -> Accounts and keys press 'Open the setup assistant', choose 'Claude subscription' and paste the token into 'Subscription token' yourself (never in chat).' Make the same change in the plan's click 11 and in R6-W17 step (2).",
+    "severity": "nit"
+   },
+   {
+    "where": "Plan R6-W17 step (4) (check26/review/pg26x/w17.txt) and page routes, route C launcher list (page.txt routes section, line 27 of 1042-1072)",
+    "problem": "The second run without Git on the profile in use has no named launcher on route C. The page's launcher list does not include one. The only named no-Git launcher is R6-W03's, which uses the nogit-home profile that V1 rules out for this step.",
+    "evidence": "Plan step (4): 'route C: the checklist's launcher for this step does the same; check 26'. The page's route C list names make-scan-patterns.cmd, record-before.cmd, remove-test-token.cmd, record-after.cmd, find-test-token.ps1 and check-route.cmd, with no launcher for a run without Git on the profile in use. Plan step (4) also says the run 'does not use nogit-home or the step4nogit profile, which are R6-W03's'.",
+    "fix": "Name the launcher (for example 'nogit-inuse.cmd: starts the app without Git on the search path, keeping FORERUNNER_HOME of the profile in use') and add it to the route C launcher list, to verification 'route C launchers' and to the files list. Or say that on route C the second run is not tried and is reported as such.",
+    "severity": "nit"
+   },
+   {
+    "where": "Plan R6-W17 steps (5) and (8), verification v4_fix26; check-route.cmd",
+    "problem": "switch-back-time.txt has no stated format or time zone. Log lines carry UTC times, and both step (8) and check-route.cmd compare against this file. If the file holds a local time (the PC is on Swiss time, UTC+1) or a locale-formatted %date% %time%, a valid newer line can compare as older. check-route.cmd would then print a false 'STOP: the subscription was used'.",
+    "evidence": "Plan: 'Right after the removal the time is written to C:\\FrTest\\logs\\switch-back-time.txt (route A: by the session; route C: by remove-test-token.cmd)' and 'the time at the start of the line is later than the one in C:\\FrTest\\logs\\switch-back-time.txt'. The plan quotes log lines as '2026-12-21T10:49:32.063Z INFO ...' (UTC). No sentence gives the format of switch-back-time.txt.",
+    "fix": "State that the time is written in UTC ISO form, for example from PowerShell (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ'), and that check-route.cmd compares UTC with UTC.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ }
+}

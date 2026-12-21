@@ -1,0 +1,38 @@
+"""Check 27 fix round: apply the lead's decisions W1-W4 on the step 4 plan.
+
+Reads the pre-round copies in check27/backup/ (plan.v4.json, gen_page.py, owner/*.json including both revise-summary
+files; every file md5-checked against check27/backup/MD5SUMS and against the sums written here; gen_v4_md.py and
+step4-test-plan.r26.html are only md5-checked). It first checks that checks 18 to 26 are in place in those copies:
+fix18's to fix26's mutation code (and their plain asserts, wrapped in chk_try) run in a check-only mode, and the few
+checks that a later round replaced are listed by name (GONE_START26, GONE18_BY_26 to GONE25_BY_26, GONE26_IN_26, on
+top of the lists earlier rounds pinned) and must each be a change that verification.v4_fix26's applied list names
+(ASSERT_TAG_WHERE27 maps the ones whose name differs). Then it asserts every old text before replacing it, applies
+W1-W4, recomputes the runs and totals with the make_v4 formulas (no run or total changes this round), regenerates every
+text that quotes the totals, counts or hours, recomputes the owner coverage statuses, counts and by_area, records
+verification.v4_fix27, runs the earlier self-checks (adapted only where W1-W4 replace what they pinned, each adaptation
+marked 'check 27' and named in v4_fix27.lists['earlier self-checks changed']) plus this round's, and only then writes
+the live files: plan.v4.json, gen_page.py, owner/coverage.json, owner/items-0.json, owner/items-1.json,
+owner/items-2.json, owner/plain-questions.json, owner/plain-runs.json, owner/plain-fixes.json,
+owner/plain-cut-order.json, owner/revise-summary.json and owner/revise-summary.raw.json. Re-runnable: every run starts
+from the backup copies, and every file is written in the exact format of its backup copy.
+
+W1: switch-back-time.txt holds the UTC time in the daemon log's own ISO form, written with PowerShell
+    (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ') (route A: by the session; route C: by
+    remove-test-token.cmd); R6-W17's step (8) and check-route.cmd compare it as text with each log line's first field,
+    in daemon-shell.log and its rotated copy daemon-shell.log.1 (steps (5) and (8), the check-route.cmd paragraph,
+    route C's click 6).
+W2: R0-04's owner card names the free rehearsal's main faults and the count of the rest (from R0-04's own list of
+    findings), and says the first pass's placeholder went to Anthropic and was refused (0 tokens, 0 cost); its how may
+    have 70 words.
+W3: R1-17's owner pass says the press-to-app time is timed (over 5 seconds is a fault; the rehearsal saw 12 to 24
+    seconds); the six other stop cards add the short form; their pass limits rise to 60 words.
+W4: route C's click 6 in the app's order ('API key only' first, then remove-test-token.cmd); the launcher
+    nogit-inuse.cmd (R6-W17's step (4), its route C list, click 6, this round's record); the subscription coverage row
+    (two tasks on the PC if Git was missing); R6-W17's owner pass (50 words) and title (18 words); the card note's
+    'second Windows test profile'; route A's click 11 and R6-W17's step (2) name the setup assistant's buttons; the
+    known limit's delete sentence; compose.ts:2022 in R6-W01 (and R0-13).
+No change adds a model call; every item's cost and every total stay as check 26 left them.
+
+Run: python3 -I check27/fix27.py
+Then: python3 -I gen_v4_md.py; python3 -I gen_page.py <plan-dir> <page.html>; python3 -I check27/page_selfcheck.py <page.html>
+"""

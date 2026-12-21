@@ -1,0 +1,11 @@
+Check 25 (U1-U5: section 9q): on Windows the subscription is used only inside R6-W17: route A's click 11 and route C's
+new click 6 say to paste the token only when that check is next, and R6-W17 switches back to 'API key only' and removes
+the token right after its one task (both read back), then takes the after-record and runs the scans; the next paid
+Windows task's log must show the API-key route (R6's sixth stop); R7-03 takes an end record and removes only the
+.claude entries that check made, and only with the owner's yes (question 4, question 9 and the Windows intro say so);
+the token-prefix searches read a pattern file, and the owner's own script searches for the exact token under .claude;
+R6-W17's route C cell and the launchers, R3b-08's citation, R1-17's pass, R0-04's title, the never-cut line's
+condition, R6-W07's Docker sentence; the R7-03 card. Totals unchanged. The checks changed for it (each message says
+'check 25'): the never-cut sentence, the verification order (v16 to v24 move one place), H7/I6/J4's R7-03 how, route
+A's click 11 and route C's click count, S2's R6-W17 and R7-03 texts, T1's before-record rule, T7's R0-04 title and
+T9's R1-17 pass. The coverage comparison also reads check25/backup and allows no row change.

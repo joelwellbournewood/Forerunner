@@ -1,0 +1,110 @@
+============================== R6-W20
+--- id: R6-W20
+--- run: R6
+--- area: Windows set-up
+--- feature: The owner approves each change to his PC, one by one, before R6-W08 and R6-W01
+--- why_at_risk: Hard rule: Windows work happens only with the owner's approval of each change to his PC. The draft's Q9 named three of more than twelve changes.
+--- method: Before R6-W08 and R6-W01, show the owner the list and record a yes or no for each, with how it is undone in R7-03: sleep setting; Remote Control on and C:\FrTest shared; C:\FrTest itself (portable Node and drivers in C:\FrTest\drive); the FORERUNNER_HOME user variable; Credential Manager entries under forerunner-step4 (and forerunner-step4nogit for W-03, and forerunner-step4b with C:\FrTest\home2 only if R6-W16b's raise cannot be confirmed and the owner says yes there); Claude Code's own files in his Windows user folder, %USERPROFILE%\.claude and %USERPROFILE%\.claude.json, which R6-W17's subscription check writes (the app does not keep them apart, a fault for fixing; undo: R7-03 removes only what the check added; check 23); the test MSI installed over his build and his old build reinstalled; the uninstall and reinstall cycle of the test install (W-13; the uninstall removes <install>\dependencies, including any voice download: if C:\FrTest\logs\voice-before.txt shows a voice folder, R6-W13 waits for the owner's choice between a copy kept in C:\FrTest\backup\voice and put back, or skipping that uninstall); the DevTools port on the test install (CI and development use only, devtools.rs; opened only for the walk, closed in R7-03); Docker Desktop switched to Windows containers and back (W-07); the runner image removed, if W-07's download must be seen; Focus (Do Not Disturb) turned off, so notifications show (W-12); a drive letter pointed at a folder, `subst X:` (W-04, undo `subst X: /D`); a folder in his OneDrive (W-19); the firewall rule removed and re-added (W-10); Podman (W-11); using a standard Windows account, only one that already exists (W-18); the voice download in the test install's dependencies folder (only with Q8, R6-W21). A no skips the item that needs it, recorded as not tried. Before R6-W17 (check 23): record whether %USERPROFILE%\.claude and %USERPROFILE%\.claude.json exist (Test-Path), the sha256 of .claude.json (Get-FileHash), a listing of .claude's top level and of its projects and sessions folders (names only), and R6-W02's names-only findstr over both; write these to C:\FrTest\logs\claude-before.txt, and keep a copy of .claude.json in C:\FrTest\backup\claude.json.before (not in the logs folder, so 9-collect.cmd does not send it; the session never prints or opens it).
+--- bar: Every change made on the PC has a recorded yes before it is made, and its undo is done in R7-03 (or kept with the owner's yes).
+--- evidence: C:\FrTest\logs\approvals.txt (change, yes/no, time), R7-03's undo log, C:\FrTest\logs\claude-before.txt (check 23).
+--- cost_usd: 0
+--- cost_range: 0-0
+--- cost_basis: no model call
+--- platform: windows
+--- status: firm
+--- covers: []
+--- from: ["verification 20 Dec"]
+--- sources: ["Hard rules (task)", "questions Q9"]
+--- never_cut: true
+--- optional: false
+--- cut_rank: null
+--- unsure: 
+--- conditional: 
+--- never_cut_reason: hard-rule guard (cost 0): every change to the owner's PC needs his yes first; precedes the never-cut R6-W08 and R6-W16
+--- OWNER: {
+"id": "R6-W20",
+"title": "You approve each change to your PC, one by one",
+"how": "Before the Windows set-up starts, you see the list of changes (sleep setting, Remote Control, a test folder, saved keys, test install and uninstall, Docker mode and others) and say yes or no to each.",
+"pass": "Every change made on the PC had your recorded yes first, and each is undone at the end, or kept with your yes. A no skips the check that needs it.",
+"cost_usd": 0,
+"status": "firm",
+"must_run": true,
+"optional": false,
+"platform": "windows"
+}
+============================== R6-W17
+--- id: R6-W17
+--- run: R6
+--- area: Claude subscription
+--- feature: Settings switched to the Claude subscription and one task run on Windows (G item 6; Q4 answered yes)
+--- why_at_risk: G item 6 is optional (NEXT-SESSION.md:1778-1785). On a subscription, Claude Code's Write and Edit write on this computer by path (UPDATE-LOG.md:1903-1906). Claude Code on Windows may need Git Bash (CLAUDE_CODE_GIT_BASH_PATH); the repository mentions this nowhere.
+--- method: On the owner's Windows PC, route A (Remote Control, folder C:\FrTest) or route C (the owner with the checklist and launchers); see the Windows section.
+
+Q4 was answered yes on 21 Dec: the owner pastes the subscription token in Settings -> Accounts and keys himself, never in chat (route A's click list has the step); without it this item is recorded as not tried. If money runs short it is cut at rank 7 of the cut order.
+
+Claude Code's own files (check 23): the subscription route runs Claude Code through the Agent SDK with the person's home folder (packages/runtime/src/agent/sdk.ts:629-636 builds the run's environment from claudeCodeEnv, which keeps HOME, USERPROFILE, HOMEDRIVE and HOMEPATH (:1679-1686); nothing in packages/ sets CLAUDE_CONFIG_DIR), so this check writes Claude Code's own files in the owner's Windows user folder, %USERPROFILE%\.claude and %USERPROFILE%\.claude.json, the files his own Claude Code uses; the app does not keep them apart (a fault for fixing; Q9's list names it). R6-W20 records them before this check. Right after it, record what changed: list .claude's top level and its projects and sessions folders again, name every new file and folder, take .claude.json's sha256 again and say whether it changed, and run R6-W02's names-only findstr over "%USERPROFILE%\.claude\*" and "%USERPROFILE%\.claude.json" as before the check (a file that matches now and did not before is a finding, named and never opened; his own Claude Code may keep its own sign-in there, so only a new match counts). Write it to C:\FrTest\logs\claude-after.txt (names and hashes only). R7-03 removes only what this check added.
+
+Source steps (map-windows.json W-17): Settings -> switch to the Claude subscription, sign in, run one small coder task. If W-03 showed Git missing, run it once without Git on the search path too.
+--- bar: The task runs, or a plain sentence says what is missing and how to get it.
+--- evidence: Screenshots, session log, C:\FrTest\logs\claude-before.txt and claude-after.txt (names and hashes only; check 23).
+--- platform: windows
+--- status: draft
+--- unsure: Whether the token pasted on the PC is accepted there. The sign-in screen names. Whether Git Bash is needed. CLAUDE_CONFIG_DIR would not keep the files apart even if it were set: claudeCodeEnv drops every variable whose name starts with CLAUDE or CCR_ (packages/runtime/src/agent/sdk.ts:1729 'const HOST_CLAUDE_ENV = /^(CLAUDE|CCR_)/i;', :1746 'if (HOST_CLAUDE_ENV.test(k)) continue;'; packages/runtime/test/sdk-driver.test.ts:1171-1172 expects CLAUDE_CONFIG_DIR to be absent from the run's environment), so setting it is not planned (check 23).
+--- sources: ["docs/status/handoff/NEXT-SESSION.md:1778-1785", "docs/status/UPDATE-LOG.md:1903-1906", "docs/status/COST.md:104-117", "map-windows.json W-17"]
+--- cost_basis: 0.05-0.1 (the subscription runs cost USD 0 on the key; critic calls about USD 0.06, COST.md:104-117)
+--- from: ["W-17", "X-11", "U-078"]
+--- cost_usd: 0.1
+--- cost_range: 0.05-0.1
+--- covers: ["S4-05"]
+--- optional: false
+--- cut_rank: 7
+--- never_cut: false
+--- conditional: 
+--- never_cut_reason: 
+--- OWNER: {
+"id": "R6-W17",
+"title": "Settings switched to the Claude subscription, then one task runs",
+"how": "On Windows, after you paste your subscription token yourself, switch Settings to the Claude subscription and run one small coder task; if Git was found missing earlier, once more with Git hidden.",
+"pass": "The task runs, or a plain sentence says what is missing and how to get it.",
+"cost_usd": 0.1,
+"status": "draft",
+"must_run": false,
+"optional": false,
+"platform": "windows"
+}
+============================== R7-03
+--- id: R7-03
+--- run: R7
+--- area: Logistics: clean-up on Linux and the owner's PC
+--- feature: Stop what step 4 started, delete keys, keep evidence
+--- why_at_risk: Step P skipped its clean-up: the vault with its key and token is still in /home/frp/fr-p. NEXT-SESSION Environment facts say never pkill -f.
+--- method: Linux: 1. Quit the app with the tray's Quit (as a test), then stop every PID left in logs/pids.txt (Chromium, vite, stalonetray, Xvfb, dockerd). 2. Delete the step 4 profiles (vault included): /home/frp/fr-4, fr-4b, fr-4c (if made), fr-4p, fr-4s, fr-4s2, fr-4-rehearsal, fr-4-nokey and the AppImage and scratch profiles made in step 4, and the Chromium profile folder. /home/frp/fr-p is not touched, except that with the owner's yes to Q12 its vault files (vault.json or vault.<profile>.json and vault.key, packages/vault/src/file.ts:18, :60-80) are deleted and nothing else there; without that yes it stays as it is. Before and after, `ls -laR /home/frp/fr-p | grep -v ' \.\.$' | md5sum` is compared with the 10:15 UTC baseline e2f78c2ce891c60a698439349a7c7c43 (R0-02; with Q12 yes, just before the vault files are deleted). List the shared state that FORERUNNER_HOME does not separate (check 22): the Agent SDK's files on the subscription route (/home/frp/.claude, /home/frp/.claude.json, /tmp/claude-30033), frp's webview storage (~/.local/share/app.forerunner.desktop), the tsx cache (/tmp/tsx-30033) and Docker (step 7). Remove the Agent SDK files that step 4 made; the webview storage and the tsx cache are listed for the owner and removed only with his OK, since step P's profile shares them. 3. Run the final secret scan (R0-06's scan) and the final backup. 4. Save repo-after.json (L-07). 5. forerunner-sandbox, only if Q2 was yes: undo each setup commit of R0-12 and R1 line 25 (docs/runbook.md) on main with a reverting commit through the contents API (each listed in ids.json); check that the reverting commits R6-W05 and R6-W14 made right after their Windows checks are on main (listed in ids.json) and do not make them again (if one is missing, revert that file now and record it); never force-push or rewrite history; make or delete no branch of the runner's own. Whatever Q2 said, leave the app's own task branches, pull requests and merges into main (R1's normal work, as step P's #65-#74) as they are (L-07). Leave R5c-18's U-028 task and its pull request (with the runner's conflicting commit) unmerged for the owner. Leave the sandbox lab's task pull requests (R4-01, R4-02's Q2-yes route, R4-03, R4-05) and R5c-07 step 4's open and unmerged, with their branches: they are the app's own work, kept open by 'You press Merge' (set before R4-01). Leave R6-22's merged tasks and their branches (both people on Linux) as they are. Leave the Windows run's pull requests (open: the Windows together project keeps the default 'You press Merge') and its one status issue (R6-20) as they are. Ask the owner to delete FORERUNNER_TEST_GITHUB_TOKEN_B and FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN from the environment settings and, if he wants, to revoke both tokens (by name only; the session never reads them). Anything a defect let the app write to forerunner-sandbox where it must not (R4-03's stop rule: a commit on main, a hook-ran branch, a branch for step 8's task) stays as it is until the owner says how to undo it; a revert or branch deletion by the runner needs his yes. 6. Set the app cap back. 7. Free the disk: the step 4 docker data folder; step P's docker data only with the owner's OK.
+
+Owner's PC (each step as approved in R6-W20): 1) Quit the test Forerunner from the tray; start nothing with FORERUNNER_WEBVIEW_DEVTOOLS_PORT again. 2) `cmdkey /delete` only the forerunner-step4 entries (and the forerunner-step4nogit entries of R6-W03, and the forerunner-step4b entries of R6-W16b's second test profile, if it was made); compare the remaining names with cred-names-before.txt. 3) `reg delete HKCU\Environment /v FORERUNNER_HOME /f`, remove any other FORERUNNER_* user variables, then sign out and in. 4) Reinstall the MSI the owner ran before step 4 (matched by the sha256 recorded in set-up, Q1), or keep the test build only with the owner's yes. 5) Undo every PC change in the R6-W20 list (each with its undo). 5b) Claude Code's own files (check 23): by R6-W17's after-record (C:\FrTest\logs\claude-after.txt), remove only the files and folders the subscription check added under %USERPROFILE%\.claude, each listed by name; never put .claude.json back wholesale; show the owner the kept copy (C:\FrTest\backup\claude.json.before) and what changed (whether .claude.json's sha256 changed), and he decides what to do with it. 6) The voice folder, by R6-W01's record C:\FrTest\logs\voice-before.txt: if it shows no dependencies\voice folder before step 4 and R6-W21 made one, remove it if it is still there; if it shows one (the owner's own voice download), check that it is there (put back from C:\FrTest\backup\voice after R6-W13, if that uninstall ran), leave it and tell the owner. A reinstall over a build keeps the downloads; only a real uninstall removes <install>\dependencies (U-067, UPDATE-LOG.md:3722-3723), which is why R6-W13 keeps a copy or skips its uninstall. 7) Delete C:\FrTest\drive (the CDP drivers); keep C:\FrTest\shots and logs; keep C:\FrTest\backup (with the voice copy, if R6-W13 made one) until the owner has opened his own app, seen his projects and, if he had voice, seen his voice folder back.
+--- bar: pgrep -u frp finds nothing. No vault.* file exists under /home/frp/fr-4, /home/frp/fr-4b, /home/frp/fr-4c, /home/frp/fr-4p, /home/frp/fr-4s, /home/frp/fr-4s2, /home/frp/fr-4-rehearsal, /home/frp/fr-4-nokey or the AppImage and scratch profiles made in step 4. /home/frp/fr-p is unchanged: `ls -laR /home/frp/fr-p | grep -v ' \.\.$' | md5sum` prints the 10:15 UTC baseline e2f78c2ce891c60a698439349a7c7c43 (with Q12 yes: it prints it just before the vault files are deleted, and afterwards only those files are gone). Every setup commit (Q2 yes only) is undone by a reverting commit on main, with no force-push; the app's own branches, pull requests and merges are left, the sandbox lab's pull requests open and unmerged. Nothing a defect wrote is undone without the owner's recorded yes; R5c-18's U-028 pull request is left unmerged. The secret scan finds 0 files. Evidence and backup are kept. At least 10 GB of disk is free. On the PC: no forerunner-step4 entry is left, the forerunner-default names equal cred-names-before.txt, FORERUNNER_HOME is gone, the owner's own app shows his projects, and the install's dependencies\voice folder agrees with R6-W01's voice-before.txt: one that was there before step 4 is there (put back after R6-W13 if its uninstall ran) and the owner is told; one that R6-W21 made in step 4 is gone. Under %USERPROFILE%\.claude only the files and folders R6-W17 added are gone, .claude.json was not put back wholesale, and the owner has seen the kept copy and what changed (check 23).
+--- evidence: logs/cleanup.txt (pgrep, ls, df output), final secret scan.
+--- platform: linux, windows
+--- status: firm
+--- unsure: Nothing major.
+--- sources: ["/tmp/frbench/real-project-plan.json (guards: delete /home/frp at the end)", "docs/status/handoff/NEXT-SESSION.md:1927", "map-driver.json L-11"]
+--- cost_basis: 0
+--- from: ["L-11"]
+--- cost_usd: 0
+--- cost_range: 0-0
+--- covers: []
+--- never_cut: false
+--- optional: false
+--- cut_rank: null
+--- conditional: 
+--- never_cut_reason: 
+--- OWNER: {
+"id": "R7-03",
+"title": "Clean-up: stop everything step 4 started, delete keys, keep the evidence",
+"how": "Quit all, delete test profiles and keys, undo set-up and approved PC changes, scan for secrets, reinstall your build; you delete the two settings you added for step 4 and may revoke those two tokens.",
+"pass": "Nothing running; no test keys left; step P profile unchanged (keys gone only if you allowed); set-up files undone without rewriting history; scan finds 0 files; evidence kept; your projects and voice folder as before.",
+"cost_usd": 0,
+"status": "firm",
+"must_run": false,
+"optional": false,
+"platform": "linux, windows"
+}

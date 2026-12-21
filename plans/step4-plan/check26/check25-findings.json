@@ -1,0 +1,98 @@
+{
+ "planCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "plan.v4.json items[R6-W17] method steps (4), (5) and (8) and its bar; R6-W20; runs[R6].stops[5]; the matching owner text (owner/items-1.json R6-W17) and the page card",
+    "problem": "The switch-back and the log check name only the first Windows profile. On the R6-W16b yes route the paid Windows items, R6-W17 among them, run in C:\\FrTest\\home2 under forerunner-step4b. There, the cmdkey removal points at the wrong entry, so the subscription token stays saved in step4b and the read-back 'Claude: connected (API key)' cannot pass. The log check reads home's daemon-shell.log, whose older lines show the API-key route, so it can pass when it should fail. The plan names home2 only for the prefix scan. Step (4)'s second run 'without Git on the search path' has the same gap if it reuses R6-W03's no-Git launch (FORERUNNER_HOME=C:\\FrTest\\nogit-home, profile step4nogit). The token would then be saved in a profile that the switch-back never removes and that neither scan searches.",
+    "evidence": "R6-W17 (5): 'deletes exactly the forerunner-step4 entry for anthropic_subscription_token with cmdkey /delete (the test profile keeps its keys in Credential Manager under forerunner-step4 ...)'. (8): \"its 'billing source picked' line in C:\\FrTest\\home\\logs\\daemon-shell.log\". runs[R6].stops[4]: 'With his yes, he types the key and the test token once more, in the second Windows test profile (a fresh one, C:\\FrTest\\home2 ...), and the paid Windows items go on there'. R6-W16b: 'Credential Manager entries under forerunner-step4b'. The bar names home2 only for the scan: 'finds 0 files under C:\\FrTest\\home (and C:\\FrTest\\home2 on that route)'. (4): 'once more without Git on the search path'. R6-W03 sets FORERUNNER_HOME=C:\\FrTest\\nogit-home (profile step4nogit). find-test-token.ps1 searches only 'C:\\FrTest\\home*'.",
+    "fix": "In R6-W17 (5), (8), the bar, R6-W20 and stop 5, refer to the profile the check ran in: forerunner-step4, or forerunner-step4b on the home2 route, with its own logs\\daemon-shell.log. Also say that the no-Git run keeps that profile's FORERUNNER_HOME and changes only PATH. If the no-Git run uses nogit-home, add the step4nogit entry to the cmdkey removal and nogit-home to both scans.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json items[R6-W17] step (8); runs[R6].stops[5]; windows.options[C] owner_clicks (route C clicks 6-7) and the route C launcher list in verification.v4_fix25.lists",
+    "problem": "On route C the session gets the logs only at the end, through 9-collect.cmd. So step (8)'s check that the next paid task used the API key, and R6's sixth stop, cannot act before the later paid Windows items run. If the switch-back failed, every later paid item on route C would use the subscription before anyone sees the log. None of the route C launchers covers step (8).",
+    "evidence": "stops[5]: \"After R6-W17, the first paid Windows task's 'billing source picked' line in daemon-shell.log shows the subscription route ... stop R6 and ask the owner\". The route C launchers listed are record-before, remove-test-token, record-after and find-test-token, with nothing that reads daemon-shell.log. On route C the logs reach the session only at click 7 (9-collect.cmd).",
+    "fix": "Add a route C launcher that prints only the kind and driver from the newest 'billing source picked' line in the profile's daemon-shell.log. Add a checklist stop after the first paid task that follows R6-W17: stop if it prints subscription/sdk, or if 'Claude: connected (API key)' and the one-key sentence were not seen after the restart.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "owner/items-1.json R6-W17 pass and how; page R6-W17 card (page.txt lines 782-783)",
+    "problem": "The owner wording does not match what the screen shows, and the card gives the steps in the wrong order. After the token is removed and the app restarts, only the API key is saved. The credential policy section then shows the single sentence for one saved key, not the 'API key only' choice, because the radio menu appears only when both credentials are saved. The card says the token is removed and then 'API key only' is set. The method sets 'API key only' first, while both credentials are still saved.",
+    "evidence": "Owner pass: \"Then the token is gone, 'API key only' shows\". Card: \"then the token is removed and 'API key only' set\". Method (5): \"while both credentials are still saved, 'Which Claude does the work' is set to 'API key only'\". Code: credential-policy-view.ts:621 shows the menu only when both are saved; :656-664 gives the single sentence; CredentialPolicySection.tsx:136-230 renders view.single in place of the radio menu.",
+    "fix": "Owner pass: \"'API key only' is chosen while both are saved; after the token is removed, Settings says only your API key is saved and Claude shows connected (API key)\". Card: change the order to \"'API key only' set, then the token removed\".",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json items[R6-W02] step (4) and its home2 sentence; items[R6-W17] steps (1) and (7) (the findstr prefix scans)",
+    "problem": "Each prefix scan runs 'findstr /s /m /l /g:' on a pattern file that holds two case-sensitive literals of different lengths ('sk-ant-' and 'github_pat_'). findstr has a long-known fault: with several case-sensitive literal search strings of different lengths, it can miss matches. So the leak scan could report 0 files when there is a match.",
+    "evidence": "All four scans use '/l /g:\"C:\\FrTest\\logs\\scan-patterns.txt\"' without /i. The pattern file lists 'sk-ant-' (7 characters) and 'github_pat_' (11 characters).",
+    "fix": "Add /i to each findstr prefix scan, since the fault is not seen with case-insensitive search. Or run one findstr per pattern.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ },
+ "pageCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "Page: route A's click list (plan windows.options[A].owner_clicks 11-12), question 4, and the R6-W17 card. Plan: R6-W17 method step (7).",
+    "problem": "On route A, the recommended route, the owner is never told that he will paste his subscription token a second time, into a PowerShell prompt on his PC. The plan's step (7) has him run find-test-token.ps1 himself on both routes. Only route C's click list mentions it. On the route he is most likely to use, he would be asked, with no warning, to paste the token into a script that searches his own .claude folder for it. The page describes the token handling as 'paste ... only when I say that check is next' and 'never in chat'.",
+    "evidence": "Plan R6-W17 step (7): 'Then the owner runs C:\\FrTest\\logs\\find-test-token.ps1 himself (right-click -> Run with PowerShell): it asks him to paste the same subscription token into a hidden prompt'. Page route C (line 1066): 'right-click C:\\FrTest\\logs\\find-test-token.ps1 -> Run with PowerShell and paste the same token into its hidden prompt'. Page route A click (line 1054) ends at '... then say yes when I ask to remove the token from the test profile, and look at both on screen.' On the page, 'find-test-token', 'hidden prompt' and 'PowerShell' appear only in route C's line 1066. They are not in Q4 (line 33) or in the R6-W17 card (lines 782-783). The plan does not say who puts find-test-token.ps1 on the PC on route A. For make-scan-patterns.cmd it does: 'route A: the session puts it there and runs it'.",
+    "fix": "Add a sentence to route A's click 11 (plan and page): 'After the switch-back, right-click C:\\FrTest\\logs\\find-test-token.ps1 -> Run with PowerShell and paste the same token into its hidden prompt; it prints only file names and a count.' Add a short mention to Q4 and to the R6-W17 card. In R6-W17 or R6-W02, say that on route A the session puts find-test-token.ps1 in C:\\FrTest\\logs.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Plan runs[R6].stops[5] and R6-W17 step (8); page Q4, R6-W17 card and the Windows money rule; route C (windows.options[C])",
+    "problem": "The new stop-and-ask after R6-W17 is not explained, and on route C it cannot happen while the run is going. (a) Neither the plan nor the page says what a yes or a no means for the owner, or which Windows checks run either way. The page does not mention this stop at all, only that 'the next task must use the API key'. (b) On route C the session cannot read daemon-shell.log while the run is going, and no launcher or checklist step reads the 'billing source picked' line. The logs reach the session only at the end, through 9-collect.cmd. By then R6-W14, R6-W19, R6-19, R6-20 and R6-W21 would already have run, on the subscription, if the switch-back had failed.",
+    "evidence": "runs[R6].stops[5]: 'After R6-W17, the first paid Windows task's 'billing source picked' line in daemon-shell.log shows the subscription route (\"kind\":\"subscription\", \"driver\":\"sdk\") instead of the API key: stop R6 and ask the owner (check 25).' It says nothing about what follows a yes or a no. R6-W17: 'the session reads only that line ... On route C the owner's launchers do these steps when the checklist page says so: record-before.cmd (1), remove-test-token.cmd (5), record-after.cmd (6 and the prefix scan) and find-test-token.ps1'. No launcher is listed for step (8). Route C risks: 'exact timings and live log reading are not possible'. Route C click 7: 'At the end double-click 9-collect.cmd: it zips the logs'. Page line 33: 'and the next task must use the API key.' Page line 783: 'the next task uses the key'. Neither line says what happens if it does not.",
+    "fix": "In runs[R6].stops[5] and next to Q4 on the page, say what his yes and his no each mean (for example: yes, the remaining paid Windows checks run after the token is removed again and checked; no, they are reported as not tried) and that the free Windows checks run either way. For route C, add a launcher or checklist step after the next paid task that prints only the kind and driver of the last 'billing source picked' line, and that the owner sends before going on. Otherwise say that on route C this check is judged only afterwards.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Plan R6-W17 method steps (5) and (8); R6-W20's token entry; Q4.why",
+    "problem": "If the owner says yes at R6-W16b's stop-and-ask, the paid Windows checks, R6-W17 included, run on the second Windows test profile: C:\\FrTest\\home2, with Credential Manager entries under forerunner-step4b. R6-W17 still names only the first profile, both for removing the token and for the log check. On that route the session would read C:\\FrTest\\home\\logs\\daemon-shell.log. That log is no longer written, and its last picks are R6-W16b's API-key runs, so step (8) would pass falsely. Step (5) would also aim cmdkey /delete at a forerunner-step4 subscription entry that does not exist.",
+    "evidence": "R6-W16b method: 'With his yes, the paid Windows items go on in the second Windows test profile, a fresh one (check 18): C:\\FrTest\\home2 with {\"version\":1,\"profile\":\"step4b\"} ... (Credential Manager entries under forerunner-step4b'. R6-W17 step (5): 'deletes exactly the forerunner-step4 entry for anthropic_subscription_token with cmdkey /delete'. Step (8): 'its 'billing source picked' line in C:\\FrTest\\home\\logs\\daemon-shell.log'. In R6-W17's method, 'step4b' appears 0 times, and 'home2' appears once, only in step (7)'s prefix scan ('(and \"C:\\FrTest\\home2\\*\" on that route)'). dirs.rs:143 puts the logs at <FORERUNNER_HOME>/logs.",
+    "fix": "In R6-W17 steps (5) and (8), name the profile in use: 'forerunner-step4 (forerunner-step4b on R6-W16b's yes route)' and 'C:\\FrTest\\home\\logs\\daemon-shell.log (C:\\FrTest\\home2\\logs\\daemon-shell.log on that route)'. Make the same change in R6-W20's token entry and in Q4.why.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Page 'Changes on your PC' list (owner Q9 list; plan questions[Q9].question) versus plan R6-W20's list",
+    "problem": "Decision U1(e) has the token's save and removal named in R6-W20's list of PC changes. The plan's R6-W20 list now names it, but the list the owner actually approves on the page (Q9) does not. Its Credential Manager line names only the entry groups, and nothing says that the subscription token is saved there for one check and then deleted with cmdkey.",
+    "evidence": "R6-W20 method: 'the subscription token in the test profile (Credential Manager, forerunner-step4), saved only inside R6-W17: pasted at its start and removed right after its one task, with 'API key only' set and both read back'. The page list item reads only: 'Windows Credential Manager entries named forerunner-step4 and forerunner-step4nogit, and forerunner-step4b if a second Windows test profile is made'. plan Q9.question contains no mention of the subscription token.",
+    "fix": "Add the token line to owner Q9's list and plan Q9, for example: 'your subscription token saved in the test profile only for the subscription check, and removed right after its one task'.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan windows.items_by_option entry for R7-03",
+    "problem": "plan[2] was about the same thing for R6-W17: on route C, a step that needs launchers should say 'yes, with the launcher'. R7-03 now needs the launcher record-end.cmd on route C, but its entry is still plain 'yes'.",
+    "evidence": "items_by_option: {\"item\": \"R7-03\", ..., \"A\": \"yes\", \"C\": \"yes\"}. R7-03 step 5b: 'take an end record with the same command as R6-W17's after-record (route C: record-end.cmd)'. Route C click 6: 'at the clean-up, record-end.cmd (the end record)'.",
+    "fix": "Set R7-03's route C entry to 'yes, with the launcher'.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page Q4 (line 33), route A click 11 (line 1054), route C click 6 (line 1066) versus the R6-W17 card (line 782) and plan step (4)",
+    "problem": "The new wording says the switch-back comes 'right after its one task'. The same check can run two tasks: the card says 'twice if Git was missing', and the plan's step (4) adds a second run. The page therefore gives two counts for one check.",
+    "evidence": "Q4: 'right after its one task the token is removed'. Route A: 'Right after its one task: Settings -> Basics ...'. Route C: 'remove-test-token.cmd right after its one task'. R6-W17 card: 'one small task runs on it (twice if Git was missing)'. Plan step (4): 'One small coder task (and, if W-03 showed Git missing, once more without Git on the search path).'",
+    "fix": "Say 'right after its task (or its second task, if Git was missing)', or drop 'one' in the three switch-back sentences.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page R7-03 card, 'Passes when' (owner items-2.json R7-03.pass)",
+    "problem": "U5 said the pass line 'adds' the .claude sentences. To stay within 35 words, the fixer instead dropped two earlier promises: the owner's projects and voice folder being checked as before, and set-up files undone without rewriting history. The plan's bar still checks both, so the owner's clean-up card now promises less than the plan tests.",
+    "evidence": "Current pass: 'Nothing running; no test keys left; step P profile unchanged unless you allowed; scan finds 0 files; evidence kept; you saw the list; only entries you agreed to are gone; every other entry is untouched.' Round 24's pass ended '...; your projects and voice folder as before.' v4_fix25 deviations: 'the pass leaves out 'set-up files undone without rewriting history' and 'your projects and voice folder as before'. The plan's R7-03 method and bar keep all of them.'",
+    "fix": "Put back 'your projects and voice folder as before', shortening elsewhere (for example 'saw the .claude list; only agreed entries gone, the rest untouched'), or allow the card a few more words.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page R6-W17 card 'Passes when' (owner items-1.json R6-W17.pass)",
+    "problem": "The card says 'API key only' shows after the token is gone. In the app, that menu shows only while both credentials are saved. After the removal the section shows the one-key sentence instead, so 'API key only' is read back before the removal, not after it.",
+    "evidence": "Card: 'Then the token is gone, 'API key only' shows, the next task uses the key'. Plan step (5): ''API key only' ... 'Saved' and the selection are read back with a screenshot. Then the token is removed ... 'Which Claude does the work' the one-key sentence 'Only your API key is saved: ...''. credential-policy-view.ts:621 const both = savedKinds.includes(\"subscription\") && savedKinds.includes(\"api_key\"); :656-664: without both, the section shows a single sentence and no choice.",
+    "fix": "For example: ''API key only' is saved, then the token is removed and the app says only your API key is saved; the next task uses the key'.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ }
+}

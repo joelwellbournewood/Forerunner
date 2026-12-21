@@ -1,0 +1,37 @@
+"""Check 26 fix round: apply the lead's decisions V1-V6 on the step 4 plan.
+
+Reads the pre-round copies in check26/backup/ (plan.v4.json, gen_page.py, owner/*.json including both revise-summary
+files; every file md5-checked against check26/backup/MD5SUMS and against the sums written here; gen_v4_md.py and
+step4-test-plan.r25.html are only md5-checked). It first checks that checks 18 to 25 are in place in those copies:
+fix18's to fix25's mutation code (and their plain asserts, wrapped in chk_try) run in a check-only mode, and the few
+checks that a later round replaced are listed by name (GONE_START25, GONE18_BY_25 to GONE24_BY_25, GONE25_IN_25, on
+top of the lists earlier rounds pinned) and must each be a change that verification.v4_fix25's applied list names
+(ASSERT_TAG_WHERE26 maps the one whose name differs). Then it asserts every old text before replacing it, applies
+V1-V6, recomputes the runs and totals with the make_v4 formulas (no run or total changes this round), regenerates every
+text that quotes the totals, counts or hours, recomputes the owner coverage statuses, counts and by_area, records
+verification.v4_fix26, runs the earlier self-checks (adapted only where V1-V6 replace what they pinned, each adaptation
+marked 'check 26' and named in v4_fix26.lists['earlier self-checks changed']) plus this round's, and only then writes
+the live files: plan.v4.json, gen_page.py, owner/coverage.json, owner/items-0.json, owner/items-1.json,
+owner/items-2.json, owner/plain-questions.json, owner/plain-runs.json, owner/plain-fixes.json,
+owner/plain-cut-order.json, owner/revise-summary.json and owner/revise-summary.raw.json. Re-runnable: every run starts
+from the backup copies, and every file is written in the exact format of its backup copy.
+
+V1: R6-W17 names the test profile in use wherever it removes the token or reads the log: forerunner-step4 with
+    C:\\FrTest\\home\\logs\\daemon-shell.log, or, on R6-W16b's yes route, forerunner-step4b with
+    C:\\FrTest\\home2\\logs\\daemon-shell.log (steps (5) and (8), the bar, R6-W20's token entry, R6's sixth stop, question
+    4's why, the owner's card). The second run without Git keeps that profile's FORERUNNER_HOME and changes only PATH.
+    Step (8) reads only the newest 'billing source picked' line written after the switch-back (a time mark).
+V2: route C gets check-route.cmd (prints only 'OK: API key' or the STOP line), in route C's click 6 and the launcher
+    list; the checklist stops there on STOP or if the API-key screens were not seen.
+V3: R6's sixth stop and the owner's question 4 say what his yes and his no mean.
+V4: route A's click 11 adds the second paste into find-test-token.ps1; question 4 and the R6-W17 card mention it; the
+    session puts find-test-token.ps1 in C:\\FrTest\\logs on route A.
+V5: the nits (the owner's R6-W17 card in the app's order, findstr /i and why, question 9's token entry, R7-03's route C
+    cell, the switch-back sentences, the R7-03 card's promises with a 45-word limit for that card only).
+V6: the app cannot remove a saved Claude credential: a finding in R6-W17, a known limit, a plain note under the
+    R6-W17 card (owner/plain-runs.json card_note, shown by gen_page.py).
+No change adds a model call; every item's cost and every total stay as check 25 left them.
+
+Run: python3 -I check26/fix26.py
+Then: python3 -I gen_v4_md.py; python3 -I gen_page.py <plan-dir> <page.html>; python3 -I check26/page_selfcheck.py <page.html>
+"""

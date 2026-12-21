@@ -1,0 +1,37 @@
+"""Check 24 fix round: apply the lead's decisions T1-T9 on the step 4 plan.
+
+Reads the pre-round copies in check24/backup/ (plan.v4.json, gen_page.py, owner/*.json including both revise-summary
+files; every file md5-checked against check24/backup/MD5SUMS and against the sums written here; gen_v4_md.py and
+step4-test-plan.r23.html are only md5-checked). It first checks that checks 18 to 23 are in place in those copies:
+fix18's to fix23's mutation code (and their plain asserts, wrapped in chk_try) run in a check-only mode, and the few
+checks that a later round replaced are listed by name (GONE_START23, GONE18_BY_23 to GONE22_BY_23, GONE23_IN_23, on
+top of the lists check 23 pinned) and must each be a change that verification.v4_fix23's applied list names
+(ASSERT_TAG_WHERE24 maps the seven whose name differs). Then it asserts every old text before replacing it, applies
+T1-T9, recomputes the runs and totals with the make_v4 formulas, regenerates every text that quotes the totals, counts
+or hours, recomputes the owner coverage statuses, counts and by_area, records verification.v4_fix24, runs the earlier
+self-checks (adapted only where T1-T9 replace what they pinned, each adaptation marked 'check 24' and named in
+v4_fix24.lists) plus this round's, and only then writes the live files: plan.v4.json, gen_page.py,
+owner/coverage.json, owner/items-0.json, owner/items-1.json, owner/items-2.json, owner/plain-questions.json,
+owner/plain-runs.json, owner/plain-fixes.json, owner/plain-cut-order.json, owner/revise-summary.json and
+owner/revise-summary.raw.json. Re-runnable: every run starts from the backup copies, and every file is written in the
+exact format of its backup copy.
+
+T1: R6-W17 takes the .claude before-record immediately before it starts and the after-record right after it ends;
+    R6-W20 only names the step. R7-03 lists the new entries and removes only those the owner agrees to.
+T2: no copy of .claude.json in the PC's FrTest folder (only its sha256 and size in the logs); the one copy sits in his
+    user folder as .claude.json.before-step4, never opened, printed or sent; R7-03 says where it is.
+T3: question 4, question 9's line and the page's Windows intro say he decides about .claude.json; 'each has an undo'
+    gets 'except .claude.json, which you decide about'.
+T4: R3b-08 always runs (no longer conditional or a fallback); its USD 0.35 moves from conditional to planned.
+T5: R6-19 (gen-site) and R6-W09 (hooks-site) keep app-made projects, each seeded after a priced first run (about USD
+    0.12 each, added to the item's cost). These two runs are the only model calls this round adds.
+T6: after R6-W17, R6-W02's names-only token scan runs again over the test homes and the new or changed .claude files.
+T7: Run 1's summary and R0-04's title and feature: every step the stand-in can do was rehearsed.
+T8: a failing docker test never moves the Windows run to route C (start Docker Desktop, run the test again); if Docker
+    is absent, nothing is installed and the Docker items are recorded as not tried.
+T9: the nits (R5c-23's files and lines, R7-03's six throwaway profiles, R6-W07's states, R1-17's 3 s, R6-W16b's pass,
+    'Part done:' for R0-03 and R0-11, R0-17's pass, R0-04's how; the 80% quotes re-read, unchanged).
+
+Run: python3 -I check24/fix24.py
+Then: python3 -I gen_v4_md.py; python3 -I gen_page.py <plan-dir> <page.html>; python3 -I check24/page_selfcheck.py <page.html>
+"""

@@ -1,0 +1,35 @@
+"""Check 25 fix round: apply the lead's decisions U1-U5 on the step 4 plan.
+
+Reads the pre-round copies in check25/backup/ (plan.v4.json, gen_page.py, owner/*.json including both revise-summary
+files; every file md5-checked against check25/backup/MD5SUMS and against the sums written here; gen_v4_md.py and
+step4-test-plan.r24.html are only md5-checked). It first checks that checks 18 to 24 are in place in those copies:
+fix18's to fix24's mutation code (and their plain asserts, wrapped in chk_try) run in a check-only mode, and the few
+checks that a later round replaced are listed by name (GONE_START24, GONE18_BY_24 to GONE23_BY_24, GONE24_IN_24, on
+top of the lists earlier rounds pinned) and must each be a change that verification.v4_fix24's applied list names
+(ASSERT_TAG_WHERE25 maps the three whose name differs). Then it asserts every old text before replacing it, applies
+U1-U5, recomputes the runs and totals with the make_v4 formulas (no run or total changes this round), regenerates every
+text that quotes the totals, counts or hours, recomputes the owner coverage statuses, counts and by_area, records
+verification.v4_fix25, runs the earlier self-checks (adapted only where U1-U5 replace what they pinned, each adaptation
+marked 'check 25' and named in v4_fix25.lists) plus this round's, and only then writes the live files: plan.v4.json,
+gen_page.py, owner/coverage.json, owner/items-0.json, owner/items-1.json, owner/items-2.json,
+owner/plain-questions.json, owner/plain-runs.json, owner/plain-fixes.json, owner/plain-cut-order.json,
+owner/revise-summary.json and owner/revise-summary.raw.json. Re-runnable: every run starts from the backup copies, and
+every file is written in the exact format of its backup copy.
+
+U1: on Windows the subscription is used only inside R6-W17. The token is pasted only when the session says R6-W17 is
+    next (route A's click 11, route C's new click 6); until then the test profile holds only the API key, which the
+    default rule uses. R6-W17: before-record, paste, the subscription rule read back, one small task, switch-back
+    ('API key only' read back, the token's entry removed with his yes, 'Claude: connected (API key)' read back),
+    after-record, scans. The next paid Windows task's daemon log must show the API-key route, else R6 stops.
+U2: R7-03 takes an end record and removes only the .claude entries traced to the check, and only with his yes; the
+    owner's question 4, question 9 and the page's Windows intro say so.
+U3: the token-prefix findstr commands read a pattern file (/g:); the prefix scan is the leak test only in the test
+    homes; a PowerShell script the owner runs searches for the exact token under .claude, names and a count only.
+U4: the nits (R6-W17's route C cell and the launchers, R3b-08's citation, R1-17's owner pass, revise-summary changes 13
+    and 23, R0-04's title, the never-cut line's condition, R6-W07's Docker sentence).
+U5: the page's R7-03 card: the new .claude entries and the owner's yes.
+No change adds a model call; every item's cost and every total stay as check 24 left them.
+
+Run: python3 -I check25/fix25.py
+Then: python3 -I gen_v4_md.py; python3 -I gen_page.py <plan-dir> <page.html>; python3 -I check25/page_selfcheck.py <page.html>
+"""
