@@ -1,0 +1,82 @@
+{
+ "planCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "plan.v4.json items[R2-04].method, the last paragraph ('Before the session-budget part ...')",
+    "problem": "The plan says the task paused at the project budget stays paused when the project budget is set to 0 or raised. The code does the opposite. Both changes make that task ready again, so it runs in the session-budget part, and R7-03 then has nothing to cancel. The run is unplanned, but the CHF 0.20 session budget limits its spend.",
+    "evidence": "Method: \"set the project budget to 0 ('no budget: only the monthly cap limits its spending' ...) or raise it above the planned spend, and leave the task paused at the project budget as it is (noted; cancelled in R7-03)\". Code in wt-s4-join: (1) compose.ts wakeLimitWaits limitNow, about line 5578: \"// An unset or zero cap is no limit ... return usdMicro && usdMicro > 0 ? usdMicro : Number.POSITIVE_INFINITY;\". (2) budget-card.ts:593: \"return (await limitNow(source, projectId)) > cap;\" is true for Infinity, and also for any raise above the card's CHF 0.30. (3) roomFor (compose.ts:5581-5586) answers 'allow' when the project has no budget and the month is below 80% of CHF 40. (4) budget.set calls the limitChanged port, compose.ts:6790-6791: \"limitChanged: async (projectId) => { const woken = await wakeLimitWaits();\". budget-card.ts says the card is then \"closed with the outcome `went_on`, the task goes back to ready\". The Start's prelude (start-gate.ts:374) does the same. The only exception is a card with no_progress === true, which becomes a question instead.",
+    "fix": "Before setting the budget to 0 or raising it, cancel the paused flyer task. Use its card's 'Cancel task' (no model call) and note it, so R7-03 has nothing left to cancel. Or say plainly that the change makes that task ready, that it runs inside the CHF 0.20 session budget, and that the session bar expects it. Either way, remove 'leave the task paused ... as it is'.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json items[R2-05].method ('Variant A only' paragraph), runs[R2].setup, runs[R2].stops[2], totals.fallback_if_asked.trigger[0]; page (gen_page.py) money-check sentence",
+    "problem": "Route (ii) is now tied to a result that the named check can never produce. R0-04's rehearsal runs on the free stand-in model and its pass mark says its ledger is 0. The month's spend therefore never reaches any 80% line, and R0-04 has no step that starts a session past that line. The page tells the owner the rehearsal decides the route. In practice route (ii) can never be chosen. This finding is check 18 planCheck 1, only partly fixed.",
+    "evidence": "Trigger text: \"only if R0-04's rehearsal on the installed build shows a session started past the month's 80% line still running a task\". R0-04 method: \"Start the installed app with a separate FORERUNNER_HOME=/home/frp/fr-4-rehearsal and FORERUNNER_DAEMON_PROVIDER=fake ... Run every step 4 driver in order\". R0-04 bar: \"The rehearsal ledger is 0.\" Nothing in R0-04's steps 1-5 starts a session past an 80% line. Page: \"Only if the rehearsal shows the 80% fix not working do they run on the test profile itself\".",
+    "fix": "Tie route (ii) to a check that can show it. One option is R2-04's extra Start: on the installed build it starts a session past the project's 80% line and must run no task, and it runs before R2-05. Another is an explicit R0-04 step on the fake provider with a tiny month cap and a seeded spend. Otherwise drop route (ii) and keep route (i) only. Change the page sentence to match.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json items[R0-01].method; desktop_run_note; items[R0-17].method step (4); runs[R0].stops[5]; runs[R1].setup; overview.order",
+    "problem": "R0-01 still tells the tester to download and install a08c9618 and to write it into ids.json. Other live texts say R0's free steps run on 037648c9, which is already installed (R0-17 done). A tester who follows R0-01 as written would remove the fix build, install the older one, and record a08c9618 in ids.json, the file that names the build Windows installs. Fallback branches to a08c9618 also remain, though R0-17 is done.",
+    "evidence": "R0-01: \"Commit a08c96180b6100f772b38f79de745bc7de1b0ddf. Desktop app run 50646573290 ... Download artifacts desktop-ubuntu-22.04 and desktop-windows-latest ... apt purge the old forerunner package, install the new .deb.\" desktop_run_note: \"50646573290 is the Desktop app run of a08c9618 ... R0 installs it.\" R0-17: \"Status (check 19): done: ... pushed as 037648c9 (... Desktop app run 50743590258 ...) and installed here on Linux on 21 Dec\", while its step (4) still says \"(after R1's lines on a08c9618)\". totals.calendar: \"R0's free steps on 037648c9 (Desktop app run 50743590258: install, identity check, ...)\". overview.order: \"R1 lines 1-28 (on the newest installed build: the fix build if R0-17 is done, else a08c9618)\".",
+    "fix": "Rewrite R0-01 for commit 037648c9 and Desktop app run 50743590258. Mark the install and ids.json as done on 21 Dec, keep the identity check against 037648c9, and download the Windows .msi from the same run. Update desktop_run_note to match. Remove the 'else a08c9618' branches from overview.order, runs[R1].setup and runs[R0].stops[5], and the 'after R1's lines on a08c9618' clause from R0-17 step (4), or mark them as history.",
+    "severity": "should_fix"
+   }
+  ],
+  "earlier_findings_not_fixed": [
+   "check 18 planCheck 1 (money route (ii) has no stated trigger) is only partly fixed. N3 added a trigger, but it names R0-04's rehearsal. That rehearsal runs on the stand-in model with ledger 0 and has no step past any 80% line, so it can never trigger route (ii) (see problem 2). All other check 18 findings (planCheck 0, 2-4; pageCheck 0-7) and lead decisions N1, N2 and N4-N12 are applied. Totals recompute exactly: planned 44.06, conditional 1.55, retry 5.00, 65.61 with the reserve (at most 73), margin 7.39, room under USD 94.80 29.19. The R3a re-pricing matches the harness: 9 x 0.1025, 6 x 0.1025, USD 3.05, caps 2 / 2.25 / 5. N5's line numbers and the 80% words match wt-s4-join."
+  ]
+ },
+ "pageCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "plan.v4.json items[R6-W16b].method (the step 'the month's 80% words (check 19)'), and its bar; page card R6-W16b ('Passes when: ... the second Start runs nothing, with the 80% words; nothing spent after the pause')",
+    "problem": "The cap reset uses fixed figures. The same method can set the cap to something other than CHF 0.30, so in those branches the reset is skipped and the second Start runs the small paid task on his PC. The page says nothing is spent after the pause. The Windows 80% words also go untested, and the bar's '0 ledger rows after the pause' fails for the wrong reason.",
+    "evidence": "Method: \"set 'Monthly spending cap' to CHF 0.30, or to the month's spend plus CHF 0.30 if any spend shows\" and \"If the first line says 'too little to wrap up', cancel and start again at spend plus CHF 0.40\". Then: \"If S is below CHF 0.24 (80% of CHF 0.30) or at or past CHF 0.30, first set 'Monthly spending cap' ... to S divided by 0.9\". Retry branch, cap 0.40, S = 0.28: 0.28 is not below 0.24 and not at or past 0.30, so no reset. 0.28 < 0.32 (80% of 0.40), so there is no 80% line (caps.ts:239-242) and runner.ts:3532-3551 runs 'Write win-notes.txt'. Same outcome with cap 0.35 (prior spend 0.05) and S = 0.26 < 0.28. Second mislabel: cap 0.40, S = 0.31 gives S/0.9 = 0.345 < 0.40, which is a lowering, but the text says 'from CHF 0.30 it is a raise, high risk, ... Confirm on this device'.",
+    "fix": "Use R2-04's form. If S is below 80% of the cap as it then stands, or at or past that cap, set it to S/0.9 rounded up to the centime. Call it a lowering (one Yes) when S/0.9 is below the cap then set, and a raise ('Confirm on this device') when it is above. Add what to do if 'Read Costs again' does not show the spend at 80\u201399%: do not press Start; record 'Windows 80% words not seen'.",
+    "severity": "must_fix"
+   },
+   {
+    "where": "plan.v4.json runs[R2].setup, runs[R2].stops[2], items[R2-05].method ('Variant A only' paragraph), totals.fallback_if_asked.trigger[0]; page stop-and-ask paragraph (twice): 'Only if the rehearsal shows the 80% fix not working do they run on the test profile itself'",
+    "problem": "Route (ii)'s condition names evidence that the named step cannot produce. R0-04 is the stand-in-model rehearsal with a zero ledger and no step that starts a session past an 80% line. The lead's R0-06 (keys and token) has no such step either. The owner is told the rehearsal checks the 80% fix, but nothing in it does.",
+    "evidence": "Trigger text: \"only if R0-04's rehearsal on the installed build shows a session started past the month's 80% line still running a task\". R0-04 bar: \"The app log contains the line 'the daemon runs on the stand-in model \"fake\"'. The rehearsal ledger is 0.\" With spending 0, the test 0 >= 0.8 x cap is false for every cap > 0, so no 80% line can be passed. The words '80%' and 'past' appear nowhere in R0-04's or R0-06's method. The deviation note says only: \"the plan's rehearsal on the installed build is R0-04's\". The only step that does start a session past an 80% line is R2-04's extra Start ('Start must end at once with the project's 80% words'), which runs before R2-05 on the same build.",
+    "fix": "Base the condition on a step that can show it. For example: 'only if R2-04's second Start (past the project's 80% line) still runs a task'. Or add one free stand-in step to R0-04 that does this and name that step. Change the page sentence to match, e.g. 'Only if the earlier 80% check shows a task still starting...'.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json items[R2-04].method, the session-budget part",
+    "problem": "The plan says the task paused at the project budget stays paused when the project budget is set to 0 or raised. The code wakes it: an unset or 0 budget counts as no limit, which is higher than the card's cap, and the month on fr-4 has room. So the session-budget part's Start runs the woken flyer task (and the ready flyer-notes task) as well as the new translation task. The plan also says this task is 'cancelled in R7-03', but R7-03 deletes the profiles and cancels no task.",
+    "evidence": "R2-04: \"Before the session-budget part, set the project budget to 0 (...) or raise it above the planned spend, and leave the task paused at the project budget as it is (noted; cancelled in R7-03).\" compose.ts:5571-5579 limitNow: \"// An unset or zero cap is no limit ... return usdMicro && usdMicro > 0 ? usdMicro : Number.POSITIVE_INFINITY;\". budget-card.ts:593: \"return (await limitNow(source, projectId)) > cap;\" (:566 says 'raised (or removed)'). roomFor (compose.ts:5581-5586) is 'allow' because fr-4's month spend is far below 80% of its cap. budget.set then wakes and prepares the task (wakeAfterLimit, 'the work made ready again is prepared'). R7-03 step 2: \"Delete the step 4 profiles ... /home/frp/fr-4\", with no task cancel.",
+    "fix": "Before removing or raising the project budget, cancel the paused task (and the flyer-notes task) on its row, or say that both wake and run within the CHF 0.20 session budget. Then make the session part's bar name the task it expects to pause at the session budget. Remove 'cancelled in R7-03' or add that step to R7-03.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json items[R6-W16b].method, the stop-and-ask after a raise to CHF 12 that cannot be confirmed",
+    "problem": "This text gives a cap figure that may no longer be true, because the cap can be reset before this point.",
+    "evidence": "\"record a finding, pause, and ask the owner before any other paid Windows item (the cap stays at CHF 0.30, about all of it spent)\". The reset just before it sets the cap to 'S divided by 0.9' (e.g. S = 0.20 gives CHF 0.23), and the retry branch uses spend plus CHF 0.40.",
+    "fix": "'(the cap stays as it was last set, about all of it spent)'.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json items[R2-05] bar, items[R2-06], items[R6-W16b] bar: '(R2-04 judges those words)'",
+    "problem": "R2-04 judges only the project's form of the 80% words. The month's form is judged on Linux nowhere, because R2-05 on fr-4b has one task. Only R6-W16b judges it, and R6-W16b is cut first if money runs short.",
+    "evidence": "R2-04's bar quotes 'the project's budget of CHF <the budget then set>: raise it in Settings.'. The month's form ('this month's cap of CHF ...: raise it in Settings, or wait for next month.', stop-words.ts lineWayOut month) is quoted only in R6-W16b's bar. R2-05's page How says 'start a CHF 1.00 research task', with no second task. R6-W16b's page tag: 'cut first if money runs short'.",
+    "fix": "Say '(R2-04 judges the project's form of these words; the month's form is judged only in R6-W16b)'. Or add a ready second task to R2-05 so Linux judges the month's form too.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json overview.order; items[R0-17].method step (4) and its 'If a suite or CI fails' sentence; items[R0-10].unsure",
+    "problem": "Hedges for work that is already done are still in the plan (they do not reach the page). R0-17 is done and live-8 is built and dry-run.",
+    "evidence": "overview.order: \"R1 lines 1-28 (on the newest installed build: the fix build if R0-17 is done, else a08c9618)\". R0-17: \"(4) When no session is running on fr-4 (after R1's lines on a08c9618)\" and \"R1's lines run on a08c9618 are not repeated\". R0-10 unsure: \"Whether live-8 passes its dry run and review before the tokens (if not, R3a-02 and R3a-03 are recorded as not tried)\". R0-02 records the 21 Dec install of 037648c9, and N4 cites merge/s4-live8's harness.",
+    "fix": "Say 'on the installed fix build 037648c9' in overview.order. Mark R0-17's step (4) as done on 21 Dec. Drop the live-8 hedge from R0-10's unsure.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": [
+   "check-18 pageCheck[1] and planCheck[0] (fixed figures in the 80% reset): fixed for R2-04 and for R6-W16b's main CHF 0.30 path. Not fixed for R6-W16b's own 'spend plus CHF 0.30' and retry 'spend plus CHF 0.40' branches, where 'below CHF 0.24 ... or at or past CHF 0.30' skips the reset (cap 0.40 with S 0.28; cap 0.35 with S 0.26).",
+   "check-18 planCheck[1] and lead decision N3 (route (ii) needs a real trigger): the trigger now names 'R0-04's rehearsal'. The lead named R0-06, and the plan notes the change as a deviation. Neither step can show a session started past an 80% line (R0-04 runs on the stand-in model with a ledger of 0), so the trigger still cannot fire from the evidence it names."
+  ]
+ }
+}

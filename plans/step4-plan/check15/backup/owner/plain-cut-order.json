@@ -1,0 +1,77 @@
+[
+ {
+  "rank": 1,
+  "what": "The app's own monthly reviewer self-check",
+  "items": [
+   "R3b-07"
+  ]
+ },
+ {
+  "rank": 2,
+  "what": "Podman instead of Docker, on Linux and on your PC",
+  "items": [
+   "R4-07",
+   "R6-W11"
+  ]
+ },
+ {
+  "rank": 3,
+  "what": "Lowering the monthly cap while a task runs, and extra tries of it",
+  "items": [
+   "R2-06"
+  ]
+ },
+ {
+  "rank": 4,
+  "what": "The six other specialists, cut to three",
+  "items": [
+   "R5c-04"
+  ],
+  "saves_usd": 0.4,
+  "saves_note": "cut to three of six: saves about half of the check"
+ },
+ {
+  "rank": 5,
+  "what": "The autonomy levels",
+  "items": [
+   "R5c-06"
+  ]
+ },
+ {
+  "rank": 6,
+  "what": "A very long reply that gets cut off, and the Inbox card for an extension added from a web address",
+  "items": [
+   "R5c-10",
+   "R5c-20"
+  ]
+ },
+ {
+  "rank": 7,
+  "what": "The monthly cap stop repeated on Windows, your Claude subscription on Windows, and two people working together with their own GitHub accounts (the task budget pause on Windows is never cut)",
+  "items": [
+   "R6-W16b",
+   "R6-W17",
+   "R6-22"
+  ]
+ },
+ {
+  "rank": 8,
+  "what": "The extra plans made only to check the planner (the plans the real project makes are still judged)",
+  "items": [
+   "R3b-02"
+  ]
+ },
+ {
+  "rank": 9,
+  "what": "Four smaller steps in the real project: a task for the reviewer specialist, a clash between two tasks, taking merged work out, and stopping a chat answer midway (a small part of another check)",
+  "items": [
+   "R1-14",
+   "R1-16"
+  ],
+  "part_of": [
+   "R1-11"
+  ],
+  "saves_usd": 0.65,
+  "saves_note": "plus a small part of another check"
+ }
+]

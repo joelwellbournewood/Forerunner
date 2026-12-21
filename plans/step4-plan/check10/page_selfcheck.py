@@ -1,0 +1,478 @@
+#!/usr/bin/env python3
+"""Self-check of the generated step 4 page against plan.v4.json and the owner files (check 10, page stage).
+
+Started from check8/page_selfcheck.py; updated for the lead decisions of check 9 (D1-D14) and of check 10 (E1-E12:
+section 9b). Every check 9 check that still holds is kept; the Q11 check now also wants the no line (E10).
+Run: python3 -I check10/page_selfcheck.py [<page.html>]  or  python3 -I check10/page_selfcheck.py <plan-dir> <page.html>
+Reads only; prints one line per failure and exits non-zero on the first failure.
+"""
+import glob
+import html
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+P = os.path.dirname(HERE)
+if len(sys.argv) == 2:
+    PAGE = sys.argv[1]
+elif len(sys.argv) > 2:
+    P, PAGE = sys.argv[1], sys.argv[2]
+else:
+    PAGE = os.path.join(os.path.dirname(P), "step4-test-plan.html")
+
+
+def load(name):
+    with open(os.path.join(P, name)) as f:
+        return json.load(f)
+
+
+plan = load("plan.v4.json")
+cov = load("owner/coverage.json")
+pq = load("owner/plain-questions.json")
+pr = load("owner/plain-runs.json")
+cut = sorted(load("owner/plain-cut-order.json"), key=lambda e: e["rank"])
+lines = {}
+for f in sorted(glob.glob(os.path.join(P, "owner", "items-*.json"))):
+    with open(f) as fh:
+        for row in json.load(fh):
+            lines[row["id"]] = row
+with open(PAGE) as f:
+    H = f.read()
+T = plan["totals"]
+I = {i["id"]: i for i in plan["items"]}
+runs = sorted(plan["runs"], key=lambda r: r.get("order", 0))
+NUM = {r["id"]: k + 1 for k, r in enumerate(runs)}
+RN = pr["names"]
+QNUM = {q["id"]: k + 1 for k, q in enumerate(pq)}
+QBY = {q["id"]: q for q in pq}
+YES = re.compile(r"^only if (Q\d+) is yes$")
+NEEDED_WORDS = "checks that run only if an earlier run did not already show the result"
+RESERVE_WORDS = "reserve for repeat tries of must-run checks and re-checks after fixes"
+done = []
+
+
+def ok(cond, what):
+    if not cond:
+        print("FAIL:", what)
+        sys.exit(1)
+    done.append(what)
+
+
+def money(s):
+    return float(s.replace(",", ""))
+
+
+def close(a, b):
+    return abs(a - b) < 0.005
+
+
+def cost(ids):
+    return round(sum(I[x]["cost_usd"] for x in ids), 2)
+
+
+def yes_q(it):
+    m = YES.match(str(it.get("conditional") or ""))
+    return m.group(1) if m else None
+
+
+def group(it):
+    if yes_q(it):
+        return "yes"
+    if it["optional"]:
+        return "optional"
+    if it["conditional"]:
+        return "needed"
+    return "planned"
+
+
+YES_IDS = [i for r in runs for i in r["item_ids"] if yes_q(I[i])]
+NEEDED_IDS = [i for r in runs for i in r["item_ids"] if group(I[i]) == "needed"]
+OPT_IDS = [i for r in runs for i in r["item_ids"] if group(I[i]) == "optional"]
+yes_usd, needed_usd, opt_usd = cost(YES_IDS), cost(NEEDED_IDS), cost(OPT_IDS)
+
+# 0. the plan's figures the lead fixed for this round (D5), and the groups that make them up
+ok(close(T["planned_usd"], 40.87) and close(T["conditional_usd"], 2.85) and close(T["optional_usd"], 3.35)
+   and close(T["optional_conditional_usd"], 0.0) and close(T["planned_plus_reserve_usd"], 63.72)
+   and close(T["margin_usd"], 9.28) and close(T["margin_to_outer_bound_usd"], 31.08),
+   "plan totals are the D5 figures: 40.87 / 2.85 / 3.35 / 0.00 / 63.72 / 9.28 / 31.08")
+ok(not [i for i in YES_IDS if I[i]["optional"]], "D5: no check that needs a yes is optional")
+ok(close(yes_usd, 1.85) and close(needed_usd, 1.00) and close(yes_usd + needed_usd, T["conditional_usd"]),
+   f"yes-checks USD {yes_usd:.2f} + only-if-needed USD {needed_usd:.2f} = conditional USD {T['conditional_usd']:.2f}")
+ok(close(opt_usd, T["optional_usd"]), f"optional checks USD {opt_usd:.2f} = totals.optional_usd")
+ok(pr.get("number") == NUM, "D12: owner run numbers 1-11 follow the run order")
+
+# 1. header figures: planned = sum of the money bar's run segments; bar end = header total = plan
+figs = re.findall(r'<div class="fig(?: warn)?"><b>([^<]*)</b><span>([^<]*)</span></div>', H)
+ok(len(figs) == 5, "five header figures")
+head_planned = money(re.match(r"USD ([\d.,]+)$", figs[0][0]).group(1))
+head_total = money(re.match(r"USD ([\d.,]+)$", figs[1][0]).group(1))
+ok(close(head_planned, T["planned_usd"]), f"headline planned {head_planned:.2f} = totals.planned_usd {T['planned_usd']:.2f}")
+ok("the checks that need your yes" in figs[1][1], "header total names the checks that need your yes")
+seg_rx = re.findall(r'<rect class="seg s[12]"[^>]*><title>Run (\d+): ([^<]*): USD ([\d.,]+) planned</title>', H)
+segs = [money(v) for _, _, v in seg_rx]
+ok(close(sum(segs), head_planned), f"money bar run segments sum {sum(segs):.2f} = headline planned {head_planned:.2f}")
+for n, name, v in seg_rx:
+    rid = next(r for r, k in NUM.items() if k == int(n))
+    ok(html.unescape(name) == RN[rid], f"money bar segment 'Run {n}' is '{RN[rid]}'")
+seg_nums = [n for n, _, _ in seg_rx]
+labels = re.findall(r'<text class="segl on-s[12]"[^>]*>([^<]*)</text>', H)
+ok(labels and all(lab in seg_nums for lab in labels), f"D12: money bar segment labels are run numbers {labels}")
+ok(not re.search(r'<text class="segl[^"]*"[^>]*>R\d', H), "D12: no run code on the money bar")
+allow_m = re.search(r'<rect class="seg allow"[^>]*><title>allowances: USD ([\d.,]+) \(USD ([\d.,]+) for retries, USD ([\d.,]+) for ([^<)]*)\)</title>', H)
+ok(allow_m is not None, "allowances segment hover splits retries and only-if-needed checks")
+allow = money(allow_m.group(1))
+ok(close(allow, T["retry_allowance_usd"] + needed_usd) and close(money(allow_m.group(2)), T["retry_allowance_usd"])
+   and close(money(allow_m.group(3)), needed_usd) and allow_m.group(4) == NEEDED_WORDS,
+   f"D5/D8: allowances {allow:.2f} = retries {T['retry_allowance_usd']:.2f} + {NEEDED_WORDS} {needed_usd:.2f}")
+yes_m = re.search(r'<rect class="seg yes"[^>]*><title>([^<]*)</title>', H)
+ok(yes_m is not None, "D5: the money bar has its own segment for the checks that run only with your yes")
+yes_title = html.unescape(yes_m.group(1))
+ok(yes_title.startswith(f"checks that run only with your yes, counted as if you say yes: USD {yes_usd:.2f} ("),
+   f"yes segment says USD {yes_usd:.2f}, counted as if you say yes")
+for i in YES_IDS:
+    t = re.sub(r"\s*\((?:optional|only with your yes)\)$", "", lines[i]["title"])
+    ok(f"{t} (question {QNUM[yes_q(I[i])]}, USD {I[i]['cost_usd']:.2f})" in yes_title, f"yes segment hover lists '{t[:40]}'")
+res_m = re.search(r'<rect class="seg res"[^>]*><title>([^<]*): USD ([\d.,]+)</title>', H)
+ok(res_m and res_m.group(1) == RESERVE_WORDS and res_m.group(2) == f"{T['reserve_usd']:g}",
+   f"D10: reserve hover reads '{RESERVE_WORDS}: USD {T['reserve_usd']:g}'")
+res = money(res_m.group(2))
+order = [m.group(1) for m in re.finditer(r'<rect class="seg (s[12]|allow|yes|res)"', H)]
+ok(order[-3:] == ["allow", "yes", "res"] and set(order[:-3]) <= {"s1", "s2"},
+   "D5: bar order is planned runs, allowances, yes-checks, reserve")
+bar_end = sum(segs) + allow + yes_usd + res
+ok(close(bar_end, head_total) and close(head_total, T["planned_plus_reserve_usd"]),
+   f"money bar ends at {bar_end:.2f} = header {head_total:.2f} = totals.planned_plus_reserve_usd {T['planned_plus_reserve_usd']:.2f}")
+ok(figs[4][0] == f"{T['hours']:g} h" and f"{T['hours_runs']:g} h of runs plus {T['hours_fixes']:g} h of fixes first" in figs[4][1]
+   and close(T["hours_runs"] + T["hours_fixes"], T["hours"]),
+   f"hours figure {figs[4][0]} = {T['hours_runs']:g} h of runs + {T['hours_fixes']:g} h of fixes")
+ok(f"{len(T['never_cut_ids'])} must run, {len(plan['draft_items'])} with a draft method" in figs[3][1],
+   f"checks figure names {len(T['never_cut_ids'])} must-run and {len(plan['draft_items'])} draft (draft_items)")
+legend = html.unescape(re.search(r'<div class="legend">(.*?)</div>', H).group(1))
+for want in (f"planned runs (USD {T['planned_usd']:.2f}", f"allowances: retries, and {NEEDED_WORDS} (USD {allow:.2f})",
+             f"checks that run only with your yes, counted as if you say yes (USD {yes_usd:.2f})",
+             f"{RESERVE_WORDS} (USD {T['reserve_usd']:.0f})"):
+    ok(want in legend, f"money legend has '{want[:60]}'")
+
+# 2. runs chart and run headers: one planned figure per run, summing to the headline
+vals = [money(v) for v in re.findall(r'<text class="val"[^>]*>([\d.]+)</text>', H)]
+ok(len(vals) == len(runs), "one chart value per run")
+ok(close(sum(vals), T["planned_usd"]), f"runs chart sum {sum(vals):.2f} = planned {T['planned_usd']:.2f}")
+heads = [money(v) for v in re.findall(r'<span class="rmeta">USD ([\d.,]+) planned', H)]
+ok(heads == vals, "each run header shows the same planned figure as the runs chart")
+bar_t = re.findall(r'<rect class="bar(?: win)?"[^>]*><title>Run (\d+): ([^<]*): USD ([\d.,]+) planned; likely range of the whole run, retries included, optional checks not: USD ([\d.]+) to ([\d.]+)</title>', H)
+ok(len(bar_t) == len(runs), "D10: every runs-chart hover says 'likely range of the whole run, retries included, optional checks not'")
+ok([money(v) for _, _, v, _, _ in bar_t] == vals, "each runs-chart hover shows the same planned figure")
+ok("Line: likely range of the whole run, retries included, optional checks not" in H, "D10: the chart heading says what the line is")
+for where, rx in (("runs chart caption", r'<p class="cap2">(.*?)</p>'), ("runs intro", r'<h2 id="runs">[^<]*</h2>\s*<p>(.*?)</p>')):
+    ok(NEEDED_WORDS in html.unescape(re.search(rx, H, re.S).group(1)), f"D8: the {where} uses '{NEEDED_WORDS}'")
+rno = re.findall(r'<text class="rno"[^>]*>(\d+)</text>', H)
+rn = [html.unescape(" ".join(re.findall(r"<tspan[^>]*>([^<]*)</tspan>", m))) for m in re.findall(r'<text class="rn"[^>]*>(.*?)</text>', H)]
+ok(rno == [str(k) for k in range(1, len(runs) + 1)], "D12: runs chart rows numbered 1 to 11 in order")
+ok("\u2026" not in H, "D12: no ellipsis anywhere (full run names)")
+for r, v, (n, name, _, lo, hi), label in zip(runs, vals, bar_t, rn):
+    exp = round(sum(I[i]["cost_usd"] for i in r["item_ids"] if not I[i]["optional"] and not I[i]["conditional"]), 2)
+    ok(close(v, exp), f"{r['id']}: chart {v:.2f} = its non-optional, non-conditional checks {exp:.2f}")
+    ok(int(n) == NUM[r["id"]] and html.unescape(name) == RN[r["id"]], f"{r['id']}: hover 'Run {NUM[r['id']]}: {RN[r['id']]}'")
+    ok(label == RN[r["id"]], f"D12: run {NUM[r['id']]} row shows its full name '{RN[r['id']]}'")
+    rlo, _, rhi = r["usd_range"].partition("-")
+    ok(close(float(lo), float(rlo)) and close(float(hi), float(rhi or rlo)), f"{r['id']}: hover range = usd_range {r['usd_range']}")
+    top = round(v + r["retry_allowance_usd"] + cost([i for i in r["item_ids"] if group(I[i]) in ("needed", "yes")]), 2)
+    ok(top <= float(hi) + 0.005 and close(top, r["usd"]), f"D10: {r['id']} planned + retries + only-if-needed + yes = {top:.2f} <= range top {hi}")
+for r in runs:
+    if r["retry_allowance_usd"]:
+        ok(f"+ USD {r['retry_allowance_usd']:.2f} for retries" in H, f"{r['id']}: retries shown on their own")
+
+# 3. hover texts and labels use the run numbers and plain run names
+titles = [html.unescape(t) for t in re.findall(r"<title>([^<]*)</title>", H)][1:]
+for r in runs:
+    ok(sum(1 for t in titles if t.startswith(f"Run {NUM[r['id']]}: {RN[r['id']]}:")) >= 1, f"{r['id']}: hover uses 'Run {NUM[r['id']]}: {RN[r['id']]}'")
+for t in titles:
+    ok("the owner's" not in t and not re.search(r"\((?:S-[A-Z]|R\d|never cut)", t), f"hover text plain: {t[:50]}")
+
+# 4. coverage: six statuses, legend, chips, area bars; check 9 rows
+WORD = {"tested": ("st-t", "Tested"), "tested (draft method)": ("st-d", "Tested, method still a draft"),
+        "planned, cut first if money runs short": ("st-c", "Planned, cut first if money runs short"),
+        "optional, only if money allows": ("st-o", "Optional, only if money allows"),
+        "only with your yes": ("st-y", "Only with your yes"), "not tested in step 4": ("st-n", "Not in step 4")}
+rows = cov["rows"]
+ok({r["status"] for r in rows} <= set(WORD), "every coverage status is one of the six")
+for st, (cls, word) in WORD.items():
+    n = sum(1 for r in rows if r["status"] == st)
+    if st == "only with your yes":
+        chips = re.findall(r'<a class="chip st-y" href="#q-(\d+)" title="Question \d+: [^"]*">Only with your yes \(question (\d+)\)</a>', H)
+        ok(len(chips) == n and all(a == b for a, b in chips), f"status '{word} (question N)' renders on all {n} rows")
+    else:
+        got = len(re.findall(rf'<span class="chip {cls}">{re.escape(html.escape(word, quote=True))}</span>', H))
+        ok(got == n, f"status '{word}' renders on all {n} rows (found {got})")
+    ok(f'<i class="{cls}"></i>{html.escape(word, quote=True)}' in H, f"legend has '{word}'")
+yes_rows = [r for r in rows if r["status"] == "only with your yes"]
+for r in yes_rows:
+    n = QNUM[r["question"]]
+    li = re.search(rf'<li id="q-{n}"><span class="qt">([^<]*)</span>', H)
+    ok(li and html.unescape(li.group(1)) == QBY[r["question"]]["topic"],
+       f"'{r['feature'][:40]}' -> question {n} is the '{li.group(1) if li else '?'}' question")
+areas = list(dict.fromkeys(r["area"] for r in rows))
+bars = re.findall(r'<a class="abar"[^>]*><span class="an">([^<]*)</span><span class="ab">(.*?)</span><span class="ac">(\d+) of (\d+)</span></a>', H)
+ok(len(bars) == len(areas), "one bar per area")
+for (name, segs_html, a, b), area in zip(bars, areas):
+    rs = [r for r in rows if r["area"] == area]
+    tested = sum(1 for r in rs if r["status"] in ("tested", "tested (draft method)"))
+    ok(html.unescape(name) == area and int(a) == tested and int(b) == len(rs), f"area '{area}': {a} of {b} counts only tested rows")
+    for st, (cls, word) in WORD.items():
+        n = sum(1 for r in rs if r["status"] == st)
+        ok((f'class="{cls}" style="flex:{n}"' in segs_html) == (n > 0), f"area '{area}': bar shows '{word}' ({n})")
+cutrows = {r["feature"]: r for r in rows if r["status"] == "planned, cut first if money runs short"}
+for feat in ("Stop an answer while it is being written", "The reviewer specialist reads and reports but writes no file",
+             "A conflict on the same lines: rebuild and Redo", "Take this work out, and Open this version"):
+    ok(feat in cutrows, f"D3: '{feat}' is 'Planned, cut first if money runs short'")
+for r in cutrows.values():
+    ok(r["items"] and all((I[x].get("cut_rank") and not I[x]["optional"]) or I[x].get("cut_part") for x in r["items"]),
+       f"D3: cut-first row '{r['feature'][:40]}' links only checks with a cut rank or a cut part")
+    ok(not r["how"].startswith("If money allows"), f"D11: cut-first row '{r['feature'][:40]}' does not start 'If money allows'")
+sk = [r for r in rows if r["feature"] == "Switch a skill Off; the skills on the plan card survive a restart"]
+ok(len(sk) == 1 and sk[0]["items"] == ["R5c-22"] and sk[0]["status"] == "tested (draft method)",
+   "D4: 'Switch a skill Off; the skills on the plan card survive a restart' -> R5c-22, tested (draft method)")
+ok(any(r["feature"] == "Appearance, dark mode and the keyboard shortcuts list" for r in rows)
+   and "Appearance, dark mode and the keyboard shortcuts list" in html.unescape(H), "D11: 'the keyboard shortcuts list' row")
+
+# 5. item tags in the runs section (items render in run order); run headers
+for r in runs:
+    block = re.search(rf'<details class="run" id="run-{r["id"]}">(.*?)</details>', H, re.S).group(1)
+    summ = re.search(r"<summary>(.*?)</summary>", block, re.S).group(1)
+    ok(summ.startswith(f'<span class="rname"><span class="rnum">Run {NUM[r["id"]]}:</span> {html.escape(RN[r["id"]], quote=True)}</span>'),
+       f"D12: header 'Run {NUM[r['id']]}: {RN[r['id']]}'")
+    m = {g: cost([i for i in r["item_ids"] if group(I[i]) == g]) for g in ("needed", "yes", "optional")}
+    parts = []
+    if r["retry_allowance_usd"]:
+        parts.append(f"+ USD {r['retry_allowance_usd']:.2f} for retries")
+    if m["needed"]:
+        parts.append(f"+ USD {m['needed']:.2f} only if needed")
+    if m["yes"]:
+        parts.append(f"+ USD {m['yes']:.2f} only with your yes, counted as if you say yes")
+    if m["optional"]:
+        parts.append(f"+ USD {m['optional']:.2f} optional, not in the total")
+    rx = re.search(r'<span class="rx">([^<]*)</span>', summ)
+    ok((rx.group(1) if rx else "") == " · ".join(parts), f"{r['id']}: header figures per group '{' · '.join(parts)}'")
+    lis = re.findall(r'<li class="it">(.*?)</li>', block, re.S)
+    ok(len(lis) == len(r["item_ids"]), f"{r['id']}: every check listed")
+    for iid, li in zip(r["item_ids"], lis):
+        it = I[iid]
+        tags = re.search(r'<div class="itg">(.*?)</div>', li, re.S).group(1)
+        q = yes_q(it)
+        if q:
+            ok(f">only with your yes (question {QNUM[q]})</a>" in tags, f"{iid}: tag 'only with your yes (question {QNUM[q]})'")
+        ok(("only if needed" in tags) == bool(it["conditional"] and not q), f"{iid}: 'only if needed' only for other conditions")
+        if it["conditional"] and not q:
+            ok('title="runs only if an earlier run did not already show the result">only if needed</span>' in tags, f"{iid}: D8 wording on 'only if needed'")
+        ok(('<span class="tag">optional</span>' in tags) == bool(it["optional"]), f"{iid}: 'optional' tag matches")
+        for qq in it.get("needs_question_for") or {}:
+            ok(f"one step only with your yes (question {QNUM[qq]})" in tags, f"{iid}: one step needs question {QNUM[qq]}")
+        ok(('>cut first if money runs short</a>' in tags) == bool(it.get("cut_rank") and not it["optional"]), f"{iid}: D3 cut tag matches its cut rank")
+        ok(('>one step cut first if money runs short</a>' in tags) == bool(it.get("cut_part")), f"{iid}: D3 'one step cut first' matches its cut part")
+        title = re.search(r'<span class="itt">([^<]*)</span>', li).group(1)
+        ok(html.unescape(title) == lines[iid]["title"], f"{iid}: plain title")
+        itm = re.search(r'<span class="itm">([^<]*)<span class="ref">ref ([^<]*)</span></span></div>', li)
+        ok(itm and itm.group(2) == iid and li.count('class="ref"') == 1, f"{iid}: D12 small grey 'ref {iid}' at the end of its line")
+        ok(itm.group(1).split(" · ")[0] == it["platform"].replace(",", " +"), f"{iid}: platform '{it['platform']}'")
+ok(I["R5c-14"]["platform"] == "linux" and lines["R5c-14"]["platform"] == "linux", "D11: R5c-14 is linux in the plan and the owner line")
+ok("(with your yes: skills read from the repository)" in html.unescape(H) and "(with your yes: your runbook kept on main)" in html.unescape(H),
+   "D11: R1-04 and R1-15 How lines say which step needs the yes")
+
+# 6. cut order section, linked from the Time question; savings from saves_usd (D3)
+ok('<h2 id="short">If money or time runs short</h2>' in H, "section 'If money or time runs short' exists")
+q10 = re.search(r'<li id="q-(\d+)"><span class="qt">Time</span>.*?</li>', H, re.S)
+ok(q10 and '<a href="#short">If money or time runs short</a>' in q10.group(0), "the Time question's default links to it")
+cl = re.search(r'<ol class="cut">(.*?)</ol>', H, re.S).group(1)
+cli = re.findall(r'<li><span class="ct">([^<]*)</span>(?:<span class="cm">([^<]*)</span>)?</li>', cl)
+ok(len(cli) == len(cut), f"{len(cut)} cut steps listed in rank order")
+saved = 0.0
+for e, (what, m) in zip(cut, cli):
+    m = html.unescape(m)
+    ok(html.unescape(what) == e["what"], f"rank {e['rank']}: words")
+    c = cost(e["items"])
+    opt = cost([x for x in e["items"] if I[x]["optional"]])
+    s = e["saves_usd"] if e.get("saves_usd") is not None else round(c - opt, 2)
+    saved += s
+    show = e["saves_usd"] if e.get("saves_usd") is not None else c
+    ok(m.startswith(f"saves about USD {show:.2f}"), f"rank {e['rank']}: saves about USD {show:.2f}")
+    if e.get("saves_note"):
+        ok(e["saves_note"] in m, f"rank {e['rank']}: shows its note")
+ok(close(cut[3]["saves_usd"], 0.40) and close(cut[8]["saves_usd"], 0.65) and cut[8].get("part_of") == ["R1-11"],
+   "D3: rank 4 saves USD 0.40; rank 9 saves USD 0.65 plus a small part of another check")
+ok(f"Dropping all of them saves about USD {saved:.2f} of the USD {T['planned_plus_reserve_usd']:.2f} total" in H and close(saved, 3.70),
+   f"cut list total uses saves_usd: USD {saved:.2f}")
+ok({x: e["rank"] for e in cut for x in e["items"]} == {i["id"]: i["cut_rank"] for i in plan["items"] if i.get("cut_rank")},
+   "cut list items = the plan's cut ranks")
+ok({x: e["rank"] for e in cut for x in e.get("part_of") or []} == {i["id"]: i["cut_part"]["rank"] for i in plan["items"] if i.get("cut_part")},
+   "cut list parts = the plan's cut parts")
+
+# 7. never-cut section, money rule
+ok("Checks that always run" not in H and '<h2 id="must">Checks that are never cut</h2>' in H, "section renamed 'Checks that are never cut'")
+nc_needed = [x for x in T["never_cut_ids"] if I[x]["conditional"]]
+ok(len(nc_needed) == 2 and "Two of them run only if an earlier run did not already show the result" in H,
+   f"never-cut sentence: {len(nc_needed)} run only if needed ({', '.join(nc_needed)})")
+box = html.unescape(re.search(r'<div class="box">(.*?)</div>', H, re.S).group(1))
+ok(f"The USD {T['planned_plus_reserve_usd']:.2f} counts the checks that run only with your yes as if you say yes: USD {yes_usd:.2f} in all." in box
+   and "each no takes that amount off" in box, "D5: money rule says the yes-checks count as if yes and each no takes its amount off")
+ok(f"Optional checks need no yes and are outside the USD {T['planned_plus_reserve_usd']:.2f}: they add about USD {T['optional_usd']:.2f} if money allows." in box,
+   "D5: money rule says the optional checks are outside the total")
+ok({x for e in cut[:2] for x in e["items"]} == set(OPT_IDS) and "They are the first two steps under" in box,
+   "the optional checks are the first two cut steps, and the money rule says so")
+for q in {yes_q(I[i]) for i in YES_IDS}:
+    c = cost([i for i in YES_IDS if yes_q(I[i]) == q])
+    li = re.search(rf'<li id="q-{QNUM[q]}">.*?</li>', H, re.S).group(0)
+    ok(f"USD {c:.2f}" in html.unescape(re.search(r'<p class="qw">([^<]*)</p>', li).group(1)), f"question {QNUM[q]} says its yes costs USD {c:.2f}")
+
+# 8. questions (D1, D7, D9)
+q9 = html.unescape(re.search(rf'<li id="q-{QNUM["Q9"]}">.*?</li>\s*(?=<li id="q-|</ol>)', H, re.S).group(0))
+ok("<b>If you don't answer now:</b> I show you this list again before the Windows set-up starts and make only the changes you approve then." in q9,
+   "D9: Q9 default 'If you don't answer now, I show you this list again ...'")
+for want in ("Focus (Do Not Disturb) turned off, so notifications show", "using a standard Windows account, if you already have one",
+             "Docker Desktop switched to Windows containers and back", "the uninstall and reinstall cycle of the test install",
+             "the DevTools port on the test install"):
+    ok(want in q9, f"D1/D9: Q9 lists '{want}'")
+ok("Focus (Do Not Disturb) turned on" not in html.unescape(H), "D9: no 'Focus turned on'")
+ok("switch Docker Desktop to Windows containers and back" in html.unescape(H), "D9: the Docker Desktop check's How has the Windows-containers step")
+q11 = html.unescape(re.search(rf'<li id="q-{QNUM["Q11"]}">.*?</li>\s*(?=<li id="q-|</ol>)', H, re.S).group(0))
+IF_NO = ("If no: the second case still runs, and I record whether the reviewer takes the skill as guidance only; it is "
+         "not judged pass or fail.")
+ok("<b>If you don't answer:</b> The second case is not run, and the app keeps treating such skills as guidance." in q11
+   and "If yes: I record whether the reviewer sends the work back; it is not judged pass or fail, and the app is not changed in step 4." in q11
+   and IF_NO in q11, "D7, E10: review-only question default, what a yes does and what a no does")
+ok(plan["questions"][[q["id"] for q in plan["questions"]].index("Q11")]["default"].endswith(IF_NO), "E10: the plan's Q11 says what a no does")
+ok("One yes covers both." in html.unescape(H), "D11: question 2 says one yes covers both")
+ok(not re.search(r"<b>If you don't answer(?: now)?:</b> If you don", html.unescape(H)), "no doubled 'If you don't answer'")
+
+# 9. run summaries (D6) and Route B (D11)
+plain_r5c = html.unescape(re.search(r'<details class="run" id="run-R5c">.*?<p class="rplain">([^<]*)</p>', H, re.S).group(1))
+ok("switching a skill off" in plain_r5c and "Find skills from Anthropic's skills (only with your yes)" in plain_r5c, "D6: run 9 summary gives the Find skills condition and switching off")
+plain_r6 = html.unescape(re.search(r'<details class="run" id="run-R6">.*?<p class="rplain">([^<]*)</p>', H, re.S).group(1))
+ok("Only with your yes: long paths and file names Windows cannot hold" in plain_r6, "D6: run 10 summary gives the yes condition")
+rb = re.search(r'<div class="route ex">(.*?)</div>', H, re.S).group(1)
+ok(re.fullmatch(r"<h3>Route B: [^<]*</h3><p><b>Why not:</b> [^<]*</p>", rb) is not None, "D11: Route B shows only its 'Why not' line")
+ok("test kit counts the right tasks" in H and "The test kit that calibrates" in H, "D11: the fixes list says 'test kit'")
+
+# 9b. check 10 (E1-E12)
+TEXT_ALL = html.unescape(re.sub(r"<style>.*?</style>", "", H, flags=re.S))
+def item_li(iid):
+    m = re.search(r'<li class="it"><div class="ith">(?:(?!<li class="it">).)*?<span class="ref">ref ' + re.escape(iid)
+                  + r'</span>.*?</li>', H, re.S)
+    ok(m is not None, f"{iid} has a line on the page")
+    return html.unescape(m.group(0))
+
+
+def how_pass(iid):
+    li = item_li(iid)
+    return (re.search(r"<p><b>How:</b> (.*?)</p>", li, re.S).group(1),
+            re.search(r"<p><b>Passes when:</b> (.*?)</p>", li, re.S).group(1), li)
+
+
+QP = {q["id"]: q for q in plan["questions"]}
+RUNP = {r["id"]: r for r in plan["runs"]}
+# E1: a folder project with one skill at the start; the step-5 run in the method; six paid runs at USD 0.15
+h, p_, _ = how_pass("R5c-22")
+ok(h == lines["R5c-22"]["how"] and "small folder project with one skill" in h and "add a second skill" in h,
+   "E1: R5c-22's How starts with one skill and adds the second")
+ok(p_ == lines["R5c-22"]["pass"] and p_.startswith("After Off, new runs leave that skill out, even mid-session."),
+   "E1: R5c-22's pass line is the lead's")
+m522 = I["R5c-22"]["method"]
+ok("with one skill in the folder's own .claude/skills at the start" in m522 and "only at step 13" in m522
+   and "UPDATE-LOG.md:3243-3246" in m522 and "(step 5's paid run)" in m522, "E1: R5c-22's method: one skill, step 5's run, notes-style at step 13")
+ok(I["R5c-22"]["cost_basis"].startswith("USD 0.15 (0.1-0.25): six short paid runs") and "one coder run (step 5)" in I["R5c-22"]["cost_basis"]
+   and (I["R5c-22"]["cost_usd"], I["R5c-22"]["cost_range"]) == (0.15, "0.1-0.25"), "E1: R5c-22's cost basis counts six paid runs; USD 0.15 kept")
+# E2, E3: fr-4b steps not tried are listed in R2-05
+m205 = I["R2-05"]["method"]
+ok("R4-01 steps 1-8 and 10-12" in m205 and "R5c-07 steps 3-4" in m205, "E2/E3: R2-05's not-tried list names R4-01 steps 1-8 and 10-12 and R5c-07 steps 3-4")
+ok("steps 1-12 run in the Book swap shelf project" in I["R4-01"]["method"] and "project A" not in I["R4-01"]["method"],
+   "E2: R4-01 names the project steps 1-12 use")
+ok("Steps 3-4 run on profile /home/frp/fr-4 only" in I["R5c-07"]["method"], "E3: R5c-07 steps 3-4 on fr-4 only")
+# E4: the Windows run's USD 10 limit
+win_stop = RUNP["R6"]["stop_at_usd"]
+ok(close(win_stop, 10.0) and f"The Windows run stops at USD {win_stop:g}. If a check you said yes to would go over that, I pause and ask you first; optional checks are simply left out." in box,
+   "E4: the money rule says the Windows run stops at USD 10 and a yes-check over it pauses to ask")
+ok("A check that needs your yes (R6-W05, R6-W14, R6-W17, R6-22, R6-W21) is never dropped silently" in RUNP["R6"]["stops"][1]
+   and "Optional Windows checks (R6-W11) start only while" in RUNP["R6"]["stops"][1] and "drop R6-22 first" not in RUNP["R6"]["stops"][1],
+   "E4: the Windows run's stop rule is the lead's")
+q4 = html.unescape(re.search(rf'<li id="q-{QNUM["Q4"]}">.*?</li>', H, re.S).group(0))
+ok("the subscription check on Windows is in the cut list (step 7 under 'If money or time runs short')" in q4
+   and "cut order rank 7" in QP["Q4"]["why"], "E4: question 4 says its check is step 7 of the cut list (page and plan)")
+ok(any("R6-W17" in e["items"] and e["rank"] == 7 for e in cut), "E4: the subscription check is cut step 7")
+# E5
+h, _, _ = how_pass("R6-W14")
+ok("after the Windows copy checks" in h and ", last," not in h and "Last on Windows" not in I["R6-W14"]["method"]
+   and "After the Windows copy checks" in I["R6-W14"]["method"], "E5: R6-W14 runs after the Windows copy checks")
+# E6
+_, _, li = how_pass("R7-03")
+ok(I["R7-03"]["platform"] == "linux, windows" and lines["R7-03"]["platform"] == "linux, windows" and "linux + windows" in li,
+   "E6: R7-03 runs on Linux and Windows (plan, line, page)")
+ok(any(x["item"] == "R7-03" and (x["A"], x["C"], x["B"]) == ("yes", "yes", "excluded (hard rules)")
+       for x in plan["windows"]["items_by_option"]), "E6: the Windows table has R7-03's row")
+# E7
+for want in ("your PC repeats it unless money runs short", "your PC confirms a real raise unless money runs short"):
+    ok(want in TEXT_ALL, f"E7: coverage says '{want}'")
+for r in cov["rows"]:
+    if r["status"] != "optional, only if money allows":
+        ok("if money allows" not in r["how"].lower(), f"E7: '{r['feature'][:40]}' does not say 'if money allows'")
+# E8
+ok("the row covers the cut part (cut_part) of its only linked item" in cov["status_rule"]["planned, cut first if money runs short"],
+   "E8: status rule (c) says the row covers the cut part")
+# E9: one name each
+plain_r0 = html.unescape(re.search(r'<details class="run" id="run-R0">.*?<p class="rplain">([^<]*)</p>', H, re.S).group(1))
+ok("the free stand-in model" in plain_r0 and "pretend" not in TEXT_ALL.lower(), "E9: run 1's summary says 'the free stand-in model'")
+BENCH = {"R5a": "a test copy of the app with sample history", "R5b": "a test copy of the app with a stand-in for github"}
+for rid, bench in BENCH.items():
+    nm = html.unescape(re.search(rf'<details class="run" id="run-{rid}"><summary><span class="rname"><span class="rnum">Run \d+:</span> ([^<]*)</span>', H).group(1))
+    ok(nm == RN[rid] and nm.lower() == bench and bench in RUNP[rid]["name"].lower(), f"E9: run {NUM[rid]}'s name is '{nm}'")
+    for iid in RUNP[rid]["item_ids"]:
+        ok(bench in how_pass(iid)[0].lower(), f"E9: {iid}'s check line names {bench}")
+for bad in ("test home", "sample-history test copy", "folder tricks", "on the bench", "pretend model"):
+    ok(bad not in TEXT_ALL.lower(), f"E9: no '{bad}'")
+ok(TEXT_ALL.count("test bench") == 1 and "the test benches' ledgers" in box, "E9: 'test bench' only in the money rule's ledgers line")
+ok("writing via Windows' other names for git's folder fails" in how_pass("R6-W09")[1], "E9: run 10 names the folder tricks")
+# E11
+ok("the sandbox lab and the targeted checks · about" in TEXT_ALL, "E11: the fixes list adds 'and the targeted checks'")
+with open(os.path.join(P, "gen_page.py")) as fh:
+    gsrc = fh.read()
+ok("SUB_ONCE" not in gsrc and "harness" not in gsrc, "E11: the page generator no longer rewrites the 'test kit' phrases")
+ok("harness" not in json.dumps(load("owner/plain-fixes.json")).lower(), "E11: the fixes file says 'test kit' itself")
+# E12
+ok(RN["R0"] == RUNP["R0"]["name"] == "Readiness (about one cent of model money)"
+   and '<span class="rnum">Run 1:</span> Readiness (about one cent of model money)</span>' in H
+   and "no model money)" not in TEXT_ALL, "E12: run 1 is 'Readiness (about one cent of model money)'")
+
+# 10. words and codes that must not appear (visible text; the small grey refs are the only place for plan ids)
+body = re.sub(r"<style>.*?</style>", "", H, flags=re.S)
+text = html.unescape(body)
+for bad in ("S-CHAT", "S-BENCH-GH", "the owner's PC", "(never cut)", "built from", "plan.v4.json",
+            "critic version 1.7.0", "project-manager version 1.2.0", "MCP server", "tested only if money allows",
+            "Only if money allows", "FORERUNNER_HOME", "about 57 hours", "43 hours",
+            # check 9
+            "needed only if something fails", "re-runs after fixes", "If money allows,", "Steps 1-12 as written",
+            "Skills for this run", "dark mode and keyboard shortcuts", "Hosted Windows runners", "workflow file",
+            # check 10
+            "Readiness (no model money)", "two skills of its own", "new runs list no skill", "Last on Windows",
+            "both folder tricks"):
+    ok(bad not in text, f"no '{bad}'")
+for bad in ("test harness", "harness", "pretend GitHub", "GitHub stand-in", "stand-in GitHub", "doctor", "subst",
+            "nest a git", "git filter", "inner git", "an own commit"):
+    ok(bad.lower() not in text.lower(), f"no '{bad}' (any case)")
+vis = re.sub(r'<span class="ref">ref [^<]*</span>', "", body)
+vis = re.sub(r'\s(?:id|href|class|style|x|y|dy|x1|x2|y1|y2|width|height|viewBox|text-anchor|role|content|name|rel|crossorigin)="[^"]*"', "", vis)
+vis_text = html.unescape(re.sub(r"<[^>]+>", " \n ", vis))
+ok(vis_text.count("critic") == 1 and "'Monthly critic calibration'" in vis_text, "D11: 'critic' only once, as the app's label 'Monthly critic calibration'")
+codes = re.findall(r"\b(?:R\d[a-c]?-W?\d+[a-z]?|R\d[a-c]?|W-\d+|Q\d+|CAL-\w+|S4-\d+|U-\d+|L-\d+|X-\d+|NR-\d+)\b", vis_text)
+ok(not codes, f"D12: no internal code outside the grey refs (found {codes[:5]})")
+
+# 11. design kept: tokens, light and dark, max width, overflow boxes, fonts
+css = re.search(r"<style>(.*?)</style>", H, re.S).group(1)
+ok(":root{--bg:#fff" in css and '@media (prefers-color-scheme:dark){:root:not([data-theme="light"])' in css
+   and ':root[data-theme="dark"]{' in css and "body{background:var(--bg)" in css, "design: colour tokens, dark mode both ways, body background")
+ok(".wrap{max-width:1080px" in css and ".svgw{overflow-x:auto}" in css and ".tw{overflow-x:auto}" in css, "design: max width and overflow boxes")
+ok("family=IBM+Plex+Sans" in H and "Source+Serif+4" in H, "design: the two font families")
+ok(".money .seg.yes{fill:var(--vio)}" in css and ".ref{" in css, "design: violet yes segment and the grey ref style")
+ok(".money .segl.on-s1{fill:var(--bg)}.money .segl.on-s2{fill:var(--ink)}" in css and "a{color:var(--blue)}" in css,
+   "design: run numbers and links read in light and dark")
+
+print(f"page self-check passed: {len(done)} checks on {PAGE}")

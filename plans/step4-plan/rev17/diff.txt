@@ -1,0 +1,638 @@
+######## items[R0-06].method
+   insert OLD: 'o model call and no write. If permissions.push is not true, person B waits (R6-22). Until both are set and he has said g'
+   insert NEW: 'o model call and no write. If permissions.push is not true, or cannot be read, person B waits until the right is confirmed (R6-22). Until b'
+   insert OLD: 'nd no write. If permissions.push is not true, person B waits (R6-22). Until both are set and he has said go, only free s'
+   insert NEW: 'missions.push is not true, or cannot be read, person B waits until the right is confirmed (R6-22). Until both are set and he has said go, only free s'
+######## items[R0-06].unsure
+   replace OLD: "the second account's push right are recorded as unread, and that right shows at person B's first push (R6-22). permissions.p"
+   replace NEW: "the second account's push right are recorded as unread, and person B waits until the right is confirmed (R6-22). permissions.push gives the seco"
+   replace OLD: "account's push right are recorded as unread, and that right shows at person B's first push (R6-22). permissions.push gives the second account's own ri"
+   replace NEW: " are recorded as unread, and person B waits until the right is confirmed (R6-22). permissions.push gives the second account's own ri"
+   delete OLD: "rries write access (a fine-grained token's own permissions) also shows only at that first push."
+   delete NEW: "rries write access (a fine-grained token's own permissions) shows only at person B's first push (R6-22)."
+   replace OLD: "(a fine-grained token's own permissions) also shows only at that first push."
+   replace NEW: "cess (a fine-grained token's own permissions) shows only at person B's first push (R6-22)."
+######## items[R0-08].method
+   replace OLD: "k' (packages/billing/src/caps.ts:72 FINISH_CURRENT_AT 0.8), every later session log then carries 'budget at 80% or reserv"
+   replace NEW: "k' (packages/billing/src/caps.ts:72 FINISH_CURRENT_AT 0.8), with R0-16's fix in the step 4 build (R0-17) no new task starts past that line, the current one finishes, and the session log, the Inbox and the end notice say so (R0-16 quotes the words; before the fix the agent loop raised its warning 'budget at 80% or reserve reached: finish the current task, start nothing new' only"
+   replace OLD: "(packages/billing/src/caps.ts:72 FINISH_CURRENT_AT 0.8), every later session log then carries 'budget at 80% or reserve r"
+   replace NEW: " the agent loop raised its warning 'budget at 80% or reserve reached: finish the current task, start nothing new' only inside the app, packages/runtime/src/agent/loop.ts:865-870"
+   replace OLD: "ckages/billing/src/caps.ts:72 FINISH_CURRENT_AT 0.8), every later session log then carries 'budget at 80% or reserve reached: finish the current task, start nothing new' (packages/runtime/src/agent/loop.ts:865-870), and a raise wak"
+   replace NEW: "e reached: finish the current task, start nothing new' only inside the app, packages/runtime/src/agent/loop.ts:865-870, where nothing re"
+   insert OLD: "art nothing new' (packages/runtime/src/agent/loop.ts:865-870), and a raise wakes a paused task only while the spend is b"
+   insert NEW: 'y inside the app, packages/runtime/src/agent/loop.ts:865-870, where nothing read it, and new tasks kept starting), and a raise wakes a paused task only while the spend is b'
+   insert OLD: "ot in these figures: each starts only if fr-4's month spend plus 1.5 times its estimate stays below fr-4's 80% line at t"
+   insert NEW: "ot in these figures: each starts only if fr-4's month spend so far, plus 1.5 times its estimate, plus the high of fr-4's runs st"
+   replace OLD: "tarts only if fr-4's month spend plus 1.5 times its estimate stays below fr-4's 80% line at that time (CHF 32, or CHF 40 after the r"
+   replace NEW: "ly if fr-4's month spend so far, plus 1.5 times its estimate, plus the high of fr-4's runs still to come, stays below fr-4's 80% line in f"
+   insert OLD: " month spend plus 1.5 times its estimate stays below fr-4's 80% line at that time (CHF 32, or CHF 40 after the raise to "
+   insert NEW: "o far, plus 1.5 times its estimate, plus the high of fr-4's runs still to come, stays below fr-4's 80% line in force (CHF 32, or CHF 40 after the raise to CHF "
+   replace OLD: "end plus 1.5 times its estimate stays below fr-4's 80% line at that time (CHF 32, or CHF 40 after the raise to CHF 50 below); other"
+   replace NEW: "h of fr-4's runs still to come, stays below fr-4's 80% line in force (CHF 32, or CHF 40 after the raise to CHF 50 below); other"
+   replace OLD: "ut USD 46-48), the no-wake rule is expected, and so is that log line until the fix build (it is R0-16's known finding; after R0-17 the fixed 80% beh"
+   replace NEW: "ut USD 46-48), the no-wake rule is expected, and so is that no new task starts past the line (R0-16's fix: the current task finishes, and the words say "
+   delete OLD: "e is expected, and so is that log line until the fix build (it is R0-16's known finding; after R0-17 the fixed 80% behaviour a"
+   delete NEW: " expected, and so is that no new task starts past the line (R0-16's fix: the current task finishes, and the words say so"
+   insert OLD: " and so is that log line until the fix build (it is R0-16's known finding; after R0-17 the fixed 80% behaviour applies),"
+   insert NEW: "d, and so is that no new task starts past the line (R0-16's fix: the current task finishes, and the words say so), not new findings: raise t"
+   replace OLD: "and so is that log line until the fix build (it is R0-16's known finding; after R0-17 the fixed 80% behaviour applies), not new findings: raise the cap to CHF 50 in Settings the"
+   replace NEW: "new task starts past the line (R0-16's fix: the current task finishes, and the words say so), not new findings: raise the cap to CHF 50 in Settings the"
+######## items[R0-16].bar
+   insert OLD: 'mon cases fail at a08c9618 (task 2 starts after the 80% line) and pass after the fix with the chosen behaviour: under (i'
+   insert NEW: 'mon cases fail at a08c9618 (task 2 starts after the 80% line, and nothing says so) and pass after the fix with route (i), the chosen behaviou'
+   insert OLD: 'sk 2 starts after the 80% line) and pass after the fix with the chosen behaviour: under (i) task 2 does not start, the c'
+   insert NEW: ' 80% line, and nothing says so) and pass after the fix with route (i), the chosen behaviour: task 2 does not start, the current tas'
+   delete OLD: '80% line) and pass after the fix with the chosen behaviour: under (i) task 2 does not start, the current task finishes, and the se'
+   delete NEW: 'nd pass after the fix with route (i), the chosen behaviour: task 2 does not start, the current task finishes, and the se'
+   insert OLD: "er (i) task 2 does not start, the current task finishes, and the session result and task 2's row give the 80% reason in "
+   insert NEW: "viour: task 2 does not start, the current task finishes, and the session log, the session result and task 2's row give the 80% reason and"
+   insert OLD: "and the session result and task 2's row give the 80% reason in words a person reads; under (ii) no log line or screen sa"
+   insert NEW: "og, the session result and task 2's row give the 80% reason and what lets work start again, in words a person reads. requirements.md I.5, the user guide"
+   delete OLD: " and task 2's row give the 80% reason in words a person reads; under (ii) no log line or screen says 'start nothing new' while a new task starts. requirements.md I.5, the user guide and the ADR amendment"
+   delete NEW: 'eason and what lets work start again, in words a person reads. requirements.md I.5, the user guide and the ADR amendment'
+######## items[R0-16].feature
+   replace OLD: '% of the monthly cap or a project budget no new task starts (or the words change), proven red first on the real daemon'
+   replace NEW: '% of the monthly cap or a project budget no new task starts and the words say so, proven red first on the real daemon (the '
+   replace OLD: 'ly cap or a project budget no new task starts (or the words change), proven red first on the real daemon'
+   replace NEW: 'ly cap or a project budget no new task starts and the words say so, proven red first on the real daemon (the fix is under'
+   replace OLD: 'cap or a project budget no new task starts (or the words change), proven red first on the real daemon'
+   replace NEW: ' cap or a project budget no new task starts and the words say so, proven red first on the real daemon (the fix is under revi'
+   insert OLD: 's (or the words change), proven red first on the real daemon'
+   insert NEW: 'ts and the words say so, proven red first on the real daemon (the fix is under review)'
+######## items[R0-16].method
+   replace OLD: "(b) the monthly cap whose 80% line is passed during task 1. Today task 2 starts after the log says 'start nothing new' (red"
+   replace NEW: '(b) the monthly cap whose 80% line is passed during task 1. At a08c9618 task 2 starts and nothing says the 80% line was passed (red). (2) The choice, written i'
+   replace OLD: "he monthly cap whose 80% line is passed during task 1. Today task 2 starts after the log says 'start nothing new' (red). (2) Decide, and write the choice into an ADR amendme"
+   replace NEW: 'sed during task 1. At a08c9618 task 2 starts and nothing says the 80% line was passed (red). (2) The choice, written into an ADR amendment and th'
+   replace OLD: " 2 starts after the log says 'start nothing new' (red). (2) Decide, and write the choice into an ADR amendment and the user g"
+   replace NEW: ' starts and nothing says the 80% line was passed (red). (2) The choice, written into an ADR amendment and the user guide: route ('
+   replace OLD: "s after the log says 'start nothing new' (red). (2) Decide, and write the choice into an ADR amendment and the user guide: (i) the default, "
+   replace NEW: 'nothing says the 80% line was passed (red). (2) The choice, written into an ADR amendment and the user guide: route (i), as I.5'
+   insert OLD: ' write the choice into an ADR amendment and the user guide: (i) the default, as I.5 says: at the 80% line of the monthly'
+   insert NEW: 'e choice, written into an ADR amendment and the user guide: route (i), as I.5 says (route (ii), changing only the words, was n'
+   delete OLD: 'ite the choice into an ADR amendment and the user guide: (i) the default, as I.5 says: at the 80% line of the monthly cap or a proje'
+   delete NEW: ' written into an ADR amendment and the user guide: route (i), as I.5 says (route (ii), changing only the words, was not '
+   insert OLD: 'R amendment and the user guide: (i) the default, as I.5 says: at the 80% line of the monthly cap or a project budget the'
+   insert NEW: ' an ADR amendment and the user guide: route (i), as I.5 says (route (ii), changing only the words, was not taken): at the 80% line of the monthly cap or a project budget the'
+   replace OLD: 'udget the current task finishes and no new task starts (the outer finish_current sets the same no-new-work state the session budget sets, and takesNothingNew reads it), and the session'
+   replace NEW: 'udget the current task finishes and no new task starts (the runner checks the outer lines before every queued task), and the session log, the session'
+   replace OLD: 'finish_current sets the same no-new-work state the session budget sets, and takesNothingNew reads it), and the session result and the task rows say why; or (ii)'
+   replace NEW: ' and no new task starts (the runner checks the outer lines before every queued task), and the session log, the session result, the Inbox, the e'
+   replace OLD: 'budget sets, and takesNothingNew reads it), and the session result and the task rows say why; or (ii) only if (i) breaks a doc'
+   replace NEW: ' the outer lines before every queued task), and the session log, the session result, the Inbox, the end notice and the task rows say why and what lets work start again. ('
+   replace OLD: ' reads it), and the session result and the task rows say why; or (ii) only if (i) breaks a documented rule found while doing it: the log line and the docs say what the app does. (3) Siblings: the other readers of finish_current (result.'
+   replace NEW: ' result, the Inbox, the end notice and the task rows say why and what lets work start again. (3) Siblings: the other readers of finish_current (result.'
+   insert OLD: 'ars.json from the fixed words, before their first paid call.'
+   insert NEW: 'ars.json from the fixed words, before their first paid call.\n\nWhat the fix does now (branch fix/s4-eighty, worktree wt-s4-eighty, not yet joined and still under review; the words below are as in the fix under review; re-read at the join): before each queued task, the first included, the runner checks the month\'s and the project\'s 80% lines; past one, the tasks left do not start (packages/runtime/src/session/runner.ts:3532-3551), and the session log says once \'"<task>" did not start: no new task starts past 80% of this month\'s cap of CHF 40.00; raise it in Settings, or wait for next month.\' (packages/runtime/src/session/stop-words.ts:178-195). The session\'s result, the Inbox Update and the session\'s notification say \'No new task started past 80% of this month\'s cap of CHF 40.00: raise it in Settings, or wait for next month.\' (stop-words.ts:168-170; runner.ts:6222-6234, packages/runtime/src/session/result.ts:488; docs/status/UPDATE-LOG.md:138, U-116); the session reads \'Stopped at 80% of this month\'s cap\' (stop-words.ts:197-200); each waiting task\'s row reads \'Waits: this month\'s cap is past 80%\', with the sentence as its detail (packages/runtime/src/daemon/task-words.ts:1189-1192). For a project budget the limit is \'the project\'s budget of CHF <amount>\' and the way out \'raise it in Settings\' (stop-words.ts:123-133, :146-152). A session started past the month\'s or the project\'s line ends at once with the same words and runs no task (docs/status/UPDATE
+######## items[R0-16].sources[10]
+  NEW: packages/runtime/src/session/stop-words.ts:123-200 on branch fix/s4-eighty (under review; re-read at the join)
+######## items[R0-16].unsure
+   replace OLD: 'Under (i), a run that starts with the month already past its 80% line may refuse its fir'
+   replace NEW: 'Under (i), the chosen route, a session started with the month already past its 80% line ends at once and r'
+   replace OLD: ' a run that starts with the month already past its 80% line may refuse its first task. Then R2-05 and R2-06 run on the fre'
+   replace NEW: ' a session started with the month already past its 80% line ends at once and runs no task (as in the fix under review; re-read at the join: docs/status/UPDATE-LOG.md:1674-1675 on branch fix/s4-eighty). Then R2-05 and R2-06 run on the fresh profile /home/frp/'
+   replace OLD: 'run that starts with the month already past its 80% line may refuse its first task. Then R2-05 and R2-06 run on the fresh profile /home/frp/fr'
+   replace NEW: ' docs/status/UPDATE-LOG.md:1674-1675 on branch fix/s4-eighty). Then R2-05 and R2-06 run on the fresh profile /home/frp/fr'
+   insert OLD: " item on the PC's fresh test profile (see those items). The fix decides; the runner reads the fixed code before R2."
+   insert NEW: " item on the PC's fresh test profile (see those items). The joined fix decides; the runner reads the fixed code before R2."
+######## items[R0-16].why_at_risk
+   insert OLD: "packages/runtime/src/agent/loop.ts:865-870 logs 'budget at 8"
+   insert NEW: 'Before the fix (a08c9618), packages/runtime/src/agent/loop.ts:865-870 raises the warnin'
+   replace OLD: "packages/runtime/src/agent/loop.ts:865-870 logs 'budget at 80% or reserve reached: finish the current task,"
+   replace NEW: " fix (a08c9618), packages/runtime/src/agent/loop.ts:865-870 raises the warning 'budget at 80% or reserve reached: finish the current task,"
+   replace OLD: "eserve reached: finish the current task, start nothing new' and sets finishCurrent (:564, :866, :885, returned at :1354), w"
+   replace NEW: "eserve reached: finish the current task, start nothing new' only on the agent loop's in-process emitter, which nothing reads, so it reaches no session log, stored event or screen; it also sets finishCurrent (:564, :866, :885, returned at :1354), w"
+   insert OLD: "t (:564, :866, :885, returned at :1354), which nothing reads. enforcement/hooks.ts:174-205 folds the outer caps' finish_"
+   insert NEW: "t (:564, :866, :885, returned at :1354), which nothing reads either. enforcement/hooks.ts:174-205 folds the outer caps' finish_"
+   replace OLD: "nd paused. So at 80% of the monthly cap or a project budget the person reads 'start nothing new' while new tasks start. docs/requirements.md:155 (I.5, "
+   replace NEW: 'nd paused. So at 80% of the monthly cap or a project budget nothing tells the person, and new tasks keep starting. docs/requirements.md:155 (I.5, don'
+   delete OLD: " cap or a project budget the person reads 'start nothing new' while new tasks start. docs/requirements.md:155 (I.5, done) promises "
+   delete NEW: 'ly cap or a project budget nothing tells the person, and new tasks keep starting. docs/requirements.md:155 (I.5, done) p'
+   replace OLD: "budget the person reads 'start nothing new' while new tasks start. docs/requirements.md:155 (I.5, done) promises 'At 80% of a"
+   replace NEW: "or a project budget nothing tells the person, and new tasks keep starting. docs/requirements.md:155 (I.5, done) promises 'At 80% of a"
+   insert OLD: 's:1-14 documents the same rule. It misleads (the 9 Dec rule), and R2-04, R2-05, R2-06 and R6-W16b meet it.'
+   insert NEW: 's:1-14 documents the same rule. It misleads (the 9 Dec rule) until the fix is joined, and R2-04, R2-05, R2-06 and R6-W16b meet it. The fix is on'
+   insert OLD: 'he 9 Dec rule), and R2-04, R2-05, R2-06 and R6-W16b meet it.'
+   insert NEW: " fix is joined, and R2-04, R2-05, R2-06 and R6-W16b meet it. The fix is on branch fix/s4-eighty, not yet joined and still under review (its UPDATE-LOG entry, docs/status/UPDATE-LOG.md:1599-1606 there, corrects the first fix commit's claim that the session log showed the warning); the step 4 build has it (R0-17)."
+######## items[R2-04].bar
+   replace OLD: "; or (b) at the project's 80% line (CHF 0.24), after R0-16: under its route (i) the current task finishes, no new task starts, and the "
+   replace NEW: "; or (b) at the project's 80% line (CHF 0.24), after R0-16: the current task finishes, no new task starts, and the words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line "
+   delete OLD: "roject's 80% line (CHF 0.24), after R0-16: under its route (i) the current task finishes, no new task starts, and the words say why; under route (ii) the words R0-16 chose, and no 'start nothing new' while a new task sta"
+   delete NEW: ' starts, and the words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fa'
+   replace OLD: "ts, and the words say why; under route (ii) the words R0-16 chose, and no 'start nothing new' while a new task starts; the stop at 100% pauses the run with the"
+   replace NEW: 's, and the words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fails; the stop at 10'
+   insert OLD: "-16 chose, and no 'start nothing new' while a new task starts; the stop at 100% pauses the run with the project words. T"
+   insert NEW: 'y what the person does (R0-16 quotes them); a new task starting past the 80% line fails; the stop at 100% pauses the run with the project words. T'
+######## items[R2-05].bar
+   insert OLD: "tSessionDialog.tsx:689-691, '... Left this month: CHF 0.30.') and the pause words shown in the app; the first log line i"
+   insert NEW: "tSessionDialog.tsx:689-691, '... Left this month: CHF 0.30.' (CHF 0.40 on the retry)) and the pause words shown in the app; the first log line i"
+   insert OLD: " month's cap has CHF 0.30 left: the work pauses there ...' (server.ts:2610-2626; the dialog does not show it). Variant B"
+   insert NEW: " month's cap has CHF 0.30 left: the work pauses there ...' (CHF 0.40 on the retry; server.ts:2610-2626; the dialog does not show it). Variant B"
+   replace OLD: 'R2-06 and Variant C in R6-W16b. The 80% line (after R0-16): its words match what the app does (route (i): the current task finishes and no new task sta'
+   replace NEW: 'R2-06 and Variant C in R6-W16b. The 80% line (after R0-16): no new task starts past it, the current one finishes (or pauses at the cap), and the words say so and say what'
+   replace OLD: ' 80% line (after R0-16): its words match what the app does (route (i): the current task finishes and no new task starts; rout'
+   replace NEW: '-16): no new task starts past it, the current one finishes (or pauses at the cap), and the words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line '
+   delete OLD: "ne (after R0-16): its words match what the app does (route (i): the current task finishes and no new task starts; route (ii): the words R0-16 chose); a 'start nothing new' line followed by a new t"
+   delete NEW: 'he cap), and the words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fa'
+   replace OLD: "inishes and no new task starts; route (ii): the words R0-16 chose); a 'start nothing new' line followed by a new task start i"
+   replace NEW: '), and the words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fails.'
+   delete OLD: "d no new task starts; route (ii): the words R0-16 chose); a 'start nothing new' line followed by a new task start is a failure."
+   delete NEW: ' say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fails.'
+   replace OLD: "se); a 'start nothing new' line followed by a new task start is a failure."
+   replace NEW: 'y what the person does (R0-16 quotes them); a new task starting past the 80% line fails.'
+######## items[R2-05].method
+   insert OLD: 'After R0-16: if its route (i) refuses new work once the month is past i'
+   insert NEW: 'After R0-16, whose route (i) was chosen: if, as in its fix under review, a session started past the'
+   replace OLD: 'After R0-16: if its route (i) refuses new work once the month is past its 80% line, Variant A cannot start on fr-4 with the cap lowe'
+   replace NEW: "After R0-16, whose route (i) was chosen: if, as in its fix under review, a session started past the month's 80% line ends at once and runs no task (docs/status/UPDATE"
+   insert OLD: 'ute (i) refuses new work once the month is past its 80% line, Variant A cannot start on fr-4 with the cap lowered to spe'
+   insert NEW: "ix under review, a session started past the month's 80% line ends at once and runs no task (docs/status/UPDATE-LOG.md:1674-1675 on branch fix/s4-eighty; re-read at the join), Variant A cannot start on fr-4 with the cap lowered to spe"
+   insert OLD: 'f_asked.if_no lists them). Whatever he answers, R2-07, R5c-19 and R5c-20 still run on fr-4: they make no model call, and'
+   insert NEW: 'f_asked.if_no lists them). Whatever he answers, R2-07, R5c-16, R5c-19 and R5c-20 still run on fr-4: they make no model call, and'
+   delete OLD: "and 10-12; R4-02's Q2-yes route; R4-03; R4-05; R5c-07; R5c-16; R5c-18's rebase conflict card; R5c-21 row 41, row 42 items 1-7 an"
+   delete NEW: "and 10-12; R4-02's Q2-yes route; R4-03; R4-05; R5c-07; R5c-18's rebase conflict card; R5c-21 row 41, row 42 items 1-7 an"
+   insert OLD: "21's other rows; every other item of R3b, R4 and R5c, except R5c-19 and R5c-20 (they stay on fr-4, as above), runs there"
+   insert NEW: "21's other rows; every other item of R3b, R4 and R5c, except R5c-16, R5c-19 and R5c-20 (they stay on fr-4, as above), runs there"
+   insert OLD: '. The hand-over lists each of these as not tried (fallback).\n\nSource steps (map-rechecks.json NR-2): S-WORK. Do this las'
+   insert NEW: ". The hand-over lists each of these as not tried (fallback). After a yes, R7-02's real-model re-runs of items that ran on fr-4c run there; re-runs that need a model call on fr-4 wait for fr-4's raise, tried again after each fix, and a fix whose real-model re-run cannot run before the hand-over (its profile's cap cannot be raised) is reported as not re-checked (totals.fallback_if_asked.if_yes).\n\nSource steps (map-rechecks.json NR-2): S-WORK. Do this las"
+######## items[R2-06].bar
+   replace OLD: 'ks B and C). After R0-16, with the month past its 80% line, the words match what the app does (route (i): no new task starts after the lowering; route '
+   replace NEW: 'ks B and C). After R0-16, with the month past its 80% line, no new task starts after the lowering, the current one finishes (or pauses at the cap), and the words say so and say what'
+   replace OLD: 'month past its 80% line, the words match what the app does (route (i): no new task starts after the lowering; route (ii): the'
+   replace NEW: 'w task starts after the lowering, the current one finishes (or pauses at the cap), and the words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line '
+   delete OLD: "ast its 80% line, the words match what the app does (route (i): no new task starts after the lowering; route (ii): the words R0-16 chose); 'start nothing new' followed by a new task sta"
+   delete NEW: 'he cap), and the words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fa'
+   replace OLD: "task starts after the lowering; route (ii): the words R0-16 chose); 'start nothing new' followed by a new task start fails. T"
+   replace NEW: '), and the words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fails. This is wher'
+   replace OLD: "rts after the lowering; route (ii): the words R0-16 chose); 'start nothing new' followed by a new task start fails. This is where N"
+   replace NEW: 'ds say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fails. This is where NR-2 Variant B is'
+   replace OLD: "owering; route (ii): the words R0-16 chose); 'start nothing new' followed by a new task start fails. This is where NR-2 Variant B is judged (moved out of"
+   replace NEW: 'at the person does (R0-16 quotes them); a new task starting past the 80% line fails. This is where NR-2 Variant B is judged (moved out of'
+######## items[R2-06].method
+   insert OLD: " while work runs), after R2-05, then the cap raised back to CHF 40. Start the long task with the 'Session budget (CHF)' "
+   insert NEW: " while work runs), after R2-05, then the cap raised back to what it was before the lowering (on the route (i) profile, CHF 40 less fr-4's month spend, ledger backstop 1; on fr-4, "
+   insert OLD: " work runs), after R2-05, then the cap raised back to CHF 40. Start the long task with the 'Session budget (CHF)' field "
+   insert NEW: "it was before the lowering (on the route (i) profile, CHF 40 less fr-4's month spend, ledger backstop 1; on fr-4, CHF 40). Start the long task with the 'Session budget (CHF)' field "
+   insert OLD: "sh profile of R2-05's route (i), in 'swap-money', as written. On route (ii), if R2-05's raise back to CHF 40 cannot be c"
+   insert NEW: "sh profile of R2-05's route (i), in 'swap-money', as written; there, if R2-05's raise at its end cannot be confirmed, the cap stays lowered and Variant B is recorded as not tried (no later paid check runs on that fresh profile, so nothing else waits on it). On route (ii), if R2-05's raise back to CHF 40 cannot be c"
+######## items[R3b-07].method
+   insert OLD: "pends in fr-4's app, so it starts only if fr-4's month spend plus 1.5 times its estimate (USD 4.13, about CHF 3.30 at th"
+   insert NEW: "pends in fr-4's app, so it starts only if fr-4's month spend so far, plus 1.5 times its estimate (USD 4.13, about CHF 3.30 at th"
+   replace OLD: "te (USD 4.13, about CHF 3.30 at the plan's USD 1.25 per CHF) stays below fr-4's 80% line at that time: CHF 32, or CHF 40 aft"
+   replace NEW: "te (USD 4.13, about CHF 3.30 at the plan's USD 1.25 per CHF), plus the high of fr-4's runs still to come (the cost_range highs of this run's items not yet done and the usd_range highs of the later in-app runs, l"
+   insert OLD: "SD 4.13, about CHF 3.30 at the plan's USD 1.25 per CHF) stays below fr-4's 80% line at that time: CHF 32, or CHF 40 afte"
+   insert NEW: "till to come (the cost_range highs of this run's items not yet done and the usd_range highs of the later in-app runs, less their parts on other profiles), stays below fr-4's 80% line in force: CHF 32, or CHF 40 after R0"
+   replace OLD: "at the plan's USD 1.25 per CHF) stays below fr-4's 80% line at that time: CHF 32, or CHF 40 after R0-08's raise to CHF 50 (totals.r"
+   replace NEW: "their parts on other profiles), stays below fr-4's 80% line in force: CHF 32, or CHF 40 after R0-08's raise to CHF 50 (totals.r"
+   insert OLD: 'ask, the same check is made against 80% of the cap set there. Otherwise it is left out. Linux, from the repository with '
+   insert NEW: 'ask, the same check is made against 80% of the cap set there, with the runs still to come there. Otherwise it is left out. Linux, from the repository with '
+######## items[R4-07].method
+   insert OLD: "pends in fr-4's app, so it starts only if fr-4's month spend plus 1.5 times its estimate (USD 0.15, about CHF 0.12 at th"
+   insert NEW: "pends in fr-4's app, so it starts only if fr-4's month spend so far, plus 1.5 times its estimate (USD 0.15, about CHF 0.12 at th"
+   insert OLD: "te (USD 0.15, about CHF 0.12 at the plan's USD 1.25 per CHF) stays below fr-4's 80% line at that time: CHF 32, or CHF 40"
+   insert NEW: "te (USD 0.15, about CHF 0.12 at the plan's USD 1.25 per CHF), plus the high of fr-4's runs still to come (the cost_range highs of this run's items not yet done and the usd_range highs of the later in-app runs, less their parts on other profiles), stays below fr-4's 80% line in force: CHF 32, or CHF 40 aft"
+   replace OLD: "at the plan's USD 1.25 per CHF) stays below fr-4's 80% line at that time: CHF 32, or CHF 40 after R0-08's raise to CHF 50 (totals.r"
+   replace NEW: "their parts on other profiles), stays below fr-4's 80% line in force: CHF 32, or CHF 40 after R0-08's raise to CHF 50 (totals.r"
+   insert OLD: 'ask, the same check is made against 80% of the cap set there. Otherwise it is left out.'
+   insert NEW: 'ask, the same check is made against 80% of the cap set there, with the runs still to come there. Otherwise it is left out.'
+######## items[R5c-16].cost_basis
+   insert OLD: 'E4 USD 0.0012'
+   insert NEW: "no model call: the link is refused before anything is written, and 'open it' is matched by the chat's deterministic patterns (method); E4 recorded USD 0.0012 on an older build"
+   insert OLD: 'E4 USD 0.0012'
+   insert NEW: "is matched by the chat's deterministic patterns (method); E4 recorded USD 0.0012 on an older build"
+   insert OLD: 'E4 USD 0.0012'
+   insert NEW: "at's deterministic patterns (method); E4 recorded USD 0.0012 on an older build"
+######## items[R5c-16].cost_range
+   delete OLD: '0-0.05'
+   delete NEW: '0-0'
+######## items[R5c-16].cost_usd
+  OLD: 0.05 NEW: 0
+######## items[R5c-16].method
+   replace OLD: 's/runtime/src/sources/repository-use.ts:682-712, :721-735); if fr-4 cannot be used, this item is recorded as not tried). H'
+   replace NEW: 's/runtime/src/sources/repository-use.ts:682-712, :721-735); the item makes no model call, so it runs on fr-4 whatever the owner answers there, as R2-07 does: a rea'
+   replace OLD: "e/src/sources/repository-use.ts:682-712, :721-735); if fr-4 cannot be used, this item is recorded as not tried). Home -> 'New p"
+   replace NEW: ":721-735); the item makes no model call, so it runs on fr-4 whatever the owner answers there, as R2-07 does: a reached cap stops only model calls, packages/runtime/src/enforcement/hooks.ts:136-148, totals.fallback_if_asked.runs_anyway; if fr-4's app cannot be started, "
+   replace OLD: "urces/repository-use.ts:682-712, :721-735); if fr-4 cannot be used, this item is recorded as not tried). Home -> 'New projec"
+   replace NEW: "kages/runtime/src/enforcement/hooks.ts:136-148, totals.fallback_if_asked.runs_anyway; if fr-4's app cannot be started, this item is recorded as not tried). Home -> 'New projec"
+   insert OLD: "andbox link again; read the refusal; type 'open it' in chat."
+   insert NEW: "andbox link again; read the refusal; type 'open it' in chat.\n\nNo model call (check 16): the dialog's create sends POST /projects (apps/ui/src/pages/NewProjectDialog.tsx:133), and the daemon checks the link first, before anything is written (packages/runtime/src/daemon/create-project.ts:61-69): a repository already held by a project on this computer is refused before any GitHub read (packages/runtime/src/sources/repository-use.ts:1044, :1052-1062), answered 409 with the offer (packages/runtime/src/daemon/server.ts:1464-1477); the intake, the one model call of making a project, runs only after a project is made (server.ts:1479-1497). In chat, 'open it' is understood by deterministic patterns first (packages/runtime/src/conversation/agent.ts:1591) and becomes a project switch, or the question 'Which project?' (packages/commands/src/intent.ts:855-881); neither calls the model."
+######## items[R6-22].method
+   replace OLD: 'd test token; never in chat; R0-06 step 0 checks it by name only).\n\nBoth people run on Linux in the cloud container (decided'
+   replace NEW: 'd test token; never in chat; R0-06 step 0 checks it by name and, with one free read, records whether the second account can write to forerunner-sandbox).\n\nBoth people run on Linux in the cloud container (decided'
+######## items[R6-22].unsure
+   replace OLD: 'Whether the second account can write to forerunner-sandbox (checked at the gate, readiness step 0); if not, person B waits. Wh'
+   replace NEW: 'Whether the second account can write to forerunner-sandbox (read at the gate, readiness step 0); if the read says no or can'
+   replace OLD: 'erunner-sandbox (checked at the gate, readiness step 0); if not, person B waits. Which two of the 43 steps fail on stand-in'
+   replace NEW: 'forerunner-sandbox (read at the gate, readiness step 0); if the read says no or cannot be made, person B waits until the right is confirmed. Which two of '
+   insert OLD: 'ecked at the gate, readiness step 0); if not, person B waits. Which two of the 43 steps fail on stand-ins is not recorde'
+   insert NEW: 'ep 0); if the read says no or cannot be made, person B waits until the right is confirmed. Which two of the 43 steps fail on stand-ins is not recorde'
+######## items[R6-W16b].bar
+   replace OLD: ", live checks B and C). The 80% line (the build has R0-16): its words match what the app does; 'start nothing new' followed by a n"
+   replace NEW: ', live checks B and C). The 80% line (the build has R0-16): no new task starts past it, the current one finishes (or pauses at the cap), and the words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fails.'
+   replace OLD: "ks B and C). The 80% line (the build has R0-16): its words match what the app does; 'start nothing new' followed by a new task start fails."
+   replace NEW: 'words say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fails.'
+   replace OLD: "e (the build has R0-16): its words match what the app does; 'start nothing new' followed by a new task start fails."
+   replace NEW: 'ds say so and say what the person does (R0-16 quotes them); a new task starting past the 80% line fails.'
+   replace OLD: "s R0-16): its words match what the app does; 'start nothing new' followed by a new task start fails."
+   replace NEW: 'at the person does (R0-16 quotes them); a new task starting past the 80% line fails.'
+######## items[R6-W16b].method
+   insert OLD: 'After R0-16: if its route (i) refuses new work once the month is past i'
+   insert NEW: 'After R0-16, whose route (i) was chosen: if, as in its fix under review, a session started past the'
+   replace OLD: 'After R0-16: if its route (i) refuses new work once the month is past its 80% line, t'
+   replace NEW: "After R0-16, whose route (i) was chosen: if, as in its fix under review, a session started past the month's 80% line ends at once and runs no task (docs/status/UPDATE-LOG.md:1674-1675 on branch fix/s4-eight"
+   replace OLD: 'After R0-16: if its route (i) refuses new work once the month is past its 80% line, the '
+   replace NEW: "ed past the month's 80% line ends at once and runs no task (docs/status/UPDATE-LOG.md:1674-1675 on branch fix/s4-eighty; re-read at the join), the lowered cap (spend plus CHF 0.30) would already be pa"
+   delete OLD: 'After R0-16: if its route (i) refuses new work once the month is past its 80% line, the lowered cap (spend plus CHF 0.30) would already be pas'
+   delete NEW: 'G.md:1674-1675 on branch fix/s4-eighty; re-read at the join), the lowered cap (spend plus CHF 0.30) would already be pas'
+######## items[R7-02].bar
+   insert OLD: "ord, green suites and a passing real-model re-run of its bar. Group 3 'rough edge': fixed only if a person meets it on a"
+   insert NEW: "ord, green suites and a passing real-model re-run of its bar; a fix whose real-model re-run cannot run before the hand-over (its profile's cap cannot be raised) is reported as not re-checked (totals.fallback_if_asked.if_yes, if_no). Group 3 'rough edge': fixed only if a person meets it on a"
+######## items[R7-02].method
+   insert OLD: "he item's bar again on the real model, paid from the reserve. No -> the known-limits list (docs/status/BLOCKERS.md and t"
+   insert NEW: "he item's bar again on the real model, paid from the reserve, on the profile where the item ran: after a yes at the stop-and-ask, items that ran on /home/frp/fr-4c are re-run there, and re-runs that need a model call on /home/frp/fr-4 wait for fr-4's raise, tried again after each fix (totals.fallback_if_asked.if_yes; after a no, totals.fallback_if_asked.if_no); a fix whose real-model re-run cannot run before the hand-over (its profile's cap cannot be raised) is reported as not re-checked. No -> the known-limits list (docs/status/BLOCKERS.md and t"
+######## overview.judging
+   insert OLD: 'd every test suite, and then checked again on the real model. Anything else goes on the known-limits list.'
+   insert NEW: "d every test suite, and then checked again on the real model; a fix that cannot be checked again before the hand-over, because the test profile's cap cannot be raised, is reported as not re-checked. Anything else goes on the known-limits list."
+######## overview.money
+   insert OLD: ' of the app), never from an estimate. Planned about USD 42.27, plus USD 1.55 for checks that run only if an earlier run '
+   insert NEW: ' of the app), never from an estimate. Planned about USD 42.22, plus USD 1.55 for checks that run only if an earlier run did not already show the result or only with your yes (counted as if you say yes), USD 5.00 retry allowances and USD 15 kept back for repeat tries of must-run checks and re-checks after fixes = about USD 63.77, which leaves USD 9.23 under USD 73 and USD 31.03 under US'
+   delete OLD: ' the app), never from an estimate. Planned about USD 42.27, plus USD 1.55 for checks that run only if an earlier run did not already show the result or only with your yes (counted as if you say ye'
+   delete NEW: 'ust-run checks and re-checks after fixes = about USD 63.77, which leaves USD 9.23 under USD 73 and USD 31.03 under USD 9'
+   replace OLD: ' checks that run only if an earlier run did not already show the result or only with your yes (counted as if you say yes), USD 5.00 retry allowances and USD 15 kept back for repeat tries of must-run checks and re-checks after fixes = about USD 63.82, which leaves USD 9.18 under USD 73 and USD 30.98 under'
+   replace NEW: 'st-run checks and re-checks after fixes = about USD 63.77, which leaves USD 9.23 under USD 73 and USD 31.03 under USD 94.80.'
+   delete OLD: ' of must-run checks and re-checks after fixes = about USD 63.82, which leaves USD 9.18 under USD 73 and USD 30.98 under USD 94.80.'
+   delete NEW: '-checks after fixes = about USD 63.77, which leaves USD 9.23 under USD 73 and USD 31.03 under USD 94.80.'
+   replace OLD: 'bout USD 63.82, which leaves USD 9.18 under USD 73 and USD 30.98 under USD 94.80.'
+   replace NEW: 'bout USD 63.77, which leaves USD 9.23 under USD 73 and USD 31.03 under USD 94.80.'
+######## pre_step4_fixes[R0-16].title
+   insert OLD: 'ne of the monthly cap and a project budget tells the truth (no new task starts, or the words change), red first on the r'
+   insert NEW: 'ne of the monthly cap and a project budget tells the truth (the current task finishes, no new task starts, and the words say so), red first on the '
+   replace OLD: 'p and a project budget tells the truth (no new task starts, or the words change), red first on the real daemon'
+   replace NEW: 's the truth (the current task finishes, no new task starts, and the words say so), red first on the real daemon'
+   replace OLD: 'ct budget tells the truth (no new task starts, or the words change), red first on the real daemon'
+   replace NEW: 'he current task finishes, no new task starts, and the words say so), red first on the real daemon'
+   replace OLD: 'budget tells the truth (no new task starts, or the words change), red first on the real daemon'
+   replace NEW: ' current task finishes, no new task starts, and the words say so), red first on the real daemon'
+######## pre_step4_fixes[R0-16].why
+   replace OLD: "The log says 'finish the current task, start nothing new' (loop.ts:865-870"
+   replace NEW: "Before the fix, loop.ts:865-870 raised its warning ('finish th"
+   replace OLD: "The log says 'finish the current task, start nothing new' (loop.ts:865-870) but new tasks start (runner.ts:2934-2938 ne"
+   replace NEW: "Before the fix, loop.ts:865-870 raised its warning ('finish the current task"
+   insert OLD: "finish the current task, start nothing new' (loop.ts:865-870) but new tasks start (runner.ts:2934-2938 never reads it); "
+   insert NEW: "Before the fix, loop.ts:865-870 raised its warning ('finish the current task, start nothing new') only on the agent loop's in-process emitter, which nothing"
+   replace OLD: "nish the current task, start nothing new' (loop.ts:865-870) but new tasks start (runner.ts:2934-2938 never reads it); requi"
+   replace NEW: " its warning ('finish the current task, start nothing new') only on the agent loop's in-process emitter, which nothing read, so nothing showed it and new tasks kept starting (runner.ts:2934-2938 never read it)"
+   replace OLD: "nt task, start nothing new' (loop.ts:865-870) but new tasks start (runner.ts:2934-2938 never reads it); requirements.md:155 ("
+   replace NEW: 'ter, which nothing read, so nothing showed it and new tasks kept starting (runner.ts:2934-2938 never read it); requirements.md:155 (I'
+   delete OLD: '865-870) but new tasks start (runner.ts:2934-2938 never reads it); requirements.md:155 (I.5) promises it. It misleads (th'
+   delete NEW: ' and new tasks kept starting (runner.ts:2934-2938 never read it); requirements.md:155 (I.5) promises the stop. It mislea'
+   replace OLD: '34-2938 never reads it); requirements.md:155 (I.5) promises it. It misleads (the 9 Dec rule).'
+   replace NEW: '934-2938 never read it); requirements.md:155 (I.5) promises the stop. It misleads (the 9 Dec rule). The fix (branch fix/s4-eight'
+   insert OLD: 'ents.md:155 (I.5) promises it. It misleads (the 9 Dec rule).'
+   insert NEW: 'd:155 (I.5) promises the stop. It misleads (the 9 Dec rule). The fix (branch fix/s4-eighty, under review) stops new tasks at the line and says so in the session log, the Inbox and the end notice.'
+######## runs[R2].setup
+   delete OLD: "Confirm on this device'). R2 runs on the fix build (R0-17). If R0-16's route (i) refuses new work past the month's 80% line"
+   delete NEW: "Confirm on this device'). R2 runs on the fix build (R0-17). R0-16 chose its route (i); if, as in its fix under review, a"
+   insert OLD: "on this device'). R2 runs on the fix build (R0-17). If R0-16's route (i) refuses new work past the month's 80% line, R2-"
+   insert NEW: "rm on this device'). R2 runs on the fix build (R0-17). R0-16 chose its route (i); if, as in its fix under review, a session started past the month's 80% line ends at once, R2-05 and R2-06 run on /home/frp/f"
+   delete OLD: "this device'). R2 runs on the fix build (R0-17). If R0-16's route (i) refuses new work past the month's 80% line, R2-05 and R2-06 run on /home/frp/fr-4b instead (se"
+   delete NEW: "in its fix under review, a session started past the month's 80% line ends at once, R2-05 and R2-06 run on /home/frp/fr-4"
+   insert OLD: " R0-16's route (i) refuses new work past the month's 80% line, R2-05 and R2-06 run on /home/frp/fr-4b instead (see R2-05"
+   insert NEW: "fix under review, a session started past the month's 80% line ends at once, R2-05 and R2-06 run on /home/frp/fr-4b instead (see R2-05"
+######## runs[R2].stops[2]
+   replace OLD: 'de on forerunner-sandbox). Whatever he answers, R2-07, R5c-19 and R5c-20 run on fr-4 (they make no model call, and a reached '
+   replace NEW: 'de on forerunner-sandbox). Whatever he answers, R2-07, R5c-16, R5c-19 and R5c-20 run on fr-4 (they make no model call, and'
+   insert OLD: 'runner-sandbox). Whatever he answers, R2-07, R5c-19 and R5c-20 run on fr-4 (they make no model call, and a reached cap s'
+   insert NEW: 'orerunner-sandbox). Whatever he answers, R2-07, R5c-16, R5c-19 and R5c-20 run on fr-4 (they make no model call, and a reached cap s'
+######## runs[R5c].items_planned_usd
+  OLD: 6.25 NEW: 6.2
+######## runs[R5c].setup
+   insert OLD: " need 'Book swap shelf' or its results and run on fr-4 only; R5c-19 and R5c-20 make no model call and run on fr-4 whatev"
+   insert NEW: " need 'Book swap shelf' or its results and run on fr-4 only; R5c-16, R5c-19 and R5c-20 make no model call and run on fr-4 whatev"
+######## runs[R5c].stop_at_usd
+  OLD: 9.38 NEW: 9.3
+######## runs[R5c].usd
+  OLD: 6.25 NEW: 6.2
+######## totals.fallback_if_asked.if_no.computed_from
+   insert OLD: 'ems (rule). The items on fr-4 that make no model call (R2-07, R5c-19, R5c-20) run there whatever the owner answers (tota'
+   insert NEW: 'ems (rule). The items on fr-4 that make no model call (R2-07, R5c-16, R5c-19, R5c-20) run there whatever the owner answers (tota'
+######## totals.fallback_if_asked.if_no.plain
+   insert OLD: 'ter the stops, every screen shows the same money figures", "Import from GitHub works with the test token" and "An added '
+   insert NEW: 'ter the stops, every screen shows the same money figures", "The same GitHub repository cannot become a second project", "Import from GitHub works with the test token" and "An added '
+######## totals.fallback_if_asked.if_no.rule
+   insert OLD: ' and the items on fr-4 that make no model call (R2-07, R5c-19, R5c-20), which run there whatever he answers (totals.fall'
+   insert NEW: ' and the items on fr-4 that make no model call (R2-07, R5c-16, R5c-19, R5c-20), which run there whatever he answers (totals.fall'
+######## totals.fallback_if_asked.if_no.runs_anyway[14]
+   replace OLD: 'R5c-19'
+   replace NEW: 'R5c-16'
+######## totals.fallback_if_asked.if_no.runs_anyway[15]
+   replace OLD: 'R5c-20'
+   replace NEW: 'R5c-19'
+######## totals.fallback_if_asked.if_no.runs_anyway[16]
+   replace OLD: 'R5c-23'
+   replace NEW: 'R5c-20'
+######## totals.fallback_if_asked.if_no.runs_anyway[17]
+   replace OLD: 'R6-W20'
+   replace NEW: 'R5c-23'
+   delete OLD: 'R6-W20'
+   delete NEW: 'R5c-23'
+   replace OLD: 'R6-W20'
+   replace NEW: 'R5c-23'
+######## totals.fallback_if_asked.if_no.runs_anyway[18]
+   insert OLD: 'R6-W08'
+   insert NEW: 'R6-W20'
+   delete OLD: 'R6-W08'
+   delete NEW: 'R6-W20'
+######## totals.fallback_if_asked.if_no.runs_anyway[19]
+   replace OLD: 'R6-W01'
+   replace NEW: 'R6-W08'
+######## totals.fallback_if_asked.if_no.runs_anyway[20]
+   replace OLD: 'R6-W02'
+   replace NEW: 'R6-W01'
+######## totals.fallback_if_asked.if_no.runs_anyway[21]
+   replace OLD: 'R6-W03'
+   replace NEW: 'R6-W02'
+######## totals.fallback_if_asked.if_no.runs_anyway[22]
+   replace OLD: 'R6-W07'
+   replace NEW: 'R6-W03'
+######## totals.fallback_if_asked.if_no.runs_anyway[23]
+   replace OLD: 'R6-W09'
+   replace NEW: 'R6-W07'
+######## totals.fallback_if_asked.if_no.runs_anyway[24]
+   delete OLD: 'R6-W10'
+   delete NEW: 'R6-W09'
+   insert OLD: 'R6-W10'
+   insert NEW: 'R6-W09'
+######## totals.fallback_if_asked.if_no.runs_anyway[25]
+   replace OLD: 'R6-W11'
+   replace NEW: 'R6-W10'
+######## totals.fallback_if_asked.if_no.runs_anyway[26]
+   replace OLD: 'R6-W15'
+   replace NEW: 'R6-W11'
+######## totals.fallback_if_asked.if_no.runs_anyway[27]
+   replace OLD: 'R6-W12'
+   replace NEW: 'R6-W15'
+######## totals.fallback_if_asked.if_no.runs_anyway[28]
+   replace OLD: 'R6-W13'
+   replace NEW: 'R6-W12'
+######## totals.fallback_if_asked.if_no.runs_anyway[29]
+   replace OLD: 'R6-W04'
+   replace NEW: 'R6-W13'
+######## totals.fallback_if_asked.if_no.runs_anyway[30]
+   replace OLD: 'R6-W05'
+   replace NEW: 'R6-W04'
+######## totals.fallback_if_asked.if_no.runs_anyway[31]
+   replace OLD: 'R6-W06'
+   replace NEW: 'R6-W05'
+######## totals.fallback_if_asked.if_no.runs_anyway[32]
+   replace OLD: 'R6-W16'
+   replace NEW: 'R6-W06'
+######## totals.fallback_if_asked.if_no.runs_anyway[33]
+   replace OLD: 'R6-W17'
+   replace NEW: 'R6-W16'
+######## totals.fallback_if_asked.if_no.runs_anyway[34]
+   replace OLD: 'R6-W18'
+   replace NEW: 'R6-W17'
+######## totals.fallback_if_asked.if_no.runs_anyway[35]
+   replace OLD: 'R6-W14'
+   replace NEW: 'R6-W18'
+######## totals.fallback_if_asked.if_no.runs_anyway[36]
+   replace OLD: 'R6-W16b'
+   replace NEW: 'R6-W14'
+######## totals.fallback_if_asked.if_no.runs_anyway[37]
+   replace OLD: 'R6-W19'
+   replace NEW: 'R6-W16b'
+######## totals.fallback_if_asked.if_no.runs_anyway[38]
+   insert OLD: 'R6-19'
+   insert NEW: 'R6-W19'
+######## totals.fallback_if_asked.if_no.runs_anyway[39]
+   replace OLD: 'R6-20'
+   replace NEW: 'R6-19'
+######## totals.fallback_if_asked.if_no.runs_anyway[40]
+   delete OLD: 'R6-W21'
+   delete NEW: 'R6-20'
+   replace OLD: 'R6-W21'
+   replace NEW: 'R6-20'
+######## totals.fallback_if_asked.if_no.runs_anyway[41]
+   replace OLD: 'R7-01'
+   replace NEW: 'R6-W21'
+   replace OLD: 'R7-01'
+   replace NEW: 'R6-W21'
+######## totals.fallback_if_asked.if_no.runs_anyway[42]
+   replace OLD: 'R7-02'
+   replace NEW: 'R7-01'
+######## totals.fallback_if_asked.if_no.runs_anyway[43]
+   replace OLD: 'R7-03'
+   replace NEW: 'R7-02'
+######## totals.fallback_if_asked.if_no.runs_anyway[44]
+   replace OLD: 'R7-04'
+   replace NEW: 'R7-03'
+######## totals.fallback_if_asked.if_no.runs_anyway[45]
+   replace OLD: 'R7-05'
+   replace NEW: 'R7-04'
+######## totals.fallback_if_asked.if_no.runs_anyway[46]
+  NEW: R7-05
+######## totals.fallback_if_asked.if_no.waits[31]
+   replace OLD: 'R5c-16'
+   replace NEW: 'R5c-17'
+######## totals.fallback_if_asked.if_no.waits[32]
+   replace OLD: 'R5c-17'
+   replace NEW: 'R5c-18'
+######## totals.fallback_if_asked.if_no.waits[33]
+   insert OLD: 'R5c-18'
+   insert NEW: 'R5c-21'
+   delete OLD: 'R5c-18'
+   delete NEW: 'R5c-21'
+######## totals.fallback_if_asked.if_no.waits[34]
+   replace OLD: 'R5c-21'
+   replace NEW: 'R5c-22'
+######## totals.fallback_if_asked.if_no.waits[35]
+   replace OLD: 'R5c-22'
+   replace NEW: 'R6-22'
+######## totals.fallback_if_asked.if_no.waits[36]
+  REMOVED: R6-22
+######## totals.fallback_if_asked.if_yes.plain
+  NEW: If you say go on, re-checks of fixes with the real model run on the fresh test profile for the checks that ran there; those that need the test profile wait until its cap can be raised, which is tried again after each fix, and a fix that cannot be re-checked before the hand-over is reported as not re-checked.
+######## totals.fallback_if_asked.if_yes.rule
+  NEW: If the owner says go on at the stop-and-ask, R7-02's real-model re-runs of the items that ran on /home/frp/fr-4c run there; re-runs that need a model call on /home/frp/fr-4 (its items that ran before the stop) wait for fr-4's raise, which is tried again after each fix in step 4's fix phase; re-runs that make no model call run on fr-4 either way (totals.fallback_if_asked.runs_anyway); a fix whose real-model re-run cannot run before the hand-over (its profile's cap cannot be raised) is reported as not re-checked. The final judging and records (R7) run either way.
+######## totals.fallback_if_asked.not_tried[1].plain
+   delete OLD: 'its steps in your test repository'
+   delete NEW: "the sandbox lab's steps in your test repository"
+   insert OLD: 'its steps in your test repository'
+   insert NEW: "the sandbox lab's steps in your test repository"
+######## totals.fallback_if_asked.not_tried[5].item
+   replace OLD: 'R5c-16'
+   replace NEW: 'R5c-18'
+######## totals.fallback_if_asked.not_tried[5].only_with
+  NEW: Q2
+######## totals.fallback_if_asked.not_tried[5].part
+   insert OLD: 'all'
+   insert NEW: 'rebase conflict card'
+   insert OLD: 'all'
+   insert NEW: 'rebase conflict card'
+   replace OLD: 'all'
+   replace NEW: 'rebase conflict card'
+######## totals.fallback_if_asked.not_tried[5].plain
+   replace OLD: 'the whole check'
+   replace NEW: 'the conflict card'
+   insert OLD: 'the whole check'
+   insert NEW: 'the conflict card'
+   replace OLD: 'the whole check'
+   replace NEW: 'the conflict card'
+   replace OLD: 'the whole check'
+   replace NEW: 'the conflict card'
+######## totals.fallback_if_asked.not_tried[6].item
+   insert OLD: 'R5c-18'
+   insert NEW: 'R5c-21'
+   delete OLD: 'R5c-18'
+   delete NEW: 'R5c-21'
+######## totals.fallback_if_asked.not_tried[6].only_with
+  REMOVED: Q2
+######## totals.fallback_if_asked.not_tried[6].part
+   insert OLD: 'rebase conflict card'
+   insert NEW: "row 41, row 42 items 1-7 and the 'Quit waiting for a skills read' row"
+   delete OLD: 'rebase conflict card'
+   delete NEW: "w 41, row 42 items 1-7 and the 'Quit waiting for a skills read' row"
+   replace OLD: 'rebase conflict card'
+   replace NEW: " 41, row 42 items 1-7 and the 'Quit waiting for a skills read' row"
+   replace OLD: 'rebase conflict card'
+   replace NEW: ", row 42 items 1-7 and the 'Quit waiting for a skills read' row"
+   replace OLD: 'rebase conflict card'
+   replace NEW: "row 42 items 1-7 and the 'Quit waiting for a skills read' row"
+######## totals.fallback_if_asked.not_tried[6].plain
+   replace OLD: 'the conflict card'
+   replace NEW: 'the limits that rest on the sandbox lab and on GitHub hanging'
+   replace OLD: 'the conflict card'
+   replace NEW: 'the limits that rest on the sandbox lab and on GitHub hanging'
+   insert OLD: 'the conflict card'
+   insert NEW: 'the limits that rest on the sandbox lab and on GitHub hanging'
+   delete OLD: 'the conflict card'
+   delete NEW: 'the limits that rest on the sandbox lab and on GitHub hanging'
+   insert OLD: 'the conflict card'
+   insert NEW: 'the limits that rest on the sandbox lab and on GitHub hanging'
+   replace OLD: 'the conflict card'
+   replace NEW: 'the limits that rest on the sandbox lab and on GitHub hanging'
+   replace OLD: 'the conflict card'
+   replace NEW: 'the limits that rest on the sandbox lab and on GitHub hanging'
+######## totals.fallback_if_asked.not_tried[7].item
+   replace OLD: 'R5c-21'
+   replace NEW: 'R6-22'
+   replace OLD: 'R5c-21'
+   replace NEW: 'R6-22'
+######## totals.fallback_if_asked.not_tried[7].part
+   delete OLD: "row 41, row 42 items 1-7 and the 'Quit waiting for a skills read' row"
+   delete NEW: 'all'
+   delete OLD: "row 41, row 42 items 1-7 and the 'Quit waiting for a skills read' row"
+   delete NEW: 'all'
+   delete OLD: "row 41, row 42 items 1-7 and the 'Quit waiting for a skills read' row"
+   delete NEW: 'all'
+######## totals.fallback_if_asked.not_tried[7].plain
+   insert OLD: 'the limits that rest on the sandbox lab and on GitHub hanging'
+   insert NEW: 'the whole check'
+   replace OLD: 'the limits that rest on the sandbox lab and on GitHub hanging'
+   replace NEW: 'the whole check'
+   replace OLD: 'the limits that rest on the sandbox lab and on GitHub hanging'
+   replace NEW: 'the whole check'
+   replace OLD: 'the limits that rest on the sandbox lab and on GitHub hanging'
+   replace NEW: 'the whole check'
+######## totals.fallback_if_asked.not_tried[8].item
+  REMOVED: R6-22
+######## totals.fallback_if_asked.not_tried[8].part
+  REMOVED: all
+######## totals.fallback_if_asked.not_tried[8].plain
+  REMOVED: the whole check
+######## totals.fallback_if_asked.runs_anyway[1].item
+   replace OLD: 'R5c-19'
+   replace NEW: 'R5c-16'
+######## totals.fallback_if_asked.runs_anyway[1].plain
+   replace OLD: 'the check that importing from GitHub works with the test token'
+   replace NEW: 'the check that the same GitHub repository cannot become a second project'
+   replace OLD: 'the check that importing from GitHub works with the test token'
+   replace NEW: 'the check that the same GitHub repository cannot become a second project'
+   replace OLD: 'the check that importing from GitHub works with the test token'
+   replace NEW: 'the check that the same GitHub repository cannot become a second project'
+   replace OLD: 'the check that importing from GitHub works with the test token'
+   replace NEW: 'the check that the same GitHub repository cannot become a second project'
+   replace OLD: 'the check that importing from GitHub works with the test token'
+   replace NEW: 'the check that the same GitHub repository cannot become a second project'
+   delete OLD: 'the check that importing from GitHub works with the test token'
+   delete NEW: 'the check that the same GitHub repository cannot become a second project'
+   replace OLD: 'the check that importing from GitHub works with the test token'
+   replace NEW: 'the check that the same GitHub repository cannot become a second project'
+   insert OLD: 'the check that importing from GitHub works with the test token'
+   insert NEW: 'the check that the same GitHub repository cannot become a second project'
+   delete OLD: 'the check that importing from GitHub works with the test token'
+   delete NEW: 'at the same GitHub repository cannot become a second project'
+######## totals.fallback_if_asked.runs_anyway[2].item
+   replace OLD: 'R5c-20'
+   replace NEW: 'R5c-19'
+######## totals.fallback_if_asked.runs_anyway[2].plain
+   insert OLD: "the check of an added extension's Inbox card"
+   insert NEW: 'the check that importing from GitHub works with the test token'
+   insert OLD: "the check of an added extension's Inbox card"
+   insert NEW: 'the check that importing from GitHub works with the test token'
+   insert OLD: "the check of an added extension's Inbox card"
+   insert NEW: 'the check that importing from GitHub works with the test token'
+   replace OLD: "the check of an added extension's Inbox card"
+   replace NEW: 'the check that importing from GitHub works with the test token'
+   replace OLD: "the check of an added extension's Inbox card"
+   replace NEW: 'the check that importing from GitHub works with the test token'
+   delete OLD: "the check of an added extension's Inbox card"
+   delete NEW: 'the check that importing from GitHub works with the test token'
+   delete OLD: "the check of an added extension's Inbox card"
+   delete NEW: 'the check that importing from GitHub works with the test token'
+   insert OLD: "the check of an added extension's Inbox card"
+   insert NEW: 'the check that importing from GitHub works with the test token'
+   delete OLD: "the check of an added extension's Inbox card"
+   delete NEW: 'e check that importing from GitHub works with the test token'
+######## totals.fallback_if_asked.runs_anyway[3].item
+  NEW: R5c-20
+######## totals.fallback_if_asked.runs_anyway[3].part
+  NEW: all
+######## totals.fallback_if_asked.runs_anyway[3].plain
+  NEW: the check of an added extension's Inbox card
+######## totals.margin_to_outer_bound_usd
+  OLD: 30.98 NEW: 31.03
+######## totals.margin_usd
+  OLD: 9.18 NEW: 9.23
+######## totals.planned_plus_reserve_usd
+  OLD: 63.82 NEW: 63.77
+######## totals.planned_usd
+  OLD: 42.27 NEW: 42.22
+######## totals.risks[0]
+   insert OLD: "ut of these figures: each starts only if fr-4's month spend plus 1.5 times its estimate (USD 4.13, about CHF 3.30; USD 0"
+   insert NEW: "ut of these figures: each starts only if fr-4's month spend so far, plus 1.5 times its estimate (USD 4.13, about CHF 3.30; USD 0"
+   insert OLD: "stimate (USD 4.13, about CHF 3.30; USD 0.15, about CHF 0.12) stays below fr-4's 80% line at that time (CHF 32, or CHF 40"
+   insert NEW: "stimate (USD 4.13, about CHF 3.30; USD 0.15, about CHF 0.12), plus the high of fr-4's runs still to come (less their parts on other profiles), stays below fr-4's 80% line in force (CHF 32, or CHF 40 aft"
+   replace OLD: "3.30; USD 0.15, about CHF 0.12) stays below fr-4's 80% line at that time (CHF 32, or CHF 40 after R0-08's raise to CHF 50); otherwi"
+   replace NEW: "their parts on other profiles), stays below fr-4's 80% line in force (CHF 32, or CHF 40 after R0-08's raise to CHF 50); otherwi"
+   replace OLD: "0 after R0-08's raise to CHF 50); otherwise it is left out. That check is made only when each starts and does not hold back "
+   replace NEW: "0 after R0-08's raise to CHF 50); otherwise it is left out. So the check counts what is still to come and cannot take fr-4 pas"
+   replace OLD: "08's raise to CHF 50); otherwise it is left out. That check is made only when each starts and does not hold back the runs a"
+   replace NEW: "'s raise to CHF 50); otherwise it is left out. So the check counts what is still to come and cannot take fr-4 past that line even if every later r"
+   replace OLD: ' raise to CHF 50); otherwise it is left out. That check is made only when each starts and does not hold back the runs after it:'
+   replace NEW: 'ise it is left out. So the check counts what is still to come and cannot take fr-4 past that line even if every later run reaches its high: with every run at its high, fr'
+   insert OLD: ' CHF 50); otherwise it is left out. That check is made only when each starts and does not hold back the runs after it: i'
+   insert NEW: "l to come and cannot take fr-4 past that line even if every later run reaches its high: with every run at its high, fr-4's share is about USD 46 on "
+   replace OLD: "CHF 50); otherwise it is left out. That check is made only when each starts and does not hold back the runs after it: if both run and every run reaches its high, fr-4's month could reach about "
+   replace NEW: "4 past that line even if every later run reaches its high: with every run at its high, fr-4's share is about USD 46 on rout"
+   replace OLD: " not hold back the runs after it: if both run and every run reaches its high, fr-4's month could reach about USD 52 (about CHF "
+   replace NEW: "ne even if every later run reaches its high: with every run at its high, fr-4's share is about USD 46 on route (i) or USD "
+   replace OLD: "fter it: if both run and every run reaches its high, fr-4's month could reach about USD 52 (about CHF 42), past the 80% line of the raise"
+   replace NEW: "er run reaches its high: with every run at its high, fr-4's share is about USD 46 on route (i) or USD 48 on route (ii) (about CH"
+   replace OLD: "ry run reaches its high, fr-4's month could reach about USD 52 (about CHF 42), past the 80% line of the raised cap (CHF 40"
+   replace NEW: "high: with every run at its high, fr-4's share is about USD 46 on route (i) or USD 48 on route (ii) (about CHF 37-38), so R4-07 (about CHF 0.12) fits below CHF"
+   replace OLD: " its high, fr-4's month could reach about USD 52 (about CHF 42), past the 80% line of the raised cap (CHF 40); then, as R0-08 says, no"
+   replace NEW: 'bout USD 46 on route (i) or USD 48 on route (ii) (about CHF 37-38), so R4-07 (about CHF 0.12) fits below CHF 40, and R3b-07 '
+   replace OLD: "'s month could reach about USD 52 (about CHF 42), past the 80% line of the raised cap (CHF 40); then, as R0-08 says, nothing is raised past the mon"
+   replace NEW: 'USD 46 on route (i) or USD 48 on route (ii) (about CHF 37-38), so R4-07 (about CHF 0.12) fits below CHF 40, and R3b-07 (about CHF 3.30) fit'
+   replace OLD: '52 (about CHF 42), past the 80% line of the raised cap (CHF 40); then, as R0-08 says, nothing is raised past the money the owner named: pause and tell him. After R0-16 its 80% line (C'
+   replace NEW: 'USD 48 on route (ii) (about CHF 37-38), so R4-07 (about CHF 0.12) fits below CHF 40, and R3b-07 (about CHF 3.30) fits only if the runs'
+   replace OLD: 'then, as R0-08 says, nothing is raised past the money the owner named: pause and tell him. After R0-16 its 80% line (CHF 32) stops new tasks (route (i), the default) or says tru'
+   replace NEW: '(ii) (about CHF 37-38), so R4-07 (about CHF 0.12) fits below CHF 40, and R3b-07 (about CHF 3.30) fits only if the runs be'
+   replace OLD: 'er named: pause and tell him. After R0-16 its 80% line (CHF 32) stops new tasks (route (i), the default) or says truly what happens '
+   replace NEW: "(about CHF 37-38), so R4-07 (about CHF 0.12) fits below CHF 40, and R3b-07 (about CHF 3.30) fits only if the runs before it spent below their highs. With R0-16's fix in the step 4 build (its rou"
+   insert OLD: ' and tell him. After R0-16 its 80% line (CHF 32) stops new tasks (route (i), the default) or says truly what happens (ro'
+   insert NEW: "bout CHF 3.30) fits only if the runs before it spent below their highs. With R0-16's fix in the step 4 build (its route (i)), its 80% line (CHF 32) stops new tasks: the current task finishes and none starts until the ca"
+   replace OLD: ' tell him. After R0-16 its 80% line (CHF 32) stops new tasks (route (i), the default) or says truly what happens (route (ii)); the raise-wake test (compose.ts:5521-5545) and the in-app '
+   replace NEW: 'build (its route (i)), its 80% line (CHF 32) stops new tasks: the current task finishes and none starts until the cap is raised past the line; the raise-wake test (compose.ts:5521-5545) and the in-app '

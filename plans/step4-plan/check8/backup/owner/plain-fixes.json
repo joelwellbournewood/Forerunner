@@ -1,0 +1,30 @@
+[
+ {
+  "id": "R0-10",
+  "title": "The calibration test harness counts the right tasks",
+  "why": "The harness that calibrates the reviewer and the coder expects 20 coder tasks and 40 in all, but each set now holds 32 (12 of them helper tasks), so it stops before the first model call. Without this fix the calibration you asked for can't run. It changes test code only, so no new app build is needed.",
+  "before": "the reviewer calibration run; first thing on 21 Dec",
+  "hours": 2.0
+ },
+ {
+  "id": "R0-15",
+  "title": "The test token stays on forerunner-sandbox",
+  "why": "When a project is linked to a folder on the computer, the app reads the folder's path as if it were a GitHub repository name and sends requests with the GitHub token to that made-up repository. For a person, the plan can then wait on the wrong repository's files; for step 4 it would break your rule that the test token is used only on forerunner-sandbox.",
+  "before": "every project linked to a local folder on the test profile: the real project's linked-folder check, the money stops, the planner calibration and the sandbox lab",
+  "hours": 4.0
+ },
+ {
+  "id": "R0-16",
+  "title": "The 80% money line tells the truth",
+  "why": "At 80% of the monthly cap or a project's budget, the log says \"finish the current task, start nothing new\", but new tasks still start. The requirements promise the stop. The fix makes new tasks wait; only if that breaks a documented rule do the words change instead.",
+  "before": "the money-stop runs on Linux and Windows",
+  "hours": 6.0
+ },
+ {
+  "id": "R0-17",
+  "title": "One app build with the fixes",
+  "why": "Every test suite, GitHub's checks on Linux and Windows, and a new app build, installed here on Linux. Windows installs the build of the same commit.",
+  "before": "the runs that meet the fixes",
+  "hours": 2.5
+ }
+]

@@ -1,0 +1,243 @@
+##### U-088 | Installer | No browser malware block on the download; installing over a running copy leaves nothing running | real: False | ["Windows 11 (owner's PC)"] | firm
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3319. Still open, not fixed: the installer's PowerShell step is still in apps/desktop/src-tauri/wix/stop-running.wxs:42.
+  METHOD: Owner: download the MSI in Firefox and in Edge from the Desktop app workflow run (X-02 step 3) and note any warning. Install over a running Forerunner. Driver over Remote Control: Get-Process for leftovers.
+  BAR: No malware block in either browser. After install, no process from the old install is running.
+  EVIDENCE: The owner's two screenshots, Get-Process output.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: A SmartScreen warning for an unsigned build is expected (BLOCKERS row 18, no code-signing certificate). The check is for a malware block, not that warning.
+  SRC: docs/status/UPDATE-LOG.md:3319; apps/desktop/src-tauri/wix/stop-running.wxs:42
+##### U-087 | Status updates | Each session updating one status record instead of opening a new pull request | real: True | ["Windows 11 (owner's PC, owner's network)"] | draft
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3331. Stale: the status now goes to an issue (docs/decisions/0106-an-empty-repository-and-where-the-status-update-goes.md:179), which needs GraphQL (github-graphql.ts:125). The cloud proxy refuses GraphQL.
+  METHOD: On the Windows install, with 'Status issue on GitHub' on (SettingsFields.tsx:80), run two short sessions on the project. Read the repository's issues and pull requests through REST from the cloud. On Linux, only record that no new status pull request opens per session.
+  BAR: After two sessions there is one status issue, updated twice, and no new 'Updated the project status' pull request per session.
+  EVIDENCE: GitHub REST issue and pull request lists, session logs.
+  COST_USD_ESTIMATE: USD 0.2-0.5 (two short sessions).
+  UNSURE: The entry's wording needs a rewrite (X-07). The session lead may close it as replaced.
+  SRC: docs/status/UPDATE-LOG.md:3331; docs/decisions/0106-an-empty-repository-and-where-the-status-update-goes.md:179; packages/capabilities/src/githost/github-graphql.ts:125
+##### U-086 | Looking into a failed run | A failed task lists what the specialist did and why it stopped | real: True | ['Linux (cloud container)'] | draft
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3347 (proposal). Probably covered by Details on the session page (SessionPage.tsx:102).
+  METHOD: When any task fails in the walk (U-108 step 8 fails on purpose), open it and the session's Details. No extra run. Driver.
+  BAR: The failed task shows its runs' steps and the reason it stopped, not just 'completed'.
+  EVIDENCE: Drawer and Details screenshots.
+  COST_USD_ESTIMATE: USD 0 extra.
+  UNSURE: Whether the session lead treats the proposal as done.
+  SRC: docs/status/UPDATE-LOG.md:3347; apps/ui/src/pages/SessionPage.tsx:102
+##### U-085 | Long replies | A reply cut off at the output limit is said so, or the files are written | real: True | ['Linux (cloud container)'] | draft
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3370. Hard to trigger.
+  METHOD: Project B: a scaffold task that asks for many files at once (the original case). Driver.
+  BAR: The files are written, or the summary says the reply was cut off at the output limit. Never a silent 'completed' with nothing written.
+  EVIDENCE: The task folder listing, summary text.
+  COST_USD_ESTIMATE: USD 0.2-0.5.
+  UNSURE: The model may not hit the output limit; then 'files written' passes and the cut-off branch stays untried.
+  SRC: docs/status/UPDATE-LOG.md:3370
+##### U-084 | Chat about blocks | 'what is blocking this project?' names the chain and can lift a wait | real: True | ['Linux (cloud container)'] | firm
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3391. Possibly covered by later chat work (task.dependencies in packages/commands/src/commands/task.ts).
+  METHOD: On project A, cancel a task another depends on (also U-037-047), then ask Chat 'what is blocking this project?', and ask to make the waiting task stop waiting. Yes, then Start. Driver.
+  BAR: The answer names the cancelled task and the waiting one. After Yes, the task runs in the next session.
+  EVIDENCE: Chat transcript, task rows, session log.
+  COST_USD_ESTIMATE: USD 0.05-0.3 (chat plus one task).
+  UNSURE: None.
+  SRC: docs/status/UPDATE-LOG.md:3391
+##### U-083 | Tasks with an open docs pull request | Tasks run on their own branches while a pull request is open | real: True | ['Linux (cloud container)'] | firm
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3415.
+  METHOD: Natural in Phase 2: project A's docs pull request is open when the first session starts. Driver.
+  BAR: Each task opens its own pull request from its own branch (REST).
+  EVIDENCE: GitHub REST pull request list with branch names.
+  COST_USD_ESTIMATE: USD 0 extra.
+  UNSURE: None.
+  SRC: docs/status/UPDATE-LOG.md:3415
+##### U-082 | Create a repository | Create a repository after replacing the token | real: False | ['Windows 11 (owner by hand)'] | firm
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3440. It creates a repository, which the driver must never do.
+  METHOD: Owner only, on the owner's own account: replace the token through the setup assistant, then Create a repository on a project without one. Delete the repository afterwards if not wanted.
+  BAR: The repository is created and linked, with the project's folder as its first commit.
+  EVIDENCE: The owner's screenshot.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: None. Without the owner it stays untried.
+  SRC: docs/status/UPDATE-LOG.md:3440
+##### U-081 | GitHub token check | The setup assistant's GitHub step lists what works with the token; Create a repository names the permission | real: False | ['Linux (cloud container)'] | draft
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3477. Levels are not built. The permission sentence is in packages/runtime/src/loop/repo-create-words.ts:20.
+  METHOD: Phase 0: Settings → Accounts and keys → Open the setup assistant → GitHub; type the test token; read the check list. Point at Create a repository on a folder project and read its sentence without pressing Yes. Driver.
+  BAR: The list says what works with the token. Create a repository names the permission it needs.
+  EVIDENCE: Screenshots.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: The 'choose a level' part does not exist; it is recorded as not built.
+  SRC: docs/status/UPDATE-LOG.md:3477; packages/runtime/src/loop/repo-create-words.ts:20
+##### U-080 | Reopen | Reopen a cancelled question task and answer it | real: True | ['Linux (cloud container)'] | draft
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3511. Listed as open, but Reopen exists (apps/ui/src/lib/task-actions.ts:71).
+  METHOD: If project A's plan has a question task (a brief with one open question makes one), cancel it, then on the Tasks tab press Reopen. The Inbox shows its questions; answer them. Driver.
+  BAR: Reopen brings back the questions, and after the answer the task is done.
+  EVIDENCE: Tasks tab and Inbox screenshots.
+  COST_USD_ESTIMATE: USD 0-0.1.
+  UNSURE: Whether the planner makes a question task from the brief.
+  SRC: docs/status/UPDATE-LOG.md:3511; apps/ui/src/lib/task-actions.ts:71
+##### U-079 | Docker not running | A full-review task waits under 'Not in this session'; Check again; Download; Ready | real: True | ['Linux (cloud container)', "Windows 11 (owner's PC, Docker Desktop)"] | firm
+  WHY_AT_RISK: Steps at UPDATE-LOG.md:3562. 'Only a real Windows PC with Docker Desktop can prove: the switch to Linux containers, WSL 2, the bind mount of a Windows folder, the real download and its size.' Link: 'Open Settings → Sandbox (Docker)' (StartSessionDialog.tsx:238).
+  METHOD: Linux: stop dockerd; Start session lists the full-review task under 'Not in this session'; the other tasks run; Settings → Sandbox (Docker) → Check again; start dockerd; Download; Ready; the next session runs it.
+Windows: the owner quits Docker Desktop when asked, and the same walk follows over Remote Control. The owner starts it again.
+  BAR: The waiting task stays ready and costs nothing while Docker is off. After Ready the next session runs it with a full review.
+  EVIDENCE: Start dialog screenshots, ledger, review record.
+  COST_USD_ESTIMATE: USD 0.3-0.6 (one full-review task on each system).
+  UNSURE: On Windows the Docker Desktop download size depends on the owner's machine.
+  SRC: docs/status/UPDATE-LOG.md:3562; apps/ui/src/pages/project/StartSessionDialog.tsx:238
+##### U-078 | Which Claude does the work | Order of subscription and API key | real: True | ["Windows 11 (owner's PC, owner's Claude login)"] | draft
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3614 names an old label. Now Settings → Basics → 'Which Claude does the work' with five choices (CredentialPolicySection.tsx:133; user-guide.md:1440-1461). It needs both a subscription and a key.
+  METHOD: Done in X-11.
+  BAR: As X-11.
+  EVIDENCE: As X-11.
+  COST_USD_ESTIMATE: Inside X-11.
+  UNSURE: Without the owner's Claude login it stays untried.
+  SRC: docs/status/UPDATE-LOG.md:3614; apps/ui/src/pages/CredentialPolicySection.tsx:133
+##### U-037-047 | Repository, cancel, size, dependencies, no key | Create a repository; cancel a running task; Low, Medium and High; cancelled dependency named in Start; 'add a task: x' without a key | real: True | ['Linux (cloud container)', 'Windows 11 (owner by hand, Create a repository)'] | firm
+  WHY_AT_RISK: Steps at UPDATE-LOG.md:3657.
+  METHOD: Driver on Linux:
+- 'add a task: x' with no key (Phase 0);
+- New task offers Low, Medium and High;
+- cancel a running task and the next task still runs (real model);
+- cancel a task another depends on, and Start session names both.
+Owner only: Create a repository (X-03 input 7).
+  BAR: As the step reads.
+  EVIDENCE: Screenshots, session log.
+  COST_USD_ESTIMATE: USD 0.1-0.3.
+  UNSURE: None.
+  SRC: docs/status/UPDATE-LOG.md:3657
+##### U-048-055 | Token, allowance, email, subscription-only chat | The token lists repositories; subscription allowance; IMAP password reference; a subscription-only chat | real: False | ['Linux (cloud container)', "Windows 11 (owner's PC, Claude login)"] | firm
+  WHY_AT_RISK: Steps at UPDATE-LOG.md:3683. The allowance label changed to PlanAllowanceSection 'CHF per month'.
+  METHOD: Driver on Linux:
+- the token lists repositories;
+- the allowance at 160 CHF per month, Save;
+- the Email page with a dummy IMAP password, Save; the reference fills in. Never a real password.
+Owner's Claude login: the subscription-only chat (X-11).
+  BAR: As the step reads, under the current labels.
+  EVIDENCE: Screenshots.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: The subscription chat needs X-03 input 2.
+  SRC: docs/status/UPDATE-LOG.md:3683
+##### U-056-061 | Undo and default autonomy | Undo a lower cap (asks to confirm on this device), Undo a cancel, default autonomy | real: False | ['Linux (cloud container)'] | firm
+  WHY_AT_RISK: Steps at UPDATE-LOG.md:3699. Autonomy is now chosen by name (SettingsPage.tsx:279-290).
+  METHOD: Driver, Phase 0:
+- lower the monthly cap, then Undo in Changes, and confirm on this device;
+- cancel a task, then Undo;
+- in Settings choose the default autonomy named for level 3, then New project shows it.
+  BAR: As the step reads, under the current labels.
+  EVIDENCE: Screenshots.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: None.
+  SRC: docs/status/UPDATE-LOG.md:3699; apps/ui/src/pages/SettingsPage.tsx:279-290
+##### U-062-070 | Windows install and quit | Quit on the splash screen; install while running with no 'files in use' and no console window; uninstall | real: False | ["Windows 11 (owner's PC over Remote Control)"] | firm
+  WHY_AT_RISK: Steps at UPDATE-LOG.md:3726: 'Only Windows can prove: the WiX build with ICE checks, the installer step at run time, the PowerShell check script'.
+  METHOD: Owner: double-click the MSI while Forerunner runs, and watch for a console window flash. Driver over Remote Control: start Forerunner and Quit on the splash screen (tray); Get-Process; uninstall (msiexec /x, owner clicks UAC); Test-Path on the install folder.
+  BAR: No process left after splash Quit. No 'files in use' and no console window. The install folder is gone after uninstall.
+  EVIDENCE: Get-Process and Test-Path output, the owner's note.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: Quit on the splash screen needs fast timing; the driver can do it from the tray menu within the first seconds.
+  SRC: docs/status/UPDATE-LOG.md:3726
+##### U-071-077 | Service down, plain logs, sign-off card | 'not connected' with Retry; no JSON and no USD in the session log; a sign-off card names its task | real: True | ['Linux (cloud container)'] | firm
+  WHY_AT_RISK: Steps at UPDATE-LOG.md:3749.
+  METHOD: Driver:
+- stop the daemon process (pid from daemon.json), and the header reads 'not connected' with Retry;
+- search the session log text for '{' and 'USD';
+- set project A's autonomy so one task waits for sign-off, and read its card.
+Also U-034: type 'maybe' on that card.
+  BAR: The header reads 'not connected' with Retry. Zero JSON or USD in the log. The card names its task.
+  EVIDENCE: Screenshots, log text search.
+  COST_USD_ESTIMATE: USD 0 extra.
+  UNSURE: None.
+  SRC: docs/status/UPDATE-LOG.md:3749
+##### U-027-035 | Assorted older fixes | Phone Reviews; rebase conflict card; chat autonomy; extension panel; mirror; kill switch; summary card; 'maybe'; Updates Ignore | real: True | ['Linux (cloud container)', "Windows 11 (owner's PC)", "Android (owner's phone)"] | draft
+  WHY_AT_RISK: Steps at UPDATE-LOG.md:3810-3827.
+  METHOD: U-027: phone, owner (X-12).
+U-028: a rebase conflict card needs a conflicting own commit on a task branch (X-04); then 'I resolved it'. Draft.
+U-029: Chat 'set autonomy for <project> to 3', Yes in the Inbox; Settings and Undo. Driver, real model.
+U-030: browser Approve and cloudflare Deny in the panel. Driver.
+U-031: 'Do not mirror this project' needs the Projects mirror (GraphQL), so Windows only.
+U-032: Stop all, then Stop on a session page; Quit and reopen. Driver.
+U-033: a summary card shows only if a summary overstates the work. Record it if seen.
+U-034: 'maybe' on a sign-off card. Driver.
+U-035: Updates → Ignore on a model watch report, if one is there.
+  BAR: As each sub-step reads.
+  EVIDENCE: Screenshots, chat transcript.
+  COST_USD_ESTIMATE: USD 0.1-0.3.
+  UNSURE: U-033 and U-035 cannot be forced; they may stay 'not seen'. U-028 needs the setup pushes.
+  SRC: docs/status/UPDATE-LOG.md:3810-3827
+##### U-026 | Extensions | Add shows permissions; Confirm enables with no Inbox card; Cancel adds nothing | real: False | ['Linux (cloud container)'] | firm
+  WHY_AT_RISK: Step at UPDATE-LOG.md:347.
+  METHOD: Driver, Phase 0: Extensions → Add an entry → Confirm, then another → Cancel. Check the Inbox.
+  BAR: As the step reads.
+  EVIDENCE: Screenshots.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: None.
+  SRC: docs/status/UPDATE-LOG.md:347
+##### U-025 | Your agent's name | A new name shows in the header, the Start dialog and the session log, and survives a restart | real: False | ['Linux (cloud container)'] | firm
+  WHY_AT_RISK: Step at UPDATE-LOG.md:323.
+  METHOD: Driver, Phase 0: Settings → Your agent, type a name, Save. Read the header and the Start session dialog. The first session in Phase 2 shows it in the log. Quit and reopen.
+  BAR: The name shows in all three places and after the restart.
+  EVIDENCE: Screenshots, log text.
+  COST_USD_ESTIMATE: USD 0 extra.
+  UNSURE: None.
+  SRC: docs/status/UPDATE-LOG.md:323
+##### U-024 | Voice | Settings → Voice: install the GPU or CPU profile, then Talk works | real: False | ['Windows 11 (owner by hand, microphone)'] | draft
+  WHY_AT_RISK: Step at UPDATE-LOG.md:303. BLOCKERS rows 17 and 24 (voice keys, audio devices). Voice was out of scope for the last round.
+  METHOD: Owner: Settings → Voice → install the CPU profile (or GPU if there is one), then press Talk and speak. The driver can watch the install's progress over Remote Control.
+  BAR: The install finishes and Talk turns speech into text.
+  EVIDENCE: The owner's screenshot.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: Whether voice is in scope for this hand-over. If not, mark it not tried.
+  SRC: docs/status/UPDATE-LOG.md:303; docs/status/BLOCKERS.md:17; docs/status/BLOCKERS.md:24
+##### U-023 | Extensions and Voice | No voice-local or Anthropic row in Extensions; it points to Settings → Voice | real: False | ['Linux (cloud container)'] | firm
+  WHY_AT_RISK: Step at UPDATE-LOG.md:272.
+  METHOD: Driver, Phase 0: read Extensions and Settings → Voice.
+  BAR: As the step reads.
+  EVIDENCE: Screenshots.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: None.
+  SRC: docs/status/UPDATE-LOG.md:272
+##### U-022 | Person tasks | A question task shows its questions; the answers go to docs/decisions/0001-*.md | real: True | ['Linux (cloud container)'] | draft
+  WHY_AT_RISK: Step at UPDATE-LOG.md:243. It needs a stuck task from a 1.0.3-era data folder, which a fresh install does not have. The planner check is still missing (validation.md:200).
+  METHOD: Instead: project A's brief has one open question, so the plan has a person task. Answer its questions in the Inbox. Check docs/decisions/0001-*.md in the project folder. Driver.
+  BAR: The task is done and the answers are in docs/decisions/0001-*.md.
+  EVIDENCE: Inbox screenshot, the file's contents.
+  COST_USD_ESTIMATE: USD 0 extra (shares the plan).
+  UNSURE: This is not the original stuck-task case. The session lead decides whether it counts.
+  SRC: docs/status/UPDATE-LOG.md:243; docs/maintainers/validation.md:200
+##### U-021 | Extension approval cards | An added extension's Inbox card with Approve and Deny | real: False | ['Linux (cloud container)'] | draft
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3852 is stale: voice-local is retired (catalog.ts:161) and a built-in add has no card (U-026). A card now comes only from Add from URL (ExtensionsPage.tsx:632).
+  METHOD: Draft: run a small MCP test server in the container on localhost, then Extensions → Add from URL. Deny; add again and Approve; add one more and remove it before answering.
+  BAR: Deny removes it, Approve installs and enables it, and removing it takes its card away.
+  EVIDENCE: Inbox and Extensions screenshots.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: Which MCP server to use (a downloaded package is untrusted code); maybe a 20-line local one written for the test. The entry may be closed as replaced instead.
+  SRC: docs/status/UPDATE-LOG.md:3852; packages/runtime/src/extensions/catalog.ts:161; apps/ui/src/pages/ExtensionsPage.tsx:632
+##### U-020 | Inbox | Mark all read (N) | real: False | ['Linux (cloud container)'] | firm
+  WHY_AT_RISK: Step at UPDATE-LOG.md:3863 (InboxPage.tsx:665). The Android app does not have it.
+  METHOD: Driver: with two or more unread messages, press Mark all read (N), then reload.
+  BAR: All read, the button gone, still read after reload.
+  EVIDENCE: Screenshots.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: The phone part is a missing feature, not a check.
+  SRC: docs/status/UPDATE-LOG.md:3863; apps/ui/src/pages/InboxPage.tsx:665
+##### U-019 | Kill switch | Stop all, Resume, Quit and reopen, Start works | real: False | ['Linux (cloud container)', "Windows 11 (owner's PC)"] | firm
+  WHY_AT_RISK: Step at UPDATE-LOG.md:204. 'Allow sessions again' is at ShellBars.tsx:14.
+  METHOD: Driver: Stop all, Resume; tray Quit (quit-tray.sh on Linux); reopen; Start session.
+  BAR: The session starts with no 'kill switch is active' message.
+  EVIDENCE: Screenshots.
+  COST_USD_ESTIMATE: USD 0 extra.
+  UNSURE: None.
+  SRC: docs/status/UPDATE-LOG.md:204; apps/ui/src/shell/ShellBars.tsx:14
+##### U-018 | Windows upgrade and quit | Install over a running older version; one notification on close; Quit asks first; nothing left in Task Manager | real: True | ["Windows 11 (owner's PC over Remote Control)", 'Linux (cloud container) for the Quit parts'] | firm
+  WHY_AT_RISK: Step at UPDATE-LOG.md:186. validation.md:99 says 'owner checks Task Manager'.
+  METHOD: Owner: install the test MSI while the current release runs, and note the notification once when closing the window.
+Driver: Start session (one small task); tray → Quit Forerunner; confirm; Get-Process for Forerunner.exe and node.exe from the install folder; Rename-Item on the install folder and back; reopen.
+On Linux the Quit and process parts run in Phase 4.
+  BAR: No 'files in use', one notification, Quit asks first, no processes left, the folder can be renamed, and it starts normally.
+  EVIDENCE: Get-Process output, the owner's note, screenshots.
+  COST_USD_ESTIMATE: USD 0.1-0.3.
+  UNSURE: The step names 1.0.4 as the running version. Use whatever release the owner has installed.
+  SRC: docs/status/UPDATE-LOG.md:186; docs/maintainers/validation.md:99
+##### U-012 | Windows standard user | The Windows installed-app self-test runs as a standard user | real: False | ['Windows (CI runner)', "Windows 11 (owner's PC, if the owner uses a standard account)"] | draft
+  WHY_AT_RISK: UPDATE-LOG.md:139-160: there are no app steps; the action is in CI. validation.md:199: 'The Windows installed-app check still runs as administrator'.
+  METHOD: Read the latest Desktop app workflow run's Windows install job log, and check that it ran the self-test as the standard user created for the job. If the owner's daily account is a standard user, X-02 covers it.
+  BAR: The CI log shows the standard user, and dependencies went to <install>\dependencies.
+  EVIDENCE: The CI log lines.
+  COST_USD_ESTIMATE: USD 0.
+  UNSURE: Whether the CI change has landed; validation.md:199 says not yet.
+  SRC: docs/status/UPDATE-LOG.md:139-160; docs/maintainers/validation.md:199

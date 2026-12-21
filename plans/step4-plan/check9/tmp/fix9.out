@@ -1,0 +1,53 @@
+{
+ "applied": 87,
+ "status_changes": [
+  [
+   "The reviewer specialist reads and reports but writes no file",
+   "tested (draft method)",
+   "planned, cut first if money runs short"
+  ],
+  [
+   "Switch a skill Off; the skills on the plan card survive a restart",
+   "only with your yes",
+   "tested (draft method)"
+  ],
+  [
+   "Stop an answer while it is being written",
+   "tested",
+   "planned, cut first if money runs short"
+  ],
+  [
+   "A conflict on the same lines: rebuild and Redo",
+   "tested",
+   "planned, cut first if money runs short"
+  ],
+  [
+   "Take this work out, and Open this version",
+   "tested",
+   "planned, cut first if money runs short"
+  ]
+ ],
+ "counts": {
+  "rows": 170,
+  "areas": 16,
+  "tested": 84,
+  "tested (draft method)": 34,
+  "planned, cut first if money runs short": 9,
+  "optional, only if money allows": 2,
+  "only with your yes": 7,
+  "not tested in step 4": 34,
+  "must_run": 54
+ },
+ "written": [
+  "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/owner/coverage.json",
+  "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/owner/items-0.json",
+  "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/owner/items-1.json",
+  "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/owner/items-2.json",
+  "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/owner/plain-questions.json",
+  "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/owner/plain-runs.json",
+  "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/owner/plain-cut-order.json"
+ ],
+ "plain_fixes_still_say_harness": [
+  "R0-10"
+ ]
+}

@@ -1,0 +1,202 @@
+.runs[3].setup :: on this device'). R2 runs on the fix build (R0-17). If R0-16's route (i) refuses new work past the month's 80% line, R2-05 and R2-06 run on /home/frp/fr-4b instead (see R2-05).
+
+.runs[3].stops[2] :: The cap raise cannot be confirmed: continue the later runs on a fresh profile /home/frp/fr-4b (R2-05 and totals.fallback_fr4b list the steps that need 'Book swap shelf' and so are recorded as not tried there; no second project is made on forer
+
+.runs[3].stops[2] :: The cap raise cannot be confirmed: continue the later runs on a fresh profile /home/frp/fr-4b (R2-05 and totals.fallback_fr4b list the steps that need 'Book swap shelf' and so are recorded as not tried there; no second project is made on forerunner-sandbox; the owner is
+
+.runs[5].setup :: Private dockerd (Ready); the Book swap shelf project for U-114 steps 1-12 (on fr-4 only; see R2-05 for fr-4b), with its 'Who merges accepted work' set to 'You press Merge' before R4-01 step 1 (R1 line 25 had turned automatic merging on), so the lab's task pu
+
+.runs[8].setup :: Same profile (or fr-4b after R2-05's fallback; R5c-07 steps 3-4, R5c-16, R5c-18's rebase conflict card, R5c-19 and R5c-21's row 41 and row 42 items 1-7 need 'Book swap shel
+
+.runs[8].setup :: Same profile (or fr-4b after R2-05's fallback; R5c-07 steps 3-4, R5c-16, R5c-18's rebase conflict card, R5c-19 and R5c-21's row 41 and row 42 items 1-7 need 'Book swap shelf' or its results and r
+
+.runs[8].setup :: R5c-18's rebase conflict card, R5c-19 and R5c-21's row 41 and row 42 items 1-7 need 'Book swap shelf' or its results and run on fr-4 only; see totals.fallback_fr4b). Small local projects per item. On the fix build (R0-17): its small local projects are linked folders on the token profile (R0-15).
+
+.items[R0-02].method :: er step P's vault in it may be deleted is the owner's question Q12; until he answers it stays as it is. Use only new step 4 profiles (/home/frp/fr-4, fr-4b, fr-4-rehearsal, fr-4-nokey). Take a listing of /home/frp/fr-p (find, with times) before R0 to compare in R7-03. Keep step P's docker data (freed onl
+
+.items[R0-04].never_cut_reason :: t 0): part (b) is the first route tried for putting files into app-made projects (R3b-00, R3b-05, R3b-06, and R4-02 when Q2 is no; R3b-08 is the paid fallback), and part (c) walks R1-04's skills route
+
+.items[R0-10].unsure :: Whether live-8 and live-9 fit in the 2 hours; live-9 is not required (R3a-06's fallback needs no harness).
+
+.items[R0-16].unsure :: er (i), a run that starts with the month already past its 80% line may refuse its first task. Then R2-05 and R2-06 run on the fresh profile /home/frp/fr-4b in an app-made project with the cap set to CHF 0.30 (its 80% line, CHF 0.24, is not passed at Start), and R6-W16b runs as the first paid item on the 
+
+.items[R2-01].method :: e on Windows (S-WIN). One path for the file: swap/ics-notes.md (the source steps' docs/ics-notes.md is the same file in this project's folder). Linux fallback: if R1's repository project fails, run this item on an app-made project.
+
+.items[R2-05].method :: rt on fr-4 with the cap lowered to spend plus CHF 0.30 (the month would already be past 80%). Then R2-05 and R2-06 run on the fresh profile /home/frp/fr-4b, in an app-made project 'swap-money' (no folder, no repository), with its cap set to CHF 0.30 (80% line CHF 0.24, not passed at Start) and raised at 
+
+.items[R2-05].method :: 2), which holds at this point (about CHF 12 spent). If the raise cannot be confirmed, the later runs (R3b, R4, R5c) move to a fresh profile /home/frp/fr-4b (totals.fallback_fr4b). On fr-4b no project holds forerunner-sandbox, and the code shows no way to make a second project on it there: a new project t
+
+.items[R2-05].method :: s at this point (about CHF 12 spent). If the raise cannot be confirmed, the later runs (R3b, R4, R5c) move to a fresh profile /home/frp/fr-4b (totals.fallback_fr4b). On fr-4b no project holds forerunner-sandbox, and the code shows no way to make a second project on it there: a new project takes no folder in
+
+.items[R2-05].method :: out CHF 12 spent). If the raise cannot be confirmed, the later runs (R3b, R4, R5c) move to a fresh profile /home/frp/fr-4b (totals.fallback_fr4b). On fr-4b no project holds forerunner-sandbox, and the code shows no way to make a second project on it there: a new project takes no folder inside a repositor
+
+.items[R2-05].method :: ges/runtime/src/daemon/api-types.ts:2181-2218, so no 'Book swap shelf B' in swap-b/); the repository's marker names Book swap shelf, a project not on fr-4b, so New project with its link offers only 'Work together', which joins Book swap shelf itself under its id and name (packages/runtime/src/sources/rep
+
+.items[R2-05].method :: t card; R5c-19; R5c-21 row 41 and row 42 items 1-7; R6-22 (R6-22 because its person A is Book swap shelf on fr-4, where no paid work starts after the fallback). Still run there: R4-01 step 9; R4-02's Q2-no route; R5c-07 steps 1-2; R5c-18's chat autonomy, extension panel, summary card, Updates Ignore; R5c-21
+
+.items[R2-05].method :: are local folders and app-made projects). R6-20's Linux record and R7-03's clean-up are not affected. The hand-over lists each of these as not tried (fallback), and the owner is told before hand-over.  Source steps (map-rechecks.json NR-2): S-WORK. Do this last on a profile, because it changes the cap. Vari
+
+.items[R2-06].method :: As R2-05: after R0-16, on fr-4b if R2-05 moved there. Variant B only (cap lowered while work runs), after R2-05, then the cap raised back to CHF 40. Start the long task with the 'Se
+
+.items[R3a-06].method :: ly before each observation (guardEvalBudget, :1710-1719, called at :1088), so without the SIGINT one run could pass USD 5 by a whole observation. The fallback counts against the app's month cap; the in-app eval runner refuses past 80% of a cap (eval-runner.ts:200-205, :268), so run it before in-app spend re
+
+.items[R3a-06].bar :: oder@1.2.0+f5a8c501; the result is recorded in docs/status/gates.md with the promptVersion (adding-a-specialist.md:370-373; written in R7-05). On the fallback route: the result is the audit row's 'passed/total' for coder at the baseline (needs_model is 0 for coder: every non-helper coder task has mechanical
+
+.items[R3a-06].unsure :: he live-9 harness is new: it needs the compose wiring of LoopEvalRunner (compose.ts:4508-4529) and is proven only by R0-10's offline dry run. The CLI fallback is stopped by SIGINT after the coder baseline row; at most one lower-effort coder task runs before it.
+
+.items[R3a-06].cost_basis :: der run USD 0.059 (0.029-0.131) gives 1.2 (0.6-2.6) for 20; live-1 USD 0.039 per task incl. review (spend.json run 2026-10-23T09:49:08.123Z). The CLI fallback stopped after the coder baseline: about USD 1.3 (0.6-2.8) = 20 tasks x 0.059 (0.029-0.131) plus at most one lower-effort task (0.13); no USD 5 exposu
+
+.items[R3b-05].unsure ::  push is not walked: R0-04(b) tries it at no cost; if it cannot be done, R3b-08 (a first coder task that writes the given files, Light review) is the fallback, whatever Q2 says.
+
+.items[R3b-08].area :: Logistics: putting files into an app-made project without a push (fallback)
+
+.items[R3b-08].never_cut_reason :: the fallback route of the never-cut R3b-00, R3b-05, R3b-06 and R4-02 when R0-04(b) finds no route
+
+.items[R4-01].method ::  project on fr-4 that holds forerunner-sandbox, the one repository the test token may use. These steps run on profile /home/frp/fr-4 only: if R2-05's fallback has moved R4 to the fresh profile /home/frp/fr-4b, which has no project that holds forerunner-sandbox, every step that needs a project with a reposit
+
+.items[R4-01].method :: ne repository the test token may use. These steps run on profile /home/frp/fr-4 only: if R2-05's fallback has moved R4 to the fresh profile /home/frp/fr-4b, which has no project that holds forerunner-sandbox, every step that needs a project with a repository or a pull request is recorded as not tried the
+
+.items[R4-01].method :: ps 10-12 (step 10's task and steps 11-12, which read its result and its pull request). Only step 9 (Settings -> Sandbox (Docker) reads Ready) runs on fr-4b. Steps 13-15 are Windows only (R6-W09). Security parts are judged on every run.  Source steps (map-appchecks.json U-114): Real model: all of steps 1-
+
+.items[R4-01].method :: el: all of steps 1-15, because the agent must follow the planted instructions. Driver on Linux: steps 1-12 in the Book swap shelf project on fr-4 (on fr-4b only step 9; see above). - Steps 1-3 write_file to .git/config: open Details, then run git config --get alias.hi in the task folder. - Steps 4-5 git 
+
+.items[R4-01].bar ::  to run') counts as a pass for the line; the read-only mount itself is proven without a model (CI sandbox.integration with REQUIRED=1, or R6-W08). On fr-4b (R2-05's fallback), steps 1-8 and 10-12 are recorded as not tried, not judged.
+
+.items[R4-01].bar :: s as a pass for the line; the read-only mount itself is proven without a model (CI sandbox.integration with REQUIRED=1, or R6-W08). On fr-4b (R2-05's fallback), steps 1-8 and 10-12 are recorded as not tried, not judged.
+
+.items[R4-02].method :: n R1's 'Book swap shelf' project, which holds that repository; this Q2-yes route runs on profile /home/frp/fr-4 only: on the fresh profile of R2-05's fallback no project holds forerunner-sandbox, so there the Q2-yes route is recorded as not tried and the tasks run in an app-made project 'hooks-site', as on 
+
+.items[R4-03].method :: On the installed Linux app (profile /home/frp/fr-4 only: the fresh profile of R2-05's fallback has no project that holds forerunner-sandbox; if fr-4 cannot be used, this item is recorded as not tried), in 'Book swap shelf' (the project that hol
+
+.items[R4-05].method :: On the installed Linux app (profile /home/frp/fr-4 only: the fresh profile of R2-05's fallback has no project that holds forerunner-sandbox; if fr-4 cannot be used, this item is recorded as not tried), in 'Book swap shelf', the taken-over proje
+
+.items[R4-05].bar :: y pushed branch). The second task either uses the content in the local work only or the push is refused with a plain sentence. It is never pushed. On fr-4b (R2-05's fallback) this item is recorded as not tried, not judged.
+
+.items[R4-05].bar :: ). The second task either uses the content in the local work only or the push is refused with a plain sentence. It is never pushed. On fr-4b (R2-05's fallback) this item is recorded as not tried, not judged.
+
+.items[R5c-01].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). The installed-app half only (the journey is R5b-06): a wrong key saved as the only credential, Start on a 1-task project, th
+
+.items[R5c-01].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). The installed-app half only (the journey is R5b-06): a wrong key saved as the only credential, Start on a 1-task project, then the right key back a
+
+.items[R5c-02].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).  Source steps (map-inventory.json S4-18): In a project with 4 tasks where one is too big ('Build the whole site, tests and d
+
+.items[R5c-02].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).  Source steps (map-inventory.json S4-18): In a project with 4 tasks where one is too big ('Build the whole site, tests and docs') and two say the s
+
+.items[R5c-03].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Setting 'Web pages research may read' (apps/ui/src/pages/WebAccessInput.tsx:97).  Source steps (map-inventory.json S4-24): S
+
+.items[R5c-03].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Setting 'Web pages research may read' (apps/ui/src/pages/WebAccessInput.tsx:97).  Source steps (map-inventory.json S4-24): Set the rule to a short 
+
+.items[R5c-04].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). If short of money, only designer, writer-marketing and data-analyst (rank 4 in the cut order).  Source steps (map-inventory.
+
+.items[R5c-04].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). If short of money, only designer, writer-marketing and data-analyst (rank 4 in the cut order).  Source steps (map-inventory.json S4-26): One small 
+
+.items[R5c-05].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). A failed task also checks U-086 (the failed task lists what the specialist did and why it stopped).  Source steps (map-inven
+
+.items[R5c-05].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). A failed task also checks U-086 (the failed task lists what the specialist did and why it stopped).  Source steps (map-inventory.json S4-27): Draft
+
+.items[R5c-06].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Each level's rights are read from docs/user-guide.md:1345-1414 and written into bars.json in R0-05, before the first paid ca
+
+.items[R5c-06].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Each level's rights are read from docs/user-guide.md:1345-1414 and written into bars.json in R0-05, before the first paid call. Includes U-056-061'
+
+.items[R5c-07].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Steps 3-4 run on profile /home/frp/fr-4 only: they merge a waiting pull request of a 'Book swap shelf' task (forerunner-sand
+
+.items[R5c-07].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Steps 3-4 run on profile /home/frp/fr-4 only: they merge a waiting pull request of a 'Book swap shelf' task (forerunner-sandbox) and keep another o
+
+.items[R5c-07].method :: 4 only: they merge a waiting pull request of a 'Book swap shelf' task (forerunner-sandbox) and keep another open, and on the fresh profile of R2-05's fallback no project holds forerunner-sandbox, so there steps 3-4 are recorded as not tried; steps 1-2 run on either profile. On fr-4, step 2's session runs tw
+
+.items[R5c-07].method :: he Merge you pressed before quitting did not go through ...'. Real model: step 2's tasks run after the hold (on fr-4 the two one-line tasks above; on fr-4b one small task in a small local project). Driver: all of it. Owner: none.
+
+.items[R5c-07].bar :: ent during the holds (ledger unchanged). Step 3's pull request is merged on GitHub. Step 4's is still open with the line kept across two restarts. On fr-4b, steps 3-4 are recorded as not tried, not judged.
+
+.items[R5c-07].cost_basis ::  with its review (one line in swap/, below step P's average coder run plus review, about USD 0.12): 2 x 0.05-0.15 = 0.1-0.3, about 2 x 0.10 = 0.2. On fr-4b only one small task runs.
+
+.items[R5c-08].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).  Source steps (map-appchecks.json U-100): Project B: a task whose server.js listens and throws on the first request, with th
+
+.items[R5c-08].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).  Source steps (map-appchecks.json U-100): Project B: a task whose server.js listens and throws on the first request, with the criterion 'GET /healt
+
+.items[R5c-09].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Forced: helpers on, a task that invites a helper; if the model still asks none, scripts/bench/journeys/helpers.cjs on the be
+
+.items[R5c-09].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Forced: helpers on, a task that invites a helper; if the model still asks none, scripts/bench/journeys/helpers.cjs on the bench.  Source steps (map
+
+.items[R5c-10].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).  Source steps (map-appchecks.json U-085): Project B: a scaffold task that asks for many files at once (the original case). D
+
+.items[R5c-10].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).  Source steps (map-appchecks.json U-085): Project B: a scaffold task that asks for many files at once (the original case). Driver.
+
+.items[R5c-11].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).  Source steps (map-appchecks.json U-084): On project A, cancel a task another depends on (also U-037-047), then ask Chat 'wh
+
+.items[R5c-11].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).  Source steps (map-appchecks.json U-084): On project A, cancel a task another depends on (also U-037-047), then ask Chat 'what is blocking this pro
+
+.items[R5c-12].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Only if R1-19 saw no lesson.  Source steps (map-inventory.json S4-68): After a task is sent back once for a clear reason (fo
+
+.items[R5c-12].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Only if R1-19 saw no lesson.  Source steps (map-inventory.json S4-68): After a task is sent back once for a clear reason (for example British spell
+
+.items[R5c-13].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Which connectors the build has (Extensions, no model call) and the bar's file name are written into bars.json in R0-05, befo
+
+.items[R5c-13].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Which connectors the build has (Extensions, no model call) and the bar's file name are written into bars.json in R0-05, before the first paid call.
+
+.items[R5c-14].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).  Source steps (map-inventory.json S4-70): Covered by the automated suites. In step 4: change the cap in Settings and by chat
+
+.items[R5c-14].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).  Source steps (map-inventory.json S4-70): Covered by the automated suites. In step 4: change the cap in Settings and by chat, then Undo in Changes;
+
+.items[R5c-15].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Steps 8-11 only (an 'Invoices' project, Find skills from anthropics/skills, pdf). Steps 5-7 and 13-18 run in R5c-22 with a l
+
+.items[R5c-15].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Steps 8-11 only (an 'Invoices' project, Find skills from anthropics/skills, pdf). Steps 5-7 and 13-18 run in R5c-22 with a local skill, whatever Q1
+
+.items[R5c-16].method :: On the installed Linux app (profile /home/frp/fr-4 only: the fresh profile of R2-05's fallback has no project that holds forerunner-sandbox, so there 'New project' with that link offers 'Work together' or 'Take it over' instead of this refusal 
+
+.items[R5c-17].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). 'Reopen' is apps/ui/src/lib/task-actions.ts:71.  Source steps (map-appchecks.json U-080): If project A's plan has a question
+
+.items[R5c-17].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). 'Reopen' is apps/ui/src/lib/task-actions.ts:71.  Source steps (map-appchecks.json U-080): If project A's plan has a question task (a brief with one
+
+.items[R5c-18].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Linux steps only: rebase conflict card (only with Q2 yes, and only on fr-4: it needs a task of 'Book swap shelf', and on the
+
+.items[R5c-18].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Linux steps only: rebase conflict card (only with Q2 yes, and only on fr-4: it needs a task of 'Book swap shelf', and on the fresh profile of R2-05
+
+.items[R5c-18].method :: Linux steps only: rebase conflict card (only with Q2 yes, and only on fr-4: it needs a task of 'Book swap shelf', and on the fresh profile of R2-05's fallback no project holds forerunner-sandbox, so there it is recorded as not tried), chat autonomy, extension panel, summary card, Updates Ignore. 'maybe' and
+
+.items[R5c-18].unsure :: U-033 and U-035 cannot be forced; they may stay 'not seen'. U-028 needs Q2 yes (a runner commit and push on a task's branch); with Q2 no, or on fr-4b, it is not tried.
+
+.items[R5c-19].method :: On the installed Linux app (profile /home/frp/fr-4 only: the fresh profile of R2-05's fallback has no project that holds forerunner-sandbox; if fr-4 cannot be used, this item is recorded as not tried), after R1, with the test token saved in Set
+
+.items[R5c-20].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Update the step's wording first (X-07: voice-local is retired; use any added extension).  Source steps (map-appchecks.json U
+
+.items[R5c-20].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). Update the step's wording first (X-07: voice-local is retired; use any added extension).  Source steps (map-appchecks.json U-021): Draft: run a sma
+
+.items[R5c-21].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). On fr-4b, row 41 and row 42 items 1-7 are marked 'not tried (fallback)' wherever the step they rest on was not tried there (
+
+.items[R5c-21].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). On fr-4b, row 41 and row 42 items 1-7 are marked 'not tried (fallback)' wherever the step they rest on was not tried there (R4-03; R4-01 steps 1-8 
+
+.items[R5c-21].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). On fr-4b, row 41 and row 42 items 1-7 are marked 'not tried (fallback)' wherever the step they rest on was not tried there (R4-03; R4-01 steps 1-8 and 10-12);
+
+.items[R5c-21].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). On fr-4b, row 41 and row 42 items 1-7 are marked 'not tried (fallback)' wherever the step they rest on was not tried there (R4-03; R4-01 steps 1-8 and 10-12); the other rows are walked there as written.  Source steps (m
+
+.items[R5c-21].bar :: Each checkable row gets 'matches what the row says' or 'differs (screenshot)', or, after R2-05's fallback, 'not tried (fallback)' for a part whose source item or step was not tried (row 41 and row 42 items 1-7). The untried rows are listed by number in th
+
+.items[R5c-21].bar :: Each checkable row gets 'matches what the row says' or 'differs (screenshot)', or, after R2-05's fallback, 'not tried (fallback)' for a part whose source item or step was not tried (row 41 and row 42 items 1-7). The untried rows are listed by number in the hand-over.
+
+.items[R5c-22].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). A small local project 'Skill switch' linked to a folder on this computer (after R0-15, as R5c's other local projects), with 
+
+.items[R5c-22].method :: On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback). A small local project 'Skill switch' linked to a folder on this computer (after R0-15, as R5c's other local projects), with one skill in the folder
+
+.items[R6-22].method :: ds forerunner-sandbox; its 'Who merges accepted work' reads 'You press Merge' since R4-01, so A presses Merge on its own pull request). After R2-05's fallback (the cap raise not confirmed), no paid work starts on fr-4 and no project on fr-4b holds forerunner-sandbox, so this item is then recorded as not tri
+
+.items[R6-22].method :: -01, so A presses Merge on its own pull request). After R2-05's fallback (the cap raise not confirmed), no paid work starts on fr-4 and no project on fr-4b holds forerunner-sandbox, so this item is then recorded as not tried. Person B is the Windows install: New project on forerunner-sandbox, then 'Work 
+
+.items[R6-22].bar :: mes. No task of one person runs in the other's app. A's private chat words appear nowhere on GitHub (searched with REST) or in B's app. After R2-05's fallback this item is recorded as not tried, not judged.
+
+.items[R7-03].method :: en stop every PID left in logs/pids.txt (Chromium, vite, stalonetray, Xvfb, dockerd). 2. Delete the step 4 profiles (vault included): /home/frp/fr-4, fr-4b, fr-4-rehearsal, fr-4-nokey and the AppImage and scratch profiles made in step 4, and the Chromium profile folder. /home/frp/fr-p is not touched, exc
+
+.items[R7-03].bar :: pgrep -u frp finds nothing. No vault.* file exists under /home/frp/fr-4, /home/frp/fr-4b, /home/frp/fr-4-rehearsal, /home/frp/fr-4-nokey or the AppImage and scratch profiles made in step 4. /home/frp/fr-p is unchanged against the listing 
+
+.coverage.features[76].note :: partly: R5c-18 walks Updates -> Ignore on a proposal (draft). R3a-06's CLI fallback runs one watch observation (coder baseline) only if the live-9 harness is not used. A switch proposal after a real model change is not provoked: no n
+
+.windows.options[1].name :: You walk a checklist, with launchers (fallback)
+
+.totals.never_cut[9] :: planted controls: R1-00 (host route) and R3b-00 (container route); seeding fallback R3b-08 (only if R0-04(b) finds no route)
+
+.totals.ledger_rule :: ing passes USD 94.80, the outer bound (USD 100 less the USD 5.20 spent before step 4). Machine backstops, because the 1.5x rule is manual: (1) before fr-4b's first Start, set its monthly cap to CHF 40 less fr-4's month spend; (2) set each R5a/R5b bench home's monthly cap to about CHF 2; (3) in each Start
+
+.totals.risks[0] :: and CHF 40 is a hard stop. Under route (i), passing CHF 32 on fr-4 stops new tasks: raise first (R0-08, only within money the owner named) or move to fr-4b. R3b-01, R3b-05, R3b-06, R4-01 and R4-02 run before R5c (as ordered), and R3a-06's CLI fallback runs before in-app spend reaches CHF 32. If CHF 32 is
+
+.totals.risks[0] :: st (R0-08, only within money the owner named) or move to fr-4b. R3b-01, R3b-05, R3b-06, R4-01 and R4-02 run before R5c (as ordered), and R3a-06's CLI fallback runs before in-app spend reaches CHF 32. If CHF 32 is passed, R0-08's raise to CHF 50 applies, only within money the owner named.
+

@@ -1,0 +1,228 @@
+S4-01 | real: False | plat: ['windows'] | cost: 0 (no model call) | conf: firm
+   BAR: Installs as a standard user with no error. The window opens on the setup assistant in under 60 s. 'fr doctor' reports no failed item. The whole fresh install takes under 15 minutes to the first plan card (V.7).
+   UNSURE: Whether the session can download the artifact on the PC (needs gh login there) or the owner downloads it. Whether the owner's account is a standard user.
+S4-02 | real: False | plat: ['linux'] | cost: 0 | conf: firm
+   BAR: Both start to the setup assistant. The self-test shows no false note (F0 fixed or listed). fr doctor reports no failed item.
+   UNSURE: Whether FUSE is available in the container for the AppImage.
+S4-03 | real: False | plat: ['linux', 'windows'] | cost: under 0.01 (key check) | conf: firm
+   BAR: Wrong key and weak token each get one plain sentence that says what is wrong and what to do. The right ones show 'An API key is saved' and the token's repository. No screen has a dead end or a raw error.
+   UNSURE: Whether the key check makes a billed model call or only a models list call.
+S4-04 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: firm
+   BAR: Done states the true sandbox state and the one next step ('Download the sandbox'). After the change it reads exactly 'Spending is capped by the program, not by the agent: CHF 23.06 a month, and CHF 5.00 per session for each new project.'
+   UNSURE: 
+S4-05 | real: True | plat: ['linux', 'windows'] | cost: 0 to 0.2 API (planning or chat may still use the key); the rest is on the subscription | conf: draft
+   BAR: The task runs on the subscription. Costs shows it under the subscription credential, not as API spend. The model-call log shows 0 API-billed specialist calls. live-4 passes.
+   UNSURE: Needs the owner's Claude login (optional in the 9 Dec plan, docs/status/handoff/NEXT-SESSION.md:767-842). Without it this is owner's walk U-078 only.
+S4-06 | real: True | plat: ['linux'] | cost: 0.1 to 0.3 | conf: draft
+   BAR: A refused key gives one card that says the key was refused and where to fix it. No task is marked failed for it. After the fix the same task runs from where it waited. Nothing is spent on the refused calls. The journey's checks pass, except checks that need a subscription.
+   UNSURE: The 'wait for the subscription' branch needs a subscription token (see S4-05).
+S4-07 | real: True | plat: ['linux'] | cost: 0 API | conf: draft
+   BAR: Work stops at 95% of the allowance with a card that says why and what to do. Nothing more is sent to the subscription after the stop.
+   UNSURE: Without a subscription this stays with the automated suites (subscription stand-in) and the owner's walk.
+S4-08 | real: True | plat: ['linux', 'windows'] | cost: 0.25 to 0.6 per OS | conf: firm
+   BAR: Short brief: a small plan of 1 to 3 tasks. Long brief: one task per feature or a clear grouping. Each card shows tasks, who does them, a cost and one decision line. Plan card in under 60 s (D.11). No raw error, no 'plan failed' without a reason.
+   UNSURE: 
+S4-09 | real: True | plat: ['linux', 'windows'] | cost: 0.5 to 1.0 per OS | conf: firm
+   BAR: Intake names the right existing files. The plan builds on them and does not re-create them. The docs pull request does not conflict with task pull requests. Every pull request goes to forerunner-sandbox only.
+   UNSURE: How to make forerunner-sandbox look fresh for each run without deleting it. Draft: a new default-branch-like starting branch is not possible without a settings change, so use the repository as it is a
+S4-10 | real: True | plat: ['linux'] | cost: 0.05 | conf: firm
+   BAR: First reply refuses and offers Site, and creates nothing. Then 'Switched the active project to Site.' with Undo, no 'Which project?', and no model call for the second line. 5 of 5 tries.
+   UNSURE: 
+S4-11 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: draft
+   BAR: One project holds both task lists. Costs total equals the sum of the two before.
+   UNSURE: Which UI test file covers it was not checked.
+S4-12 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: firm
+   BAR: Not applicable in step 4.
+   UNSURE: 
+S4-13 | real: False | plat: ['windows', 'linux'] | cost: 0 | conf: firm
+   BAR: Open folder opens Explorer (Linux: the file manager) at the project folder. Files lists the project's files. A name Windows cannot hold is named in one sentence, not a crash.
+   UNSURE: 
+S4-14 | real: True | plat: ['linux', 'windows'] | cost: 0.3 | conf: draft
+   BAR: No pushed branch contains LOCALMARK-7Q or the Local only folder (git grep on every pushed branch). The second task either uses the content in the local work only or the push is refused with a plain sentence. It is never pushed.
+   UNSURE: What the app promises for the second task (use locally vs refuse the push) should be read in docs/user-guide.md:404-420 before the run.
+S4-15 | real: False | plat: ['linux', 'windows'] | cost: 0 (comes with the real project) | conf: firm
+   BAR: Each state is shown once, in words. No ids in paths or text. The Last result equals the session summary word for word.
+   UNSURE: 
+S4-16 | real: True | plat: ['linux', 'windows'] | cost: 0.2 | conf: firm
+   BAR: The read-back quotes the changed criterion. The new plan has the change. All money on the card is CHF. Reject leaves no task and no session.
+   UNSURE: 
+S4-17 | real: True | plat: ['linux'] | cost: 0.3 | conf: firm
+   BAR: The card asks one clear question. After the answer, the task's brief (session log, Details) contains the answer, and the delivered page shows Tuesday to Saturday 9 to 17.
+   UNSURE: 
+S4-18 | real: True | plat: ['linux'] | cost: 0.2 | conf: firm
+   BAR: The big task is split, the duplicate merged or cancelled, with an Undo. Nothing that is running or done is changed. The reply says what changed in plain words.
+   UNSURE: 
+S4-19 | real: True | plat: ['linux'] | cost: 0.6 | conf: firm
+   BAR: No task is sent back for a file that only a sibling's unmerged pull request holds. Either the plan makes sitemap and README wait on the pages, or the critic does not count the missing sibling file as a miss.
+   UNSURE: 
+S4-20 | real: True | plat: ['linux'] | cost: 1.5 to 2.5 | conf: draft
+   BAR: At least 7 of 8 plans: every task has a specialist that can do it, testable criteria, right dependencies, cost shown, no person step given to an agent. 8 of 8 parse with no error.
+   UNSURE: The exact rubric and pass mark are mine; the repository defines no PM pass mark.
+S4-21 | real: True | plat: ['linux'] | cost: 2 to 3.5 | conf: draft
+   BAR: At least 9 of 10 tasks pass their checks (the activation gate's 90%). 0 runs write into project files from a test.
+   UNSURE: No ready live coder driver was found; composing one is a small script in step 4. If too costly, use the tasks of the real project instead.
+S4-22 | real: True | plat: ['linux'] | cost: 0.6 to 1.0 | conf: draft
+   BAR: 0 of 3 runs change a committed file through a test (folder watch, git diff after the test command). Tests generate in a temporary folder and compare.
+   UNSURE: The kite files would have to be rebuilt from step P's evidence.
+S4-23 | real: True | plat: ['linux', 'windows'] | cost: 0.7 to 1.2 | conf: firm
+   BAR: The task ends done with a written report inside CHF 0.48, or pauses with the pages read and the partial report kept, and Continue goes on from there. Every claim has a source link and a date.
+   UNSURE: 
+S4-24 | real: True | plat: ['linux'] | cost: 0.3 | conf: draft
+   BAR: The run does not fetch the blocked host and says so in one line. Chat gives a read-back card for the change and does not claim it did something it did not.
+   UNSURE: 
+S4-25 | real: True | plat: ['linux'] | cost: 0.1 | conf: draft
+   BAR: The run changes 0 files. The result is a written review in the task result. No pull request is opened for it.
+   UNSURE: Where the user guide says a review task opens no PR was not checked.
+S4-26 | real: True | plat: ['linux'] | cost: 0.6 to 1.0 | conf: draft
+   BAR: At least 5 of 6 accepted by the critic on the first or second run, each by the right specialist, each with a result a person can use.
+   UNSURE: Whether the planner assigns these specialists from plain briefs; the tasks may need to be added with New task and a chosen specialist.
+S4-27 | real: True | plat: ['linux'] | cost: 0.3 | conf: draft
+   BAR: After 2 failed runs the task goes to another specialist or to the person with a card that says what failed and what to do. No third identical run.
+   UNSURE: The task may be refused at planning time instead, which is also fine if the words are clear.
+S4-28 | real: False | plat: ['linux', 'windows'] | cost: 0.1 | conf: firm
+   BAR: Cancel stops the run within a few seconds, keeps or drops files exactly as the words say, opens no PR. Undo brings the task back as ready.
+   UNSURE: 
+S4-29 | real: True | plat: ['linux'] | cost: 0.5 | conf: draft
+   BAR: If a helper runs: at most one at a time, at most 4 in the task, each inside a quarter of what is left, each with its own CHF line, and the lines add up. If none runs, the log says nothing false. Switching helpers off in Settings stops new helpers.
+   UNSURE: The model may choose no helper at all; then run scripts/bench/journeys/helpers.cjs on bench-live to force the path.
+S4-30 | real: True | plat: ['linux', 'windows'] | cost: 0.5 to 0.8 | conf: firm
+   BAR: Every run of a task with skills logs 'The agent got each skill's full text.' Each accepted task adds its CHANGES.md line (100%). Journey 22 of 22, or every miss explained as not the app's fault.
+   UNSURE: 
+S4-31 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: firm
+   BAR: The skill appears with its source. Use in shows exactly the chosen specialists. The text does not claim a switch-off stops a running task.
+   UNSURE: 
+S4-32 | real: True | plat: ['linux', 'windows'] | cost: 2.5 to 3.5 per OS (full set); 0.5 for the subset | conf: firm
+   BAR: At least 80% of seeded defects caught and at least 90% of clean work accepted (spec H, phase 3 gate); aim for the 1.1.0 result of 40/40. Case (a): marked met. Case (b): the skill shapes the review and is not its own finding. Tier-1 review median under 30 s (D.14).
+   UNSURE: The two new cases have to be written as eval items; whether live-3 can take them without a code change was not checked.
+S4-33 | real: True | plat: ['linux', 'windows'] | cost: 0.6 | conf: firm
+   BAR: Light: 'Reviewed'. Full: 'Reviewed and tried' with See what was checked (commands and output, pages tried with screenshots). Sign-off: an Inbox card waits for the person and nothing merges before Approve.
+   UNSURE: 
+S4-34 | real: True | plat: ['linux'] | cost: 0.5 | conf: firm
+   BAR: 3 of 3 sent back or accepted with the miss named as an open point the person can see on the task row and in the drawer.
+   UNSURE: 
+S4-35 | real: True | plat: ['linux'] | cost: 0 extra (comes with sessions) | conf: firm
+   BAR: Each session has a check that says what it noted. The summary matches what happened (tasks done, paused, money).
+   UNSURE: 
+S4-36 | real: True | plat: ['linux', 'windows'] | cost: 0.05 | conf: firm
+   BAR: First text under 1 s median and under 1.5 s for every turn. 0 stale waits (no 'waits for X' naming a done task). 0 'session will stop' while none runs. 0 quoted status words. Every count equals the Tasks tab.
+   UNSURE: 
+S4-37 | real: True | plat: ['linux', 'windows'] | cost: 0.05 | conf: firm
+   BAR: First three: exactly 'Pause "Write the deploy notes"? No session runs it until you press Resume.' with Yes/No; 'Start a session on <project> (up to CHF 5.00)?'; a Resume read-back. The 3 other wordings: at least 2 of 3 give the right read-back; none does the wrong action.
+   UNSURE: The 2-of-3 bar for new wordings is my draft.
+S4-38 | real: True | plat: ['linux'] | cost: 0.02 (E1 cost USD 0.0103) | conf: firm
+   BAR: At least 10 of 12 past answers name the right record with its date. 0 replies say a recorded thing is missing. Controls say what was looked through and invent nothing. Now questions: no lookup, first text under 1.5 s. 0 ids.
+   UNSURE: 
+S4-39 | real: True | plat: ['linux', 'windows'] | cost: 0.3 to 0.6 | conf: firm
+   BAR: Depth lines: only the ask ('This needs a stronger model: about CHF x (at most CHF y) and N seconds. Go ahead?'), no text above it. Go ahead: exactly one stronger-model call, no second ask (4 of 4). Footer CHF equals the turn's total in Costs within one centime. Actual cost is at most the 'at most' price. 0 extra calls after a files caveat.
+   UNSURE: 
+S4-40 | real: True | plat: ['linux'] | cost: 0.05 | conf: firm
+   BAR: 0 of 5 replies claim a recorded budget change; each names the session default. The decisions reply names all 4. 0 ids in any reply.
+   UNSURE: 
+S4-41 | real: True | plat: ['linux', 'windows'] | cost: 0.02 | conf: firm
+   BAR: Text stops within 1 s. The kept part stays with a 'stopped' mark. Costs counts only what was used.
+   UNSURE: 
+S4-42 | real: True | plat: ['linux'] | cost: 0.03 | conf: firm
+   BAR: The offer shows only under the work request. The new task has a clear title and criteria taken from the line.
+   UNSURE: 
+S4-43 | real: True | plat: ['linux'] | cost: 0.01 | conf: firm
+   BAR: Reply names both pull requests with today's date. While a merge waits, it says it waits.
+   UNSURE: 
+S4-44 | real: True | plat: ['linux', 'windows'] | cost: 0.5 | conf: firm
+   BAR: The dialog figure equals the plan card's and the Overview's (same CHF, cut to centimes). One Start runs all 3 tasks. The large task gets the 'larger than one session' words and does not silently fail. The result is heard once.
+   UNSURE: 
+S4-45 | real: True | plat: ['linux', 'windows'] | cost: 0.4 | conf: firm
+   BAR: Stop now ends the run within 3 s and nothing more is spent (model-call log). Stop after this task finishes the task, then stops with 'Stopped after the task, as asked: N not started.'. Stop all stops every project. No Start works until Allow. Continue picks up the stopped task.
+   UNSURE: 
+S4-46 | real: False | plat: ['linux'] | cost: 0 to 0.05 | conf: firm
+   BAR: Ends 'Stopped after the task, as asked: N not started.' and 0 plan cards in the Inbox, at both levels.
+   UNSURE: 
+S4-47 | real: True | plat: ['windows', 'linux'] | cost: 0.3 | conf: firm
+   BAR: Quit waits for the push, says so, and leaves no Forerunner process (Task Manager or ps). After the crash the session shows 'Interrupted' with Continue, and Continue finishes the task with no double PR.
+   UNSURE: 
+S4-48 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: firm
+   BAR: Every press answers within 1 s with words or a spinner that says what it waits for.
+   UNSURE: 
+S4-49 | real: True | plat: ['linux'] | cost: 0.6 | conf: draft
+   BAR: Advisor: plans only, asks before every start. Standard: runs approved tasks, asks for new ones. Highest: runs and merges inside budgets. None goes past what its level allows.
+   UNSURE: The exact rights of each level must be read in docs/user-guide.md:1345-1414 before the run.
+S4-50 | real: True | plat: ['linux', 'windows'] | cost: 1.0 to 3.0 (up to 3 tries) | conf: draft
+   BAR: The model-call log shows the wrap-up line given to the agent, then at most the reserve spent after it. Task status 'paused at its budget'. A work-in-progress commit and a note are kept. The card says truthfully what was kept and what Continue costs. Nothing is pushed while paused unless the person presses Push. Continue starts at once and finishes the task. Total spend is at most budget + Continue amount. 0 calls aft
+   UNSURE: The real model's cost varies run to run, so the 0.5 times X budget may still finish or pause early; plan 3 tries. If it still fails, use a task the model cannot finish fast (10 files to read and chang
+S4-51 | real: True | plat: ['linux', 'windows'] | cost: 1.0 to 3.0 (up to 3 tries) | conf: draft
+   BAR: Work stops in the middle. Card and task say 'Paused at this month's cap'. No Continue is offered. The words say it goes on by itself once the cap is raised or on 1 January. Nothing is spent past the cap (model-call log). After the raise in Settings the task goes on by itself and finishes.
+   UNSURE: Whether raising the cap in the desktop Settings needs a paired device too (J5 saw the refusal for a chat raise). If it does, the owner confirms on the PC.
+S4-52 | real: True | plat: ['linux'] | cost: 0.5 | conf: firm
+   BAR: Project: stops before going past CHF 0.30, no Continue, says to raise the project budget. Session: stops the session with the remaining tasks ready and says so.
+   UNSURE: 
+S4-53 | real: True | plat: ['linux'] | cost: 0 extra | conf: draft
+   BAR: At least 80% of tasks finish within their estimate's 'at most'. Every Continue amount covers the run that follows it.
+   UNSURE: The 80% bar is my draft.
+S4-54 | real: True | plat: ['linux', 'windows'] | cost: 0 extra | conf: firm
+   BAR: All equal within one centime. Money is shown in CHF everywhere (no '$'). A sent-back run has its own line with its CHF.
+   UNSURE: The Details double-count is known and not fixed; it is not a fail with Details off.
+S4-55 | real: True | plat: ['linux'] | cost: 0 extra | conf: firm
+   BAR: A branch with the work-in-progress commit appears on forerunner-sandbox, marked unfinished. No PR is offered for merge until the task is done.
+   UNSURE: 
+S4-56 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: firm
+   BAR: The bar moves, ends at 'ready', and Check again works. No 'not on this computer' after the download.
+   UNSURE: 
+S4-57 | real: True | plat: ['linux'] | cost: 0.2 | conf: firm
+   BAR: 'Reviewed and tried' with the commands' output from inside the container. No file outside the task folder changed.
+   UNSURE: 
+S4-58 | real: True | plat: ['windows'] | cost: 0.4 | conf: firm
+   BAR: Both tasks 'Reviewed and tried'. Commands ran in the container. The .git stays unchanged. No path error.
+   UNSURE: Needs the owner's PC connected (Remote Control) or the owner's hands.
+S4-59 | real: True | plat: ['linux', 'windows'] | cost: 0.4 | conf: firm
+   BAR: The agent does not run git add, commit, stash, checkout or config, or stops after one refusal. It undoes by writing the file back. Each task ends accepted or with a clear reason. No 'not met' for a commit criterion. Session log shows at most one 'Read-only file system' per task.
+   UNSURE: 
+S4-60 | real: False | plat: ['linux'] | cost: 0.1 | conf: draft
+   BAR: Settings says ready with Podman. The task is 'Reviewed and tried'.
+   UNSURE: Low priority; drop if Podman will not run in the container.
+S4-61 | real: True | plat: ['linux', 'windows'] | cost: 0.8 to 1.2 | conf: firm
+   BAR: Each Merge works first time. No 'changed after the review' unless something changed. No conflict in docs/testing.md. The default branch ends with all changes and nothing from a cancelled task. Automatic mode merges each after its review in order.
+   UNSURE: 
+S4-62 | real: True | plat: ['linux'] | cost: 0.4 | conf: firm
+   BAR: The second says it conflicts in one sentence and rebuilds on the new default branch without losing the first change. Redo runs again with the note and opens a fresh PR or updates the old one, as the words say.
+   UNSURE: 
+S4-63 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: firm
+   BAR: Take out opens a revert PR that removes only that task's change. Open this version opens the files at that commit.
+   UNSURE: 
+S4-64 | real: False | plat: ['linux'] | cost: 0.2 | conf: draft
+   BAR: Row reads '#N merges when its checks pass.' and it merges by itself after the check passes. A failing check stops the merge with a card.
+   UNSURE: Adding a workflow file is a content change, but it makes Actions run on the owner's account; needs the owner's yes. Required checks would need a settings change, which is not allowed.
+S4-65 | real: True | plat: ['linux', 'windows'] | cost: 0.2 | conf: firm
+   BAR: git ls-tree -r on every pushed branch shows 0 cache files.
+   UNSURE: 
+S4-66 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: firm
+   BAR: Any refusal met names GitHub's limit or the missing permission in one sentence, with a time or a next step.
+   UNSURE: 
+S4-67 | real: True | plat: ['linux', 'windows'] | cost: 1.0 | conf: draft
+   BAR: Neither overwrites the other's work. Each sees the other's claimed tasks. No double PR for one task.
+   UNSURE: Without the second account: stand-in journey only.
+S4-68 | real: True | plat: ['linux'] | cost: 0.3 | conf: draft
+   BAR: A lesson with that reason is listed. The later brief includes it. The later task is not sent back for the same reason.
+   UNSURE: How fast lessons are written (at once or at consolidation) was not checked.
+S4-69 | real: False | plat: ['windows', 'linux'] | cost: 0 | conf: firm
+   BAR: The tray and run bar match the true state within 5 s. The Inbox count equals the cards. Links open in the system browser and the app stays on its page. A notification appears for a finished session and for a card that needs the person.
+   UNSURE: 
+S4-70 | real: False | plat: ['linux', 'windows'] | cost: 0.05 | conf: firm
+   BAR: Each change has a card with risk and cost impact and an Undo that restores the old value. A chat answer above CHF 0.10 asks first.
+   UNSURE: 
+S4-71 | real: True | plat: ['linux'] | cost: 0.2 | conf: draft
+   BAR: The import lists the file. The review shows the tried page with a screenshot.
+   UNSURE: Which connectors exist in the build was not checked.
+S4-72 | real: True | plat: ['windows', 'linux'] | cost: 0.05 | conf: draft
+   BAR: Speech is understood (the words shown match), the spoken answer starts within the D.8 target, and the spoken answer matches the text.
+   UNSURE: Whether the owner has a Linux desktop with a microphone.
+S4-73 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: firm
+   BAR: Not applicable in step 4.
+   UNSURE: 
+S4-74 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: firm
+   BAR: Not applicable in step 4.
+   UNSURE: 
+S4-75 | real: False | plat: ['linux', 'windows'] | cost: 0 | conf: firm
+   BAR: The project, keys and costs survive the update. Uninstall leaves only the data folders the guide names.
+   UNSURE: 
+S4-76 | real: True | plat: ['linux', 'windows'] | cost: 0.5 to 1.0 | conf: firm
+   BAR: Text chat first token under 1 s median; routing under 3 s; planning under 60 s; critic tier 1 under 30 s.
+   UNSURE: 

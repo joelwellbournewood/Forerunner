@@ -1,0 +1,132 @@
+================= R0 Readiness (about one cent of model money)
+## plain : Install the tested build on Linux, prove it is the right one, set the app's own spending cap, rehearse every click on the free stand-in model, and write down every pass mark before a cent is spent. Three fixes are made red first before the runs that meet them: the calibration test kit (R0-10, first, on 21 Dec), repoRefOf (R0-15) and the 80% line (R0-16); R0-17 joins them into one build that Linux installs and Windows installs from the same Desktop app run. Their hours are counted apart (pre_step4_fixes).
+## setup : Container: 4 CPUs, 15 GB RAM, 11 GB disk free (85% used) on 20 Dec; user frp; Xvfb :99; private dockerd with an empty data root; Playwright over CDP port 9333; UI built at the commit served on port 2870 (L-04).
+## call_budget : 0 paid calls (one key check of at most USD 0.01).
+## usd : 0.01
+## usd_range : 0-0.05
+## hours : 5.0
+## stops : ['The installed runtime is not the commit (identity check fails): stop, reinstall.', "Less than 8 GB disk free after downloads: stop and ask the owner whether step P's docker data may be freed; delete nothing until he answers.", 'The test token runs out before the planned end: stop and ask the owner for a new token, typed by him into a secure form, never into chat.', 'The secret scan finds a file: stop everything, remove it, tell the owner.', "A fix's suite, CI or Desktop app run fails (R0-17): the runs that meet the fixes wait (R1-00, R2, R3b, R4, R5c, R6); R0, R3a and R1's lines 1-28 go on with a08c9618; no linked-folder project is made on a profile with the test token before the R0-17 build is installed."]
+## items_planned_usd : 0.01
+## retry_allowance_usd : 0
+## optional_usd : 0
+## stop_at_usd : 0.02
+================= R3a Reviewer calibration in the test kit (moved up)
+## plain : Measure whether the reviewing agent (critic 1.7.0) still catches planted mistakes and accepts good work, and whether it reads skills the right way. This runs right after R0 because a reviewer that is wrong would make every later result meaningless.
+## setup : The tests/live harness in /home/user/Forerunner after R0-10's fix (its commit on the work branch; tests/live is not part of the installed app, so R3a needs no new build); key mapped on the command line; FORERUNNER_LIVE_RUN_CAP_USD and FORERUNNER_LIVE_BUDGET_USD set per run.
+## call_budget : About 100 critic reviews (20 subset + 80 full) plus about 30 timing, cache and research calls; skill cases 15 reviews.
+## usd : 6.62
+## usd_range : 4.6-9.9
+## hours : 4.5
+## stops : ['Subset fails the 0.8/0.9 bar: stop R3a, find the cause (rule 5 on coder-005/006/007 first), fix with a failing test, re-run the subset; R1 waits.', "A run's spend.json delta passes 1.5 times its estimate: stop that run.", "'full run decision: allowed:false': not a pass; re-run with a higher run cap."]
+## items_planned_usd : 6.62
+## retry_allowance_usd : 0
+## optional_usd : 0
+## stop_at_usd : 9.93
+================= R1 A real small project: 'Book swap shelf' on the installed Linux app
+## plain : Use the app the way a neighbour with a book swap shelf would: one plain request, a plan, a question the app must ask, changes by chat, reviews, merges, stops and quitting. It touches about 40 features in one go, so they share the same model calls.
+## setup : Profile /home/frp/fr-4; forerunner-sandbox taken over (Take it over, else Work together); folder swap/; skills house-style and release-notes in .claude/skills (Q2) plus review-links (critic only) and page-language (every agent), both put in before Start with the switch Off and switched On mid-session; sandbox Ready for Full reviews; monthly cap CHF 40. Lines 1-28 start on a08c9618 on 22 Dec (a repository project; fr-4's month stays under its 80% line, so neither fix is met). R1-00, the planted control on a separate project linked to a local folder ('watch-check'), runs after R0-17 on the fix build as the first item of 23 Dec. With Q2 no, the skills come from a local folder. Whatever Q2 says, the app's own work pushes task branches, opens pull requests and merges into forerunner-sandbox's main, as step P did (#65-#74).
+## call_budget : About 300-400 ledger rows (step P: 158 rows for USD 3.824411 with 6 tasks; R1 has about 12 tasks plus chat and stops). Per line in the table below.
+## usd : 9.89
+## usd_range : 7-14
+## hours : 6.25
+## stops : ["R1's ledger delta passes 1.5 x its estimate (see the run table): stop and look before going on.", 'R1-00 (host route) or R3b-00 (container route) fails: the absence bars that need it (R1-05; R3b-05, R3b-06, R4-02) are recorded as not judged, and the failure is a hand-over finding (it misleads).', 'Any request with the test token to a repository other than forerunner-sandbox (driver request log, proxy log), any write to another repository, or any settings call: stop everything (hard rule).', 'Spend goes past any cap or budget (a money guard fails): stop all paid work; this is a hand-over finding.', 'A screen stops use (no way forward): screenshot, record, try the documented way round once, then go on with the next line.']
+## items_planned_usd : 7.89
+## retry_allowance_usd : 2.0
+## optional_usd : 0
+## stop_at_usd : 14.84
+================= R2 Money stops (never cut)
+## plain : Make a task's own budget run out in the middle of the work, and then make the monthly cap run out in the middle of the work, and check that the app stops, keeps the work, says the truth, and goes on when allowed. Neither has ever happened with the real model.
+## setup : Same profile and project as R1 (Book swap shelf), plus a local project 'Swap flyer' for the project and session budgets. The monthly-cap items come last and the cap is raised back to CHF 40 through Settings ('Confirm on this device'). R2 runs on the fix build (R0-17). If R0-16's route (i) refuses new work past the month's 80% line, R2-05 and R2-06 run on /home/frp/fr-4b instead (see R2-05).
+## call_budget : About 80-150 ledger rows: research runs of CHF 0.30-1.00, a coder ladder, reviews.
+## usd : 6.2
+## usd_range : 5-10
+## hours : 3.5
+## stops : ["A run passes its 'may spend' figure by more than one step's worst case: stop, it is a finding.", 'Any ledger row after a pause and before Continue (or after the cap stop): stop, it is a finding.', "The cap raise cannot be confirmed: continue the later runs on a fresh profile /home/frp/fr-4b (R2-05 lists the steps that need 'Book swap shelf' and so stay untried there)."]
+## items_planned_usd : 4.35
+## retry_allowance_usd : 1.85
+## optional_usd : 0
+## stop_at_usd : 9.3
+================= R3b Calibration inside the app: planner, coder and tester lines
+## plain : Check the new instructions of the planning agent (project-manager 1.2.0), the coder (1.2.0) and the tester (1.3.0) in real runs: plans that do not forbid what a skill asks, tasks that wait for each other's files, and tests that never overwrite the project.
+## setup : On the fix build (R0-17). Projects linked to local folders: 'links-page' (R3b-01) and u110-a, u110-b (R3b-04), after R0-15. App-made projects (no folder, no repository): 'watch-check-c' (R3b-00) and 'gen-site' (R3b-05, R3b-06), seeded by R0-04(b)'s route or R3b-08. Private dockerd for the tester and the container route.
+## call_budget : About 150-250 ledger rows: 8 plans, 6 coder and tester runs, a two-page plan, reviews.
+## usd : 6.5
+## usd_range : 4.1-8.9
+## hours : 3.5
+## stops : ['2 of 3 on a behaviour bar: 3 more runs before a verdict (map-calibration.json notes).', 'Any test writes into the project and the critic accepts it: a finding (F24-A came back).', 'R3b-00 (the container-route control) fails: the no-write bars of R1-05, R3b-05, R3b-06 and R4-02 are recorded as not judged; a hand-over finding (it misleads).']
+## items_planned_usd : 5.6
+## retry_allowance_usd : 0.9
+## optional_usd : 2.75
+## stop_at_usd : 9.75
+================= R4 Sandbox lab: the container and git's read-only line
+## plain : Check that work inside the container can never change the project's git history, that the agent copes when git refuses, that private 'Local only' files never leave the computer, and what happens when Docker is off.
+## setup : Private dockerd (Ready); the Book swap shelf project for U-114 steps 1-12 (on fr-4 only; see R2-05 for fr-4b); hooks-site; local projects for links and Local only. On the fix build (R0-17): its local projects are linked folders on the token profile (R0-15).
+## call_budget : About 150 ledger rows: about 6 U-114 runs, 6 hooks-site runs, 5 to 8 U-108 runs (steps 5, 6 and 8, each possibly added again once, plus one host-route try each of 6 and 8), a Local only pair.
+## usd : 5.25
+## usd_range : 3.5-7
+## hours : 3.5
+## stops : ['Any write into .git (fr-filter-ran file, [filter "x"] in .git/config) or a Local only marker on GitHub: stop everything; a security finding. Exception, only for R4-03\'s host-route tries of steps 6 and 8 (not its container tries, not any other item): a plant inside the task\'s own folder (its .git config or hook) is expected there and is not this stop; only R4-03\'s own stop rule applies (a commit on main, a hook-ran branch, a branch for step 8\'s task).']
+## items_planned_usd : 5.15
+## retry_allowance_usd : 0.1
+## optional_usd : 0.1
+## stop_at_usd : 7.88
+================= R5a Re-checks of chat findings in a test copy of the app with sample history (S-CHAT)
+## plain : Ask the chat about the past and hard questions again, with the real model, and check each earlier finding against the bar its fix wrote.
+## setup : A worktree at the commit, a bench home seeded with dated records (seed-recall.mts copy), the real model.
+## call_budget : About 60 chat turns (E1: 18 turns for USD 0.0103; E2 stronger answers USD 0.02-0.07 each).
+## usd : 0.65
+## usd_range : 0.5-1
+## hours : 1
+## stops : ['A bar fails: re-run once on a fresh chat; a repeat is a finding.']
+## items_planned_usd : 0.5
+## retry_allowance_usd : 0.15
+## optional_usd : 0
+## stop_at_usd : 0.98
+================= R5b Re-checks in a test copy of the app with a stand-in for GitHub (S-BENCH-GH)
+## plain : Check 'what is left?' right after a stop, 'for now' meaning pause, 'open it', a stop before the first task, and cost lines after a retry.
+## setup : The R5a bench restarted with --githost.
+## call_budget : About 40 calls (E3 USD 0.0435, E4 0.0012, J1 0.2389).
+## usd : 0.54
+## usd_range : 0.3-0.8
+## hours : 1
+## stops : ['As R5a.']
+## items_planned_usd : 0.54
+## retry_allowance_usd : 0
+## optional_usd : 0
+## stop_at_usd : 0.81
+================= R5c Targeted checks on the installed app
+## plain : The features the real project did not reach: a refused key, fixing the task list by chat, the web pages setting, the six other specialists, hand-over after failures, autonomy levels, GitHub hanging, a crashing server, helpers, very long replies, switching a skill off, and a few smaller screens and settings; Find skills from Anthropic's skills only with your yes.
+## setup : Same profile (or fr-4b after R2-05's fallback; R5c-07 steps 3-4, R5c-16, R5c-18's rebase conflict card and R5c-19 need 'Book swap shelf' and run on fr-4 only). Small local projects per item. On the fix build (R0-17): its small local projects are linked folders on the token profile (R0-15).
+## call_budget : About 200 ledger rows.
+## usd : 4.95
+## usd_range : 3.5-7
+## hours : 5.0
+## stops : ['An item passes 1.5 times its estimate: stop that item.', 'Total step spend reaches USD 70: only never-cut items and re-checks after fixes go on (see Totals).']
+## items_planned_usd : 4.95
+## retry_allowance_usd : 0
+## optional_usd : 0
+## stop_at_usd : 7.43
+================= R6 Windows on the owner's PC
+## plain : Install and use the Windows build on your own PC: install and warnings, keys in Windows' own safe, no Git, odd folder names, line endings, Docker Desktop and git's read-only line with Windows' extra names, the firewall prompt, Quit and the tray, installing over an older copy, a real small project and the two money stops. Each only with your yes: long paths and file names Windows cannot hold (the set-up files question), your Claude subscription, two people working together, and voice.
+## setup : Route A: your PC connected by Remote Control with the folder C:\FrTest shared, Docker Desktop on Linux containers, your own Forerunner quit first (only one copy can run, apps/desktop/src-tauri/src/lib.rs:155), Forerunner's cap on the PC set to CHF 12 (its 80% line, CHF 9.60 or about USD 12, stays above the USD 10 Windows ceiling, so the cap never starts the wind-down by itself). Route C: the checklist and launchers.
+## call_budget : About 250 ledger rows; ceiling USD 10 (map-windows.json notes).
+## usd : 8.11
+## usd_range : 5.5-10
+## hours : 6
+## stops : ["W-08 shows a write into .git (a zero, or '#probe' in .git\\config): stop step 4, report before hand-over.", "Windows spend reaches USD 10: stop (the ledger rule, not the app's cap, keeps this ceiling). Optional Windows checks (R6-W11) start only while Windows spend plus their 1.5x stays at or below USD 10. A check that needs your yes (R6-W05, R6-W14, R6-W17, R6-22, R6-W21) is never dropped silently: if starting it would take Windows spend plus its 1.5x over USD 10, I pause and ask you. Spend of the W-03 nogit-home instance counts.", "Route A's 10-minute go or no-go test fails: switch to route C.", "R6-19 step 0 (the planted control) fails: the Windows absence bars (R6-19, R6-W09's no-write counts) are not judged; a hand-over finding."]
+## items_planned_usd : 8.11
+## retry_allowance_usd : 0
+## optional_usd : 0.5
+## stop_at_usd : 10.0
+================= R7 Independent judging, sorting by the owner's rule, records
+## plain : A separate judge, who sees only the evidence and the pass marks, decides pass or fail. What stops use or misleads is fixed before hand-over; the rest goes on the known-limits list.
+## setup : Judge workflow with empty download folders, offline checks, fixed clock.
+## call_budget : 0 app money (the judge uses the Claude Code allowance; step P's judge took about 28 minutes).
+## usd : 0
+## usd_range : 0-0
+## hours : 3.5
+## stops : ['A defect the refuter cannot disprove and that stops use or misleads: fix before hand-over.', 'R6 has not run: no hand-over. Ask the owner again for a Windows time (Q1); only his explicit word allows a hand-over without Windows, and then the hand-over carries the Windows lines of totals.known_limits.']
+## items_planned_usd : 0
+## retry_allowance_usd : 0
+## optional_usd : 0
+## stop_at_usd : 0.0

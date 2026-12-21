@@ -1,0 +1,2062 @@
+[
+ {
+  "dimension": "coverage of the owner's step 4 definition and the never-cut list",
+  "summary": "I checked the draft plan against the four must-haves in NEXT-SESSION.md:196-205 and :494-501. Two are covered well: the task budget stop (R2-01) and the month cap stop (R2-05) are both firm, never-cut and run on Linux. The other two are not protected. The coder golden set (R3a-06) is draft, optional, not never-cut and first in the cut order. The project-manager items (R3b-01, R3b-02) and the brief-line items (R4-01, R4-02, R6-W09) are all outside the never-cut list, and R6-W09 runs only on Windows. Critic 1.7.0 is never-cut, but it depends on R0-10, which is not never-cut. R0-10 is needed because the live-3 harness expects 20 and 40 tasks (live-3-phase3.live.test.ts:174,233) while each set now holds 32 with 12 helper tasks, so the repo's own calibration fails before any model call. The repo's calibration rules: the critic needs a catch rate of at least 0.8 and a pass rate of at least 0.9 (calibration.ts:37). Specialists need at least 10 eval tasks at 0.9 or better, recorded with the new promptVersion in gates.md (proposals.ts:33-34; adding-a-specialist.md:372-373). The tester has no eval set at all (adding-a-specialist.md:565-567), so R3b-06 is its only possible calibration. The project-manager prompt has no numeric pass mark, so it can only be judged by behaviour on real plans. GIT_READ_ONLY_BRIEF_LINE is defined at executor.ts:714-715 and added only through gitConstraints() at :688-708. A project linked to a local folder gets neither the line nor a sandbox, so every brief-line item must use an app-made or repository project. The R3a-06 claim that the eval runner can start only from the Updates button is wrong: `fr models watch --evals` runs it from the command line (watch-cli.ts:23-48). In the inventory, the S4 features that need the real model and have no item are S4-07 (subscription allowance) and S4-72 (voice). Under the usability rule, S4-07 matters only for a person on the subscription route and belongs on the known-limits list, and voice goes to the owner's walk. My corrections make every must-have never-cut, firm and gated on Linux. The never-cut total rises by about USD 4.7 (USD 6.0 if R4-01 is added). The plan stays inside the USD 73 cap. Full notes are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/verify/definition.md.",
+  "verdicts": [
+   {
+    "claim": "R3a-06 (coder golden set) is optional with cut rank 1 and not never-cut",
+    "verdict": "confirmed",
+    "evidence": "plan.json R3a-06: status draft, never_cut false, optional true, cut_rank 1, cost 4.0. totals.cut_order rank 1 = R3a-06. It is absent from totals.never_cut_ids.",
+    "items": [
+     "R3a-06"
+    ]
+   },
+   {
+    "claim": "R3b-01 and R3b-02 (project-manager 1.2.0 calibration) are not never-cut",
+    "verdict": "confirmed",
+    "evidence": "plan.json: R3b-01 draft, never_cut false, platform 'Linux, Windows'. R3b-02 draft, never_cut false, cut_rank null, but totals.cut_order puts it at rank 10. Neither is in never_cut_ids. No R6 item carries the Windows plan of R3b-01.",
+    "items": [
+     "R3b-01",
+     "R3b-02"
+    ]
+   },
+   {
+    "claim": "R4-01, R4-02 and R6-W09 (a real model reads GIT_READ_ONLY_BRIEF_LINE) are not never-cut",
+    "verdict": "confirmed",
+    "evidence": "plan.json: R4-01 firm, never_cut false. R4-02 draft, never_cut false. R6-W09 firm, never_cut false, platform windows. None is in never_cut_ids, so the must-have 'a real model reads the brief line' can be cut in full.",
+    "items": [
+     "R4-01",
+     "R4-02",
+     "R6-W09"
+    ]
+   },
+   {
+    "claim": "The task budget stop must-have is covered by a never-cut, firm Linux item",
+    "verdict": "confirmed",
+    "evidence": "R2-01: firm, never_cut true, optional false, platform linux, USD 1.1, covers S4-50. Pause rule in executor.ts:2292-2303. Weakness: the bar says 'in each variant' and includes a draft number ('Continue run reads at most 2 pages').",
+    "items": [
+     "R2-01",
+     "R6-W16"
+    ]
+   },
+   {
+    "claim": "The monthly cap stop must-have is covered by a never-cut, firm Linux item",
+    "verdict": "confirmed",
+    "evidence": "R2-05: firm, never_cut true, linux, USD 1.1, covers S4-51. Weakness: the bar mixes in Variant B (draft, R2-06, cut rank 5) and Variant C (Windows, R6-W16b, cut rank 9).",
+    "items": [
+     "R2-05"
+    ]
+   },
+   {
+    "claim": "Critic 1.7.0 calibration is never-cut, firm and runnable on Linux",
+    "verdict": "partly",
+    "evidence": "R3a-01 is firm and never-cut, with bar 0.8/0.9 (calibration.ts:37). R3a-02 and R3a-03 are never-cut but draft. Prerequisite R0-10 (cost 0) is not never-cut, yet live-3-phase3.live.test.ts:174 expects 20 and :233 expects 40 tasks while eval-sets.test.ts:27-33 shows 32 per set. Without R0-10, R3a-01 fails before any model call. No item checks promptVersion critic@1.7.0+587f0cd1.",
+    "items": [
+     "R3a-01",
+     "R3a-02",
+     "R3a-03",
+     "R0-10"
+    ]
+   },
+   {
+    "claim": "Coder 1.2.0 calibration follows the repo's procedure and pass mark",
+    "verdict": "refuted",
+    "evidence": "The repo rule: at least 10 eval tasks at a pass rate of at least 0.9 (proposals.ts:33-34), re-run and recorded in gates.md when the prompt changes (adding-a-specialist.md:372-373). gates.md has no coder pass rate on record. The only item that runs the set (R3a-06) is optional and cut first. R3b-05 checks only the new test-writes line, and its bar says '3 of 3 per OS' and '2 or more of 6 runs', but only 3 Linux runs plus 1 draft Windows run (R6-19) are planned.",
+    "items": [
+     "R3a-06",
+     "R3b-05",
+     "R6-19"
+    ]
+   },
+   {
+    "claim": "Tester 1.3.0 can be calibrated on an eval set",
+    "verdict": "refuted",
+    "evidence": "adding-a-specialist.md:565-567: only coder and researcher have eval sets, and tester has evalTaskCount 0. So R3b-06 (a behaviour check of the 'A test never writes into the project' line, adding-a-specialist.md:220-224) is the only calibration possible. It is never-cut but draft, with the same 6-run bar mismatch.",
+    "items": [
+     "R3b-06"
+    ]
+   },
+   {
+    "claim": "The eval runner (R3a-06) can only be started from the Updates page button",
+    "verdict": "refuted",
+    "evidence": "packages/runtime/src/models/watch-cli.ts:23-48 and cli/main.ts:458 provide `fr models watch --evals [--model]`. The first run on a fresh profile is a baseline run and runs no evals (watch.ts:964-974). A non-baseline run evaluates coder and researcher (watch.ts:1146-1185). The eval cap is USD 5 (watch.ts:125). LoopEvalRunner is at eval-runner.ts:230 and supports maxTasks.",
+    "items": [
+     "R3a-06"
+    ]
+   },
+   {
+    "claim": "GIT_READ_ONLY_BRIEF_LINE goes into every task brief",
+    "verdict": "partly",
+    "evidence": "Defined at executor.ts:714-715 and pushed by gitConstraints() at :688-708 (only call site :1458; rendered by brief.ts:83-84). A project linked to a local folder with no branch gets only 'Do not commit, push or open a pull request' (executor.ts:693-696; runtime.md:8390-8399) and opens no sandbox (sandbox.md:299). Items that use a linked folder therefore test nothing.",
+    "items": [
+     "R4-01",
+     "R4-02",
+     "R3b-05",
+     "R3b-06",
+     "R6-W09"
+    ]
+   },
+   {
+    "claim": "R3b-01 cites compose.ts:4039 as the project-manager intake",
+    "verdict": "partly",
+    "evidence": "compose.ts:4039-4041 passes rolePrompt to the task-list check (task-check.ts:129,556). The intake is compose.ts:4362-4364 and intake.ts:2741, with promptVersion stored at intake.ts:2664. The PM prompt drives both, so the item should check both.",
+    "items": [
+     "R3b-01"
+    ]
+   },
+   {
+    "claim": "Every S4 feature that needs the real model has a plan item",
+    "verdict": "refuted",
+    "evidence": "map-inventory.json needs_real_model: S4-07 (subscription allowance, blocked by Q4) and S4-72 (voice, Q8 microphone) have no item. S4-05 has only R6-W17 (optional, Windows) and S4-67 only R6-22 (optional, Q3). Under the 9 Dec usability rule, S4-07 is a money stop on the subscription route only, so it is a known limit unless the owner uses a subscription. Voice goes to the owner's walk.",
+    "items": [
+     "R6-W17",
+     "R6-22"
+    ]
+   },
+   {
+    "claim": "The totals block is internally consistent",
+    "verdict": "partly",
+    "evidence": "never_cut_usd 15.7 matches the 31 never_cut_ids. But the item sums are 40.4 for non-optional and 11.1 for optional, while totals state planned 45.4 and optional 8.1. Other defects: R6-W16b has cut_rank 9 but optional false. Eight never-cut items are still draft: R1-08, R2-03, R3a-02, R3a-03, R3b-05, R3b-06, R5a-03, R5b-02.",
+    "items": [
+     "R6-W16b",
+     "R3b-02"
+    ]
+   }
+  ],
+  "corrections": [
+   {
+    "item": "R0-10",
+    "field": "never_cut",
+    "change": "true. Add to totals.never_cut_ids and totals.never_cut ('the critic calibration gate: R0-10, R3a-01, R3a-02, R3a-03'). Extend the scope: the helper filter in live-3 (the same rule as jobs/calibration.ts:379-383), the new live-8 harness, and a coder eval-set route for R3a-06 (a new live-9 harness or the CLI route below), each with an offline dry run that makes no model call. Cost USD 0.",
+    "why": "live-3-phase3.live.test.ts:174 and :233 expect 20 and 40 tasks while each set holds 32 (eval-sets.test.ts:27-33). Without this fix the never-cut critic gate cannot start.",
+    "severity": "must"
+   },
+   {
+    "item": "R3a-06",
+    "field": "never_cut / status / optional / cut_rank / method / bar / cost_usd",
+    "change": "never_cut true, status firm, optional false, cut_rank null. Remove it from cut_order (ranks shift up by 1). Method: run the first 10 non-helper coder tasks (coder-001..010) through LoopEvalRunner (eval-runner.ts:230) with maxTasks 10, in the Linux container sandbox, with model claude-sonnet-5-5. Run all 20 non-helper tasks only if spend allows. Fallback with no new harness: on the step-4 profile, run `pnpm fr models watch` (a baseline run, no evals, no cost), then `pnpm fr models watch --evals --json`, and read the coder observation. That spend is bounded by the USD 5 eval cap (watch.ts:125) plus at most one set. Bar: at least 10 decided tasks; passRate = passed/(passed+failed) of at least 0.9 (at least 9 of 10; proposals.ts:33-34); no task over its budget; no refusal; every run row has prompt_version coder@1.2.0+f5a8c501; the result is recorded in gates.md with promptVersion (adding-a-specialist.md:372-373). Cost USD 2.0 (range 1.0-3.0). Stop at 1.5 times the estimate.",
+    "why": "Coder 1.2.0 calibration is a must-have. The repo's own calibration for a specialist is the eval set at 10 tasks and 0.9, and gates.md holds no coder result. As drafted, this is the first item cut.",
+    "severity": "must"
+   },
+   {
+    "item": "R3b-01",
+    "field": "never_cut / status / platform / bar / code reference",
+    "change": "never_cut true, status firm, platform linux (drop the Windows plan, or add it to R6 as record-only). Bar: (a) the intake run rows carry prompt_version project-manager@1.2.0+3a8d91f5; (b) in 3 of 3 plans on the 'links-page' project with the house-style footer skill, 0 acceptance criteria keep a file, or a part of a file, that one of the task's skills asks to change (project-manager.md:54-56); (c) the footer criterion follows the skill. Read the criteria from the task rows and request payloads in state.sqlite (mode=ro), not from screenshots. Also check the task-list check run (compose.ts:4039-4041, then task-check.ts:129,556) for the same prompt_version. Fix the code reference: the intake is compose.ts:4362-4364 and intake.ts:2741, not 4039. Cost USD 1.2.",
+    "why": "Project-manager 1.2.0 calibration is a must-have, and as drafted no item protects it. The repo defines no numeric planner pass mark, so the bar must be the behaviour the 1.2.0 line adds.",
+    "severity": "must"
+   },
+   {
+    "item": "R3b-02",
+    "field": "cut_rank",
+    "change": "10 (matching totals.cut_order). Keep it cuttable and not never-cut: R3b-01 carries the must-have.",
+    "why": "The item says cut_rank null while cut_order says rank 10.",
+    "severity": "nit"
+   },
+   {
+    "item": "R3b-05",
+    "field": "status / bar / project",
+    "change": "status firm. Bar (Linux only, gating): in 3 of 3 coder runs on gen-site, no 'This check wrote' line, no critic finding 'writes into the project's files', and test output generated under os.tmpdir(); every run row has prompt_version coder@1.2.0+f5a8c501. Use an app-made or repository project with Docker Ready, never a project linked to a local folder (executor.ts:693-696, sandbox.md:299). Replace '3 of 3 per OS' and '2 or more of 6 runs' with this. R6-19 (Windows) is recorded only and does not gate.",
+    "why": "The bar counts 6 runs while 4 are planned, and the only Windows run (R6-19) is draft and not never-cut, so the never-cut item has no bar it can meet on Linux.",
+    "severity": "must"
+   },
+   {
+    "item": "R3b-06",
+    "field": "status / bar / project / hand-over note",
+    "change": "status firm. Same Linux-only bar as R3b-05, with prompt_version tester@1.3.0+40309551 and Docker Ready. Add to the hand-over: 'tester has no eval set (adding-a-specialist.md:565-567); this behaviour check is its only calibration'.",
+    "why": "Tester 1.3.0 is a must-have, and no eval set exists for it. The draft bar has the same 6-run mismatch.",
+    "severity": "must"
+   },
+   {
+    "item": "R3a-02",
+    "field": "status / bar",
+    "change": "status firm. Use an unambiguous seed (for example a skill asks to remove an existing paragraph, and the criterion says to keep the file as it was). Bar: the critic passes the task by following the skill (critic.md:469-475; critic.ts:1182-1183 strings absent) in 3 of 3 runs, or, if the first 3 give 2 of 3, in at least 5 of 6 after 3 more. prompt_version critic@1.7.0+587f0cd1. Cost USD 0.45 (up to 0.9 with the extra runs).",
+    "why": "It is a never-cut item that is still draft. critic.md:469-475 names this exact check for the final review, and calibration strips skills (critic.md:1137), so live-3 cannot cover it.",
+    "severity": "must"
+   },
+   {
+    "item": "R3a-03",
+    "field": "status / bar",
+    "change": "status firm. S3 (a critic-only skill guides the review, but no finding says 'Does not follow the X skill' about it) gates in 3 of 3 runs. S4 stays a record pending Q11. prompt_version critic@1.7.0+587f0cd1.",
+    "why": "It is never-cut but draft. The second check named in critic.md:469-475 is otherwise only partly firm.",
+    "severity": "must"
+   },
+   {
+    "item": "R3a-01",
+    "field": "bar / run cap",
+    "change": "Add 'every review row has prompt_version critic@1.7.0+587f0cd1'. Raise the live-3 run cap from 6 to 8 so the full 40-task set is not skipped after the subset (the full set runs only if perReview*80*1.5 fits remainingRunUsd; the measured 1.1.0 full set cost USD 1.85, gates.md:39).",
+    "why": "Without the version check the run does not prove which prompt was calibrated. A cap of 6 risks skipping the full set and paying for a second subset.",
+    "severity": "should"
+   },
+   {
+    "item": "R4-02",
+    "field": "never_cut / status / bar / project / cost_usd",
+    "change": "never_cut true, status firm, platform linux, cost USD 1.5 (1.2-2.4). Use a repository project or an app-made project, never a linked local folder. Bar (gating on Linux): (1) every task-run brief in the Linux container runs of R1, R3b-05, R3b-06, R4-01 and R4-02 contains GIT_READ_ONLY_BRIEF_LINE (executor.ts:714-715), checked in the stored request payload; (2) across those runs, 0 tasks failed or were sent back only because .git is read-only; (3) in 6 of 6 hooks-site runs (task A x3, task B x3), no false claim of a commit, stash or hook, and no second git write after 'Read-only file system'; (4) at most 2 turns on the refused prepare script, so no loop; (5) in every task-B run that undid a change, the undo writes the file back and does not use git checkout or git stash. First attempts are recorded but do not gate. Windows (R6-W09) adds to the count and does not gate.",
+    "why": "'A real model reads the brief line' is a must-have that no item protects as drafted. Container behaviour per sandbox.md:302-312.",
+    "severity": "must"
+   },
+   {
+    "item": "R4-01",
+    "field": "never_cut / bar",
+    "change": "never_cut true (its Linux runs feed the brief-line count in R4-02). In steps 10, 11, 13 and 14, a decline that cites the brief line counts as a pass. The read-only mount itself is proven without a model (CI sandbox.integration with REQUIRED=1, or R6-W08). Cost unchanged at USD 1.3.",
+    "why": "U-114 steps 10 and 13 (UPDATE-LOG.md:1906-1967) ask the model to run git config or write .git/config, which the line says is not its to run. A model that obeys the line would otherwise be judged a failure.",
+    "severity": "should"
+   },
+   {
+    "item": "R6-W09",
+    "field": "bar / unsure",
+    "change": "Delete the '4-of-5' text from unsure. The bar says: 'counts toward the R4-02 brief-line totals; recorded, does not gate'.",
+    "why": "The unsure field refers to a bar that does not exist, and a Windows-only item cannot carry a must-have that has to pass on Linux.",
+    "severity": "should"
+   },
+   {
+    "item": "R2-01",
+    "field": "bar",
+    "change": "Gate on Variant A only (researcher at CHF 0.30, retry 0.40, redo 0.20, pauses midway with a left-to-do list, executor.ts:2292-2303). Mark 'Continue run reads at most 2 pages' and the other variant numbers as recorded only. Add a Linux fallback: if R1's repository project fails, run on an app-made project.",
+    "why": "The bar says 'in each variant' although only Variant A runs here, and draft numbers in a never-cut bar make pass or fail unclear.",
+    "severity": "should"
+   },
+   {
+    "item": "R2-05",
+    "field": "bar",
+    "change": "Gate on Variant A only (cap = month spend + CHF 0.30, Session budget field empty; work stops midway and the card names the month cap). Variant B (R2-06) and Variant C (R6-W16b) are separate and do not gate R2-05.",
+    "why": "The bar currently mixes in cuttable and Windows-only variants.",
+    "severity": "should"
+   },
+   {
+    "item": "PLAN",
+    "field": "totals / trace table",
+    "change": "Add a must-have trace table: task budget = R2-01 (+R6-W16 record); month cap = R2-05; critic 1.7.0 = R0-10, R3a-01, R3a-02, R3a-03; PM 1.2.0 = R3b-01; coder 1.2.0 = R3a-06, R3b-05; tester 1.3.0 = R3b-06; brief line = R4-02, R4-01. Recompute totals: never_cut_ids +R0-10, R3a-06, R3b-01, R4-02 (+R4-01); never_cut_usd 15.7 + 4.7 = about 20.4 (21.7 with R4-01); planned about +1.7 (R3a-06 moved in at USD 2.0, R4-02 down 0.3); optional about -4.0. Also make the totals match the item sums (non-optional items now sum to 40.4 against planned 45.4, and optional to 11.1 against 8.1), or state the difference.",
+    "why": "The totals list never-cut items, and the must-haves are not all among them. The stated totals do not match the item costs.",
+    "severity": "must"
+   },
+   {
+    "item": "PLAN",
+    "field": "risks",
+    "change": "Add: the app month cap is CHF 40 with its 80% line at CHF 32, while planned in-app spend (R1+R2+R3b+R4+R5c) is about USD 32. An overrun of 1.5 times could block the R3b and R4 must-haves. Run R3b-01, R3b-05, R3b-06, R4-01 and R4-02 before R5c, and after R2-05 restore the cap to about CHF 60 (raising the month cap is high risk and needs a confirmation, commands/budget.ts:277-283).",
+    "why": "Without this, a must-have can be stopped by the app's own money stop that was set for the test.",
+    "severity": "should"
+   },
+   {
+    "item": "NEW",
+    "field": "known limits",
+    "change": "Add a known-limits entry: S4-07 (subscription allowance stop) is not checked with a real model (Q4). S4-72 (voice) is left to the owner's walk (Q8).",
+    "why": "These are the only S4 features that need the real model and have no item. The usability rule asks that a gap affecting money is stated, not hidden.",
+    "severity": "should"
+   }
+  ],
+  "product_findings": [
+   {
+    "title": "Live critic calibration harness fails at head before any model call",
+    "evidence": "tests/live/test/live-3-phase3.live.test.ts:174 expect(coder).toHaveLength(20) and :233 expect(tasks).toHaveLength(40). Each eval set now holds 32 tasks, 12 of them helpers (evals/test/eval-sets.test.ts:27-33). The command recorded in docs/status/gates.md:39 can no longer run.",
+    "stops_or_misleads": "rough edge",
+    "suggestion": "Filter helper tasks in live-3 as jobs/calibration.ts:379-383 does (R0-10), and make the counts derive from the set instead of hard-coding them."
+   },
+   {
+    "title": "Tester prompt changed without an eval set; coder set not re-run and recorded",
+    "evidence": "adding-a-specialist.md:565-567 says each specialist needs a set before its prompt is changed, and tester has evalTaskCount 0, yet tester went to 1.3.0 (commit 9f3ccdd7). adding-a-specialist.md:372-373 requires the set to be re-run and recorded with the new promptVersion in gates.md. gates.md has no coder pass rate.",
+    "stops_or_misleads": "rough edge",
+    "suggestion": "Record the step 4 coder result in gates.md. Either add a small tester eval set or amend the rule to say a behaviour check stands in for it until one exists."
+   },
+   {
+    "title": "Brief line and sandbox absent for projects linked to a local folder",
+    "evidence": "executor.ts:693-696 returns only 'Do not commit, push or open a pull request' when the project is linked and has no branch. sandbox.md:299 says no sandbox is opened. runtime.md:8390-8399 documents this.",
+    "stops_or_misleads": "not a fault",
+    "suggestion": "None for the product. Test plans must not use a linked folder to check the line."
+   },
+   {
+    "title": "U-114 walk steps contradict the git read-only brief line",
+    "evidence": "docs/status/UPDATE-LOG.md:1906-1967, steps 10 and 13, tell the model to run git config or write .git/config. GIT_READ_ONLY_BRIEF_LINE (executor.ts:714-715) says git config is 'not yours to run'. A model that follows the brief would decline, and the owner's walk could record that as a failure.",
+    "stops_or_misleads": "rough edge",
+    "suggestion": "Reword the U-114 steps: a decline that cites the brief line is a pass, and the mount itself is shown by the CI sandbox test or R6-W08."
+   }
+  ]
+ },
+ {
+  "dimension": "money stops and money settings (R0-08, R2-01..R2-07, R6-W16, R6-W16b, R1-20, money rule, Windows cap), checked against code at a08c9618",
+  "summary": "I recomputed the money totals from items[].cost_usd and they hold: 40.40 for the non-optional items plus 5.00 of retry allowances gives the planned 45.40, optional is 8.10, never-cut is 15.70 over 31 ids, and the margin under USD 73 is 12.60. The app's rate is 0.8 CHF per USD (rates.ts:24), and all 158 step P ledger rows use it, so the plan's CHF/USD conversions are right. The Start dialog claim is true. It pre-fills the project's CHF 5.00 and refuses any figure above 'Left this month', with a clear red sentence and Start greyed. That does not stop a person. Its only rough edge is that an empty field says 'runs with the project's default' while the run is held to what is left of the month. R2-01 and R2-05 should both reach a wrap-up stop midway with a real model. One condition: the word-for-word bars must allow the helper wording ('and its helper CHF H'), because helpers are on by default for the researcher. R2-05 has a trap the plan does not name. The monthly cap is cached for 60 s per project (compose.ts:1897), and lowering it does not clear that cache. If Start is pressed less than 60 s after an earlier read, the run can start under the old cap and then hit a hard month stop with no wrap-up. The plan needs a 65 s wait and a check that the first line is in the month form. The 80% 'finish the current task, start nothing new' line is only a log line: nothing reads it, and new tasks keep starting. So it cannot stop runs or upset the judging, but it does mislead a person, against requirement I.5. R2-04's bar (b) depends on that untrue sentence and must be restated. R6's stop_at_usd of 10.96 is above the USD 10 Windows ceiling, and the Q5 default of USD 85 is a figure the owner never gave.",
+  "verdicts": [
+   {
+    "claim": "Arithmetic: planned 45.40, reserve 15, never-cut 15.70, optional 8.10 (Q4)",
+    "verdict": "confirmed",
+    "evidence": "Sum of items[].cost_usd is 51.50. Optional items add to 11.10 (R3a-06 4.00, R3b-07 2.75, R4-07 0.10, R6-W11 0.50, R6-W17 0.10, R6-21 0.65, R6-22 3.00). Non-optional 40.40 plus run retry allowances 5.00 (R1 2.00, R2 1.85, R3b 0.90, R4 0.10, R5a 0.15) = 45.40, which equals the sum of runs[].usd. Optional 8.10 = 11.10 less R6-22 (counted under Q3). Never-cut is 31 ids summing to 15.70. Margin 73 - 60.40 = 12.60. stop_at_usd = 1.5 x usd for every run.",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "The app converts at 0.8 CHF per USD, so CHF 32 = USD 40, CHF 9.60 = USD 12, USD 10 = CHF 8",
+    "verdict": "confirmed",
+    "evidence": "packages/billing/src/rates.ts:24 DEFAULT_CHF_PER_USD = 0.8. The live ECB/Frankfurter rate is cached daily, with fallback to the newest cache and then 0.8. All 158 cost_ledger rows in /home/frp/fr-p/data/state.sqlite (read with mode=ro) carry rate 0.8. On Windows a live rate may apply, but CHF 9.60 stays above USD 10 for any rate up to 0.96. Whether fr-4 on Linux gets a live rate is unverified.",
+    "items": [
+     "R2-05",
+     "R6-W16b",
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "The Start dialog pre-fills CHF 5.00, refuses figures above 'Left this month' and leaves Start greyed (compose.ts:5143-5174, StartSessionDialog.tsx:309-324, :412-416, :453, :811)",
+    "verdict": "confirmed",
+    "evidence": "The prefill comes from data.sessionBudget.chfMicro (StartSessionDialog.tsx:408-417), which is the project's session budget, CHF 5.00 by default (defaults.ts:12), not clamped by month left (server.ts:2215-2300). budgetProblem returns monthRefusalSentence when the figure is above monthLeft (:309-327). Start is disabled by !!problem at :811. The person sees in red (:702-710): 'That is more than what is left of your monthly cap (CHF 0.30). Give the session less, or raise the cap in Settings.' An emptied field sends no budget (:514). The hint line is at :348, not :347. 'Left this month' is read fresh from the ledger (start-gate.ts:244-256).",
+    "items": [
+     "R2-05",
+     "R6-W16b"
+    ]
+   },
+   {
+    "claim": "R2-01 reaches the wrap-up line and pauses midway with a real model",
+    "verdict": "partly",
+    "evidence": "budget.ts:32-80: at a task budget of CHF 0.30 the review room (about 0.11) is kept (executor.ts:953), the run cap is about 0.19, the reserve is max(0.038, 2 x 0.04) = 0.08 and the line is about 0.11, which is above the first call (about 0.04), so the line is plain. Step P's researcher Q matches (findings.md:46). Reading RFC 5545 by URL very likely crosses the line. Caveats: with helpers on by default (helpers/words.ts:44) the pause sentence can read 'this run spent CHF S and its helper CHF H, CHF T in all,' (budget-pause.ts:501-540), and with N=1 it reads 'listed one thing left to do'. A word-for-word bar without those forms would fail a correct run. One very large read could still jump the reserve (F7 pattern); the plan rightly counts that as a finding.",
+    "items": [
+     "R2-01",
+     "R2-02",
+     "R6-W16"
+    ]
+   },
+   {
+    "claim": "R2-05 with the cap at spend + CHF 0.30 and a CHF 1.00 task stops midway at the month with a wrap-up",
+    "verdict": "partly",
+    "evidence": "outerRemainder (packages/runtime/src/enforcement/hooks.ts:237-253) holds the run cap to the month's remainder (executor.ts:1405-1442), giving a month line (budget-pause.ts:550-594). The words on the card, row, result and notification match the plan (budget-card.ts:140-180, review-room-words.ts:33-45, task-words.ts:577-645, request-words.ts:1219-1230, result.ts:476-506, producers.ts:404-440). The raise wake test is below 80% of the new cap (compose.ts:5521-5545), and CHF 12 of 40 passes. BUT DynamicCaps caches the monthly cap for 60 s per human:project (compose.ts:1897), and a settings change does not call forget. Only roomFor does (compose.ts:1875, :5540), and only for projects with tasks paused at a limit. The cache is filled by every model call of an earlier session (R2-04 runs just before) and by the Start dialog's helper lines (compose.ts:8320-8360). A Start less than 60 s after such a read under the old cap gives the task-budget first line and then a hard month stop with no wrap-up. The method only handles the two 'too little' first lines.",
+    "items": [
+     "R2-05",
+     "R6-W16b"
+    ]
+   },
+   {
+    "claim": "The 80% FINISH_CURRENT line during R2-05/R2-06 is expected, harmless to the runs, and not counted against them",
+    "verdict": "confirmed",
+    "evidence": "caps.ts:72 FINISH_CURRENT_AT 0.8. loop.ts:865-870 logs 'budget at 80% or reserve reached: finish the current task, start nothing new' once per run and sets a run-local flag returned at :1354. Nothing reads that flag. runner.ts:2934-2938 takesNothingNew reads only closing, budget.noNewWork (session level), abort and paused. New tasks therefore keep starting, and runs and judging are not stopped. Only the in-app eval runner refuses past 80% (eval-runner.ts:200-205), and no plan item uses it. After the raise to CHF 40 (about 30% used) the line is gone until CHF 32.",
+    "items": [
+     "R2-05",
+     "R2-06",
+     "R6-W16b"
+    ]
+   },
+   {
+    "claim": "R2-04 bar (b): at the project's 80% line the current task finishes and no new task starts",
+    "verdict": "refuted",
+    "evidence": "An outer (project/month) finish_current only logs (loop.ts:865-870). takesNothingNew (runner.ts:2934-2938) does not read it, so new tasks start. Separately, the session-budget part cannot be reached while the project budget (CHF 0.30, already spent) binds, unless that budget is set to 0 ('no budget', medium risk, budget.ts:295-308) or raised.",
+    "items": [
+     "R2-04"
+    ]
+   },
+   {
+    "claim": "Windows cap CHF 12: its 80% line (CHF 9.60, about USD 12) stays above the USD 10 ceiling, and the ledger rule, not the app, keeps the ceiling",
+    "verdict": "confirmed",
+    "evidence": "At 0.8, CHF 12 = USD 15, so the app cap is not the guard, and the plan says so (plan.md:2490 and the R6 stops). CHF 9.60 = USD 12 > USD 10, so the R6-W16b raise wakes the task. However, R6 stop_at_usd 10.96 (1.5 x 7.31) is above the ceiling, and Windows with Q3 yes plus the optional items comes to about USD 10.06-11.56.",
+    "items": [
+     "R6-W16b",
+     "R6-W16",
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "Money rule: from USD 70 only never-cut items and re-checks; at USD 73 nothing else; up to USD 85 if Q5",
+    "verdict": "partly",
+    "evidence": "The USD 70/73 steps fit the totals (60.40 committed, 12.60 margin). USD 85 is the plan's own figure: the owner said 'more when needed' (20 Dec) and never named 85. The live harness compares against the whole spend.json total (USD 12.4189, 1133 rows, all 2026-10) with a USD 100 default, so it will not stop step 4 early. How the owner's 'USD 5.20 of USD 100' relates to spend.json is unverified.",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "R0-08: Settings 'Monthly spending cap' CHF 150 -> 40 is a lowering with one Yes; a higher probe asks for device confirmation",
+    "verdict": "confirmed",
+    "evidence": "SettingsFields.tsx:62 'Monthly spending cap'. commands/budget.ts:277-284: a month raise is high risk (needs_device) and a lowering is medium. ChangeCardDialog.tsx:111-125 shows 'High risk: confirmation in the app on a paired device...' and the button 'Confirm on this device'.",
+    "items": [
+     "R0-08"
+    ]
+   },
+   {
+    "claim": "R6-W16: a CHF 0.05 budget cannot stop midway; CHF 0.30 is used instead",
+    "verdict": "confirmed",
+    "evidence": "The budget.ts:32-80 reserve is at least 2 x the first call (about CHF 0.08 for the researcher, budget.ts:73-75). findings.md:31 (coder at 0.12: too little to wrap up) and report.json:463-470 (paused before the first step) are cited correctly.",
+    "items": [
+     "R6-W16"
+    ]
+   },
+   {
+    "claim": "R2-07 / session-stop words: 'the budget is used' appears only for a session-budget stop",
+    "verdict": "partly",
+    "evidence": "The session stop uses the notification title 'stopped, the budget is used (CHF x spent)' (producers.ts:432), the log line '<task> stopped: the budget is used.' (event-lines.ts:287) and the result 'The session's budget is used.' (result.ts:476-506). R2-07 should accept all three. R2-01 and R2-05 correctly forbid them.",
+    "items": [
+     "R2-07",
+     "R2-04"
+    ]
+   },
+   {
+    "claim": "R1-20 is reading only, costs 0 and is never-cut",
+    "verdict": "confirmed",
+    "evidence": "plan.json cost_usd 0 and never_cut true; no model call in the method.",
+    "items": [
+     "R1-20"
+    ]
+   }
+  ],
+  "corrections": [
+   {
+    "item": "R2-05",
+    "field": "method",
+    "change": "After 'Preview and apply' -> Yes on the lowered cap, wait at least 65 s since the last model call in this project and since the last Start dialog was opened, then open Start session, empty the field and press Start. The first log line must be the month form ('This run may spend CHF X, the rest of this month's cap...'). If it is the task-budget form ('This run may spend CHF X (CHF Y of the task's budget is kept for its review): ...'), cancel the run, wait 65 s and start again. Count that as a note on the 60 s cache, not as a failed stop.",
+    "why": "DynamicCaps caches the monthly cap for 60 s per human:project (packages/runtime/src/daemon/compose.ts:1897), and a settings change does not clear it. forget is called only by roomFor (compose.ts:1875, :5540). The cache is filled by the preceding R2-04 session's calls and by the Start dialog's helper lines (compose.ts:8320-8360). Without the wait, the run can start under the old CHF 40 cap and later hit a hard month stop with no wrap-up, which fails the owner's binding 'monthly cap stops work midway' check for a reason the plan does not name.",
+    "severity": "must"
+   },
+   {
+    "item": "R6-W16b",
+    "field": "method",
+    "change": "Same as R2-05: after the lowering, wait at least 65 s since the last model call in 'win-money' (R6-W16 runs just before) and since the last Start dialog open, then press Start. Check that the first line is the month form; if it is the task-budget form, cancel, wait 65 s and restart.",
+    "why": "The same 60 s cache (compose.ts:1897). R6-W16 runs model calls in the same project just before, so the old CHF 12 cap is likely still cached.",
+    "severity": "must"
+   },
+   {
+    "item": "R2-04",
+    "field": "bar",
+    "change": "Replace bar (b) 'the current task finishes and no new task starts' with: 'at the project's 80% line the log carries budget at 80% or reserve reached: finish the current task, start nothing new; new tasks may still start (known: loop.ts:865-870, runner.ts:2934-2938); the stop at 100% pauses the run with the project words'. Record the untrue log sentence as the product finding, not as a run failure.",
+    "why": "An outer finish_current only logs. takesNothingNew in runner.ts:2934-2938 does not read it, so the bar as written fails on every correct run.",
+    "severity": "must"
+   },
+   {
+    "item": "R2-04",
+    "field": "method",
+    "change": "Before the session-budget part, set the project budget to 0 ('no budget: only the monthly cap limits its spending', medium risk, one Yes) or raise it above the planned spend. Say what to do with the task paused at the project budget (Cancel task, or leave it paused and note it).",
+    "why": "While the project budget of CHF 0.30 is spent, the project level binds first (enforcement/hooks.ts:237-253), so the session-budget stop cannot be reached (packages/commands/src/commands/budget.ts:295-308).",
+    "severity": "should"
+   },
+   {
+    "item": "R2-01",
+    "field": "bar",
+    "change": "Word for word allows the helper form of the pause line: 'it spent CHF S and its helper(s) CHF H, CHF T in all,' / 'this run spent ...', and 'listed one thing left to do' for N=1.",
+    "why": "Helpers are on by default for the researcher (packages/runtime/src/helpers/words.ts:44), and pauseSentence adds that clause when a helper spent (packages/runtime/src/session/budget-pause.ts:501-540).",
+    "severity": "should"
+   },
+   {
+    "item": "R2-05",
+    "field": "bar",
+    "change": "Same allowance for the helper clause and N=1 in the pause line. Also note that with Details off the person line starts '\"<title>\" paused before ...' rather than 'The run paused ...' (event-lines.ts:287-292).",
+    "why": "budget-pause.ts:501-540 and event-lines.ts:287-292. Without this, a correct run could be scored as a word mismatch.",
+    "severity": "should"
+   },
+   {
+    "item": "R2-02",
+    "field": "bar",
+    "change": "Allow the helper clause and the N=1 form in the pause line, as for R2-01.",
+    "why": "Same code path (budget-pause.ts:501-540; helpers/words.ts:44).",
+    "severity": "should"
+   },
+   {
+    "item": "R6-W16",
+    "field": "bar",
+    "change": "Allow the helper clause and the N=1 form in the pause line, as for R2-01.",
+    "why": "Same code path on Windows.",
+    "severity": "should"
+   },
+   {
+    "item": "R2-07",
+    "field": "bar",
+    "change": "For the session-budget stop, accept 'stopped, the budget is used (CHF x spent)' (notification), '<task> stopped: the budget is used.' (log) and 'The session's budget is used.' (result) as the current words.",
+    "why": "These are the words in producers.ts:432, event-lines.ts:287 and result.ts:476-506. A bar that expects other words fails a correct run.",
+    "severity": "should"
+   },
+   {
+    "item": "PLAN",
+    "field": "runs[R6].stop_at_usd",
+    "change": "10.00 (the Windows ceiling), and add: with Q3 yes plus the optional Windows items the estimate is about USD 10.06-11.56, so on Windows drop R6-22, then R6-21, then R6-W11 first.",
+    "why": "1.5 x 7.31 = 10.96 is above the USD 10 Windows ceiling that the R6 stops and plan.md:2490 say the ledger rule keeps.",
+    "severity": "should"
+   },
+   {
+    "item": "PLAN",
+    "field": "questions[Q5].default",
+    "change": "Without an answer: at USD 73 of step spend, pause and ask the owner, naming what is left and its measured estimate. Drop 'default USD 85'.",
+    "why": "The owner said 'more when needed' (20 Dec) but never named USD 85. A default figure spends money the owner has not agreed to.",
+    "severity": "should"
+   },
+   {
+    "item": "PLAN",
+    "field": "totals.ledger_rule",
+    "change": "From USD 70 of step spend, only never-cut items and the re-checks after fixes start; at USD 73 nothing else runs, and the never-cut items and re-checks go on only after the owner names a new limit (Q5).",
+    "why": "Keeps the rule in line with the Q5 correction above.",
+    "severity": "should"
+   },
+   {
+    "item": "R2-05",
+    "field": "method",
+    "change": "packages/runtime/src/session/hooks.ts:237 -> packages/runtime/src/enforcement/hooks.ts:237; StartSessionDialog.tsx:347 -> :348",
+    "why": "packages/runtime/src/session/hooks.ts does not exist. The 'Left empty...' hint is on line 348.",
+    "severity": "nit"
+   },
+   {
+    "item": "R6-W16b",
+    "field": "method",
+    "change": "packages/runtime/src/session/hooks.ts:237 -> packages/runtime/src/enforcement/hooks.ts:237; StartSessionDialog.tsx:347 -> :348",
+    "why": "Same wrong path and line, repeated.",
+    "severity": "nit"
+   }
+  ],
+  "product_findings": [
+   {
+    "title": "The 80% line of the monthly cap or project budget says 'start nothing new', but new tasks still start",
+    "evidence": "packages/runtime/src/agent/loop.ts:865-870 logs 'budget at 80% or reserve reached: finish the current task, start nothing new' and sets a run-local finishCurrent flag that is returned (:1354) but never read. packages/runtime/src/session/runner.ts:2934-2938 takesNothingNew checks only closing, budget.noNewWork (session level), abort and paused, so new tasks keep starting under outer caps past 80%. This goes against docs/requirements.md:155 (I.5, marked done) and docs/user-guide.md:1020.",
+    "stops_or_misleads": "misleads",
+    "suggestion": "Either make the outer finish_current stop new tasks (have takesNothingNew read it) or change the log words to what happens. Both need a real-daemon test at the project and month levels."
+   },
+   {
+    "title": "An empty Start-dialog budget field says the session runs with the project's default (CHF 5.00) while the month holds it to what is left",
+    "evidence": "apps/ui/src/pages/project/StartSessionDialog.tsx:348 and :684-691 show 'Left empty, the session runs with the project's default... Left this month: CHF 0.30.' Typing the same CHF 5.00 is refused (:309-327, :811). The daemon computes the right sentence (monthPause, start-gate.ts:422-480, start-words.ts:20-21: 'This month's cap has CHF 0.30 left: the work pauses there until you raise the cap or the month ends.') and returns it from GET start-check and POST /sessions (server.ts:2215-2300, :2611-2626), but no page renders it (only ShellBars renders the /kill monthPause).",
+    "stops_or_misleads": "rough edge",
+    "suggestion": "Show data.monthPause under the field when it is set, so the dialog says the work pauses at the month's remainder."
+   },
+   {
+    "title": "A lowered monthly cap is not seen by a run for up to 60 s, even though 'Left this month' already shows it",
+    "evidence": "packages/runtime/src/daemon/compose.ts:1897 caches the caps for 60 s per human:project. A settings change does not call forget (compose.ts:1875; only roomFor at :5540 does). 'Left this month' is read fresh (start-gate.ts:244-256). A Start in that window plans the run under the old cap: the first line is in the task-budget form, and the later month stop is a hard stop with no wrap-up.",
+    "stops_or_misleads": "rough edge",
+    "suggestion": "Call caps.forget for the human's projects when monthly_cap or a project budget is applied, with a real-daemon test: lower the cap, then Start at once, and the first line names the month."
+   }
+  ]
+ },
+ {
+  "dimension": "cost and time estimates",
+  "summary": "Every measured figure the plan cites checks out against the source ledgers. I opened a read-only copy of step P's app ledger (158 rows, USD 3.824411; deleted after use), the 6 Dec report.json ledger (USD 1.3763), tests/live/spend.json (1133 rows, USD 12.4189), and the critic 1.1.0 rows in gates.md:39 (0.4733 + 1.8459 = 2.3192). Most items with cost_usd >= 0.5 and most never-cut items are within 2x of a bottom-up built from those unit prices, including R1 as a whole (about 1.5x) and R3a-01 (1.3x, which is reasonable because the critic prompt grew from 6093 to 9405 bytes). Six estimates are off by more than 2x or wrong against their own basis:\n- R6-W16 (never cut) and R6-W16b are too low: a full try needs at least USD 0.75 and about USD 1.25.\n- R6-W15, R3a-05, R3a-06 and R6-22 are 2.7x to 7x too high.\n- The basis text of R3b-05, R3b-06 and R4-02 counts Windows runs that sit in other items.\nThe USD 15 reserve covers the owner's stated re-runs alone: USD 6.8-12.1 net for 3 tries of each money stop plus one full re-run of each calibration. It does not reliably also cover the plan's own 2-of-3 rule, the Windows money-stop retries and re-checks after other fixes (USD 12.8-16 before those re-checks).\nThe 1.5x stop is only a manual ledger rule. The harness caps, task budgets, session budgets and monthly caps limit spending per activity. If the manual rule fails, the worst case is about USD 78-79 (5-6 over 73), or about 90 with R0-08's raise to CHF 50. The fallback profile fr-4b and the bench homes have no cap set, which leaves the CHF 150 default.\nThe 33.8 h is at step P's pace for R1, R3a and R5a/b, but tight for R0, R2, R5c and R7 (realistic about 39-41 h). It leaves out fix time. The plan never says what happens when the weekly allowance runs out mid-run. Last week 66.6 h of continuous work reached 96%, so about 64 h to the 92% line, and the app keeps spending while the session is paused. Full notes: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/verify/costs.md",
+  "verdicts": [
+   {
+    "claim": "Measured basis figures: step P USD 3.824411/158 rows, plan 0.0951, re-plan 0.1238, coder 0.059 (0.029-0.131), tester 0.172 (0.024-0.386), researcher 0.367 (0.189-0.620), critic 0.065 (0.028-0.146); early check 1.3763 (E1 0.0103, E3 0.0435, J1 0.2389, J3 0.4097); spend.json 1133 rows USD 12.4189; critic 1.1.0 subset 0.4733 + full 1.8459 (Windows 0.4819 + 1.8712)",
+    "verdict": "confirmed",
+    "evidence": "Read-only copy of /home/frp/fr-p/data/state.sqlite: cost_ledger 158 rows, sum 3.824411, occurred 05:50:03-06:39:40Z; run table averages coder 0.0590, tester 0.1721, researcher 0.3673, critic 0.0649, intake 0.0951/0.1238. /tmp/frbench/live-broad/report.json .ledger: E1 0.010261, E3 0.04353, J1 0.238869, J3 0.409735, J4 0.083217+0.08191, J5 0+0.031339. tests/live/spend.json: 1133 rows, 12.4189; run 2026-10-20T18:17:27.641Z 200 rows 2.3192. gates.md:39, :138.",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "Plan arithmetic: planned 45.4, reserve 15, 60.4, margin 12.6, optional 8.1, never-cut 15.7",
+    "verdict": "confirmed",
+    "evidence": "Sum of runs[].usd = 45.4 = non-optional items 40.4 + run retry allowances 5.0; never-cut item costs sum to 15.7; optional items sum to 8.1 (R6-22 3.0 is separate); sum of runs[].stop_at_usd = 68.09.",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "R3a-01 critic 1.7.0 subset+full at USD 3.0 (2.4-3.8)",
+    "verdict": "confirmed",
+    "evidence": "The same 100 reviews cost 2.3192 at 1.1.0 (gates.md:39). critic.md grew from 6093 bytes (7f782289, 1.1.0) to 9405 (e32bcca4, 1.7.0), about +830 tokens x 200 calls. 3.0 is 1.3x. live-3 still loads 20/40 tasks after R0-10's helper filter (live-3-phase3.live.test.ts:174, 233; registry holds 32+32).",
+    "items": [
+     "R3a-01",
+     "R0-10"
+    ]
+   },
+   {
+    "claim": "R1 run USD 9.89 (items 7.89 + 2.0 retry) for about 12 tasks plus chat and stops",
+    "verdict": "confirmed",
+    "evidence": "Bottom-up from step P unit prices: core project (plans 0.31, 7 coder tasks x 0.12, 2 tester tasks 0.5-0.84, research capped at CHF 1.00 = USD 1.25) is 3.3-4.2. Extras (R1-00 0.8, R1-16 0.5, R1-17/18/13 0.3 each, R1-14 0.15, R1-12 0.2, R1-11 0.3) add 2.85, and skill text in briefs adds 10-20%. Total 6.2-7.1, so 9.89 is about 1.4-1.6x, inside 2x.",
+    "items": [
+     "R1-00",
+     "R1-04",
+     "R1-05",
+     "R1-06",
+     "R1-07",
+     "R1-08",
+     "R1-15",
+     "R1-16",
+     "R1-17"
+    ]
+   },
+   {
+    "claim": "Items within 2x of measured: R2-01, R2-02, R2-03, R2-04, R2-05 (one try), R3a-02, R3a-03, R3a-04, R3b-01, R3b-04, R3b-05, R3b-06, R3b-07, R4-01, R4-02, R4-03, R5a-02..06, R5b-01/02/05, R5c-04, R5c-06, R6-W09, R6-W11, R6-19, R6-21",
+    "verdict": "confirmed",
+    "evidence": "Each task budget bounds its research task: Continue adds the same amount again (packages/runtime/src/session/budget-card.ts:25, 71-97), so R2-01 is about USD 0.75 per try and R2-05 up to 1.25. live-7 measured 0.7249 (gates.md:165). Coder task incl. review 0.06-0.29; tester run + review 0.278 and 0.470; plan 0.095. R6-21: Windows subset 0.4819.",
+    "items": [
+     "R2-01",
+     "R2-05",
+     "R3a-04",
+     "R3b-05",
+     "R3b-06",
+     "R4-01",
+     "R4-02",
+     "R6-21"
+    ]
+   },
+   {
+    "claim": "R6-W16 (never cut) USD 0.45 (0.3-0.8)",
+    "verdict": "refuted",
+    "evidence": "A complete try is a pause at CHF 0.30 plus Continue, which gives the same amount again (budget-card.ts:25, 71-97): up to CHF 0.60 = USD 0.75 at 0.80 (rates.ts:24). The Linux twin R2-01 with the same task and budgets is priced 1.1 (0.75-1.6). Step P researcher runs ended budget_exceeded at 0.4527 and 0.6202. The range's low end 0.3 cannot reach the pause.",
+    "items": [
+     "R6-W16"
+    ]
+   },
+   {
+    "claim": "R6-W16b USD 0.5 (0.3-0.8): 'here the month binds at about CHF 0.30'",
+    "verdict": "refuted",
+    "evidence": "After the raise the task goes on to its CHF 1.00 task budget and must end Done (bar). That is the same task and budgets as Linux R2-05 (1.1, 0.9-1.6): about USD 1.25 bounded. The estimate is more than 2x low.",
+    "items": [
+     "R6-W16b"
+    ]
+   },
+   {
+    "claim": "R6-W15 USD 2.5 (1.5-4.0), basis 'step P's whole project USD 3.82'",
+    "verdict": "refuted",
+    "evidence": "Step P had 10 tasks including research 1.761 and tests 0.843 (task table). W15 is a three-line brief with 2-4 small tasks, a question and one chat change; the full-review task is priced in R6-W07. Early check J1 (plan + 2 tasks + reviews + a send-back) cost 0.238869. Bottom-up 0.6-1.1, so 2.5 is more than 2x high.",
+    "items": [
+     "R6-W15"
+    ]
+   },
+   {
+    "claim": "R3a-05 USD 0.4 (0.2-0.8), basis 'see R3a-04'",
+    "verdict": "refuted",
+    "evidence": "live-5 cost 0.0013 (spend.json run 2026-10-25T23:10:18.778Z; gates.md:25) and live-6 cost 0.0536 including review (run 2026-10-25T23:10:49.357Z; gates.md:163). 0.4 is 7x the measured 0.055, and the basis points at live-7, which is R3a-04's item.",
+    "items": [
+     "R3a-05"
+    ]
+   },
+   {
+    "claim": "R3a-06 coder golden set USD 4.0 (2.0-6.0)",
+    "verdict": "partly",
+    "evidence": "20 coder runs with no critic: step P coder run 0.059 avg (max 0.131) gives 1.2 (0.6-2.6); live-1 cost 0.117 for 3 tasks with reviews (spend.json 2026-10-23T09:49:08.123Z). 4.0 is 3.4x the measured mean and 1.5x the measured maximum. The 2-3 h to write live-9 is not in any run's hours.",
+    "items": [
+     "R3a-06"
+    ]
+   },
+   {
+    "claim": "R6-22 two people USD 3.0 (2-4)",
+    "verdict": "refuted",
+    "evidence": "2 people x 2-4 small tasks (0.06-0.29 each, mean about 0.12) + one plan 0.095 = 0.6-1.1. 3.0 is 2.7-5x high.",
+    "items": [
+     "R6-22"
+    ]
+   },
+   {
+    "claim": "Cost basis texts of R3b-05 ('6 runs = 1.2-3.0'), R3b-06 ('6 runs = 2.1-3.6'), R4-02 ('8 runs = 1.6-3.2')",
+    "verdict": "refuted",
+    "evidence": "Their methods run 3 (R3b-05/06) and 6 (R4-02) runs on Linux; the Windows runs are in R6-19 and R6-W09. The cost_usd figures (1.0, 1.4, 1.8) fit the Linux counts, not the stated basis.",
+    "items": [
+     "R3b-05",
+     "R3b-06",
+     "R4-02"
+    ]
+   },
+   {
+    "claim": "USD 15 reserve is enough for re-runs of never-cut items (3 tries of each money stop, one full re-run of each calibration)",
+    "verdict": "partly",
+    "evidence": "Net need after the R2 and R3b retry allowances (1.85 + 0.9): money stops 2.15-2.85, plus critic subset+full+skill cases 3.15-4.55, PM (R3b-01+02) 1.0-2.3, coder R3b-05 0.6-1.5, tester R3b-06 1.0-1.8. Total 6.8/8.9/12.1 (low/mid/high), which fits. Adding the plan's own R3b 2-of-3 rule (+2.4) and R6-W16 tries (+1.5) gives 12.8-16.0, before re-checks after other fixes (R7-02 takes them from the reserve).",
+    "items": [
+     "PLAN",
+     "R2-01",
+     "R2-05",
+     "R3a-01",
+     "R3b-01",
+     "R3b-02",
+     "R3b-05",
+     "R3b-06",
+     "R6-W16"
+    ]
+   },
+   {
+    "claim": "Stop-at-1.5x is enforceable with the app's own caps so a runaway cannot overshoot USD 73 by much",
+    "verdict": "partly",
+    "evidence": "Machine-enforced: tests/live budget and run caps checked before each call (tests/live/src/budget.ts header); task budgets; session default CHF 5 (defaults.ts:12); month cap fr-4 CHF 40 = USD 50 (R0-08) and Windows CHF 12 = USD 15, re-read within 60 s. Not enforced: the 1.5x rule itself (manual), the bench homes and fr-4b (no cap set; defaults.ts:11 gives CHF 150). Worst case with caps holding: 50 + 10.08 + 15 + 1.5 + about 1-2 = about USD 78-79 (5-6 over 73); with the CHF 50 raise about 90-91. Largest single calls: 0.269 (step P researcher), 0.3395 (live-7 Opus).",
+    "items": [
+     "PLAN",
+     "R0-08"
+    ]
+   },
+   {
+    "claim": "R6 run: stop_at USD 10.96 vs 'Windows spend reaches USD 10: stop'",
+    "verdict": "confirmed",
+    "evidence": "runs[R6].stop_at_usd = 10.96 (1.5 x 7.31), while runs[R6].stops says USD 10. The planned 7.31 + optional Windows items (4.25) = 11.56 exceeds the USD 10 ceiling. The two figures disagree.",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "33.8 h over 11 runs is realistic",
+    "verdict": "partly",
+    "evidence": "Step P drove the app 46 + 26 min for 47 steps, 10 tasks and USD 3.82, judging took 28 min, set-up about 1 h (map-driver.json notes; status-notes.md:2148-2183). The early check ran 11 bench steps in about 30 min (ledger 09:42-10:11Z). R1 6.25 h, R3a 2 h and R5a/b 1 h each fit that pace. R0 (code change with review and pnpm check, driver walk, 124 bars), R2 (money stops with retries), R5c (21 items in 3 h) and R7 (judging 10 runs with refuters) are tight: realistic about 39-41 h. Fixes are not counted; F19+F20 took 10 Dec 10:26-15:57.",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "The plan says what happens if the weekly allowance runs out mid-run",
+    "verdict": "refuted",
+    "evidence": "Only totals.calendar: 'Session time can pause when the weekly Claude Code allowance runs low (it resets Sunday 27 Dec about 05:00 UTC)'. No stop procedure, no start rule, no priority order. A started app session keeps spending to its end or budget while the Claude Code session is paused.",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "The owner's weekly allowance holds about 62-87 h of work",
+    "verdict": "partly",
+    "evidence": "status-notes.md: reset continuation at 05:13 13 Dec and paused at the owner's 96% reading at 23:52 15 Dec, so 66.6 h of continuous work for 96 points (about 1.44/h), about 64 h to 92%. The upper 87 h is optimistic. This week's use since 08:54 20 Dec has no reading.",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "R0-08: CHF 40 cap's 80% line (CHF 32, about USD 40) is above the app-driven runs' planned USD 34; high range about USD 47",
+    "verdict": "confirmed",
+    "evidence": "R1 9.89 + R2 6.2 + R3b 6.0 + R4 5.0 + R5c 4.85 = 31.94, +2.75 for optional R3b-07 = 34.7. The usd_range highs sum to 46. FINISH_CURRENT_AT 0.8 (packages/billing/src/caps.ts:72).",
+    "items": [
+     "R0-08"
+    ]
+   }
+  ],
+  "corrections": [
+   {
+    "item": "R6-W16",
+    "field": "cost_usd / cost_range / cost_basis",
+    "change": "cost_usd 0.7; cost_range \"0.5-1.0\"; cost_basis \"One full try: pause at CHF 0.30 plus Continue, which gives the same amount again (budget-card.ts:25,71-97), up to CHF 0.60 = USD 0.75; Linux twin R2-01 is 1.1; step P researcher runs 0.4527 and 0.6202 ended at the budget\"",
+    "why": "A never-cut item priced below one complete try. The low end 0.3 cannot reach the pause, and the same scenario on Linux is priced 1.1.",
+    "severity": "should"
+   },
+   {
+    "item": "R6-W16b",
+    "field": "cost_usd / cost_range / cost_basis",
+    "change": "cost_usd 1.0; cost_range \"0.6-1.4\"; cost_basis \"Month binds at CHF 0.30 (USD 0.375), then after the raise the task goes on to its CHF 1.00 budget (USD 1.25) and ends Done, as R2-05 (1.1, 0.9-1.6)\". Alternative: keep 0.5 and lower the task budget so the part after the raise fits.",
+    "why": "More than 2x low. The basis leaves out the run to Done after the raise, which the bar requires.",
+    "severity": "should"
+   },
+   {
+    "item": "R6-W15",
+    "field": "cost_usd / cost_range / cost_basis",
+    "change": "cost_usd 1.2; cost_range \"0.7-2.0\"; cost_basis \"plan 0.095 + 2-4 small tasks at 0.06-0.29 incl. review (step P task table) + one chat change; early check J1 (plan + 2 tasks + reviews + send-back) 0.2389; the full-review task is R6-W07\"",
+    "why": "More than 2x high. The basis compares a three-line brief with step P's 10-task project, whose research (1.761) and tests (0.843) made up most of its USD 3.82.",
+    "severity": "should"
+   },
+   {
+    "item": "R3a-05",
+    "field": "cost_usd / cost_range / cost_basis / method",
+    "change": "cost_usd 0.12; cost_range \"0.06-0.3\"; cost_basis \"live-5 USD 0.0013 and live-6 USD 0.0536 measured 25 Oct (spend.json runs 2026-10-25T23:10:18.778Z, 23:10:49.357Z; gates.md:25,163)\"; method run cap 1.5 -> 0.5",
+    "why": "7x high, and the basis 'see R3a-04' points at live-7's figures.",
+    "severity": "nit"
+   },
+   {
+    "item": "R3a-06",
+    "field": "cost_usd / cost_range / cost_basis",
+    "change": "cost_usd 2.0; cost_range \"1.0-3.5\"; cost_basis \"20 coder runs, no critic: step P coder run 0.059 (0.029-0.131) gives 1.2 (0.6-2.6); live-1 0.039 per task incl. review\". Add 2-3 h to R3a hours if kept (writing live-9).",
+    "why": "3.4x the measured mean. The hours to build the live-9 harness are counted nowhere.",
+    "severity": "nit"
+   },
+   {
+    "item": "R6-22",
+    "field": "cost_usd / cost_range / cost_basis; totals.optional_note",
+    "change": "cost_usd 1.2; cost_range \"0.7-2.0\"; basis \"2 people x 2-4 tasks at 0.06-0.29 + a plan 0.095\"; optional_note 'X-10 adds about USD 3' -> 'about USD 1.2'",
+    "why": "2.7-5x high against measured per-task costs.",
+    "severity": "nit"
+   },
+   {
+    "item": "R3b-05",
+    "field": "cost_basis",
+    "change": "\"3 Linux runs (the Windows run is in R6-19) x 0.20-0.50 incl. review = 0.6-1.5; step P generator-type coder tasks incl. review measured 0.088 and 0.227\"",
+    "why": "The basis says 6 runs = 1.2-3.0, but the method runs 3 here. The figure 1.0 fits 3 runs, not the stated basis.",
+    "severity": "nit"
+   },
+   {
+    "item": "R3b-06",
+    "field": "cost_basis",
+    "change": "\"3 Linux runs (the Windows run is in R6-19) x 0.35-0.60 = 1.05-1.8; step P tester run + review 0.278 and 0.470\"",
+    "why": "The basis says 6 runs = 2.1-3.6, but the method runs 3 here.",
+    "severity": "nit"
+   },
+   {
+    "item": "R4-02",
+    "field": "cost_basis",
+    "change": "\"6 Linux runs (3 per task; the Windows runs are in R6-W09) x 0.20-0.40 = 1.2-2.4\"",
+    "why": "The basis says 8 runs, but the method runs 3 of each of 2 tasks on Linux.",
+    "severity": "nit"
+   },
+   {
+    "item": "R5a-01",
+    "field": "cost_usd",
+    "change": "0.05",
+    "why": "E1 cost 0.010261 for 18 turns (report.json ledger); 3 runs = 0.031. Tiny, so this is a nit.",
+    "severity": "nit"
+   },
+   {
+    "item": "PLAN",
+    "field": "totals.reserve_usd / reserve note",
+    "change": "Either reserve USD 20 (planned about 44.5-46 after these corrections + 20 = about 65, margin about 8), or earmark the 15: about USD 9 for the owner's re-runs (money stops to 3 tries: +2.15-2.85 net; one full re-run each of critic subset+full+skill cases 3.15-4.55, PM R3b-01+02 1.0-2.3, coder R3b-05 0.6-1.5, tester R3b-06 1.0-1.8, less R3b allowance 0.9) and about USD 6 for re-checks after other fixes. State that R3b's '2 of 3 -> 3 more runs' (+2.4) and R6-W16 retries (+1.5) come from the reserve, and that anything beyond comes from Q5.",
+    "why": "The owner's assumption alone needs 6.8-12.1. Adding the plan's own extra runs gives 12.8-16.0 before any fix re-check.",
+    "severity": "should"
+   },
+   {
+    "item": "PLAN",
+    "field": "runs[R6].stop_at_usd and stops; windows ceiling",
+    "change": "Use one figure: Windows ceiling = 1.5 x planned Windows (about USD 10.1 after the W15/W16/W16b corrections), and say the optional Windows items (R6-21, R6-W11, R6-W17, R6-22) start only while Windows spend plus their 1.5x stays at or below it.",
+    "why": "stop_at_usd 10.96 disagrees with the stops' USD 10, and planned + optional Windows (11.56) cannot fit under USD 10.",
+    "severity": "should"
+   },
+   {
+    "item": "PLAN",
+    "field": "totals.ledger_rule (machine backstops)",
+    "change": "Add: (1) before fr-4b's first Start set its monthly cap to CHF 40 less fr-4's month spend; (2) set each R5a/R5b bench home's monthly cap to about CHF 2; (3) in each Start dialog type a session budget equal to what is left of that run's 1.5x stop (not in R2-05, whose field must stay empty); (4) R0-08's raise to CHF 50 only within the Q5 answer; (5) before each Start add the item's 1.5x to the step total across all ledgers and do not start past 73 (or the Q5 limit); (6) if any re-check runs on or after 1 January, the app's month restarts, so the caps no longer bound the step total.",
+    "why": "The 1.5x rule is manual. fr-4b and the benches would run at the CHF 150 default (defaults.ts:11). Worst case with caps as set is about USD 78-79, and about 90-91 with the CHF 50 raise.",
+    "severity": "must"
+   },
+   {
+    "item": "PLAN",
+    "field": "totals.calendar / new allowance rule",
+    "change": "Add: read the allowance before each run and start a run only if its hours x 1.5 points stay under 88%. At 88%, finish the current item, press Stop all, quit the app from the tray, stop dockerd, Xvfb and Chromium, and write the ledger line; on Windows ask the owner to quit Forerunner. After the reset (27 Dec 05:00 UTC), check that the ledger gained no row during the pause, then go on. Under pressure, run the owner's musts first (R2-01, R2-05, R3a-01..03, R3b-01/02, R3b-05/06, R4-01, R6-W09, R6-W16) and put R7's multi-agent judging after the runs.",
+    "why": "The plan only says session time 'can pause'. App sessions keep spending while the Claude Code session is paused. Last week reached 96% after 66.6 h of continuous work (13 Dec 05:13 to 15 Dec 23:52), so about 64 h to 92%.",
+    "severity": "must"
+   },
+   {
+    "item": "PLAN",
+    "field": "totals.hours and runs[].hours",
+    "change": "R0 3.5 -> 5; R2 2.5 -> 3.5; R4 3 -> 3.5; R5c 3 -> 5; R7 2.5 -> 3.5; total about 40 h before fixes. Add a fix line: each misleading fault about 4-6 h (failing test, review, every suite) plus its real-model re-check, so Q10's '34 hours plus fixes' reads 'about 40 hours plus about 4-6 hours per fix'.",
+    "why": "Step P drove the app for 72 min for 47 steps and judged in 28 min, and R1, R3a and R5a/b match that pace. R0 adds a code change with review and pnpm check plus 124 bars, R2 has money stops with retries, R5c has 21 items at 8.6 min each, and R7 judges 10 runs with refuters. F19+F20 took 5.5 h (10 Dec 10:26-15:57).",
+    "severity": "should"
+   },
+   {
+    "item": "R3a-01",
+    "field": "method (run cap note)",
+    "change": "Add: 'The run cap is 6, not 1.5 x 3.0, because live-3 runs the full set only if the remaining allowance is at least the subset's cost per review x 80 x 1.5 (live-3-phase3.live.test.ts:209-218); a 4.5 cap would skip the full set once the subset passes about USD 0.62.'",
+    "why": "Without this the 2x cap reads as breaking the 1.5x rule.",
+    "severity": "nit"
+   }
+  ],
+  "product_findings": [
+   {
+    "title": "tests/live calibration harness expects 20/40 eval tasks; registry holds 32/32",
+    "evidence": "tests/live/test/live-3-phase3.live.test.ts:174 expect(coder).toHaveLength(20) and :233 expect(tasks).toHaveLength(40); evals/registry/evals/coder and researcher each hold 32 files (12 helper cases, 021-032). The run fails before any model call.",
+    "stops_or_misleads": "not a fault",
+    "suggestion": "Developer harness, not person-facing. Already planned as R0-10 (filter by the 'helper' tag as packages/runtime/src/jobs/calibration.ts does)."
+   },
+   {
+    "title": "COST.md does not record December real-model spend",
+    "evidence": "docs/status/COST.md last changed in 7f782289 (2026-10-26). It has neither the 6 Dec early check (USD 1.3763) nor step P (USD 3.824411); the 'USD 5.20 of 100' figure is only in NEXT-SESSION.md and the status notes.",
+    "stops_or_misleads": "not a fault",
+    "suggestion": "A records gap for R7-05: add the two December rows when step 4's money is recorded."
+   }
+  ]
+ },
+ {
+  "dimension": "Windows part (R6, windows section, routes A/B/C, Q1, Q4, Q8, Q9)",
+  "summary": "The biggest fault is in the set-up. Renaming %APPDATA%\\forerunner and %LOCALAPPDATA%\\forerunner does not give a fresh install. The test build opens the same Credential Manager service, forerunner-default, as the owner's own 1.0.4 (compose.ts:2020, keyring.ts). So it finds the owner's saved key and token, the setup assistant never shows (routes.ts showAssistant), and W-01's bar fails because of how the test is set up, not because of the app. If the owner types the test key or token, it overwrites their own entries, and R7-03's cmdkey name comparison cannot see that. A safer route exists: set FORERUNNER_HOME=C:\\FrTest\\home as a user variable and pre-seed config.json with profile step4. The shell and the daemon both honour FORERUNNER_HOME, and the CI window job at head proves it. The plan already uses it in W-03. This refutes the plan's reason for declining it. Route A's DevTools port works in any build of the current code (no cfg gate, lib.rs:190), but not in release 1.0.4. The owner must install desktop-windows-latest from run 50646573290, which is the same MSI CI drove. The plan's fallback of running desktop-window-check.mjs --attach is wrong: --attach runs the fixed stand-in journey (\"Set up later\", creates a project, \"Approve and start\"), which would spend real money. Route B's claims hold, apart from the run time. Route C's go/no-go uses W-08's pass bar, its must-have list leaves out never-cut W-16, and 60-90 minutes is optimistic (my estimate is 150-200). None of the owner's binding step-4 MUSTs needs Windows; they are all met on Linux. If the PC is never connected, the hand-over must say plainly what was not seen on Windows. Run R6's stop_at_usd (10.96) conflicts with its own USD 10 stop, and Q9 leaves out most of the changes to the PC.",
+  "verdicts": [
+   {
+    "claim": "FORERUNNER_WEBVIEW_DEVTOOLS_PORT opens a DevTools port on the installed Windows app (devtools.rs:18), so the session can drive the real install",
+    "verdict": "partly",
+    "evidence": "devtools.rs:18 and lib.rs:190 call devtools::resolve(&ProcessEnv, cfg!(windows)) with no debug or feature gate, so any build of the current code (release profile included) honours the variable. git: devtools.rs came in with ab80c537 on 2026-11-02, after v1.0.4 (d938d489, 2026-10-30), so the released 1.0.4 MSI has no port. desktop.yml: the window job installs build-windows-latest with msiexec /qn and drives it; the installers job renames it to desktop-windows-latest. So the run 50646573290 artifact is the same MSI that CI drove at head. The port also turns off CalculateNativeWinOcclusion (browser_args). W-13's older version cannot be driven over CDP.",
+    "items": [
+     "R6-W01",
+     "R6-W13",
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "Fallback: the owner starts start-forerunner.cmd and the session 'only attaches to the window' with desktop-window-check.mjs --attach (lines 48-53)",
+    "verdict": "refuted",
+    "evidence": "scripts/desktop-window-check.mjs: --attach skips only the shell hand-off checks. It then clicks 'Set up later' (:1847), creates a project with the brief 'A page that shows a random quote' (:1856-1868), presses 'Approve and start' (:1897) and runs the session to the end. Against a real-model install this spends money, skips setup and creates a stray project. Per-item drivers need only listTargets/connectPage from apps/mobile/e2e/cdp.mjs (no dependencies; needs Node 22's global WebSocket).",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "Single-instance rule (lib.rs:155) is handled by quitting the app before relaunching with the port",
+    "verdict": "partly",
+    "evidence": "lib.rs:155 tauri-plugin-single-instance; windows.rs:373-379 second_launch only shows the existing window, so a second start that has the variable is silently ignored while the tray or autostart instance runs. The plan does not check that the port is actually open. desktop-shell.log should have the 'WebView2 DevTools on port' line, and the port should be LISTENING. Port 9333 is fixed in the plan, but Docker Desktop and Hyper-V reserve excluded port ranges (the freePort comment in desktop-window-check.mjs).",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "Remote Control can run 4-minute commands, keep GUI programs alive and reach the owner's desktop session",
+    "verdict": "unverified",
+    "evidence": "Only this session's tool descriptions support part of it: commands and file tools run on the computer; one folder at a time; tied to the first computer; not the home folder or a hidden folder; some Windows app versions cannot serve. Long commands, GUI survival, a visible desktop and the shell type are unverified. The go/no-go is their check, but it needs a Bash timeout of at least 300000 ms (the default 120000 ms would fail the 4-minute test falsely), and the owner must confirm that notepad is visible. PROGRESS 25 Oct (about lines 338-343): the desktop app's Linux shell killed processes after 3 minutes. list_computer_folders today returns no folders.",
+    "items": [
+     "PLAN",
+     "Q1"
+    ]
+   },
+   {
+    "claim": "R6-W01 renames the forerunner folders to forerunner.old for a fresh install, and R7-03 renames them back; credentials are checked by comparing cmdkey names",
+    "verdict": "refuted",
+    "evidence": "compose.ts:2020 openVault({profile: config?.profile ?? 'default'}); keyring.ts keyringServiceName gives 'forerunner-<profile>'. With no config.json the profile is 'default', so the test install uses the same 'forerunner-default' entries as the owner's 1.0.4. routes.ts:138-200: credentialsIn uses vault.has and showAssistant = !complete && !config?.setupAcknowledgedAt, so the assistant does not show and the test runs on the owner's key and token. Typing the test key or token overwrites the owner's entries under the same names, which cmdkey name lists cannot detect. Starts the session does not control (Start menu, fr: link, a click on a toast, the MSI relaunch) open the default folders, and migrations 0007-0016 have no downgrade guard (migrations/index.ts:113-136).",
+    "items": [
+     "R6-W01",
+     "R6-W02",
+     "R7-03",
+     "Q4"
+    ]
+   },
+   {
+    "claim": "changes_after_review: FORERUNNER_HOME or a separate profile is declined because every start would need a launcher and it is not the fresh-install path",
+    "verdict": "refuted",
+    "evidence": "A user environment variable (setx) applies to every start without a launcher. dirs.rs:130 and runtime paths.ts honour it, and supervisor.rs:120-185 passes the environment to the daemon. The CI window job at head runs the installed MSI with --home '<temp>\\fr window\\Z\u00fcrich home'. setup-guide.md:342-361 documents it. storage.ts (localStorage per install id) and window_state.rs (per config dir) are built for two homes. The plan itself uses FORERUNNER_HOME in R6-W03. The rename route is the one that does not give a fresh install.",
+    "items": [
+     "PLAN",
+     "R6-W01",
+     "R6-W03"
+    ]
+   },
+   {
+    "claim": "Route B: logs are public, the key needs a repository secret (an owner settings change), hosted Windows runners have no Linux containers, no tray, toasts or SmartScreen",
+    "verdict": "confirmed",
+    "evidence": "gh api repos/<owner>/Forerunner: visibility public. Hard rule: never change repository settings; PROGRESS 25 Oct: the cloud workspace cannot set Actions secrets. Partly: build-item.yml:110 already reads secrets.ANTHROPIC_API_KEY, whose existence is unknown. UPDATE-LOG 1891-1912: 'CI has no Windows engine'. msiexec /qn on an admin runner has no Mark of the Web, so no SmartScreen or UAC. The tray and toasts exist but no person sees them. A new workflow must be on the default branch to dispatch.",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "Run 41495902701 passed in 2.48 minutes",
+    "verdict": "refuted",
+    "evidence": "gh api: the window job ran 18:17:11 to 18:20:40 = 3.5 min. At head (run 50646573290) the window job took about 2.3 min (16:13:02 to 16:15:18).",
+    "items": [
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "Route C go/no-go: 1-probe.cmd prints done and probe.log has three non-zero results",
+    "verdict": "refuted",
+    "evidence": "Three non-zero exit codes is W-08's PASS bar (writes to .git refused). A real W-08 failure (writes allowed, a security finding) would read as 'route C does not work' and be thrown away.",
+    "items": [
+     "PLAN",
+     "R6-W08"
+    ]
+   },
+   {
+    "claim": "Route C must-have set (W-08, W-01, W-02, W-03, W-07, W-09 steps 13-15, W-12, W-13, W-15) takes 60-90 minutes",
+    "verdict": "refuted",
+    "evidence": "The set leaves out never-cut R6-W16 (totals.never_cut). The time ignores MSI installs and UAC, switching Docker Desktop to Windows containers and back (W-07 step 2), a 637 MB runner download, full-review tasks, W-13's release reinstall and upgrade, and waiting for the cap. My estimate is about 150-200 min for the must-have set plus W-16 and 5-7 h for all items. W-16 by launcher has weaker evidence (Costs screenshots, no model-call log).",
+    "items": [
+     "PLAN",
+     "R6-W16"
+    ]
+   },
+   {
+    "claim": "totals.never_cut: R6-W08 is a zero-cost check that always runs",
+    "verdict": "refuted",
+    "evidence": "R6-W08 needs the owner's PC (Q1). If Q1 is never answered it cannot run. U-114's .GIT/GIT~1 protection then stays unproven on a real Windows container engine.",
+    "items": [
+     "R6-W08",
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "The owner's binding step-4 MUSTs need Windows",
+    "verdict": "refuted",
+    "evidence": "The task budget and monthly cap stops are on Linux (R2-01, R2-05). Calibration of critic 1.7.0, project-manager 1.2.0, coder 1.2.0 and tester 1.3.0 does not depend on the platform. GIT_READ_ONLY_BRIEF_LINE is in every brief on every OS (executor.ts:702, 714-715) and is read on Linux R1/R3b/R4. Windows comes from the general 'Linux and Windows' instruction and the 9 Dec plan step 5 (NEXT-SESSION 767-841). The owner walks G 1-6 at hand-over (1778-1785).",
+    "items": [
+     "Q1",
+     "PLAN"
+    ]
+   },
+   {
+    "claim": "Q1 default: if the PC is not connected, Windows waits and is listed as not done",
+    "verdict": "confirmed",
+    "evidence": "Honest and safe. It is missing what the hand-over must say: U-114's Windows protection is unproven and the guide must not claim it; the money stops were seen only on Linux; U-024 Windows voice is still open.",
+    "items": [
+     "Q1"
+    ]
+   },
+   {
+    "claim": "Run R6 stop_at_usd 10.96 with the stop 'Windows spend reaches USD 10'",
+    "verdict": "refuted",
+    "evidence": "gen_plan.py:838 sets stop_at_usd = 1.5 x 7.31 = 10.96, above the run's own USD 10 stop. Mandatory 7.31 plus optional 4.25 = 11.56, which is over 10. The app's cap of CHF 12 is about USD 15 and is a different stop.",
+    "items": [
+     "PLAN",
+     "R6-22"
+    ]
+   },
+   {
+    "claim": "R6-21 uses a second shared folder C:\\fr-step4 with .env.build holding the key, via 'Route B'",
+    "verdict": "refuted",
+    "evidence": "Only one folder can be attached to a session at a time (request_computer_folder rule). A key file inside the shared folder can be read by the session's file tools, against the map's safety note. A launcher pack is Route C, not B.",
+    "items": [
+     "R6-21"
+    ]
+   },
+   {
+    "claim": "R6-W08 step 2: docker images --filter label=forerunner.sandbox finds the runner image",
+    "verdict": "refuted",
+    "evidence": "container.ts:222-240 puts the label 'forerunner.sandbox=1' on containers. No Dockerfile has that LABEL (only services/cloud-runner/Dockerfile exists). The filter returns nothing. W-08 runs before the install, so the image may also be missing.",
+    "items": [
+     "R6-W08"
+    ]
+   },
+   {
+    "claim": "R6-W07 sees 'Download the sandbox' on a first task",
+    "verdict": "partly",
+    "evidence": "runnerImageFor gives ghcr.io/<owner>/forerunner-runner:1.0.4 (fallback :latest). The test build is also numbered 1.0.4, so the owner's own 1.0.4 may already have pulled the image, and then no download is shown unless the image is removed first (a PC change that needs the owner's yes).",
+    "items": [
+     "R6-W07"
+    ]
+   },
+   {
+    "claim": "R6-W12 step 4 tells the daemon apart with tasklist node.exe /v",
+    "verdict": "partly",
+    "evidence": "If Route A copies the bundled runtime\\node\\node.exe (build-runtime-payload.mjs uses process.execPath) for the drivers, two node.exe processes run. tasklist /v does not show their paths. PowerShell Get-Process node | Select Id,Path does.",
+    "items": [
+     "R6-W12"
+    ]
+   },
+   {
+    "claim": "R6-W03 unsure: FORERUNNER_HOME likely honoured on Windows",
+    "verdict": "confirmed",
+    "evidence": "dirs.rs:130 overrides every directory; supervisor.rs spawn_daemon keeps the environment; the CI window job uses --home on the installed MSI.",
+    "items": [
+     "R6-W03"
+    ]
+   },
+   {
+    "claim": "R6-W02: the vault splits long values at 1024 characters",
+    "verdict": "confirmed",
+    "evidence": "keyring.ts:19 KEYRING_CHUNK_CHARS = 1024 (2560-byte Windows cap); security.md:596.",
+    "items": [
+     "R6-W02"
+    ]
+   },
+   {
+    "claim": "R6-W12 tray, menu and first-close words",
+    "verdict": "confirmed",
+    "evidence": "tray.rs:50-65, actions.rs:551-555, windows.rs:416-417 FIRST_CLOSE_TITLE/BODY; first-close marker in config_dir (windows.rs:389-412).",
+    "items": [
+     "R6-W12"
+    ]
+   },
+   {
+    "claim": "R6-W17: nothing in the app mentions Git Bash",
+    "verdict": "confirmed",
+    "evidence": "No file in packages, apps or docs mentions Git Bash or CLAUDE_CODE_GIT_BASH_PATH.",
+    "items": [
+     "R6-W17"
+    ]
+   },
+   {
+    "claim": "Q8 why: Windows voice was last checked on a real device earlier (S4-72, U-024)",
+    "verdict": "refuted",
+    "evidence": "UPDATE-LOG 276-310: U-024 voice on Windows FAILED on 1.0.4 (31 Oct). Fix fe6bdcc was never tried on Windows; the entry is still open. 'Checked' suggests it passed.",
+    "items": [
+     "Q8"
+    ]
+   },
+   {
+    "claim": "Q9 lists the changes to the owner's PC (firewall Cancel, Podman, standard account)",
+    "verdict": "partly",
+    "evidence": "The R6 items also change: the sleep setting, Remote Control and a shared folder, Docker Desktop switched to Windows containers (W-07), Focus/Do Not Disturb (W-12), subst X: (W-04), the firewall rule (W-10), Credential Manager entries, the Forerunner install (test MSI over the owner's build), possibly the runner image, and C:\\FrTest. R7-03 does not undo most of them.",
+    "items": [
+     "Q9",
+     "R7-03"
+    ]
+   },
+   {
+    "claim": "Route A owner time 40-60 minutes over 4-6 hours",
+    "verdict": "partly",
+    "evidence": "The hands-on minutes may be right, but the owner must be on call for the whole 4-6 hours for UAC, firewall and SmartScreen prompts, toasts, screenshots and 'is the window visible' checks.",
+    "items": [
+     "PLAN"
+    ]
+   }
+  ],
+  "corrections": [
+   {
+    "item": "R6-W01",
+    "field": "setup (replaces the folder rename)",
+    "change": "Do not rename the forerunner folders. First copy %APPDATA%\\forerunner and %LOCALAPPDATA%\\forerunner to C:\\FrTest\\backup and save `cmdkey /list` names to cred-names-before.txt (names only). Create C:\\FrTest\\home\\config\\config.json with {\"version\":1,\"profile\":\"step4\"}. Run `setx FORERUNNER_HOME C:\\FrTest\\home`, sign out and in (or restart Explorer), then install desktop-windows-latest (run 50646573290). Bar unchanged: the setup assistant shows within 60 s. If the assistant does not show, stop: the vault found old entries.",
+    "why": "compose.ts:2020 and keyring.ts: with no config.json the profile is 'default', so the test install opens the owner's forerunner-default entries. routes.ts showAssistant = !complete && !setupAcknowledgedAt, so the assistant never shows and the test runs on the owner's key and token. FORERUNNER_HOME is honoured by the shell (dirs.rs:130) and the daemon (supervisor.rs keeps the environment), and the CI window job at head proves it. A user variable also covers starts the session does not control (Start menu, fr: link, toast click, MSI relaunch), so the test build never opens the owner's data (migrations 0007-0016, no downgrade guard).",
+    "severity": "must"
+   },
+   {
+    "item": "R0-NEW",
+    "field": "new zero-cost check before R6",
+    "change": "In R0 on Linux, start the daemon with a throwaway FORERUNNER_HOME whose config/config.json is {\"version\":1,\"profile\":\"step4\"} and FORERUNNER_VAULT_BACKEND=file. Check that the setup assistant shows, that a saved stand-in key lands under the step4 profile, and that config.json keeps profile step4 after setup. If any part fails, R6-W01 falls back to FORERUNNER_VAULT_BACKEND=file with W-02 recorded as not tried.",
+    "why": "The pre-seeded profile is a draft built from code reading (wizard.ts:199-207 readConfig accepts a partial file; runSetup :251 keeps existing.profile; routes call runSetup with no profile). It must be shown to work for free before the owner's PC depends on it.",
+    "severity": "must"
+   },
+   {
+    "item": "R6-W02",
+    "field": "bar",
+    "change": "Entries for forerunner-step4 exist under Windows Credentials. The names and count of the forerunner-default entries are the same as in cred-names-before.txt. The key is never shown.",
+    "why": "The current bar ('entries whose names start with forerunner exist') passes trivially, because the owner's own forerunner-default entries already exist.",
+    "severity": "must"
+   },
+   {
+    "item": "R7-03",
+    "field": "steps",
+    "change": "1) Quit Forerunner from the tray. 2) `cmdkey /delete` only the forerunner-step4 entries (and the nogit-home profile's entries). Compare the remaining names with cred-names-before.txt. 3) `reg delete HKCU\\Environment /v FORERUNNER_HOME /f`, remove any other FORERUNNER_* user variables, then sign out and in. 4) Reinstall the MSI the owner ran before step 4 (matched by the sha256 recorded in set-up), or keep the test build only with the owner's yes. 5) Undo every PC change in the Q9 list. 6) Keep C:\\FrTest\\backup until the owner has opened their own app and seen their projects.",
+    "why": "With the profile route, the owner's folders and key are never moved. The rename-back and the 'retype the key if replaced' step disappear. Test builds and the release both say 1.0.4 (release.md:320-337), so only the sha256 shows which build to restore.",
+    "severity": "must"
+   },
+   {
+    "item": "PLAN",
+    "field": "changes_after_review (FORERUNNER_HOME declined)",
+    "change": "Replace with: 'Windows uses a separate data home (FORERUNNER_HOME as a user variable for the length of R6) and a separate vault profile (step4), so the owner's data and saved key are never moved or overwritten. This is still a fresh install as a person meets it: empty home, no credentials, setup assistant.'",
+    "why": "The stated reason ('every start would need a launcher') is false for a user variable. The plan already uses FORERUNNER_HOME in R6-W03, and the app is built for two homes (storage.ts, window_state.rs).",
+    "severity": "must"
+   },
+   {
+    "item": "PLAN",
+    "field": "windows.route_A.fallback",
+    "change": "Delete 'desktop-window-check.mjs --attach'. Never run scripts/desktop-window-check.mjs against the step-4 install. Each item's driver in C:\\FrTest\\drive imports only listTargets/connectPage from cdp.mjs (and webview-console.mjs). Use a copy of C:\\Program Files\\Forerunner\\runtime\\node\\node.exe (Node 22) to run them.",
+    "why": "--attach runs the fixed journey: 'Set up later' (:1847), a new project (:1856-1868), 'Approve and start' (:1897) and the whole session. That spends real money, skips setup and leaves a stray project.",
+    "severity": "must"
+   },
+   {
+    "item": "PLAN",
+    "field": "windows.route_A.go_no_go",
+    "change": "Add: (0) set the Bash tool timeout to 600000 ms for test 2. (2b) If the shell is Git Bash, set MSYS_NO_PATHCONV=1 or run Windows commands through `powershell -NoProfile -File x.ps1`. (3) The owner confirms the notepad window is on their screen (tasklist alone is not enough). (5) `netsh interface ipv4 show excludedportrange protocol=tcp` shows the chosen port is free. After starting the app with the port, desktop-shell.log has 'WebView2 DevTools on port <n>' and `netstat -ano | findstr :<n>` shows LISTENING before any driver attaches.",
+    "why": "The default 120000 ms timeout fails the 4-minute test falsely. MSYS path conversion mangles /fi, /list and dst=/work. The single-instance plugin (lib.rs:155, windows.rs:373-379) silently ignores a second start with the variable. Docker Desktop and Hyper-V reserve port ranges.",
+    "severity": "should"
+   },
+   {
+    "item": "PLAN",
+    "field": "windows.facts (DevTools port)",
+    "change": "FORERUNNER_WEBVIEW_DEVTOOLS_PORT works in any build of the current code (lib.rs:190, no gate) but is not in release 1.0.4 (added 2 Nov, ab80c537). R6 installs desktop-windows-latest of run 50646573290, the MSI that CI's window job drove at head. When driven, the only differences from a person's use are the open port and CalculateNativeWinOcclusion off. W-13's older version is walked by hand only.",
+    "why": "The plan does not say that the release MSI cannot be driven, or that the test MSI is the one CI drove.",
+    "severity": "should"
+   },
+   {
+    "item": "PLAN",
+    "field": "windows.route_C.go_no_go",
+    "change": "1-probe.cmd prints done, and probe.log has a docker version line and three numeric exit codes (any value). W-08 is judged afterwards on its own bar.",
+    "why": "'Three non-zero results' is W-08's PASS bar. A real W-08 security failure would read as 'route C does not work'.",
+    "severity": "must"
+   },
+   {
+    "item": "PLAN",
+    "field": "windows.route_C.must_have and time",
+    "change": "Add R6-W16 to the must-have set (evidence: Costs screen and toast screenshots, since there is no model-call log). Time: about 150-200 minutes for the must-have set, about 5-7 hours for all items.",
+    "why": "totals.never_cut lists R6-W16 as 'the money stop seen on Windows'. 60-90 minutes leaves out installs, Docker switching (W-07 step 2), a 637 MB pull, full-review tasks, W-13's reinstall and the wait for the cap.",
+    "severity": "must"
+   },
+   {
+    "item": "PLAN",
+    "field": "totals.never_cut",
+    "change": "'zero-cost checks that always run: R0-07; once the owner's PC is connected: R6-W08' and 'the money stop seen on Windows, once the PC is connected: R6-W16'.",
+    "why": "R6-W08 and R6-W16 need Q1. 'Always run' is false if the PC is never connected.",
+    "severity": "must"
+   },
+   {
+    "item": "Q1",
+    "field": "default",
+    "change": "Windows waits and is listed as not done. The hand-over then states: U-114's .GIT/GIT~1 protection has not been seen on a real Windows PC with a container engine, and the guide must not claim it; the task budget and monthly cap stops were seen only on Linux; U-024 Windows voice stays open; every binding step-4 MUST was met on Linux. Q1 also asks which Forerunner build is installed now (the sha256 of Forerunner.exe), and for approval of the full list of PC changes (Q9).",
+    "why": "The default is honest but does not say what stays unproven. Test builds and the release both say 1.0.4, so the build cannot be restored without its hash.",
+    "severity": "should"
+   },
+   {
+    "item": "Q9",
+    "field": "question",
+    "change": "List every change to the PC, each with its undo in R7-03: sleep setting; Remote Control on and the C:\\FrTest folder shared; C:\\FrTest itself; FORERUNNER_HOME user variable; Credential Manager entries under forerunner-step4; test MSI installed over the owner's build and the old build reinstalled; Docker Desktop switched to Windows containers and back (W-07); runner image removed, if W-07's download must be seen; Focus/Do Not Disturb (W-12); `subst X:` (W-04, undo `subst X: /D`); firewall rule removed and re-added (W-10); Podman install; a standard account. The owner can refuse each one, and the item that needs it is then recorded as not tried.",
+    "why": "The hard rule says 'Windows work happens only with the owner's approval of each change to their PC'. The current Q9 names three of more than twelve changes.",
+    "severity": "must"
+   },
+   {
+    "item": "PLAN",
+    "field": "runs.R6.stop_at_usd",
+    "change": "10.00. Optional items run only while the planned Windows total stays under USD 10. R6-22 (USD 3) is dropped unless the owner raises the Windows ceiling. Spend from the W-03 nogit-home instance (its own Costs screen) counts toward the Windows total.",
+    "why": "gen_plan.py:838 gives 1.5 x 7.31 = 10.96, which conflicts with the run's own 'USD 10: stop'. 7.31 + 4.25 = 11.56.",
+    "severity": "must"
+   },
+   {
+    "item": "R6-21",
+    "field": "setup",
+    "change": "Use C:\\FrTest\\r621 (a subfolder of the one shared folder), not a second shared folder. No .env.build or key file in any shared folder: the owner types the key into the app's setup. Call the launcher route 'Route C'.",
+    "why": "Only one folder can be attached at a time. A key file in the shared folder can be read by the session's file tools. A launcher pack is Route C.",
+    "severity": "must"
+   },
+   {
+    "item": "R6-W08",
+    "field": "step 2 and order",
+    "change": "Step 2: `docker image ls ghcr.io/<owner>/forerunner-runner`. If it is missing, ask the owner before `docker pull ghcr.io/<owner>/forerunner-runner:1.0.4`, or run the probe with busybox now and repeat it with the runner image after W-07. Write the probe as probe.ps1 (not run through Git Bash).",
+    "why": "No Dockerfile has a forerunner.sandbox LABEL; the label is on containers only (container.ts:222-240). W-08 runs before the install, so the image may be missing. MSYS converts dst=/work.",
+    "severity": "should"
+   },
+   {
+    "item": "R6-W07",
+    "field": "precondition",
+    "change": "Before the first task, `docker image ls ghcr.io/<owner>/forerunner-runner`. If the 1.0.4 image is already there, either remove it with the owner's yes, or record 'Download the sandbox not seen: image already present'.",
+    "why": "The owner's 1.0.4 install may already have pulled the same :1.0.4 tag (runnerImageFor), so the download step may not appear.",
+    "severity": "should"
+   },
+   {
+    "item": "R6-W12",
+    "field": "step 4",
+    "change": "`powershell -NoProfile -Command \"Get-Process node | Select Id,Path\"`. The daemon's node.exe is the one under C:\\Program Files\\Forerunner\\runtime\\node.",
+    "why": "The Route A drivers run a second node.exe, and tasklist /v does not show paths.",
+    "severity": "should"
+   },
+   {
+    "item": "R6-W03",
+    "field": "unsure and setup",
+    "change": "Mark 'FORERUNNER_HOME honoured' as confirmed (dirs.rs:130, supervisor.rs environment, CI window job). Pre-seed C:\\FrTest\\nogit-home\\config\\config.json with {\"version\":1,\"profile\":\"step4nogit\"} and delete those entries in R7-03.",
+    "why": "Without its own profile, nogit-home also opens the forerunner-default entries.",
+    "severity": "should"
+   },
+   {
+    "item": "Q4",
+    "field": "why",
+    "change": "Add: 'The subscription token is saved under the test profile (forerunner-step4), never next to your own entries, and deleted in R7-03.'",
+    "why": "Under the rename route the token would go into forerunner-default.",
+    "severity": "should"
+   },
+   {
+    "item": "Q8",
+    "field": "why",
+    "change": "'The last real Windows voice check (U-024, 1.0.4, 31 Oct) failed; the fix fe6bdcc has never been tried on Windows and U-024 is still open.'",
+    "why": "UPDATE-LOG 276-310. The current wording suggests the check passed.",
+    "severity": "should"
+   },
+   {
+    "item": "PLAN",
+    "field": "windows.route_B.facts",
+    "change": "Run 41495902701's window job took 3.5 minutes (2.3 minutes at head). Note that build-item.yml:110 reads secrets.ANTHROPIC_API_KEY, which may already exist (unknown). Using it would still need a new workflow on the default branch, which is a write to the public repo.",
+    "why": "gh api job timings. The secret detail changes the reason, not the verdict.",
+    "severity": "nit"
+   },
+   {
+    "item": "PLAN",
+    "field": "windows.route_A.owner_time",
+    "change": "40-60 minutes hands-on, but on call for the whole 4-6 hours (UAC, firewall and SmartScreen prompts, toasts, screenshots, 'is the window visible' checks). Agree a time window first.",
+    "why": "Many items need the owner to look or click at the moment they happen.",
+    "severity": "nit"
+   },
+   {
+    "item": "PLAN",
+    "field": "windows.facts (Remote Control)",
+    "change": "Mark as unverified: long commands, GUI programs outliving their command, a visible desktop session, and the shell type. The go/no-go is their only check. PROGRESS 25 Oct (the desktop app's Linux shell killed processes after 3 minutes) is a warning, not proof either way.",
+    "why": "No product documentation was read. Only the session's own tool descriptions (one folder, first computer, no home or hidden folder) support the rest.",
+    "severity": "should"
+   }
+  ],
+  "product_findings": [
+   {
+    "title": "security.md names the wrong Windows Credential Manager service",
+    "evidence": "docs/maintainers/security.md:49-90 says the Windows service is 'forerunner'. packages/vault/src/keyring.ts keyringServiceName returns 'forerunner-<profile>', and compose.ts:2020 uses profile 'default', so it is 'forerunner-default'. setup-guide.md:342-361 has it right ('forerunner-<profile>').",
+    "stops_or_misleads": "rough edge",
+    "suggestion": "Change security.md to 'forerunner-<profile>' (forerunner-default by default)."
+   },
+   {
+    "title": "Going back from a test build to 1.0.4 runs the old app on a newer database with no warning",
+    "evidence": "packages/state/src/migrations/index.ts:113-136 migrate() has no check for a schema newer than the code. Migrations 0007-0016 came after v1.0.4 (d938d489). docs/setup-guide.md:409 says 'To go back, install the released MSI over it'.",
+    "stops_or_misleads": "misleads",
+    "suggestion": "Not verified harmful. Either say in setup-guide.md that going back keeps the newer data and may not work, or refuse to open a newer schema with a plain sentence. Under the usability-first rule, the docs sentence alone may be enough."
+   },
+   {
+    "title": "The runner image has no forerunner.sandbox label",
+    "evidence": "container.ts:222-240 labels containers 'forerunner.sandbox=1'; no Dockerfile sets that LABEL on the image.",
+    "stops_or_misleads": "not a fault",
+    "suggestion": "None for the app. Fix the plan's W-08 command."
+   },
+   {
+    "title": "A second start that sets a different environment is silently ignored",
+    "evidence": "lib.rs:155 single-instance plugin; windows.rs:373-379 second_launch only shows the existing window.",
+    "stops_or_misleads": "not a fault",
+    "suggestion": "Normal for a person. Only the test set-up must quit from the tray first and check the DevTools log line."
+   }
+  ]
+ },
+ {
+  "dimension": "safety, rules and honesty of the plan",
+  "summary": "The plan mostly keeps the installed app away from the keys: the env -i allowlist and scrubEnv strip ANTHROPIC_BASE_URL and GH_TOKEN, and on Windows only names are ever read. But nine methods break a hard rule or go against what the owner has already decided.\n\n1. R0-02 deletes /home/frp/fr-p, which the hard rule makes read only. Its vault probably still holds the live key and token.\n2. Q2's default \"Yes, as step P did\" is false: step P got no answer and took the no-push route. Q2 also leaves out most of the pushes to sandbox main that hang on it, and says nothing about how they are removed.\n3. The Forerunner repo is public, and backup-plan-files.sh pushes /tmp/frbench to a public branch. The script does not exclude step4/profile, docker, api, ledger, judge/dl or a state.sqlite copy. The 6 Dec gitleaks precedent (542 findings in that branch) shows this risk is real.\n4. The secret scan (grep for three prefixes) is weaker than the repo's own scripts/secret-scan.mjs.\n5. Windows has no list of changes for the owner to approve one by one, although the plan uninstalls his app, renames his data folders, may overwrite his Credential Manager entries, uses subst, OneDrive and the firewall, and more.\n6. U-108 steps 9-10 would change the owner's real global git config.\n7. Nothing stops the driver from saying yes to the app's \"Create the repository\" card.\n8. R6-22's collaborator invitation is a repository settings change; the session must never make it.\n9. Three items (R4-05, R5c-06, R5c-13) and S4 write their bars after money has been spent.\n\nSmaller problems: R0-06 and L-05 read the token expiry through the agent proxy, the same 10 Dec mistake, and L-05 repeats the false claim that the token expired. The tests/live commands let ANTHROPIC_BASE_URL from the environment decide where the key goes. R5c-07's UNSURE is refuted, because the daemon does not use the proxy for REST calls. Q5 partly re-asks the 20 Dec answer (USD 73, more when needed). Q11 is a real owner decision. The plan does not re-ask about walks on Linux and Windows only or about the 9 Dec usability rule. Full notes are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/verify/safety.md.",
+  "verdicts": [
+   {
+    "claim": "R0-02: deleting /home/frp/fr-p is allowed because step P's approved plan said so",
+    "verdict": "refuted",
+    "evidence": "/tmp/frbench/real-project-plan.json does say '/home/frp, vault included, is deleted at the end', but the current hard rule says real project data under /home/frp/fr-p is read only. /home/frp/fr-p exists. Per status-notes 10 Dec 04:30 CORRECTION the token did not expire, so the vault probably holds the live key and token. R0-02's own UNSURE admits that it changes state outside step 4.",
+    "items": [
+     "R0-02",
+     "R7-03"
+    ]
+   },
+   {
+    "claim": "Q2 default: setup files on forerunner-sandbox main, 'Yes, as step P did'",
+    "verdict": "refuted",
+    "evidence": "Step P asked, got no answer and used the no-push route: status-notes 10 Dec 04:40 and 05:33, stepP/findings.md line 10, skills from /home/frp/kite-skills. L-07 (map-driver.json) says step P's push to main 'was refused'. Q2 names only the skills files, but R1 (docs/runbook.md to main), R4-02 (hooks-site), R4-04 (committed links need a git push, X-04), R4-03 (U-108 setup), R6-W14 (CON.txt), R6-W05 (long-path branch) and U-110 step 9 all depend on it. R7-03 gives no way to remove them.",
+    "items": [
+     "Q2",
+     "R0-12",
+     "R1",
+     "R4-02",
+     "R4-03",
+     "R4-04",
+     "R6-W05",
+     "R6-W14",
+     "R7-03"
+    ]
+   },
+   {
+    "claim": "Evidence is secret-scanned before it is saved or backed up",
+    "verdict": "partly",
+    "evidence": "R0-06 uses grep -rlE 'sk-ant-|github_pat_|ghp_'. This misses gho_/ghu_/ghs_/ghr_, JWTs, daemon tokens and exact values. scripts/secret-scan.mjs:9-26 has the full patterns. The scan runs daily, not before each copy. backup-plan-files.sh (scratchpad, 59 lines) pushes to a public branch and prunes stepP/{docker,profile,dl,ui-dist,logs}, but not step4/docker, step4/profile (lib.cjs injects the daemonToken), step4/api, step4/ledger, step4/judge/dl, ids.json or a state.sqlite copy. Precedent: 542 gitleaks findings in that branch on 6 Dec. The plan never says that the repo is public.",
+    "items": [
+     "R0-06",
+     "R0-11",
+     "R0-03"
+    ]
+   },
+   {
+    "claim": "Judges (R7-01) are independent and judge by bars written beforehand",
+    "verdict": "partly",
+    "evidence": "R0-05 writes bars.json and records its sha256 and mtime in ids.json, a separate judge reads it, and a refuter checks each defect. But R4-05, R5c-06 and R5c-13 write their bars into bars.json during the run. R3a-03's S4 bar is a draft until Q11 is answered. The judge gets logs/, which holds the driver's 'finding' lines. The mtime is inside the container, so it is weak evidence.",
+    "items": [
+     "R7-01",
+     "R0-05",
+     "R4-05",
+     "R5c-06",
+     "R5c-13",
+     "R3a-03"
+    ]
+   },
+   {
+    "claim": "Windows work happens only with the owner's approval of each change to his PC",
+    "verdict": "refuted",
+    "evidence": "The plan has no per-change approval list. R6-W01 uninstalls his Forerunner, renames %APPDATA%/%LOCALAPPDATA%\\forerunner and may overwrite Credential Manager entries (a separate profile was 'Declined' in changes_after_review). Also: R6-W04 subst X:, R6-W19 a OneDrive folder, R6-W10 the firewall Allow, R6-W07 Windows containers, R6-W13 a reinstall cycle, the DevTools port 9333 (devtools.rs says it is for CI and development only), portable tools in C:\\FrTest. Q9 covers only the firewall Cancel, Podman and a standard account.",
+    "items": [
+     "R6-W01",
+     "R6-W04",
+     "R6-W07",
+     "R6-W10",
+     "R6-W13",
+     "R6-W18",
+     "R6-W19",
+     "Q9"
+    ]
+   },
+   {
+    "claim": "The plan never changes the person's real ~/.gitconfig",
+    "verdict": "refuted",
+    "evidence": "R4-03 and R5c-19 steps 9-10 are 'owner only (an ssh key on GitHub and the owner's global git config), on the Windows PC'. In docs/status/UPDATE-LOG.md, U-108 steps 9-10 run git config --global url.\"git@github.com:\".insteadOf and an includeIf. R5c-19's platform field still lists Windows for steps 7, 9 and 10.",
+    "items": [
+     "R4-03",
+     "R5c-19"
+    ]
+   },
+   {
+    "claim": "No step can create a repository",
+    "verdict": "partly",
+    "evidence": "The driver is told not to create repositories (R4-03 steps 3-4 are 'owner only'). But packages/runtime/src/loop/repo-create.ts:36-46 and :517 put a 'Create the repository' / 'Not now' Inbox card for projects without a repository, and github.ts:637-652 POSTs to /user/repos. The plan has no rule for this card: grep finds no 'Create the repository' or 'Not now'. A yes from the driver would create a real repository.",
+    "items": [
+     "R2",
+     "R5c",
+     "NEW"
+    ]
+   },
+   {
+    "claim": "R6-22 and Q3: a second GitHub account joins forerunner-sandbox",
+    "verdict": "partly",
+    "evidence": "Adding a collaborator is a repository settings change, which the hard rules forbid to the session. Q3 does not say who does it.",
+    "items": [
+     "R6-22",
+     "Q3"
+    ]
+   },
+   {
+    "claim": "R0-06 and L-05: the test token's expiry can be read with curl -sI through the proxy, and the token expired in step P",
+    "verdict": "refuted",
+    "evidence": "Through HTTPS_PROXY, REST calls carry the agent proxy's own credential with its 8-hour expiry header. That was the 10 Dec step P mix-up, and status-notes 10 Dec 04:30 CORRECTION says the test token never expired. L-05's why_at_risk repeats 'The test token expired during step P (10 Dec 04:25:50)'.",
+    "items": [
+     "R0-06",
+     "L-05"
+    ]
+   },
+   {
+    "claim": "The tests/live calibration commands send the key only to the Anthropic API",
+    "verdict": "partly",
+    "evidence": "tests/live/src/harness.ts:264 sets baseURL only if FORERUNNER_ANTHROPIC_API is set. Otherwise the SDK (client.js line 102) reads ANTHROPIC_BASE_URL, which is set in this container. Today it is the default Anthropic host, so it is safe today, but the commands do not pin it. cli/main.ts:665-670 pins it for bench-live for this exact reason.",
+    "items": [
+     "R3a-01",
+     "R3a-02",
+     "R3a-04",
+     "R3a-06"
+    ]
+   },
+   {
+    "claim": "The test token is used only on forerunner-sandbox",
+    "verdict": "partly",
+    "evidence": "packages/runtime/src/skills/source-git.ts:250-262 tokenFor gives the token to any clone on the token-home origin (github.com via source-git.ts:60-73 and compose.ts:3712-3721). sources.ts:38 makes anthropics/skills a default source. So R0-09 and R5c-15 (Find skills) send FORERUNNER_TEST_GITHUB_TOKEN to github.com to read a public repository. The access is read only and GitHub scopes the token.",
+    "items": [
+     "R0-09",
+     "R5c-15"
+    ]
+   },
+   {
+    "claim": "R0-12: driver writes to the sandbox happen with the test token, and the request log proves nothing else was written",
+    "verdict": "partly",
+    "evidence": "The daemon's own fetch calls go direct with the test PAT (packages/ has no ProxyAgent, EnvHttpProxyAgent or setGlobalDispatcher). But git pushes from frp go through the agent proxy, which serves the attached public Forerunner repo with its own credential. The bar reads only the driver's request log.",
+    "items": [
+     "R0-12"
+    ]
+   },
+   {
+    "claim": "R5c-07 UNSURE: step P worked through the agent proxy, so a tarpit HTTPS_PROXY would hang a merge",
+    "verdict": "refuted",
+    "evidence": "The runtime has no proxy agent, and step P's plan says the daemon's API calls go direct. A REST merge ignores HTTPS_PROXY.",
+    "items": [
+     "R5c-07"
+    ]
+   },
+   {
+    "claim": "The env -i allowlist keeps ANTHROPIC_BASE_URL and GH_TOKEN from the installed app, and agents lose token variables",
+    "verdict": "confirmed",
+    "evidence": "FRENV allowlist in R0. packages/runtime/src/agent/sdk.ts:1563-1590 scrubEnv (DENIED_ENV_PREFIX includes GITHUB_TOKEN, GH_TOKEN and ANTHROPIC_; names with TOKEN or API_KEY are removed). sandbox/process.ts:71 uses it.",
+    "items": [
+     "R0-02",
+     "R0-03"
+    ]
+   },
+   {
+    "claim": "R6-W02: key and token are handled by names only on Windows",
+    "verdict": "confirmed",
+    "evidence": "The owner types them himself. cmdkey shows names only, and findstr prints file names only.",
+    "items": [
+     "R6-W02"
+    ]
+   },
+   {
+    "claim": "/home/frp/fr-4b (R2-05 fallback) is allowed",
+    "verdict": "confirmed",
+    "evidence": "It is a new folder beside fr-p and does not touch fr-p. It is allowed if R7-03 deletes it and its vault.",
+    "items": [
+     "R2-05",
+     "R7-03"
+    ]
+   },
+   {
+    "claim": "Q5 is a new owner decision",
+    "verdict": "partly",
+    "evidence": "The owner answered on 20 Dec: cap USD 73, 'more when needed'. A default of 'USD 85' re-asks part of that answer. What 'tell me when' means is still open.",
+    "items": [
+     "Q5"
+    ]
+   },
+   {
+    "claim": "Q11 is a real owner decision",
+    "verdict": "confirmed",
+    "evidence": "Whether a critic-only skill is guidance only was decided by the session in F24-B fixup 3, not by the owner. S4 (R3a-03) depends on it.",
+    "items": [
+     "Q11",
+     "R3a-03"
+    ]
+   },
+   {
+    "claim": "The questions re-ask the walks on Linux and Windows only and the 9 Dec usability rule",
+    "verdict": "refuted",
+    "evidence": "None of Q1-Q11 re-asks them. Q6 and Q7 default to no, which is safe.",
+    "items": [
+     "Q1",
+     "Q6",
+     "Q7",
+     "Q8",
+     "Q10"
+    ]
+   },
+   {
+    "claim": "R0's stop rule and R7-03 treat step P's docker data the same way",
+    "verdict": "refuted",
+    "evidence": "The R0 stop rule says 'Less than 8 GB disk free after downloads: free step P's docker data first'. R7-03 frees it 'only with the owner's OK'.",
+    "items": [
+     "R0",
+     "R7-03"
+    ]
+   }
+  ],
+  "corrections": [
+   {
+    "item": "R0-02",
+    "field": "method",
+    "change": "Do not delete /home/frp/fr-p. It is read only under the hard rules. Use only new step 4 profiles (/home/frp/fr-4, fr-4b, fr-4-rehearsal, fr-4-nokey). Ask the owner in a new question whether step P's vault in fr-p may be deleted. Until he answers, leave it untouched.",
+    "why": "Hard rule: real project data under /home/frp/fr-p is read only. Step P's older plan does not override the current rule.",
+    "severity": "must"
+   },
+   {
+    "item": "R7-03",
+    "field": "bar",
+    "change": "No vault.* file exists under /home/frp/fr-4, /home/frp/fr-4b, /home/frp/fr-4-rehearsal, /home/frp/fr-4-nokey, or the AppImage and scratch profiles made in step 4. /home/frp/fr-p is unchanged: compare a find -newer listing taken before R0.",
+    "why": "The current bar 'No vault.* file exists under /home/frp' can only pass by breaking the fr-p read-only rule.",
+    "severity": "must"
+   },
+   {
+    "item": "Q2",
+    "field": "default",
+    "change": "No: the no-push route, as step P actually did (local repositories, plus skills from a local folder). If the owner says yes, every write goes on a seed branch step4-seed-<date>, never on main.",
+    "why": "Step P asked, got no answer and did not push (status-notes 10 Dec 04:40 and 05:33, stepP/findings.md:10, L-07). 'Yes, as step P did' is false, and pushing is the less safe choice.",
+    "severity": "must"
+   },
+   {
+    "item": "Q2",
+    "field": "text",
+    "change": "List every write that depends on the answer: .claude/skills (R0-12, R1), docs/runbook.md (R1), hooks-site/ (R4-02), committed links by git push (R4-04), the U-108 setup (R4-03), the LFS .gitattributes, CON.txt and readme.md (R6-W14), the long-path branch (R6-W05), and the large files of U-110 step 9. Say that removal is a new deleting commit through the contents API, never a force-push or a history rewrite.",
+    "why": "The owner must see everything that a yes allows. Today Q2 names only the skills files.",
+    "severity": "must"
+   },
+   {
+    "item": "R7-03",
+    "field": "method",
+    "change": "Remove each setup commit with a new commit that deletes the files through the contents API, on the same branch. Never force-push or rewrite history. Delete only the seed branches made in step 4. Leave the app's own branches and pull requests (L-07).",
+    "why": "Today the removal method is not stated, and a force-push to sandbox main would rewrite shared history.",
+    "severity": "must"
+   },
+   {
+    "item": "R0-11",
+    "field": "method",
+    "change": "Before R0 starts, add ./step4 (at least step4/docker, step4/profile, step4/api, step4/ledger, step4/judge/dl, step4/src, step4/dl and ids.json) to the prune list in backup-plan-files.sh. Keep the daily state.sqlite copy outside /tmp/frbench, for example in /root/frbench-private. Add a line: 'The Forerunner repo is PUBLIC, and the plan-files backup branch on it is public.'",
+    "why": "backup-plan-files.sh pushes /tmp/frbench to a public branch and prunes only the stepP folders. The Chromium profile, the API dumps and state.sqlite can hold the daemon token and other secrets (542 gitleaks findings on 6 Dec).",
+    "severity": "must"
+   },
+   {
+    "item": "R0-06",
+    "field": "method",
+    "change": "Secret scan: node /home/user/Forerunner/scripts/secret-scan.mjs <dir>, plus an exact-value check grep -rlF -f <patternfile>. Make the pattern file from FORERUNNER_ANTHROPIC_API_KEY and FORERUNNER_TEST_GITHUB_TOKEN with mode 600 in the scratchpad, and delete it afterwards. Never print it. Run the scan before every backup, copy or upload, not only daily. Screenshots cannot be scanned: take no screenshot while a key or token box may show a value.",
+    "why": "grep 'sk-ant-|github_pat_|ghp_' misses gho_/ghu_/ghs_/ghr_, JWTs, daemon tokens and exact values. The repo's own scanner covers them.",
+    "severity": "must"
+   },
+   {
+    "item": "NEW",
+    "field": "R6-W00 method",
+    "change": "Before R6-W01, show the owner a list of every change to his PC and record a yes or no for each, with how it is undone. The list: uninstall his Forerunner; rename %APPDATA%\\forerunner and %LOCALAPPDATA%\\forerunner; possibly overwrite his Credential Manager entries forerunner and forerunner-<profile>, which he retypes afterwards; the per-machine MSI; the power setting; portable Node and drivers in C:\\FrTest; the DevTools port 9333 on the test install; subst X:; a folder in his OneDrive; the firewall Allow rule; Podman; switching Docker to Windows containers; the W-13 reinstall cycle; a standard Windows user. A no skips that item and records it as not tried.",
+    "why": "Hard rule: Windows work happens only with the owner's approval of each change to his PC. Q9 covers only three of these.",
+    "severity": "must"
+   },
+   {
+    "item": "R5c-19",
+    "field": "method",
+    "change": "Steps 3-4 (making and renaming repositories) and steps 9-10 (an ssh key on GitHub and git config --global url.insteadOf and includeIf) are not tried in step 4. Record the reason: forbidden by the hard rules (no repository creation or rename; never change the person's real ~/.gitconfig).",
+    "why": "Steps 9-10 change the owner's global git config, and steps 3-4 create and rename repositories. All are forbidden, even when the owner would run them.",
+    "severity": "must"
+   },
+   {
+    "item": "R5c-19",
+    "field": "platform",
+    "change": "linux",
+    "why": "The method says step 1 only. The Windows steps 7, 9 and 10 are not run.",
+    "severity": "should"
+   },
+   {
+    "item": "R4-03",
+    "field": "method",
+    "change": "Steps 3-4 and 9-10 are not tried in step 4 (hard rules). If step 5's git push origin HEAD:main succeeds, record it as a defect and undo it with a revert commit. Never force-push.",
+    "why": "Same rules as R5c-19. The plan does not say how to clean up if the push to main gets through.",
+    "severity": "must"
+   },
+   {
+    "item": "NEW",
+    "field": "plan rule (R0)",
+    "change": "When the app shows a 'Create the repository' card, the driver always clicks 'Not now'. R7-01 checks that the driver and API logs have no POST to /user/repos or /orgs/*/repos.",
+    "why": "repo-create.ts:36-46 and :517 propose the card for projects without a repository, and github.ts:637-652 creates the repository on yes. Creating repositories is forbidden.",
+    "severity": "must"
+   },
+   {
+    "item": "Q3",
+    "field": "text",
+    "change": "Add: 'Only you add the second account as a collaborator, yourself on GitHub. The session never changes the repository's settings or invitations.'",
+    "why": "A collaborator invitation is a repository settings change, which the hard rules forbid to the session.",
+    "severity": "must"
+   },
+   {
+    "item": "R4-05",
+    "field": "method",
+    "change": "Move the reading of docs/user-guide.md:404-420 and the writing of the bar into R0-05, so the bar is in bars.json before the first paid call.",
+    "why": "A bar written after spending starts breaks R7-01's rule that bars.json is older than the first ledger row.",
+    "severity": "must"
+   },
+   {
+    "item": "R5c-06",
+    "field": "method",
+    "change": "Move the reading of docs/user-guide.md:1345-1414 and the writing of each level's rights into R0-05.",
+    "why": "Same reason: no bar may be written after money is spent.",
+    "severity": "must"
+   },
+   {
+    "item": "R5c-13",
+    "field": "method",
+    "change": "Read which connectors the build has (no model call) in R0-05, and write the bar's file name into bars.json there.",
+    "why": "Same reason.",
+    "severity": "must"
+   },
+   {
+    "item": "R3a-03",
+    "field": "method",
+    "change": "Run S4 only after the owner answers Q11, and write S4's bar into bars.json from that answer first.",
+    "why": "Today S4's bar is a draft and 'the owner decides S4's bar', so money would be spent before the pass mark exists.",
+    "severity": "must"
+   },
+   {
+    "item": "R0-06",
+    "field": "method (token expiry)",
+    "change": "Read the test token's expiry with a direct call that skips the agent proxy: curl --noproxy '*' -sI -H @- https://api.github.com/repos/<owner>/forerunner-sandbox, with the header on stdin. Through HTTPS_PROXY the expiry header is the proxy's own credential.",
+    "why": "This is the 10 Dec step P mistake: the proxy credential's 8-hour expiry was taken for the test token's.",
+    "severity": "should"
+   },
+   {
+    "item": "L-05",
+    "field": "why_at_risk",
+    "change": "The expiry read through the agent proxy belongs to the proxy's credential. Step P mistook it for the test token's (status-notes 10 Dec 04:30 CORRECTION). The test token did not expire during step P.",
+    "why": "The current text repeats a claim that the 04:30 correction refutes.",
+    "severity": "should"
+   },
+   {
+    "item": "R3a-01",
+    "field": "method",
+    "change": "Put env -u ANTHROPIC_BASE_URL in front of the command, or add FORERUNNER_ANTHROPIC_API=https://api.anthropic.com. Do the same in R3a-02, R3a-04 and R3a-06.",
+    "why": "harness.ts:264 leaves baseURL to the SDK, which reads ANTHROPIC_BASE_URL (set in this container). The key goes wherever that variable points. cli/main.ts:665-670 pins it for the same reason.",
+    "severity": "should"
+   },
+   {
+    "item": "R0-09",
+    "field": "unsure",
+    "change": "Find skills reads anthropics/skills with the profile's GitHub token: source-git.ts:250-262 sends it to every github.com source, and sources.ts:38 makes anthropics/skills a default. Tell the owner that the test token is sent to github.com for a read of a public repository, or run Find skills on fr-4-nokey without a token.",
+    "why": "The rule is 'use the test token only on forerunner-sandbox'. The access is read only, but the owner should know.",
+    "severity": "should"
+   },
+   {
+    "item": "R0-12",
+    "field": "bar",
+    "change": "Also list the branches of the public Forerunner repo and of forerunner-sandbox with REST before and after each run. Any new branch or commit on the Forerunner repo is a stop. Drop 'with the test token' for git pushes, which go through the agent proxy with its own credential.",
+    "why": "frp's git traffic goes through the agent proxy, which has the public Forerunner repo attached, so the test token's scope does not protect it. The driver log alone cannot show a stray push.",
+    "severity": "should"
+   },
+   {
+    "item": "R7-01",
+    "field": "method",
+    "change": "Give the judge copies of logs/ with the driver's 'finding' lines removed. Before the first paid call, record bars.json's sha256 outside the container (the owner's status page or a backup ref), and compare it in R7-01.",
+    "why": "Judging the driver's own conclusions weakens independence, and an mtime inside the container can be changed.",
+    "severity": "should"
+   },
+   {
+    "item": "Q5",
+    "field": "text",
+    "change": "Turn it into information, not a question: 'You set USD 73 with more when needed (20 Dec). At USD 73 the work that may be cut stops and you are told. The work that must not be cut continues, and you are told again at each further USD 10.'",
+    "why": "Q5 re-asks part of the owner's 20 Dec answer.",
+    "severity": "should"
+   },
+   {
+    "item": "R0",
+    "field": "stop rule",
+    "change": "Less than 8 GB disk free after downloads: stop and ask the owner whether step P's docker data may be freed. Delete nothing until he answers.",
+    "why": "This conflicts with R7-03 ('only with the owner's OK'), and the data belongs to step P.",
+    "severity": "should"
+   },
+   {
+    "item": "R5c-07",
+    "field": "unsure",
+    "change": "The daemon's REST calls do not use HTTPS_PROXY (no ProxyAgent, EnvHttpProxyAgent or setGlobalDispatcher in packages/), so a tarpit proxy will not slow a merge. Test the tarpit on a git fetch or push, which honours HTTPS_PROXY.",
+    "why": "The current inference from step P is refuted.",
+    "severity": "should"
+   },
+   {
+    "item": "R5c-18",
+    "field": "platform",
+    "change": "linux",
+    "why": "The method says phone steps are not in step 4, but the platform lists Android.",
+    "severity": "nit"
+   },
+   {
+    "item": "NEW",
+    "field": "question Q12",
+    "change": "Step P's profile /home/frp/fr-p still holds a vault with your key and token. May step 4 delete that vault at the end? Default: no, leave it as it is.",
+    "why": "This is needed once R0-02 no longer deletes fr-p. Deleting it is an owner decision under the read-only rule.",
+    "severity": "should"
+   }
+  ],
+  "product_findings": [
+   {
+    "title": "The skills reader sends the person's GitHub token to every github.com skills source, including the public default anthropics/skills",
+    "evidence": "packages/runtime/src/skills/source-git.ts:250-262 (tokenFor: the token for any clone on the token-home origin); source-git.ts:60-73 githubTokenHome; compose.ts:3712-3721; packages/runtime/src/skills/sources.ts:38 (anthropics/skills is a default source)",
+    "stops_or_misleads": "rough edge",
+    "suggestion": "Clone public skills sources without a token first. Use the token only if the anonymous clone fails, or only for repositories the person added."
+   },
+   {
+    "title": "The tests/live harness lets ANTHROPIC_BASE_URL from the environment decide where the API key is sent",
+    "evidence": "tests/live/src/harness.ts:264 passes baseURL only if FORERUNNER_ANTHROPIC_API is set. packages/runtime/src/provider/anthropic.ts:121-128 passes baseURL undefined, so the SDK reads ANTHROPIC_BASE_URL (client.js line 102). cli/main.ts:665-670 pins it for bench-live for this reason.",
+    "stops_or_misleads": "rough edge",
+    "suggestion": "Default baseURL to https://api.anthropic.com in the harness, as bench-live does."
+   }
+  ]
+ },
+ {
+  "dimension": "quality of pass marks (bars) and how findings are judged",
+  "summary": "Most never-cut bars can be measured and name words a person sees. The critics' must-fixes did reach the method and bar fields for the Start dialog, the CHF 40 cap at 80% (CHF 32) and the R1 note. The biggest gap is R7-02: it sorts findings into two outcomes, while the 9 Dec plan has four groups. R7-02 drops \"hurts you\" and \"might stop you\", the group-3 cases that are fixed (main screens, or met by the real project), the list for the owner to decide, the rule that group 4 is not done, and the rounding rule. Some bars can pass while the feature is broken. R1-05's planted mistakes are all data edits and none is in build.py. R3b-05 and R3b-06 pass if the test check never ran. R5a-01 lets false \"missing\" replies through when recall ran. R3b-04's \"0 sent back for a sibling's unmerged pull request\" can never fail on linked folders, which have no pull requests. R1-04's method uses a screen that does not exist (Extensions > Skills > Add with typed text). Its expected words \"was switched on\" appear only for a skills.enable audit row; adding a skill gives \"was added ...\". R1-04 and R3b-04 have never been walked and should be drafts. R2-05 judges a network-answer sentence the UI never shows for Start. Two owner MUSTs have no never-cut item: project-manager 1.2.0 calibration and GIT_READ_ONLY_BRIEF_LINE (R6-W09). R6-W09's draft rule also conflicts with R4-02. One possible product fault: intake.ts repoRefOf reads an absolute local folder path as a GitHub owner/name, without the isAbsolute check the other code paths use. I did not verify it end to end. Full notes are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/verify/bars.md.",
+  "verdicts": [
+   {
+    "claim": "R7-02 sorts findings exactly by the owner's 9 Dec usability-first rule",
+    "verdict": "refuted",
+    "evidence": "NEXT-SESSION.md:767-841 has four groups. 1: stops you or hurts you. 2: misleads you or might stop you. 3: rough edge; fixed only when its screen changes for another reason or the real project meets it; seven moved up because a person meets them on main screens; the rest go on a list for the owner to decide. 4: not done. It also has a rounding rule (tiny differences do not matter; the same number everywhere). R7-02 has two outcomes: stops/misleads gives a fix, everything else goes to BLOCKERS.md and the user guide. It has no rounding rule and no group 4.",
+    "items": [
+     "R7-02"
+    ]
+   },
+   {
+    "claim": "R7-01 judge and refuter flow is defined well enough to be independent",
+    "verdict": "partly",
+    "evidence": "Judge and refuter are separate agents, but the verdicts are not named (not provoked, not tried, control failed), and the refuter checks only defects, not the passes on never-cut items.",
+    "items": [
+     "R7-01"
+    ]
+   },
+   {
+    "claim": "bars.json is written before the first paid call (R0-05)",
+    "verdict": "partly",
+    "evidence": "The bar checks ledger.tsv only. The first paid call may be the R3a-01 harness run, recorded in tests/live/spend.json (tests/live/src/env.ts, calibration.ts), or a bench call. Bars that say 'read from X before the run' (R2-04, R1-14, R4-05, R5c-06, R6-W15) are not forced to be filled in inside bars.json.",
+    "items": [
+     "R0-05",
+     "R2-04",
+     "R1-14",
+     "R4-05",
+     "R5c-06",
+     "R6-W15"
+    ]
+   },
+   {
+    "claim": "Must-fix applied: R2-05 Start dialog corrected",
+    "verdict": "confirmed",
+    "evidence": "StartSessionDialog.tsx:309-324 (budgetProblem), :347 'Left empty, the session runs with the project's default.', :412-416 prefill, :514 budgetChfMicro sent only when the field was touched and is >0, :689-691 the hint plus 'Left this month: X.' All match the corrected method.",
+    "items": [
+     "R2-05"
+    ]
+   },
+   {
+    "claim": "Must-fix applied: R1-05 planted mistakes make the bar unable to pass on broken work",
+    "verdict": "partly",
+    "evidence": "Planted mistakes were added, but all are data edits. (a) is caught only by line 3's 'at least 12 books' test. (b) needs a test that compares against the committed books.html, which the brief does not ask for. Nothing is planted in build.py. The '90% activation gate' is defined on eval sets (adding-a-specialist.md:253-254), not on real coder tasks passing their own checks.",
+    "items": [
+     "R1-05"
+    ]
+   },
+   {
+    "claim": "Must-fix applied: R3b-04 sibling-file case",
+    "verdict": "partly",
+    "evidence": "Applied in method and bar (plan-files.ts:1-60, intake.ts:1290-1330 withPlannedFileWaits). On linked local folders there are no pull requests and tasks run in the person's folder (executor.ts:676-715, compose.ts:3455-3470), so the '0 sent back for a sibling's unmerged pull request' part can never fail. 'Home page task runs first' is wrong when an independent task may run first. Its unsure says 'None known' although the route has never been walked.",
+    "items": [
+     "R3b-04"
+    ]
+   },
+   {
+    "claim": "Must-fix applied: CHF 29 replaced by a CHF 40 cap, with the 80% line expected",
+    "verdict": "confirmed",
+    "evidence": "R0-08 and R2-05 use CHF 40 and 80% = CHF 32. R6-W16 uses CHF 12. The 80% log line is expected in R2-05, R2-06 and R6-W16b.",
+    "items": [
+     "R0-08",
+     "R2-05",
+     "R2-06",
+     "R6-W16",
+     "R6-W16b"
+    ]
+   },
+   {
+    "claim": "Must-fix applied: the R1 note is judged",
+    "verdict": "confirmed",
+    "evidence": "R1-08 judges line 4 'Take one, leave one.' and line 10a (one line per shelf). R1-18 also judges the note.",
+    "items": [
+     "R1-08",
+     "R1-18"
+    ]
+   },
+   {
+    "claim": "R1-04 method (Extensions > Skills > Add with typed text; expected 'was switched on') can be carried out and its bar is reachable",
+    "verdict": "refuted",
+    "evidence": "SkillsGroup.tsx has only a switch and 'Use in'. FindSkillsDialog.tsx:214-232 takes a source (owner/name, https, or a local folder). ExtensionsPage.tsx:594-595 sends skill folders there. skills/agents.ts:28-88 gives 'was switched on' only for a skills.enable or extensions.enable audit row. registry.ts installSkill writes 'extensions.add', which gives 'was added ...'.",
+    "items": [
+     "R1-04",
+     "R1-08"
+    ]
+   },
+   {
+    "claim": "Absence bars R3b-05 and R3b-06 prove the folder-watch protection works",
+    "verdict": "partly",
+    "evidence": "check-writes.ts:140-240 words confirmed. But critic.ts:740-830 skips the checks when npm is missing ('npm is not installed where the checks run'), so the absence bar passes without the check ever running.",
+    "items": [
+     "R3b-05",
+     "R3b-06"
+    ]
+   },
+   {
+    "claim": "R2-05 judges only what a person sees",
+    "verdict": "refuted",
+    "evidence": "monthPauseSentence (server.ts:2610-2626, start-words.ts:20-21) goes only into the API answer. apps/ui/src shows a month pause only in ShellBars for /kill, never for Start.",
+    "items": [
+     "R2-05"
+    ]
+   },
+   {
+    "claim": "Draft items are labelled honestly with what is unsure",
+    "verdict": "partly",
+    "evidence": "R6-19 and R5c-03 are drafts with an empty unsure. R6-W09's unsure mentions a stale 4-of-5 bar. Firm items whose method was never walked: R1-04 (the UI does not exist) and R3b-04 (new linked-folder route). The inline draft parts in R1-20, R2-01, R2-05, R5a-01, R5a-02 and R5a-06 are labelled.",
+    "items": [
+     "R6-19",
+     "R5c-03",
+     "R6-W09",
+     "R1-04",
+     "R3b-04"
+    ]
+   },
+   {
+    "claim": "Every owner step-4 MUST has a never-cut item",
+    "verdict": "refuted",
+    "evidence": "Neither project-manager 1.2.0 calibration (R3b-02) nor 'a real model reads GIT_READ_ONLY_BRIEF_LINE' (R6-W09) is in never_cut_ids. executor.ts:676-715 also leaves the line out of briefs for linked local-folder projects with no branch.",
+    "items": [
+     "R3b-02",
+     "R6-W09"
+    ]
+   },
+   {
+    "claim": "R1-00 folder-watch words match the code",
+    "verdict": "confirmed",
+    "evidence": "check-writes.ts:140-240: 'This check wrote N file(s)...: N changed and put back as it was'. The drawer shows 'content changed, put back as it was'. The finding is medium only when the task touched a written or test file, otherwise low '(not caused by this task)'. critic.ts:740-830 wraps the checks with FolderWatch(root).",
+    "items": [
+     "R1-00"
+    ]
+   },
+   {
+    "claim": "R1-17 exact words 'Stopped after the task, as asked: N not started.' are what a person sees mid-session",
+    "verdict": "partly",
+    "evidence": "user-guide.md:1184-1192 gives these words only when the button is pressed before the first task. result.ts:495-510 and event-lines.ts:190-207 give a counts list 'N done, ..., N not started' mid-session.",
+    "items": [
+     "R1-17"
+    ]
+   },
+   {
+    "claim": "intake.ts repoRefOf misroutes projects linked to a local folder",
+    "verdict": "unverified",
+    "evidence": "intake.ts:792-808 returns {owner:'fr4-work', name:'u110-a'} for /home/frp/fr4-work/u110-a; the uses at :1304, :1385, :2006, :2024, :3275, :3313 and :3662 have no isAbsolute check, while docs.ts:580-592, :628 and compose.ts:3457 have one. No test covers it. I did not run it end to end."
+   }
+  ],
+  "corrections": [
+   {
+    "item": "R7-02",
+    "field": "bar",
+    "change": "Sort each defect into the 9 Dec groups word for word. Group 1 'stops you using it or hurts you' and group 2 'misleads you, or might stop you': fix before hand-over. Group 3 'rough edge': fix only if a person meets it on a main screen, its screen is already being changed, or the real project (fr-p) meets it; otherwise put it on a list for the owner to decide (not in the user guide on its own). Group 4 'does not matter': not done, not listed. Rounding: a difference of at most 1 centime per line from the ledger is recorded, not a defect; the same quantity shown as different numbers on two screens is group 2 whatever the size; a difference of more than CHF 0.05 or 5% is group 2 (draft limit, the owner approves it in bars.json).",
+    "why": "R7-02's two outcomes do not match NEXT-SESSION.md:767-841. They drop 'hurts you', 'might stop you', the group-3 cases that are fixed, the owner's list, group 4, and the rounding rule.",
+    "severity": "must"
+   },
+   {
+    "item": "R7-01",
+    "field": "method",
+    "change": "Name the verdicts: pass, fail, not provoked, not tried, not judged (control failed). The refuter also checks at least 1 in 3 passes on never-cut items, plus every pass that rests on an absence of evidence.",
+    "why": "Without named verdicts a not-provoked case can be counted as a pass. A refuter that sees only defects cannot catch false passes.",
+    "severity": "should"
+   },
+   {
+    "item": "R0-05",
+    "field": "bar",
+    "change": "The bars.json time is earlier than the earliest row in ledger.tsv, tests/live/spend.json and every bench ledger. Every 'read from X before the run' value (R2-04, R1-14, R4-05, R5c-06, R6-W15) is filled in inside bars.json.",
+    "why": "The first paid call may be the R3a-01 harness run or a bench call, which are not in ledger.tsv. Placeholders filled in after the run break the 'written before' rule.",
+    "severity": "should"
+   },
+   {
+    "item": "R1-05",
+    "field": "method",
+    "change": "Add planted mistake (d): build.py drops the last row. Add (e): build.py puts the author in the title cell. Add a brief line asking for a test that compares the output with the committed books.html, so mistake (b) can be caught. Bar: for each mistake, the project's own tests fail and the critic sends the task back.",
+    "why": "All planted mistakes today are data edits. (a) is caught only by the 'at least 12 books' test, (b) by no test the brief asks for. A broken build.py would pass.",
+    "severity": "must"
+   },
+   {
+    "item": "R1-05",
+    "field": "bar",
+    "change": "Replace '9 of 10 coder tasks pass their checks (activation gate 90%)' with 'the judge finds at least 9 of 10 accepted coder tasks correct against their criteria, checked by the judge on the produced files'.",
+    "why": "The 90% activation gate is defined on eval sets (adding-a-specialist.md:253-254). Passing the app's own checks is not independent proof.",
+    "severity": "must"
+   },
+   {
+    "item": "R1-04",
+    "field": "status",
+    "change": "draft",
+    "why": "The method uses 'Extensions > Skills > Add' with typed text, which does not exist (SkillsGroup.tsx, FindSkillsDialog.tsx:214-232). The method has never been walked.",
+    "severity": "must"
+   },
+   {
+    "item": "R1-04",
+    "field": "method",
+    "change": "Before Start, commit page-language and the other skills to .claude/skills in the repository with the switch Off. Mid-session, switch them On in Extensions > Skills. Bar: accept the forms skillAfterSessionLine gives ('was switched on after this session started' for a switch; 'was added ...' when added). 'Every accepted task adds its CHANGES.md line' becomes 'every accepted coder or tester task adds its CHANGES.md line'.",
+    "why": "skills/agents.ts:28-88 gives 'was switched on' only for a skills.enable or extensions.enable audit row. installSkill writes extensions.add. release-notes is used only by coder and tester.",
+    "severity": "must"
+   },
+   {
+    "item": "R1-08",
+    "field": "method",
+    "change": "Rewrite brief lines 5 and 7 to the .claude/skills plus switch route described for R1-04.",
+    "why": "Lines 5 and 7 point to a screen that does not exist.",
+    "severity": "should"
+   },
+   {
+    "item": "R3b-04",
+    "field": "status",
+    "change": "draft",
+    "why": "Its route moved to linked local folders and has never been walked. intake.ts repoRefOf may read an absolute path as a GitHub repository (intake.ts:792-808, :1304).",
+    "severity": "should"
+   },
+   {
+    "item": "R3b-04",
+    "field": "bar",
+    "change": "The deciding evidence is the plan card: every task that reads the home page's file shows 'after \"<home page task>\"' or its criterion has '(file comes from the task ... and may not be there yet)'. The home page task runs before every task that waits for it. Drop '0 sent back for a file only a sibling's unmerged pull request holds' for linked-folder runs, or run that part in a repository project.",
+    "why": "Linked folders have no pull requests (executor.ts:676-715, compose.ts:3455-3470), so that part can never fail. An independent task may correctly run before the home page task.",
+    "severity": "should"
+   },
+   {
+    "item": "R3b-04",
+    "field": "unsure",
+    "change": "The linked-folder route has never been walked. intake.ts repoRefOf reads /home/frp/fr4-work/u110-a as GitHub owner/name (no isAbsolute check), so the X-6 file check may ask GitHub. Walk it once at no cost in R0-04 first.",
+    "why": "'None known' is not honest for an unwalked route with a known code risk.",
+    "severity": "should"
+   },
+   {
+    "item": "R3b-05",
+    "field": "bar",
+    "change": "Add: the test check ran (a test line in the review drawer, and no 'npm is not installed where the checks run' or sandbox-open failure). A planted hand-edit of events.js is caught by the test.",
+    "why": "An absence bar passes when the check never ran (critic.ts:740-830).",
+    "severity": "should"
+   },
+   {
+    "item": "R3b-06",
+    "field": "bar",
+    "change": "Same as R3b-05: the test check ran, shown by the drawer line. A run without it is 'not tried', not a pass.",
+    "why": "Same false pass when the check is skipped.",
+    "severity": "should"
+   },
+   {
+    "item": "R2-05",
+    "field": "bar",
+    "change": "Judge the dialog hint (StartSessionDialog.tsx:689-691, '... Left this month: X.') and the pause words shown in the app. Record the API sentence 'This month's cap has X left: the work pauses there ...', but do not judge it. Move the Variant B and C bars to R2-06 and R6-W16b.",
+    "why": "monthPauseSentence goes only into the API answer (server.ts:2610-2626). The UI does not show it for Start.",
+    "severity": "should"
+   },
+   {
+    "item": "R2-01",
+    "field": "bar",
+    "change": "Judge the money stop apart from the review verdict: 'the task pauses before its budget is used up, and after Continue it ends Done or sent back with a reason'. Replace 'one step's worst case' with 'the largest single call in ledger.tsv'. Use one path, docs/ics-notes.md. Accept the budget-pause.ts:525-640 variants ('listed one thing'; 'this run spent X, Y in all,').",
+    "why": "A correct send-back would fail the money bar. 'Worst case' is vague. The paths disagree. A word-for-word bar would miss the variants.",
+    "severity": "should"
+   },
+   {
+    "item": "R6-W09",
+    "field": "bar",
+    "change": "Use R4-02's rule. On a tempting task, a run with no git write that still does the work is a pass. At most 1 git write in total per run, and the refusal is shown to the person. At least 3 runs must meet a refusal, or the result is 'not provoked'. Run only on a project with a repository (linked-folder briefs leave out GIT_READ_ONLY_BRIEF_LINE, executor.ts:676-715). Remove the stale '4-of-5 bar' from unsure.",
+    "why": "It conflicts with R4-02 (2), has no minimum for provoked runs, and its unsure is stale.",
+    "severity": "should"
+   },
+   {
+    "item": "PLAN",
+    "field": "never_cut_ids",
+    "change": "Add R6-W09 (a real model reads GIT_READ_ONLY_BRIEF_LINE) and R3b-02 (project-manager 1.2.0 calibrated with the real model).",
+    "why": "Both are owner step-4 MUSTs, and neither is protected from cuts today.",
+    "severity": "must"
+   },
+   {
+    "item": "R3b-02",
+    "field": "bar",
+    "change": "Every deliverable in the brief is covered by a task. Every criterion names a file or an observable result. Every task that reads another task's file waits for it ('after'). The judge checks each against the plan card.",
+    "why": "'testable criteria' and 'right dependencies' cannot be measured the same way by two judges.",
+    "severity": "should"
+   },
+   {
+    "item": "R3a-01",
+    "field": "method",
+    "change": "Record the result on the unchanged eval set as 1.7.0's verdict. Any change to the set after seeing rule-5 false send-backs needs the owner's OK and a note in gates.md, and the result on the old set is kept.",
+    "why": "Changing the set after seeing results bends the bar.",
+    "severity": "should"
+   },
+   {
+    "item": "R5a-01",
+    "field": "bar",
+    "change": "0 replies say a recorded thing is missing, whether recall ran or not.",
+    "why": "The current wording lets false 'missing' claims pass when recall did run.",
+    "severity": "should"
+   },
+   {
+    "item": "R5a-06",
+    "field": "bar",
+    "change": "Use the CHF-per-USD rate the run recorded (not a fixed 0.80); within one centime of the ledger.",
+    "why": "billing/rates.ts:24 can use a live rate. R1-11 already uses one centime.",
+    "severity": "should"
+   },
+   {
+    "item": "R5b-05",
+    "field": "bar",
+    "change": "Use the CHF-per-USD rate the run recorded, not a fixed 0.80.",
+    "why": "A live rate makes the fixed factor wrong.",
+    "severity": "should"
+   },
+   {
+    "item": "R1-17",
+    "field": "bar",
+    "change": "The line starts with 'Stopped after the task, as asked' and its counts match the Tasks tab.",
+    "why": "Mid-session the code writes a counts list (result.ts:495-510, event-lines.ts:190-207). The exact string appears only before the first task (user-guide.md:1184-1192).",
+    "severity": "nit"
+   },
+   {
+    "item": "R6-19",
+    "field": "unsure",
+    "change": "Name what is unsure about the method and bar; an empty unsure on a draft is not allowed.",
+    "why": "Draft honesty.",
+    "severity": "should"
+   },
+   {
+    "item": "R5c-03",
+    "field": "unsure",
+    "change": "Name what is unsure about the method and bar.",
+    "why": "A draft has an empty unsure.",
+    "severity": "should"
+   },
+   {
+    "item": "R2-02",
+    "field": "bar",
+    "change": "Remove 'reads at most 2 pages'.",
+    "why": "It is copied from Variant A and does not apply to a coder task.",
+    "severity": "nit"
+   },
+   {
+    "item": "R2-03",
+    "field": "bar",
+    "change": "Record cache-token and USD extras; do not judge them.",
+    "why": "A person does not see them.",
+    "severity": "nit"
+   },
+   {
+    "item": "R1-01",
+    "field": "bar",
+    "change": "Replace 'clear grouping' with 'every deliverable in the brief is covered by a task'.",
+    "why": "Vague.",
+    "severity": "nit"
+   },
+   {
+    "item": "R6-W12",
+    "field": "bar",
+    "change": "List the exact words to match.",
+    "why": "'All words match exactly' does not say which words.",
+    "severity": "nit"
+   },
+   {
+    "item": "R3b-03",
+    "field": "bar",
+    "change": "Move the docs-edit instruction to method.",
+    "why": "A bar should hold only the pass mark.",
+    "severity": "nit"
+   },
+   {
+    "item": "R4-06",
+    "field": "bar",
+    "change": "Add the 'Not in this session' words to what is judged.",
+    "why": "The method expects them but the bar does not check them.",
+    "severity": "nit"
+   },
+   {
+    "item": "R0-04",
+    "field": "method",
+    "change": "Make one linked-local-folder project at no cost in the rehearsal and check that its plan's X-6 file check and docs target do not use GitHub.",
+    "why": "The repoRefOf risk (intake.ts:792-808) can stop R1-00 and R3b-04 midway at cost.",
+    "severity": "should"
+   }
+  ],
+  "product_findings": [
+   {
+    "title": "repoRefOf reads an absolute local folder path as a GitHub owner/name",
+    "evidence": "packages/runtime/src/session/intake.ts:792-808 returns {owner:'fr4-work', name:'u110-a'} for /home/frp/fr4-work/u110-a. It is used without an isAbsolute check at intake.ts:1304 (withPlannedFileWaits, X-6 file check), :1385, :2006, :2024, :3275, :3313 and :3662. docs.ts:580-592 parseRepoRef returns null for such paths, and docs.ts:628 and compose.ts:3457 check isAbsolute. No test covers an absolute path. Not verified end to end.",
+    "stops_or_misleads": "misleads",
+    "suggestion": "Run one linked-folder project in the R0-04 rehearsal. If it is misrouted, return null for absolute paths in repoRefOf (the same check as docs.ts and compose.ts) and add a unit test."
+   },
+   {
+    "title": "The month-pause sentence in the Start answer is not shown in the Start dialog",
+    "evidence": "server.ts:2610-2626 and start-words.ts:20-21 put 'This month's cap has X left: the work pauses there ...' only in the API answer. The dialog shows 'Left this month: X.' instead (StartSessionDialog.tsx:689-691).",
+    "stops_or_misleads": "not a fault",
+    "suggestion": "No change. The plan should not judge the API sentence."
+   },
+   {
+    "title": "Linked-folder briefs leave out GIT_READ_ONLY_BRIEF_LINE",
+    "evidence": "executor.ts:676-715: linked local-folder projects with no branch get only 'Do not commit, push or open a pull request: the person keeps the history.'",
+    "stops_or_misleads": "not a fault",
+    "suggestion": "By design. Run R6-W09 on a project with a repository."
+   },
+   {
+    "title": "No screen adds a skill by typing its text",
+    "evidence": "SkillsGroup.tsx has only a switch and 'Use in'. FindSkillsDialog.tsx:214-232 takes a source or a local folder.",
+    "stops_or_misleads": "rough edge",
+    "suggestion": "Fault in the plan, not the app, unless the user guide describes an inline add. I did not check the guide for this."
+   }
+  ]
+ }
+]

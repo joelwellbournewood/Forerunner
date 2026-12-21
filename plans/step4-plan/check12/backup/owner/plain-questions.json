@@ -1,0 +1,99 @@
+[
+ {
+  "id": "Q1",
+  "topic": "Windows",
+  "question": "Can you connect your PC to this session for one 4–6 hour window, staying near it for the whole window (about 40–60 minutes of it is your hands-on time)?",
+  "why": "Windows can't be tested without your PC. Route A needs about 40–60 minutes of your hands-on time, and you stay near the PC for the whole window. Route C, where you walk a checklist, takes about 150–200 minutes for the must-have checks and 5–7 hours for all of them.",
+  "default": "The Linux runs go ahead. Windows waits until you name a time, and the hand-over waits for the Windows run, because you made Windows part of step 4. When you name a time, I try route A first and switch to route C if A's 10-minute test fails. If no time is found, I ask you again; I never hand over quietly without Windows.",
+  "list": [
+   "If yes: name a day that suits you.",
+   "If yes: read me the Forerunner version on your PC, so I can put it back afterwards (I'll tell you where to read it)."
+  ]
+ },
+ {
+  "id": "Q2",
+  "topic": "Set-up files in your test repository",
+  "question": "May I (not the app) put set-up files on the main branch of your forerunner-sandbox repository, and add one clashing change to a task's branch so the app shows its conflict card? One yes covers both. For example: skill files the app reads, your own runbook (to see it is kept when the app updates the project documents), a file with a very long path, and files with names Windows reserves. Each would be listed. The files on main are taken out with an undo commit (the two Windows ones right after their checks, the others at the end), never by rewriting history; the task with the clashing change is left unmerged for you to decide.",
+  "why": "Your rule lets only the app's own work write to forerunner-sandbox. Without a yes, some steps can't be tried: skills read from the repository, keeping your own runbook when the app updates the documents, the conflict card, Windows long paths and reserved names. With a yes, those two Windows checks cost about USD 0.20, counted in the plan's total as if you say yes.",
+  "default": "No. I commit nothing there: skills come from a local folder, the test projects are made by the app, and the steps that need a commit are recorded as not tried. Whatever you answer, the app's own work stays on forerunner-sandbox: the real-project run and the money stops merge their work into main, as in step P, and one targeted check merges one small change; the sandbox lab's pull requests are left open; the Windows run opens pull requests, left open unless two people working together is tested (then their tasks are merged), and one status issue. Nothing a fault writes there is undone without your yes."
+ },
+ {
+  "id": "Q3",
+  "topic": "Two people working together",
+  "question": "Do you have a second GitHub account that could join forerunner-sandbox, so two people working together can be tested? You would add it yourself on GitHub; I never change the repository's settings or invitations.",
+  "why": "It is the only way to see two real people on one project. With a yes it costs about USD 1.20, counted in the plan's total as if you say yes.",
+  "default": "Not tested; the automated two-person test stands in."
+ },
+ {
+  "id": "Q4",
+  "topic": "Claude subscription sign-in",
+  "question": "Will you sign in with your Claude subscription on the PC, so that route is tested? You type it yourself, never in chat.",
+  "why": "Step 4 otherwise uses only the API key. With a yes it costs about USD 0.10, counted in the plan's total as if you say yes. Even with a yes, the subscription check on Windows is in the cut list (step 7 under 'If money or time runs short'), so it can be cut if money or time runs short.",
+  "default": "Not tested; the hand-over lists it as not tried."
+ },
+ {
+  "id": "Q8",
+  "topic": "Voice",
+  "question": "Do you want voice checked on your PC? It takes about 5 minutes of speaking into the microphone, and the voice download is several gigabytes.",
+  "why": "Voice needs a real microphone. The last voice install on Windows failed, and its fix has never been tried there. With a yes it costs about USD 0.05, counted in the plan's total as if you say yes.",
+  "default": "Not in step 4; it stays on your own walk."
+ },
+ {
+  "id": "Q9",
+  "topic": "Changes on your PC",
+  "question": "Which of these changes may I make on your PC? Each has an undo at the end, and you can refuse any one.",
+  "list": [
+   "the sleep setting (so the PC stays awake)",
+   "Remote Control turned on, with the folder C:\\FrTest shared",
+   "the folder C:\\FrTest itself",
+   "a setting that points the test at its own profile, so your data is left alone",
+   "Windows Credential Manager entries named forerunner-step4",
+   "the test build installed over yours, and your build put back afterwards",
+   "the uninstall and reinstall cycle of the test install: the app is removed and put back; your projects, settings and keys stay, but the uninstall also deletes downloads in the install folder, such as voice; if you have voice there, you choose first: a copy kept and put back, or that uninstall skipped",
+   "the DevTools port on the test install: a local connection that lets the test drive the app's window, open only during the walk and closed at the end; while it is open, any program on your PC could drive the window",
+   "Docker Desktop switched to Windows containers and back",
+   "the sandbox image removed, if its download must be seen",
+   "Focus (Do Not Disturb) turned off, so notifications show",
+   "a drive letter X: pointed at a folder",
+   "a folder in your OneDrive",
+   "the firewall rule removed and added again",
+   "Podman installed",
+   "using a standard Windows account, if you already have one",
+   "the voice download in the test install's folder, only if you say yes to voice"
+  ],
+  "why": "Your rule: nothing changes on your PC without your yes to that change.",
+  "default": "I show you this list again before the Windows set-up starts and make only the changes you approve then. A check whose change you refuse is recorded as not tried."
+ },
+ {
+  "id": "Q10",
+  "topic": "Time",
+  "question": "Step 4 needs about 57.25 hours of session time: about 42.75 hours of runs and 14.5 hours of fixes first, plus about 4–6 hours for each fault found during step 4. The weekly allowance may pause work until it resets on Sunday 27 Dec. Is it fine that the hand-over moves from about 23 Dec to about 29–31 Dec, or later if more fixes are needed?",
+  "why": "The fixes and the checks that must run don't fit in fewer days.",
+  "default": "The hand-over moves. If you say no, I drop the checks that may be cut, in the order listed under 'If money or time runs short', and hand over at the earliest date that still allows the fixes and the must-run checks. That is still after 23 Dec, because those alone need more days."
+ },
+ {
+  "id": "Q11",
+  "topic": "Review-only skills",
+  "question": "Should the reviewer send work back when a review-only skill reads like a rule? For example: \"Every page has a meta description.\"",
+  "why": "The app treats it as guidance today; a real model will show what that looks like.",
+  "default": "The second case is not run, and the app keeps treating such skills as guidance.",
+  "list": [
+   "If yes: I record whether the reviewer sends the work back; it is not judged pass or fail, and the app is not changed in step 4.",
+   "If no: the second case still runs, and I record whether the reviewer takes the skill as guidance only; it is not judged pass or fail."
+  ]
+ },
+ {
+  "id": "Q12",
+  "topic": "The step P profile",
+  "question": "The profile from step P still holds a vault with your Claude API key and GitHub token. May I delete that vault at the end?",
+  "why": "Your rule makes the real project data from step P read-only, so I don't touch it without your word.",
+  "default": "No: it stays as it is, and your rule that step P's data is read-only holds."
+ },
+ {
+  "id": "Q13",
+  "topic": "Anthropic's public skills",
+  "question": "May the test token be used to read Anthropic's public skills repository? The app's Find skills does this by itself on a profile that holds the token, because that source is listed by default.",
+  "why": "Your rule allows the test token only on forerunner-sandbox. Switching a skill off and the plan card's skills are checked either way, with a skill from a local folder. With a yes, fetching a skill costs about USD 0.30, counted in the plan's total as if you say yes.",
+  "default": "No, and your rule holds: the test token is used only on forerunner-sandbox. Find skills is then tried on a profile without the token, and the default source is removed before any search on the token profile."
+ }
+]

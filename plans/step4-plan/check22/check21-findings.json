@@ -1,0 +1,119 @@
+{
+ "planCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "items[R3a-01].method start condition (check 21) and runs[R3a].setup",
+    "problem": "The clean-tree condition is worded so that it applies before every R3a call. But every live call writes the git-tracked ledger tests/live/spend.json. After R3a-01's first call, `git status --porcelain` prints ` M tests/live/spend.json`, so read literally the condition stops R3a-02, R3a-03 and R3a-06. It also blocks the stop rule's 'fix with a failing test, re-run the subset', because a fix commit changes HEAD.",
+    "evidence": "Plan: \"before any call of R3a (R3a-01, R3a-02, R3a-03 and R3a-06 all run with cd /home/user/Forerunner), `git -C /home/user/Forerunner rev-parse HEAD` must print 300fd2d7... and `git -C /home/user/Forerunner status --porcelain` must print nothing; else R3a stops before any call\". /home/user/Forerunner/tests/live/src/ledger.ts:7-8: \"the cap check reads it before every call, and every call appends to it afterwards\". tests/live/spend.json is tracked (1133 rows, USD 12.4189). /home/user/Forerunner/tests/live/.gitignore ignores only '.spend.json.*.tmp'. Porcelain prints 0 lines now, before any call.",
+    "fix": "Say the check runs once, before R3a-01's first call. For later R3a calls, allow only ` M tests/live/spend.json` in porcelain, and allow HEAD to be 300fd2d7 or a fix commit recorded under the stop rule. Make the same change in runs[R3a].setup.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "items[R2-05].method (never cut, Linux, fr-4): the restart at 'spend plus CHF 0.40' and the task-budget-form restart",
+    "problem": "This is the Linux sibling of the R6-W16b fix (P3), and it was not brought in line. 'cancel and start again' never says how. It does not say to press Stop now, cancel the task, or make a new task with the same text, so 'start again' has no task to start. A month-scope cap raise to spend+0.40 also needs 'Confirm on this device', and fr-4's stop-and-ask rule covers that raise, but here 'Confirm on this device' is tied only to the end-of-item raise. If the task is not cancelled, the paused task's open card can wake on the raise (wakeBudgetWaitsDetailed runs before every Start). A no_progress card becomes a question instead of waking.",
+    "evidence": "R2-05: \"...'less than its first step may cost (CHF F), so it pauses before that step.', cancel and start again with spend plus CHF 0.40.\" and \"cancel the run, wait 65 s and start again\" and \"The retry at spend plus CHF 0.40 starts the same way. Raise the cap at the end in Settings ('Confirm on this device').\" R6-W16b, by contrast: \"Stop now, cancel that task, make a new task with the same text (the cancelled one stays cancelled), wait 65 s and press Start\" and \"Setting CHF 0.40 is a raise and asks 'Confirm on this device' (packages/commands/src/commands/budget.ts:277-284)... If it cannot be confirmed, stop and ask\". Code: wt-s4-join packages/runtime/src/session/budget-card.ts:666 (no_progress branch) and :810.",
+    "fix": "Use R6-W16b's wording in both R2-05 restart branches: Stop now if the session still runs, cancel that task, set spend+0.40 (a raise: 'Confirm on this device'; if it cannot be confirmed, stop and ask, and that variant counts as not run), make a new task with the same text, wait 65 s, press Start.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "items[R6-W16b].method: restart branches after the first Start",
+    "problem": "Both restart branches cover only 'too little to wrap up'. R2-05, whose sentences the R6-W16b bar requires word for word, also lists the other pause line, 'less than its first step may cost (CHF F)'. If the PC shows that line, the method gives no step to take. The bar cannot pass then, because no wrap-up line follows that pause.",
+    "evidence": "R6-W16b: \"if it is the task-budget form, start again as the 'too little to wrap up' step below says\" and \"If the first line says 'too little to wrap up', start again this way (check 21)\". No 'first step may cost' appears in the R6-W16b method or bar. R6-W16b bar: \"The sentences of R2-05 Variant A word for word, on the PC\". The line exists in code: wt-s4-join packages/runtime/src/session/budget-pause.ts:580 \"less than its first step may cost (${chf(line.firstCallUsdMicro)}), so it pauses before that step.\"",
+    "fix": "Make the restart start: \"If the first line says 'too little to wrap up' or 'less than its first step may cost', start again this way\".",
+    "severity": "should_fix"
+   },
+   {
+    "where": "items[R6-W16b].method: the verdict when a raise cannot be confirmed",
+    "problem": "The same PC behaviour gets two different verdicts. If the 0.40 raise cannot be confirmed with 'Confirm on this device', that variant is 'not run, not failed'. If the raise to CHF 12 cannot be confirmed, it is 'a failed check (Variant C)'. Both test whether a month-cap raise can be confirmed on the PC's own device. As written, a failed confirmation found early is not counted against Variant C.",
+    "evidence": "\"Setting CHF 0.40 is a raise and asks 'Confirm on this device'... If it cannot be confirmed, stop and ask, as for the raise to CHF 12; that variant counts as not run, not failed.\" versus \"If the raise to CHF 12 cannot be confirmed on the PC (check 17): that is a failed check (Variant C), and the stop-and-ask applies\". The bar says: \"this is where Variant C (the raise confirmed on the PC's own device) is judged\".",
+    "fix": "Keep the lead's 'Variant A counts as not run' and add: 'and Variant C is recorded as failed (the same confirmation)'. Otherwise, say why the 0.40 confirmation is not evidence for Variant C.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "items[R0-03].method step 4",
+    "problem": "The method names the wrong helper file. The R0-03 status and the evidence folder show that lib4.cjs was written and used.",
+    "evidence": "R0-03: \"4. lib.cjs (step P's) injects window.__FORERUNNER__ = {...}\". The file used is /tmp/frbench/step4/drive/lib4.cjs.",
+    "fix": "Change 'lib.cjs (step P's)' to 'drive/lib4.cjs'.",
+    "severity": "nit"
+   },
+   {
+    "where": "items[R3a-02].method, first lines",
+    "problem": "The method still calls the done live-8 file a draft that R0-10 will build, which contradicts the sentence just before it. A space is also missing after 'green).'.",
+    "evidence": "\"...joined there; CI run 50757368246 green).The file tests/live/test/live-8-critic-skills.live.test.ts is built in R0-10 as follows (draft).\" The file exists at /home/user/Forerunner/tests/live/test/live-8-critic-skills.live.test.ts (8625 B, HEAD 300fd2d7).",
+    "fix": "Change to \"green). The file tests/live/test/live-8-critic-skills.live.test.ts (built in R0-10) does the following:\".",
+    "severity": "nit"
+   },
+   {
+    "where": "owner/coverage.json top-level 'commit'",
+    "problem": "The owner coverage file still records the old app commit. The plan records 037648c9. The page does not show this field.",
+    "evidence": "owner/coverage.json commit = a08c96180b6100f772b38f79de745bc7de1b0ddf; plan.v4.json commit = 037648c9803e0c8816a7aff4ef80bd3c26622a38.",
+    "fix": "Set owner/coverage.json commit to 037648c9803e0c8816a7aff4ef80bd3c26622a38, or drop the field.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ },
+ "pageCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "plan.v4.json R6-W16b method and bar (restart branch), against the same method's CHF 12 branch and R2-05 route (i)",
+    "problem": "The same thing seen on the PC (a cap raise that cannot be confirmed) gets three different verdicts. After a restart it is 'not run, not failed' with a stop-and-ask. In the O1 reset it means only '80% words not seen', then the run goes on. At CHF 12 it is a failed check (Variant C). On Linux route (i) it fails R2-05. The restart's raise uses the same 'Confirm on this device' path as Variant C (budget.ts:277-284), so calling it 'not run' can hide the defect Variant C exists to catch.",
+    "evidence": "Restart: 'Setting CHF 0.40 is a raise and asks 'Confirm on this device' (packages/commands/src/commands/budget.ts:277-284 ...). If it cannot be confirmed, stop and ask, as for the raise to CHF 12; that variant counts as not run, not failed.' CHF 12: 'If the raise to CHF 12 cannot be confirmed on the PC (check 17): that is a failed check (Variant C), and the stop-and-ask applies'. Reset: 'or the raise could not be confirmed ... record 'Windows 80% words not seen' ... and go on to cancel the small task and raise the cap to CHF 12.' R2-05: 'there a raise that cannot be confirmed fails R2-05'.",
+    "fix": "Give one verdict for a raise that cannot be confirmed on the PC: record it as a Variant C failure (a finding) wherever it happens, the restart's raise and the reset's raise included, and keep the stop-and-ask. Or state in the bar why the restart's raise, unlike the CHF 12 raise, is not evidence about Variant C.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json R0-09 bar; page coverage row 'Start the Linux AppImage instead of the package' (page line 95)",
+    "problem": "R0-09's bar still asks that fr doctor show no failed item. On this machine that cannot pass: it is the same root cause as check20 plan finding 1, and that finding was fixed only in R0-01. The AppImage's doctor run has already shown failed items. The page still promises 'run the health check' as part of a passing check.",
+    "evidence": "Bar: 'AppImage starts to the setup assistant; fr doctor no failed item.' /tmp/frbench/step4/logs/r009-appimage-fr-doctor.txt (10:08:12Z): '!!  pnpm               not found', '!!  config'. findings.md line 29 (10:10:53Z, R0-09): 'The AppImage's bundled CLI shows the same fr doctor results as the .deb (R0-01 findings) ... '!! pnpm not found''.",
+    "fix": "Change R0-09's bar as R0-01's was changed: list the doctor items that must hold and name the known notes (pnpm, config, the voice-folder wording) as known faults, or drop fr doctor from the bar. Make the page row's 'run the health check' agree.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json R0-09 method step (2) and unsure; page coverage row 'Check for updates; installing over an older version keeps your projects' (page line 238) and R0-09 How/Passes (page lines 322-323)",
+    "problem": "The Linux update check is ordered 'before the purge in R0-01'. R0-01 is done, its purge was not redone (P2), and the new .deb was already installed over step P's version at 07:07. As written, the step can no longer be done in that order. The plan does not say whether the old .deb will be reinstalled over the proven build, which would undo R0-01's identity proof unless it is repeated. The page still tells the owner the update is tested on Linux.",
+    "evidence": "Method: '(2) Draft: before the purge in R0-01, make a project on a scratch profile ... on step P's installed version, install the new .deb over it'. /tmp/frbench/step4/logs/install.log:14 'Unpacking forerunner (1.0.4) over (1.0.4) ...'. R0-01 status: 'done on 21 Dec, 09:13-09:26 UTC'. Page: 'Install the new build over the older one on Linux and on your PC'; 'update an old version'; 'update keeps projects'.",
+    "fix": "Either record the Linux update check as not tried, with Windows R6-W13 carrying it (the plan's own unsure fallback), and say so on the page ('on your PC'), or write the new order: reinstall step P's .deb on a scratch profile, install the 037648c9 .deb over it, then repeat R0-01's identity check and record the sha256 values again.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json R6-W16b method (restart branch)",
+    "problem": "'Setting CHF 0.40' says the cap is CHF 0.40. The sentence before it sets the cap to the spend plus CHF 0.40.",
+    "evidence": "'set 'Monthly spending cap' to that spend plus CHF 0.40. Setting CHF 0.40 is a raise and asks 'Confirm on this device''",
+    "fix": "Write 'Setting the spend plus CHF 0.40 is a raise ...', as the bar does ('the restart's raise to the spend plus CHF 0.40').",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json R6-W16b bar; page R6-W16b Passes (page line 722)",
+    "problem": "In the new restart branch the first task pauses, is cancelled, and a new task then runs and spends. 'After the pause' does not say which pause is meant, so the restart branch's own spending could read as a failure.",
+    "evidence": "Bar: '0 ledger rows after the pause and before the raise to CHF 12, in every branch of the cap's reset'. Method: 'Otherwise make a new task with the same text; the cancelled one stays cancelled ... wait 65 s, Start'. Page: 'nothing spent from pause to raise'.",
+    "fix": "Write 'after the pause of the run that is judged (after a restart, the new task's pause)' in the bar, and the same in the page line.",
+    "severity": "nit"
+   },
+   {
+    "where": "page money rule (page line 1024) and R6-W16b How (page line 721)",
+    "problem": "The page tells the owner of only one Windows stop-and-ask point, the CHF 12 raise. The plan now also stops and asks when the restart's raise to the spend plus CHF 0.40 cannot be confirmed. The How line does not mention the restart.",
+    "evidence": "Page: 'its raise to CHF 12 sets the cap for the rest of the Windows run ... If that raise cannot be confirmed on your PC, I stop and ask you.' Plan bar: 'If the restart's raise to the spend plus CHF 0.40 cannot be confirmed on the PC (check 21), the method's stop-and-ask applies as well'.",
+    "fix": "Add in plain words: 'If the app has to be restarted during this check, the cap is raised a little first; if that raise cannot be confirmed either, I also stop and ask you.'",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json R0-17 bar; page R0-17 Passes (page lines 354, 851)",
+    "problem": "The bar says the installed runtime reports the commit. The installed app has no commit stamped in it (S4-F3) and shows only 1.0.4. The proof is R0-01's file-by-file identity check, not a version the app reports.",
+    "evidence": "Bar: 'the installed runtime reports that commit (R0-01's identity check)'. Page: 'the installed app reports that version'. findings.md line 5 (S4-F3): 'two 1.0.4 builds cannot be told apart from the installed app: no commit sha stamped (deb Version, runtime.json, package.json all 1.0.4)'.",
+    "fix": "Bar: 'the installed files equal that commit's build (R0-01's identity check)'. Page: 'the installed app is proven to be that exact build'.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json runs[R3a].setup, R3a-03 method, pre_step4_fixes[R0-10].why",
+    "problem": "Old branch names are still in the plan, although the plan now pins the main checkout at 300fd2d7.",
+    "evidence": "R3a-03: 'docs/maintainers/testing.md:2530-2531, :2545-2546 on merge/s4-live8'. runs[R3a].setup: 'the line numbers cited 'on merge/s4-live8' are the same there' and 'testing.md:4505, :4539 on merge/s4-live8'. pre_step4_fixes[R0-10].why: '(branch fix/s4-live8)'.",
+    "fix": "Replace these with 'at 300fd2d7', or drop the branch names.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ }
+}

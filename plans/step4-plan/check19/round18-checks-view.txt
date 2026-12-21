@@ -1,0 +1,108 @@
+['fixReport', 'planCheck', 'pageCheck']
+===== planCheck 7057
+{
+ "ok": false,
+ "problems": [
+  {
+   "where": "plan.v4.json items R2-04: method ('Lower step' and 'The 80% words for sure (check 18)') and bar",
+   "problem": "In some outcomes the 80% words cannot be judged, although the bar requires them 'in both outcomes'. The extra Start depends on fixed figures written for a CHF 0.30 budget. (1) Outcome (a) can end with a pause at the project budget while spending is still below CHF 0.24. The lower step does not apply then, because something did stop. The extra Start does not apply either, because spending is below CHF 0.24. No step leads to the words. (2) After the lower step sets the budget to spend + CHF 0.10, the figures CHF 0.24 and CHF 0.30 no longer fit. Suppose spending reaches the new budget, for example CHF 0.25 of CHF 0.25. It passes 'at or past CHF 0.24', but a limit at its cap has no 80% line. The extra Start then meets the cap instead of the 80% line, and the /0.9 step does not apply because it only covers spending of CHF 0.30.",
+   "evidence": "Method: 'Lower step: if the session ends with the project below CHF 0.24 (80% of CHF 0.30) and nothing stopped, ... set the project budget to its spend plus CHF 0.10 and Start once more.' Also: 'whichever of (a) or (b) came, and with the project's spending at or past CHF 0.24 (80% of CHF 0.30; read on Costs), keep one task ready ... and press Start once more.' Also: 'If the spending has reached CHF 0.30 ... first set the project budget to the spending divided by 0.9'. Bar: 'In both outcomes the 80% words are judged here (check 18), at the method's extra Start'. Code in the join: result.ts:489-496 returns 'Ended before ... ran out' for a stop under the limit; its comment gives a stop at a project budget of CHF 0.06 with CHF 0.04 spent (67%). budget-pause.ts:575-583: a run under an outer limit is capped at what is left and keeps two steps in reserve ('too little to wrap up (two steps may cost ...), so it pauses and keeps its work'). compose.ts:2594-2597 and :2620: a limit at or past its cap is not a line.",
+   "fix": "Measure the step against the budget as it stands at that point. Once the project-budget part has ended, if spending is below 80% of the current project budget, or at or past it, first set the budget to spending \u00f7 0.9, rounded up to the centime. Use chat 'set the project budget to <amount> CHF' -> Yes (a fixed pattern, so no model call). Then check on Costs that spending is between 80% and 100% of the new budget; this holds for any spending from CHF 0.08 up. Then keep one task ready and press Start. The paused task stays paused, because roomFor (compose.ts:5581-5586) needs room below 80%. In the session-log quotes, change 'CHF 0.30' to 'the budget then set'.",
+   "severity": "must_fix"
+  },
+  {
+   "where": "plan.v4.json runs[R2].setup and stops[2]; items R2-05 (the 'Variant A only' paragraph and the raise paragraph), R2-06, R2-07; totals.fallback_if_asked; page lines 463 and 818",
+   "problem": "Money route (ii) has no stated trigger, and the plan's own text rules it out. The plan says R0-16 chose route (i), that it is in the step 4 build, and that Variant A cannot start on fr-4. Yet R2-05 still has a route (ii) branch that runs Variant A on fr-4. The owner's page also describes a stop-and-ask case for route (ii) ('If they run on the test profile itself ...'). No live text says what would make route (ii) happen. With the joined build it cannot: I read the start-time skip in wt-s4-join at runner.ts:3490-3560.",
+   "evidence": "runs[R2].setup: 'R0-16 chose its route (i); as in its accepted fix, joined in the step 4 build, a session started past the month's 80% line ends at once'. R2-05, first paragraph: 'Variant A cannot start on fr-4 with the cap lowered to spend plus CHF 0.30 (the month would already be past 80%)'. R2-05, later: 'On route (ii), on the Book swap shelf project on fr-4, after R2-01 to R2-04'. R0-16: 'route (ii), changing only the words, was not taken.' Page: 'If they run on the test profile itself and the raise at the end of the first fails, the second runs last on the spare test profile if you say go on, and is not tried if you say no.'",
+   "fix": "Either drop the route (ii) branches: R2-05/06/07, runs[R2].setup, stops[2], the fallback trigger and the runs_there entry, and the page sentence. Or state the one condition under which route (ii) applies, in R2-05 and on the page: for example, 'only if R0-06's rehearsal on the installed build shows that a session started past the month's 80% line still runs a task'.",
+   "severity": "should_fix"
+  },
+  {
+   "where": "plan.v4.json items R0-08, R2-05 ('Verification 20 Dec' paragraph), R6-W16b; windows.facts[4]; totals.risks[1]",
+   "problem": "These texts give line numbers from the pushed build (a08c9618), not from the step 4 build (merge/s4-prestep4) they run on. R2-04 already uses the join's numbers.",
+   "evidence": "R0-08 and windows.facts[4]: 'roomFor in packages/runtime/src/daemon/compose.ts:5539-5544'. R2-05: 'compose.ts:1897 ... only roomFor does, compose.ts:1875, :5540'. R6-W16b and totals.risks[1]: 'compose.ts:1897'. In wt-s4-join, compose.ts:5536-5546 is start-gate code (startCheckNow and credentialWaits). roomFor is at :5581-5586 (its forget at :5582), the 60 s cache test at :1899, and forget() at :1877. R2-04 cites 'roomFor, packages/runtime/src/daemon/compose.ts:5581-5586'.",
+   "fix": "Use the join's lines: roomFor compose.ts:5581-5586 (forget :5582), the 60 s cache :1899, forget() :1877.",
+   "severity": "nit"
+  },
+  {
+   "where": "plan.v4.json items R6-W16 method",
+   "problem": "R6-W16 says the PC's CHF 12 cap is always set by R6-W16b's raise. Two routes set it another way: it is set at the start if R6-W16b is cut for money, and it is set in Settings on C:\\FrTest\\home2 after a failed raise and the owner's yes.",
+   "evidence": "R6-W16: 'Forerunner's monthly cap on the PC is CHF 12 here, set by R6-W16b's raise'. windows.facts[4]: '(or set to CHF 12 at the start if R6-W16b is cut for money)'. R6-W16b: 'C:\\FrTest\\home2 ... its cap set to CHF 12 in Settings (a lowering from CHF 150: one Yes)'.",
+   "fix": "Write: 'CHF 12 here: set by R6-W16b's raise, set at the start if R6-W16b is cut, or set in Settings on C:\\FrTest\\home2 after a yes'.",
+   "severity": "nit"
+  },
+  {
+   "where": "Page Time question (page line 54) and totals.hours_note",
+   "problem": "'12 hours of them already done' counts all of R0-10's 2 h as done. The calendar puts live-8, which is still being built, inside those 2 h.",
+   "evidence": "Page: '14.5 hours of fixes first, 12 hours of them already done'. hours_note: 'R0-10 2, R0-15 4, R0-16 6, R0-17 2.5' (2 + 4 + 6 = 12). totals.calendar: 'R0-10 (the live-3 fix, done and accepted by an independent review; then live-8, and live-9 if it fits, as a separate free test-only change with offline dry runs; about 2 h in all)'.",
+   "fix": "Write 'most of 12 hours already done (live-8 is still being built)', or move live-8's share out of the hours counted as done.",
+   "severity": "nit"
+  }
+ ],
+ "earlier_findings_not_fixed": []
+}
+===== pageCheck 9899
+{
+ "ok": false,
+ "problems": [
+  {
+   "where": "plan.v4.json items R2-04 (method, bar, unsure); page card 'Project and session budgets stop work; an oversized task is explained' (page text lines 1048-1049); coverage row 'At 80% of a cap or budget, no new task starts and the app says so' (line 617)",
+   "problem": "R2-04's extra Start is defined only for a project spend at or past CHF 0.24. A clean pause at the project budget can leave the spend below CHF 0.24. In that case the plan has no step, so the 80% words go unjudged on Linux, although the bar says 'In both outcomes the 80% words are judged here' and the coverage row is a must-run 'the words say why'. The page's How line has no condition ('once it stops, Start once more'). Followed as written, that Start would run the ready second task, a paid model call, and the pass line 'one more Start runs nothing' would fail although the app behaves correctly.",
+   "evidence": "Plan method: 'once the project-budget part has ended, whichever of (a) or (b) came, and with the project's spending at or past CHF 0.24 ... press Start once more' and 'If the spending has reached CHF 0.30 ... first set the project budget to the spending divided by 0.9'. The lower step runs only 'if the session ends with the project below CHF 0.24 (80% of CHF 0.30) and nothing stopped'. Outcome (a) in the bar quotes 'Ended before the project's budget of CHF 0.30 ran out.', a stop below the budget. Code: packages/runtime/src/enforcement/budget.ts:71-72 sets reserve = max(20% of cap, 2 x first call), and :92-97 (lineAtStep) grows it to 2 x the current step. At CHF 0.30 the wrap-up line is therefore at most CHF 0.24, and lower once a step costs more than CHF 0.03. runner.ts:3182 records 'a larger task's clean wrap-up at CHF 0.23 of a CHF 0.32 work budget' (72%). outerLineOf (packages/runtime/src/daemon/compose.ts:2601-2631, check with estimate 0) returns a line only while 80% of the limit <= spend < limit. Below CHF 0.24 there is no line, and a Start runs the ready task. Page: 'once it stops, Start once more ... one more Start runs nothing and shows the 80% words.'",
+   "fix": "Use one rule for every outcome. After the project-budget part, if the spend is below CHF 0.24 or has reached CHF 0.30, first set the project budget to the spend divided by 0.9, rounded up to the centime (chat 'set the project budget to <amount> CHF' -> Yes, a fixed pattern, no model call; the paused task is not woken), then press Start. Say this on the page's How line, e.g. 'once it stops, the budget is set just above what was spent if needed, then Start once more'. If this is not wanted, record '80% words not seen' below CHF 0.24 and soften 'in both outcomes', the coverage row and '(R2-04 judges those words)'.",
+   "severity": "must_fix"
+  },
+  {
+   "where": "plan.v4.json items R6-W16b (method, bar); page card 'The monthly cap stops work on Windows; raising it is confirmed there' (page text lines 1291-1293)",
+   "problem": "On the owner's PC, the Start after the pause is pressed whatever the spend, and the plan covers only two cases: spend from CHF 0.24 up to CHF 0.30, and spend at CHF 0.30. If the research task's clean pause at the CHF 0.30 month cap leaves the spend below CHF 0.24, no 80% line exists. That Start then runs the Low-priority small task 'Write win-notes.txt' with real model calls on his PC, up to its wrap-up line under the cap. The page tells him 'the second Start runs nothing' and 'nothing spent after the pause'. The bar ('0 ledger rows after the pause') would then fail although the app behaves correctly, and the bar's fallback '(R2-04 judges those words)' covers only the CHF 0.30 case.",
+   "evidence": "Plan method: 'read the month's spend on Costs and, with the small task still ready, press Start once more ... With the spend at or past CHF 0.24 and below CHF 0.30, the session ends at once and runs no task ... If the spend has reached CHF 0.30, no 80% line is said ... and 'Windows 80% words not seen' is recorded.' There is no branch for spend below CHF 0.24. The same wrap-up reserve applies (budget.ts:71-72, :92-97: the line sits at or below CHF 0.24 for a CHF 0.30 cap), and outerLineOf returns null below 80% (compose.ts:2601-2631). Page: 'after the pause, Start again; cancel the small task' / 'the second Start runs nothing, with the 80% words; nothing spent after the pause'.",
+   "fix": "Before that Start, if the month's spend is below CHF 0.24, lower 'Monthly spending cap' in Settings to the spend divided by 0.9, rounded up to the centime. This is a lowering: one Yes, no model call, and no wake, because budget-card.ts wakes a paused task only when the limit rose past its card's cap. The later raise to CHF 12 still wakes the research task: 12 is above the card's CHF 0.30, and the spend is below 80% of CHF 12 (CHF 9.60). The words then name that cap. Add the condition to the page's How line, and change the bar's fallback note to cover both ends.",
+   "severity": "must_fix"
+  },
+  {
+   "where": "page coverage rows (lines 196 and 617) against the fixes section (line 87)",
+   "problem": "Two coverage rows describe done fixes as still to do, while the fixes section says they are done. A non-programmer reads that as two different states.",
+   "evidence": "Line 617: 'First fix the gap where new tasks still started past 80%, then check on Linux ...'. Line 196: 'First fix a found bug that sends a linked folder's path to GitHub, then link a folder ...'. Line 87: 'The fix is done and accepted by an independent review.' (The lead kept the wording on purpose, per verification.v4_fix18.not_done_here[5].)",
+   "fix": "Say e.g. 'The gap where new tasks still started past 80% is fixed (done before the runs); check on Linux that ...' and the same for the linked-folder row.",
+   "severity": "nit"
+  },
+  {
+   "where": "page run 'Readiness' intro (line 863)",
+   "problem": "The intro says the three fixes are still to be made in this run, while the cards and the fixes section say they are done.",
+   "evidence": "'The three fixes listed above are made here, before the runs that meet them, and joined into one new build.' Against the R0-16 card, line 920: 'the fix is done and accepted by an independent review.'",
+   "fix": "'The three fixes listed above, already done, are joined here into one new build before the runs that meet them.'",
+   "severity": "nit"
+  },
+  {
+   "where": "page header line 10 and the time question; plan questions[6], totals.calendar",
+   "problem": "'12 h of them already done' counts all of R0-10's 2 h as done. By the plan's own calendar, those 2 h include building live-8, which still has to pass its dry run and independent review.",
+   "evidence": "2.0 (R0-10) + 4.0 (R0-15) + 6.0 (R0-16) = 12 h. totals.calendar: 'R0-10 (the live-3 fix, done and accepted by an independent review; then live-8, and live-9 if it fits, ... about 2 h in all)'. items R0-10.method: 'live-8 ... is built before the tokens ... then an independent review. R3a-02 and R3a-03 run only once live-8 has passed its dry run and review'.",
+   "fix": "Say 'about 12 h of them done or nearly done (live-8 is still being built)', or give live-8 its own hours outside the done figure.",
+   "severity": "nit"
+  },
+  {
+   "where": "page question 10 default (line 77)",
+   "problem": "A second name for the test profile. 'The token profile' appears nowhere else on the page, where the same profile is 'the test profile'.",
+   "evidence": "'... and the default source is removed before any search on the token profile.' Elsewhere: 'Done before every project linked to a local folder on the test profile' (line 85), 'Walk the setup assistant on the test profile' (line 111).",
+   "fix": "Replace 'the token profile' with 'the test profile'.",
+   "severity": "nit"
+  },
+  {
+   "where": "page coverage row 'At 80% of a cap or budget, no new task starts and the app says so' (line 617)",
+   "problem": "The row's Windows half rests on R6-W16b, which is cut first if money runs short, but unlike its two sibling rows it does not say so.",
+   "evidence": "Line 617: '...; Windows: no new task starts.' Sibling rows: line 609 'your PC repeats it unless money runs short' and line 621 'your PC confirms a real raise unless money runs short'. The R6-W16b card, line 1291: 'cut first if money runs short'.",
+   "fix": "End the row with 'Windows: no new task starts, unless money runs short.'",
+   "severity": "nit"
+  },
+  {
+   "where": "plan.v4.json items[7].method, items[15].method, windows.facts[4]",
+   "problem": "An old code location for roomFor that no longer matches the tree. R2-04 in the same plan cites the current lines.",
+   "evidence": "Plan: 'roomFor in packages/runtime/src/daemon/compose.ts:5539-5544'. In wt-s4-join, roomFor is at compose.ts:5581-5586 ('roomFor: async (projectId) => { caps.forget(...); return (await caps.check(..., 1, { phase: \"work\" })).decision === \"allow\"'), which R2-04.method already cites as ':5581-5586'.",
+   "fix": "Change the three citations to compose.ts:5581-5586.",
+   "severity": "nit"
+  }
+ ],
+ "earlier_findings_not_fixed": [
+  "check-17 planCheck 0 (in R2-04 outcome (a) no item judges the 80% words) is only partly fixed. The extra Start from M1, and M2 for R6-W16b, covers a stop with the spend at or past CHF 0.24, including the CHF 0.30 case through the budget set to spend/0.9. It does not cover a stop below CHF 0.24, which the wrap-up reserve allows (max(20% of cap, 2 x step); runner.ts:3182 records a pause at 72%). R2-04's bar still says 'In both outcomes the 80% words are judged here', and R6-W16b's 'Start once more' then runs a paid task on the PC. See the two must_fix entries. All other check-17 findings (planCheck 1-6, pageCheck 0-13, the earlier L8 R5c-23 sentence) and lead decisions M3-M11 are applied, and the join's only change to stop-words.ts after the merge (d51c8af5..HEAD) is a comment, so the quoted 80% words are unchanged."
+ ]
+}

@@ -1,0 +1,133 @@
+{
+ "planCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "items[R0-04].bar (with items[R0-04].method step 1 and status text; owner items-0.json R0-04 'how')",
+    "problem": "The bar is already failed by a walk this same item records. As written, R0-04 cannot pass.",
+    "evidence": "Bar: 'Every walk that pressed Start ran on a profile with no credential saved (GET /setup before Start), and no /home/frp/.claude or /home/frp/.claude.json appeared.' The method of the same item: 'so walk 1's Start sent the placeholder to Anthropic (refused, 0 tokens, 0 cost), and the SDK wrote /home/frp/.claude, /home/frp/.claude.json and /tmp/claude-30033, removed at 10:26 UTC.' /tmp/frbench/step4/findings.md lines 18, 20 and 31 record the same. The owner row also says 'in a throwaway profile with no key or sign-in saved', but walk 1 had the subscription placeholder saved.",
+    "fix": "Limit the bar to walks from check 22 on, for example: 'Every walk from check 22 on that pressed Start ran with GET /setup showing github, anthropicApiKey and subscription all false, and no /home/frp/.claude* appeared; walk 1, which pressed Start with the subscription placeholder saved, is recorded as a finding and its files were removed at 10:26 UTC.' Make the owner 'how' line match.",
+    "severity": "must_fix"
+   },
+   {
+    "where": "items[R6-W17], questions[Q4].why, owner plain-questions Q9 list, items[R6-W20], items[R7-03], runs[R6].setup",
+    "problem": "The Windows subscription check runs through the Agent SDK. On Linux the plan itself says the SDK writes its files in the user's home, because FORERUNNER_HOME does not separate them. On the PC that home is the owner's own Windows profile, where he already uses Claude Code (Remote Control through the Claude desktop app). R6-W17 would therefore write to %USERPROFILE%\\.claude and %USERPROFILE%\\.claude.json, his own Claude Code state. Nothing in the plan says so, the PC-change list does not include it, and no undo covers it. This contradicts the owner's rule 'nothing changes on your PC without your yes'.",
+    "evidence": "billing-pick.ts:778 `driver = subscription ? \"sdk\" : \"loop\"`. sdk.ts:632 env from claudeCodeEnv, which keeps \"HOME\" and \"USERPROFILE\" (sdk.ts:1683-1684). The host's CLAUDE_CONFIG_DIR is stripped (packages/runtime/test/sdk-driver.test.ts:1069, :1171-1172 expects env.CLAUDE_CONFIG_DIR undefined). The R3b, R4 and R5c setups and R7-03 say: 'the Agent SDK's files on the subscription route (/home/frp/.claude, /home/frp/.claude.json, /tmp/claude-30033)'. There are 0 '.claude' hits in runs[R6] and in every R6 item. The Q4 why says 'The subscription token would be saved under the test profile (forerunner-step4), never next to your own entries'. The owner's Q9 list names Credential Manager entries, C:\\FrTest and similar, but no .claude files. Its why: 'Your rule: nothing changes on your PC without your yes to that change.'",
+    "fix": "Add to the Q9 list a line such as: 'the subscription check writes Claude Code's own files in your Windows user folder (%USERPROFILE%\\.claude and .claude.json, the ones your own Claude Code uses)'. Name it in the R6-W17 method and the R6 setup. Have R6-W20 record whether those files exist, with a hash of .claude.json before the check, and have R7-03 say what is put back. Alternatively, run R6-W17 under a separate Windows account. Make the Q4 why say that the token is kept apart but Claude Code's files are not.",
+    "severity": "must_fix"
+   },
+   {
+    "where": "items[R5c-23] method step (4) and bar (4); owner items-1.json R5c-23 'pass'",
+    "problem": "The bar promises the token never appears 'in files', but the exact-value scan covers only the profile, the logs and the evidence folder. It leaves out the SDK files this same route writes outside FORERUNNER_HOME, which the R5c setup itself names.",
+    "evidence": "Method (4): 'R0-06's exact-value scan over /home/frp/fr-4s, the logs and the evidence folder'. Bar (4): 'The token is never shown on screen, in logs or in files: the names-only scan finds 0 files'. Owner pass line: 'the token never appears on screen, in logs or in files'. The R5c setup says: 'the Agent SDK's files on the subscription route (/home/frp/.claude, /home/frp/.claude.json, /tmp/claude-30033)'.",
+    "fix": "Add /home/frp/.claude, /home/frp/.claude.json and /tmp/claude-30033 (and /tmp/tsx-30033) to the step (4) scan. Alternatively, narrow the bar and the owner pass line to the folders actually scanned.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "items[R6-W07] method (check 22 sentence); runs[R6].setup; owner plain-questions Q9",
+    "problem": "For the case where Docker is absent, R6-W07 says to screenshot the 'missing' step 'before Docker Desktop is set up'. No item sets up Docker Desktop, the R6 setup simply assumes it is there, and installing Docker Desktop is not in the owner's Q9 list of PC changes. In the absent case the next step, a change to his PC, is undefined, and so is the route for the later Docker checks.",
+    "evidence": "R6-W07: 'if Docker is absent on the PC, first read the card's 'missing' step and screenshot it, before Docker Desktop is set up'. runs[R6].setup: 'Route A: ... Docker Desktop on Linux containers'. In plan.v4.json, 'install Docker Desktop', 'Docker Desktop installed' and 'installs Docker Desktop' each occur 0 times. Q9 lists 'Docker Desktop switched to Windows containers and back' and 'Podman installed', but no Docker Desktop install.",
+    "fix": "Either add 'Docker Desktop installed, if it is not there yet' to the Q9 list, with its undo in R7-03 and a step in R6-W20 or route A's clicks, or say that when Docker is absent the Docker checks (R6-W07's other steps and the container items) are recorded as not tried and nothing is installed.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "items[R0-09] method (3) and bar",
+    "problem": "Decision Q5 asked to record the no-key answer 'with its quote'. The plan paraphrases it, although the exact sentence is in the log.",
+    "evidence": "Decision Q5: '(3) the no-key answer passed with its quote'. Plan: \"'add a task: x' in chat answered that no model key or subscription is set up yet and where to add one (Settings \u2192 Accounts and keys \u2192 Open the setup assistant)\". logs/r009-nokey-20261221T100935Z.log line 23: 'No Claude key or subscription is set up yet. Add one in the app: Settings \u2192 Accounts and keys \u2192 Open the setup assistant. ...'",
+    "fix": "Quote the logged sentence word for word in R0-09's status or method (3), with the log line.",
+    "severity": "nit"
+   },
+   {
+    "where": "coverage feature S4-75 ('Updates, rollback, uninstall, fr doctor'); items[R0-09].covers",
+    "problem": "S4-75 still lists R0-09 among its step 4 items, but R0-09 no longer does the update check or fr doctor. That overstates what R0-09 tests for this feature.",
+    "evidence": "coverage: {\"feature_id\": \"S4-75\", ... \"step4_items\": [\"R0-09\", \"R6-W13\"]}. R0-09.covers: ['S4-02','S4-11','S4-31','S4-75']. R0-09 bar: 'The update check is not tried on Linux (check 22): R6-W13 carries it on the owner's PC.' Decision Q5: 'R0-09's bar drops fr doctor'.",
+    "fix": "Remove S4-75 from R0-09.covers and R0-09 from S4-75's step4_items, or add a note that R0-09 covers none of S4-75 on Linux and that fr doctor has no step 4 item.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ },
+ "pageCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "plan.v4.json items[R6-W16b].method (the 'Verification 20 Dec' paragraph), compared with R2-05 and the 'too little to wrap up' step in the same method",
+    "problem": "The two money-check siblings disagree on the task-budget restart. R6-W16b still restarts 'without a cap change' and says this is 'as the step below says', but the step below now raises the cap to the spend plus CHF 0.40. R2-05 says its task-budget restart uses R6-W16b's steps with the raise. On the PC, a stale-cache first Start that spent S leaves CHF 0.30 - S of the month. If S >= about CHF 0.24, a restart with no cap change starts past the month's 80% line and runs nothing, and no branch covers that.",
+    "evidence": "R6-W16b: \"if it is the task-budget form, start again as the 'too little to wrap up' step below says, without a cap change: Stop now, cancel that task, make a new task with the same text (the cancelled one stays cancelled), wait 65 s and press Start\". v4_fix22 deviation: \"Q2: R6-W16b's task-budget restart keeps 'without a cap change' (check 21; Q3 names only the two pause lines); R2-05's task-budget restart now raises the cap to the spend plus CHF 0.40\". P3 text: \"The task-budget form restarts the same way without a cap change.\" Arithmetic: 80% of CHF 0.30 = CHF 0.24.",
+    "fix": "Either give R6-W16b's task-budget restart the same raise to the spend plus CHF 0.40 (with the existing stop-and-ask if it cannot be confirmed), or drop 'as the step below says' and add a branch for a first Start that spent CHF 0.24 or more.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json items[R0-03].bar and method step 3; page R0-03 'Passes when' (page.txt line 311); compared with items[R0-04]",
+    "problem": "R0-03's bar and the page still promise a rehearsal that walks every driver unaided on the stand-in. R0-04, rewritten for Q7, says steps 7, 8 and 14 cannot be done on the stand-in and are first seen in the paid runs. The rehearsal record says tasks were added by hand. So the page promises something the plan says is not done.",
+    "evidence": "R0-03 bar: \"Before the paid run, the rehearsal (L-12) walks every driver end to end on the stand-in model with no manual help.\" Page line 311: \"Passes when: A free rehearsal runs every script unaided.\" R0-04 bar: \"steps 7 (plan), 8 (approve) and 14 (merge) are first seen in the paid runs, unless the second free pass finds a scripted stand-in\". R0-04 method step 3: \"Fix drivers until the whole walk runs with no manual help.\" /tmp/frbench/step4/findings.md line 21: \"Tasks were added by hand to keep the walk going\".",
+    "fix": "Change R0-03's bar, R0-04's method step 3 and the page Passes line to say 'every step the stand-in can do runs unaided; plan, approve and merge are first seen in the paid runs'.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json items[R0-04].bar",
+    "problem": "Read literally, this must-run bar has already failed. Walk 1, which is already recorded, pressed Start with a credential present, and the SDK's ~/.claude files appeared and were removed at 10:26. The bar says 'every walk'.",
+    "evidence": "R0-04 bar: \"Every walk that pressed Start ran on a profile with no credential saved (GET /setup before Start), and no /home/frp/.claude or /home/frp/.claude.json appeared.\" /tmp/frbench/step4/findings.md line 18 records walk 1 and the .claude files removed at 10:26.",
+    "fix": "Scope the bar to 'from the second pass on' and record walk 1's .claude files as a finding already handled, or say that walk 1 broke it and why that does not count against the run.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Page coverage row 'Start the Linux AppImage instead of the package' (page.txt line 105)",
+    "problem": "The page says the AppImage was done, but not that it was run unpacked (--appimage-extract) because FUSE cannot be used here. A person's normal double-click start of the AppImage was not tried. The plan's R0-09 method says this; the page row does not, although Q5 asked for it to be noted.",
+    "evidence": "Page line 105: \"Done: the AppImage started on a second empty profile and reached the setup assistant, with no model money spent.\" Plan R0-09 method: \"The AppImage of the step 4 build, run extracted with --appimage-extract as frp (FUSE cannot be used here: /dev/fuse is root-only and there is no libfuse.so.2)\".",
+    "fix": "Add to the row: 'run unpacked, because this computer cannot open an AppImage directly; a normal double-click start was not tried'.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "plan.v4.json items[R6-W07].method (R0-07 'missing' branch); page line 216 / 325, Windows order (page line 722, 1055), PC change list (page lines 49-55, 718)",
+    "problem": "The 'missing' sandbox state can only be read on the PC if Docker is absent there, before Docker Desktop is set up. But installing Docker Desktop is not in the list of PC changes, the go/no-go needs Docker Desktop ready in the first 10 minutes, and the first Windows check runs from a Docker container. If Docker is absent, the run cannot reach that branch, so the 'if Docker is absent' wording promises a path the order does not allow.",
+    "evidence": "R6-W07: \"if Docker is absent on the PC, first read the card's 'missing' step and screenshot it, before Docker Desktop is set up\". Page line 722: \"On Windows, first, before any install or model call: in a test folder, try writing a marker into git's settings from a Docker container\". Page line 1055: \"that Docker Desktop and the build are ready. If any of that fails and can't be worked around, we switch to route C.\" The PC change list has \"Podman installed\" and \"Docker Desktop switched to Windows containers and back\" but no Docker Desktop install.",
+    "fix": "Either add 'install Docker Desktop' to the PC change list and put the 'missing' read before the first Docker check, or say plainly that Docker Desktop must already be on the PC and that 'missing' is recorded as not tested.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page How line for 'The monthly cap stops work on Windows; raising it is confirmed there' (page.txt line 731)",
+    "problem": "The short How line does not say that a restart raises the cap a little first, as Q4 required for this line. It also uses 'Start again' in a different sense from the money rule's 'started again' on the same page.",
+    "evidence": "Page line 731: \"How: First paid Windows check: new project, cap CHF 0.30, two tasks; after the pause, maybe reset the cap; Start again only at 80\u201399%; raise to CHF 12. Any unconfirmed raise: I stop and ask.\" Page line 1034: \"If this check has to be started again, the cap is raised a little first\".",
+    "fix": "For example: 'if the check must be started again, the cap is raised a little first; Start the second task only at 80\u201399%; raise to CHF 12. Any unconfirmed raise: I stop and ask.'",
+    "severity": "nit"
+   },
+   {
+    "where": "Page Linux stop-and-ask paragraph (page.txt lines 473 and 828)",
+    "problem": "The paragraph says the 60-second check is recorded as not tried if the money-check profile's raise fails. It does not say that the cap check itself then fails, which is a finding the owner hears about. The plan's one rule says route (i) fails R2-05.",
+    "evidence": "Page line 473: \"If these two money checks run on the money-check profile, an empty one of their own (the expected way), and its raise fails, the 60-second check is recorded as not tried, without a question.\" Plan (Q2 rule): \"on Linux route (i) it fails R2-05\".",
+    "fix": "Add: '\"The monthly cap stops work midway; raising it lets the task finish\" then fails, and that is reported as a finding'.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page money rule, Windows section (page.txt line 1034)",
+    "problem": "After the new sentence about a cut check, 'that raise' now points at 'the cap is set to CHF 12 at the start'. That may be a lowering, not a raise, so the sentence is unclear about which change must be confirmed.",
+    "evidence": "\"If that check was cut for money, the cap is set to CHF 12 at the start instead. If that raise cannot be confirmed on your PC, I stop and ask you.\"",
+    "fix": "Write 'If the raise to CHF 12 (or, if the check was cut, setting CHF 12 at the start) cannot be confirmed on your PC, I stop and ask you.'",
+    "severity": "nit"
+   },
+   {
+    "where": "Page questions and Passes lines (page.txt lines 70, 71, 308, 817)",
+    "problem": "Step P's profile has four names on the page, which breaks 'one name for each thing'.",
+    "evidence": "Line 70: \"The step P profile\"; line 71: \"The profile from step P still holds a vault\"; line 308: \"The earlier real project is unchanged\"; line 817: \"earlier test's profile unchanged\".",
+    "fix": "Use one name everywhere, for example 'the step P profile'.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page coverage rows 'Set up later' and 'Start the Linux AppImage instead of the package' (page.txt line 105)",
+    "problem": "Done work is shown in two different ways. The AppImage row's How says 'Done:', but the 'Set up later' row's How still describes the steps as future work although part (3) has passed. Both rows carry the same status, 'Tested, method still a draft'.",
+    "evidence": "Line 105: \"Tested, method still a draft | Done: the AppImage started ...\". The 'Set up later' row's How: \"On a profile with no key, choose Set up later, ask chat to add a task...\" (plan not_done_here: \"The 'Set up later' coverage row keeps its how\").",
+    "fix": "Mark the passed part of the 'Set up later' row the same way the AppImage row is marked, or explain that 'Done:' means part of the row only.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json items[R0-02] allowed-profile list; runs[R0].setup",
+    "problem": "R0-02's list of allowed profiles leaves out two throwaway profiles that were used. Run R0's paid cent on fr-4 (R0-06) has no .claude* record line, although Q7 asked for one on R1 and every run on fr-4.",
+    "evidence": "Profiles used: fr-4-vault and fr-4smoke (named in the plan's throwaway profiles); R0-02's allowed list does not name them. The shared-state/.claude lines appear in runs R1, R2, R3b, R4 and R5c, not in R0.",
+    "fix": "Add fr-4-vault and fr-4smoke to R0-02's list, and add the .claude* record line to run R0's setup for the paid cent on fr-4.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ }
+}

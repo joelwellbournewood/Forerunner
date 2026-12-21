@@ -1,0 +1,105 @@
+{
+ "planCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "R3a-01, R3a-02, R3a-03, R3a-06 commands; runs[R3a].setup; R0-01 how text ('The live-8 and live-9 commands (R3a) run from a checkout of the work branch at 300fd2d7\u2026')",
+    "problem": "Every R3a command starts with `cd /home/user/Forerunner && \u2026` (6 occurrences). That checkout is at a08c9618, not 300fd2d7. It has no live-8/live-9 test files and no calibrationSets fix. live-3 would fail its 32/64 count before any call, and the live-8/live-9 commands would find no test. The plan only says 'run from a checkout of the work branch at 300fd2d7'. It never names that directory and has no step that moves /home/user/Forerunner to 300fd2d7. The R3a setup even says 'The tests/live harness in /home/user/Forerunner after R0-10's fix'. A paid R3a call would either fail or run the wrong harness.",
+    "evidence": "plan text: 'cd /home/user/Forerunner && env -u ANTHROPIC_BASE_URL FORERUNNER_ANTHROPIC_API=https://api.anthropic.com \u2026' (R3a-02/03/06) and 'cd /home/user/Forerunner && pnpm --filter @forerunner/live test' (dry run). `git -C /home/user/Forerunner rev-parse --short HEAD` = a08c9618 (origin/claude/nifty-knuth-f9udt0 = 300fd2d7, local branch not fast-forwarded). `ls tests/live/test | grep -cE 'live-?[89]'` = 0. tests/live/src/calibration-sets.ts does not exist there. wt-s4-live8join (300fd2d7) has both.",
+    "fix": "Add a free R0 step before R3a: fast-forward /home/user/Forerunner to origin 300fd2d7 (`git -C /home/user/Forerunner merge --ff-only origin/claude/nifty-knuth-f9udt0`), check that `git rev-parse HEAD` = 300fd2d738ec\u2026 and that the R0-10 dry run passes there. Or change every R3a `cd` to a named clean checkout of 300fd2d7. Make R3a-01's start condition depend on that HEAD check.",
+    "severity": "must_fix"
+   },
+   {
+    "where": "R0-01 bar ('fr doctor reports no failed item'), R0-01 how step (4) ('The installed self-test and fr doctor'), owner R0-01 pass ('health check shows no failure')",
+    "problem": "This check cannot pass on the installed Linux app. fr doctor marks pnpm as failed when pnpm is not installed, and an app user is not expected to install it. It also marks config as failed until `fr setup` writes config.json, and the desktop app never writes that file. The readiness run on the installed 037648c9 build already shows two '!!' lines. Separately, the .deb puts no `fr` command on PATH, and the plan does not say how to run fr doctor. Its engine 'ok' also passes when the daemon is not reachable, so a clean result would not prove the sandbox works.",
+    "evidence": "/tmp/frbench/step4/logs/r0-01-fr-doctor.txt: '!!  pnpm               not found' and '!!  config             run fr setup'. The same log has 'ok  container engine   docker (daemon not reachable)'. packages/runtime/src/cli/main.ts doctor (\u2248:268-312) checks pnpm and config.json, and its ok test is engine.startsWith('docker '). /home/frp/fr-4smoke/config holds vault.json and no config.json.",
+    "fix": "Remove fr doctor from the R0-01 bar and from step (4). Rely on the installed self-test and 'Settings -> Sandbox (Docker) reads Ready'. If fr doctor stays, name the exact command path and change the bar to 'node, git, vault ok and the container engine reachable; pnpm and config lines are expected to read !! on an app install'. Change the owner pass line to match.",
+    "severity": "must_fix"
+   },
+   {
+    "where": "R6-W16b method ('If the first line says \u2026 too little to wrap up \u2026 press Cancel task and start again with CHF 0.40') and its stop-and-ask rule",
+    "problem": "Moving the project cap from CHF 0.30 to CHF 0.40 is a raise. On this build a raise is high risk and needs 'Confirm on this device'. The plan has a stop-and-ask only for the raise to CHF 12. It does not say what happens if the 0.40 raise cannot be confirmed on the Windows PC. A paused task with no progress also becomes a question card instead of waking. So 'start again' needs a defined path: new task or same task, and which cap. As written, the owner could be stuck at that branch with no rule, or could spend on a guess.",
+    "evidence": "budget.ts:277-284: a raise is high risk ('Confirm on this device'), a lowering is medium. ChangeCardDialog.tsx:123: result.decision === 'needs_device' ? 'Confirm on this device' : 'Yes'. budget-card.ts:636-662: a card wakes only on limitChanged plus roomFor 'allow', and a no_progress card becomes a question. Plan text: '\u2026press Cancel task and start again with CHF 0.40.'",
+    "fix": "Add: 'Setting CHF 0.40 is a raise and asks Confirm on this device. If it cannot be confirmed, stop and ask (same rule as the CHF 12 raise); Variant C counts as not run, not failed.' Also say exactly how to start again, for example: 'make a new task with the same text; the cancelled one stays cancelled'.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "R0-17 bar and evidence ('fr-4's projects and ledger rows are unchanged by the reinstall'; 'a Projects screenshot before and after')",
+    "problem": "Step (4) now says the install was done on 21 Dec, before any run on fr-4. That leaves no 'before' state to compare and no pending reinstall. The bar cannot be judged, and the evidence request cannot be met.",
+    "evidence": "plan text: 'fr-4's projects and ledger rows are unchanged by the reinstall; Settings -> Sandbox (Docker) reads Ready.' R0-17 step (4) is marked done (install on 21 Dec, before any fr-4 run).",
+    "fix": "Replace that clause with 'n/a: installed before any run on fr-4 (step 4 done)', or move it to history. Keep only the Sandbox Ready check.",
+    "severity": "nit"
+   },
+   {
+    "where": "R0-10 bar, owner R0-10 pass, R0-10 method Verification paragraph",
+    "problem": "The text still hedges about live-8 and live-9 as if they might not be built or joined. They are joined at 300fd2d7, and R0-10/R3a say so elsewhere.",
+    "evidence": "R0-10 bar: 'live-8 (and live-9, if built) passes its offline dry run and an independent review before the tokens; until it has, R3a-02 and R3a-03 do not run\u2026'. Also 'live-9 (if written) passes its offline dry run with a scripted provider\u2026' (3 occurrences). Method: '(branch fix/s4-live8)'. R0-10/R3a elsewhere: 'joined at 300fd2d7'.",
+    "fix": "Reword to the joined state, for example: 'live-8 and live-9 (joined at 300fd2d7) pass their offline dry run from that checkout'. Drop 'if built'/'if written' and the branch name from live text.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ },
+ "pageCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "Page, Run 1 card R0-01 ('How' and 'Passes when', page text around line 865); plan.v4.json R0-01 method steps (1)-(4) and bar",
+    "problem": "R0-01 shows work as still to do that the free-readiness run already did, and its pass mark has already failed on build 037648c9. The page shows the result as open. The owner will expect R0-01 to pass, but as written it cannot.",
+    "evidence": "Page: 'Left: prove it is the right build, record its fingerprints, fetch the Windows installer of that build, rerun the health checks.' and 'Passes when: ... self-test shows no false note; health check shows no failure'. Plan bar: 'The self-test shows no false note. fr doctor reports no failed item.' But /tmp/frbench/step4/ids.json (written_at 2026-12-21T09:22:29Z) already holds run 50743590258 with head_sha_equals_commit true, conclusion success, and desktop-windows-latest downloaded. /tmp/frbench/step4/logs/r0-01-fr-doctor.txt prints '!!  pnpm               not found' and '!!  config             run fr setup'. /tmp/frbench/step4/logs/r0-01-self-test.json still carries voiceFolderNote '... Install Forerunner into a folder you can write to ...' for a normal /usr/lib install. findings.md (09:23 UTC) says 'the plan bar \"fr doctor reports no failed item\" cannot be met on an installed app' and 'Self-test bar \"no false note\" not met'. The page was generated at 09:27:22, after these findings.",
+    "fix": "Add R0-01's 21 Dec 09:15-09:22 results to the plan's status. Change the page How line to say what is done: build proven, fingerprints recorded, Windows installer fetched, health checks run. Rewrite the bar so it names the known self-test note and the two doctor items that a .deb install cannot clear as known findings (S4-F2 and the doctor items), and so it does not require 'no false note' or 'no failed item'. If the lead keeps these findings for the free-readiness hand-over instead, say on the page that R0-01's self-test and health-check marks are known to fail at this build.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Page, Run 1 plain line, and the coverage row 'Install the Linux package (.deb) and start the app for the first time'",
+    "problem": "Both lines tell the owner to install a build that the same paragraph says is already installed.",
+    "evidence": "Run 1: 'Install the tested build on Linux, prove it is the right one, ...' and, later in the same paragraph, '... checked on Linux and Windows and installed here. A first start of that build passed its smoke check.' Coverage row: 'Install the exact build made for the tested commit, prove it is that build, then run the app's self-test and its health check.'",
+    "fix": "Start both lines with 'Check the installed build on Linux ...' or similar, so neither asks for an install that is already done.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page header (line 10) and the time question (line 61)",
+    "problem": "'all done before the runs' can be read as 'to be done before the runs', but all four fixes are already done.",
+    "evidence": "'59.25 h of session time: 44.75 h of runs plus 14.5 h of fixes, all done before the runs' and 'about 14.5 hours of fixes, all done before the runs'.",
+    "fix": "Write 'already done before the runs' or 'already done'.",
+    "severity": "nit"
+   },
+   {
+    "where": "Page coverage row for the 80% line (line 617)",
+    "problem": "'unless money runs short' is ambiguous. If money runs short, R6-W16b is cut (cut rank 7), and the month's 80% words are then seen on no computer. The sentence can be read as saying they would move to Linux instead.",
+    "evidence": "'Fixed before the runs: on Linux, no task starts past a project's 80% and the words say why; the month's words show only on your PC, unless money runs short.'",
+    "fix": "'... the month's words show only on your PC, and not at all if money runs short.'",
+    "severity": "nit"
+   },
+   {
+    "where": "Page R2-04 card, 'Passes when' (line 1049)",
+    "problem": "The page's pass mark has no hedge, but the plan records '80% words not seen' when the spend is below CHF 0.04.",
+    "evidence": "Page: 'one more Start runs nothing and shows the 80% words.' Plan R2-04: 'for CHF 0.01-0.03 no budget in whole centimes works, so record \\'80% words not seen\\', with that reason.'",
+    "fix": "Add 'if the spending allows it (at least CHF 0.04)', or 'if made' as in the R6-W16b card.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json R0-10 bar and method (plan only, not on the page)",
+    "problem": "live-9 is still described as optional and the live-8 files as on a side branch, but both are joined on the work branch at 300fd2d7.",
+    "evidence": "Bar: 'live-9 (if written) passes its offline dry run ...' and 'live-8 (and live-9, if built) passes its offline dry run and an independent review before the tokens'. Method: 'the live-8 files (branch fix/s4-live8) after their dry run and review'. git ls-tree 300fd2d7 lists tests/live/test/live-9-coder-evals.live.test.ts and live-8-critic-skills.live.test.ts; commit 300fd2d7 reads 'the live-8 and live-9 harness joined'.",
+    "fix": "Remove 'if written' and 'if built', name 300fd2d7 instead of fix/s4-live8, and mark the dry run and review as done (tasks for the live-8 folds are complete).",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json R0-17 bar against R0-01 bar (plan only)",
+    "problem": "The two bars give different counts of sha256 values for the same ids.json record, so one record has two counts.",
+    "evidence": "R0-17: 'ids.json names the commit, the Desktop app run id and both sha256 values' (step 4: 'the sha256 of desktop-ubuntu-22.04 and desktop-windows-latest'). R0-01: '... and three sha256 values' (.deb, .AppImage, .msi).",
+    "fix": "Make R0-17 point to R0-01: 'the artifact digests and the three installer sha256 values R0-01 records'.",
+    "severity": "nit"
+   },
+   {
+    "where": "plan.v4.json R2-05 and R2-06 bars (plan only)",
+    "problem": "The first half of the sentence says the 80% words may be judged here. The parenthesis says the month's form is judged only in R6-W16b. For a month-cap check, the two halves conflict.",
+    "evidence": "'The 80% words (R0-16 quotes them) are judged here only if another task was ready when the line was passed; ... (R2-04 judges the project's form of these words; the month's form is judged only in R6-W16b)'",
+    "fix": "Say 'If another task was ready, record what was seen; the month's form is judged in R6-W16b', or remove the 'judged here' clause.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ }
+}

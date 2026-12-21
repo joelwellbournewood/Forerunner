@@ -1,0 +1,139 @@
+<class 'dict'> ['planCheck', 'pageCheck']
+planCheck:
+  ok: False
+  problems:
+    [0]
+      where: plan.v4.json items[R2-04].bar and unsure; items[R2-05|R2-06|R6-W16b].bar (the L4 clause); owner/coverage.json row 'At 80% of a cap or budget, no new task starts and the app says so'
+      problem: Every 80% clause hands the judging of the 80% words to R2-04, but R2-04 sees those words only in outcome (b). Outcome (a) is a pause at the CHF 0.30 project budget. In (a) the app ends the session without writing any 80% words, even with a second task ready. If (a) comes, which R2-04.unsure says depends on the real tasks' sizes, no item judges the 80% words. The coverage row would still say 'tested' with 'the words say why'.
+      evidence: R2-04.bar: '(a) a stop at the limit ... the task paused with no Continue ...; or (b) at the project's 80% line (CHF 0.24) ... with a second task ready when the line is passed (the method makes sure of it, so the 80% words are judged here)'. R2-04.unsure: 'which of (a) or (b) comes depends on the real tasks' sizes'. R2-05, R2-06 and R6-W16b bars: "if none was, record 'no task waiting, no 80% words' (R2-04 judges those words)". Coverage how: '...check on Linux that no new task starts and the words say why'. Code in wt-s4-eighty, packages/runtime/src/session/runner.ts:5249-5268: when a task pauses at the project, month or plan limit (stopEndsSession, budget-pause.ts:440-442; roomAfterPause returns 'end', runner.ts:3186-3201), the code sets stopReason = budgetStopReasonOf(...) and clears the queue with no session.budget_line. That event is written only at :3532-3550, when a queued task is skipped after the running task has finished. The line stop reason is set only when stopReason === 'completed' (:5344). So if the first task passes CHF 0.24 and then pauses at CHF 0.30, the queued second task gets no 80% words.
+      fix: In R2-04, say that in outcome (a) the 80% words are recorded as not seen. Then add a step that reaches (b): for example, another lower-step Start with a short task that finishes between the line and the budget. If no step does, state that the 80% words are not tested. Change '(R2-04 judges those words)' in R2-05, R2-06 and R6-W16b to '(R2-04 judges those words if its run reaches (b))'. Soften the coverage how text to match, or change the row's status rule for the (a) case.
+      severity: should_fix
+    [1]
+      where: plan.v4.json items[R6-W02].bar, against items[R6-W16b].method and runs[R6].stops[4] (the Windows yes route to C:\FrTest\home2)
+      problem: After a yes at R6-W16b's stop-and-ask, R6-W02's paid steps 2-4 run on the second profile. The owner types the key again in its setup assistant. The bar still checks only the first profile: its Credential Manager names and its findstr folder. The key stored for home2 would never be searched for in plain text, and the bar does not say what to check there.
+      evidence: R6-W16b.method: 'With his yes, a second fresh Windows test profile carries on the paid Windows items: C:\FrTest\home2 ... the key and the test token typed again by the owner in its setup assistant (Credential Manager entries under forerunner-step4b)'. The first profile's cap 'stays at CHF 0.30, about all of it spent', so step 3's chat answer cannot run there. R6-W02.method: 'steps 2-4 run after R6-W16b'. R6-W02.bar: 'Entries for forerunner-step4 exist under Windows Credentials (names only) ... The findstr search (run over C:\FrTest\home) finds 0 files.'
+      fix: Add a route clause to R6-W02's bar and method. On the home2 route, steps 2-4 run on C:\FrTest\home2. Entries under forerunner-step4b exist (names only). The findstr search runs over both C:\FrTest\home and C:\FrTest\home2 and finds 0 files.
+      severity: should_fix
+    [2]
+      where: plan.v4.json items[R2-05].method (body after the route paragraphs)
+      problem: The method's body names route (ii)'s project and file without saying so. That contradicts its own route (i) paragraph, which runs the item on fr-4b in the app-made project 'swap-money'.
+      evidence: R2-05.method: 'Variant A only, on the Book swap shelf project, after R2-01 to R2-04. Research task as R2-01 with the file swap/ics-more.md and a task budget of CHF 1.00.' The route (i) paragraph of the same method puts the item on /home/frp/fr-4b in 'swap-money'.
+      fix: Start the sentence with 'Route (ii):', or say 'on the Book swap shelf project (route ii) or in swap-money on fr-4b (route i)'.
+      severity: nit
+    [3]
+      where: plan.v4.json items[R0-10].method and totals.calendar
+      problem: Two older sentences still say all of R3a starts from the R0-10 commit. Under L7, R3a-02 and R3a-03 also need the live-8 files on branch fix/s4-live8, after its dry run and review.
+      evidence: R0-10.method: 'R3a starts from that commit; tests/live is not part of the installed app'. totals.calendar: 'paid day 1: R0-06's paid cent, R3a (from the R0-10 commit) and R1'. runs[R3a].setup: 'for R3a-02 and R3a-03 (and R3a-06's primary route), the live-8 (and live-9) files built before the tokens on branch fix/s4-live8 with offline dry runs'.
+      fix: Write 'R3a-01 starts from that commit; R3a-02 and R3a-03 also need the live-8 files (branch fix/s4-live8) after their dry run and review' in both places.
+      severity: nit
+    [4]
+      where: plan.v4.json items[R5c-23].unsure
+      problem: L8 is only partly applied: the sentence it asked for lacks 'the allowance is read on Settings before the run'.
+      evidence: R5c-23.unsure: 'The default subscription allowance is set low on purpose (Settings -> Claude subscription allowance, ...); one chat answer and one small task stay far below it. The app starts no new subscription task past 76% of that allowance ... about CHF 30.40 ... at the default CHF 40 a month ...; no step here expects a new subscription task past that line.' Nothing in it says the allowance is read on Settings before the run.
+      fix: Add 'The allowance is read on Settings before the run.'
+      severity: nit
+    [5]
+      where: Page 'Checks that are never cut', last sentence (gen_page.py:734-741, built from FB_SHOWN, which leaves out the only_with Q2 entries)
+      problem: The sentence says a yes leaves only one never-cut check waiting. With a yes to question 2, R4-02's test-repository steps also wait, and R4-02 is never_cut. The yes sentence just before it on the same page says so.
+      evidence: Page: 'Going on with a fresh test profile would leave one of them, "Tasks cannot change git's own files, tested with the real model", if not yet run, waiting for the test profile's raise, apart from its Settings step.' Plan: items[R4-02].never_cut = true; totals.fallback_if_asked.not_tried[1] = {item: 'R4-02', part: 'Q2-yes route', only_with: 'Q2'}.
+      fix: Add '(two with a yes to question 2: also the steps of "Sandboxed coder meets read-only git history and carries on without it" that run in your test repository)'. Or compute the clause from the only_with entries too.
+      severity: nit
+    [6]
+      where: owner/revise-summary.json and owner/revise-summary.raw.json: totals and calendar
+      problem: The totals and calendar blocks are stale. The page uses them only as a fallback (gen_page.py:745 takes plain-runs' calendar first), but they contradict the live plan, including the old order that runs R6-W16 first on the PC.
+      evidence: revise-summary totals: planned_usd 41.02, optional_usd 3.45, margin_usd 10.98. Calendar: '21 Dec: R0-10 ... then R3a from the R0-10 commit', '... R4-02, then R6-W16 on the PC.', 'Total about 57.25 h: 42.75 h of runs'. Recomputed from the plan: planned 42.22, optional 3.35, margin 9.23, hours 59.25 (44.75 + 14.5), and R6-W16b is the first paid Windows item.
+      fix: Refresh the totals and calendar blocks from plan.v4.json, or remove them so they cannot surface as a fallback.
+      severity: nit
+  earlier_findings_not_fixed:
+    [0]
+      L8: R5c-23.unsure has the 76% / about CHF 30.40 sentence but not 'the allowance is read on Settings before the run'.
+pageCheck:
+  ok: False
+  problems:
+    [0]
+      where: Page, Windows checks list (stripped text lines 1334 and 1338); plan R6-W02.method
+      problem: On the page, the paid Windows check comes before the step where the owner types the key. The plan does it the other way: step 1 of R6-W02 (typing the key and token) comes first, then R6-W16b. The page never says so, so the owner reads a paid check that he could not start yet.
+      evidence: Line 1334: 'How: First paid check on Windows, in a new project: set 'Monthly spending cap' to CHF 0.30, start a CHF 1.00 research task...'. Line 1338, after it: 'How: On your Windows PC you type the Claude API key and the test token into setup; only entry names are read...'. Plan R6-W02.method: step 1 runs before W16b, steps 2-4 after.
+      fix: Start W16b's How line with 'Right after you type the key and token in setup (the first step of the setup check below), ...', or split the typing into its own line above W16b.
+      severity: should_fix
+    [1]
+      where: Page, Windows money rule (line 1636) and route A click 6 (line 1650); plan runs[R6].setup
+      problem: The page treats W16b as both certain to run and cut first. Click 6 tells the owner to always set CHF 0.30, and the money rule calls W16b 'the first paid check'. But the cut list says W16b can be dropped, and the plan says the cap goes straight to CHF 12 when W16b is cut. If W16b is cut and he follows click 6, the cap stays at CHF 0.30 and every paid Windows check pauses.
+      evidence: Click 6: '(After the test install's setup, for the first paid check: Settings -> Basics -> 'Monthly spending cap' -> CHF 0.30 -> 'Preview and apply' -> Yes; that check then raises it to CHF 12.)'. Line 1636: 'The first paid check there is "The monthly cap stops work on Windows...": the cap starts at CHF 0.30'. Line 1628 (cut order): 'The monthly cap stop repeated on Windows, ... saves about USD 2.30'. Plan R6 setup: if W16b is cut, CHF 12 before the first paid item.
+      fix: Add the condition to click 6 and to the money rule: 'If that check was cut for money, set CHF 12 here instead.'
+      severity: should_fix
+    [2]
+      where: Page, Windows stop-and-ask (line 1636) and question 1 (line 61)
+      problem: The Windows stop-and-ask leaves out what each answer means for the owner. With a no, the paid Windows checks wait for a fix. Running them later needs the fixed build installed on his PC and a second session at the PC, but question 1 asks only for one 4–6 hour window. With a yes, he must type the key and token again into the second profile. The page also does not say that the free Windows checks run either way, or that re-checks of a Windows fix need the PC again.
+      evidence: Line 1636: 'with a yes, a second fresh Windows test profile carries on the paid Windows checks; with a no, they wait until a fix makes the raise work, and those not run by the hand-over are reported as not tried.' Line 61: 'Can you connect your PC to this session for one 4–6 hour window...'. The plan's yes path (C:\FrTest\home2, profile step4b, Credential Manager entries step4b) needs the key typed again.
+      fix: Add: 'A yes means you type the key and token once more in the second profile. A no means a second window at your PC later, with the fixed build installed, or the paid Windows checks are reported as not tried. The free Windows checks run either way.'
+      severity: should_fix
+    [3]
+      where: Page, 'Checks that are never cut' (lines 1430-1431)
+      problem: The never-cut section explains the Linux stop-and-ask but says nothing about the Windows one. A no on Windows holds back never-cut checks: the task-budget pause on Windows (R6-W16, never_cut true, USD 0.70) and R6-W02's paid chat step. Section 5 asks that this section be honest about both answers.
+      evidence: Line 1431 covers only 'If the test profile's monthly cap cannot be raised on this computer...'. Plan R6-W16: never_cut true, cost_usd 0.7, platform windows. Line 1628: '(the task budget pause on Windows is never cut)'.
+      fix: Add one sentence to the never-cut section: if the Windows raise fails and you say no, the never-cut Windows task-budget pause also waits for the fix and is reported as not tried if the fix comes too late.
+      severity: should_fix
+    [4]
+      where: Plan R2-04.method and bar (b); page coverage row 'At 80% of a cap or budget' (line 660)
+      problem: The rule 'two tasks ready at Start' does not make sure a task is waiting when the 80% line is passed. Usually task 2 crosses CHF 0.24. Task 1 is about CHF 0.10 at the measured average for a coder plus critic task, and task 2 at CHF 0.14 or more is within the measured range. Then no task is left, and the runner writes nothing. If the session ends between CHF 0.24 and CHF 0.30, the method has no next step: the lower step runs only below CHF 0.24, (a) and (b) are not seen, and the other three bars hand the words to R2-04. The page's 'the words say why' can then go unchecked.
+      evidence: R2-04.method: 'if fewer than two tasks are ready, add one ... so that a second task is ready when the 80% line is passed'. Same method: 'the runner writes the 80% words once, when it skips a ready task past the line (runner.ts:3528-3550), and nothing when no task is left (:3505-3521)'. 'Lower step: if the session ends with the project below CHF 0.24 ... and nothing stopped'. Bar (b): 'the method makes sure of it'.
+      fix: Keep at least three tasks ready before each Start. Or add: if the session ends past CHF 0.24 with no 80% words because no task was waiting, add a task and press Start once more. Per U-116, a session started past the line with a ready task ends at once with the words, and no model call is made.
+      severity: should_fix
+    [5]
+      where: Page coverage row 'At 80%' (line 660); plan R6-W16b.bar
+      problem: 'Windows: no new task starts' cannot fail as written. W16b runs one research task in a new project that has no other task. Its bar says the 80% part is judged only if another task was ready, and otherwise records 'no task waiting'. So the Windows half of the row is never tested.
+      evidence: Line 660: '...then check on Linux that no new task starts and the words say why; Windows: no new task starts.' R6-W16b.method: 'One research task only'. R6-W16b.bar: 'judged here only if another task was ready ... record 'no task waiting, no 80% words''.
+      fix: In W16b, add a second small task before the first Start. It is skipped past the line, so it costs nothing. Cancel it before the Start after the raise. Or remove 'Windows: no new task starts' from the row.
+      severity: should_fix
+    [6]
+      where: Page 'Fixes before step 4', the R0-15 card (line ~127); plan R0-15 and pre_step4_fixes
+      problem: Each of the three fixes should show its status, but the R0-15 card shows none. The R0-10 and R0-16 cards say accepted, and R0-15 was accepted too, so the owner may think it is still open.
+      evidence: R0-10 card: 'The count fix is done and accepted.' R0-16 card: 'The fix, accepted by an independent review, makes new tasks wait'. R0-15 card ('The test token stays on forerunner-sandbox') has no status sentence. The plan's R0-15 item and its pre_step4_fixes entry have no status either.
+      fix: Add 'The fix is done and accepted by an independent review.' to the R0-15 card, and the same status to the plan's R0-15 and pre_step4_fixes entries.
+      severity: should_fix
+    [7]
+      where: Plan runs[R2].setup, runs[R2].stops[2], R2-05.method
+      problem: Some route (ii) text is not marked as route (ii). On the expected route (i), stops[2] would make the run stop and ask the owner, but the page says a failed raise on route (i) is recorded without a question.
+      evidence: runs[R2].setup: 'the cap is raised back to CHF 40 through Settings'. stops[2]: 'The cap raise cannot be confirmed: record a finding, pause, and ask the owner'. R2-05.method: 'Variant A only, on the Book swap shelf project, after R2-01 to R2-04' and 'swap/ics-more.md'. Page line 1431: 'If these two money checks run on their own fresh profile (the expected way) and its raise fails, the 60-second check is recorded as not tried, without a question.'
+      fix: Begin the setup sentence, stops[2] and the R2-05 sentence with 'On route (ii) only', and give the route (i) case in stops[2]: record not tried, no question.
+      severity: should_fix
+    [8]
+      where: Plan R5c-23.unsure (lead decision L8)
+      problem: L8 is only partly applied. The 76% subscription line is there, but the sentence saying the allowance is read in Settings before the run is missing.
+      evidence: R5c-23.unsure has the 76% / CHF 30.40 sentence and 'one chat answer and one small task stay far below it', but nothing about reading the allowance in Settings before the run.
+      fix: Add: 'The allowance is read in Settings before the run.'
+      severity: nit
+    [9]
+      where: step4-plan/owner/revise-summary.json (and .raw); gen_page.py:745
+      problem: revise-summary still holds old totals and an old calendar. gen_page.py uses that calendar when plain-runs.json has none, so a later regeneration could show it.
+      evidence: revise-summary totals 41.02 and 57.25 h, and 'Hand-over about 29-31 Dec'. plan.v4 totals: planned 42.22, hours 59.25. gen_page.py:745 uses rev.get("calendar") as the fallback.
+      fix: Update the totals and calendar in revise-summary, or remove the calendar fallback.
+      severity: nit
+    [10]
+      where: Page 'Fixes before step 4' intro (line 122)
+      problem: The intro leaves out the gate condition 'and you have said go', which the rest of the page requires before any paid call.
+      evidence: 'If the new build is not ready when your two tokens are in place, runs that don't meet them start on today's build meanwhile.'
+      fix: Change to '...when your two tokens are in place and you have said go, ...'.
+      severity: nit
+    [11]
+      where: Page, Linux stop-and-ask (line 1431)
+      problem: 'Fresh test profile' names more than one profile: the fallback profile, the subscription profile and the Windows one. 'Their own fresh profile' is a fourth. In the money-checks sentence, 'the fresh test profile' comes right after 'their own fresh profile', so the reader cannot tell which one it means.
+      evidence: 'If these two money checks run on their own fresh profile (the expected way) ... If they run on the test profile itself and the raise at the end of the first fails, the second runs last on the fresh test profile if you say go on'. Line 77 and line 1312 also use 'a fresh test profile' for the subscription check.
+      fix: Give the fallback profile one name, for example 'the spare test profile', and use it only for that profile.
+      severity: nit
+    [12]
+      where: Page question 6 list (line 88)
+      problem: The cleanup list names only one set of Credential Manager entries. The plan also creates step4nogit and, after a yes on Windows, step4b and the second home folder.
+      evidence: Line 88: 'Windows Credential Manager entries named forerunner-step4'. Plan R6-W20 and R7-03 also list step4nogit and step4b (C:\FrTest\home2). Neither name appears on the page.
+      fix: Add: '...and, if made, those of the second Windows test profile' (also cover step4nogit).
+      severity: nit
+    [13]
+      where: Page header (line 10) and question 5 (line 104)
+      problem: The page still counts 14.5 h of fixes still to do, but three of the fixes are already accepted. Only the join build and the separate reviewer-skill checks remain.
+      evidence: Line 10: '44.75 h of runs plus 14.5 h of fixes first'. The fix cards: 2 h + 4 h + 6 h + 2.5 h = 14.5 h. The R0-10 and R0-16 cards say accepted, and R0-15 was accepted too.
+      fix: Say that the 14.5 h includes work already done, or count only the hours left.
+      severity: nit
+  earlier_findings_not_fixed:
+    [0]
+      L8 (part): R5c-23.unsure has the 76% / CHF 30.40 subscription line but not the sentence saying the allowance is read in Settings before the run.

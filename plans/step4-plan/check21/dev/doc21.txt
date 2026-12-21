@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Check 21 fix round: apply the lead's decisions P1-P6 on the step 4 plan.
+
+Reads the pre-round copies in check21/backup/ (plan.v4.json, gen_page.py, owner/*.json including both revise-summary
+files; every file md5-checked against check21/backup/MD5SUMS and against the sums written here; gen_v4_md.py and
+step4-test-plan.r20.html are only md5-checked). It first checks that check 18's, 19's and 20's changes are in place in
+those copies: fix18's, fix19's and fix20's mutation code (and their plain asserts, wrapped in chk_try) run in a
+check-only mode, and the few checks that a later round replaced are listed by name (GONE_START21, GONE18_BY_20,
+GONE19_BY_20, GONE20_IN_20) and must each be a change that verification.v4_fix20.applied names. Then it asserts every
+old text before replacing it, applies P1-P6, recomputes the runs and totals with the make_v4 formulas (they do not
+change), regenerates every text that quotes the totals, counts or hours, recomputes the owner coverage statuses, counts
+and by_area, records verification.v4_fix21, runs the earlier self-checks (adapted) plus this round's, and only then
+writes the live files: plan.v4.json, gen_page.py, owner/coverage.json, owner/items-0.json, owner/items-1.json,
+owner/items-2.json, owner/plain-questions.json, owner/plain-runs.json, owner/plain-fixes.json,
+owner/revise-summary.json, owner/revise-summary.raw.json (owner/plain-cut-order.json is checked and written
+unchanged). Re-runnable: every run starts from the backup copies, and every file is written in the exact format of its
+backup copy.
+
+P1: R3a's commands keep cd /home/user/Forerunner; R0-10's status records the main checkout fast-forwarded to 300fd2d7
+    on 21 Dec with pnpm install and the offline live suite green; R3a-01's start condition checks HEAD and a clean
+    status before any call, else R3a stops; runs[R3a].setup names 300fd2d7 and that check.
+P2: R0-01 done except its findings (status, steps, bar, evidence, owner lines; fr doctor out; one known note, S4-F2;
+    the purge not redone); R0-03's and R0-11's free parts done; R0-03 adds --no-sandbox and the build from the clean
+    037648c9 checkout; R0-11's secret scan can reach 0 files.
+P3: R6-W16b's restart: Stop now, cancel, the raise to the spend plus CHF 0.40 asks 'Confirm on this device' (if not
+    confirmed: stop and ask; that variant counts as not run, not failed), a new task with the same text, wait 65 s.
+P4: R0-17's n/a clause and R0-01 wording; R0-10 joined at 300fd2d7 (no 'if built', 'if written', branch name); R2-05
+    and R2-06: 'record what was seen; the month's form is judged in R6-W16b'.
+P5: the Run 1 plain line and the install row start 'Check the installed build on Linux'; 'already done before the
+    runs' (page header, question 10, hours note); the 80% row's end; R2-04's pass adds the CHF 0.04 condition.
+P6: the 80% quotes re-read (unchanged); the build note, overview and calendar say R0-01's free steps are done and that
+    R3a runs from /home/user/Forerunner at 300fd2d7. No cost changes.
+
+Run: python3 -I check21/fix21.py
+Then: python3 -I gen_v4_md.py; python3 -I gen_page.py <plan-dir> <page.html>; python3 -I check21/page_selfcheck.py <page.html>
+"""

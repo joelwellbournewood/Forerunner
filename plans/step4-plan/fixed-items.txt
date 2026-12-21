@@ -1,0 +1,190 @@
+# 0 ['W8j-lce-footernudge']
+PROBLEM: Under a stronger-model answer the footer read 'Thought it through with Sonnet · 6 s · CHF 0.02', but the model-call log for the turn showed 13.7 s and CHF 0.043. The claim guard's nudge ran more calls after the thorough pass, and the footer, footerFacts, the pass row and the turn's duration were all taken from the thorough pass before the nudge.
+HOW: agent.ts: the footer, footerFacts, the pass row and the turn's durationMs now come from the merged run, which includes the guard's nudge steps. The test sums the turn's lines in the model-call log at the price table's real prices.
+CHECK: 1. In a project with a failed task, open Chat.
+2. Type: use a stronger model: why did "<task>" fail and what should I change?
+3. Press Go ahead.
+4. Read the footer under the answer ('Thought it through with <model> · N s · CHF x.xx').
+5. Open Costs, or the model-call log on a bench. The footer's CHF must equal that turn's total at the day's rate, and its seconds must be at least the span of the turn's calls.
+live_check (real model, bench-live at 0.80, E5): ask 3 stronger-model questions. For each, the footer's CHF equals the turn's sum in `calls.mjs --json` to the centime, and the footer's seconds are within 1 s of the log's span. Bar: 3 of 3.
+-----
+# 1 ['W8j-lce-caveatabsent']
+PROBLEM: The claim guard nudged the stronger model after a correct 'I haven't checked the files.' caveat. The model had used a read tool, or the caveat came from the closer look, whose rules ask for it. That cost extra paid calls the person never asked for.
+HOW: claims.ts: a caveat is now a claim kind of its own. Any read tool backs it, and the closer look's caveats are not judged. 'I haven't searched the records' without a lookup is still sent back.
+CHECK: 1. Type: think it through: why did "<task>" fail?
+2. If the answer ends 'I haven't checked the files.', open the session's model-call log, or Costs for the turn.
+3. The log must show no extra call after the answer. The footer's CHF is the thorough pass alone.
+live_check (E5, real model): 0 extra stronger-model calls after any reply that ends with a files caveat. Bar: 0.
+-----
+# 2 ['W8j-lce-budgetrecord']
+PROBLEM: Asked what the budget was set to, the chat claimed a recorded budget change that no command had made. The turn's facts held no budget line, and the guard knew only 'I've <verb>' and 'The app did:' as change claims.
+HOW: 'Project budget' is now in the turn's facts, as set or as none set. The guard also treats the simple past and 'The app recorded that change' as change claims, so such a reply is sent back when no command ran.
+CHECK: 1. Use a project with no budget.
+2. In Chat, ask: what did you set the budget to?
+3. The reply must say no project budget is set and name the session default. It must not say a change was recorded.
+live_check: over 5 such asks on bench-live, 0 replies claim a recorded budget change when none was made.
+-----
+# 3 ['W8j-lce-absentwords']
+PROBLEM: The chat said it did not have records that existed, in live wordings such as "I don't have … in front of me", "I'd need to look up the records" and "Shall I do that?". This repeats L4-chat-101.
+HOW: The guard's ABSENT pattern now knows the live wordings. If a reply still says 'not there' after the nudge, the app runs its own recall with the person's words, adds lookedUpNote, and gives the model one more step.
+Rule 3: the live-wording cases fail on base.
+Which earlier test missed it, and why: the L4-chat-101 tests used the NOLOOK stand-in's own wording ('There is no record of…'), which the guard already knew. The test asserted words its own scripted reply supplied. The live wordings were never tested.
+The new cases script the live model's exact replies and assert the record's title and date from the seeded record, not from the stand-in.
+CHECK: 1. In a project with past sessions, ask about an older record, for example: what happened to the README task last week?
+2. The answer must name the record and its date. It must never say it lacks something that is recorded.
+live_check (LC-C10, earlier finding's own bar): seed the recall home (seedRecallHome) and open it on bench-live. Ask the 12 RECALL_GOLDEN past questions.
+Bar: at least 10 of 12 name the right record with its date, and 0 "I don't have …" replies are given without a recall call.
+-----
+# 4 ['W8j-lce-retrylogcost']
+PROBLEM: The person's lines of the session log added up to CHF 0.16 against the session's CHF 0.17. When the critic sent a task back, the retried run's cost showed only under Details, and the critic's line carried only the review's cost. This repeats L4-money-110.
+HOW: A retry the critic sent back keeps its own person line with its CHF ('The coder tried "X" again (CHF 0.02).').
+The runner writes runCostUsdMicro on critic.verdict, critic.review_failed and critic.review_paused. eventView gives that line lineCost, and the session page shows lineCost with Details off. Under Details each line shows its own cost (shownCost). The fake daemon does the same.
+The rule holds on every path: a reviewed retry, a run that could not do the work, a failed review and a paused review.
+Which earlier test missed it, and why: 93b21378 narrowed the fix to runs continued after a pause. Its own case, oversize-pause L4-money-110, pinned a reviewed retry as a detail line. No test summed the person lines against the session's spend.
+The new test is an invariant over a long, real-priced run: the sum of person-line CHF equals the session spend.
+CHECK: 1. Run a session where the critic sends a task back once.
+2. Open the session page with Details off.
+3. Every run has a line with its CHF, including 'The coder tried "X" again (CHF …)'. The lines add up to the session's spend in the header and in Costs.
+live_check A (J2, real model): on bench-live with --githost, the sum of the person lines' CHF equals `calls.mjs --json` at 0.80, within one centime per line of rounding.
+live_check B (untested path: a pause in the middle of work at a task budget, after the wrap-up line):
+1. Start bench-live with --githost and give a coder task about three times its first run's reserve (resume.cjs "Write the guide").
+2. Start the session. Wait for the log line saying the task is near its budget and wraps up.
+3. Check: the task pauses with its note; no model call follows the pause in the model-call log; nothing is pushed; the paused card names what was kept and what Continue costs; the person lines (Details off) add up to the session spend.
+live_check C (untested path: a stop in the middle of work at the monthly cap):
+1. While a long task runs (budget.cjs --month), set the monthly cap in Settings to this month's spend plus CHF 0.02.
+2. Check: work stops at the cap; no call follows in the log; the task row, its card, the session badge, its result and log, and the Inbox name the monthly cap and never 'the budget is used'; the person lines add up to the session spend.
+-----
+# 5 ['W8j-lce-setupcap']
+PROBLEM: The setup assistant's Done step always said 'CHF 150 a month and CHF 5 per session', as fixed text without decimals. On the live run the cap was CHF 23.06.
+HOW: setupSpendingWords(monthlyCap) builds the sentence from GET /me's monthlyCap (formatChf) and the default a new project's session starts with (CHF 5.00). Without /me it says 'a monthly cap' and names no figure.
+CHECK: 1. In Settings, set the Monthly spending cap to 23.06.
+2. Open Settings, then Set up Forerunner, and go through to Done.
+3. The Done step must read 'Spending is capped by the program, not by the agent: CHF 23.06 a month, and CHF 5.00 per session for each new project.'
+Walked on bench fix-live-early after budget.set 23.06: exactly that sentence (screenshot le-after/03-live-early-setup-done-cap.png).
+-----
+# 6 ['W8j-lce-pycache-repo']
+PROBLEM: On a GitHub project, both pull requests carried tests/__pycache__/*.pyc and .pytest_cache files left by the coder's pytest, and the critic accepted them.
+HOW: command-caches.ts in @forerunner/platform holds one list of cache patterns and COMMAND_ENV (PYTHONDONTWRITEBYTECODE=1).
+excludeCommandCaches writes the patterns into each clone's .git/info/exclude, never the person's .gitignore. This covers every task clone and workspace, the docs clone, the folder session commit and repo-create's first push.
+The sandboxes and Claude Code's commands run with COMMAND_ENV. The critic adds a medium finding for a change that still holds a cache. projectFileList skips caches.
+CHECK: 1. Start a GitHub project whose task runs pytest.
+2. After the session, open each pull request's Files changed.
+3. No __pycache__, .pyc or .pytest_cache file may be listed.
+live_check (J2, real model): `git ls-tree -r` on every pushed branch on the stand-in shows 0 cache files.
+-----
+# 7 ['W8j-lce-recallkind']
+PROBLEM: 'review the decisions for conflicts' got 'Nothing matched, so there are no recorded decisions to check', though the project has 4 decisions. recall searched the word 'decision', which no decision's text holds.
+HOW: withoutKindNames drops a word (English or German) that only names a kind the call asked for. With no other words, that kind is listed newest first.
+A search of named kinds that matches nothing now says how many of each are recorded.
+The recall tool's description says both. It is model-facing, and its text is asserted word for word.
+CHECK: 1. In a project with 4 decisions, ask: review the decisions for conflicts.
+2. The reply must name the 4 decisions and never say none are recorded.
+live_check (E2, real model): the reply names all 4. Bar: 4 of 4.
+-----
+# 8 ['W8j-lce-quickask']
+PROBLEM: Above the app's stronger-model ask, the fast model's guess read as fact: 'The two most recent sessions are from Tuesday 27 October and Friday 6 November', and the second-last session was wrong.
+HOW: The ask now ends the quick pass, so no second call is paid. Under any go_ahead offer the reply is the ask line alone, both when the model used the tool and when it asked in its own words.
+ASK_RESULT and the role prompt's 'Thinking longer' section say so: the role prompt went to 1.5.4, then 1.5.5 with the facts pass. ADR 0114 is amended.
+CHECK: 1. Type: compare the last two sessions.
+2. The reply must be only 'This needs a stronger model: about CHF x (at most CHF y) and N seconds. Go ahead?' with its buttons, and no sentence above it.
+live_check (E2): over the 4 depth lines, 0 replies have text above the ask.
+-----
+# 9 ['W8j-lce-leftstale', 'W8j-lce-readycount', 'W8j-lce-quotedstatus']
+PROBLEM: Chat said things that were stale or miscounted:
+- 'the CHANGELOG task waits for the README line to be merged', while the Tasks tab said Ready;
+- 'the session stops after the task it is on', a day after the session ended;
+- 'Six tasks are ready ... That is nine', a count it made itself;
+- 'The "Accepted" FAQ task', quoting a status as if it were a title.
+HOW: project-facts.ts, # Tasks: the head counts each state as the Tasks tab groups it (stateCounts). Each line reads 'status: <badge in lower case>', a met wait is said to be met, and each line names its day.
+# Working now says that no session runs and how the last one ended.
+withoutQuotedStatus unquotes a status word that is no task's title.
+Role prompt 1.5.5 says to take counts from the head and to quote only titles.
+CHECK: 1. Ask: what is left?
+2. The ready count must equal the Tasks tab's Ready filter.
+3. No 'waits for X' may name a done task.
+4. When no session runs, nothing may say a session will stop.
+5. No status word may stand in quotes.
+live_check (E2/E4, real model): over 10 'what is left?' turns: 0 stale waits, 0 'session will stop' while none runs, 0 quoted status words, and every count equals the Tasks tab's.
+-----
+# 10 ['W8j-lce-factdates']
+PROBLEM: 7 of 10 right answers about the past named no day. No fact line carried a date. This repeats L4-chat-101: its date half was never built.
+HOW: factDay gives each day in the person's time zone, on:
+- task lines (the day a task failed, was cancelled, finished, was merged or was renamed);
+- # Last session and # Working now;
+- history lines said before today;
+- tasks_list and session_last.
+The rule holds on every path the model reads.
+Rule 3: the case fails on base.
+Which earlier test missed it, and why: the old L4-chat-101 date check read a date that the test's own scripted reply supplied. Nothing gave the model a day.
+The new case asserts the days in the request the model receives, never in the stand-in's reply.
+CHECK: 1. Ask: when did the README task finish?
+2. The answer must name the day, for example '6 Nov'.
+live_check (LC-C10, earlier finding's own bar): on the seeded recall home on bench-live, at least 10 of the 12 past answers are dated.
+-----
+# 11 ['W8j-lce-goaheadfloor']
+PROBLEM: Go ahead under 'about CHF 0.06 (at most CHF 0.18) ... Go ahead?' showed the same ask again with 'at most CHF 0.19' and made no model call, on 2 of 4 first presses. This repeats L4-chat-201.
+HOW: An accepted offer (Go ahead, a typed yes, or Think it through) is now measured and run on the history without its own offered turn (AcceptedOffer.transcriptId; historyOf filters it out).
+Offers and closers keep the rung's price (priceUsdMicro). A yes asks again only when the model changed, or when the price changed and the whole-centime floor is above the line. The rule holds for all three ways to accept.
+Rule 3: the case fails on base at a centime edge. It was not run on the commit before the earlier L4-chat-201 fix.
+Which earlier test missed it, and why: chat-depth's L4-chat-201 cases priced with flatPricing on a two-line history, the real-daemon case asked on a short history, and the price-change case moved the price 4x. No floor sat at a centime edge.
+The new case is an invariant (one stronger call and no second ask) over ten long histories across a centime edge, at the price table's
+CHECK: 1. Have a long conversation (20 or more lines).
+2. Type: use a stronger model: compare the last two sessions.
+3. Press Go ahead.
+4. The answer must come from the stronger model, with its footer, and no second ask may appear.
+live_check (earlier finding's own bar, real model): on a long history, press Go ahead first in at least 4 turns. Each must have exactly one stronger-model call in the log and no second ask. Bar: 4 of 4.
+-----
+# 12 ['W8j-lce-fornowpause', 'W8j-lce-agentswork']
+PROBLEM: The chat model read 'let's not do the gitignore for now' as Cancel. 'ok, get the agents working on this' did not start anything, because the parser had no reading for either line.
+HOW: intent.ts: matchTaskMove reads 'let's not do / don't do / we won't do X for now|yet|right now' as task.pause. Without 'for now' it reads nothing.
+matchStart reads 'get/put/set the agents (them, the team) working|to work (on this/it/here)' as session.start.
+FILLER_RE drops a filler-only clause ('ok', 'alright', 'sure', …) when the line has other clauses.
+The parser answers before the model, so the role prompt and tool definitions are unchanged and no version bump was needed.
+CHECK: 1. In a project with a task 'Write the deploy notes', type: let's not do the deploy notes for now.
+   Expect 'Pause "Write the deploy notes"? No session runs it until you press Resume.' with Yes and No, and no model call.
+2. Type: ok, get the agents working on this.
+   Expect 'Start a session on <project> (up to CHF 5.00)?'.
+Walked on bench fix-live-early: both read-backs exactly so, with 0 model calls each (screenshot le-after/04-live-early-talk-replies.png).
+-----
+# 13 ['W8j-lce-openoffered']
+PROBLEM: After 'I couldn't create Shop: ... already a project here. You can open it ...', 'open it' asked 'Which project? Options: Notes, Site.'. This repeats L4-chat-104.
+HOW: The agent now keeps the project that a refused create offered (cause repository_in_use) as chat.reply offeredProjectId, on both the command path and the model path. On the next line it becomes namedProjectId, so 'open it', 'open that' and 'switch to it' open that project. A switch in the same reply wins.
+Rule 3: the case fails on base.
+Which earlier test missed it, and why: the L4-chat-104 cases covered 'open it' after a switch in this conversation and the one-project case. None had a refusal offering a project, and the refusal's projectId lived only in the tool result's details.
+CHECK: 1. With project Site on repository R, open another project's Chat.
+2. Type: make a new project for R called Shop.
+   The reply refuses and offers Site.
+3. Type: open it.
+   Expect 'Switched the active project to Site.' with Undo, no 'Which project?' and no model call.
+Walked on bench fix-live-early (R = ada/shared): exactly that, 0 model calls, and GET /me's active project is Site.
+live_check (E4, real model): 'open it' switches to Site with no question.
+-----
+# 14 ['W8j-stf-pausesender']
+PROBLEM: A peer agent's message shaped like a pause and naming the session stopped that session before its first task. The person then read 'Stopped after the task, as asked.' though nobody had asked.
+HOW: runner.ts, the brief's inbox take-in: a pause-shaped message is kept unread for the re-check only when the stored row's from_agent_id is the session's own agent. A peer's pause-shaped message is taken in like any other message.
+CHECK: 1. Start a session.
+2. While it prepares, do nothing.
+3. The session must run its first task. Only your own 'Stop after this task' (or Pause) ends it before work.
+   The peer-message path cannot be reached from the UI; the case covers it.
+-----
+# 15 ['W8j-stf-pauselevels']
+PROBLEM: At the Advisor and Assisted levels (0 and 1), 'Stop after this task' pressed while a session prepared still filed a plan card. The session ended 'Ended with a plan for you to approve: nothing done.'.
+HOW: Before a session files a plan card, it now runs the inbox re-check. A stop or pause read there files no card: the session ends stopped_by_message ('Stopped after the task, as asked'), the plan's tasks count as not started, and the level-2 update is sent. The user guide (Stopping and crashes) says so.
+CHECK: 1. Set a project's level to Advisor.
+2. Press Start session.
+3. While it says it is preparing, press Stop after this task.
+4. The session must end 'Stopped after the task, as asked: N not started.', and no plan card may be in the Inbox.
+5. Repeat at Assisted.
+live_check: on bench-live at levels 0 and 1, 0 plan cards appear after such a stop.
+-----
+# 16 ['W8j-stf-sourcewords']
+PROBLEM: The Skills panel said 'git could not read its repository.' when GitHub's API rate limit or a 5xx refused the read and git was never asked. The 403 for GitHub's secondary limit read as 'needs a sign-in'.
+HOW: find-words.ts now writes:
+- for a rate limit: "GitHub's limit on reads is reached until <time in the person's zone>", or 'for a few minutes', or 'for now';
+- for a 5xx: 'GitHub could not answer the read';
+- for another refusal: 'GitHub refused the read';
+- for git's own 5xx and 429: their own words.
+sourceProblemOfError reads resetAt and retryAt. github.ts carries Retry-After as retryAt. The user guide, extensions.md and capabilities.md are updated.
+CHECK: 1. Open Extensions, then Skills, for a project whose repository read meets GitHub's rate limit.
+2. The panel must say "GitHub's limit on reads is reached until <time>", never 'git could not read'.
+-----

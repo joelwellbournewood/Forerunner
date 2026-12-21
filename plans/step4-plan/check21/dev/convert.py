@@ -1,0 +1,31 @@
+"""Dev tool (not a deliverable): make a check-only base for fix21.py from fix20.py.
+Converts each plain assert in the replay regions into chk_try(lambda: (<test>), '<tag>')."""
+import ast, sys
+src_path, out_path = sys.argv[1], sys.argv[2]
+src = open(src_path).read()
+lines = src.split("\n")
+tree = ast.parse(src)
+REGIONS = [(363, 818, "fix20 start: "), (820, 1430, "fix18 assert: "), (1458, 1957, "fix19 assert: "), (1964, 2361, "fix20 assert: ")]
+edits = []
+for node in ast.walk(tree):
+    if not isinstance(node, ast.Assert):
+        continue
+    for a, b, pre in REGIONS:
+        if a <= node.lineno <= b:
+            break
+    else:
+        continue
+    first = lines[node.lineno - 1]
+    assert first[:node.col_offset].strip() == "", node.lineno
+    last = lines[node.end_lineno - 1]
+    rest = last[node.end_col_offset:].strip()
+    assert rest == "" or rest.startswith("#"), (node.lineno, rest)
+    test_src = ast.get_source_segment(src, node.test)
+    tag = pre + " ".join(test_src.split())[:90]
+    ind = first[:node.col_offset]
+    new = ind + "chk_try(lambda: (" + test_src + "), " + repr(tag) + ")" + (("  " + rest) if rest else "")
+    edits.append((node.lineno, node.end_lineno, new))
+for lo, hi, new in sorted(edits, reverse=True):
+    lines[lo - 1:hi] = new.split("\n")
+open(out_path, "w").write("\n".join(lines))
+print(len(edits), "asserts converted")

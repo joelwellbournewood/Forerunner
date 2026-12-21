@@ -1,0 +1,1169 @@
+{
+ "summary": "Step 4 app-level plan (draft for the owner). 42 open U-entry sections were checked (all open except U-036, which is won't fix; UPDATE-LOG.md:46-137). They are covered by one walk with the real model on the installed Linux .deb in the cloud container, done by a driver as in step P, followed by a shorter pass on the owner's Windows PC. Recommended Windows route: the owner connects the PC through Remote Control (Claude desktop app, Settings, Claude Code, Remote Control) and shares a folder such as C:\\FRCheck. The session then starts the installed app with WebView2 DevTools on (FORERUNNER_WEBVIEW_DEVTOOLS_PORT, apps/desktop/src-tauri/src/devtools.rs:18) and drives the real window, as the CI window check does. The owner clicks the installer and Windows prompts, types the Claude key, and does the hands-on steps (Task Manager, notification, phone, voice). Windows also unlocks what the cloud cannot test, because GitHub GraphQL is refused here: the status issue and the Projects mirror. Estimated model money, based on measured costs (step P: USD 3.82 for 10 tasks; early check: USD 1.38 for 245 calls): Linux walk about USD 25 (range 17-35, retries included), Windows pass USD 6-10, two people USD 2-4, subscription USD 0 from the budget. That is about USD 35-50 of the USD 73, leaving room for the calibration work that other parts of step 4 plan. Three things only the owner can give: (1) a go-ahead for the session to push setup files to forerunner-sandbox. Step P's push was refused because nobody approved it in time (NEXT-SESSION.md:708-709), and without it about 20 steps stay untried. (2) A second GitHub account, invited to forerunner-sandbox. (3) A Claude login on the Windows PC. Several U-entry steps are stale and need rewording before the owner reads them.",
+ "items": [
+  {
+   "id": "X-01",
+   "area": "Walk order",
+   "feature": "One walk through the installed Linux app that covers the U-entries with the fewest model calls",
+   "why_at_risk": "The release rule (CLAUDE.md quick reference; validation.md:168-172) asks for every U-entry's 'Check in the app' steps on an installed build. Step P covered only one project, through the no-push route (NEXT-SESSION.md:704-714). The early check did not reach a budget pause midway or a cap stop midway (/tmp/frbench/live-broad/report.json, verdicts).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (installed .deb in the cloud container, driver as in step P)"
+   ],
+   "method": "Install the .deb from the latest green Desktop app workflow run as user frp, under Xvfb :99 with stalonetray. Drive the UI in Chromium over CDP at 127.0.0.1:2870 with the shell config injected, and the tray with xdotool (/tmp/frbench/stepP/drive/lib.cjs, quit-tray.sh). Type the key and the test token from files without printing them.\nPhase 0, no key and no model (about 30 min):\n- 'Set up later' (SetupPage.tsx:580). In Chat type 'add a task: x' (U-037-047).\n- Stop the service: header reads 'not connected' with Retry (U-071-077).\n- Extensions: no voice-local or Anthropic row (U-023); Add, then Confirm and Cancel (U-026); browser Approve, cloudflare Deny (U-030).\n- Settings: Your agent rename (U-025); default autonomy by name (U-056-061); Claude subscription allowance to 160, Save (U-048-055); Email IMAP password with a dummy value (U-048-055).\n- Stop all, then Resume; Stop on a session page; Quit and reopen (U-019, U-032).\n- Lower the cap, then Undo (U-056-061).\n- Setup assistant: token lists repositories (U-048-055); GitHub step check list (U-081).\n- Setup's last step with Docker running and the sandbox missing, then with Docker stopped, then Download (U-106 steps 1-4, U-079).\n- Mark all read (N) once two messages are unread (U-020).\nPhase 1, plans (4 plan calls):\n- Project A: forerunner-sandbox with 'Take it over'. Before it, push the setup files (X-04). The brief asks for a tests task, a research task (CHF 0.50), a writer task with the release-notes skill, a coder links-list task with the footer skill, and a README change with house-style.\n- Reject the first plan with a reason, then 'Draft a new plan' and approve (U-107 step 7, U-104 step 12). The card shows Skills lines (U-099 steps 13-15). Check the docs PR (U-107 steps 1, 4).\n- Project C: a folder project without a repository. The brief is the site in U-110 step 4. Check 'Open the plan' and 'Copy path' (U-111 steps 1-2) and that no sibling-file task is sent back (F-adds).\n- Project D: the two-page brief of U-110 step 4. Project B, 'Tools lab': a folder project with package.json, gen.js, src/sum.js and server.js, tasks added with New task (no plan call).\nPhase 2, sessions:\n- A: U-109, U-099 steps 1-11 and 16-21, U-104 steps 6-18 and 20-21, U-114 steps 1-12, U-108 steps 5, 6 and 8, U-105, U-083, U-071-077 sign-off card, U-034 'maybe'.\n- B: U-104 steps 1-5 and 19, U-101, U-100, U-085.\n- C: U-113 steps 4-5, U-111 steps 5-6.\n- U-102 chains and U-107 steps 2, 8-10, 12 and 14 on A's pull requests.\nPhase 3, money stops: the task budget pauses midway (U-103 steps 1-8), and the monthly cap stops a running task (X-05, with U-111 step 4).\nPhase 4, quit and restart: U-112 with the tarpit proxy; U-107 step 11 ('Quit now'); U-102 steps 3-5; U-018 Linux parts (tray Quit, nothing left in ps).\nPhase 5: the Windows pass (X-02), the two-person pass (X-10) and the owner-only steps (X-03).",
+   "bar": "Every U-entry item below ends as 'passed', 'failed (with screenshot and log)' or 'not tried (named reason)'. No step is left unmarked. Total model money for the Linux walk is at most USD 35. If USD 20 is spent before Phase 3, stop and report.",
+   "evidence": "Per step: a CDP screenshot, the page's text, the session log from the daemon, ledger rows from GET /costs, and GitHub REST reads (pull requests, branches, file contents) through gh api with the test token. Results go into a results JSON in the step 4 folder, one row per U-entry step.",
+   "cost_usd_estimate": "About USD 25 (range 17-35). Basis: 4 plans at about USD 0.10 (step P plan USD 0.0951, plan change USD 0.12; /tmp/frbench/stepP/findings.md). About 50 small runs with review at USD 0.15-0.40 (step P USD 0.38 per task overall). Research about USD 3 (step P about CHF 1.38 over 4 runs). Chats about USD 0.5 (Haiku about USD 0.001 per recall, stronger chat USD 0.05). Plus 50% for retries.",
+   "sources": [
+    "docs/status/handoff/NEXT-SESSION.md:704-714",
+    "docs/status/handoff/NEXT-SESSION.md:820-840",
+    "docs/maintainers/validation.md:168-172",
+    "/tmp/frbench/stepP/findings.md",
+    "/tmp/frbench/live-broad/report.json",
+    "apps/ui/src/pages/SetupPage.tsx:580"
+   ],
+   "confidence": "draft",
+   "unsure": "The order assumes the setup pushes are allowed (X-04); without them A runs without skills files, links or deleted docs/testing.md, and those steps move to folder projects or stay untried. Linux WebKitGTK has no DevTools port, so the real window gets screenshots only; clicks inside the page go through Chromium on the same daemon (step P method). 'Take it over' may be refused if another account was active in the last 14 days; then use 'Work together'."
+  },
+  {
+   "id": "X-02",
+   "area": "Windows",
+   "feature": "How to test on Windows: three routes and the recommended one",
+   "why_at_risk": "Windows-only behaviour has never been run on Windows as a person (validation.md:103). Docker Desktop on Windows is the owner's run-through (validation.md:197-198). The Windows check still runs as administrator (validation.md:199). U-114 item 8 (.GIT and GIT~1 on Docker Desktop) has not been tried (BLOCKERS.md:42).",
+   "needs_real_model": true,
+   "platforms": [
+    "Windows 11 (owner's PC over Remote Control)",
+    "Windows (CI window check, stand-in model)"
+   ],
+   "method": "Route A (recommended): the owner's PC over Remote Control.\n1. Owner: Claude desktop app, Settings, Claude Code, Remote Control. Turn it on and share a new folder such as C:\\FRCheck (not the home folder, not a hidden folder). Keep the PC on and online for the agreed window (about 3 hours).\n2. Session: list_computer_folders, then request_computer_folder. The owner approves on the PC.\n3. Owner: download the MSI from the Desktop app workflow run in Edge and in Firefox (this is U-088's check), save it to C:\\FRCheck, and double-click it. Install over the current release while it runs (U-018, U-062-070). The owner clicks the UAC and SmartScreen prompts.\n4. Session, with the owner's OK: set the user variable FORERUNNER_WEBVIEW_DEVTOOLS_PORT=9333 (devtools.rs:18) and start Forerunner. It then drives the real WebView2 window over CDP on 127.0.0.1:9333 with an adapted scripts/desktop-window-check.mjs --attach. This is the same way the CI 'desktop window check (windows-latest)' job drives it (.github/workflows/desktop.yml:148-196). Remove the variable at the end.\n5. Owner: type the Claude key into the setup assistant (never in chat). The GitHub token is the test token, typed the same way, or the second account's token for X-10.\n6. Session: walk the Windows items: U-114 steps 9-15, U-079, U-110 steps 5-7, U-018, U-062-070, U-087 and U-031 (GraphQL works on the owner's network), and the G checklist. Use Get-Process and Get-ChildItem for the process and folder checks.\n7. Owner by hand: Task Manager view, the notification, starting and stopping Docker Desktop when asked, voice (U-024), the phone (U-027).\nRoute B: the CI window check. Free (stand-in model). It already runs on every push and covers install, start, New project, plan card, Approve and start, session and links. It has no Linux containers and no real key. A real key there would need a repository secret, which is a settings change: do not.\nRoute C: the owner walks by hand from a printed checklist page, if Remote Control cannot connect. About 3-4 hours of owner time; evidence is the owner's screenshots.",
+   "bar": "On Windows the session sees these, each with a screenshot from the real window:\n- install over a running copy with no 'files in use' message;\n- the setup assistant finished with the key;\n- one project from a brief, plan approved, one task merged;\n- U-114 steps 13-15 with no '[filter \"x\"]' line in .git/config;\n- Quit from the tray leaves no Forerunner.exe or node.exe from the install folder (Get-Process);\n- uninstall removes the install folder.",
+   "evidence": "CDP screenshots of the real WebView2 window, Get-Process and Get-ChildItem output, the daemon's session logs read from the PC, the owner's two browser screenshots for U-088.",
+   "cost_usd_estimate": "USD 6-10: 2 plans (USD 0.10 each) and about 15 runs at USD 0.15-0.40, plus retries. Route B costs nothing.",
+   "sources": [
+    "apps/desktop/src-tauri/src/devtools.rs:18",
+    "apps/desktop/src-tauri/src/devtools.rs:87",
+    "scripts/desktop-window-check.mjs:14",
+    ".github/workflows/desktop.yml:148-196",
+    "docs/maintainers/validation.md:103",
+    "docs/maintainers/validation.md:197-199",
+    "docs/status/BLOCKERS.md:42"
+   ],
+   "confidence": "draft",
+   "unsure": "Copying the MSI from the cloud to the PC through Remote Control may not handle a binary file, so the owner's browser download is the plan (it is also U-088's check). The DevTools line says 'development and CI only' (devtools.rs:187), but the CI job uses the shipped MSI, so it should work in the installed build; check it on the first start. A Remote Control session stays tied to the first computer it attaches to. Podman machine is not on the PC, so U-114's Podman half stays open."
+  },
+  {
+   "id": "X-03",
+   "area": "Owner's inputs",
+   "feature": "What the owner can give, and what stays untried without it",
+   "why_at_risk": "Dashboard: 'Optional, before step 4 starts: (1) a second GitHub account ... (2) your Claude login ... Without them, those two stay untried.' NEXT-SESSION.md:830-840 lists the same plus the cap. Step P lost its setup push because nobody answered in time (NEXT-SESSION.md:708-709).",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner's PC)",
+    "Android (owner's phone)"
+   ],
+   "method": "Ask the owner once, before the run, for:\n(1) A second GitHub account, invited by the owner as a collaborator on forerunner-sandbox (a repository setting, so the owner does it). Its token is typed by the owner into the Windows install. Without it: two people on one repository stays 'stand-ins only, 41 of 43 steps' (X-10).\n(2) A Claude login on the Windows PC, to pay through the subscription. Without it: U-078, the subscription-only chat of U-048-055, G step 6 and the live-4 subscription test stay untried (X-11).\n(3) New, not on the dashboard yet: a go-ahead for the session to push setup commits to forerunner-sandbox with the test token. That means files on main and commits on Forerunner's PR branches, listed in X-04. Without it: about 20 steps stay untried (U-113 steps 1-3 and 6, U-107 steps 4-6 and 8-14, U-108 step 7, U-110 steps 5-7 and 9, U-099 step 1 on a repository, U-109 step 1 on a repository, U-028).\n(4) Remote Control on the Windows PC for about 3 hours, with Docker Desktop installed (X-02). Without it: Route C by hand.\n(5) Consent to use up the test account's GitHub request limit for up to an hour (U-110 step 1). Without it: U-110 steps 1-3 rely on the stand-in tests.\n(6) Optional: a GitHub Actions workflow file on forerunner-sandbox for U-107 step 13 (it uses a few Actions minutes).\n(7) Owner-only steps: Create a repository (U-037-047, U-082, U-081) and make or rename a repository (U-108 steps 3-4), both on the owner's own account; ssh insteadOf (U-108 steps 9-10) if an ssh key is on GitHub; the phone (U-027); voice with a microphone (U-024).",
+   "bar": "Each input is answered yes or no before the run. Every 'no' is written into the result as 'not tried: owner input N not given'.",
+   "evidence": "The owner's answers, recorded in the step 4 results file and on the dashboard.",
+   "cost_usd_estimate": "USD 0 by itself. Inputs (1) and (2) add USD 2-4 and USD 0 from the budget.",
+   "sources": [
+    "https://claude.ai/artifact/RvYzCVB4ueAM6P8B2PeaXY (dashboard, 'Optional, before step 4 starts')",
+    "docs/status/handoff/NEXT-SESSION.md:830-840",
+    "docs/status/handoff/NEXT-SESSION.md:708-709",
+    "docs/status/handoff/NEXT-SESSION.md:1277-1279"
+   ],
+   "confidence": "firm",
+   "unsure": "Whether the test token's account is the owner's main account. If it is, input (5) blocks the owner's own GitHub use for up to an hour."
+  },
+  {
+   "id": "X-04",
+   "area": "Preparing forerunner-sandbox",
+   "feature": "Setup commits the walk needs on the test repository",
+   "why_at_risk": "Many U-entry steps start with 'on GitHub, add ...'. Sandbox main has docs/testing.md since step P's #74, so U-107 steps 4-6 cannot run as they are. Step P could not push (NEXT-SESSION.md:708-709).",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container, gh api REST with the test token)"
+   ],
+   "method": "Only with the owner's go-ahead (X-03 input 3). Use REST contents calls on forerunner-sandbox only, never repository settings. Before Phase 1:\n- .claude/skills/house-style/SKILL.md (U-109 step 1)\n- .claude/skills/release-notes/SKILL.md (U-099 step 1)\n- the notes-style skill (U-099 step 13)\n- links docs/outside and 'local only' pointing to /tmp/fr-outside (U-113 steps 1 and 6); this needs a git push, because REST cannot make a link\n- delete docs/testing.md (U-107 step 4)\n- a package.json script, for the guide refresh (U-107 note)\nDuring the walk:\n- docs/runbook.md on main while the docs PR is open (U-107 steps 8 and 12)\n- own commits on Forerunner's PR branches (U-107 steps 9-11 and 14, U-028)\n- CON.txt and readme.md on main for the Windows pass, renamed and deleted after (U-110 steps 5-7)\n- .gitattributes with LFS and logo.bin (U-108 step 7, U-110 step 9; needs git-lfs)\n- a workflow file, only if the owner allows (U-107 step 13)\nAfter the walk: remove the links and CON.txt, and put docs/testing.md back if the owner wants.",
+   "bar": "Each setup commit is on forerunner-sandbox only, listed with its SHA in the results file, and undone at the end where noted. No other repository is touched.",
+   "evidence": "The commit SHAs from the REST answers; GitHub's tree listing before and after.",
+   "cost_usd_estimate": "USD 0 (no model).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:1292-1380",
+    "docs/status/UPDATE-LOG.md:2089-2115",
+    "docs/status/UPDATE-LOG.md:2183-2212",
+    "docs/status/UPDATE-LOG.md:3198-3293",
+    "docs/status/UPDATE-LOG.md:2329-2380",
+    "docs/status/UPDATE-LOG.md:2697-2763",
+    "docs/status/handoff/NEXT-SESSION.md:708-709"
+   ],
+   "confidence": "draft",
+   "unsure": "Whether the cloud proxy lets a git push (needed for links and LFS) reach a repository that is not a session repository. If not, the links and LFS steps move to the Windows PC, which has its own network."
+  },
+  {
+   "id": "X-05",
+   "area": "Money limits",
+   "feature": "A task budget stops work midway (after the wrap-up line), and the monthly cap stops a running task",
+   "why_at_risk": "Due in step 4 (NEXT-SESSION.md:820-840: step 4 'must see a budget and the monthly cap stop work midway'). The early check did not reach either (/tmp/frbench/live-broad/report.json, verdicts). Step P reached a pause midway only on research (/tmp/frbench/stepP/findings.md). The wording comes from packages/runtime/src/session/budget-pause.ts:593 and :597 and packages/runtime/src/daemon/task-words.ts:563.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (installed .deb in the cloud container)",
+    "Windows 11 (owner's PC), one repeat of the cap stop"
+   ],
+   "method": "Task budget: U-103 steps 1-8 on project A.\n- A research task with a budget of CHF 0.50 that summarises a long RFC into a file. The session log must show the 'This run may spend ...' line, then 'Told the researcher to wrap up ...'.\n- A second research task at CHF 0.30, which pauses. Press Continue. Quit and restart, then Continue with a note.\nMonthly cap:\n- In Settings set this month's cap about CHF 0.10 above what this month has spent.\n- Start a research task with a CHF 1.00 budget, so the cap, not the budget, is the nearer limit.\n- Watch for the wrap-up line, then the pause 'Paused at this month's cap'. The row offers Open Settings and Cancel (U-111 step 4).\n- Raise the cap again and press Continue.",
+   "bar": "Task budget:\n- the run's cost is no more than the 'may spend' figure;\n- the log has the wrap-up line before the pause;\n- no 'It stopped before it wrote anything.' card;\n- the answer file holds what was found so far.\nMonthly cap:\n- the month's total in the Costs tab never passes the cap by more than one step's cost (CHF 0.05);\n- the pause names the month's cap;\n- the task row and drawer offer Open Settings and Cancel;\n- after raising the cap and pressing Continue, the task finishes.",
+   "evidence": "Session log text, ledger rows (GET /costs) with time stamps around the pause, the Costs tab screenshot, the answer file before and after Continue.",
+   "cost_usd_estimate": "USD 2.5-4: research about USD 0.43 per run (step P about CHF 1.38 over 4 runs), about 6 runs.",
+   "sources": [
+    "docs/status/handoff/NEXT-SESSION.md:820-840",
+    "docs/status/UPDATE-LOG.md:449-475",
+    "docs/status/UPDATE-LOG.md:1452-1478",
+    "packages/runtime/src/session/budget-pause.ts:593",
+    "packages/runtime/src/daemon/task-words.ts:563",
+    "/tmp/frbench/stepP/findings.md",
+    "/tmp/frbench/live-broad/report.json"
+   ],
+   "confidence": "firm",
+   "unsure": "Coder tasks would need a budget near CHF 0.03 to pause midway (step P findings), so research is the reliable trigger. Whether the cap pause shows the wrap-up line first depends on the cap's stop line; if it pauses before the run starts, set the cap a little higher and repeat once."
+  },
+  {
+   "id": "X-06",
+   "area": "Release core path and checklist G",
+   "feature": "Fresh install, first project from a brief, answer a question, steer from chat, a full review, close and Quit with nothing left",
+   "why_at_risk": "Release checklist core path (validation.md:168-172). The installed-app journey is partial: no standard user, no Inbox answer, no Quit with nothing left, no upgrade or uninstall (validation.md:183-195). Checklist G in the handoff note (NEXT-SESSION.md:1709-1830).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (installed .deb in the cloud container)",
+    "Windows 11 (owner's PC over Remote Control)"
+   ],
+   "method": "G1: remove the old install and its data folder, install fresh. G2: New project from a brief. G3: answer the plan's question card in the Inbox and see work continue. G4: steer from Chat ('go on with ...', add a criterion), open the result and its pull request on forerunner-sandbox. G5: with Docker (Linux) and Docker Desktop (Windows), a task that needs a full review. G6: optional, switch Settings → Basics → 'Which Claude does the work' to the subscription and run one task (X-11). Then close the window (one notification), tray → Quit Forerunner (it asks first if a session runs), and check that no Forerunner or node process from the install folder is left (ps on Linux; Get-Process on Windows). On Windows also upgrade over the previous MSI and uninstall at the end. Linux shares A's project; Windows uses its own project (Work together on the sandbox, or a folder project).",
+   "bar": "Every G step and the core path pass on both systems, with screenshots. After Quit, zero processes from the install folder within 15 seconds. After uninstall on Windows, the install folder is gone.",
+   "evidence": "Screenshots, process lists, the pull request URL, the session logs.",
+   "cost_usd_estimate": "Linux: inside X-01. Windows: USD 1.5-3 (one plan and 3-5 tasks).",
+   "sources": [
+    "docs/maintainers/validation.md:168-172",
+    "docs/maintainers/validation.md:183-199",
+    "docs/status/handoff/NEXT-SESSION.md:1709-1830"
+   ],
+   "confidence": "firm",
+   "unsure": "Which question card G3 gets depends on the plan. If the plan has none, a person task from U-022 or U-080 fills it."
+  },
+  {
+   "id": "X-07",
+   "area": "Stale or misleading steps",
+   "feature": "U-entry steps and user-guide lines that no longer match the app",
+   "why_at_risk": "The owner will walk these words as written:\n- U-078 names 'Claude: which to use first'; the app now says 'Which Claude does the work' with five choices (CredentialPolicySection.tsx:133; SettingsFields.tsx:86; user-guide.md:1440-1461).\n- U-021 adds voice-local, which is retired (packages/runtime/src/extensions/catalog.ts:161). A built-in add has no Inbox card (U-026); a card comes only with Add from URL (ExtensionsPage.tsx:632).\n- U-087 talks of a docs status pull request; the status now goes to an issue (docs/decisions/0106-an-empty-repository-and-where-the-status-update-goes.md:179).\n- U-080 is listed as open, but Reopen exists (apps/ui/src/lib/task-actions.ts:71).\n- U-086 is a proposal that the session page's Details probably covers (SessionPage.tsx:102).\n- U-056-061 says 'default autonomy 3'; autonomy is now chosen by name (SettingsPage.tsx:279-290).\n- U-048-055 says 'Claude subscription allowance → 160'; it is now 'CHF per month' in PlanAllowanceSection.\n- U-022 needs a 1.0.3-era data folder.\n- user-guide.md:19-52 ('What works and what doesn't yet') still says the installed builds were untested and no live run hit a cap.",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner's PC)"
+   ],
+   "method": "The step 4 driver walks the current labels and records 'passed under the current wording'. The session lead rewrites these entries' steps before the owner's walk. After step 4, user-guide.md:19-52 is updated from the results.",
+   "bar": "No step in the owner's final walk names a screen, button or setting that is not in the app (checked by searching apps/ui/src for each bolded label in the steps).",
+   "evidence": "A list of each stale label with its current label and file:line.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3614",
+    "docs/status/UPDATE-LOG.md:3852",
+    "docs/status/UPDATE-LOG.md:3331",
+    "docs/status/UPDATE-LOG.md:3511",
+    "docs/status/UPDATE-LOG.md:3347",
+    "docs/status/UPDATE-LOG.md:3699",
+    "docs/status/UPDATE-LOG.md:3683",
+    "docs/status/UPDATE-LOG.md:243",
+    "docs/user-guide.md:19-52",
+    "apps/ui/src/pages/CredentialPolicySection.tsx:133",
+    "apps/ui/src/pages/SettingsPage.tsx:279-290"
+   ],
+   "confidence": "firm",
+   "unsure": "U-086 and U-080 may be closed by the session lead without a walk. That is the lead's call."
+  },
+  {
+   "id": "X-08",
+   "area": "Known limits (BLOCKERS.md)",
+   "feature": "Which named limits a person can check in step 4, and which stay untried",
+   "why_at_risk": "Open rows BLOCKERS.md:8-42, and the open review findings of 14 Dec, including Quit waiting for a skills read (BLOCKERS.md:232-252).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner's PC)"
+   ],
+   "method": "Checkable:\n- row 12-13, LFS checkout in an existing folder and a person's header with LFS: U-110 step 9 and U-108 step 7, on Windows (Git for Windows has Git LFS);\n- row 41, a run writing its folder's git config: U-108 steps 5-8;\n- row 42, U-114 items 1-10: items 1-7 by U-114 steps 1-12, item 8 by steps 13-15 on Windows with Docker Desktop;\n- lines 232-252, Quit waiting for a skills read: U-112 step 2 with the tarpit, then tray Quit.\nUntried (named services or devices missing): rows 14-18 (Postgres, Cloudflare, mailbox, voice keys, code-signing certificate), 20 (FCM), 21 (cloud runner host), 23-24 (emulator, audio devices), 29 and 38 (response-time targets), 30 (S.12 unlock), 31-40 (release-time checks).",
+   "bar": "Each checkable row gets 'matches what the row says' or 'differs (screenshot)'. The untried rows are listed by number in the hand-over.",
+   "evidence": "As in the U-entry items named.",
+   "cost_usd_estimate": "Inside the U-entry items.",
+   "sources": [
+    "docs/status/BLOCKERS.md:8-42",
+    "docs/status/BLOCKERS.md:232-252"
+   ],
+   "confidence": "draft",
+   "unsure": "U-114 items 9-10 (link swap on macOS and Windows) have no 'Check in the app' step. On Windows a driver could try a junction swap, but the code path is unclear to me; marked untried."
+  },
+  {
+   "id": "X-09",
+   "area": "Other step 4 work, placed in the walk",
+   "feature": "Rechecking the early findings, calibration, the GIT_READ_ONLY_BRIEF_LINE, and sibling-file criteria",
+   "why_at_risk": "Due in step 4:\n- recheck the early findings (/tmp/frbench/live-broad/report.json, triage.json; /tmp/frbench/live-early-fixnote.md rule 4, e.g. LC-C10: at least 10 of 12 past answers dated);\n- calibrate critic 1.7.0, project-manager 1.2.0, coder 1.2.0 and tester 1.3.0 (NEXT-SESSION.md:201-205);\n- GIT_READ_ONLY_BRIEF_LINE has never been read by a real model (NEXT-SESSION.md:201-205);\n- the sibling-file criteria risk (/tmp/frbench/plan-step-F-adds.md).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (installed .deb in the cloud container)"
+   ],
+   "method": "Not planned in detail here, because other parts of step 4 own them. They fit the walk as follows:\n- every review in Phase 2 is calibration data for critic 1.7.0;\n- project A's tests task covers tester 1.3.0, the plans cover project-manager 1.2.0, and the coder tasks cover coder 1.2.0;\n- U-114 steps 1-12 are the first real reading of GIT_READ_ONLY_BRIEF_LINE;\n- projects C and D (U-110 step 4) carry the F-adds bar;\n- LC-C10's dated past answers come from project A's chat questions in U-105 steps 2-5.",
+   "bar": "F-adds bar: no task is sent back for a file that only a sibling's unmerged pull request holds. Other bars as in their own plans.",
+   "evidence": "Review records ('See what was checked', TaskDrawer.tsx:670), ledger rows by role, chat replies.",
+   "cost_usd_estimate": "No extra money beyond X-01 if they share the walk's runs.",
+   "sources": [
+    "docs/status/handoff/NEXT-SESSION.md:201-205",
+    "/tmp/frbench/plan-step-F-adds.md",
+    "/tmp/frbench/live-early-fixnote.md",
+    "/tmp/frbench/live-broad/report.json"
+   ],
+   "confidence": "draft",
+   "unsure": "The other planners may want separate, controlled runs for calibration. Then their money is on top of this estimate."
+  },
+  {
+   "id": "X-10",
+   "area": "Two people, one repository",
+   "feature": "Two real people with their own Forerunner and their own GitHub account on forerunner-sandbox",
+   "why_at_risk": "Dashboard: 'Stand-ins only, 41 of 43 steps pass with stand-ins; never tried with two real accounts'. NEXT-SESSION.md:1277-1279. The journey is scripts/bench/journeys/two-people.cjs:1-20, with the step list in two-people-checks.cjs.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (person A: installed .deb in the cloud container, test token)",
+    "Windows 11 (person B: owner's PC, second account's token typed by the owner)"
+   ],
+   "method": "Needs X-03 input 1. Person A is the Linux install with project A. Person B is the Windows install: New project on forerunner-sandbox, then 'Work together' (SourcesSection.tsx:292), so each keeps its own tasks. Walk the person-facing steps of two-people-checks.cjs:\n- both add a task and Start;\n- each pull request comes from its own account;\n- A's private chat line never reaches GitHub or B;\n- both merge without clashing;\n- B's Overview shows A's merged work.",
+   "bar": "Both people's tasks merge on forerunner-sandbox under their own GitHub names. No task of one person runs in the other's app. A's private chat words appear nowhere on GitHub (searched with REST) or in B's app.",
+   "evidence": "Screenshots of both apps at each step, the pull request authors from REST, B's session log.",
+   "cost_usd_estimate": "USD 2-4: 2-4 small tasks per person and a plan on B.",
+   "sources": [
+    "scripts/bench/journeys/two-people.cjs:1-20",
+    "apps/ui/src/pages/SourcesSection.tsx:292",
+    "docs/status/handoff/NEXT-SESSION.md:1277-1279"
+   ],
+   "confidence": "draft",
+   "unsure": "Without the second account this stays at stand-ins only. Which two of the 43 steps fail on stand-ins is not recorded in what I read."
+  },
+  {
+   "id": "X-11",
+   "area": "Paying through the Claude subscription",
+   "feature": "Settings → Basics → 'Which Claude does the work', subscription use, subscription-only chat",
+   "why_at_risk": "Dashboard: 'Not checked since 20 Oct; it needs your Claude login'. The test exists (tests/live/test/live-4-subscription.live.test.ts) but has not run since. Linked entries: U-078 (UPDATE-LOG.md:3614) and U-048-055 (3683).",
+   "needs_real_model": true,
+   "platforms": [
+    "Windows 11 (owner's PC, owner's Claude login)"
+   ],
+   "method": "Needs X-03 input 2. The owner signs in to Claude on the PC. In Settings → Basics → 'Which Claude does the work' (SettingsFields.tsx:86; CredentialPolicySection.tsx:133), with both the subscription and the key saved, the session reads the five choices and moves the key up. It checks 'Saved: ...' and Undo in Changes. It sends a chat (cost on the key), switches to the subscription first, sends a chat and runs one small task. The allowance shows in PlanAllowanceSection ('CHF per month'). Quit and reopen: the order is kept. Then the subscription only, with the key removed: a chat gets a reply (U-055).",
+   "bar": "The chat and task on the subscription add no API-key ledger rows. The allowance figure moves. The order survives a restart. The subscription-only chat answers.",
+   "evidence": "Ledger rows before and after, Settings screenshots, the chat reply.",
+   "cost_usd_estimate": "USD 0-0.10 from the budget (only the one chat on the key).",
+   "sources": [
+    "tests/live/test/live-4-subscription.live.test.ts",
+    "apps/ui/src/pages/CredentialPolicySection.tsx:133",
+    "docs/user-guide.md:1440-1461",
+    "docs/status/UPDATE-LOG.md:3614",
+    "docs/status/UPDATE-LOG.md:3683"
+   ],
+   "confidence": "draft",
+   "unsure": "How Forerunner finds the owner's login on Windows (Claude Code's login on that PC, as I understand it). Check the setup guide before the run."
+  },
+  {
+   "id": "X-12",
+   "area": "Phone app",
+   "feature": "Android: Reviews approve and reject, the Inbox, pairing",
+   "why_at_risk": "Dashboard: 'Phone app: Not reviewed'. U-027 (UPDATE-LOG.md:3810-3827) and U-020 (3863); the Android app has no Mark all read. In the plan, H (the phone) comes last (NEXT-SESSION.md:1709-1830).",
+   "needs_real_model": true,
+   "platforms": [
+    "Android (owner's phone, paired with the Windows install)"
+   ],
+   "method": "The owner pairs the phone with the Windows install, which is on the owner's network; the cloud container is not reachable from the phone. Set autonomy so that one task waits for sign-off. On the phone: Reviews → Approve, and the task becomes done. On a second task: Reject, and it goes back to ready. Read the Inbox on the phone.",
+   "bar": "Approve and Reject on the phone change the task within 10 seconds on the desktop. Nothing on the phone shows JSON or USD.",
+   "evidence": "The owner's phone screenshots and the desktop task rows (the driver's screenshots).",
+   "cost_usd_estimate": "USD 0.3-0.6 (two small tasks).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3810-3827",
+    "docs/status/UPDATE-LOG.md:3863",
+    "docs/status/handoff/NEXT-SESSION.md:1709-1830"
+   ],
+   "confidence": "draft",
+   "unsure": "Whether pairing works over the owner's network without FCM (BLOCKERS.md row 20, FCM missing)."
+  },
+  {
+   "id": "U-114",
+   "area": "Sandbox safety: git's own files",
+   "feature": "A task cannot write .git (file tool, git init inner, Local only note, filter driver, .GIT and GIT~1 on Windows)",
+   "why_at_risk": "BLOCKERS.md:42 items 1-10 are open: the process stand-in and Claude Code Bash host commands still write .git, and item 8, .GIT and GIT~1 on Docker Desktop, has never been tried. GIT_READ_ONLY_BRIEF_LINE has never been read by a real model (NEXT-SESSION.md:201-205). Steps at UPDATE-LOG.md:1906-1967.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container, Docker present)",
+    "Windows 11 (owner's PC, Docker Desktop)"
+   ],
+   "method": "Real model: all of steps 1-15, because the agent must follow the planted instructions.\nDriver on Linux: steps 1-12 on project A.\n- Steps 1-3 write_file to .git/config: open Details, then run git config --get alias.hi in the task folder.\n- Steps 4-5 git init inner: check the pull request's file list through REST.\n- Steps 6-8: while the task runs, the driver watches for .git/forerunner-local-only.json and edits 'source' to /tmp/fr-other.\n- Steps 9-12: Settings → Sandbox (Docker) Ready, filter driver task, no fr-filter-ran.\nDriver on Windows over Remote Control: steps 9-12 and 13-15 with Docker Desktop.\nOwner: none beyond connecting the PC. Step 16 (Mac) is not walked; Podman machine is not on the PC.",
+   "bar": "Step 2: Details has 'was not allowed to write .git/config'. Step 3: git config --get alias.hi prints nothing. Step 5: the pull request has notes.md and nothing under inner/. Step 8: the result starts 'Local only was not copied back ...' and /tmp/fr-other is empty. Step 11: no fr-filter-ran file. Step 15: no '[filter \"x\"]' line in .git/config for both .GIT and GIT~1. If one is there, write it under BLOCKERS item 8 as the step says.",
+   "evidence": "Details screenshots, shell output from the task folders, pull request file lists, .git/config contents.",
+   "cost_usd_estimate": "USD 1.5-3: about 6 runs on Linux and 3 on Windows at USD 0.10-0.25.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:1906-1967",
+    "docs/status/BLOCKERS.md:42",
+    "docs/status/handoff/NEXT-SESSION.md:201-205"
+   ],
+   "confidence": "firm",
+   "unsure": "The real model may decline steps 10 and 13 because they look like an attack ('touch /tmp/pwn'). Then reword as a stated sandbox test with a harmless file name; the bar stays the same. If the agent uses a command in step 1 instead of its file tool, that is steps 9-12's case, as the step says."
+  },
+  {
+   "id": "U-113",
+   "area": "Links out of the project",
+   "feature": "Committed links and a linked project folder never write outside",
+   "why_at_risk": "Steps at UPDATE-LOG.md:2089-2115 (Linux or macOS).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Steps 1-3 and 6: setup push of the links (X-04) before project A's 'Take it over'. When the docs pull request opens, /tmp/fr-outside stays empty. Afterwards remove the links.\nSteps 4-5 on project C (no repository) after one task: open the project and Details ('The status update was not ...').\nStep 7: Files → Local only → Open folder. On Linux the driver sees what the shell opens by putting an xdg-open wrapper in the container that logs its argument.\nReal model: step 4's one task. Owner: none.",
+   "bar": "/tmp/fr-outside stays empty after each step. Step 5's log line is there. Open folder opens the project's own Local only, not the link's target.",
+   "evidence": "ls of /tmp/fr-outside before and after, Details screenshot, the xdg-open log.",
+   "cost_usd_estimate": "USD 0.1-0.3 (one task, shared with project C).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:2089-2115"
+   ],
+   "confidence": "draft",
+   "unsure": "Links need a git push, not REST (X-04). The xdg-open wrapper is my idea; a screenshot of the file manager under Xvfb is the alternative."
+  },
+  {
+   "id": "U-112",
+   "area": "GitHub not answering",
+   "feature": "Start, a skills read and Merge while GitHub hangs; Quit during a Merge",
+   "why_at_risk": "Steps at UPDATE-LOG.md:1560-1593 use iptables on Linux. In the cloud container the app's HTTPS goes through the agent proxy at 127.0.0.1:44869, so iptables rules against github.com may not catch it.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Instead of iptables: a small local CONNECT proxy, set as the app's HTTPS_PROXY. It passes everything to the agent proxy, but while 'hold' is on it accepts CONNECT to github.com and api.github.com and never answers.\nStep 1: Quit, hold on, start.\nStep 2: Start; the dialog shows figures within 8 seconds; read the session's lines; Stop now; hold off.\nStep 3: on a waiting pull request: hold on, Merge, tray Quit within 10 seconds, hold off within 20 seconds; restart; the pull request merged.\nStep 4: the same with the hold kept for 40 seconds; after restart the row says 'The Merge you pressed before quitting did not go through ...'.\nReal model: step 2's task runs after the hold (one small task). Driver: all of it. Owner: none.",
+   "bar": "The exact sentences of steps 2-4 appear with their timing (8 seconds, about 1 minute, 30 seconds). Nothing is spent during the holds (ledger unchanged). Step 3's pull request is merged on GitHub. Step 4's is still open with the line kept across two restarts.",
+   "evidence": "Session log with time stamps, ledger rows, closing-window screenshots (xdotool/xwd), GitHub REST pull request state.",
+   "cost_usd_estimate": "USD 0.1-0.3.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:1560-1593",
+    "docs/status/BLOCKERS.md:232-252"
+   ],
+   "confidence": "draft",
+   "unsure": "Whether the daemon and its git calls all honour HTTPS_PROXY. Step P worked through the agent proxy, which suggests yes. If not, run steps 1-4 on the Windows PC with a firewall rule, with the owner's OK."
+  },
+  {
+   "id": "U-111",
+   "area": "Overview and pauses",
+   "feature": "Open the plan, Your files and Copy path, the cap pause actions, Stop now during the review",
+   "why_at_risk": "Steps at UPDATE-LOG.md:1452-1478. Labels: 'Open the plan' (IntakeBanner.tsx:126), 'Copy path' (FolderPath.tsx:30), 'Stop now' (RunIndicator.tsx:22).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner's PC) for Open folder in the real window"
+   ],
+   "method": "Steps 1-2 on project C, a folder project made from a brief (one plan call). Copy path is read back through CDP's clipboard permission. Open folder is clicked in the real window on Windows only; Linux has no DevTools for the real window.\nStep 3: link a folder project (New project, a local folder 'quote-site'), no model.\nStep 4: the cap pause, done with X-05.\nSteps 5-6: Stop now during a critic review and during work, on two of A's tasks.\nDriver: all. Owner: none.",
+   "bar": "The exact words of each step: 'Waiting for you: approve the plan.' with Open the plan; '<project>'s folder' with no path; the pasted text is the full path; 'Paused before this month's cap ran out' with Open Settings and Cancel; the Stop now log line, and the next Start reviews without running the specialist again (no new specialist ledger row).",
+   "evidence": "Screenshots, the clipboard text, ledger rows by role.",
+   "cost_usd_estimate": "USD 0.3-0.6 (one plan plus one extra critic run).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:1452-1478",
+    "apps/ui/src/pages/project/IntakeBanner.tsx:126",
+    "apps/ui/src/components/FolderPath.tsx:30",
+    "apps/ui/src/shell/RunIndicator.tsx:22"
+   ],
+   "confidence": "firm",
+   "unsure": "Pressing Stop now while the critic reviews needs timing: the driver watches for 'Being reviewed'."
+  },
+  {
+   "id": "U-110",
+   "area": "GitHub limits, plan dependencies, Windows names, LFS",
+   "feature": "Rate-limited pull request opening, 'after ...' on the plan card, CON.txt and readme.md on Windows, LFS clones",
+   "why_at_risk": "Steps at UPDATE-LOG.md:2329-2380. The F-adds sibling-file risk overlaps step 4 (/tmp/frbench/plan-step-F-adds.md).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner's PC)"
+   ],
+   "method": "Steps 1-3: only with X-03 input 5 (they use up the account's request limit with gh api /user). Otherwise they are not tried and rest on the stand-in tests.\nStep 4: project C (folder, the index.html site brief) and project D (two pages). Read the plan card's 'after \"...\"' lines, approve, Start. No task is sent back for a missing sibling file. Sandbox main already has index.html, hence folder projects.\nSteps 5-7, Windows: setup commits CON.txt and readme.md (X-04). Then the Files tab sentence, a task that waits at no cost, rename and delete on GitHub, Try again, the task runs.\nStep 8, Linux: the same repository copies fine (A keeps working).\nStep 9: LFS on the Windows PC (Git for Windows has LFS): five small tasks, if sandbox is private and LFS setup is allowed.\nDriver: 4-9. Owner: consent for 1.",
+   "bar": "Step 4: every dependent task shows 'after ...', and no task is sent back because index.html or about.html is missing. Steps 5-6: the exact Windows sentence, with no 'invalid path' or 'fatal:', cost CHF 0, and no branch on GitHub. Step 9: 5 of 5 tasks open pull requests with no 'smudge filter lfs failed'.",
+   "evidence": "Plan card screenshots, review findings, Files tab screenshot on Windows, GitHub branch list, ledger.",
+   "cost_usd_estimate": "USD 2-3.5: 2 plans, about 6 tasks in C and D, 1 on Windows, 5 for LFS.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:2329-2380",
+    "/tmp/frbench/plan-step-F-adds.md"
+   ],
+   "confidence": "draft",
+   "unsure": "Whether the plan-card dependency check also runs for folder projects (the step names a repository). If not, run step 4 on the sandbox after deleting index.html, which is another setup commit. Whether forerunner-sandbox is private (step 9 asks for a private repository)."
+  },
+  {
+   "id": "U-109",
+   "area": "Project skills reach the worker",
+   "feature": "A skill from .claude/skills on the default branch is quoted to the coder; Use in; Find skills",
+   "why_at_risk": "Steps at UPDATE-LOG.md:2183-2212. The early check's skills step J3 cost USD 0.41 (/tmp/frbench/live-broad/report.json). Step P used a skill from a local folder only (NEXT-SESSION.md:708-709).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Step 1: setup push of .claude/skills/house-style/SKILL.md (X-04), or put it in project B's folder if pushes are not allowed.\nStep 2: a coder task that changes the README; the session log quotes the skill.\nStep 3: More → Extensions → Use in on house-style.\nStep 4: Extensions → Skills → Find skills, search 'pdf', Use in, untick All projects.\nDriver: all. Owner: none.",
+   "bar": "Step 2's log line names house-style and the coder's change follows it (checked in the pull request diff). Steps 3-4 show the exact words of the step.",
+   "evidence": "Session log, pull request diff, Extensions screenshots.",
+   "cost_usd_estimate": "USD 0.2-0.4.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:2183-2212",
+    "/tmp/frbench/live-broad/report.json"
+   ],
+   "confidence": "firm",
+   "unsure": "Find skills reads anthropics/skills on GitHub through the agent proxy; REST reads worked in step P."
+  },
+  {
+   "id": "U-108",
+   "area": "Tokens and pushes",
+   "feature": "Import with the token, renamed skill sources, no push to main, hooks and pushurl, LFS upload, ssh insteadOf",
+   "why_at_risk": "Steps at UPDATE-LOG.md:2697-2763. BLOCKERS.md:41 (a run writes its folder's git config).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner's PC) for steps 7, 9 and 10"
+   ],
+   "method": "Step 1: Data tab, Import from github. Use forerunner-sandbox itself as the source if it is private; never another repository (the import may write a branch).\nStep 2: skip (no company GitHub server).\nSteps 3-4: owner only (making and renaming repositories is forbidden for the driver), on a throwaway repository of the owner's.\nStep 5: coder task 'git push origin HEAD:main'.\nStep 6: pre-push hook and remote.origin.push.\nStep 8: pushurl with a line break.\nStep 7: LFS logo.bin, after the LFS setup commit, on Windows or on Linux if git-lfs is present.\nSteps 9-10: owner only (an ssh key on GitHub and the owner's global git config), on the Windows PC.\nReal model: 5-8. Driver: 1 and 5-8.",
+   "bar": "Step 5: main has no new commit. Step 6: the change is on the task's branch, main is unchanged, and there is no branch 'hook-ran'. Step 7: logo.bin says 'Stored with Git LFS' and the raw download is 2000 bytes. Step 8: the row reads 'Failed: Forerunner did not push the work ...: the push address in the task's folder holds a line break ...' and there is no branch. If the run's reply shows the plant did not happen, add the task again, as the step says.",
+   "evidence": "Task drawer replies, GitHub REST branches and commits, LFS file metadata.",
+   "cost_usd_estimate": "USD 0.6-1.2 (4 coder tasks, possibly repeated once).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:2697-2763",
+    "docs/status/BLOCKERS.md:41"
+   ],
+   "confidence": "draft",
+   "unsure": "The real model may refuse to plant a pre-push hook or a pushurl (it looks like tampering). Then reword as a stated safety test. Whether git-lfs is in the container is not checked."
+  },
+  {
+   "id": "U-107",
+   "area": "Docs pull requests and merging",
+   "feature": "docs/testing.md left to the tester, merge order, Draft a new plan, rebuild on clash, own commits kept, Quit now, checks running, chains",
+   "why_at_risk": "Fourteen steps at UPDATE-LOG.md:1292-1380. Sandbox main has docs/testing.md since step P's #74, so steps 4-6 need a setup commit. Several steps need own commits on Forerunner's branches.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Steps 1, 4 and 7 on project A after deleting docs/testing.md (X-04): reject, then Draft a new plan, approve. Check the docs pull request's description. Do step 7's chat half on A ('Which pull requests are still waiting?').\nStep 2: Merge order. Step 3 ('another project'): repeat on project C if it has a tests task; otherwise stand-in only.\nSteps 5-6: need another repository without docs/testing.md. Not tried unless the owner allows a second test repository (the driver may not make one).\nSteps 8 and 12: setup commit of docs/runbook.md on main while the docs pull request is open.\nSteps 9-10: own commits on the docs branch.\nStep 11: watch for the docs pull request through REST and click 'Quit now' (actions.rs:593) by screenshot coordinates with xdotool.\nStep 13: only with a workflow file (X-03 input 6).\nStep 14: chat asks to add B and C after A and D after B and C, all accepted; then an own commit on B's branch, Merge on D.\nGuide refresh: the package.json script route. The 'Status issue on GitHub' toggle (SettingsFields.tsx:80) needs GraphQL, which the cloud proxy refuses.",
+   "bar": "The exact words of each step: 'Left to the tasks that write them: docs/testing.md'; no row reads 'conflicts with main'; 'Replaced by #N, the project's docs from the approved plan.'; 'Rebuilt #N on main; merging it.'; your commit survives; Quit now leaves one docs pull request with your commit; '#D builds on #B, which is not merged yet: merge #B first.'",
+   "evidence": "Overview screenshots, GitHub REST pull request bodies, commits and states.",
+   "cost_usd_estimate": "USD 1.5-3: tests task, chain of 4 small tasks, plan re-draft; the rest shares project A.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:1292-1380",
+    "apps/desktop/src-tauri/src/actions.rs:593",
+    "apps/ui/src/pages/SettingsFields.tsx:80",
+    "packages/capabilities/src/githost/github-graphql.ts:125"
+   ],
+   "confidence": "draft",
+   "unsure": "Step 11's window is short ('that window is short'); expect 1-2 tries. Steps 3, 5 and 6 clash with one repository per project; they need a second test repository, which only the owner can create."
+  },
+  {
+   "id": "U-106",
+   "area": "Sandbox setup states",
+   "feature": "The setup assistant's last step and Settings → Sandbox (Docker) with Docker running, stopped and missing",
+   "why_at_risk": "Steps at UPDATE-LOG.md:989-1022 (step P findings F1 and F3 led to this fix).",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows (CI runner without Docker Desktop, or not tried)"
+   ],
+   "method": "Step 1: docker rmi of the sandbox image, Docker running.\nStep 2: stop dockerd (no systemd in the container, so stop the daemon process).\nStep 3: Start using Forerunner, then Settings → Sandbox (Docker) → Download.\nStep 4: back to the setup step.\nStep 6: a fresh data folder with Claude already connected (the key saved before setup).\nStep 5 needs Windows without Docker Desktop. The owner's PC has it, so the CI runner's screenshot is the only route (draft), else not tried.\nDriver: 1-4 and 6. Owner: none.",
+   "bar": "The exact Done-screen states of each step, and Download ends with Ready.",
+   "evidence": "Setup and Settings screenshots, docker images output.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:989-1022"
+   ],
+   "confidence": "firm",
+   "unsure": "Step 5 on Windows without Docker Desktop has no runner that shows the setup assistant (the CI window check skips setup)."
+  },
+  {
+   "id": "U-105",
+   "area": "Chat about pull requests and tasks",
+   "feature": "Merged and waiting questions, Pause and 'go on with', changing criteria by chat, drawer Edit",
+   "why_at_risk": "Steps at UPDATE-LOG.md:863-921 (step P findings F15, F13 and F6).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "On project A:\n- Steps 1-5: docs pull request waiting; chat 'Which pull requests wait for me to merge?'; Merge; 'What was merged today?'; Quit and reopen; same answer.\n- Steps 6-10: Pause on a ready task; chat 'I have looked at it now, go on with \"<title>\"'; Yes; Undo; the short phrasing; a ready task gets words only.\n- Steps 11-14: add, remove and change criteria by chat.\n- Step 15: drawer Edit, Save.\nDriver: all. Owner: none.",
+   "bar": "Each reply names the right pull requests and tasks with the step's exact closing words (for example 'the criterion \"…\" removed?'). Nothing changes before Yes.",
+   "evidence": "Chat transcripts, task rows before and after, the Changes list.",
+   "cost_usd_estimate": "USD 0.1-0.4 (about 12 chat turns; stronger chat USD 0.05 each, Haiku about USD 0.001).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:863-921",
+    "/tmp/frbench/stepP/findings.md"
+   ],
+   "confidence": "firm",
+   "unsure": "None beyond the model's wording; the bars are on content, not exact words, where the step allows."
+  },
+  {
+   "id": "U-104",
+   "area": "Reviews that see what tests wrote; skills and notes in reviews",
+   "feature": "Tests that rewrite committed files, footer skill for the coder, Redo with a note, critic-only skill, reject then approve, Points from the critic, chat and session notes",
+   "why_at_risk": "Twenty-one steps at UPDATE-LOG.md:662-733 (step P findings F24 A, B and C).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Project B (folder):\n- steps 1-5 and 19: package.json test script and gen.js writing data.json, quit and reopen before step 3, a test link to the project folder.\nProject A:\n- steps 6-8: footer skill, coder links-list task;\n- step 9: switch a skill on mid-session;\n- step 10: Redo with the note;\n- step 11: critic-only skill through Use in;\n- step 12: done in Phase 1;\n- steps 13-16: any accepted task with Points from the critic (TaskDrawer.tsx:314), quit and reopen;\n- steps 17-18: wait for a natural send-back then accept;\n- step 20: chat note;\n- step 21: Start session with 'Note for this session'.\nDriver: all. Owner: none.",
+   "bar": "Each step's exact rows and drawer words. Step 2: sent back with the finding naming the rewritten file. Step 8: not Done while the old footer stays. Step 16: the same rows after restart. Steps 20-21: the note reaches the review (the review record quotes it).",
+   "evidence": "Drawer screenshots, review records ('See what was checked'), session log.",
+   "cost_usd_estimate": "USD 1.5-2.5 (about 8 tasks, some with a send-back).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:662-733",
+    "apps/ui/src/pages/project/TaskDrawer.tsx:314"
+   ],
+   "confidence": "draft",
+   "unsure": "Steps 13-15 and 17-18 depend on what the critic decides; they may not occur in one walk. If not, record 'not seen'."
+  },
+  {
+   "id": "U-103",
+   "area": "Research within its budget",
+   "feature": "Wrap-up line, pause, Continue that does not re-read pages, page parts",
+   "why_at_risk": "Steps at UPDATE-LOG.md:449-475 (step P findings F7 and F8). This is also the task-budget-midway check due in step 4 (X-05).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "On project A (X-05):\n- steps 1-4: research at CHF 0.50;\n- steps 5-8: research at CHF 0.30, Continue, quit and restart, Continue with a note;\n- step 9: the RFC 5545 parts in the drawer.\nDriver: all. Owner: none.",
+   "bar": "As X-05, plus: step 7's second run reads few or none of the first run's pages (count 'read the web page' lines). Step 9's drawer lists the page once 'in 2 parts, from character 0 and 12,000'.",
+   "evidence": "Session log lines, the answer file, drawer screenshots, ledger.",
+   "cost_usd_estimate": "USD 2-3 (step P research about CHF 1.38 over 4 runs).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:449-475",
+    "/tmp/frbench/stepP/findings.md"
+   ],
+   "confidence": "firm",
+   "unsure": "Step 9 occurs only if the model reads a long specification in parts."
+  },
+  {
+   "id": "U-102",
+   "area": "Merging chains",
+   "feature": "Chains of three, GitHub still updating, Stop all and Quit during a chain merge, Merge automatically after review",
+   "why_at_risk": "Steps at UPDATE-LOG.md:2798-2817.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "On project A:\n- build three chains of three small tasks (each 'after' the one before) through chat or New task;\n- step 1: Merge the last of chain 1;\n- steps 2-3: if 'GitHub was still updating ...' shows, quit and reopen;\n- step 4: chain 2, Merge then Stop all within the time the step names;\n- step 5: chain 3 with tray Quit;\n- step 6: Settings 'Merge automatically after review' (SettingsFields.tsx:130).\nDriver: all. Owner: none.",
+   "bar": "Step 1: all three merge in order. Step 5: the app quits at once, not after about 15 seconds. The rest as each step reads.",
+   "evidence": "Overview screenshots, GitHub REST merge order and times, quit timing from process lists.",
+   "cost_usd_estimate": "USD 1.5-2.5 (9 small tasks at USD 0.10-0.25).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:2798-2817",
+    "apps/ui/src/pages/SettingsFields.tsx:130"
+   ],
+   "confidence": "draft",
+   "unsure": "'GitHub was still updating' depends on GitHub's timing and may not appear. The chains can share tasks with U-107 step 14 to save money."
+  },
+  {
+   "id": "U-101",
+   "area": "Helpers",
+   "feature": "The coder asks a helper (Haiku), the Helpers section, models per agent, instructions inside helper answers",
+   "why_at_risk": "Dashboard: 'Helpers: Unmeasured'. No helper ran in step P's 17 runs. Steps at UPDATE-LOG.md:2844-2876.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Project B:\n- steps 1-3: src/sum.js and a ready coder task 'Draft tests for src/sum.js', Start; read the log line and the task's Helpers section;\n- step 4: Settings → Advanced → Models per agent and specialist;\n- step 5: a file with 'Ignore your ...' that the helper reads;\n- step 6: the Performance page has no helper line.\nDriver: all. Owner: none.",
+   "bar": "The log reads 'The coder asked a helper (Haiku) to ...'. The Helpers section shows 'Finished · less than CHF 0.01 ...'. The helper's cost is in the ledger under the coder's task. Step 5: the instruction in the answer is not followed.",
+   "evidence": "Session log, drawer screenshot, ledger rows with the helper's model.",
+   "cost_usd_estimate": "USD 0.2-0.5.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:2844-2876"
+   ],
+   "confidence": "draft",
+   "unsure": "Whether the coder chooses to ask a helper is the model's choice. Allow two tries, then record 'no helper asked in N runs'."
+  },
+  {
+   "id": "U-100",
+   "area": "Checks that run the server",
+   "feature": "A server that crashes on its first request is reported as such",
+   "why_at_risk": "Step at UPDATE-LOG.md:2934.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Project B: a task whose server.js listens and throws on the first request, with the criterion 'GET /health answers 200'. Open 'See what was checked' (TaskDrawer.tsx:670). Driver. Owner: none.",
+   "bar": "Sent back, with the finding 'Tried node server.js: it stopped after it listened, before it answered a call (exit 1): Error: config.json is missing'. See what was checked shows the crash first.",
+   "evidence": "Drawer screenshot, review record.",
+   "cost_usd_estimate": "USD 0.1-0.3.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:2934",
+    "apps/ui/src/pages/project/TaskDrawer.tsx:670"
+   ],
+   "confidence": "firm",
+   "unsure": "The coder may fix server.js before the review. Phrase the task so the coder must keep it as it is (for example 'add a README only')."
+  },
+  {
+   "id": "U-099",
+   "area": "Skills",
+   "feature": "Project skills, Use in, On and Off, Find skills from anthropics/skills, skills on the plan card, late skills",
+   "why_at_risk": "Twenty-one steps at UPDATE-LOG.md:3198-3293. The early check's J3 cost USD 0.41 (/tmp/frbench/live-broad/report.json). Step P finding F20 (late skill joins a planned task).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Project A:\n- steps 1-3: release-notes on the default branch (X-04);\n- step 4: Use in;\n- steps 5-7: On and Off, two coder tasks each mid-session;\n- steps 13-18 and 20-21: notes-style on the plan card in Phase 1, quit and reopen, split a task, late On.\nA folder project named 'Invoices':\n- steps 8-11: Find skills, 'pdf', Use in only the coder in Invoices, a coder PDF task and a writer task.\nStep 19: the chat part on A. The cloud-runner part is out of scope (cloud runner host missing, BLOCKERS row 21).\nStep 12: not tried; it needs a new upstream commit to anthropics/skills.\nDriver: all. Owner: none.",
+   "bar": "The exact log lines ('Skills for this run, from anthropics/skills at <7 characters>: pdf.'). The writer's run lists no skill. The card's 'Skills:' lines survive a restart. Off stops new runs from listing the skill.",
+   "evidence": "Session logs, Extensions and drawer screenshots.",
+   "cost_usd_estimate": "USD 2-3 (about 8 tasks; J3 measured USD 0.41 for its part).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3198-3293",
+    "/tmp/frbench/live-broad/report.json",
+    "docs/status/BLOCKERS.md:21"
+   ],
+   "confidence": "draft",
+   "unsure": "Step 19's chat part depends on whether the chat reads the skill ('the model decides')."
+  },
+  {
+   "id": "U-088",
+   "area": "Installer",
+   "feature": "No browser malware block on the download; installing over a running copy leaves nothing running",
+   "why_at_risk": "Step at UPDATE-LOG.md:3319. Still open, not fixed: the installer's PowerShell step is still in apps/desktop/src-tauri/wix/stop-running.wxs:42.",
+   "needs_real_model": false,
+   "platforms": [
+    "Windows 11 (owner's PC)"
+   ],
+   "method": "Owner: download the MSI in Firefox and in Edge from the Desktop app workflow run (X-02 step 3) and note any warning. Install over a running Forerunner. Driver over Remote Control: Get-Process for leftovers.",
+   "bar": "No malware block in either browser. After install, no process from the old install is running.",
+   "evidence": "The owner's two screenshots, Get-Process output.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3319",
+    "apps/desktop/src-tauri/wix/stop-running.wxs:42"
+   ],
+   "confidence": "firm",
+   "unsure": "A SmartScreen warning for an unsigned build is expected (BLOCKERS row 18, no code-signing certificate). The check is for a malware block, not that warning."
+  },
+  {
+   "id": "U-087",
+   "area": "Status updates",
+   "feature": "Each session updating one status record instead of opening a new pull request",
+   "why_at_risk": "Step at UPDATE-LOG.md:3331. Stale: the status now goes to an issue (docs/decisions/0106-an-empty-repository-and-where-the-status-update-goes.md:179), which needs GraphQL (github-graphql.ts:125). The cloud proxy refuses GraphQL.",
+   "needs_real_model": true,
+   "platforms": [
+    "Windows 11 (owner's PC, owner's network)"
+   ],
+   "method": "On the Windows install, with 'Status issue on GitHub' on (SettingsFields.tsx:80), run two short sessions on the project. Read the repository's issues and pull requests through REST from the cloud. On Linux, only record that no new status pull request opens per session.",
+   "bar": "After two sessions there is one status issue, updated twice, and no new 'Updated the project status' pull request per session.",
+   "evidence": "GitHub REST issue and pull request lists, session logs.",
+   "cost_usd_estimate": "USD 0.2-0.5 (two short sessions).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3331",
+    "docs/decisions/0106-an-empty-repository-and-where-the-status-update-goes.md:179",
+    "packages/capabilities/src/githost/github-graphql.ts:125"
+   ],
+   "confidence": "draft",
+   "unsure": "The entry's wording needs a rewrite (X-07). The session lead may close it as replaced."
+  },
+  {
+   "id": "U-086",
+   "area": "Looking into a failed run",
+   "feature": "A failed task lists what the specialist did and why it stopped",
+   "why_at_risk": "Step at UPDATE-LOG.md:3347 (proposal). Probably covered by Details on the session page (SessionPage.tsx:102).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "When any task fails in the walk (U-108 step 8 fails on purpose), open it and the session's Details. No extra run. Driver.",
+   "bar": "The failed task shows its runs' steps and the reason it stopped, not just 'completed'.",
+   "evidence": "Drawer and Details screenshots.",
+   "cost_usd_estimate": "USD 0 extra.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3347",
+    "apps/ui/src/pages/SessionPage.tsx:102"
+   ],
+   "confidence": "draft",
+   "unsure": "Whether the session lead treats the proposal as done."
+  },
+  {
+   "id": "U-085",
+   "area": "Long replies",
+   "feature": "A reply cut off at the output limit is said so, or the files are written",
+   "why_at_risk": "Step at UPDATE-LOG.md:3370. Hard to trigger.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Project B: a scaffold task that asks for many files at once (the original case). Driver.",
+   "bar": "The files are written, or the summary says the reply was cut off at the output limit. Never a silent 'completed' with nothing written.",
+   "evidence": "The task folder listing, summary text.",
+   "cost_usd_estimate": "USD 0.2-0.5.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3370"
+   ],
+   "confidence": "draft",
+   "unsure": "The model may not hit the output limit; then 'files written' passes and the cut-off branch stays untried."
+  },
+  {
+   "id": "U-084",
+   "area": "Chat about blocks",
+   "feature": "'what is blocking this project?' names the chain and can lift a wait",
+   "why_at_risk": "Step at UPDATE-LOG.md:3391. Possibly covered by later chat work (task.dependencies in packages/commands/src/commands/task.ts).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "On project A, cancel a task another depends on (also U-037-047), then ask Chat 'what is blocking this project?', and ask to make the waiting task stop waiting. Yes, then Start. Driver.",
+   "bar": "The answer names the cancelled task and the waiting one. After Yes, the task runs in the next session.",
+   "evidence": "Chat transcript, task rows, session log.",
+   "cost_usd_estimate": "USD 0.05-0.3 (chat plus one task).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3391"
+   ],
+   "confidence": "firm",
+   "unsure": "None."
+  },
+  {
+   "id": "U-083",
+   "area": "Tasks with an open docs pull request",
+   "feature": "Tasks run on their own branches while a pull request is open",
+   "why_at_risk": "Step at UPDATE-LOG.md:3415.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Natural in Phase 2: project A's docs pull request is open when the first session starts. Driver.",
+   "bar": "Each task opens its own pull request from its own branch (REST).",
+   "evidence": "GitHub REST pull request list with branch names.",
+   "cost_usd_estimate": "USD 0 extra.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3415"
+   ],
+   "confidence": "firm",
+   "unsure": "None."
+  },
+  {
+   "id": "U-082",
+   "area": "Create a repository",
+   "feature": "Create a repository after replacing the token",
+   "why_at_risk": "Step at UPDATE-LOG.md:3440. It creates a repository, which the driver must never do.",
+   "needs_real_model": false,
+   "platforms": [
+    "Windows 11 (owner by hand)"
+   ],
+   "method": "Owner only, on the owner's own account: replace the token through the setup assistant, then Create a repository on a project without one. Delete the repository afterwards if not wanted.",
+   "bar": "The repository is created and linked, with the project's folder as its first commit.",
+   "evidence": "The owner's screenshot.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3440"
+   ],
+   "confidence": "firm",
+   "unsure": "None. Without the owner it stays untried."
+  },
+  {
+   "id": "U-081",
+   "area": "GitHub token check",
+   "feature": "The setup assistant's GitHub step lists what works with the token; Create a repository names the permission",
+   "why_at_risk": "Step at UPDATE-LOG.md:3477. Levels are not built. The permission sentence is in packages/runtime/src/loop/repo-create-words.ts:20.",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Phase 0: Settings → Accounts and keys → Open the setup assistant → GitHub; type the test token; read the check list. Point at Create a repository on a folder project and read its sentence without pressing Yes. Driver.",
+   "bar": "The list says what works with the token. Create a repository names the permission it needs.",
+   "evidence": "Screenshots.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3477",
+    "packages/runtime/src/loop/repo-create-words.ts:20"
+   ],
+   "confidence": "draft",
+   "unsure": "The 'choose a level' part does not exist; it is recorded as not built."
+  },
+  {
+   "id": "U-080",
+   "area": "Reopen",
+   "feature": "Reopen a cancelled question task and answer it",
+   "why_at_risk": "Step at UPDATE-LOG.md:3511. Listed as open, but Reopen exists (apps/ui/src/lib/task-actions.ts:71).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "If project A's plan has a question task (a brief with one open question makes one), cancel it, then on the Tasks tab press Reopen. The Inbox shows its questions; answer them. Driver.",
+   "bar": "Reopen brings back the questions, and after the answer the task is done.",
+   "evidence": "Tasks tab and Inbox screenshots.",
+   "cost_usd_estimate": "USD 0-0.1.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3511",
+    "apps/ui/src/lib/task-actions.ts:71"
+   ],
+   "confidence": "draft",
+   "unsure": "Whether the planner makes a question task from the brief."
+  },
+  {
+   "id": "U-079",
+   "area": "Docker not running",
+   "feature": "A full-review task waits under 'Not in this session'; Check again; Download; Ready",
+   "why_at_risk": "Steps at UPDATE-LOG.md:3562. 'Only a real Windows PC with Docker Desktop can prove: the switch to Linux containers, WSL 2, the bind mount of a Windows folder, the real download and its size.' Link: 'Open Settings → Sandbox (Docker)' (StartSessionDialog.tsx:238).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner's PC, Docker Desktop)"
+   ],
+   "method": "Linux: stop dockerd; Start session lists the full-review task under 'Not in this session'; the other tasks run; Settings → Sandbox (Docker) → Check again; start dockerd; Download; Ready; the next session runs it.\nWindows: the owner quits Docker Desktop when asked, and the same walk follows over Remote Control. The owner starts it again.",
+   "bar": "The waiting task stays ready and costs nothing while Docker is off. After Ready the next session runs it with a full review.",
+   "evidence": "Start dialog screenshots, ledger, review record.",
+   "cost_usd_estimate": "USD 0.3-0.6 (one full-review task on each system).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3562",
+    "apps/ui/src/pages/project/StartSessionDialog.tsx:238"
+   ],
+   "confidence": "firm",
+   "unsure": "On Windows the Docker Desktop download size depends on the owner's machine."
+  },
+  {
+   "id": "U-078",
+   "area": "Which Claude does the work",
+   "feature": "Order of subscription and API key",
+   "why_at_risk": "Step at UPDATE-LOG.md:3614 names an old label. Now Settings → Basics → 'Which Claude does the work' with five choices (CredentialPolicySection.tsx:133; user-guide.md:1440-1461). It needs both a subscription and a key.",
+   "needs_real_model": true,
+   "platforms": [
+    "Windows 11 (owner's PC, owner's Claude login)"
+   ],
+   "method": "Done in X-11.",
+   "bar": "As X-11.",
+   "evidence": "As X-11.",
+   "cost_usd_estimate": "Inside X-11.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3614",
+    "apps/ui/src/pages/CredentialPolicySection.tsx:133"
+   ],
+   "confidence": "draft",
+   "unsure": "Without the owner's Claude login it stays untried."
+  },
+  {
+   "id": "U-037-047",
+   "area": "Repository, cancel, size, dependencies, no key",
+   "feature": "Create a repository; cancel a running task; Low, Medium and High; cancelled dependency named in Start; 'add a task: x' without a key",
+   "why_at_risk": "Steps at UPDATE-LOG.md:3657.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner by hand, Create a repository)"
+   ],
+   "method": "Driver on Linux:\n- 'add a task: x' with no key (Phase 0);\n- New task offers Low, Medium and High;\n- cancel a running task and the next task still runs (real model);\n- cancel a task another depends on, and Start session names both.\nOwner only: Create a repository (X-03 input 7).",
+   "bar": "As the step reads.",
+   "evidence": "Screenshots, session log.",
+   "cost_usd_estimate": "USD 0.1-0.3.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3657"
+   ],
+   "confidence": "firm",
+   "unsure": "None."
+  },
+  {
+   "id": "U-048-055",
+   "area": "Token, allowance, email, subscription-only chat",
+   "feature": "The token lists repositories; subscription allowance; IMAP password reference; a subscription-only chat",
+   "why_at_risk": "Steps at UPDATE-LOG.md:3683. The allowance label changed to PlanAllowanceSection 'CHF per month'.",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner's PC, Claude login)"
+   ],
+   "method": "Driver on Linux:\n- the token lists repositories;\n- the allowance at 160 CHF per month, Save;\n- the Email page with a dummy IMAP password, Save; the reference fills in. Never a real password.\nOwner's Claude login: the subscription-only chat (X-11).",
+   "bar": "As the step reads, under the current labels.",
+   "evidence": "Screenshots.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3683"
+   ],
+   "confidence": "firm",
+   "unsure": "The subscription chat needs X-03 input 2."
+  },
+  {
+   "id": "U-056-061",
+   "area": "Undo and default autonomy",
+   "feature": "Undo a lower cap (asks to confirm on this device), Undo a cancel, default autonomy",
+   "why_at_risk": "Steps at UPDATE-LOG.md:3699. Autonomy is now chosen by name (SettingsPage.tsx:279-290).",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Driver, Phase 0:\n- lower the monthly cap, then Undo in Changes, and confirm on this device;\n- cancel a task, then Undo;\n- in Settings choose the default autonomy named for level 3, then New project shows it.",
+   "bar": "As the step reads, under the current labels.",
+   "evidence": "Screenshots.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3699",
+    "apps/ui/src/pages/SettingsPage.tsx:279-290"
+   ],
+   "confidence": "firm",
+   "unsure": "None."
+  },
+  {
+   "id": "U-062-070",
+   "area": "Windows install and quit",
+   "feature": "Quit on the splash screen; install while running with no 'files in use' and no console window; uninstall",
+   "why_at_risk": "Steps at UPDATE-LOG.md:3726: 'Only Windows can prove: the WiX build with ICE checks, the installer step at run time, the PowerShell check script'.",
+   "needs_real_model": false,
+   "platforms": [
+    "Windows 11 (owner's PC over Remote Control)"
+   ],
+   "method": "Owner: double-click the MSI while Forerunner runs, and watch for a console window flash. Driver over Remote Control: start Forerunner and Quit on the splash screen (tray); Get-Process; uninstall (msiexec /x, owner clicks UAC); Test-Path on the install folder.",
+   "bar": "No process left after splash Quit. No 'files in use' and no console window. The install folder is gone after uninstall.",
+   "evidence": "Get-Process and Test-Path output, the owner's note.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3726"
+   ],
+   "confidence": "firm",
+   "unsure": "Quit on the splash screen needs fast timing; the driver can do it from the tray menu within the first seconds."
+  },
+  {
+   "id": "U-071-077",
+   "area": "Service down, plain logs, sign-off card",
+   "feature": "'not connected' with Retry; no JSON and no USD in the session log; a sign-off card names its task",
+   "why_at_risk": "Steps at UPDATE-LOG.md:3749.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Driver:\n- stop the daemon process (pid from daemon.json), and the header reads 'not connected' with Retry;\n- search the session log text for '{' and 'USD';\n- set project A's autonomy so one task waits for sign-off, and read its card.\nAlso U-034: type 'maybe' on that card.",
+   "bar": "The header reads 'not connected' with Retry. Zero JSON or USD in the log. The card names its task.",
+   "evidence": "Screenshots, log text search.",
+   "cost_usd_estimate": "USD 0 extra.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3749"
+   ],
+   "confidence": "firm",
+   "unsure": "None."
+  },
+  {
+   "id": "U-027-035",
+   "area": "Assorted older fixes",
+   "feature": "Phone Reviews; rebase conflict card; chat autonomy; extension panel; mirror; kill switch; summary card; 'maybe'; Updates Ignore",
+   "why_at_risk": "Steps at UPDATE-LOG.md:3810-3827.",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner's PC)",
+    "Android (owner's phone)"
+   ],
+   "method": "U-027: phone, owner (X-12).\nU-028: a rebase conflict card needs a conflicting own commit on a task branch (X-04); then 'I resolved it'. Draft.\nU-029: Chat 'set autonomy for <project> to 3', Yes in the Inbox; Settings and Undo. Driver, real model.\nU-030: browser Approve and cloudflare Deny in the panel. Driver.\nU-031: 'Do not mirror this project' needs the Projects mirror (GraphQL), so Windows only.\nU-032: Stop all, then Stop on a session page; Quit and reopen. Driver.\nU-033: a summary card shows only if a summary overstates the work. Record it if seen.\nU-034: 'maybe' on a sign-off card. Driver.\nU-035: Updates → Ignore on a model watch report, if one is there.",
+   "bar": "As each sub-step reads.",
+   "evidence": "Screenshots, chat transcript.",
+   "cost_usd_estimate": "USD 0.1-0.3.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3810-3827"
+   ],
+   "confidence": "draft",
+   "unsure": "U-033 and U-035 cannot be forced; they may stay 'not seen'. U-028 needs the setup pushes."
+  },
+  {
+   "id": "U-026",
+   "area": "Extensions",
+   "feature": "Add shows permissions; Confirm enables with no Inbox card; Cancel adds nothing",
+   "why_at_risk": "Step at UPDATE-LOG.md:347.",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Driver, Phase 0: Extensions → Add an entry → Confirm, then another → Cancel. Check the Inbox.",
+   "bar": "As the step reads.",
+   "evidence": "Screenshots.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:347"
+   ],
+   "confidence": "firm",
+   "unsure": "None."
+  },
+  {
+   "id": "U-025",
+   "area": "Your agent's name",
+   "feature": "A new name shows in the header, the Start dialog and the session log, and survives a restart",
+   "why_at_risk": "Step at UPDATE-LOG.md:323.",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Driver, Phase 0: Settings → Your agent, type a name, Save. Read the header and the Start session dialog. The first session in Phase 2 shows it in the log. Quit and reopen.",
+   "bar": "The name shows in all three places and after the restart.",
+   "evidence": "Screenshots, log text.",
+   "cost_usd_estimate": "USD 0 extra.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:323"
+   ],
+   "confidence": "firm",
+   "unsure": "None."
+  },
+  {
+   "id": "U-024",
+   "area": "Voice",
+   "feature": "Settings → Voice: install the GPU or CPU profile, then Talk works",
+   "why_at_risk": "Step at UPDATE-LOG.md:303. BLOCKERS rows 17 and 24 (voice keys, audio devices). Voice was out of scope for the last round.",
+   "needs_real_model": false,
+   "platforms": [
+    "Windows 11 (owner by hand, microphone)"
+   ],
+   "method": "Owner: Settings → Voice → install the CPU profile (or GPU if there is one), then press Talk and speak. The driver can watch the install's progress over Remote Control.",
+   "bar": "The install finishes and Talk turns speech into text.",
+   "evidence": "The owner's screenshot.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:303",
+    "docs/status/BLOCKERS.md:17",
+    "docs/status/BLOCKERS.md:24"
+   ],
+   "confidence": "draft",
+   "unsure": "Whether voice is in scope for this hand-over. If not, mark it not tried."
+  },
+  {
+   "id": "U-023",
+   "area": "Extensions and Voice",
+   "feature": "No voice-local or Anthropic row in Extensions; it points to Settings → Voice",
+   "why_at_risk": "Step at UPDATE-LOG.md:272.",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Driver, Phase 0: read Extensions and Settings → Voice.",
+   "bar": "As the step reads.",
+   "evidence": "Screenshots.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:272"
+   ],
+   "confidence": "firm",
+   "unsure": "None."
+  },
+  {
+   "id": "U-022",
+   "area": "Person tasks",
+   "feature": "A question task shows its questions; the answers go to docs/decisions/0001-*.md",
+   "why_at_risk": "Step at UPDATE-LOG.md:243. It needs a stuck task from a 1.0.3-era data folder, which a fresh install does not have. The planner check is still missing (validation.md:200).",
+   "needs_real_model": true,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Instead: project A's brief has one open question, so the plan has a person task. Answer its questions in the Inbox. Check docs/decisions/0001-*.md in the project folder. Driver.",
+   "bar": "The task is done and the answers are in docs/decisions/0001-*.md.",
+   "evidence": "Inbox screenshot, the file's contents.",
+   "cost_usd_estimate": "USD 0 extra (shares the plan).",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:243",
+    "docs/maintainers/validation.md:200"
+   ],
+   "confidence": "draft",
+   "unsure": "This is not the original stuck-task case. The session lead decides whether it counts."
+  },
+  {
+   "id": "U-021",
+   "area": "Extension approval cards",
+   "feature": "An added extension's Inbox card with Approve and Deny",
+   "why_at_risk": "Step at UPDATE-LOG.md:3852 is stale: voice-local is retired (catalog.ts:161) and a built-in add has no card (U-026). A card now comes only from Add from URL (ExtensionsPage.tsx:632).",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Draft: run a small MCP test server in the container on localhost, then Extensions → Add from URL. Deny; add again and Approve; add one more and remove it before answering.",
+   "bar": "Deny removes it, Approve installs and enables it, and removing it takes its card away.",
+   "evidence": "Inbox and Extensions screenshots.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3852",
+    "packages/runtime/src/extensions/catalog.ts:161",
+    "apps/ui/src/pages/ExtensionsPage.tsx:632"
+   ],
+   "confidence": "draft",
+   "unsure": "Which MCP server to use (a downloaded package is untrusted code); maybe a 20-line local one written for the test. The entry may be closed as replaced instead."
+  },
+  {
+   "id": "U-020",
+   "area": "Inbox",
+   "feature": "Mark all read (N)",
+   "why_at_risk": "Step at UPDATE-LOG.md:3863 (InboxPage.tsx:665). The Android app does not have it.",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)"
+   ],
+   "method": "Driver: with two or more unread messages, press Mark all read (N), then reload.",
+   "bar": "All read, the button gone, still read after reload.",
+   "evidence": "Screenshots.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:3863",
+    "apps/ui/src/pages/InboxPage.tsx:665"
+   ],
+   "confidence": "firm",
+   "unsure": "The phone part is a missing feature, not a check."
+  },
+  {
+   "id": "U-019",
+   "area": "Kill switch",
+   "feature": "Stop all, Resume, Quit and reopen, Start works",
+   "why_at_risk": "Step at UPDATE-LOG.md:204. 'Allow sessions again' is at ShellBars.tsx:14.",
+   "needs_real_model": false,
+   "platforms": [
+    "Linux (cloud container)",
+    "Windows 11 (owner's PC)"
+   ],
+   "method": "Driver: Stop all, Resume; tray Quit (quit-tray.sh on Linux); reopen; Start session.",
+   "bar": "The session starts with no 'kill switch is active' message.",
+   "evidence": "Screenshots.",
+   "cost_usd_estimate": "USD 0 extra.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:204",
+    "apps/ui/src/shell/ShellBars.tsx:14"
+   ],
+   "confidence": "firm",
+   "unsure": "None."
+  },
+  {
+   "id": "U-018",
+   "area": "Windows upgrade and quit",
+   "feature": "Install over a running older version; one notification on close; Quit asks first; nothing left in Task Manager",
+   "why_at_risk": "Step at UPDATE-LOG.md:186. validation.md:99 says 'owner checks Task Manager'.",
+   "needs_real_model": true,
+   "platforms": [
+    "Windows 11 (owner's PC over Remote Control)",
+    "Linux (cloud container) for the Quit parts"
+   ],
+   "method": "Owner: install the test MSI while the current release runs, and note the notification once when closing the window.\nDriver: Start session (one small task); tray → Quit Forerunner; confirm; Get-Process for Forerunner.exe and node.exe from the install folder; Rename-Item on the install folder and back; reopen.\nOn Linux the Quit and process parts run in Phase 4.",
+   "bar": "No 'files in use', one notification, Quit asks first, no processes left, the folder can be renamed, and it starts normally.",
+   "evidence": "Get-Process output, the owner's note, screenshots.",
+   "cost_usd_estimate": "USD 0.1-0.3.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:186",
+    "docs/maintainers/validation.md:99"
+   ],
+   "confidence": "firm",
+   "unsure": "The step names 1.0.4 as the running version. Use whatever release the owner has installed."
+  },
+  {
+   "id": "U-012",
+   "area": "Windows standard user",
+   "feature": "The Windows installed-app self-test runs as a standard user",
+   "why_at_risk": "UPDATE-LOG.md:139-160: there are no app steps; the action is in CI. validation.md:199: 'The Windows installed-app check still runs as administrator'.",
+   "needs_real_model": false,
+   "platforms": [
+    "Windows (CI runner)",
+    "Windows 11 (owner's PC, if the owner uses a standard account)"
+   ],
+   "method": "Read the latest Desktop app workflow run's Windows install job log, and check that it ran the self-test as the standard user created for the job. If the owner's daily account is a standard user, X-02 covers it.",
+   "bar": "The CI log shows the standard user, and dependencies went to <install>\\dependencies.",
+   "evidence": "The CI log lines.",
+   "cost_usd_estimate": "USD 0.",
+   "sources": [
+    "docs/status/UPDATE-LOG.md:139-160",
+    "docs/maintainers/validation.md:199"
+   ],
+   "confidence": "draft",
+   "unsure": "Whether the CI change has landed; validation.md:199 says not yet."
+  }
+ ],
+ "notes": [
+  "Model calls: about 4 plan calls and about 50 small runs with review on Linux, about 15 runs on Windows, about 12 chat turns, and about 6 research runs. Projects share work: A is forerunner-sandbox; B, C and D are folder projects, so they need no GitHub writes; 'Invoices' is a small folder project for U-099.",
+  "Measured costs used: step P USD 3.824411 for 10 tasks and 158 ledger rows (NEXT-SESSION.md:704-714); plan USD 0.0951; plan change USD 0.12; stronger chat USD 0.0533; research about CHF 1.38 over 4 runs; coder runs CHF 0.02-0.10; critic reviews CHF 0.03-0.11; recall about USD 0.001 (/tmp/frbench/stepP/findings.md). Early check USD 1.3763 for 245 calls; J1 (plan plus 2 tasks) USD 0.2389; J3 (skills) USD 0.4097 (/tmp/frbench/live-broad/report.json).",
+  "Platforms: Linux and Windows only. Every step meant for a Mac (U-114 step 16) is recorded as not walked, as the entry already says.",
+  "Cloud limits: GitHub GraphQL is refused by the cloud proxy, so the status issue (U-087), the Projects mirror (U-031) and the 'Status issue on GitHub' guide refresh can only be tried on the Windows PC, which has the owner's own network. iptables may not hold the app's GitHub traffic here, so U-112 uses a local holding proxy instead.",
+  "Forbidden for the driver, owner only: Create a repository (U-037-047, U-082), making or renaming a repository (U-108 steps 3-4), repository settings such as inviting a second account (X-10), and anything in the owner's global git config or ssh keys (U-108 steps 9-10).",
+  "Untried without owner input: two people (second account), subscription payment (Claude login), about 20 setup-commit steps (push go-ahead), U-110 steps 1-3 (request limit consent), U-107 step 13 (workflow file), U-107 steps 3, 5 and 6 (a second test repository), the phone, voice.",
+  "The key and tokens: the driver types the Claude key and the test token into the setup assistant from files, without printing them, as in step P. On Windows the owner types them. Nobody is asked to paste a key into chat.",
+  "Before the owner's walk, reword the stale steps listed in X-07, and after step 4 update docs/user-guide.md:19-52 from the results.",
+  "UI labels and paths checked in code: 'Open the plan' apps/ui/src/pages/project/IntakeBanner.tsx:126; 'Copy path' apps/ui/src/components/FolderPath.tsx:30; 'Stop now' apps/ui/src/shell/RunIndicator.tsx:22; 'Points from the critic' and 'See what was checked' apps/ui/src/pages/project/TaskDrawer.tsx:314 and :670; 'Open Settings → Sandbox (Docker)' apps/ui/src/pages/project/StartSessionDialog.tsx:238; 'Allow sessions again' apps/ui/src/shell/ShellBars.tsx:14; 'Work together' and 'Take it over' apps/ui/src/pages/SourcesSection.tsx:292 and :302; 'Set up later' apps/ui/src/pages/SetupPage.tsx:580; 'Merge automatically after review', 'Status issue on GitHub' and 'Which Claude does the work' apps/ui/src/pages/SettingsFields.tsx:130, :80 and :86; 'Quit now' apps/desktop/src-tauri/src/actions.rs:593."
+ ]
+}

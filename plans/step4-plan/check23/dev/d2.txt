@@ -1,0 +1,77 @@
+===== R5c-23
+-- id : R5c-23
+-- run : R5c
+-- area : Claude subscription
+-- feature : Pay through your Claude subscription on Linux: a fresh profile whose only Claude credential is the subscription token runs one chat answer and one small coder task
+-- why_at_risk : The subscription route (U-048, ADR 0098: every call runs as one turn of the unmodified Claude Code binary with the token as CLAUDE_CODE_OAUTH_TOKEN, packages/runtime/src/provider/claude-code.ts:36-57) was last checked with a real subscription on 20 Oct; step 4 otherwise pays only with the API key, and the Windows check R6-W17 is cut at rank 7 if money runs short.
+-- method : Linux only, on the installed app (the fix build, R0-17). Gate: needs FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN (Q4 answered yes on 21 Dec: the owner made it with 'claude setup-token' on his own computer and put it in this cloud environment's settings, never in chat), checked by name only in R0-06 step 0; without it this item is recorded as not tried.
+
+Set-up: a fresh profile /home/frp/fr-4s (its own FORERUNNER_HOME and dbus-run-session: R0-02's start script with the profile changed) whose only Claude credential is the subscription token. In the setup assistant choose the subscription route and paste the token into the box 'Subscription token' (testid setup-subscription, apps/ui/src/pages/SetupPage.tsx:665-690: 'It starts with sk-ant-oat'); the driver reads FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN inside its own process and never prints it. No API key is put in; no GitHub token either (the project is a local folder). No screenshot is taken while the box may show a value; the next screenshot shows 'A subscription token is saved.'.
+
+Steps: (1) Chat: ask one short question ('What can you do for a small website?') and read the answer. (2) New project linked to a local folder /home/frp/fr4-work/sub-site (no GitHub) with a one-line brief ('Add a file hello.md that says hello'); approve the plan and press Start; wait for the coder task and its review. (3) Costs: read the 'plan usage N%' badge (apps/ui/src/pages/project/CostsTab.tsx:152-160: the share of the plan's limit, requirements I.1, docs/requirements.md:151) and the By credential list (CostsTab.tsx:164-180: the subscription row is an estimate with its share of the allowance); no API key row and no API spend. (4) The token, names only: R0-06's exact-value scan over /home/frp/fr-4s, the logs and the evidence folder, with the pattern file that holds the subscription token (mode 600 in the scratchpad, deleted afterwards); it prints file names only and the count must be 0; the session and task logs are searched for 'sk-ant-oat' by count only. (5) If cheap (no model call is paid for a refused token): a second fresh profile /home/frp/fr-4s2, the subscription box given a made-up token, 'sk-ant-oat01-' followed by letters that are no token (any other start is refused before Claude Code starts, claude-code.ts:61-62); read the sentence Setup shows; if Setup takes it, send one chat line and read the refusal: the plain sentence 'Claude refused the subscription token (<kind>)... Run claude setup-token again and paste the new token in Settings → Accounts and keys.' (claude-code.ts:412-418), or Setup's own plain refusal. Driver: all of it. Owner: none here (he made the token).
+-- bar : (1) The chat answer and (2) the coder task both finish (the task accepted by its review or sent back with a reason a person can read; either way it ran on the subscription). (3) The Costs page and the task show subscription usage: the 'plan usage N%' badge as a share of the plan's limit if the app shows it (requirements I.1), and the By credential subscription row; no API spend (no API key row; the month's API spend unchanged). (4) The token is never shown on screen, in logs or in files: the names-only scan finds 0 files and the logs hold no 'sk-ant-oat'. (5) A refused or expired token gives the plain sentence of claude-code.ts:412-418 (or Setup's own plain refusal), never a raw error; if step 5 was not cheap, it is recorded as not tried.
+-- evidence : Screenshots of Setup ('A subscription token is saved.', no value shown), the chat answer, the task's drawer and result, Costs (the plan usage badge and By credential); the session log; the names-only scan's file count (never a match); for the wrong token, the sentence shown.
+-- cost_usd : 0
+-- cost_range : 0-0
+-- cost_basis : USD 0 of API money: with no API key on the profile, every call runs through Claude Code on the owner's subscription and counts against his Claude plan's usage, not API money (packages/runtime/src/provider/claude-code.ts:36-57). One chat answer and one small coder task with its review use about as much of the plan as USD 0.10-0.20 would at API prices (step P's coder run plus review, about USD 0.12); the wrong-token try is refused before any model work. About 0.5 h.
+-- platform : linux
+-- status : draft
+-- covers : ["S4-05"]
+-- from : ["S4-05", "X-11"]
+-- sources : ["packages/runtime/src/provider/claude-code.ts:36-57", "packages/runtime/src/provider/claude-code.ts:61-62", "packages/runtime/src/provider/claude-code.ts:412-418", "apps/ui/src/pages/SetupPage.tsx:665-690", "apps/ui/src/pages/project/CostsTab.tsx:152-180", "apps/ui/src/pages/PlanAllowanceSection.tsx:76-80", "docs/requirements.md:151"]
+-- never_cut : false
+-- optional : false
+-- cut_rank : null
+-- unsure : Whether Setup lets a profile finish with only the subscription token and no GitHub token; if it asks for one, the test token goes in as in R0-06 and the project stays a local folder. Whether the plan usage badge shows for a fresh profile with one task (planUsageShare may be null until usage is known); if it does not, the By credential row is judged and the missing badge recorded. The default subscription allowance is set low on purpose (Settings -> Claude subscription allowance, apps/ui/src/pages/PlanAllowanceSection.tsx:76-80); one chat answer and one small task stay far below it. The app starts no new subscription task past 76% of that allowance (80% of the share cap of 0.95, packages/billing/src/router.ts:94; packages/runtime/src/enforcement/hooks.ts:195-205), about CHF 30.40 of list-price use at the default CHF 40 a month (packages/runtime/src/setup/plan-allowance.ts:34); no step here expects a new subscription task past that line. The allowance is read in Settings before the run. Whether Setup checks a made-up token with a model call; if that would cost anything, step 5 is skipped as not cheap.
+-- conditional : 
+-- never_cut_reason : 
+===== R6-W07
+-- id : R6-W07
+-- run : R6
+-- area : Sandbox (Docker Desktop)
+-- feature : Settings -> Sandbox (Docker): every state, Download the sandbox, one task with a full review in the container, cleanup
+-- why_at_risk : testing.md:4264-4322, not covered: 'Docker Desktop on Windows (the windows_containers state is a unit test's), the image download (POST /sandbox/pull), the user the container runs as'. The sandbox-full-review job runs on Ubuntu only (ci.yml:355-388). UPDATE-LOG.md:3567: 'Only a real Windows PC with Docker Desktop can prove: the switch to Linux containers'. States in readiness-types.ts:14-19, 162-167, 218-219; steps in setup-guide.md:206-226.
+-- method : On the owner's Windows PC, route A (Remote Control, folder C:\FrTest) or route C (the owner with the checklist and launchers); see the Windows section.
+
+For R0-07 (check 22): if Docker is absent on the PC, first read the card's 'missing' step and screenshot it, before Docker Desktop is set up; if Docker is installed, record 'missing not tested: Docker is installed on both machines'. No model call.
+
+Source steps (map-windows.json W-07): (1) Docker Desktop quit: Settings -> Sandbox (Docker) shows the 'not running' step; screenshot. (2) If the owner agrees: right-click the Docker icon -> Switch to Windows containers; Forerunner should show 'Switch to Linux containers'; switch back. (3) Click Download the sandbox (the size is on the button; on Linux 637 MB took 21 s) and watch the card until ready; Check again. (4) G item 5: a task that needs a full review, e.g. 'Add a function that adds two numbers, with a unit test, and make the test pass'. (5) Two minutes after it ends: docker ps -a --filter label=forerunner.sandbox=1 and docker network ls. Precondition: before the first task run `docker image ls ghcr.io/<owner>/forerunner-runner`. If the 1.0.4 image is already there, either remove it with the owner's yes (R6-W20), or record 'Download the sandbox not seen: image already present'.
+-- bar : Each state's words match setup-guide.md:206-226. The download reaches ready without a restart. The task's drawer shows the review's command in the container with its exit code, and the task ends 'Reviewed and tried'. No forerunner container or -net network is left.
+-- evidence : One screenshot per state, download time, docker outputs, drawer text.
+-- platform : windows
+-- status : firm
+-- unsure : Whether the owner's Docker Desktop uses the WSL 2 engine (Docker Desktop -> Settings -> General -> 'Use the WSL 2 based engine').
+-- sources : ["docs/maintainers/testing.md:4264-4322", ".github/workflows/ci.yml:355-388", "docs/status/UPDATE-LOG.md:3567", "packages/runtime/src/sandbox/readiness-types.ts:14-19", "packages/runtime/src/sandbox/readiness-types.ts:162-167", "docs/setup-guide.md:206-226", "/tmp/frbench/stepP/findings.md", "map-windows.json W-07"]
+-- cost_basis : 0.2-0.6
+-- from : ["W-07", "U-079"]
+-- cost_usd : 0.4
+-- cost_range : 0.2-0.6
+-- covers : ["S4-56", "S4-58"]
+-- never_cut : false
+-- optional : false
+-- cut_rank : null
+-- conditional : 
+-- never_cut_reason : 
+===== R0-07
+-- id : R0-07
+-- run : R0
+-- area : Setup and sandbox
+-- feature : Done screen and Settings -> Sandbox (Docker): missing, stopped, running, Download the sandbox, ready
+-- why_at_risk : Step P's Done screen and sandbox card said false things (F1, F3); fixed in U-106 but never seen on a fresh engine (map-rechecks.json RC-13, map-appchecks.json U-106, map-driver.json L-06).
+-- method : Before starting dockerd: finish setup and read the Done step (apps/ui/src/pages/SetupPage.tsx:310); Settings -> 'Sandbox (Docker)' with no engine running (here the card reads 'Docker is installed but not running.', because the docker CLI is installed: the 'missing' state cannot be shown on this machine; check 22). Start a private dockerd with a new empty data root as L-06 says; stop it and read the card (stopped); start it again (running). Press 'Download the sandbox (<size>)' (apps/ui/src/pages/SandboxSettingsCard.tsx:270), watch the progress until the headline says ready, press Check again. Record image ghcr.io/joelwellbournewood/forerunner-runner:1.0.4 and its digest (step P: about 637 MB in 21 s). 'Missing' is read on the owner's PC instead, in R6-W07, if Docker is absent there; else it is recorded as not tested, with the reason (both machines have Docker), at no cost.
+-- bar : Done reads 'Spending is capped by the program, not by the agent: CHF <the cap set> a month, and CHF 5.00 per session for each new project. Change both in Settings: Monthly spending cap, and Budget per session for each project.' and states the true sandbox state with one next step. Each card state shown matches docs/setup-guide.md:206-226 (stopped, running and ready here; 'missing' on the owner's PC only if Docker is absent there, else recorded as not tested: check 22). The download shows progress and ends ready; Check again works; no 'not on this computer' afterwards. At least 6 GB free.
+-- evidence : shots/done-*.png, shots/sandbox-{stopped,running,ready}.png ('missing': R6-W07 on the PC, or recorded as not tested), docker image inspect output, logs/dockerd-*.log.
+-- cost_usd : 0
+-- cost_range : 0-0
+-- cost_basis : no model call
+-- platform : linux
+-- status : firm
+-- covers : ["S4-04", "S4-56"]
+-- from : ["RC-13", "U-106", "L-06", "S4-04", "S4-56"]
+-- sources : ["apps/ui/src/pages/SetupPage.tsx:310", "apps/ui/src/pages/SandboxSettingsCard.tsx:270", "docs/setup-guide.md:160-169, 203-226", "map-driver.json L-06"]
+-- never_cut : true
+-- optional : false
+-- cut_rank : null
+-- unsure : 
+-- conditional : 
+-- never_cut_reason : zero-cost check that misled before (F1, F3; RC-13)

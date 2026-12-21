@@ -1,0 +1,39 @@
+"""Check 22 fix round: apply the lead's decisions Q1-Q8 on the step 4 plan.
+
+Reads the pre-round copies in check22/backup/ (plan.v4.json, gen_page.py, owner/*.json including both revise-summary
+files; every file md5-checked against check22/backup/MD5SUMS and against the sums written here; gen_v4_md.py and
+step4-test-plan.r21.html are only md5-checked). It first checks that checks 18 to 21 are in place in those copies:
+fix18's to fix21's mutation code (and their plain asserts, wrapped in chk_try) run in a check-only mode, and the few
+checks that a later round replaced are listed by name (GONE_START21, GONE18_BY_20, GONE18_BY_21, GONE19_BY_20,
+GONE19_BY_21, GONE20_IN_20, GONE20_BY_21, GONE21_IN_21) and must each be a change that verification.v4_fix20.applied
+or verification.v4_fix21.applied names. Then it asserts every old text before replacing it, applies Q1-Q8, recomputes
+the runs and totals with the make_v4 formulas (they do not change), regenerates every text that quotes the totals,
+counts or hours, recomputes the owner coverage statuses, counts and by_area, records verification.v4_fix22, runs the
+earlier self-checks (adapted where this round changed a text, each adaptation marked 'check 22') plus this round's,
+and only then writes the live files: plan.v4.json, gen_page.py, owner/coverage.json, owner/items-0.json,
+owner/items-1.json, owner/items-2.json, owner/plain-questions.json, owner/plain-runs.json, owner/plain-fixes.json,
+owner/revise-summary.json, owner/revise-summary.raw.json (owner/plain-cut-order.json is checked and written
+unchanged). Re-runnable: every run starts from the backup copies, and every file is written in the exact format of its
+backup copy.
+
+Q1: R3a's start check runs once, before R3a-01's first call (HEAD 300fd2d7 and an empty git status); before each later
+    call only ' M tests/live/spend.json' may show, and HEAD may be 300fd2d7 or a fix commit recorded under the stop
+    rule. runs[R3a].setup uses the same words.
+Q2: both R2-05 restarts use R6-W16b's steps: Stop now, Cancel task, a raise to the spend plus CHF 0.40, a new task with
+    the same text, wait 65 s, Start; a cancelled task's card cannot wake on the raise (task.ts, budget-card.ts).
+Q3: R6-W16b's restart covers both pause lines.
+Q4: one rule for a raise of the cap that cannot be confirmed: on the PC a failed Variant C, Variant A not run if its
+    words were not yet seen, then the stop-and-ask; on Linux route (i) R2-05 fails; on fr-4 the existing stop-and-ask.
+    The page's money rule and R6-W16b's How line say it in plain words.
+Q5: R0-09's bar drops fr doctor; parts (1) and (3) are recorded as done; the AppImage row drops the health check.
+Q6: the Linux update check is not tried; R6-W13 carries it on the owner's PC.
+Q7: R0-04 to the stand-in's real limits (no saved credential where Start is pressed, the GET /setup check, the .claude
+    stop rule, steps 7, 8 and 14 first seen in the paid runs, no real model name in the ledger, the stand-in line in
+    the shell logs, walk 3 and the five findings, the second free pass); R0-07's 'missing' state on the PC or not
+    tested; R0-13 done; every fr-p checksum with grep -v against the 10:15 baseline; the shared state in the paid
+    runs' set-up and R7-03; R1 is not a cold start.
+Q8: the nits (lib4.cjs, R3a-02's sentence, the coverage commit, 'at 300fd2d7', R0-17's build words). No cost changes.
+
+Run: python3 -I check22/fix22.py
+Then: python3 -I gen_v4_md.py; python3 -I gen_page.py <plan-dir> <page.html>; python3 -I check22/page_selfcheck.py <page.html>
+"""

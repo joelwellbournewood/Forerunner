@@ -1,0 +1,89 @@
+[
+ {
+  "id": "Q1",
+  "topic": "Windows",
+  "question": "Can you connect your PC to this session through Remote Control for one 4–6 hour window, and which day suits you? And which Forerunner version is on your PC now, so I can put it back afterwards? (I'll tell you where to read it.)",
+  "why": "Windows can't be tested without your PC. Route A needs about 40–60 minutes of your time inside that window. Route C, where you walk a checklist, takes about 150–200 minutes for the must-have checks and 5–7 hours for all of them.",
+  "default": "The Linux runs go ahead. Windows waits until you name a time, and the hand-over waits for the Windows run, because you made Windows part of step 4. When you name a time, I try route A first and switch to route C if A's 10-minute test fails. If no time is found, I ask you again; I never hand over quietly without Windows."
+ },
+ {
+  "id": "Q2",
+  "topic": "Set-up files in your test repository",
+  "question": "May I (not the app) put set-up files on the main branch of your forerunner-sandbox repository, and add one clashing change to a task's branch so the app shows its conflict card? For example: skill files the app reads, a runbook, a small site with git hooks, a file with a very long path, and files with names Windows reserves. Each would be listed. The files on main are taken out at the end with an undo commit, never by rewriting history; the task with the clashing change is left unmerged for you to decide.",
+  "why": "Your rule lets only the app's own work write to forerunner-sandbox. Without a yes, some steps can't be tried: skills read from the repository, the conflict card, Windows long paths and reserved names.",
+  "default": "No. I commit nothing there: skills come from a local folder, the test projects are made by the app, and the steps that need a commit are recorded as not tried. Whatever you answer, the app's own work in the real-project run pushes branches, opens pull requests and merges them into forerunner-sandbox's main, as it did in step P, and those stay. Nothing a fault writes there is undone without your yes."
+ },
+ {
+  "id": "Q3",
+  "topic": "Two people working together",
+  "question": "Do you have a second GitHub account that could join forerunner-sandbox, so two people working together can be tested? You would add it yourself on GitHub; I never change the repository's settings or invitations.",
+  "why": "It is the only way to see two real people on one project.",
+  "default": "Not tested; the automated two-person test stands in. About USD 1.20 if yes."
+ },
+ {
+  "id": "Q4",
+  "topic": "Claude subscription sign-in",
+  "question": "Will you sign in with your Claude subscription on the PC, so that route is tested? You type it yourself, never in chat.",
+  "why": "Step 4 otherwise uses only the API key.",
+  "default": "Not tested; the hand-over lists it as not tried."
+ },
+ {
+  "id": "Q8",
+  "topic": "Voice",
+  "question": "Do you want voice checked on your PC? It takes about 5 minutes of speaking into the microphone, and the voice download is several gigabytes.",
+  "why": "Voice needs a real microphone. The last voice install on Windows failed, and its fix has never been tried there.",
+  "default": "Not in step 4; it stays on your own walk."
+ },
+ {
+  "id": "Q9",
+  "topic": "Changes on your PC",
+  "question": "Which of these changes may I make on your PC? Each has an undo at the end, and you can refuse any one.",
+  "list": [
+   "the sleep setting (so the PC stays awake)",
+   "Remote Control turned on, with the folder C:\\FrTest shared",
+   "the folder C:\\FrTest itself",
+   "a FORERUNNER_HOME user setting, so the test uses its own profile and leaves your data alone",
+   "Credential Manager entries named forerunner-step4",
+   "the test build installed over yours, and your build put back afterwards",
+   "Docker Desktop switched to Windows containers and back",
+   "the sandbox image removed, if its download must be seen",
+   "Focus (Do Not Disturb) turned on",
+   "a drive letter X: pointed at a folder",
+   "a folder in your OneDrive",
+   "the firewall rule removed and added again",
+   "Podman installed",
+   "a standard (non-admin) Windows account",
+   "the voice download in the test install's folder, only if you say yes to voice"
+  ],
+  "why": "Your rule: nothing changes on your PC without your yes to that change.",
+  "default": "Only the changes you approve. A check whose change you refuse is recorded as not tried."
+ },
+ {
+  "id": "Q10",
+  "topic": "Time",
+  "question": "Step 4 needs about 57 hours of session time: about 43 hours of runs and 14.5 hours of fixes first, plus about 4–6 hours for each fault found during step 4. The weekly allowance may pause work until it resets on Sunday 27 Dec. Is it fine that the hand-over moves from about 23 Dec to about 29–31 Dec, or later if more fixes are needed?",
+  "why": "The fixes and the checks that must run don't fit in fewer days.",
+  "default": "The hand-over moves. If you say no, I cut the checks that may be cut, in the plan's cut order, to keep the date; the must-run checks are never cut."
+ },
+ {
+  "id": "Q11",
+  "topic": "Review-only skills",
+  "question": "If a review-only skill is written like a rule (\"Every page has a meta description\"), should the reviewer send work back for it, or only take it as guidance?",
+  "why": "The app treats it as guidance today; a real model will show what that looks like.",
+  "default": "Guidance only, as designed now. The result is recorded, not judged pass or fail."
+ },
+ {
+  "id": "Q12",
+  "topic": "The step P profile",
+  "question": "The profile from step P still holds a vault with your Claude key and GitHub token. May I delete that vault at the end?",
+  "why": "Your rule makes the real project data from step P read-only, so I don't touch it without your word.",
+  "default": "No: it stays as it is, and your rule that step P's data is read-only holds."
+ },
+ {
+  "id": "Q13",
+  "topic": "Anthropic's public skills",
+  "question": "May the test token be used to read Anthropic's public skills repository? The app's Find skills does this by itself on a profile that holds the token, because that source is listed by default.",
+  "why": "Your rule allows the test token only on forerunner-sandbox.",
+  "default": "No, and your rule holds: the test token is used only on forerunner-sandbox. Find skills is then tried on a profile without the token, and the default source is removed before any search on the token profile."
+ }
+]

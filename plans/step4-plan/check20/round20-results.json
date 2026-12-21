@@ -1,0 +1,189 @@
+{
+  "summary": "Apply the check-19 findings (relative month-cap reset on the PC, route (ii) trigger, paused flyer tasks in R2-04, R0-01 for the installed build, nits) to the step 4 plan and page, then re-check independently",
+  "agentCount": 3,
+  "logs": [],
+  "result": {
+    "fixReport": "Round 20 is done. fix20.py applies O1-O5. It runs clean twice in a row, and the second run's written files and output are byte-identical to the first. All three required commands pass. No money changes: planned 44.06, conditional 1.55, retry 5.00, ppr 65.61.\n\nScript: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/check20/fix20.py\n\nHow it runs:\n- Reads check20/backup, md5-checked against MD5SUMS. The backups are still intact after the runs.\n- Re-checks fix18's changes (check-only). Only the exact list of 48 texts that check 19 replaced may differ.\n- Re-checks fix19's N1-N12 (check-only). Every one must hold.\n- Applies O1-O5. Every old text is asserted before it is replaced.\n- Recomputes runs and totals with the make_v4 formulas, then the owner coverage counts and by_area.\n- Records verification.v4_fix20, after v4_fix18 and v4_fix19, which are kept unchanged.\n- Runs the ported self-checks and the new O checks, then writes the live files.\n\n## Changes (file, field: before -> after)\n\nAll in plan.v4.json unless an owner file is named. 71 entries are logged in verification.v4_fix20.applied.\n\n**O1, R6-W16b**\n- **method:** the check 19 reset paragraph became R2-04's relative form in every branch:\n  - the cap in force is CHF 0.30, spend plus 0.30, or spend plus 0.40;\n  - read S; if S is below 80% of that cap, or at/past it, set the cap to S/0.9 rounded up to the centime;\n  - that is a lowering (one Yes) when below the cap, a raise ('Confirm on this device') when above;\n  - the field minimum is the same as R2-04;\n  - \"Then read Costs again\"; if the spend is not at 80-99%, the raise is unconfirmed, or S is below CHF 0.04, Start is not pressed and 'Windows 80% words not seen' is recorded;\n  - \"In every one of these branches nothing is spent between the pause and the raise to CHF 12\"; the CHF 12 raise still wakes the task.\n- **method (O5a):** \"(the cap stays at CHF 0.30, ...)\" -> \"(the cap stays as it was last set, about all of it spent)\".\n- **bar:**\n  - \"(check 19), at the method's Start ...\" -> \"(check 20, in R2-04's relative form), at the method's second Start ..., which is pressed only with the spend at or past 80% ... and reads Costs again\".\n  - The fixed-figure tail (\"If the spend was below CHF 0.04, or from CHF 0.30 ...\") -> \"If Costs then does not show the spend at 80-99% of the cap ..., or the cap's raise could not be confirmed, the second Start is not pressed and 'Windows 80% words not seen' is recorded, with the reason (R2-04 judges the project's form ...)\".\n  - \"0 ledger rows after the pause;\" -> \"0 ledger rows after the pause and before the raise to CHF 12, in every branch of the cap's reset;\".\n- **evidence:** adds whether the second Start was pressed, and why not.\n- **owner items-1 how (34 words):** \"First paid Windows check: new project, cap CHF 0.30, two tasks; Start; after the pause, reset the cap if needed; Start again only if the spend is 80–99% of it; raise to CHF 12.\"\n- **owner pass (35 words):** \"Pause words as on Linux, no Continue; a second Start, if made, runs nothing, with the 80% words; nothing spent from pause to raise; same CHF everywhere; raise confirmed on the PC; task ends Done.\"\n- None of the fixed-figure strings remain anywhere in R6-W16b (\"below CHF 0.24\", \"(80% of CHF 0.30)\", \"at or past CHF 0.30\", \"from/From/below/Below CHF 0.30\", \"keeps the cap of CHF 0.30\", \"stays at CHF 0.30\").\n\n**O2, route (ii) kept**\n- The trigger now reads \"only if R2-04's second Start, past the project's 80% line, still runs a task\", with the one-check reason, in:\n  - items[R2-05].method;\n  - runs[R2].setup;\n  - runs[R2].stops[2];\n  - totals.fallback_if_asked.trigger[0]. Its IDs are now [[\"R2-05\",\"R2-04\"],[\"R0-08\"]].\n- R2-04.method gains one sentence: a second Start that runs a task fails the bar and is what sends R2-05 to route (ii).\n- gen_page.py, route sentence: \"Only if the rehearsal shows the 80% fix not working do they run...\" -> \"Only if the earlier 80% check shows a task still starting past the line: they run on the test profile itself; ...\".\n- No R0-04 or R0-06 trigger is left.\n\n**O3, R2-04**\n- **method:** \"set the project budget to 0 ... and leave the task paused at the project budget as it is (noted; cancelled in R7-03).\" is replaced by:\n  - cancel the paused task, the ready flyer-notes task, and any other ready or paused 'Swap flyer' task (flyer-long, if it was added) with 'Cancel task', citing the code;\n  - record each cancel (task, time, card gone);\n  - then set the budget to 0 or raise it;\n  - the Start sentence ends \"Start: the session runs only this translation task, which pauses at the CHF 0.20 session budget.\"\n- **bar, session part:** names the translation task, says \"(result.ts:509-511)\" and \"No cancelled task runs or is woken.\"; \"with the remaining tasks ready\" is gone.\n- **evidence:** adds the cancels.\n- **sources:** three cancel cites added.\n- **owner how:** \"...reset the budget so spending is 80–99% of it, if needed; Start; cancel its tasks; session budget CHF 0.20, a bigger task.\"\n- No totals change.\n\n**O4, build and status**\n- **Build fields:**\n  - plan.commit -> 037648c9803e0c8816a7aff4ef80bd3c26622a38, desktop_run -> 50743590258, ci_run -> 50743590269;\n  - desktop_run_note rewritten; a08c9618 / 50646573290 kept as history.\n- **R0-01:**\n  - method: \"Status (check 20)\" paragraph (Linux install and smoke check done on 21 Dec at 07:07 UTC), then free steps:\n    - (1) gh api REST and ids.json;\n    - (2) desktop-ubuntu-22.04 and desktop-windows-latest of run 50743590258, with sha256 and the .msi for R6-W01;\n    - (3) the identity check against 037648c9;\n    - (4) self-test and fr doctor;\n    - live-8/9 run from a checkout of 300fd2d7.\n  - owner how: \"Done on Linux: the tested build is installed and passed its first start. Left: prove it is the right build, record its fingerprints, fetch the Windows installer of that build, rerun the health checks.\"\n  - sources: adds the install log.\n- **Overview:**\n  - overview.when rewritten (037648c9 is the step 4 app build; all fixes done; live-8/9 on the work branch);\n  - overview.order: \"R0's free steps on the installed fix build 037648c9 (R0-10, R0-15, R0-16 and R0-17 done)\" and \"R1 lines 1-28 (on the installed fix build 037648c9)\".\n- **Runs:**\n  - runs[R0].stops[5]: no a08c9618 branch; it now covers a new fix build being needed;\n  - runs[R1].setup: \"on the installed fix build 037648c9\".\n- **R0-17:**\n  - step (4) -> \"(4) Done on 21 Dec, before any run on fr-4: ...\";\n  - \"If a suite or CI fails...\" -> a \"History: ...\" sentence;\n  - unsure rewritten.\n- **R0-10:**\n  - status -> \"done; the two added test kits are accepted by an independent review and a recheck and are joined\";\n  - the same status in pre_step4_fixes.why, owner plain-fixes why (the \"If they are not ready in time...\" sentence dropped), owner how (\"...and joined.\"), the method's \"Status (check 20)\" paragraph (300fd2d7, CI run 50757368246, suite counts) and unsure (live-8 hedge removed).\n- **R3a:** R3a-02 gate -> \"Runs from a checkout of the work branch at 300fd2d7...\"; R3a-03 and R3a-06 updated; runs[R3a].setup updated.\n- **Other texts:**\n  - pre_step4_fixes_note;\n  - Q10 in the plan and the owner file -> \"all done before the runs\";\n  - totals.hours_note and three totals.calendar phrases;\n  - both revise-summary files: R0-10 why and the refreshed calendar.\n- **Page header:** computed by gen_page; it now says \"44.75 h of runs plus 14.5 h of fixes, all done before the runs\", matching Q10 and hours_note.\n\n**O5**\n- **(b) the judge phrase:**\n  - \"(R2-04 judges the project's form of these words; the month's form is judged only in R6-W16b)\" in the R2-05, R2-06 and R6-W16b bars;\n  - owner coverage 80% row how (30 words): \"Fixed before the runs: on Linux, no task starts past a project's 80% and the words say why; the month's words show only on your PC, unless money runs short.\" It appears once on the page.\n- **(e) result.ts cites:**\n  - R2-04 bar :476-493 -> :493-497; R2-04 sources :476-506 -> :478-511;\n  - R2-07 bar :476-506 -> :509-511;\n  - R2-05 and R2-06 why_at_risk result.ts:492 -> :493-497, and their sources :491-492 -> :493-497.\n\npage_selfcheck.py:\n- **Updated checks:**\n  - docstring;\n  - DONE_PHRASE, and no fix still \"being joined\";\n  - trigger IDs and wording;\n  - WANT_FBL route sentence;\n  - coverage comparison against check20/backup, where only the 80% row's how may change;\n  - L4/L7/M1/M2/M8/M9/M10;\n  - verification order.\n- **New section 9l:**\n  - v4_fix20 recorded last;\n  - totals unchanged;\n  - plan commit is 037648c9; no 'else a08c9618' or 'cancelled in R7-03';\n  - R0-01 line;\n  - the month-words sentence appears once;\n  - header and Q10 wording;\n  - the page has no 300fd2d7, a08c9618, nifty-knuth, run ids or old route sentence;\n  - O1 checks: no fixed-figure test, relative form present, stop-and-ask wording.\n\n## Confirmed in code (wt-s4-join, HEAD 037648c9)\n\n**O1 (no model call)**\n- caps.ts:239-242 (and :72): 80% exactly counts as past the line.\n- SettingsPage.tsx:202-206 and budget.ts:163-166, :226-230: the field only requires more than CHF 0.00.\n- budget.ts:277-284: raising the month cap is high risk, lowering is medium; :285-293 refuses the same value.\n- ChangeCardDialog.tsx:123: high risk asks 'Confirm on this device'.\n- budget-card.ts:\n  - :572-594 limitChanged: only a limit above the card's cap counts;\n  - :628-697 wakeBudgetWaitsDetailed: open cards :636-645, needs_human :651, `if (!changed) continue` :659, a failed room check at :661 continues and leaves the card unchanged.\n- compose.ts:5564-5590 wakeLimitWaits; roomFor :5581-5586. start-gate.ts:374 runs it before every Start.\n- Result:\n  - a lowering never wakes the task;\n  - a raise to S/0.9 leaves no room, so the task stays paused and its card keeps the paused-at cap;\n  - CHF 12 is above that cap, and S < 9.60, so the CHF 12 raise wakes it.\n\n**O2 (same check, so route (ii) is kept)**\n- runner.ts:3532-3551 (outerLineNow before every queued task) and :2951-2964.\n- compose.ts:4197 `outerLine: outerLineOf`.\n- compose.ts:2601-2629: one checker.check for month and project at :2610-2617; null if either is at its stop (:2620); month first (:2623-2624), then project (:2625-2626); nothing cached (:2591-2600).\n\n**O3 (no model call)**\n- task-actions.ts:72, :113-114, :124-131, :133-135; TasksTab.tsx:805 'Cancel task'.\n- server.ts:1942-1982, with :1953-1954 moving the task to cancelled.\n- task-words.ts:75 (cancel allowed from ready and needs_human), :76 (reopen only from cancelled).\n- commands/task.ts:807-808 withdraws the cards.\n- budget-card.ts:636-645, :651: only open cards of needs_human tasks are woken, so a cancelled task never wakes.\n- result.ts:509-511 'The session's budget is used.'\n\n**O5(d): all quotes match**\n- stop-words.ts:123-133, :148-154, :170-172, :180-197, :200-202\n- task-words.ts:1190-1192\n- services/state-api/src/push/fanout.ts:433, :437, :441\n- runner.ts:3532-3551, :6222-6234\n- result.ts:488 and :493-497\n- producers.ts:363\n\n## Totals and lists (unchanged)\n- **Money:** planned 44.06, conditional 1.55 (needed 1.00 + yes 0.55), optional 3.35, optional_conditional 0.00, retry 5.00, ppr 65.61, margin 7.39, outer 29.19.\n- **Never-cut:** 24.55 over 47 items.\n- **Hours:** 59.25 = 44.75 + 14.5, \"all done before the runs\".\n- **Runs and items:** runs_changed {}; no item's cost, range or basis changed.\n- **Coverage counts:** rows 171, areas 16, tested 84, draft 36, cut 10, optional 2, yes 5, not tested 34, must_run 55. by_area unchanged.\n- **Fallback:**\n  - runs_anyway: R2-07, R5c-16, R5c-19, R5c-20;\n  - not_tried: R4-01, R4-02, R4-03, R4-05, R5c-07, R5c-18, R5c-21, R6-22;\n  - if_no: waits 36, runs_anyway 47.\n- **R6 order** is unchanged.\n\n## Command results\n1. `python3 -I .../step4-plan/gen_v4_md.py`: exit 0, wrote plan.v4.md (3872 lines).\n2. `python3 -I .../step4-plan/gen_page.py .../step4-plan .../scratchpad/step4-test-plan.html`: exit 0, 251876 bytes, 134 items, 171 rows; planned 44.06, bar end 65.61.\n3. `python3 -I .../step4-plan/check20/page_selfcheck.py .../scratchpad/step4-test-plan.html`: exit 0, \"page self-check passed: 2172 checks\".\n\nThe fix20 self-checks (ported plus new) all pass. Unchanged files are written byte for byte: items-2, plain-runs, plain-cut-order.\n\n## Deviations (recorded in v4_fix20)\n- **O4, install source:** the 21 Dec install used the .deb from build-ubuntu.zip (/tmp/frbench/step4/logs/install.log), but R0-01 says never to install a build-* artifact. R0-01's step (2) now compares its sha256 with desktop-ubuntu-22.04 of the same run, and if they differ reinstalls that one (no model call) and repeats the smoke check.\n- **O3:** any other ready or paused 'Swap flyer' task (flyer-long, if it was added) is also cancelled, so the session Start really runs only the translation task.\n- **O2:** R2-04 gains one sentence recording a task-running second Start as the route (ii) trigger.\n- **O4:** plan.commit, desktop_run and ci_run now name 037648c9.\n\n## Not done, with reasons\n- R0-16 method and sources keep result.ts:505, stop-words.ts:146 and task-display.ts:717. They record the fix's own review on its branch (history).\n- R1-17's bar keeps \"result.ts:495-510, event-lines.ts:190-207\". event-lines.ts is not at that path in 037648c9, and re-locating the counts list is outside O1-O5. Its words still hold (result.ts:507-508).\n- owner/coverage.json keeps commit a08c9618, the commit the coverage was read from.\n- The plan date stays 2026-12-20.\n- These keep a08c9618 as history: R0-17.why_at_risk; the \"fail at a08c9618\" bars of R6-W08, R5c-19, R0-10, R0-15 and R0-16; and revise-summary's changes.\n- Source cites \"on merge/s4-live8\" in R3a are kept. R3a's setup says the lines are the same on 300fd2d7.\n\nFiles are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan:\n- plan.v4.json\n- plan.v4.md\n- gen_page.py\n- check20/fix20.py\n- check20/page_selfcheck.py\n- owner/*.json\n\nThe page is /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-test-plan.html",
+    "planCheck": {
+      "ok": false,
+      "problems": [
+        {
+          "where": "R3a-01, R3a-02, R3a-03, R3a-06 commands; runs[R3a].setup; R0-01 how text ('The live-8 and live-9 commands (R3a) run from a checkout of the work branch at 300fd2d7…')",
+          "problem": "Every R3a command starts with `cd /home/user/Forerunner && …` (6 occurrences). That checkout is at a08c9618, not 300fd2d7. It has no live-8/live-9 test files and no calibrationSets fix. live-3 would fail its 32/64 count before any call, and the live-8/live-9 commands would find no test. The plan only says 'run from a checkout of the work branch at 300fd2d7'. It never names that directory and has no step that moves /home/user/Forerunner to 300fd2d7. The R3a setup even says 'The tests/live harness in /home/user/Forerunner after R0-10's fix'. A paid R3a call would either fail or run the wrong harness.",
+          "evidence": "plan text: 'cd /home/user/Forerunner && env -u ANTHROPIC_BASE_URL FORERUNNER_ANTHROPIC_API=https://api.anthropic.com …' (R3a-02/03/06) and 'cd /home/user/Forerunner && pnpm --filter @forerunner/live test' (dry run). `git -C /home/user/Forerunner rev-parse --short HEAD` = a08c9618 (origin/claude/nifty-knuth-f9udt0 = 300fd2d7, local branch not fast-forwarded). `ls tests/live/test | grep -cE 'live-?[89]'` = 0. tests/live/src/calibration-sets.ts does not exist there. wt-s4-live8join (300fd2d7) has both.",
+          "fix": "Add a free R0 step before R3a: fast-forward /home/user/Forerunner to origin 300fd2d7 (`git -C /home/user/Forerunner merge --ff-only origin/claude/nifty-knuth-f9udt0`), check that `git rev-parse HEAD` = 300fd2d738ec… and that the R0-10 dry run passes there. Or change every R3a `cd` to a named clean checkout of 300fd2d7. Make R3a-01's start condition depend on that HEAD check.",
+          "severity": "must_fix"
+        },
+        {
+          "where": "R0-01 bar ('fr doctor reports no failed item'), R0-01 how step (4) ('The installed self-test and fr doctor'), owner R0-01 pass ('health check shows no failure')",
+          "problem": "This check cannot pass on the installed Linux app. fr doctor marks pnpm as failed when pnpm is not installed, and an app user is not expected to install it. It also marks config as failed until `fr setup` writes config.json, and the desktop app never writes that file. The readiness run on the installed 037648c9 build already shows two '!!' lines. Separately, the .deb puts no `fr` command on PATH, and the plan does not say how to run fr doctor. Its engine 'ok' also passes when the daemon is not reachable, so a clean result would not prove the sandbox works.",
+          "evidence": "/tmp/frbench/step4/logs/r0-01-fr-doctor.txt: '!!  pnpm               not found' and '!!  config             run fr setup'. The same log has 'ok  container engine   docker (daemon not reachable)'. packages/runtime/src/cli/main.ts doctor (≈:268-312) checks pnpm and config.json, and its ok test is engine.startsWith('docker '). /home/frp/fr-4smoke/config holds vault.json and no config.json.",
+          "fix": "Remove fr doctor from the R0-01 bar and from step (4). Rely on the installed self-test and 'Settings -> Sandbox (Docker) reads Ready'. If fr doctor stays, name the exact command path and change the bar to 'node, git, vault ok and the container engine reachable; pnpm and config lines are expected to read !! on an app install'. Change the owner pass line to match.",
+          "severity": "must_fix"
+        },
+        {
+          "where": "R6-W16b method ('If the first line says … too little to wrap up … press Cancel task and start again with CHF 0.40') and its stop-and-ask rule",
+          "problem": "Moving the project cap from CHF 0.30 to CHF 0.40 is a raise. On this build a raise is high risk and needs 'Confirm on this device'. The plan has a stop-and-ask only for the raise to CHF 12. It does not say what happens if the 0.40 raise cannot be confirmed on the Windows PC. A paused task with no progress also becomes a question card instead of waking. So 'start again' needs a defined path: new task or same task, and which cap. As written, the owner could be stuck at that branch with no rule, or could spend on a guess.",
+          "evidence": "budget.ts:277-284: a raise is high risk ('Confirm on this device'), a lowering is medium. ChangeCardDialog.tsx:123: result.decision === 'needs_device' ? 'Confirm on this device' : 'Yes'. budget-card.ts:636-662: a card wakes only on limitChanged plus roomFor 'allow', and a no_progress card becomes a question. Plan text: '…press Cancel task and start again with CHF 0.40.'",
+          "fix": "Add: 'Setting CHF 0.40 is a raise and asks Confirm on this device. If it cannot be confirmed, stop and ask (same rule as the CHF 12 raise); Variant C counts as not run, not failed.' Also say exactly how to start again, for example: 'make a new task with the same text; the cancelled one stays cancelled'.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "R0-17 bar and evidence ('fr-4's projects and ledger rows are unchanged by the reinstall'; 'a Projects screenshot before and after')",
+          "problem": "Step (4) now says the install was done on 21 Dec, before any run on fr-4. That leaves no 'before' state to compare and no pending reinstall. The bar cannot be judged, and the evidence request cannot be met.",
+          "evidence": "plan text: 'fr-4's projects and ledger rows are unchanged by the reinstall; Settings -> Sandbox (Docker) reads Ready.' R0-17 step (4) is marked done (install on 21 Dec, before any fr-4 run).",
+          "fix": "Replace that clause with 'n/a: installed before any run on fr-4 (step 4 done)', or move it to history. Keep only the Sandbox Ready check.",
+          "severity": "nit"
+        },
+        {
+          "where": "R0-10 bar, owner R0-10 pass, R0-10 method Verification paragraph",
+          "problem": "The text still hedges about live-8 and live-9 as if they might not be built or joined. They are joined at 300fd2d7, and R0-10/R3a say so elsewhere.",
+          "evidence": "R0-10 bar: 'live-8 (and live-9, if built) passes its offline dry run and an independent review before the tokens; until it has, R3a-02 and R3a-03 do not run…'. Also 'live-9 (if written) passes its offline dry run with a scripted provider…' (3 occurrences). Method: '(branch fix/s4-live8)'. R0-10/R3a elsewhere: 'joined at 300fd2d7'.",
+          "fix": "Reword to the joined state, for example: 'live-8 and live-9 (joined at 300fd2d7) pass their offline dry run from that checkout'. Drop 'if built'/'if written' and the branch name from live text.",
+          "severity": "nit"
+        }
+      ],
+      "earlier_findings_not_fixed": []
+    },
+    "pageCheck": {
+      "ok": false,
+      "problems": [
+        {
+          "where": "Page, Run 1 card R0-01 ('How' and 'Passes when', page text around line 865); plan.v4.json R0-01 method steps (1)-(4) and bar",
+          "problem": "R0-01 shows work as still to do that the free-readiness run already did, and its pass mark has already failed on build 037648c9. The page shows the result as open. The owner will expect R0-01 to pass, but as written it cannot.",
+          "evidence": "Page: 'Left: prove it is the right build, record its fingerprints, fetch the Windows installer of that build, rerun the health checks.' and 'Passes when: ... self-test shows no false note; health check shows no failure'. Plan bar: 'The self-test shows no false note. fr doctor reports no failed item.' But /tmp/frbench/step4/ids.json (written_at 2026-12-21T09:22:29Z) already holds run 50743590258 with head_sha_equals_commit true, conclusion success, and desktop-windows-latest downloaded. /tmp/frbench/step4/logs/r0-01-fr-doctor.txt prints '!!  pnpm               not found' and '!!  config             run fr setup'. /tmp/frbench/step4/logs/r0-01-self-test.json still carries voiceFolderNote '... Install Forerunner into a folder you can write to ...' for a normal /usr/lib install. findings.md (09:23 UTC) says 'the plan bar \"fr doctor reports no failed item\" cannot be met on an installed app' and 'Self-test bar \"no false note\" not met'. The page was generated at 09:27:22, after these findings.",
+          "fix": "Add R0-01's 21 Dec 09:15-09:22 results to the plan's status. Change the page How line to say what is done: build proven, fingerprints recorded, Windows installer fetched, health checks run. Rewrite the bar so it names the known self-test note and the two doctor items that a .deb install cannot clear as known findings (S4-F2 and the doctor items), and so it does not require 'no false note' or 'no failed item'. If the lead keeps these findings for the free-readiness hand-over instead, say on the page that R0-01's self-test and health-check marks are known to fail at this build.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "Page, Run 1 plain line, and the coverage row 'Install the Linux package (.deb) and start the app for the first time'",
+          "problem": "Both lines tell the owner to install a build that the same paragraph says is already installed.",
+          "evidence": "Run 1: 'Install the tested build on Linux, prove it is the right one, ...' and, later in the same paragraph, '... checked on Linux and Windows and installed here. A first start of that build passed its smoke check.' Coverage row: 'Install the exact build made for the tested commit, prove it is that build, then run the app's self-test and its health check.'",
+          "fix": "Start both lines with 'Check the installed build on Linux ...' or similar, so neither asks for an install that is already done.",
+          "severity": "nit"
+        },
+        {
+          "where": "Page header (line 10) and the time question (line 61)",
+          "problem": "'all done before the runs' can be read as 'to be done before the runs', but all four fixes are already done.",
+          "evidence": "'59.25 h of session time: 44.75 h of runs plus 14.5 h of fixes, all done before the runs' and 'about 14.5 hours of fixes, all done before the runs'.",
+          "fix": "Write 'already done before the runs' or 'already done'.",
+          "severity": "nit"
+        },
+        {
+          "where": "Page coverage row for the 80% line (line 617)",
+          "problem": "'unless money runs short' is ambiguous. If money runs short, R6-W16b is cut (cut rank 7), and the month's 80% words are then seen on no computer. The sentence can be read as saying they would move to Linux instead.",
+          "evidence": "'Fixed before the runs: on Linux, no task starts past a project's 80% and the words say why; the month's words show only on your PC, unless money runs short.'",
+          "fix": "'... the month's words show only on your PC, and not at all if money runs short.'",
+          "severity": "nit"
+        },
+        {
+          "where": "Page R2-04 card, 'Passes when' (line 1049)",
+          "problem": "The page's pass mark has no hedge, but the plan records '80% words not seen' when the spend is below CHF 0.04.",
+          "evidence": "Page: 'one more Start runs nothing and shows the 80% words.' Plan R2-04: 'for CHF 0.01-0.03 no budget in whole centimes works, so record \\'80% words not seen\\', with that reason.'",
+          "fix": "Add 'if the spending allows it (at least CHF 0.04)', or 'if made' as in the R6-W16b card.",
+          "severity": "nit"
+        },
+        {
+          "where": "plan.v4.json R0-10 bar and method (plan only, not on the page)",
+          "problem": "live-9 is still described as optional and the live-8 files as on a side branch, but both are joined on the work branch at 300fd2d7.",
+          "evidence": "Bar: 'live-9 (if written) passes its offline dry run ...' and 'live-8 (and live-9, if built) passes its offline dry run and an independent review before the tokens'. Method: 'the live-8 files (branch fix/s4-live8) after their dry run and review'. git ls-tree 300fd2d7 lists tests/live/test/live-9-coder-evals.live.test.ts and live-8-critic-skills.live.test.ts; commit 300fd2d7 reads 'the live-8 and live-9 harness joined'.",
+          "fix": "Remove 'if written' and 'if built', name 300fd2d7 instead of fix/s4-live8, and mark the dry run and review as done (tasks for the live-8 folds are complete).",
+          "severity": "nit"
+        },
+        {
+          "where": "plan.v4.json R0-17 bar against R0-01 bar (plan only)",
+          "problem": "The two bars give different counts of sha256 values for the same ids.json record, so one record has two counts.",
+          "evidence": "R0-17: 'ids.json names the commit, the Desktop app run id and both sha256 values' (step 4: 'the sha256 of desktop-ubuntu-22.04 and desktop-windows-latest'). R0-01: '... and three sha256 values' (.deb, .AppImage, .msi).",
+          "fix": "Make R0-17 point to R0-01: 'the artifact digests and the three installer sha256 values R0-01 records'.",
+          "severity": "nit"
+        },
+        {
+          "where": "plan.v4.json R2-05 and R2-06 bars (plan only)",
+          "problem": "The first half of the sentence says the 80% words may be judged here. The parenthesis says the month's form is judged only in R6-W16b. For a month-cap check, the two halves conflict.",
+          "evidence": "'The 80% words (R0-16 quotes them) are judged here only if another task was ready when the line was passed; ... (R2-04 judges the project's form of these words; the month's form is judged only in R6-W16b)'",
+          "fix": "Say 'If another task was ready, record what was seen; the month's form is judged in R6-W16b', or remove the 'judged here' clause.",
+          "severity": "nit"
+        }
+      ],
+      "earlier_findings_not_fixed": []
+    }
+  },
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Fix"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Check"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "fix20",
+      "phaseIndex": 1,
+      "phaseTitle": "Fix",
+      "agentId": "a62c593f2fdfa2ef1",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797842706411,
+      "queuedAt": 1797842706409,
+      "attempt": 1,
+      "lastToolName": "SubagentHandback",
+      "lastToolSummary": "Round 20 is done. fix20.py applies O1-O5. It runs clean twi…",
+      "promptPreview": "Context: a test plan for the desktop app Forerunner's final check (\"step 4\"), written for its owner, who is not a programmer. All files are under /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan. Pre-round copies are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/check20/backup/ (plan.v4.json, gen_page.py, gen_v4_md.py, own…",
+      "promptFramed": true,
+      "lastProgressAt": 1797845296392,
+      "tokens": 363907,
+      "toolCalls": 227,
+      "durationMs": 2589980,
+      "resultPreview": "Round 20 is done. fix20.py applies O1-O5. It runs clean twice in a row, and the second run's written files and output are byte-identical to the first. All three required commands pass. No money changes: planned 44.06, conditional 1.55, retry 5.00, ppr 65.61.\n\nScript: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/check20/fix20.py\n\nHow it runs:\n- Reads check20/b…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "check plan",
+      "phaseIndex": 2,
+      "phaseTitle": "Check",
+      "agentId": "aa870371cfaa36be7",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797845296402,
+      "queuedAt": 1797845296399,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "You check a test plan for the desktop app Forerunner before it goes to its owner. Files: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/plan.v4.json and /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/owner/*.json (coverage, items-0/1/2, plain-questions, plain-runs, plain-cut-order, plain-fixes, revise-summary). Rounds are re…",
+      "promptFramed": true,
+      "lastProgressAt": 1797845874808,
+      "tokens": 100603,
+      "toolCalls": 70,
+      "durationMs": 578405,
+      "resultPreview": "{\"ok\":false,\"problems\":[{\"where\":\"R3a-01, R3a-02, R3a-03, R3a-06 commands; runs[R3a].setup; R0-01 how text ('The live-8 and live-9 commands (R3a) run from a checkout of the work branch at 300fd2d7…')\",\"problem\":\"Every R3a command starts with `cd /home/user/Forerunner && …` (6 occurrences). That checkout is at a08c9618, not 300fd2d7. It has no live-8/live-9 test files and no calibrationSets fix. li…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "check page",
+      "phaseIndex": 2,
+      "phaseTitle": "Check",
+      "agentId": "a839e18bbf8d39a24",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797845296403,
+      "queuedAt": 1797845296399,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "You are reading, as the app's owner would, a page telling him what will be tested in the final check of his desktop app (Forerunner) and how: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-test-plan.html. It is generated by /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/gen_page.py from /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d…",
+      "promptFramed": true,
+      "lastProgressAt": 1797846019599,
+      "tokens": 135029,
+      "toolCalls": 72,
+      "durationMs": 721542,
+      "resultPreview": "{\"ok\":false,\"problems\":[{\"where\":\"Page, Run 1 card R0-01 ('How' and 'Passes when', page text around line 865); plan.v4.json R0-01 method steps (1)-(4) and bar\",\"problem\":\"R0-01 shows work as still to do that the free-readiness run already did, and its pass mark has already failed on build 037648c9. The page shows the result as open. The owner will expect R0-01 to pass, but as written it cannot.\",\"…"
+    }
+  ],
+  "totalTokens": 599539,
+  "totalToolCalls": 369
+}

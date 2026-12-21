@@ -1,0 +1,95 @@
+# ---------- check 15: J1-J14 ----------
+# KEEP: what this round does not change
+for k_, v_ in {"Q3.answer": Q["Q3"]["answer"], "Q4.answer": Q["Q4"]["answer"], "owner Q3.answer": PQ["Q3"]["answer"],
+               "owner Q4.answer": PQ["Q4"]["answer"], "owner Q2.default": PQ["Q2"]["default"],
+               "R5c-23.bar": I["R5c-23"]["bar"], "R6-22.bar": I["R6-22"]["bar"], "plain-fixes": json.dumps(pf, ensure_ascii=False),
+               "R2-06.method": I["R2-06"]["method"], "reserve_note": t["reserve_note"], "hours_note": t["hours_note"],
+               "R5c-11.bar": I["R5c-11"]["bar"], "R5c-17.bar": I["R5c-17"]["bar"], "pass R5c-11": L["R5c-11"]["pass"],
+               "pass R5c-17": L["R5c-17"]["pass"], "pass R0-08": L["R0-08"]["pass"], "how R0-08": L["R0-08"]["how"],
+               "R0-08.bar": I["R0-08"]["bar"], "R0-06.bar": I["R0-06"]["bar"], "R2-05.bar": I["R2-05"]["bar"],
+               "R2-07.bar": I["R2-07"]["bar"], "R6-22.method": I["R6-22"]["method"], "R5c-19.bar": I["R5c-19"]["bar"],
+               "R5c-20.bar": I["R5c-20"]["bar"], "R3b-07.bar": I["R3b-07"]["bar"], "R4-07.bar": I["R4-07"]["bar"],
+               "if_no.waits": list(NO["waits"]), "if_no.runs_anyway": list(NO["runs_anyway"]),
+               "if_no.not_tried": json.dumps(NO["not_tried"]), "fb.runs_there": json.dumps(FB["runs_there"]),
+               "fb.trigger": json.dumps(FB["trigger"]), "never_cut_ids": list(t["never_cut_ids"])}.items():
+    assert KEEP[k_] == v_, ("changed though kept", k_)
+for name_, before_ in UNCHANGED_OWNER.items():
+    assert json.dumps({"plain-questions.json": pq, "plain-runs.json": pr, "plain-fixes.json": pf,
+                       "plain-cut-order.json": cut_plain}[name_], ensure_ascii=False) == before_, name_
+# J1
+assert ANY_IDS == ["R2-07", "R5c-19", "R5c-20"] and FB["runs_anyway"][1:] == [
+    {"item": "R5c-19", "part": "all", "plain": "the check that importing from GitHub works with the test token"},
+    {"item": "R5c-20", "part": "all", "plain": "the check of an added extension's Inbox card"}]
+assert [e["item"] for e in FB["not_tried"]] == ["R4-01", "R4-02", "R4-03", "R4-05", "R5c-07", "R5c-16", "R5c-18", "R5c-21",
+                                                "R6-22"]
+assert I["R5c-19"]["method"].startswith(R519_NEW) and I["R5c-20"]["method"].startswith(R520_NEW)
+assert "No model call." in I["R5c-19"]["method"] and "profile /home/frp/fr-4 only" in I["R5c-19"]["method"]
+assert "fr-4c only with the owner's yes" not in I["R5c-20"]["method"]
+assert ("Whatever he answers, R2-07, R5c-19 and R5c-20 still run on fr-4: they make no model call" in m205
+        and S2_ANY_NEW in RUNS["R2"]["stops"][2] and "R5c-19 and R5c-20 make no model call and run on fr-4 whatever the "
+        "owner answers" in RUNS["R5c"]["setup"])
+for x in ANY_IDS:
+    assert '"%s"' % ttl(x) in NO["plain"].split("Either way, these run:")[1], x
+assert '"%s"' % ttl("R5c-21") in NO["plain"].split("Either way")[0] and "the checks that use no model" not in NO["plain"]
+assert NO["plain"].startswith("If you say no,") and NO["plain"].endswith("and the final judging and records.")
+for x in NO["waits"]:
+    assert '"%s"' % ttl(x) not in NO["plain"].split("Either way")[1], x
+# J2, J3: the page generator
+assert "would leave those of these not yet run as not " in page_src and "would leave these not tried" not in page_src
+assert "fb_nc_yes" in page_src and ", with only its Settings step." in page_src and "fb_no == FB_NO[\"plain\"]" in page_src
+assert "still \"\n            f\"run{" not in page_src and "either way.\")\n# check 14" not in page_src
+nc_shown_ = [e["item"] for e in FB["not_tried"] if not e.get("only_with") and e["item"] in t["never_cut_ids"]]
+assert nc_shown_ == ["R4-01"] and [e["plain"] for e in FB["runs_there"] if e["item"] == "R4-01"] == \
+    ["a Settings check that the sandbox reads Ready"]
+# J4
+assert L["R7-03"]["how"] == ("Quit all, delete test profiles and keys, undo set-up and approved PC changes, scan for secrets, "
+                             "reinstall your build; you delete the two settings you added for step 4 and may revoke those "
+                             "two tokens.") and words(L["R7-03"]["how"]) == 35
+assert I["R7-03"]["method"] == load(os.path.join(B, "plan.v4.json"))["items"][[i["id"] for i in p["items"]].index("R7-03")]["method"]
+# J5
+assert L["R0-08"]["title"] == "Monthly spending cap: CHF 40, raised to CHF 50 only if needed" and words(L["R0-08"]["title"]) == 12
+assert "set to CHF 40 first, raised to CHF 50 only if needed" in I["R0-08"]["feature"]
+# J6
+assert ("and, if R2-06 runs on fr-4c, its fr-4c part is read once more there right after R2-06 "
+        "(totals.fallback_if_asked.runs_anyway).") in I["R2-07"]["method"]
+# J7
+assert (I["R5c-11"]["status"], L["R5c-11"]["status"], row(R511_ROW)["status"]) == ("draft", "draft", "tested (draft method)")
+assert I["R5c-11"]["unsure"] == "Whether the plan of 'shelf-q' has a task that waits for another, or Chat makes one wait."
+assert "R5c-11" in p["draft_items"] and len(p["draft_items"]) == 56
+# J8
+assert words(ROW_PR["how"]) == 29 and ROW_PR["how"].startswith("Every accepted task of 'Book swap shelf' that changed files")
+# J9
+m006 = I["R0-06"]["method"]
+assert R006_ADD in m006 and m006.index(R006_ADD) < m006.index("Until both are set and he has said go")
+assert "permissions.push" in m006 and "no model call and no write" in m006 and "api/setup-token-b-push.json" in m006
+assert ("the pattern file made from FORERUNNER_ANTHROPIC_API_KEY, FORERUNNER_TEST_GITHUB_TOKEN, FORERUNNER_TEST_GITHUB_TOKEN_B "
+        "and FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN") in m006 and "api/setup-*.json" in I["R0-06"]["evidence"]
+assert "person B's first push (R6-22)" in I["R0-06"]["unsure"] and "checked at person B's first push" not in LIVE_JSON
+assert TOKEN_B in I["R7-03"]["method"]  # the undo list names the token; a read leaves nothing else to undo
+# J10
+for x in OPT_FR4:
+    assert (START_RULE % (OPT_STOP[x], OPT_STOP_CHF[x])) in I[x]["method"], x
+assert RISK_ADD in t["risks"][0] and "which R0-08's raise to CHF 50 covers." in t["risks"][0]
+assert "about USD 52 (about CHF 42)" in t["risks"][0] and "R3b-07, about USD 2.75, high USD 3.50" in t["risks"][0]
+assert "The optional checks that spend in fr-4's app (R3b-07, R4-07) are not in these figures" in I["R0-08"]["method"]
+# J11
+assert NO["rule"].endswith("R7-02's real-model re-runs on fr-4 (of any item) wait with them; a fix whose re-run cannot run "
+                           "before the hand-over is reported as not re-checked.")
+assert "R7-02's re-check of a waiting item waits with it" not in NO["rule"]
+assert "a fix that cannot be re-checked before the hand-over is reported as not re-checked" in NO["plain"]
+# J12
+m517_ = I["R5c-17"]["method"]
+assert R517_ADD in m517_ and m517_.index(R517_ADD) < m517_.index("Source steps (map-appchecks.json U-080)")
+for want in ("server.ts:1923-1962", "(:1940)", "(:1961)", "server.ts:1807-1813", "person-questions.ts:60-62",
+             "task.ts:1814-1818", "press Start once", "finding to sort (R7-02)"):
+    assert want in m517_, want
+assert "after one Start" in I["R5c-17"]["evidence"] and "only at the next Start" in I["R5c-17"]["unsure"]
+# J13
+for txt_ in (FB["setup"], m205):
+    assert WAIT_NEW in txt_ and WAIT_OLD not in txt_
+assert R511_SRC_NEW in I["R5c-11"]["method"] and "cancel a task another depends on" not in LIVE_JSON
+assert "or only the question task has a task waiting on it, Chat is first asked" in I["R5c-11"]["method"]
+# J14
+assert "with its cap set to fr-4b's month spend plus CHF 0.30 (its 80% line is not passed at Start" in m205
+assert "CHF 0.30 (80% line CHF 0.24" not in m205 and "set to CHF 0.30 (its 80% line, CHF 0.24" not in I["R0-16"]["unsure"]
+assert "fr-4b's month spend plus CHF 0.30" in I["R0-16"]["unsure"]

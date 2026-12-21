@@ -1,0 +1,6 @@
+xvfb-runuser 18276
+xvfb 18278
+tray-runuser 18283
+tray 18285
+app-start 07:13:19.816 log=/tmp/frbench/step4/logs/app-071319.log
+app-runuser 18289

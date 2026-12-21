@@ -1,0 +1,95 @@
+# 9g. check 15's J1-J14
+ANY = [e["item"] for e in FB["runs_anyway"]]
+# J1: the items on fr-4 that make no model call run there whatever the owner answers
+ok("R5c-19" not in NT and "R5c-19" in NO["runs_anyway"] and "R5c-20" in NO["runs_anyway"] and not set(ANY) & set(NO["waits"]),
+   "J1: R5c-19 is not in the not-tried list; R5c-19 and R5c-20 run anyway on a no")
+ok(all(I[x]["cost_usd"] == 0 and not I[x]["optional"] and not I[x]["conditional"] for x in ANY),
+   "J1: the either-way checks cost nothing and need no yes")
+for x in ("R5c-19", "R5c-20"):
+    ok("if fr-4's app cannot be started, this item is recorded as not tried" in I[x]["method"]
+       and "runs on fr-4 whatever the owner answers" in I[x]["method"] and "totals.fallback_if_asked.runs_anyway" in I[x]["method"]
+       and "if fr-4 cannot be used" not in I[x]["method"], f"J1: {x} runs on fr-4 whatever the answer, not tried only if fr-4's app cannot start")
+ok("fr-4c only with the owner's yes" not in I["R5c-20"]["method"], "J1: R5c-20 no longer moves to the fresh profile")
+ok("Whatever he answers, R2-07, R5c-19 and R5c-20 still run on fr-4" in m205
+   and "except R5c-19 and R5c-20 (they stay on fr-4, as above)" in m205, "J1: R2-05 keeps R5c-19 and R5c-20 on fr-4")
+ok("Whatever he answers, R2-07, R5c-19 and R5c-20 run on fr-4" in RUNP["R2"]["stops"][2]
+   and "R5c-19 and R5c-20 make no model call and run on fr-4 whatever the owner answers" in RUNP["R5c"]["setup"],
+   "J1: run R2's stop and run R5c's set-up say the same")
+ok("(R2-07, R5c-19, R5c-20), which run there whatever he answers" in NO["rule"]
+   and "R5c-21 makes no model call of its own but waits" in NO["rule"], "J1: if_no.rule names the either-way items and why R5c-21 waits")
+for y in fbl + ncl:
+    yy = html.unescape(y)
+    yes_part = yy.split(" If the raise that fails")[0]
+    ok(f'"{fb_title("R5c-19")}"' not in yes_part and f'"{fb_title("R5c-21")}"' in yes_part
+       and f'"{fb_title("R5c-21")}", which rests on their steps' in yy.split("Either way")[0]
+       and f'"{fb_title("R5c-21")}"' not in yy.split("Either way, these run:")[1],
+       "J1: the yes-list leaves out the import check; the known-limits check is named as not tried in part on a yes and as waiting on a no")
+ok("the checks that use no model" not in TEXT_ALL and "still runs either way" not in TEXT_ALL and "still run either way" not in TEXT_ALL,
+   "J1: no 'the checks that use no model' and no separate 'still run(s) either way' sentence on the page")
+# J2, J3
+ok(all("Going on with a fresh test profile would leave those of these not yet run as not tried: " in html.unescape(y) for y in fbl + ncl),
+   "J2: both lines say 'those of these not yet run'")
+j3 = f' Going on with a fresh test profile leaves one of them, "{fb_title("R4-01")}", with only its Settings step.'
+ok(html.unescape(ncl[0]).endswith(j3) and j3 not in html.unescape(fbl[0]), "J3: only the never-cut line adds R4-01's Settings-only sentence, at its end")
+# J4, J5
+h703, _, _ = how_pass("R7-03")
+ok("you delete the two settings you added for step 4 and may revoke those two tokens" in h703
+   and len(lines["R7-03"]["how"].split()) <= 35, "J4: R7-03's page line, within 35 words")
+ok(lines["R0-08"]["title"] == "Monthly spending cap: CHF 40, raised to CHF 50 only if needed" and len(lines["R0-08"]["title"].split()) <= 12
+   and "Monthly spending cap: CHF 40, raised to CHF 50 only if needed" in item_li("R0-08")
+   and "set to CHF 40 first, raised to CHF 50 only if needed" in I["R0-08"]["feature"], "J5: R0-08's title (12 words) and feature")
+# J6
+ok("and, if R2-06 runs on fr-4c, its fr-4c part is read once more there right after R2-06" in I["R2-07"]["method"],
+   "J6: R2-07 reads fr-4c's part once more right after R2-06")
+# J7
+n_draft_page = int(re.search(r"<span>checks: \d+ must run, (\d+) with a draft method</span>", H).group(1))
+ok((I["R5c-11"]["status"], lines["R5c-11"]["status"]) == ("draft", "draft") and "R5c-11" in plan["draft_items"]
+   and len(plan["draft_items"]) == 56 == n_draft_page == sum(1 for i in plan["items"] if i["status"] == "draft")
+   and I["R5c-11"]["unsure"] == "Whether the plan of 'shelf-q' has a task that waits for another, or Chat makes one wait.",
+   "J7: R5c-11 is a draft in the plan, its owner line and the page (56 drafts)")
+# J8
+ok(len(pr_row["how"].split()) <= 30, "J8: the pull-request row within 30 words")
+# J9
+m006 = I["R0-06"]["method"]
+ok("FORERUNNER_TEST_GITHUB_TOKEN_B is set, one free GitHub REST read with it" in m006 and "permissions.push" in m006
+   and "api/setup-token-b-push.json" in m006 and "It makes no model call and no write." in m006 and "--noproxy '*'" in m006
+   and m006.index("permissions.push") < m006.index("Until both are set and he has said go"),
+   "J9: R0-06 step 0 reads token B's push right with one free direct REST read, nothing printed")
+ok("FORERUNNER_TEST_GITHUB_TOKEN_B and FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN with mode 600" in m006
+   and "FORERUNNER_TEST_GITHUB_TOKEN_B" in I["R7-03"]["method"], "J9: the secret scan and the undo list still name token B")
+ok("person B's first push (R6-22)" in I["R0-06"]["unsure"], "J9: R0-06.unsure says what the read cannot show")
+# J10
+for x in ("R3b-07", "R4-07"):
+    ok("starts only if fr-4's month spend plus 1.5 times its estimate" in I[x]["method"]
+       and "CHF 32, or CHF 40 after R0-08's raise to CHF 50" in I[x]["method"] and "Otherwise it is left out." in I[x]["method"],
+       f"J10: {x} starts only below fr-4's 80% line")
+ok("The optional checks that spend in fr-4's app (R3b-07, about USD 2.75, high USD 3.50; R4-07, about USD 0.10, high USD 0.30)"
+   in T["risks"][0] and "which R0-08's raise to CHF 50 covers." in T["risks"][0] and "about USD 52 (about CHF 42)" in T["risks"][0],
+   "J10: risks[0] says the start rule, keeps 'which R0-08's raise covers' and names the residual high case")
+ok("The optional checks that spend in fr-4's app (R3b-07, R4-07) are not in these figures" in I["R0-08"]["method"], "J10: R0-08 says the same")
+# J11
+ok(NO["rule"].endswith("R7-02's real-model re-runs on fr-4 (of any item) wait with them; a fix whose re-run cannot run before "
+                       "the hand-over is reported as not re-checked.")
+   and all("a fix that cannot be re-checked before the hand-over is reported as not re-checked" in html.unescape(y) for y in fbl + ncl),
+   "J11: if_no.rule and both page lines: re-checks wait; a fix not re-checked is reported so")
+# J12
+m517 = I["R5c-17"]["method"]
+ok(all(w in m517 for w in ("right after pressing Reopen, read the Inbox", "press Start once", "finding to sort (R7-02)",
+                           "server.ts:1923-1962", "(:1940)", "(:1961)", "server.ts:1807-1813", "person-questions.ts:60-62",
+                           "task.ts:1814-1818"))
+   and m517.index("Reading after Reopen") < m517.index("Source steps (map-appchecks.json U-080)")
+   and I["R5c-17"]["bar"] == "Reopen brings back the questions, and after the answer the task is done.",
+   "J12: R5c-17 reads the Inbox right after Reopen and after one Start, with the code; its bar is unchanged")
+h517, _, _ = how_pass("R5c-17")
+ok("press Start once" in h517 and len(lines["R5c-17"]["how"].split()) <= 35, "J12: R5c-17's page line says to press Start once if needed")
+# J13
+ok("cancel an agent task that another task waits for, never the question task (also U-037-047); if only the question task has a "
+   "task waiting on it, first ask Chat to make one agent task wait for another." in I["R5c-11"]["method"]
+   and "or only the question task has a task waiting on it, Chat is first asked to make one agent task wait for another" in FB["setup"]
+   and "it cancels an agent task that another task waits for, never the question task, which R5c-17 needs open." in FB["setup"]
+   and FB["setup"].split(": ", 1)[1] in m205, "J13: R5c-11's cancel step and the 'shelf-c' recipe agree")
+# J14
+ok("with its cap set to fr-4b's month spend plus CHF 0.30 (its 80% line is not passed at Start" in m205
+   and "'Left this month: CHF 0.30'" in m205 and "Left this month: CHF 0.30" in I["R2-05"]["bar"]
+   and "fr-4b's month spend plus CHF 0.30" in I["R0-16"]["unsure"], "J14: route (i)'s fr-4b cap is its month spend plus CHF 0.30")
+ok("v4_fix15" in plan["verification"] and list(plan["verification"])[-1] == "v4_fix15", "verification.v4_fix15 is recorded")

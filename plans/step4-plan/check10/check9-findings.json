@@ -1,0 +1,126 @@
+{
+ "planCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "items[R5c-22] method, bar and cost_basis; owner/items-2.json R5c-22 pass",
+    "problem": "The bar cannot pass with the set-up the item gives it. The method puts both skills (release-notes and notes-style) in the folder's .claude/skills from the start. A folder or repository skill is On for every agent as soon as it is listed. So while release-notes is switched Off in steps 5-7, notes-style is still On and runs list it. Step 5 also has no paid run in the method, and the cost_basis says 'about six' runs but lists five.",
+    "evidence": "Method: 'with two skills in the folder's own .claude/skills: release-notes (...) and notes-style (...)'. Bar: 'Step 5: after the switch reads Off, the next run's log lists no skill. Step 7: the second task of that session lists no skill.' Owner pass line: 'After Off, new runs list no skill, even mid-session.' docs/user-guide.md:2203-2211: a repository skill is listed at once, 'On, Used in: <project>: every agent'. U-099 adds notes-style only at step 13 (UPDATE-LOG.md:3243). cost_basis: 'about six short paid steps ...: two coder runs (step 7), one plan (step 14), one task run (step 15 ...), and one added writer task ... (step 18)'. That is 5, with no run for step 5.",
+    "fix": "Add notes-style only at step 13, as U-099 does, or switch it Off before step 5. Or change the bar and the owner line to 'lists no release-notes'. Add the step-5 run to the method and to cost_basis, or make the count agree.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "items[R4-01] method and bar (fr-4b fallback)",
+    "problem": "On fr-4b the method keeps only steps 10-12 out. Step 5, though, is judged on a pull request, and U-114 steps 1, 4-6 and 10 need a project with a repository. fr-4b has no project that holds forerunner-sandbox, so 'the rest of R4-01 runs on fr-4b' cannot meet the step-5 bar. The method also never says which project is 'project A' on fr-4.",
+    "evidence": "Method: 'which has no project that holds forerunner-sandbox, step 10 and steps 11-12 ... are recorded as not tried; the rest of R4-01 runs on fr-4b.' Bar: 'Step 5: the pull request has notes.md and nothing under inner/.' Source: 'Steps 4-5 git init inner: check the pull request's file list through REST'. U-114 steps at docs/status/UPDATE-LOG.md:1910, 1923, 1925, 1937 say 'In a project with a repository'. Method: 'Driver on Linux: steps 1-12 on project A.' 'Project A' is never named.",
+    "fix": "Add step 5, and any other step that needs a pull request, to the fallback's not-tried list, and add them to R2-05's list of untried steps. Name the project that steps 1-12 use on fr-4 (for example 'Book swap shelf').",
+    "severity": "should_fix"
+   },
+   {
+    "where": "items[R5c-07] method; R2-05 untried-steps list (D2 scope)",
+    "problem": "R5c-07 is allowed to run on fr-4b after the fallback. Its bar needs pull requests on GitHub, which need a forerunner-sandbox project, and fr-4b has none. D2 says items that need 'Book swap shelf' run on fr-4 only. R5c-07 is not limited that way, and R2-05's list of untried steps does not name it.",
+    "evidence": "R5c-07 method: 'On the installed Linux app (profile /home/frp/fr-4, or fr-4b after R2-05's fallback).' Step 3: 'on a waiting pull request: hold on, Merge ... the pull request merged.' Bar: 'Step 3's pull request is merged on GitHub. Step 4's is still open with the line kept across two restarts.'",
+    "fix": "Limit R5c-07 steps 3-4 to fr-4, or record them as not tried on fr-4b. Add them to R2-05's list of untried steps.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "runs[R6] stop text (Windows drop order)",
+    "problem": "The drop list for Windows checks that 'need your yes' leaves out R6-W05 and R6-W14. Both also need a yes (Q2, set-up files). Their place in the drop order is not said.",
+    "evidence": "'Windows checks that are optional or need your yes start only while Windows spend plus their 1.5x stays at or below USD 10; drop R6-22 first, then R6-W11, then R6-W17, then R6-W21.' Owner line for R6-W14: 'On your PC, last, only if you allow set-up files (question 2)'.",
+    "fix": "Add R6-W05 and R6-W14 to the drop order, or say they are exempt and why.",
+    "severity": "nit"
+   },
+   {
+    "where": "items[R6-W14] method and owner line vs runs[R6].item_ids",
+    "problem": "R6-W14 is said to run last on Windows, but the run order puts six items after it.",
+    "evidence": "Method: 'Last on Windows, because CON.txt in forerunner-sandbox blocks Windows copies'. Owner how: 'On your PC, last, ...'. runs[R6].item_ids puts R6-W14 19th, followed by R6-W16b, R6-W19, R6-19, R6-20, R6-22, R6-W21.",
+    "fix": "Move R6-W14 to the end of runs[R6].item_ids, or reword 'last' to 'after the Windows copy checks'.",
+    "severity": "nit"
+   },
+   {
+    "where": "items[R7-03] platform; owner/items-2.json R7-03 platform",
+    "problem": "R7-03 has steps on the owner's PC, but its platform is 'linux'. This is the reverse of the D11 rule that set R5c-14's platform to match where its steps run.",
+    "evidence": "Plan method: 'Owner's PC (each step as approved in R6-W20): 1) Quit the test Forerunner from the tray ...'. Owner how: 'Your PC, as approved: remove test keys and settings, reinstall your own build.' Platform in both: 'linux'. verification.v4_fix9: 'R5c-14 platform (D11)': \"'linux, windows' -> 'linux' (its method has no Windows step)\".",
+    "fix": "Set R7-03's platform to 'linux, windows' in the plan and the owner line, and check that it appears in the Windows table.",
+    "severity": "nit"
+   },
+   {
+    "where": "owner/coverage.json rows linked to R6-W16b",
+    "problem": "Two coverage rows say 'if money allows', the optional-item wording, for R6-W16b. R6-W16b is not optional: it is cut rank 7.",
+    "evidence": "'... raise it, see work go on; your PC repeats if money allows.' and '... check undoing a lower cap asks this computer's OK; your PC confirms a real raise if money allows.' The legend keeps 'Optional, only if money allows' for optional items.",
+    "fix": "Use the cut-first wording, for example 'your PC repeats it unless money runs short'.",
+    "severity": "nit"
+   },
+   {
+    "where": "owner/coverage.json status rule (c) vs row 'Stop an answer while it is being written'",
+    "problem": "Rule (c) says a row is 'cut first' when its feature is 'exactly' the cut part. The row's feature is not word-for-word the cut_part text: the row is kept as cut-part by a hardcoded list (CUT_PART_ROWS in fix9_owner.py). Applied as written, the rule would make this row 'tested' and change the counts.",
+    "evidence": "Rule: '(c) the row's feature is exactly the cut part (cut_part) of its only linked item ...'. R1-11 cut_part: 'stopping a chat answer midway'. Row feature: 'Stop an answer while it is being written'.",
+    "fix": "Reword the rule as 'the row covers the cut part', or give the row the cut_part text.",
+    "severity": "nit"
+   },
+   {
+    "where": "owner/plain-runs.json run 1 (R0) vs owner items R0-04 and others",
+    "problem": "The free fake model has two names in owner text. D11 asks for one name for each thing.",
+    "evidence": "plain-runs (and runs[R0].plain): 'rehearse every click on a pretend model'. owner/items-0.json R0-04 how: 'walk every step on the installed app with the free stand-in model'.",
+    "fix": "Use 'the free stand-in model' in the run summary too.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ },
+ "pageCheck": {
+  "ok": false,
+  "problems": [
+   {
+    "where": "Run 9, the new check 'A skill switched off; the plan card's skills survive a restart' (ref R5c-22), and plan.v4.json items[R5c-22] method and bar",
+    "problem": "This round's new check cannot pass steps 5 and 7 as written. Both skills sit in the project folder from the start. A skill in the project's own folder starts On for every agent, so after release-notes is switched Off, notes-style is still On and runs still list a skill. U-099 avoids this by adding notes-style only at step 13. On the page, the How and the pass line also disagree.",
+    "evidence": "Page How: 'in a small folder project with two skills of its own: switch one off and check new runs skip it'. Page pass line: 'After Off, new runs list no skill, even mid-session.' Plan method: 'with two skills in the folder's own .claude/skills: release-notes (...) and notes-style (...)', then '(5) ... press its switch so it reads Off; a run that starts after lists no skill', and only at step 13 'both skills On'. Plan bar: 'Step 5: after the switch reads Off, the next run's log lists no skill. Step 7: the second task of that session lists no skill.' docs/user-guide.md:2203-2211 (the lines R5c-22 cites) says such a skill shows '**On**, \"Used in: <project>: every agent\"' as soon as it is there. U-099 step 13 (UPDATE-LOG.md:3243-3246) puts notes-style in only at that step.",
+    "fix": "Put only release-notes in the folder for steps 5-7 and add notes-style at step 13, as U-099 does. Otherwise switch notes-style Off before step 5. Or change the bars to 'lists no release-notes'. Make the page's pass line match: 'After Off, new runs leave that skill out, even mid-session.'",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Questions 3, 4, 5 and the Windows part of question 2; 'If money or time runs short'; plan.v4.json runs[R6].stops[1]",
+    "problem": "The plan can drop Windows checks the owner said yes to, and the page never says so. In the plan, they start only while Windows spend plus 1.5 times their cost stays at or below USD 10, and two people working together is dropped first. The page's cut order, which it presents as the full order, does not include the two-person or the voice check. So the owner is told a yes buys the check, but the plan may still drop it. The plan's drop order also leaves out two other Windows checks that need a yes.",
+    "evidence": "Plan R6 stop: 'Windows checks that are optional or need your yes start only while Windows spend plus their 1.5x stays at or below USD 10; drop R6-22 first, then R6-W11, then R6-W17, then R6-W21.' The page never mentions USD 10 (search: no match). Q3: 'With a yes it costs about USD 1.20, counted in the plan's total as if you say yes.' Cut list: 'I drop checks in this order, first to last', ranks 1-9 only, with no two-person or voice check. Computed: Windows spend before the two-person check at estimate = 6.56 + 0.10 + 0.10 + 0.10 = 6.86. The check needs 6.86 + 1.8 ≤ 10, which allows at most about 17% overrun (Windows has no retry allowance), so a 20% overrun (8.23 + 1.8 = 10.03) drops it. R6-W05 and R6-W14 (question 2) fall under the same rule but are missing from its drop order.",
+    "fix": "Add one line to the money rule, or to the Windows run: 'The Windows run stops at USD 10. Checks that are optional or need your yes start only if there is room under that limit; if not, they are dropped in this order: two people working together, Podman, the subscription, voice.' Add a short 'may still be dropped if the Windows run nears its USD 10 limit' to questions 3, 4 and 5. In the plan, give R6-W05 and R6-W14 a place in the drop order, or say the order covers only the listed checks.",
+    "severity": "should_fix"
+   },
+   {
+    "where": "Coverage rows 'The monthly cap stops work midway and goes on after you raise it (must see)' and 'Set the monthly cap; raising it needs this computer's OK'",
+    "problem": "'If money allows' is the legend's wording for optional checks, which are outside the total. Here it describes the Windows cap repeat, which is a cut-first check inside the USD 63.72. This is the same mix-up as earlier finding 10, in a part of the row's text.",
+    "evidence": "Legend: 'Optional, only if money allows'. Rows: '... raise it, see work go on; your PC repeats if money allows.' and '... your PC confirms a real raise if money allows.' The Windows repeat is 'The monthly cap stops work on Windows; raising it is confirmed there windows · USD 1.00', tagged 'cut first if money runs short' (cut rank 7). It is part of run 10's USD 6.56 planned figure.",
+    "fix": "Write 'your PC repeats it unless money runs short' and 'your PC confirms a real raise unless money runs short'.",
+    "severity": "nit"
+   },
+   {
+    "where": "Run 1's summary vs its checks; runs 7 and 8 checks",
+    "problem": "Some things still go by two or more names, which the plain-words rule this round forbids.",
+    "evidence": "Run 1 summary: 'rehearse every click on a pretend model'. Its checks: 'with the free stand-in model', 'on the stand-in model'. The benches of runs 7 and 8: run names say 'on the test bench', while their checks say 'in a test copy of the app filled with sample history', 'on a prepared test home', 'on the test home', 'in the sample-history test copy' and 'on the test copy with a stand-in for GitHub'. Run 10: 'Passes when: ... both folder tricks fail', but its How ('walk the 15 sandbox safety checks') never says what the folder tricks are.",
+    "fix": "Use 'stand-in model' in run 1's summary. Pick one name for the benches, for example 'a test copy of the app', and use it in run names and checks ('with sample history' or 'with a stand-in for GitHub' as needed). Name the two folder tricks in a few words, or drop that phrase.",
+    "severity": "nit"
+   },
+   {
+    "where": "What I need from you, question 8 (Review-only skills), vs run 2's 'A reviewer-only skill guides the review...'",
+    "problem": "The question gives the default and what a yes does, but not what a no does. The run-2 check and the plan say any answer starts the second case, so a no starts it too, which the owner cannot tell from the question.",
+    "evidence": "Q8: 'If yes: I record whether the reviewer sends the work back; it is not judged pass or fail, and the app is not changed in step 4.' / 'If you don't answer: The second case is not run, and the app keeps treating such skills as guidance.' Run 2: 'A second case runs only after you answer the review-only skills question.' Plan R3a-03: 'S4 runs only after the owner answers Q11, and its bar is written into bars.json from that answer first'.",
+    "fix": "Add: 'If no: the second case still runs and I record whether the reviewer takes the skill as guidance only; it is not judged pass or fail.'",
+    "severity": "nit"
+   },
+   {
+    "where": "Fixes before step 4, 'The test token stays on forerunner-sandbox'",
+    "problem": "The list of runs that must wait for this fix leaves out the targeted checks. This round's new skill check there, and the run's other small projects, are projects linked to a folder on the token profile.",
+    "evidence": "Page: 'Done before every project linked to a local folder on the test profile: the real project's linked-folder check, the money stops, the planner calibration and the sandbox lab'. Plan R5c setup: 'On the fix build (R0-17): its small local projects are linked folders on the token profile (R0-15).' R5c-22 method: 'A small local project 'Skill switch' linked to a folder on this computer (after R0-15, as R5c's other local projects)'.",
+    "fix": "Add 'and the targeted checks' to that list.",
+    "severity": "nit"
+   },
+   {
+    "where": "Run 1 name 'Readiness (no model money)' in the run header, runs chart and money bar hover",
+    "problem": "The run's name says it spends no model money, but its planned figure and one of its checks spend some.",
+    "evidence": "'Run 1: Readiness (no model money)USD 0.01 planned', with range 'USD 0 to 0.05', and its check 'Setup assistant explains a wrong key or token; the right ones save linux · USD 0.01'.",
+    "fix": "Rename it 'Readiness (almost no model money)', or say 'about one cent of model money'.",
+    "severity": "nit"
+   }
+  ],
+  "earlier_findings_not_fixed": []
+ }
+}

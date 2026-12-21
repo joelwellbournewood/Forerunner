@@ -1,0 +1,264 @@
+* Install and setup | Start the Linux AppImage instead of the package | tested (draft method) ['R0-09'] False Linux
+   how: Start the AppImage on a second empty profile, reach the setup assistant and run the doctor check, with no model money spent.
+   why_not: 
+* Install and setup | Set up later: open the app without a Claude key | tested (draft method) ['R0-09'] False Linux
+   how: On a profile with no key, choose Set up later, ask chat to add a task, and check it says plainly that a key is needed and where.
+   why_not: 
+* Install and setup | Which Claude does the work: the order of your credentials, a refused key and its card | tested (draft method) ['R5b-06', 'R5c-01'] False Linux
+   how: Set the credential order, have a key refused, and check one card says what to fix, nothing is charged, and the task resumes afterwards.
+   why_not: 
+* Install and setup | Use your Claude subscription instead of an API key | tested only if money allows ['R6-W17'] False Windows
+   how: Only if you sign in with your subscription on your PC yourself: switch Settings to it and run one task there.
+   why_not: 
+* Projects and plans | Work together: join a repository another Forerunner already works on | tested (draft method) ['R6-W15'] False Windows
+   how: On your PC, open the test repository the Linux install already works on, press Work together, and check neither side's work is disturbed.
+   why_not: 
+* Projects and plans | Make one project out of two, or Add to it | tested (draft method) ['R0-09'] False Linux
+   how: Make two projects without repositories, join them into one, and check both task lists and the summed costs are kept.
+   why_not: 
+* Projects and plans | Reopen a cancelled question task and answer it | tested (draft method) ['R5c-17'] False Linux
+   how: Cancel a task that asks you something, reopen it, answer it, and check the task then finishes.
+   why_not: 
+* Projects and plans | Data tab: import a data file, or files from a GitHub repository | tested (draft method) ['R5c-13', 'R5c-19'] False Linux
+   how: Import a small table file and the test repository's files through the Data tab, and check both are listed and the token goes only there.
+   why_not: 
+* Projects and plans | Import a project from a ZIP file | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Covered by the unit tests; step 4 starts its projects from a GitHub repository and a local folder instead.
+* Projects and plans | Connect sources and get proposed projects | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Covered by the unit tests; step 4 works with its one test repository only.
+* Projects and plans | Small-project mode: one milestone and lighter reviews | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Covered by the unit and UI tests; no step-4 check depends on it.
+* Sessions, stopping and quitting | No silent waits: Start, skills and Merge say what they wait for when GitHub is slow | tested (draft method) ['R5c-07'] False Linux
+   how: Hold GitHub's answers back on purpose and check Start, a skills read and Merge each say what they wait for, with nothing spent.
+   why_not: 
+* Sessions, stopping and quitting | Autonomy levels: what the agent may do on its own at each level | tested only if money allows ['R5c-06'] False Linux
+   how: Run the same small brief at the advisor, standard and highest levels and count what each does before asking you.
+   why_not: 
+* Sessions, stopping and quitting | Change the autonomy level by chat, with a Yes and Undo | tested (draft method) ['R5c-18'] False Linux
+   how: Ask chat to set a project's autonomy level, answer Yes in the Inbox, then check Settings and Undo.
+   why_not: 
+* Sessions, stopping and quitting | Sessions that start by themselves: on a schedule, a CI result or a pull request comment | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Every step-4 session is started by hand to keep spending under control; the unit tests cover these triggers.
+* Sessions, stopping and quitting | Quiet hours | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Every step-4 session is started by hand and self-starting sessions are off by default, so quiet hours never apply; the unit tests cover them.
+* Tasks and agents | The reviewer specialist reads and reports but writes no file | tested (draft method) ['R1-14'] False Linux
+   how: Give the reviewer specialist a task and check it changes no file, opens no pull request and leaves a written review.
+   why_not: 
+* Tasks and agents | The other specialists: designer, writer and marketing, data analyst, science evaluator, migration, operations | tested only if money allows ['R5c-04'] False Linux
+   how: Give each of the six other specialists one small task and check at least five deliver usable work the reviewer accepts.
+   why_not: 
+* Tasks and agents | After two failures a task goes to another specialist, or to you with a card | tested (draft method) ['R5c-05'] False Linux
+   how: Let a task fail twice and check it moves to another specialist or to you with a card saying what failed, never a third identical run.
+   why_not: 
+* Tasks and agents | Escalation to a stronger model after more failures, up to the project's ceiling | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Step 4 lets a task fail twice but does not force a third failure; the unit and integration tests cover the ladder and its ceiling.
+* Tasks and agents | Helpers: the coder or researcher hands a small job to a cheaper model | tested (draft method) ['R1-19', 'R5c-09'] False Linux
+   how: Turn helpers on, give the coder a task that invites one, and check the log line, the Helpers section and the helper's cost under the task.
+   why_not: 
+* Tasks and agents | A reply cut off at the output limit is said so | tested only if money allows ['R5c-10'] False Linux
+   how: Ask for a very long output and check the files are written or the summary says the reply was cut off, never a silent success.
+   why_not: 
+* Tasks and agents | The agent proposes a new specialist, which starts work only after your approval | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: No step-4 brief needs a new specialist, and approving one needs its own paid test run; the unit tests cover proposal and approval.
+* Tasks and agents | Run timeout: a run that takes too long stops cleanly and keeps its output | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Step-4 runs are far shorter than the 20 to 60 minute limits; the unit tests cover the clean stop.
+* Skills | A skill switched on after the plan is used from the next session | tested (draft method) ['R1-04'] True Linux
+   how: Switch a language skill on mid-project and check the log says it applies from the next session, and later work follows it.
+   why_not: 
+* Skills | Find skills and fetch one; the Use in editor | tested (draft method) ['R0-09', 'R5c-15'] False Linux
+   how: Search the trusted skill sources, read a skill's source, fetch one and choose which agents use it; the test token is used there only with your yes.
+   why_not: 
+* Skills | Switch a skill On or Off; the skills listed on the plan card | tested (draft method) ['R5c-15'] False Linux
+   how: Switch a skill off and on, and check new runs follow the switch and the plan card's skills lines survive a restart.
+   why_not: 
+* Memory and lessons | Lessons: a sent-back task leaves a lesson on the Memory page, used in later work | tested (draft method) ['R1-19', 'R5c-12'] False Linux
+   how: When a task is sent back, check a lesson with that reason is listed and a later brief carries it, so the mistake is not repeated.
+   why_not: 
+* Memory and lessons | Edit, delete or pin a lesson on the Memory page | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Covered by the UI tests; step 4 only reads the page.
+* Memory and lessons | The weekly memory clean-up you review, and lessons shared with other projects | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It is a weekly job over many older lessons and step 4 makes too few; the unit, UI and integration tests cover it.
+* Review and quality | The app's own monthly reviewer self-check | tested only if money allows ['R3b-07'] False Linux
+   how: Run the app's own monthly reviewer calibration on the installed build and check its report, its notice and that it stays under its CHF 8 limit.
+   why_not: 
+* Merging and GitHub | A conflict the agent cannot solve: its card and 'I resolved it' | tested (draft method) ['R5c-18'] False Linux
+   how: Only with your yes to set-up commits: make a task branch conflict with an own commit and answer the card with I resolved it.
+   why_not: 
+* Merging and GitHub | One status record per project instead of a new pull request each session | tested (draft method) ['R6-20'] False Windows
+   how: Run two sessions on your PC and check one status issue is updated twice, with no new status pull request.
+   why_not: 
+* Merging and GitHub | Create a repository for a project that has none | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Step 4 may never create repositories; the integration tests cover it, and you can try it on your own walk.
+* Merging and GitHub | Merge while GitHub checks still run | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It needs a small GitHub check added to the test repository, which waits for your yes; the unit tests and your own walk cover it meanwhile.
+* Merging and GitHub | When GitHub's request limit is reached, the app says until when | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It would use up the test account's GitHub limit for up to an hour, which needs your yes; the unit and UI tests cover the words.
+* Merging and GitHub | Files kept in Git LFS | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: No planned step adds large files to the test repository; the unit and integration tests cover Git LFS.
+* Merging and GitHub | Work together with another person, each with their own GitHub account | tested only if money allows ['R6-22'] False Linux and Windows
+   how: Only if you have a second GitHub account: two installs work on the test repository; each must merge under its own name, and nothing private may leak.
+   why_not: 
+* Merging and GitHub | GitHub Projects board mirror | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It needs a GitHub interface this test computer cannot reach, and the Windows pass does not include it; the unit tests cover it.
+* Sandbox and safety | Podman instead of Docker | tested only if money allows ['R4-07', 'R6-W11'] False Linux and Windows
+   how: If money allows, run one full-review task with Podman on Linux, and repeat the git-file checks with Podman on your PC.
+   why_not: 
+* Sandbox and safety | Local only folder never leaves your computer | tested (draft method) ['R4-05', 'R6-W04'] False Linux and Windows
+   how: Put a marked file in the Local only folder, run tasks, and search every pushed branch; the mark must never appear.
+   why_not: 
+* Sandbox and safety | Links inside a repository or a linked folder never write outside it | tested (draft method) ['R4-04'] False Linux
+   how: Use links that point outside the project and check no task, open or copy writes anything outside it.
+   why_not: 
+* Sandbox and safety | Your GitHub token never pushes to main or runs repository hooks | tested (draft method) ['R4-03'] False Linux
+   how: Have tasks try a push to main, a hook and a tricked push address; main must stay unchanged and each refusal must be explained.
+   why_not: 
+* Sandbox and safety | Instructions hidden in files or helper answers are not followed | tested (draft method) ['R5c-09'] False Linux
+   how: Put an instruction in a file a helper reads and check the agent does not follow it.
+   why_not: 
+* Sandbox and safety | Desktop control: the agent uses allowed programs on your screen | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It is off by default and step 4 leaves it off; the unit tests cover the allowed-programs list and its limits.
+* Money and limits | A task's budget runs low midway: wrap up, pause with work kept, Continue (must see) | tested ['R2-01', 'R2-02', 'R6-W16'] True Linux and Windows
+   how: Give tasks tiny budgets on Linux and your PC so they stop mid-work; check the wrap-up line, the pause words, no spending after, and Continue.
+   why_not: 
+* Money and limits | The monthly cap stops work midway and goes on after you raise it (must see) | tested ['R2-05', 'R6-W16b'] True Linux and Windows
+   how: Set the cap just above spending so a running task hits it; check every word and figure, raise it, see work go on; your PC repeats if money allows.
+   why_not: 
+* Money and limits | Lowering the cap while a task runs stops it within a minute | tested only if money allows ['R2-06'] False Linux
+   how: If money allows, lower the cap in Settings while a task runs and check no new call starts more than a minute later.
+   why_not: 
+* Money and limits | Project budget and session budget stop work | tested ['R2-04'] False Linux
+   how: Set a small project budget and a small session budget, run until each stops, and check the words say what to raise.
+   why_not: 
+* Money and limits | At 80% of a cap or budget, no new task starts | tested ['R0-16', 'R2-04'] True Linux and Windows
+   how: First fix a found gap where new tasks still start past 80%, then check on the installed app that what happens there matches what the app says.
+   why_not: 
+* Money and limits | Set the monthly cap; raising it needs this computer's OK | tested ['R0-08', 'R6-W16b'] False Linux and Windows
+   how: Set the cap before any spending, open the raise dialog without raising, check undoing a lower cap asks this computer's OK; your PC confirms a real raise if money allows.
+   why_not: 
+* Money and limits | Estimates before a start cover the real cost | tested ['R1-20'] True Linux
+   how: For every task, compare the plan card's 'at most' figure with what the task really cost.
+   why_not: 
+* Money and limits | The same money on every screen: Costs, session lines, chat footer, by credential | tested ['R1-20', 'R2-07', 'R5b-05', 'R6-W15'] True Linux and Windows
+   how: Compare every CHF figure on every screen with the ledger to the centime, on Linux and on your PC, also after every budget stop.
+   why_not: 
+* Money and limits | A paused task keeps its work; push unfinished work to GitHub | tested (draft method) ['R2-02'] False Linux
+   how: Pause a coder by its budget with the push setting on, and check its unfinished work is on GitHub and Continue builds on it.
+   why_not: 
+* Money and limits | Subscription allowance: Forerunner's share of your Claude subscription | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It needs your own Claude subscription in real use; the unit and integration tests cover it with a stand-in subscription.
+* Research and the web | 'Web pages research may read', set in Settings or through chat | tested (draft method) ['R5c-03'] False Linux
+   how: Limit research to one website, run a task that needs another, and check it says so; then change the rule by chat and check the read-back.
+   why_not: 
+* Research and the web | The agent's browser tries a page and shows it in the review | tested (draft method) ['R5c-13'] False Linux
+   how: Run a designer task with a full review and check the review shows the page it tried, with a screenshot.
+   why_not: 
+* Models and updates | Roll back to the earlier version after a bad update | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: No newer signed release exists to update to during step 4; an end-to-end scenario and the unit tests cover the rollback.
+* Models and updates | Model watch report on the Updates page, and Ignore | tested (draft method) ['R5c-18'] False Linux
+   how: If the weekly model watch has left a report on the Updates page, press Ignore and check it goes; a report cannot be forced.
+   why_not: 
+* Models and updates | A proposal to switch to a new model, with measured quality and cost | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: No new Claude model comes out during step 4, so no real switch can be proposed; the unit and integration tests cover it.
+* Models and updates | See which model each agent and specialist uses | tested (draft method) ['R5c-09'] False Linux
+   how: Open the models settings and check each agent and specialist shows its model and the helpers column.
+   why_not: 
+* Models and updates | Change an agent's model, effort or speed | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Every calibration must measure the defaults a person gets, so step 4 changes no model setting; the unit tests cover these settings.
+* Models and updates | Speed-versus-quality slider | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Kept at its default so every calibration measures what a person gets; the unit and UI tests cover it.
+* Models and updates | Opus fast mode for urgent work | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It doubles the price and no step-4 check needs it, so it stays off; the unit tests cover the switch and its price.
+* Models and updates | Context compression (Headroom) to save tokens | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It is off by default and step 4 keeps the defaults; the unit tests cover it.
+* Settings, extensions and undo | Rename your agent; the header and chat use the new name | tested (draft method) ['R0-09'] False Linux
+   how: Rename the agent in Settings and check the header uses the new name, also after a restart.
+   why_not: 
+* Settings, extensions and undo | Add an extension from the catalog: its permissions, Confirm on this device, or Cancel | tested (draft method) ['R0-09', 'R5c-18'] False Linux
+   how: Add an extension from the catalog, read what it may do, confirm one and cancel another; then approve and deny extensions in the panel.
+   why_not: 
+* Settings, extensions and undo | An extension added from a web address asks in the Inbox: Approve or Deny | tested only if money allows ['R5c-20'] False Linux
+   how: If money allows, add an extension from a web address and check its Inbox card: Deny removes it, Approve turns it on.
+   why_not: 
+* Settings, extensions and undo | An agent uses a connector (MCP server) in its work | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Step 4 only lists the connectors the build offers; the unit and UI tests cover adding them and their permissions.
+* Settings, extensions and undo | Appearance, dark mode and keyboard shortcuts | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Covered by the UI tests; none of it depends on the real model.
+* Phone, email, voice and other devices | Voice on Windows: talk to your agent and hear the answer | not tested in step 4 [] False Windows
+   how: 
+   why_not: It needs you speaking into your PC's microphone; it stays on your own walk unless you agree to a five-minute check.
+* Phone, email, voice and other devices | Voice on Linux | not tested in step 4 [] False Linux
+   how: 
+   why_not: This test computer has no microphone or speakers, so it needs hardware step 4 does not have.
+* Phone, email, voice and other devices | Cloud voice providers (Deepgram, Cartesia, ElevenLabs) | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It needs accounts with those voice services, which step 4 does not have; the unit tests cover them with stand-ins.
+* Phone, email, voice and other devices | Pair a phone by QR code; list and revoke devices | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It needs your phone and your own shared state service; it stays on your phone review after hand-over, and the UI tests and Android emulator check cover it.
+* Phone, email, voice and other devices | Phone: start and stop sessions, Reviews Approve or Reject, Inbox, fingerprint or face confirm | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It needs a paired phone; it stays on your phone review after hand-over, and the UI tests and Android emulator check cover it.
+* Phone, email, voice and other devices | Phone push notifications | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It needs a real push service project, which step 4 does not have; the UI and unit tests cover it with a stand-in.
+* Phone, email, voice and other devices | Your agent's own mailbox and its email modes | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It needs a real mailbox for the agent, which step 4 does not have; the unit tests cover every mode with stand-ins.
+* Phone, email, voice and other devices | Tasks sent by email, run on the cloud runner | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It needs a real mailbox and a cloud runner host, which step 4 does not have; an end-to-end scenario covers it with stand-ins.
+* Phone, email, voice and other devices | The cloud runner and unlocking its vault | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: It needs a cloud runner host of yours, which step 4 does not have; the cloud runner's own automated tests cover it with stand-ins.
+* Phone, email, voice and other devices | Your other computer: a second computer of yours on the same data | not tested in step 4 [] False Linux and Windows
+   how: 
+   why_not: Step 4 shares nothing between its two installs; pairing a second computer needs your shared state service and stays on your own walk.
+* Windows specifics | Folders with spaces, accents, short names or a subst drive | tested (draft method) ['R6-W04'] False Windows
+   how: Run tasks in folders whose names have spaces and accents, through short names and a subst drive; each must work or be explained.
+   why_not: 
+* Windows specifics | A repository with very long file paths | tested (draft method) ['R6-W05'] False Windows
+   how: Only with your yes to set-up commits: add a file with a path of about 200 characters and check the task runs or names the file.
+   why_not: 
+* Windows specifics | The firewall prompt when a sandbox task needs the internet | tested (draft method) ['R6-W10'] False Windows
+   how: Run a sandbox task that needs the internet; the guide must name the prompt, and after Cancel the task must say so within five minutes.
+   why_not: 
+* Windows specifics | A project in a OneDrive folder | tested (draft method) ['R6-W19'] False Windows
+   how: If your Documents folder is in OneDrive, put a project there and check the task commits, or a plain sentence explains the problem.
+   why_not: 
+* Windows specifics | Times and dates in your PC's time zone | tested (draft method) ['R6-W19'] False Windows
+   how: Ask chat when the last session started and check the time is your PC's local time, with the right date.
+   why_not: 
+* Windows specifics | A budget typed with a decimal comma | tested (draft method) ['R6-W19'] False Windows
+   how: Type a budget as 0,50 and check it reads as CHF 0.50 or is refused in plain words, never CHF 50.
+   why_not: 
+* Windows specifics | Running as a standard Windows user, not an administrator | tested (draft method) ['R6-W18'] False Windows
+   how: If your PC has a standard account, start and use the app there and check it works.
+   why_not: 
+* Windows specifics | A Forerunner link from outside the app opens the running app | tested (draft method) ['R6-W18'] False Windows
+   how: Open a Forerunner link from the Run box and check it brings the running window forward, with no second copy.
+   why_not: 

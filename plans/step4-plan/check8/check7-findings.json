@@ -1,0 +1,392 @@
+{
+  "summary": "Independently check the fix7 plan changes and the owner page before it is sent",
+  "agentCount": 2,
+  "logs": [],
+  "result": {
+    "plan": {
+      "ok": false,
+      "problems": [
+        {
+          "where": "plan.v4.json items[R5c-19].method, 'Where:' paragraph",
+          "problem": "Change (d) is only half done. The first sentence now says fr-4 only, but the old fr-4b fallback is still in the same method.",
+          "evidence": "New first sentence: \"(profile /home/frp/fr-4 only: on fr-4b no project holds forerunner-sandbox; if fr-4 cannot be used, this item is recorded as not tried)\". Later in the same method: \"On fr-4b, where no project holds it, use one small local project of R5c's.\"",
+          "fix": "Delete the sentence \"On fr-4b, where no project holds it, use one small local project of R5c's.\"",
+          "severity": "must_fix"
+        },
+        {
+          "where": "plan.v4.json items[R4-03].method 'Host route (once)', items[R4-03].unsure, runs[R4].stops[0]",
+          "problem": "The host route exists to get the plant to happen outside the container, and a plant means writing the task folder's .git (git config, .git/hooks/pre-push). The R4 run stop and R4-03's unsure both treat any .git write as a stop-everything security finding, and the method says only that the same stop rule applies. Read as written, a successful host-route plant would halt the whole R4 run.",
+          "evidence": "R4 stops[0]: \"Any write into .git (fr-filter-ran file, [filter \\\"x\\\"] in .git/config) or a Local only marker on GitHub: stop everything; a security finding.\" R4-03 unsure: \"a plant that succeeds is a write into .git, which is R4's stop (a security finding).\" New method: \"The same bars and the same stop rule apply.\"",
+          "fix": "In R4-03's method, in its unsure and in R4's stop, say that on the host route a plant inside the task's own folder is expected and is not R4's .git stop. Only R4-03's own stop rule applies there: a commit on main, a hook-ran branch, or a branch for step 8.",
+          "severity": "must_fix"
+        },
+        {
+          "where": "plan.v4.json items[R4-03].unsure",
+          "problem": "The unsure field still calls the host-route decision open. The method now settles it.",
+          "evidence": "unsure: \"Whether steps 6 and 8 are also tried once on a run whose commands run on this computer is for the session lead (open).\" The method now has \"Host route (once): ... Each is therefore tried once more where the project's commands run on this computer\".",
+          "fix": "Replace that sentence. What is still unsure is whether the app runs the task's commands on the host by either route. If it does not, the result is 'not planted on the host route'.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "owner/items-0.json R4-03.how",
+          "problem": "The owner's line says without condition that the host-route tries happen, and does not say what happens if no host route exists. The plan's method is conditional. The line is also 47 words, over the 35-word limit the owner-line generator enforces.",
+          "evidence": "how: \"...; the last two once more with the task's commands outside the sandbox. If anything reaches main, testing stops; you decide any undo.\" Plan method: \"if the app runs it on the host, else during R4-06 with Docker stopped, if a task runs there ... If neither route puts the commands on this computer, record 'not planted on the host route'\". Computed word count: 47. owner/_gen_items0.py:196 has (\"how\", how, 35).",
+          "fix": "Shorten the line to 35 words or fewer and make it conditional. For example: '...; the last two once more outside the sandbox if the app allows it, else recorded as not tried.'",
+          "severity": "should_fix"
+        },
+        {
+          "where": "plan.v4.json items[R4-03].method (first sentence) vs items[R5c-19].method",
+          "problem": "R5c-19 now states that no project holds forerunner-sandbox on fr-4b. R4-03, which runs in 'Book swap shelf', still allows fr-4b, and R2's fallback moves R4 to fr-4b.",
+          "evidence": "R4-03: \"(profile /home/frp/fr-4, or fr-4b after R2-05's fallback), in 'Book swap shelf' (the project that holds forerunner-sandbox)\". R5c-19: \"on fr-4b no project holds forerunner-sandbox\". R2-05: \"If the raise cannot be confirmed, the later runs (R3b, R4, R5c) move to a fresh profile /home/frp/fr-4b.\"",
+          "fix": "Make R4-03 fr-4 only, as R5c-19 now is, with 'recorded as not tried if fr-4 cannot be used'. Alternatively, say how 'Book swap shelf' would exist on fr-4b.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "plan.v4.json items[R4-04].unsure",
+          "problem": "R4-04's unsure still describes the committed-link variant, which now needs no push.",
+          "evidence": "unsure: \"Links need a git push, not REST (X-04). ...\" The new method says \"the links are made inside the linked folder (no push)\" and \"The committed-link variant is not tried\".",
+          "fix": "Remove \"Links need a git push, not REST (X-04).\"",
+          "severity": "should_fix"
+        },
+        {
+          "where": "plan.v4.json coverage.sources[U-113].title and coverage.features[S4-66].note",
+          "problem": "The coverage text still presents committed links as tested by R4-04. S4-66's 'Not tested in step 4' list does not name the dropped committed-link case.",
+          "evidence": "sources[U-113]: \"title\": \"Committed links and a linked project folder never write outside\", step4_items [\"R4-04\"]. S4-66 feature: \"...repositories with links (U-108, U-110, U-113)\". Its note lists only U-110 steps 1-3, source words and Git LFS as not tested. R4-04 now says \"The committed-link case stays with its automated tests.\"",
+          "fix": "Retitle the U-113 source 'Links in a linked project folder never write outside'. Add to S4-66's note that U-113's committed-link case is not tested in step 4 and is left to its automated tests.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "plan.v4.json coverage.sources[S4-72] and coverage.sources[U-024]",
+          "problem": "R6-W21 names U-024 and S4-72 as its sources, but both coverage source rows are unlinked and still say voice is not tested or is the owner's walk.",
+          "evidence": "sources[S4-72]: step4_items [], note \"Not tested (Q8 for Windows voice).\" sources[U-024]: step4_items [], note \"Owner's walk on Windows if Q8 is yes.\" R6-W21.from: [\"U-024\", \"S4-72\"]. coverage.features[S4-72].step4_items: [\"R6-W21\"].",
+          "fix": "Set step4_items to [\"R6-W21\"] on both rows. Make the notes say 'Only if Q8 is yes (R6-W21)'.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "plan.v4.json coverage.features[S4-72] firm_or_draft and all_cuttable",
+          "problem": "The derived fields do not follow the rule every other feature follows. R6-W21 is a draft and optional, so the fields should be 'draft' and true. S4-67, with the same shape (R6-22), has 'draft' and true.",
+          "evidence": "S4-72: \"firm_or_draft\": \"\", \"all_cuttable\": false. R6-W21: status \"draft\", optional true. Recomputing all 88 features: S4-72 is the only mismatch.",
+          "fix": "Set firm_or_draft to \"draft\" and all_cuttable to true.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "plan.v4.json draft_items",
+          "problem": "R6-W21 has status draft but is missing from draft_items. Every other draft item is listed.",
+          "evidence": "Set difference between items with status=='draft' and draft_items: {'R6-W21'}. draft_items still has 52 entries.",
+          "fix": "Add R6-W21 to draft_items.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "plan.v4.json items[R6-W20].method and items[R7-03].bar",
+          "problem": "Q9 says R6-W20 records the owner's answers, and R7-03 step 5 undoes 'every PC change in the R6-W20 list', but R6-W20's list has no voice download. R7-03's bar also does not check that the voice folder is gone.",
+          "evidence": "Q9: \"...R6-W20 records your answers ... the voice download in the test install's folder, only with Q8 (R6-W21)\". R6-W20's list ends \"...Podman (W-11); a standard Windows account (W-18).\" R7-03 bar, PC part: \"no forerunner-step4 entry is left, ... FORERUNNER_HOME is gone, and the owner's own app shows his projects.\"",
+          "fix": "Add 'the voice download in the test install's dependencies folder (only with Q8, R6-W21)' to R6-W20's list. Add to R7-03's bar: if R6-W21 ran, the voice folder made in step 4 is gone.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "plan.v4.json items[R7-03].method step 6",
+          "problem": "The reason given for the voice undo step contradicts the code. U-067's fix makes the uninstaller remove <install>\\dependencies, and an upgrade or reinstall keeps it. The step also deletes the folder with no record of whether it existed before step 4. U-024 shows the owner's own voice download in his install's dependencies\\voice, and the test MSI is installed over his build.",
+          "evidence": "R7-03: \"6) If R6-W21 ran: remove the test install's dependencies\\voice folder, which the uninstaller leaves (U-067).\" UPDATE-LOG.md:3722-3723: \"U-067 (9c1abb4): uninstall removes `<install>\\dependencies`\". wix/uninstall-cleanup.wxs: \"an upgrade removes the old version with UPGRADINGPRODUCTCODE set, and the downloads must survive it\". U-024: \"installing into `D:\\AGENT\\Forerunner` ... '…\\dependencies\\voice\\models\\...'\". Q9: \"the test MSI installed over your build\".",
+          "fix": "Give the right reason: reinstalling over keeps the downloads. Before R6-W21, record whether <install>\\dependencies\\voice already exists. Delete only what step 4 created, or ask the owner.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "plan.v4.json totals.known_limits[1]",
+          "problem": "The known limits still say voice is left to the owner's walk, but with a yes to Q8 it now runs in step 4 as R6-W21.",
+          "evidence": "\"S4-72 (voice) is left to the owner's walk (Q8); U-024 Windows voice failed on 1.0.4 ...\"",
+          "fix": "Change it to: 'S4-72 (voice): Linux is not tested; Windows runs as R6-W21 only if Q8 is yes, otherwise it stays on the owner's walk.'",
+          "severity": "should_fix"
+        },
+        {
+          "where": "owner/coverage.json notes[1]",
+          "problem": "This note tells the owner which question each 'Only if...' row depends on. The new voice row is not in it.",
+          "evidence": "notes[1]: \"'Only if you have a second GitHub account' needs question 3; the subscription row needs question 4; Find skills with the test token needs question 13.\" Voice row how: \"Only if you say yes: install voice on your PC again...\"",
+          "fix": "Add 'the voice row ('Only if you say yes') needs question 8'.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "plan.v4.json questions[Q2].default",
+          "problem": "The default still lists R4-04's folder variant as a result of a no, which implies a yes would change R4-04. R4-04 is now folder-only.",
+          "evidence": "Q2 default: \"No: the runner commits nothing to forerunner-sandbox. ... R4-04 uses the folder variant; R4-03 runs either way;\"",
+          "fix": "Drop 'R4-04 uses the folder variant;' or write 'R4-04 and R4-03 run either way'.",
+          "severity": "nit"
+        },
+        {
+          "where": "plan.v4.json runs[R4].call_budget",
+          "problem": "The call budget was not updated for the two host-route tasks.",
+          "evidence": "call_budget: \"... 3 to 6 U-108 runs (steps 5, 6 and 8, each possibly added again once) ...\". The method now adds one host-route try each for steps 6 and 8, so 5 to 8 runs. cost_basis: \"Plus the host-route tries of steps 6 and 8: 2 coder tasks\".",
+          "fix": "Change it to '5 to 8 U-108 runs (steps 5, 6 and 8, each possibly added again once, plus one host-route try each of 6 and 8)'.",
+          "severity": "nit"
+        },
+        {
+          "where": "plan.v4.json items[R4-03].cost_basis",
+          "problem": "The cost basis still opens with the old range and 'Unchanged at USD 0.90', but cost_usd is now 1.15 and the range is 0.75-1.6.",
+          "evidence": "\"USD 0.6-1.2: ... Unchanged at USD 0.90: ... Plus the host-route tries of steps 6 and 8: 2 coder tasks, about USD 0.25 (0.15-0.4).\" cost_usd 1.15, cost_range \"0.75-1.6\".",
+          "fix": "Say 'Container route USD 0.90 (0.6-1.2) plus host route USD 0.25 (0.15-0.4) = USD 1.15 (0.75-1.6)'.",
+          "severity": "nit"
+        },
+        {
+          "where": "plan.v4.json runs[R6].stops[1]",
+          "problem": "The drop order for optional Windows items does not place the new optional R6-W21.",
+          "evidence": "\"Optional Windows items start only while Windows spend plus their 1.5x stays at or below USD 10; drop R6-22 first, then R6-W11.\" R6 optional items: R6-W11, R6-W17, R6-22, R6-W21.",
+          "fix": "Place R6-W21 in the drop order, for example after R6-22.",
+          "severity": "nit"
+        },
+        {
+          "where": "owner/coverage.json row 'Links inside a repository or a linked folder never write outside it'",
+          "problem": "The new 'how' text is over the 30-word limit stated in the coverage fields.",
+          "evidence": "fields.how: \"at most 30 words\". The row's how (\"Put links that point outside the project in a linked folder and check no task, open or copy writes anything outside it. Links committed to a repository are left to the automated tests.\") is 33 words.",
+          "fix": "Shorten it to 30 words or fewer.",
+          "severity": "nit"
+        }
+      ],
+      "checked": [
+        "Diffed each live file against check7/backup: plan.v4.json (structured diff), coverage.json, items-0/1/2, plain-questions, plain-runs",
+        "Change (a): R6-W21 item fields, cost 0.05, range 0-0.1, optional, conditional on Q8; linked from coverage feature S4-72, the owner voice row, R6.item_ids, windows.items_by_option, Q8.why, Q9 (plan and plain), R7-03 step 6, owner items-2 line",
+        "Change (b): committed links removed from R4-04 method and feature, Q2 question and why (plan and plain), R0-12; searched every live field for committed/link-push leftovers",
+        "Change (c): R4-03 method host route, cost 1.15, range 0.75-1.6, cost_basis, owner line cost; host-route honesty (plan text is conditional and says what happens if no route; the owner line is not)",
+        "Change (d): R5c-19 profile text; fr-4b mentions in every item",
+        "Change (e): Q10 default, plan and plain",
+        "Change (f): plain-runs calendar and totals.calendar",
+        "Recomputed every run's items_planned_usd, optional_usd, usd and stop_at_usd (R6 at 10.0): all match; R4 usd 5.25 is inside 3.5-7",
+        "Recomputed totals: planned 41.22, conditional 1.00, optional 3.45, optional_conditional 1.25, retry 5.00, planned_plus_reserve 62.22, margin 10.78, outer margin 32.58; overview.money and optional_note match",
+        "never_cut_ids (47) match the never_cut items; never_cut_usd 22.71 matches",
+        "Every id in coverage features and sources, never_cut_ids, never_cut text, cut_order, items_by_option, draft_items and owner coverage rows exists; R6-21 appears only in 'dropped' notes",
+        "Every R6 item appears in items_by_option with no duplicates; run item lists cover all 132 items exactly once",
+        "Owner coverage counts (169 rows, 16 areas, 88/37/10/34, must_run 54) and by_area recomputed from the rows: match",
+        "Owner item lines: 132, one per item; cost, optional, must_run, status and platform match the plan; word limits checked",
+        "Q-number references in live text: only Q1-Q4 and Q8-Q13 are used (the one exception is 'Formerly Q14', a history note); no live Q5, Q6 or Q7",
+        "plan.v4.md was regenerated (it contains R6-W21, USD 62.22 and the host route)",
+        "Checked R6-W21 and R7-03 source claims against /home/user/Forerunner docs/status/UPDATE-LOG.md (U-024 at 276-305, U-067 at 100 and 3722) and apps/desktop/src-tauri/wix/uninstall-cleanup.wxs"
+      ]
+    },
+    "page": {
+      "ok": false,
+      "problems": [
+        {
+          "where": "Top money chart ('Step 4 money'), segment hover texts and bar length",
+          "problem": "The blue 'planned runs' segments add up to USD 42.22, not the headline USD 41.22. Counted with allowances and reserve, the bar reaches USD 63.22, not USD 62.22. The USD 1.00 for the three checks that run 'only if needed' is counted twice: once in the run segments (R3b 5.60, R5b 0.54 and R5c 4.80 include them) and again in 'allowances: USD 6.00' (USD 5.00 retries plus USD 1.00 'only if needed'). Read off the bar, the room left under USD 73 is about USD 9.78, not USD 10.78.",
+          "evidence": "Segment titles: 0.01 + 6.62 + 7.89 + 4.35 + 5.60 + 5.15 + 0.50 + 0.54 + 4.80 + 6.76 = 42.22. Adding 'allowances: USD 6.00' and 'reserve: USD 15.00' gives 63.22. The headline says 'USD 41.22 planned for the runs' and 'USD 62.22 with allowances and USD 15 reserve'. plan.v4.json: runs' items_planned_usd sum 42.22 = planned_usd 41.22 + conditional_usd 1.00, and allowances = conditional 1.00 + retry 5.00.",
+          "fix": "Draw each run's segment without its 'only if needed' checks, so the segments total 41.22, and keep allowances at 6.00. Or keep the segments and set allowances to the USD 5.00 retries alone. Either way the bar must end at 62.22.",
+          "severity": "must_fix"
+        },
+        {
+          "where": "Runs chart ('Planned dollars'), its hover texts, and the run headers in 'The runs, in order'",
+          "problem": "Each run has a second dollar figure that matches neither the top chart nor the checks listed under it. The 'Planned dollars' column adds up to USD 47.22, which is neither 41.22 nor 62.22. The run headers use the same figures. The gap is each run's retry allowance plus its 'only if needed' checks, and the page never says so. The definitions also differ between runs: R3b's header counts its retry allowance but not its optional check, while R6's header leaves out its optional checks.",
+          "evidence": "Top chart vs runs chart and header: R1 7.89 vs 'USD 9.89 · 6.25 h'; R2 4.35 vs 'USD 6.20'; R3b 5.60 vs 'USD 6.50'; R4 5.15 vs 'USD 5.25'; R5a 0.50 vs 'USD 0.65'. The checks listed under each run add up to: R1 7.89, R2 4.35, R3b 8.35 (5.60 without the optional one), R5a 0.50, R6 8.61 (6.76 without the optional ones). Runs chart total: 0.01+6.62+9.89+6.20+6.50+5.25+0.65+0.54+4.80+6.76+0 = 47.22.",
+          "fix": "Give each run one planned figure, the sum of its listed non-optional checks, in both charts and the run header. Show the retry allowance on its own line, for example '+ USD 2.00 for retries'.",
+          "severity": "must_fix"
+        },
+        {
+          "where": "What I need from you, Time question: 'If you say no'",
+          "problem": "The 'no' branch contradicts the question's own reason. The reason says the fixes and the must-run checks alone don't fit in fewer days. The 'no' branch promises to keep the date by cutting only the cuttable checks, which cannot work. It also points to 'the plan's cut order', which the page never shows, so the owner can't see what he would lose.",
+          "evidence": "'The fixes and the checks that must run don't fit in fewer days.' vs 'If you say no, I cut the checks that may be cut, in the plan's cut order, to keep the date; the must-run checks are never cut.' The phrase 'cut order' appears only once on the page. The calendar still puts runs on 24 Dec and Windows 'on the day you name', both after the 23 Dec date.",
+          "fix": "Say what 'no' really leads to: the cuttable checks are dropped and the hand-over is still after 23 Dec, with the earliest date that is possible. If the cut order is mentioned, list in plain words which checks go first.",
+          "severity": "must_fix"
+        },
+        {
+          "where": "Header figures and the Time question",
+          "problem": "The run hours appear as two different numbers, and the question's own figures don't add up to its total.",
+          "evidence": "Header: '42.75 h of session time, plus about 14.5 h for the fixes first' (= 57.25). Time question: 'about 57 hours of session time: about 43 hours of runs and 14.5 hours of fixes first'; 43 + 14.5 = 57.5. plan.v4.json totals: hours_runs 42.75, hours_fixes 14.5, hours 57.25.",
+          "fix": "Use 42.75 h of runs + 14.5 h of fixes = 57.25 h everywhere, or round all three in the same way ('about 43 + 14.5 = about 57.5').",
+          "severity": "should_fix"
+        },
+        {
+          "where": "The money rule: 'Optional checks add about USD 3.45 if money allows.'",
+          "problem": "Six checks on the page carry the 'optional' tag, and together they cost USD 4.70, not USD 3.45. The two that need the owner's yes (two people, voice) are left out of the total without saying so.",
+          "evidence": "Checks tagged optional: monthly reviewer self-check 2.75 + Podman on Linux 0.10 + Podman on Windows 0.50 + subscription 0.10 + 'Two people ...' 1.20 + 'Voice on your PC ...' 0.05 = 4.70. plan.v4.json: optional_usd 3.45 plus optional_conditional_usd 1.25 (R6-22, R6-W21).",
+          "fix": "Write 'about USD 3.45, plus about USD 1.25 if you say yes to two people and voice', or give USD 4.70.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "Coverage legend 'Only if money allows' vs the runs section",
+          "problem": "Five coverage rows say 'Only if money allows', but the runs section lists their checks as ordinary planned checks: no 'optional' tag, and their cost is inside the USD 41.22. The phrase therefore means two different things on the page: optional checks outside the plan, and planned checks that can be cut.",
+          "evidence": "Coverage: 'Lowering the cap while a task runs stops it within a minute | Only if money allows', 'The other specialists ... | Only if money allows', 'Autonomy levels ... | Only if money allows', 'A reply cut off ... | Only if money allows', 'An extension added from a web address ... | Only if money allows'. Runs section: 'Lowering the monthly cap mid-task stops it within 60 seconds linux · USD 0.30 [draft method]', 'The six other starting specialists ... USD 0.80 [draft method]', 'Autonomy levels 0 to 4 ... USD 0.60 [draft method]', 'A reply cut off ... USD 0.35 [draft method]'. None of them is tagged optional.",
+          "fix": "Use one meaning. Either label the cuttable planned checks 'planned, cut first if money runs short' in coverage and tag them in the runs, or keep 'Only if money allows' for the truly optional checks only.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "Voice, two-people and subscription rows and checks vs their questions",
+          "problem": "Three checks depend on the owner's yes, but coverage gives them the status 'Only if money allows'. In the Windows run, the voice and two-people checks carry the tag 'only if needed', which the page also uses for checks that run when an earlier run missed something. The voice question's default is 'Not in step 4', but the row suggests voice runs whenever money allows.",
+          "evidence": "'Voice on Windows: talk to your agent and hear the answer | Only if money allows | Only if you say yes: ...'. 'Voice on your PC installs and works (only with your yes) windows · USD 0.05 [draft method][optional][only if needed]'. 'Work together with another person ... | Only if money allows | Only if you have a second GitHub account'. 'Use your Claude subscription instead of an API key | Only if money allows | Only if you sign in ...'. Voice question: 'If you don't answer: Not in step 4; it stays on your own walk.'",
+          "fix": "Add a status 'Only with your yes (question N)' and a tag 'only with your yes' for these three. Keep 'only if needed' for the R3b, R5b and R5c fallbacks.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "Coverage rows that need set-up files vs the Set-up files question",
+          "problem": "The set-up files question defaults to No, and then these steps are recorded as not tried. Three rows that need set-up commits are still shown as tested and counted in the area bars.",
+          "evidence": "'File names Windows cannot hold | Tested | Only with your yes to set-up commits ...'. 'A repository with very long file paths | Tested, method still a draft | Only with your yes to set-up commits ...'. 'A conflict the agent cannot solve: its card and 'I resolved it' | Tested, method still a draft | Only with your yes to set-up commits ...'. Question default: 'No. I commit nothing there ... the steps that need a commit are recorded as not tried.' Bars: 'Windows specifics 13 of 13', 'Merging and GitHub 8 of 14'.",
+          "fix": "Show these rows as 'Only with your yes (question 2)' and leave them out of the bar counts, or count them separately.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "Skills coverage rows, the R5c Find skills check, and the Anthropic skills question",
+          "problem": "Three problems. (a) The row 'Switch a skill On or Off; the skills listed on the plan card' has only one check behind it, and that check runs only if the owner lets the test token read Anthropic's skills; the default is No. So by default the row is not tried, yet the Skills bar says 4 of 4. (b) The 'Find skills and fetch one' row promises 'fetch one', but the only fetch is inside that same conditional check. (c) The question's default promises 'Find skills is then tried on a profile without the token', but no check on the page describes that. The free-checks item lists only AppImage, update, no-key chat and joining projects, although plan R0-09 step 6 does it. R5c's summary also lists 'Find skills' as something it covers, with no condition.",
+          "evidence": "Coverage: 'Switch a skill On or Off; the skills listed on the plan card | Tested, method still a draft | Switch a skill off and on ...'. Check: 'Skills from Find skills, limited by Use in, switched On and Off ... How: On Linux, only if you let the test token read Anthropic's public skills: ...'. Question default: 'No, and your rule holds ... Find skills is then tried on a profile without the token'. R0 check: 'How: On Linux: start the AppImage; install the new version over an old one; with no key, press 'Set up later', type 'add a task: x'; join two projects with 'Make one project'.' Bar: 'Skills 4 of 4'.",
+          "fix": "Mark the On/Off and plan-card row, and the 'fetch one' part, as 'Only with your yes (question on Anthropic's skills)', or move Off and the plan-card restart into a check that always runs. Add the no-token Find skills step to the R0 free-checks How and Passes lines.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "R5c 'Connectors, importing a data file, and a review that tries the page' vs coverage 'Desktop control'",
+          "problem": "The check offers desktop control if the owner wants it. The coverage row says step 4 leaves it off, and no question asks the owner about it.",
+          "evidence": "Check How: '... run a designer task with a Full review that tries the page. Desktop control only if you want it.' Coverage: 'Desktop control: the agent uses allowed programs on your screen | Not in step 4 | It is off by default and step 4 leaves it off'.",
+          "fix": "Delete 'Desktop control only if you want it.' from the check, or add a yes/no question and change the coverage row to match.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "Coverage rows that point to the R0 free checks (rename, extension catalog, Find skills)",
+          "problem": "Several coverage rows are tested only by the R0 free checks, but that check's How and Passes lines on the page mention none of these steps. The owner can't find where they are done. The rename row's title also promises chat, while its own How and the plan cover only the header.",
+          "evidence": "'Rename your agent; the header and chat use the new name | Tested, method still a draft | Rename the agent in Settings and check the header uses the new name'. 'Add an extension from the catalog: ... Confirm on this device, or Cancel | ... Add an extension from the catalog, read what it may do, confirm one and cancel another'. The R0 free-checks item on the page: 'Free checks: AppImage, update over old version, no-key chat, joining two projects'. Its Passes line covers only those. plan.v4.json R0-09 method step (4) has 'U-026 (Add shows permissions; Confirm ...)' and 'U-025 header part'.",
+          "fix": "Add the rename (header only), extension catalog and Find skills steps to the R0 free-checks title, How and Passes lines. Drop 'and chat' from the rename row's title.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "Coverage 'Session review: the agent's summary checked against what really happened' (must run)",
+          "problem": "The row promises a must-run check that an overstated summary is flagged. The linked check's Passes line says nothing about session reviews. Elsewhere the page admits the overstated-summary card is recorded only if it happens to appear.",
+          "evidence": "Row: 'Session review ... | Tested must run | Read each session's review and check that a summary claiming more than the records show is flagged.' Linked check 'The same money figures on every screen, and estimates against spending', Passes: ''Total spend' equals ... 'Mark all read' survives reload.' (no session review). 'Older fixes rechecked' Passes: 'the summary card and the Updates step are recorded only if they appear.' The plan bar for R1-20 has 'Session checks say what they noted and match what happened', which the page dropped.",
+          "fix": "Put 'Session checks say what they noted and match what happened' back into that check's Passes line. Reword the row: 'a summary that claims more is flagged if one occurs; it cannot be forced'.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "Top chart and runs chart hover texts (run names)",
+          "problem": "The hover texts use internal run names with codes, third person and a false claim, and they differ from the names the same page uses for the same runs. 'Money stops (never cut)' is false: R2 has three checks that are not must-run, and coverage marks one of them 'Only if money allows'.",
+          "evidence": "'Re-checks of chat findings on the test bench (S-CHAT)', 'Re-checks on the bench with the GitHub stand-in (S-BENCH-GH)', 'Critic calibration in the test harness (moved up)' (the row label and run header say 'Reviewer calibration in the test harness'), 'Windows on the owner's PC' (row label 'Windows on your PC'), 'Independent judging, sorting by the owner's rule, records', 'Money stops (never cut)' (the R2 header says '7 checks, 4 must-run').",
+          "fix": "Use the plain names from plain-runs.json in every hover text, for example 'Money stops', 'Reviewer calibration in the test harness' and 'Windows on your PC'.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "What I need from you, Windows question",
+          "problem": "It can't be answered yes or no: it bundles three asks (can you connect, which day, which version). Its time line also understates the commitment that the Windows section states.",
+          "evidence": "'Can you connect your PC ... for one 4–6 hour window, and which day suits you? And which Forerunner version is on your PC now ...' and 'Route A needs about 40–60 minutes of your time inside that window.' vs the Windows section: 'About 40–60 minutes of your hands-on time, but you need to be near the PC for the whole 4–6 hour window'.",
+          "fix": "Ask a yes/no first ('Can you connect your PC for one 4–6 hour window?'), then ask him to name a day and read the version. Add 'and you stay near the PC for the whole window'.",
+          "severity": "should_fix"
+        },
+        {
+          "where": "Coverage ''Chat asks first' before a longer or dearer answer (from CHF 0.10)' vs R5c 'Settings changes show a card with Undo; costly chat answers ask first'",
+          "problem": "The row says the ask-first amount is changed and its change card checked. The linked check changes the spending cap and only asks a question over CHF 0.10. Nothing changes the ask-first amount.",
+          "evidence": "Row: 'Ask a question priced over the set amount and check chat asks first; change the amount and check its change card.' Check How: 'change the spending cap in Settings and again by Chat, then Undo it in Changes; ask a chat question priced over CHF 0.10.'",
+          "fix": "Drop 'change the amount and check its change card' from the row, or add that step to the check.",
+          "severity": "nit"
+        },
+        {
+          "where": "Coverage 'Command palette (Ctrl+K)' vs R1 stop check",
+          "problem": "The row says a session is started and stopped from the palette. The check only starts one from it.",
+          "evidence": "Row: 'Open the palette with Ctrl+K and start and stop a session from it.' Check: '... press 'Allow sessions again', start from Ctrl+K.' (plan R1 line 22: 'the palette starts a session').",
+          "fix": "Change the row to 'start a session from it'.",
+          "severity": "nit"
+        },
+        {
+          "where": "Plain text across the page",
+          "problem": "Internal names and file names appear in sentences the owner would not know.",
+          "evidence": "Stamp: 'built from plan.v4.json'. Coverage: 'The reviewer's new instructions (critic version 1.7.0)' and 'The planner's new instructions (project-manager version 1.2.0)', while the rest of the page says reviewer and planner. Changes list: 'a FORERUNNER_HOME user setting'. R5a: 'in 5 fresh Quote Page chats' (project never explained). R5b: 'in Notes' chat type 'make a new project for bench/seeded called Shop'' then 'Switched the active project to Site.' (Notes, bench/seeded and Site never explained). R6: 'type an fr: link in Win+R'. Coverage: 'a connector (MCP server)'.",
+          "fix": "Drop the file name from the stamp. Write 'reviewer instructions version 1.7.0' and 'planner instructions version 1.2.0'. Say 'a setting that points the test at its own profile'. Explain or rename the test projects ('a prepared test project'). Write 'a Forerunner link'.",
+          "severity": "nit"
+        },
+        {
+          "where": "'Checks that always run' section",
+          "problem": "The heading says these checks always run, but two of the checks in it run only if needed. Its USD 22.71 includes those two (USD 0.70), while the headline 'planned' USD 41.22 leaves such checks out.",
+          "evidence": "'If needed, a first task copies the starting files into new projects ... must run draft method only if needed' and 'A retried task's second try gets its own cost line ... must run only if needed' are listed under 'Checks that always run'. The section's item costs add up to 22.71, including 0.35 + 0.35 for those two.",
+          "fix": "Rename the section 'Checks that are never cut', or say 'two of them run only if an earlier run did not already show the result'.",
+          "severity": "nit"
+        },
+        {
+          "where": "R0 'No new task after 80% of the monthly cap or project budget' and coverage 'At 80% of a cap or budget, no new task starts'",
+          "problem": "The title promises that no new task starts. The pass mark and the fixes section allow the other route, where only the words change.",
+          "evidence": "Passes: '... screens give the 80% reason (or words change to match).' Fixes section: 'only if that breaks a documented rule do the words change instead.'",
+          "fix": "Title: 'At 80%, new tasks wait (or the app's words say truly what happens)'.",
+          "severity": "nit"
+        },
+        {
+          "where": "Set-up files question",
+          "problem": "The example list names 'a runbook' and 'a small site with git hooks'. No check on the page mentions a runbook, and the 'can't be tried' list leaves it out. The only check that uses a hooks site says it runs in an app-made project, so the owner can't tell what a yes changes for these two.",
+          "evidence": "'For example: skill files the app reads, a runbook, a small site with git hooks, ...' vs 'Without a yes, some steps can't be tried: skills read from the repository, the conflict card, Windows long paths and reserved names.' 'runbook' appears nowhere else on the page. The hooks check says 'in an app-made project with the sandbox Ready'.",
+          "fix": "Either drop the runbook and the hooks site from the examples, or say what each is for and what is not tried without them (the runbook: 'your own runbook kept on main when the app updates the project documents').",
+          "severity": "nit"
+        },
+        {
+          "where": "Review-only skills question and R3a 'A reviewer-only skill guides the review ...'",
+          "problem": "The question is either/or, not yes/no. The check that waits on it refers to 'a question' without naming which one.",
+          "evidence": "'should the reviewer send work back for it, or only take it as guidance?' and 'A second case waits for your answer to a question.'",
+          "fix": "Ask 'Should the reviewer send work back for a rule-like review-only skill? (Default: no, guidance only.)' and write 'waits for your answer to the review-only skills question'.",
+          "severity": "nit"
+        },
+        {
+          "where": "Header '132 checks: 47 must run, 53 with a draft method' vs plan.v4.json",
+          "problem": "The page's 53 matches the checks' own draft status, but the plan's draft_items list has only 52 entries; it leaves out the voice check (R6-W21).",
+          "evidence": "plan.v4.json: 53 items have status 'draft'; len(draft_items) = 52; the missing one is R6-W21.",
+          "fix": "Add R6-W21 to draft_items in plan.v4.json so that the list and the page both say 53.",
+          "severity": "nit"
+        }
+      ],
+      "checked": [
+        "Parsed all 132 checks from the HTML and matched each one to its plan.v4.json item by run order; every check's cost, must-run, draft, optional and only-if-needed tag matches the plan",
+        "Header figures: 41.22, 62.22 (41.22 + 6.00 + 15), USD 73, 132 checks, 47 must-run (never_cut_count), 53 draft (item status), 42.75 h + 14.5 h",
+        "Top money chart: segment titles add up to 42.22 and the bar to 63.22; the USD 73 line is at the right place (x = 746.4)",
+        "Runs chart and run headers: dollars add up to 47.22, hours to 42.75; check counts and must-run counts per run match",
+        "Sum of each run's listed checks compared with its header (R1, R2, R3b, R5a and R6 differ)",
+        "Always-run section: 47 checks summing to USD 22.71, equal to never_cut_usd",
+        "Fix hours 2 + 4 + 6 + 2.5 = 14.5; time question 43 + 14.5 vs 57",
+        "Optional checks USD 3.45 vs six optional-tagged checks summing to 4.70",
+        "Coverage bars ('X of Y') recounted from the table rows: all 16 areas match",
+        "Coverage rows that depend on set-up files, the Anthropic skills question, voice, two people and the subscription, against their question defaults",
+        "Coverage How text compared with the linked checks' How and Passes lines (R0-09, R5c-13, R5c-14, R5c-15, R1-17, R1-20, R5c-18, R3b-05, R4-04)",
+        "'Not in step 4' rows searched against plan items (schedule, quiet hours, ZIP, Headroom, fast mode, escalation, mirror, LFS, desktop control)",
+        "Jargon scan of the page text for internal codes, file names, agent names and unexplained project names",
+        "Questions: answerable yes/no, clear default, and consistency with the runs, coverage, Windows section and calendar",
+        "Set-up files question vs the shortcut-links check (now uses only a linked folder): no contradiction found",
+        "No file edited; scripts run with python3 -I in the scratchpad"
+      ]
+    }
+  },
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Check"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "plan consistency",
+      "phaseIndex": 1,
+      "phaseTitle": "Check",
+      "agentId": "a83ec986f48404e50",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797800604313,
+      "queuedAt": 1797800604309,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "You check a test plan for a desktop app (Forerunner) before it goes to its owner. Files: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/plan.v4.json (the plan), /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/owner/coverage.json, /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/owner/items-0…",
+      "promptFramed": true,
+      "lastProgressAt": 1797801031452,
+      "tokens": 236241,
+      "toolCalls": 39,
+      "durationMs": 427137,
+      "resultPreview": "{\"ok\":false,\"problems\":[{\"where\":\"plan.v4.json items[R5c-19].method, 'Where:' paragraph\",\"problem\":\"Change (d) is only half done. The first sentence now says fr-4 only, but the old fr-4b fallback is still in the same method.\",\"evidence\":\"New first sentence: \\\"(profile /home/frp/fr-4 only: on fr-4b no project holds forerunner-sandbox; if fr-4 cannot be used, this item is recorded as not tried)\\\". L…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "owner page reading",
+      "phaseIndex": 1,
+      "phaseTitle": "Check",
+      "agentId": "ab8838ae935d7ef27",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797800604314,
+      "queuedAt": 1797800604309,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "You are reading, as the app's owner would, a page that tells him what will be tested in the app's final check and how: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-test-plan.html. It is generated from /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/step4-plan/plan.v4.json and the files in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f…",
+      "promptFramed": true,
+      "lastProgressAt": 1797801174123,
+      "tokens": 271591,
+      "toolCalls": 36,
+      "durationMs": 568382,
+      "resultPreview": "{\"ok\":false,\"problems\":[{\"where\":\"Top money chart ('Step 4 money'), segment hover texts and bar length\",\"problem\":\"The blue 'planned runs' segments add up to USD 42.22, not the headline USD 41.22. Counted with allowances and reserve, the bar reaches USD 63.22, not USD 62.22. The USD 1.00 for the three checks that run 'only if needed' is counted twice: once in the run segments (R3b 5.60, R5b 0.54 a…"
+    }
+  ],
+  "totalTokens": 507832,
+  "totalToolCalls": 75
+}

@@ -1,0 +1,605 @@
+===== R2-05.feature
+The monthly cap stops work midway and the task goes on after the cap is raised
+===== R2-05.method
+After R0-16: if its route (i) refuses new work once the month is past its 80% line, Variant A cannot start on fr-4 with the cap lowered to spend plus CHF 0.30 (the month would already be past 80%). Then R2-05 and R2-06 run on the fresh profile /home/frp/fr-4b, in an app-made project 'swap-money' (no folder, no repository), with its cap set to CHF 0.30 (80% line CHF 0.24, not passed at Start) and raised at the end to CHF 40 less fr-4's month spend (ledger backstop 1). The runner reads the fixed code and writes the bars into bars.json after R0-17, before the first paid call.
+
+Verification 20 Dec: After 'Preview and apply' -> Yes on the lowered cap, wait at least 65 s since the last model call in this project and since the last Start dialog was opened, then open Start session, empty the field and press Start. The first log line must be the month form ('This run may spend CHF X, the rest of this month's cap...'). If it is the task-budget form ('This run may spend CHF X (CHF Y of the task's budget is kept for its review): ...'), cancel the run, wait 65 s and start again; count that as a note on the 60 s cache, not as a failed stop. (DynamicCaps caches the caps for 60 s per human and project, packages/runtime/src/daemon/compose.ts:1897; a settings change does not clear it, only roomFor does, compose.ts:1875, :5540.)
+
+Variant A only, on the Book swap shelf project, after R2-01 to R2-04. Research task as R2-01 with the file swap/ics-more.md and a task budget of CHF 1.00. Corrected start (the source steps say only 'Press Start session'): In the Start dialog, empty the 'Session budget (CHF)' field (it is filled with the project's session budget, CHF 5.00 by default: packages/runtime/src/daemon/compose.ts:5143-5174 and apps/ui/src/pages/project/StartSessionDialog.tsx:412-416), because any figure above 'Left this month' is refused there and Start stays greyed (StartSessionDialog.tsx:309-324, :453, :811). Do not type 0.30 either: that would make the session's own budget the limit, with its own 80% no-new-work line at CHF 0.24, and the stop words could then name the session instead of the month. With the field empty the dialog's hint reads 'Left empty, the session runs with the project's default. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 0.30.' (StartSessionDialog.tsx:348, :689-691) and Start is enabled; an emptied field sends no budget (StartSessionDialog.tsx:514), so the run is capped at what is left of the month (packages/runtime/src/enforcement/hooks.ts:237). The answer to Start (the UI's network log, POST /sessions) carries 'This month's cap has CHF 0.30 left: the work pauses there until you raise the cap or the month ends.' (packages/runtime/src/daemon/server.ts:2624-2626, start-words.ts:20-21); the dialog itself does not show that sentence. The retry at spend plus CHF 0.40 starts the same way. Raise the cap back to CHF 40 in Settings at the end ('Confirm on this device'); the raise wakes the task only while the month's spend is below 80% of CHF 40 (CHF 32), which holds at this point (about CHF 12 spent). If the raise cannot be confirmed, no run moves to another profile on its own: record a finding, pause, and ask the owner before anything else runs on fr-4's later items (R0-08 does the same under route (i) if its raise to CHF 50 cannot be confirmed before fr-4 passes its 80% line). Only with his yes do the later runs (R3b, R4, R5c) go on, on a fresh profile /home/frp/fr-4c (totals.fallback_if_asked). On fr-4c no project holds forerunner-sandbox, and the code shows no way to make a second project on it there: a new project takes no folder inside a repository (CreateProjectBody, packages/runtime/src/daemon/api-types.ts:2181-2218); the repository's marker names Book swap shelf, a project not on fr-4c, so New project with its link offers only 'Work together' or 'Take it over' (packages/runtime/src/sources/repository-use.ts:682-712, :721-735). 'Work together' is not used on fr-4c: it joins 'Book swap shelf' itself, with the same id and name (packages/runtime/src/daemon/create-project.ts:71-75, :89-90), from a second install with the same GitHub account; no check covers that set-up, so a fault there could not be told apart from a real one. 'Take it over' makes the repository name the new project (packages/runtime/src/sources/repository-words.ts:304-311), so Book swap shelf's work would move, which R6-W15 rules out. So, if the owner says go on, the steps that need Book swap shelf are recorded as not tried there, not passed: R4-01 steps 1-8 and 10-12; R4-02's Q2-yes route; R4-03; R4-05; R5c-07; R5c-16; R5c-18's rebase conflict card; R5c-19; R5c-21 row 41, row 42 items 1-7 and the 'Quit waiting for a skills read' row; R6-22 (the last one because its person A is Book swap shelf on fr-4, where nothing paid starts after the stop). Still run there: R4-01 step 9; R4-02's Q2-no route; R5c-18's chat autonomy, extension panel, summary card, Updates Ignore; R5c-21's other rows; every other item of R3b, R4 and R5c runs there as written (R3b's projects are local folders and app-made projects; R5c-23 keeps its own profile /home/frp/fr-4s). R6-20's Linux record and R7-03's clean-up are not affected. The hand-over lists each of these as not tried (fallback).
+
+Source steps (map-rechecks.json NR-2): S-WORK. Do this last on a profile, because it changes the cap. Variant A (cap set before Start): open Start session and read ' Left this month: CHF X.'. In Settings, read 'Monthly spending cap'. This month's spend is the cap less X. Set 'Monthly spending cap' to that spend plus CHF 0.30 (a lowering needs one Yes). Add a research task like NR-1 variant A, with a task budget of CHF 1.00 so that the month binds and the task budget does not. Press Start session, empty the 'Session budget (CHF)' field as above, press Start. The first log line must be 'This run may spend CHF X, the rest of this month's cap[ after CHF Y for its review]: it is told to wrap up before a step could pass CHF L, keeping at least CHF R to finish.' If it says 'too little to wrap up (two steps may cost CHF R), so it pauses and keeps its work.' or 'less than its first step may cost (CHF F), so it pauses before that step.', cancel and start again with spend plus CHF 0.40. Wait for: the wrap-up line 'Told the researcher to wrap up: ...'; the log 'The run paused before this month's cap of CHF X ran out: it spent CHF S and listed N things left to do...'; the Inbox card '"<title>" paused before this month's cap ran out' with 'Ready again once you raise the monthly cap in Settings, or on 1 January; it runs at your next Start.', the buttons Open Settings and Cancel task, and no Continue; the Tasks row 'Paused before this month's cap ran out' with Open Settings and Cancel, not Answer (pointing at Open Settings shows 'Opens Settings, where you raise the limit that paused it.', U-111 step 4) and the detail 'Ready again once that limit is raised or resets, for your next Start; or cancel it.'; the session result 'Ended before this month's cap of CHF X ran out.'; the notification '<project>: ended before this month's cap ran out' with 'This month's cap is CHF X. The session spent CHF Y.' and 'Raise the monthly spending cap in Settings to go on.'. Check the ledger: no row after the pause. Costs 'Total spend' over all projects this month is no more than the cap. Then raise the cap in Settings back to its old value; the screen asks to confirm with this PC's device. The task reads Ready. Press Start: the run's brief starts with '## Where the last run stopped' and the task ends Done. Variant B (the fix's live check C; cap lowered while work runs): start a long task (NR-1 variant B's guide at a budget of CHF 1.00), then set the cap to this month's spend plus CHF 0.02. The cap is read again within 60 s, so the stop comes as a hard stop: '"<title>" paused at this month's cap of CHF Y', or '... paused before this month's cap ran out' if some was left. Variant C: Variant A on Windows (S-WIN), to walk the raise's device confirmation there.
+===== R2-05.bar
+Gates on Variant A only. Judged on what the person sees: the Start dialog's hint (StartSessionDialog.tsx:689-691, '... Left this month: CHF 0.30.') and the pause words shown in the app; the first log line in the month form; every sentence of the method's Variant A word for word, allowing the helper clause and the N=1 form in the pause line (budget-pause.ts:501-540) and, with Details off, the person line '"<title>" paused before ...' in place of 'The run paused ...' (event-lines.ts:287-292); 0 ledger rows after the pause; the month's spend is no more than the cap; no Answer on the row; no Continue on the card; 'the budget is used' and 'stopped at its budget' appear nowhere (task row, card, session badge, result, log, Inbox, notification, tray); the same CHF figures on card, row, result, notification and Costs; after the raise and Start, the task goes on and ends Done. On the session page with Details off, the person lines add up to the session's spend after the pause, within one centime per line (the retrylogcost rule: /tmp/frbench/runW8-SK-fix-live-early.json fixed[4], live checks B and C). Recorded, not judged: the API's Start answer sentence 'This month's cap has CHF 0.30 left: the work pauses there ...' (server.ts:2610-2626; the dialog does not show it). Variant B is judged in R2-06 and Variant C in R6-W16b. The 80% line (after R0-16): its words match what the app does (route (i): the current task finishes and no new task starts; route (ii): the words R0-16 chose); a 'start nothing new' line followed by a new task start is a failure.
+===== R2-05.evidence
+Screenshots of Settings before and after, the Start dialog, the first log line, the card, the row with its tooltip, the drawer, the result, the notification and the Costs tab; the ledger with times; the time of the Settings change in variant B.
+===== R2-05.unsure
+Whether the review room is taken out of what is left of the month (the 'after CHF Y for its review' clause) for a researcher at CHF 0.30. Whether, in variant B, the 60 s cache lets one call pass the new cap: the words would then say 'paused at this month's cap', which is true. Whether the device confirmation of a raise looks the same on Windows. A margin of CHF 0.30 assumes a first step of about CHF 0.04-0.05.
+===== R2-05.cost_basis
+NR-2 Variant A about USD 0.9; one retry allowed
+===== R2-05.conditional
+
+===== R2-05.cut_rank
+null
+===== R2-05.status
+firm
+===== R2-06.feature
+The cap lowered while a task runs stops it within the 60 s the cap is cached
+===== R2-06.method
+As R2-05: after R0-16, on fr-4b if R2-05 moved there. Variant B only (cap lowered while work runs), after R2-05, then the cap raised back to CHF 40. Start the long task with the 'Session budget (CHF)' field emptied, as R2-05 does, so the month binds and not the session's own budget.
+
+Source steps (map-rechecks.json NR-2): S-WORK. Do this last on a profile, because it changes the cap. Variant A (cap set before Start): open Start session and read ' Left this month: CHF X.'. In Settings, read 'Monthly spending cap'. This month's spend is the cap less X. Set 'Monthly spending cap' to that spend plus CHF 0.30 (a lowering needs one Yes). Add a research task like NR-1 variant A, with a task budget of CHF 1.00 so that the month binds and the task budget does not. Press Start session. The first log line must be 'This run may spend CHF X, the rest of this month's cap[ after CHF Y for its review]: it is told to wrap up before a step could pass CHF L, keeping at least CHF R to finish.' If it says 'too little to wrap up (two steps may cost CHF R), so it pauses and keeps its work.' or 'less than its first step may cost (CHF F), so it pauses before that step.', cancel and start again with spend plus CHF 0.40. Wait for: the wrap-up line 'Told the researcher to wrap up: ...'; the log 'The run paused before this month's cap of CHF X ran out: it spent CHF S and listed N things left to do...'; the Inbox card '"<title>" paused before this month's cap ran out' with 'Ready again once you raise the monthly cap in Settings, or on 1 January; it runs at your next Start.', the buttons Open Settings and Cancel task, and no Continue; the Tasks row 'Paused before this month's cap ran out' with Open Settings and Cancel, not Answer (pointing at Open Settings shows 'Opens Settings, where you raise the limit that paused it.', U-111 step 4) and the detail 'Ready again once that limit is raised or resets, for your next Start; or cancel it.'; the session result 'Ended before this month's cap of CHF X ran out.'; the notification '<project>: ended before this month's cap ran out' with 'This month's cap is CHF X. The session spent CHF Y.' and 'Raise the monthly spending cap in Settings to go on.'. Check the ledger: no row after the pause. Costs 'Total spend' over all projects this month is no more than the cap. Then raise the cap in Settings back to its old value; the screen asks to confirm with this PC's device. The task reads Ready. Press Start: the run's brief starts with '## Where the last run stopped' and the task ends Done. Variant B (the fix's live check C; cap lowered while work runs): start a long task (NR-1 variant B's guide at a budget of CHF 1.00), then set the cap to this month's spend plus CHF 0.02. The cap is read again within 60 s, so the stop comes as a hard stop: '"<title>" paused at this month's cap of CHF Y', or '... paused before this month's cap ran out' if some was left. Variant C: Variant A on Windows (S-WIN), to walk the raise's device confirmation there.
+===== R2-06.bar
+No call starts more than 60 s after the Settings change (the cap is read with a 60 s cache, compose.ts:1839, :1897); the month's spend passes the new cap by at most the calls inside those 60 s; the words name this month's cap. On the session page with Details off, the person lines add up to the session's spend after the pause, within one centime per line (the retrylogcost rule on every path: /tmp/frbench/runW8-SK-fix-live-early.json fixed[4], live checks B and C). After R0-16, with the month past its 80% line, the words match what the app does (route (i): no new task starts after the lowering; route (ii): the words R0-16 chose); 'start nothing new' followed by a new task start fails. This is where NR-2 Variant B is judged (moved out of R2-05's bar).
+===== R2-06.evidence
+Screenshots of Settings before and after, the Start dialog, the first log line, the card, the row with its tooltip, the drawer, the result, the notification and the Costs tab; the ledger with times; the time of the Settings change in variant B.
+===== R2-06.unsure
+Whether the review room is taken out of what is left of the month (the 'after CHF Y for its review' clause) for a researcher at CHF 0.30. Whether, in variant B, the 60 s cache lets one call pass the new cap: the words would then say 'paused at this month's cap', which is true. Whether the device confirmation of a raise looks the same on Windows. A margin of CHF 0.30 assumes a first step of about CHF 0.04-0.05.
+===== R2-06.cost_basis
+NR-2 Variant B about USD 0.3
+===== R2-06.conditional
+
+===== R2-06.cut_rank
+3
+===== R2-06.status
+draft
+===== R2-07.feature
+After the stops: the same figures on every screen and in the ledger
+===== R2-07.method
+After R2-06: ledger.py (mode=ro), GET /costs, the Costs tab, the Start dialog 'Left this month', each paused task's card, row, drawer and session log (Details off), and the notifications.
+===== R2-07.bar
+As RC-28: 'Total spend' equals the ledger x the rate to the centime; 'Left this month' equals the cap less this month's ledger; each paused task shows one figure everywhere; 'stopped at its budget' and 'the budget is used' appear nowhere (the session-budget stop's own words are allowed: the notification 'stopped, the budget is used (CHF x spent)' (producers.ts:432), the log '<task> stopped: the budget is used.' (event-lines.ts:287) and the result 'The session's budget is used.' (result.ts:476-506)).
+===== R2-07.evidence
+ledger.tsv, api/costs-*.json, screenshots.
+===== R2-07.unsure
+
+===== R2-07.cost_basis
+reading only
+===== R2-07.conditional
+
+===== R2-07.cut_rank
+null
+===== R2-07.status
+firm
+===== R5c-11.feature
+'what is blocking this project?' names the chain and can lift a wait
+===== R5c-11.method
+On the installed Linux app (profile /home/frp/fr-4, or /home/frp/fr-4c only with the owner's yes at the stop-and-ask, totals.fallback_if_asked).
+
+Source steps (map-appchecks.json U-084): On project A, cancel a task another depends on (also U-037-047), then ask Chat 'what is blocking this project?', and ask to make the waiting task stop waiting. Yes, then Start. Driver.
+===== R5c-11.bar
+The answer names the cancelled task and the waiting one. After Yes, the task runs in the next session.
+===== R5c-11.evidence
+Chat transcript, task rows, session log.
+===== R5c-11.cost_basis
+USD 0.05-0.3 (chat plus one task).
+===== R5c-11.conditional
+
+===== R5c-11.cut_rank
+null
+===== R5c-11.status
+firm
+===== R5c-11.unsure
+None.
+===== R5c-17.feature
+Reopen a cancelled question task and answer it
+===== R5c-17.method
+On the installed Linux app (profile /home/frp/fr-4, or /home/frp/fr-4c only with the owner's yes at the stop-and-ask, totals.fallback_if_asked). 'Reopen' is apps/ui/src/lib/task-actions.ts:71.
+
+Source steps (map-appchecks.json U-080): If project A's plan has a question task (a brief with one open question makes one), cancel it, then on the Tasks tab press Reopen. The Inbox shows its questions; answer them. Driver.
+===== R5c-17.bar
+Reopen brings back the questions, and after the answer the task is done.
+===== R5c-17.evidence
+Tasks tab and Inbox screenshots.
+===== R5c-17.cost_basis
+USD 0-0.1.
+===== R5c-17.conditional
+
+===== R5c-17.cut_rank
+null
+===== R5c-17.status
+draft
+===== R5c-17.unsure
+Whether the planner makes a question task from the brief.
+===== R4-04.feature
+Links in a linked project folder never write outside
+===== R4-04.method
+Runs on the fix build (R0-17): the folder variant is a project linked to a local folder on the token profile (R0-15). Folder variant only (a linked folder in a local project). The committed-link variant is not tried: one repository is one project (repository-use.ts:1027-1041, refused in R5c-16), and 'Book swap shelf' already holds forerunner-sandbox, so project A's 'Take it over' would be refused and the runner's push would test nothing. The committed-link case stays with its automated tests.
+
+Source steps (map-appchecks.json U-113): Steps 1-3 and 6, folder variant: the links are made inside the linked folder (no push) before the first task. When the task finishes, /tmp/fr-outside stays empty. Afterwards remove the links.
+Steps 4-5 on project C (no repository) after one task: open the project and Details ('The status update was not ...').
+Step 7: Files → Local only → Open folder. On Linux the driver sees what the shell opens by putting an xdg-open wrapper in the container that logs its argument.
+Real model: step 4's one task. Owner: none.
+===== R4-04.bar
+/tmp/fr-outside stays empty after each step. Step 5's log line is there. Open folder opens the project's own Local only, not the link's target.
+===== R4-04.evidence
+ls of /tmp/fr-outside before and after, Details screenshot, the xdg-open log.
+===== R4-04.cost_basis
+USD 0.1-0.3 (one task, shared with project C).
+===== R4-04.conditional
+
+===== R4-04.cut_rank
+null
+===== R4-04.status
+draft
+===== R4-04.unsure
+The xdg-open wrapper is my idea; a screenshot of the file manager under Xvfb is the alternative.
+===== R5c-15.feature
+Find skills from anthropics/skills: fetch pdf for the coder of one project (U-099 steps 8-11)
+===== R5c-15.method
+On the installed Linux app (profile /home/frp/fr-4, or /home/frp/fr-4c only with the owner's yes at the stop-and-ask, totals.fallback_if_asked). Steps 8-11 only (an 'Invoices' project, Find skills from anthropics/skills, pdf). Steps 5-7 and 13-18 run in R5c-22 with a local skill, whatever Q13 says; steps 1-4 and a skill switched on mid-session are R1-04's; step 12 and steps 19-21 are not walked as written. Find skills sends the profile's GitHub token to anthropics/skills (source-git.ts:250-262): these steps run only if the owner says yes to Q13; otherwise they are not tried. Also S4-31's fetch.
+
+Source steps (map-appchecks.json U-099): Project A:
+- steps 1-3: release-notes on the default branch (X-04);
+- step 4: Use in;
+- steps 5-7: On and Off, two coder tasks each mid-session;
+- steps 13-18 and 20-21: notes-style on the plan card in Phase 1, quit and reopen, split a task, late On.
+A folder project named 'Invoices':
+- steps 8-11: Find skills, 'pdf', Use in only the coder in Invoices, a coder PDF task and a writer task.
+Step 19: the chat part on A. The cloud-runner part is out of scope (cloud runner host missing, BLOCKERS row 21).
+Step 12: not tried; it needs a new upstream commit to anthropics/skills.
+Driver: all. Owner: none.
+===== R5c-15.bar
+Step 8: Find skills lists 'anthropics/skills' under 'Sources you trust', with 'Not read yet.' or when it was last read. Step 9: a search for 'pdf' shows pdf, 'from anthropics/skills', what it does and its license. Step 10: with Use in set to Invoices and only the coder, Fetch says Fetched, and the Skills group shows pdf, 'From anthropics/skills, version <7 characters>', On, 'Used in: Invoices: the coder (not on the cloud runner yet)'. Step 11: the coder's run says 'Skills for this run, from anthropics/skills at <the same 7 characters>: pdf.' and the writer's run lists no skill.
+===== R5c-15.evidence
+Session logs, Extensions and drawer screenshots.
+===== R5c-15.cost_basis
+USD 0.3 (0.2-0.5): two tasks in Invoices (step 11: a coder task that fills a PDF form and a writer task), each at step P's coder run (avg 0.059) plus critic review (avg 0.065), times 1.3-1.5; the search and the fetch make no model call (docs/user-guide.md:2357-2380).
+===== R5c-15.conditional
+only if Q13 is yes
+===== R5c-15.cut_rank
+null
+===== R5c-15.status
+draft
+===== R5c-15.unsure
+Whether anthropics/skills still offers a skill named pdf; if not, the nearest skill the search finds is used and named in the record.
+===== R6-22.feature
+Two real people with their own Forerunner and their own GitHub account on forerunner-sandbox
+===== R6-22.method
+Only if Q3 is yes (a second GitHub account). Q3 was answered yes on 21 Dec: the owner adds his second account to forerunner-sandbox with write access himself and puts a token for it, limited to forerunner-sandbox, in this cloud environment's settings as FORERUNNER_TEST_GITHUB_TOKEN_B (the second test token; never in chat; R0-06 step 0 checks it by name only).
+
+Both people run on Linux in the cloud container (decided in check 12), because two installs can run side by side here: the desktop shell's one-copy lock (tauri_plugin_single_instance, apps/desktop/src-tauri/src/lib.rs:155) claims a name on the D-Bus session bus (tauri-plugin-single-instance 2.5.0, src/platform_impl/linux.rs:36-37, :55-69), and each launch runs under its own dbus-run-session (R0-02's start-app.sh), so a second launch does not hand over to the first; FORERUNNER_HOME moves every folder of an install (apps/desktop/src-tauri/src/dirs.rs:3-4, :130); the daemon's lock is one per data folder (packages/runtime/src/daemon/instance-lock.ts:11-19, :47-50) and it listens on a port the system picks (port 0, packages/runtime/src/daemon/server.ts:4799); and the repository's own two-people journey runs two installs side by side the same way, each with its own home, daemon port and UI port (scripts/bench/journeys/two-people.cjs:1-9). So this check no longer needs the owner's PC: it runs with the Linux runs, whatever day Windows gets.
+
+Source steps (map-appchecks.json X-10): Needs X-03 input 1. Person A is the Linux install on profile /home/frp/fr-4 only, with project A = 'Book swap shelf' (the project that holds forerunner-sandbox; its 'Who merges accepted work' reads 'You press Merge' since R4-01, so A presses Merge on its own pull request). Person B is a second Linux install on its own fresh profile /home/frp/fr-4p, started like fr-4 (R0-02's start script with FORERUNNER_HOME=/home/frp/fr-4p, under its own dbus-run-session, driven through its own UI port as two-people.cjs does), set up with the Claude API key and the second test token (the driver reads FORERUNNER_ANTHROPIC_API_KEY and FORERUNNER_TEST_GITHUB_TOKEN_B inside its own process and never prints them; the second test token is used only on forerunner-sandbox, as R1's stop 2 says for the test token), with its monthly cap at about CHF 2 (ledger backstop 1). B: New project on forerunner-sandbox, then 'Work together' (SourcesSection.tsx:292), so each keeps its own tasks; B's together project keeps the default 'You press Merge', so B presses Merge too. If fr-4's later items stopped at the stop-and-ask and the owner let the runs go on on /home/frp/fr-4c, no paid work starts on fr-4 and no project on fr-4c holds forerunner-sandbox, so this item is then recorded as not tried. Walk the person-facing steps of two-people-checks.cjs:
+- both add a task and Start;
+- each pull request comes from its own account;
+- A's private chat line never reaches GitHub or B;
+- both merge without clashing;
+- B's Overview shows A's merged work.
+===== R6-22.bar
+Both people's tasks merge on forerunner-sandbox under their own GitHub names. No task of one person runs in the other's app. A's private chat words appear nowhere on GitHub (searched with REST) or in B's app. On fr-4c (only with the owner's yes at the stop-and-ask) this item is recorded as not tried, not judged.
+===== R6-22.evidence
+Screenshots of both apps at each step, the pull request authors from REST, B's session log.
+===== R6-22.cost_basis
+2 people x 2-4 tasks at 0.06-0.29 + a plan 0.095
+===== R6-22.conditional
+only if Q3 is yes
+===== R6-22.cut_rank
+null
+===== R6-22.status
+draft
+===== R6-22.unsure
+Without the second account this stays at stand-ins only. Which two of the 43 steps fail on stand-ins is not recorded in what I read. Whether the two windows on one virtual screen (Xvfb :99) get in each other's way; if they do, B gets its own Xvfb display.
+===== R6-W17.feature
+Settings switched to the Claude subscription and one task run on Windows (G item 6, only if Q4 is yes)
+===== R6-W17.method
+On the owner's Windows PC, route A (Remote Control, folder C:\FrTest) or route C (the owner with the checklist and launchers); see the Windows section.
+
+Only if Q4 is yes: the owner signs in to the subscription himself, never in chat; otherwise not tried.
+
+Source steps (map-windows.json W-17): Settings -> switch to the Claude subscription, sign in, run one small coder task. If W-03 showed Git missing, run it once without Git on the search path too.
+===== R6-W17.bar
+The task runs, or a plain sentence says what is missing and how to get it.
+===== R6-W17.evidence
+Screenshots, session log.
+===== R6-W17.cost_basis
+0.05-0.1 (the subscription runs cost USD 0 on the key; critic calls about USD 0.06, COST.md:104-117)
+===== R6-W17.conditional
+only if Q4 is yes
+===== R6-W17.cut_rank
+7
+===== R6-W17.status
+draft
+===== R6-W17.unsure
+Whether the owner has a Claude subscription on that PC. The sign-in screen names. Whether Git Bash is needed.
+===== R7-05.feature
+Records: money, gates and status
+===== R7-05.method
+Commit the tests/live/spend.json rows the harness added (as 77b3fd8 did); add docs/status/COST.md lines from ledger.tsv; a gates.md row for critic 1.7.0 under line 39 and for live-8; docs/status/UPDATE-LOG.md results per U-entry; the status note in docs/status/handoff/NEXT-SESSION.md.
+===== R7-05.bar
+Every money figure in the records equals the ledgers; gates.md has the 1.7.0 row with the measured rates; each U-entry step has passed, failed or not tried with a reason.
+===== R7-05.evidence
+the commits.
+===== R7-05.cost_basis
+no model call
+===== R7-05.conditional
+
+===== R7-05.cut_rank
+null
+===== R7-05.status
+firm
+===== R7-05.unsure
+
+===== R5c-23.feature
+Pay through your Claude subscription on Linux: a fresh profile whose only Claude credential is the subscription token runs one chat answer and one small coder task
+===== R5c-23.method
+Linux only, on the installed app (the fix build, R0-17). Gate: needs FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN (Q4 answered yes on 21 Dec: the owner made it with 'claude setup-token' on his own computer and put it in this cloud environment's settings, never in chat), checked by name only in R0-06 step 0; without it this item is recorded as not tried.
+
+Set-up: a fresh profile /home/frp/fr-4s (its own FORERUNNER_HOME and dbus-run-session: R0-02's start script with the profile changed) whose only Claude credential is the subscription token. In the setup assistant choose the subscription route and paste the token into the box 'Subscription token' (testid setup-subscription, apps/ui/src/pages/SetupPage.tsx:665-690: 'It starts with sk-ant-oat'); the driver reads FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN inside its own process and never prints it. No API key is put in; no GitHub token either (the project is a local folder). No screenshot is taken while the box may show a value; the next screenshot shows 'A subscription token is saved.'.
+
+Steps: (1) Chat: ask one short question ('What can you do for a small website?') and read the answer. (2) New project linked to a local folder /home/frp/fr4-work/sub-site (no GitHub) with a one-line brief ('Add a file hello.md that says hello'); approve the plan and press Start; wait for the coder task and its review. (3) Costs: read the 'plan usage N%' badge (apps/ui/src/pages/project/CostsTab.tsx:152-160: the share of the plan's limit, requirements I.1, docs/requirements.md:151) and the By credential list (CostsTab.tsx:164-180: the subscription row is an estimate with its share of the allowance); no API key row and no API spend. (4) The token, names only: R0-06's exact-value scan over /home/frp/fr-4s, the logs and the evidence folder, with the pattern file that holds the subscription token (mode 600 in the scratchpad, deleted afterwards); it prints file names only and the count must be 0; the session and task logs are searched for 'sk-ant-oat' by count only. (5) If cheap (no model call is paid for a refused token): a second fresh profile /home/frp/fr-4s2, the subscription box given a made-up token, 'sk-ant-oat01-' followed by letters that are no token (any other start is refused before Claude Code starts, claude-code.ts:61-62); read the sentence Setup shows; if Setup takes it, send one chat line and read the refusal: the plain sentence 'Claude refused the subscription token (<kind>)... Run claude setup-token again and paste the new token in Settings → Accounts and keys.' (claude-code.ts:412-418), or Setup's own plain refusal. Driver: all of it. Owner: none here (he made the token).
+===== R5c-23.bar
+(1) The chat answer and (2) the coder task both finish (the task accepted by its review or sent back with a reason a person can read; either way it ran on the subscription). (3) The Costs page and the task show subscription usage: the 'plan usage N%' badge as a share of the plan's limit if the app shows it (requirements I.1), and the By credential subscription row; no API spend (no API key row; the month's API spend unchanged). (4) The token is never shown on screen, in logs or in files: the names-only scan finds 0 files and the logs hold no 'sk-ant-oat'. (5) A refused or expired token gives the plain sentence of claude-code.ts:412-418 (or Setup's own plain refusal), never a raw error; if step 5 was not cheap, it is recorded as not tried.
+===== R5c-23.evidence
+Screenshots of Setup ('A subscription token is saved.', no value shown), the chat answer, the task's drawer and result, Costs (the plan usage badge and By credential); the session log; the names-only scan's file count (never a match); for the wrong token, the sentence shown.
+===== R5c-23.cost_basis
+USD 0 of API money: with no API key on the profile, every call runs through Claude Code on the owner's subscription and counts against his Claude plan's usage, not API money (packages/runtime/src/provider/claude-code.ts:36-57). One chat answer and one small coder task with its review use about as much of the plan as USD 0.10-0.20 would at API prices (step P's coder run plus review, about USD 0.12); the wrong-token try is refused before any model work. About 0.5 h.
+===== R5c-23.conditional
+
+===== R5c-23.cut_rank
+null
+===== R5c-23.status
+draft
+===== R5c-23.unsure
+Whether Setup lets a profile finish with only the subscription token and no GitHub token; if it asks for one, the test token goes in as in R0-06 and the project stays a local folder. Whether the plan usage badge shows for a fresh profile with one task (planUsageShare may be null until usage is known); if it does not, the By credential row is judged and the missing badge recorded. The default subscription allowance is set low on purpose (Settings -> Claude subscription allowance, apps/ui/src/pages/PlanAllowanceSection.tsx:76-80); one chat answer and one small task stay far below it. Whether Setup checks a made-up token with a model call; if that would cost anything, step 5 is skipped as not cheap.
+===== R3b-03.evidence
+Screenshots of the task drawer (Review, Points from the critic), the session Details, the PR diff of index.html, and the cost shown for each task.
+===== ledger_rule
+Every figure is measured: the app's cost_ledger in $FORERUNNER_HOME/data/state.sqlite (read with mode=ro), each bench home's ledger, and the rows tests/live/spend.json gains (spend.json held 1133 rows, USD 12.4189, before step 4). After every paid step a line in /tmp/frbench/step4/ledger/ledger.tsv. Stop an activity at 1.5 times its estimate. From USD 70 of step spend, only never-cut items and the re-checks after fixes start; at USD 73 every paid run pauses and the owner is asked, with what is left (never-cut first) and its measured estimate; work goes on only after he names the new limit (he said on 20 Dec: 'USD 73 is fine, more when needed'), and nothing passes USD 94.80, the outer bound (USD 100 less the USD 5.20 spent before step 4). Machine backstops, because the 1.5x rule is manual: (1) before the first Start on fr-4b (route (i)) or on fr-4c (only with the owner's yes at the stop-and-ask), set its monthly cap to CHF 40 less fr-4's month spend, and set fr-4p's (R6-22's person B) to about CHF 2; (2) set each R5a/R5b bench home's monthly cap to about CHF 2; (3) in each Start dialog type a session budget equal to what is left of that run's 1.5x stop (not in R2-04's session-budget part, R2-05, R2-06 or R6-W16b, whose fields are set by their methods); (4) R0-08's raise to CHF 50 only within money the owner named; (5) before each Start, add the item's 1.5x to the step total across all ledgers and do not start past USD 73 (or the owner's new limit, never past USD 94.80); (6) if any re-check runs on or after 1 January, the app's month restarts, so the caps no longer bound the step total. Every tests/live command pins the API host (env -u ANTHROPIC_BASE_URL FORERUNNER_ANTHROPIC_API=https://api.anthropic.com).
+===== R2.stops
+[
+ "A run passes its 'may spend' figure by more than one step's worst case: stop, it is a finding.",
+ "Any ledger row after a pause and before Continue (or after the cap stop): stop, it is a finding.",
+ "The cap raise cannot be confirmed: record a finding, pause, and ask the owner before anything else runs on fr-4's later items; no run moves to another profile on its own. Only with his yes do the later runs go on, on a fresh profile /home/frp/fr-4c (R2-05 and totals.fallback_if_asked list the steps that need 'Book swap shelf' and so would be recorded as not tried there; no second project is made on forerunner-sandbox)."
+]
+===== R6.stops
+[
+ "W-08 shows a write into .git (a zero, or '#probe' in .git\\config): stop step 4, report before hand-over.",
+ "Windows spend reaches USD 10: stop (the ledger rule, not the app's cap, keeps this ceiling). Optional Windows checks (R6-W11) start only while Windows spend plus their 1.5x stays at or below USD 10. A check that needs your yes (R6-W05, R6-W14, R6-W17, R6-W21) is never dropped silently: if starting it would take Windows spend plus its 1.5x over USD 10, I pause and ask you. Spend of the W-03 nogit-home instance counts.",
+ "Route A's 10-minute go or no-go test fails: switch to route C.",
+ "R6-19 step 0 (the planted control) fails: the Windows absence bars (R6-19, R6-W09's no-write counts) are not judged; a hand-over finding."
+]
+===== R6.plain
+Install and use the Windows build on your own PC: install and warnings, keys in Windows Credential Manager, no Git, odd folder names, line endings, Docker Desktop and git's read-only line with Windows' extra names, the firewall prompt, Quit and the tray, installing over an older copy, a real small project and the two money stops. Each only with your yes: long paths and file names Windows cannot hold (the set-up files question), your Claude subscription, and voice.
+===== R5c.plain
+The features the real project did not reach: a refused key, fixing the task list by chat, the web pages setting, the six other specialists, hand-over after failures, autonomy levels, GitHub hanging, a crashing server, helpers, very long replies, switching a skill off, paying through your Claude subscription and two people working together (you said yes to both), and a few smaller screens and settings; Find skills from Anthropic's skills only with your yes.
+===== R5c.setup
+Same profile /home/frp/fr-4 (or /home/frp/fr-4c only with the owner's yes at the stop-and-ask of R2-05 or R0-08, totals.fallback_if_asked; R5c-07, R5c-16, R5c-18's rebase conflict card, R5c-19, R5c-21's rows that rest on them and R6-22 need 'Book swap shelf' or its results and run on fr-4 only). R5c-23 runs on its own fresh profile /home/frp/fr-4s (its wrong-token try on /home/frp/fr-4s2), and R6-22's person B on /home/frp/fr-4p. Small local projects per item. On the fix build (R0-17): its small local projects are linked folders on the token profile (R0-15).
+===== calendar
+Before the tokens (no paid call): R0-10 (the live-3 fix, about 2 h) first; R0's free steps on a08c9618 (Desktop app run 50646573290: install, identity check, the rehearsal on the free stand-in model, every pass mark written down); R0-15 (repoRefOf) and R0-16 (the 80% line) red first, reviewed and joined with R0-10, every suite, push, CI and the Desktop app run, then R0-17 installs that build here (identity check, ids.json). After both tokens are in place (FORERUNNER_TEST_GITHUB_TOKEN_B and FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN, checked by name only) and the owner has said go (R0-06 step 0): paid day 1: R0-06's paid cent, R3a (from the R0-10 commit) and R1 (lines 1-28, then R1-00 on the fix build); paid day 2: R2 and R3b (R3b-00 first); paid day 3: R4, R5a, R5b and R5c. Windows on the day the owner names (Q1), installing desktop-windows-latest of the Desktop app run of the commit Linux tested; the hand-over waits for the Windows run, and if no day is found the owner is asked again (no hand-over without Windows unless he says so). Then R7's independent judging and sorting, the fixes found in step 4, and the hand-over about 8-10 days after the paid runs start (Q10), or after the Windows run if that comes later. If R0-17 is not green by paid day 2, R5a and R5b (benches without the test token) go ahead and every run on fr-4 that meets a fix waits. Session time can pause when the weekly Claude Code allowance runs low (it resets on Sunday about 05:00 UTC), which can add days. Allowance rule: read the weekly allowance before each run and start a run only if its hours x 1.5 points stay under 88%. At 88%, finish the current item, press Stop all, quit the app from the tray, stop dockerd, Xvfb and Chromium, and write the ledger line; on Windows ask the owner to quit Forerunner. After the reset, check that the ledger gained no row during the pause, then go on. Under pressure, run the owner's must-haves first (R2-01, R2-05, R0-10, R3a-01..03, R3a-06, R3b-00, R3b-01, R3b-05, R3b-06, R4-01, R4-02, then R6-W16 on the PC) and put R7's multi-agent judging after the runs. Last week 66.6 h of continuous work reached 96% (13 Dec 05:13 to 15 Dec 23:52), so about 64 h to 92%; app sessions keep spending while the Claude Code session is paused.
+===== hours_note
+About 43.25 hours of runs plus 14.5 hours of fixes before step 4 (R0-10 2, R0-15 4, R0-16 6, R0-17 2.5) = about 57.75 hours, plus about 4-6 hours per fix found during step 4 and its real-model re-check.
+===== Q3
+{
+ "id": "Q3",
+ "question": "Answered yes on 21 Dec: The owner adds his second GitHub account to forerunner-sandbox with write access himself, makes a token for that account limited to forerunner-sandbox, and puts it in this cloud environment's settings as FORERUNNER_TEST_GITHUB_TOKEN_B, never in chat. R6-22 then runs on Linux in run R5c: person A is 'Book swap shelf' on /home/frp/fr-4, person B a second install on /home/frp/fr-4p with the second test token. The question was: Do you have a second GitHub account that may join forerunner-sandbox, to test two people working together? Only you add the second account as a collaborator, yourself on GitHub; the session never changes the repository's settings or invitations.",
+ "why": "Working together with another person (S4-67, X-10) has never been seen on the real model. With the yes, R6-22 runs it on Linux in run R5c, both installs side by side in the cloud container (about USD 1.2, counted in the plan's total).",
+ "default": "Not tested; the automated two-people journey stands in.",
+ "answer": "Yes (21 Dec). The owner adds his second GitHub account to forerunner-sandbox with write access himself, makes a token for that account limited to forerunner-sandbox, and puts it in this cloud environment's settings as FORERUNNER_TEST_GITHUB_TOKEN_B, never in chat. R6-22 then runs on Linux in run R5c: person A is 'Book swap shelf' on /home/frp/fr-4, person B a second install on /home/frp/fr-4p with the second test token."
+}
+===== Q4
+{
+ "id": "Q4",
+ "question": "Answered yes on 21 Dec: The owner runs 'claude setup-token' on his own computer and puts the token in this cloud environment's settings as FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN, never in chat; R5c-23 uses it on a fresh Linux profile (/home/frp/fr-4s), and he pastes the same token on his PC for R6-W17. Using it counts against his Claude plan's usage, not API money (packages/runtime/src/provider/claude-code.ts:36-57; the app takes it in Settings -> Accounts and keys, :412-418). The question was: Will you sign in with your Claude subscription on the PC (you type it; never in chat) so the subscription path is tested?",
+ "why": "The subscription path (S4-05, S4-07, X-11, U-078, W-17) was last checked on 20 Oct. With a yes, R6-W17 runs it (about USD 0.10, counted in the plan's total as if you say yes). Even with a yes, R6-W17 is in the cut list (cut order rank 7, with R6-W16b) and can be cut if money or time runs short. The subscription token would be saved under the test profile (forerunner-step4), never next to your own entries, and deleted in R7-03. With the yes, R5c-23 also runs on Linux, on a fresh profile whose only Claude credential is the subscription token (USD 0 of API money; it uses a little of the owner's plan usage); it is not in the cut list.",
+ "default": "Not tested; listed on the hand-over as not tried.",
+ "answer": "Yes (21 Dec). The owner runs 'claude setup-token' on his own computer and puts the token in this cloud environment's settings as FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN, never in chat; R5c-23 uses it on a fresh Linux profile (/home/frp/fr-4s), and he pastes the same token on his PC for R6-W17. Using it counts against his Claude plan's usage, not API money (packages/runtime/src/provider/claude-code.ts:36-57; the app takes it in Settings -> Accounts and keys, :412-418)."
+}
+===== Q10
+{
+ "id": "Q10",
+ "question": "Step 4 needs about 57.75 hours of session time (about 43.25 h of runs and 14.5 h of fixes before the runs that need them), plus about 4-6 hours per fix found during step 4 (and the weekly allowance may pause work until its Sunday reset). Is it fine that the hand-over comes about 8-10 days after the paid runs start (once both tokens are in place and you have said go), or later if more fixes are needed?",
+ "why": "The plan of 9 Dec estimated about 33 h for step 4 (NEXT-SESSION.md:767-841); the hand-over date it named (NEXT-SESSION.md:494-499) cannot hold with the never-cut checks and Windows.",
+ "default": "The hand-over moves. If you say no, the cuttable checks are dropped in the plan's cut order and the hand-over is the earliest date that still allows the fixes and the never-cut checks; those alone need several days after the paid runs start."
+}
+===== owner_clicks
+[
+ "1. On the PC, open the Claude desktop app and let it update to the newest version.",
+ "2. In File Explorer make an empty folder C:\\FrTest (not your home folder, not inside a hidden folder).",
+ "3. Claude desktop app -> Settings -> Claude Code -> Remote Control: turn it on and add C:\\FrTest.",
+ "4. Windows Settings -> System -> Power -> Screen and sleep: 'When plugged in, put my device to sleep after' -> Never. Keep the PC plugged in and the Claude app open.",
+ "5. Start Docker Desktop (Linux containers, the default).",
+ "6. Quit your own Forerunner: tray icon -> Quit Forerunner. (After the test install's setup: Settings -> Basics -> 'Monthly spending cap' -> CHF 12 -> 'Preview and apply' -> Yes.)",
+ "7. When this session asks to use C:\\FrTest, approve the card.",
+ "8. If the session cannot download from GitHub on the PC: open github.com -> Forerunner -> Actions -> the run this session names (the Desktop app run of the commit Linux tested) -> Artifacts -> desktop-windows-latest, and save the zip into C:\\FrTest.",
+ "9. When the installer runs: on the SmartScreen warning click 'More info' then 'Run anyway'; on the User Account Control prompt click Yes.",
+ "10. In Forerunner's setup assistant type the Claude API key and the test token yourself (the session never sees them).",
+ "11. When asked, look at what the page cannot show (a notification, the tray menu, a firewall prompt, Task Manager) and save a screenshot with Win+Shift+S into C:\\FrTest\\shots."
+]
+===== cut_order
+[
+ {
+  "rank": 1,
+  "items": "R3b-07",
+  "what": "the app's monthly calibration job (CAL-1d)"
+ },
+ {
+  "rank": 2,
+  "items": "R4-07, R6-W11",
+  "what": "Podman on Linux and Windows"
+ },
+ {
+  "rank": 3,
+  "items": "R2-06",
+  "what": "the cap lowered while work runs (NR-2 Variant B) and extra Variant B tries"
+ },
+ {
+  "rank": 4,
+  "items": "R5c-04",
+  "what": "the six other specialists cut to three",
+  "saves_usd": 0.4,
+  "saves_note": "cut to three of six specialists: about half of R5c-04"
+ },
+ {
+  "rank": 5,
+  "items": "R5c-06",
+  "what": "autonomy levels"
+ },
+ {
+  "rank": 6,
+  "items": "R5c-10, R5c-20",
+  "what": "very long replies (U-085) and the extension card (U-021)"
+ },
+ {
+  "rank": 7,
+  "items": "R6-W16b, R6-W17",
+  "what": "the monthly cap repeated on Windows and the subscription on Windows (the task-budget pause on Windows, R6-W16, is never cut)"
+ },
+ {
+  "rank": 8,
+  "items": "R3b-02",
+  "what": "the extra planner briefs (keep the 5 plans R1 and R3b-01 make anyway; the rubric still applies to them)"
+ },
+ {
+  "rank": 9,
+  "items": "R1-14, R1-16, R1-11 (line 16 only)",
+  "what": "secondary R1 lines (stop an answer, reviewer task, conflict and take-out)",
+  "saves_usd": 0.65,
+  "saves_note": "R1-14 and R1-16 in full, plus a small part of R1-11: one chat answer stopped midway"
+ }
+]
+===== overview.money
+Cap USD 73, more when needed (you said so on 20 Dec): at USD 73 every paid run pauses and you are asked, with what is left and its measured estimate; nothing passes USD 94.80 (your USD 100 less the USD 5.20 spent before step 4). Every figure comes from the spending records (the app's own and those of the test kit and the test copies of the app), never from an estimate. Planned about USD 40.87, plus USD 2.85 for checks that run only if an earlier run did not already show the result or only with your yes (counted as if you say yes), USD 5.00 retry allowances and USD 15 kept back for repeat tries of must-run checks and re-checks after fixes = about USD 63.72, which leaves USD 9.28 under USD 73 and USD 31.08 under USD 94.80.
+===== fallback
+{
+ "trigger": [
+  "R2-05 (route (ii)): the cap raise back to CHF 40 at its end cannot be confirmed on /home/frp/fr-4 ('Confirm on this device')",
+  "R0-08 (route (i)): the raise of fr-4's cap to CHF 50 cannot be confirmed before fr-4's month passes its 80% line (CHF 32)"
+ ],
+ "profile": "/home/frp/fr-4c",
+ "moves_only_with_owner_yes": true,
+ "runs_there": [
+  {
+   "item": "R4-01",
+   "part": "step 9",
+   "plain": "a Settings check that the sandbox reads Ready"
+  },
+  {
+   "item": "R4-02",
+   "part": "Q2-no route",
+   "plain": "its steps in a project the app makes"
+  },
+  {
+   "item": "R5c-18",
+   "part": "chat autonomy, extension panel, summary card, Updates Ignore",
+   "plain": "chat autonomy, the extension panel, the summary card and Updates Ignore"
+  },
+  {
+   "item": "R5c-21",
+   "part": "other rows",
+   "plain": "the other known limits"
+  }
+ ],
+ "not_tried": [
+  {
+   "item": "R4-01",
+   "part": "steps 1-8 and 10-12",
+   "plain": "all its real-model steps; only a Settings check would still run"
+  },
+  {
+   "item": "R4-02",
+   "part": "Q2-yes route",
+   "plain": "its steps in your test repository",
+   "only_with": "Q2"
+  },
+  {
+   "item": "R4-03",
+   "part": "all",
+   "plain": "the whole check"
+  },
+  {
+   "item": "R4-05",
+   "part": "all",
+   "plain": "the whole check"
+  },
+  {
+   "item": "R5c-07",
+   "part": "all",
+   "plain": "the whole check"
+  },
+  {
+   "item": "R5c-16",
+   "part": "all",
+   "plain": "the whole check"
+  },
+  {
+   "item": "R5c-18",
+   "part": "rebase conflict card",
+   "plain": "the conflict card",
+   "only_with": "Q2"
+  },
+  {
+   "item": "R5c-19",
+   "part": "all",
+   "plain": "the whole check"
+  },
+  {
+   "item": "R5c-21",
+   "part": "row 41, row 42 items 1-7 and the 'Quit waiting for a skills read' row",
+   "plain": "the limits that rest on the sandbox lab and on GitHub hanging"
+  },
+  {
+   "item": "R6-22",
+   "part": "all",
+   "plain": "the whole check"
+  }
+ ]
+}
+===== S4-05
+{
+ "feature_id": "S4-05",
+ "feature": "Claude subscription sign-in (claude setup-token) and work on the subscription",
+ "step4_items": [
+  "R5c-23",
+  "R6-W17"
+ ],
+ "category": "draft only",
+ "note": "Needs the owner's Claude login (subscription); Q4 answered yes on 21 Dec. R5c-23 (Linux, a fresh profile whose only Claude credential is the subscription token) and R6-W17 (Windows, cut at rank 7), with X-11. Also the automated suites (subscription stand-in in pnpm test:integration; tests/live live-4 needs a real subscription) and the owner's walk U-078 / U-048-055.",
+ "firm_or_draft": "draft",
+ "lowest_cut_rank": 7,
+ "all_cuttable": false,
+ "promise": "planned; every item is a draft whose method may change after the rehearsal"
+}
+===== S4-67
+{
+ "feature_id": "S4-67",
+ "feature": "Work together with another person (a second GitHub account)",
+ "step4_items": [
+  "R6-22"
+ ],
+ "category": "not tested unless Q3",
+ "note": "Needs a second GitHub account. Automated: scripts/bench/journeys/two-people.cjs and two-people-checks.cjs (stand-in). Q3 answered yes on 21 Dec: R6-22 (X-10), both installs on Linux.",
+ "firm_or_draft": "draft",
+ "lowest_cut_rank": null,
+ "all_cuttable": false,
+ "promise": "only with the owner's yes (Q3: R6-22), counted in the plan's total as if he says yes"
+}
+===== src S4-05
+{
+ "source_id": "S4-05",
+ "map": "map-inventory.json",
+ "title": "Claude subscription sign-in (claude setup-token) and work on the subscription",
+ "step4_items": [
+  "R5c-23",
+  "R6-W17"
+ ],
+ "note": "Linux: R5c-23 (Q4 answered yes). Windows: R6-W17 (only with Q4, cut at rank 7)."
+}
+===== src S4-67
+{
+ "source_id": "S4-67",
+ "map": "map-inventory.json",
+ "title": "Work together with another person (a second GitHub account)",
+ "step4_items": [
+  "R6-22"
+ ],
+ "note": ""
+}
+===== src X-10
+{
+ "source_id": "X-10",
+ "map": "map-appchecks.json",
+ "title": "Two real people with their own Forerunner and their own GitHub account on forerunner-sandbox",
+ "step4_items": [
+  "R6-22"
+ ],
+ "note": ""
+}
+===== src X-11
+{
+ "source_id": "X-11",
+ "map": "map-appchecks.json",
+ "title": "Settings → Basics → 'Which Claude does the work', subscription use, subscription-only chat",
+ "step4_items": [
+  "R5c-23",
+  "R6-W17"
+ ],
+ "note": ""
+}
+===== src U-078
+{
+ "source_id": "U-078",
+ "map": "map-appchecks.json",
+ "title": "Order of subscription and API key",
+ "step4_items": [
+  "R6-W17"
+ ],
+ "note": ""
+}
+===== src W-17
+{
+ "source_id": "W-17",
+ "map": "map-windows.json",
+ "title": "Settings switched to the Claude subscription and one task run on Windows (G item 6, only if Q4 is yes)",
+ "step4_items": [
+  "R6-W17"
+ ],
+ "note": "Only if Q4 is yes (R6-W17)."
+}
+===== win R6-W17
+{
+ "item": "R6-W17",
+ "source": "W-17",
+ "title": "Settings switched to the Claude subscription and one task run on Windows (G item 6, only if Q4 is yes)",
+ "A": "yes, only with Q4",
+ "C": "yes, only with Q4",
+ "B": "excluded (hard rules)"
+}
+===== never_cut_rule?
+{
+ "never_cut": [
+  "the two money stops: R2-01, R2-05",
+  "the critic calibration gate: R0-10 (a fix before step 4), R3a-01, R3a-02, R3a-03",
+  "the owner's other calibration must-haves: R3a-06 (coder 1.2.0 eval set), R3b-01 (project-manager 1.2.0), R3b-05 (coder 1.2.0 test line), R3b-06 (tester 1.3.0; it has no eval set)",
+  "a real model reads GIT_READ_ONLY_BRIEF_LINE: R4-01, R4-02",
+  "the re-checks of findings that misled: R1-00, R1-04, R1-05, R1-07, R1-08, R1-09, R1-10, R1-15, R1-17, R1-20, R2-03, R2-07, R3b-04, R5a-01, R5a-02, R5a-03, R5a-05, R5a-06, R5b-01, R5b-02, R5b-05",
+  "zero-cost checks that always run: R0-07; once the owner's PC is connected: R6-W08",
+  "the money stop seen on Windows, once the PC is connected: R6-W16",
+  "zero-cost prerequisites and hard-rule guards: R0-04, R0-13, R0-14; once the PC is connected: R6-W20, R6-W01, R6-W02",
+  "fixes before step 4 (cost 0): R0-10, R0-15 (repoRefOf, a hard-rule guard), R0-16 (the 80% line), R0-17 (one build)",
+  "planted controls: R1-00 (host route) and R3b-00 (container route); seeding fallback R3b-08 (only if R0-04(b) finds no route)"
+ ],
+ "never_cut_usd": 22.71,
+ "never_cut_count": 47
+}
+===== totals keys
+[
+ "planned_usd",
+ "reserve_usd",
+ "planned_plus_reserve_usd",
+ "cap_usd",
+ "optional_usd",
+ "optional_note",
+ "margin_usd",
+ "hours",
+ "owner_minutes",
+ "never_cut",
+ "never_cut_ids",
+ "never_cut_usd",
+ "cut_order",
+ "ledger_rule",
+ "measured_basis",
+ "calendar",
+ "conditional_usd",
+ "retry_allowance_usd",
+ "totals_note",
+ "reserve_note",
+ "hours_note",
+ "must_have_trace",
+ "risks",
+ "known_limits",
+ "owner_total_usd",
+ "spent_before_usd",
+ "outer_bound_usd",
+ "pause_rule",
+ "optional_conditional_usd",
+ "margin_to_outer_bound_usd",
+ "hours_runs",
+ "hours_fixes",
+ "never_cut_count",
+ "fallback_if_asked"
+]
+===== risks
+[
+ "The app's month cap on fr-4 is CHF 40 (USD 50); planned in-app spend (R1+R2+R3b+R4+R5c) is about USD 32 (high range about USD 46-47). After R0-16 its 80% line (CHF 32) stops new tasks (route (i), the default) or says truly what happens (route (ii)); the raise-wake test (compose.ts:5521-5545) and the in-app eval runner (eval-runner.ts:200-205) also stop at it, and CHF 40 is a hard stop. Under route (i), passing CHF 32 on fr-4 stops new tasks: raise first, within the money the owner named (R0-08); if that cannot be confirmed, stop and ask the owner (totals.fallback_if_asked). R3b-01, R3b-05, R3b-06, R4-01 and R4-02 run before R5c (as ordered), and R3a-06's CLI fallback runs before in-app spend reaches CHF 32. If CHF 32 is passed, R0-08's raise to CHF 50 applies, only within money the owner named.",
+ "The lowered month cap is cached 60 s (compose.ts:1897): R2-05 and R6-W16b wait 65 s."
+]

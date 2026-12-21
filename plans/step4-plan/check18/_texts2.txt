@@ -1,0 +1,137 @@
+=== PQ9
+{
+"id": "Q9",
+"topic": "Changes on your PC",
+"question": "Which of these changes may I make on your PC? Each has an undo at the end, and you can refuse any one.",
+"list": [
+"the sleep setting (so the PC stays awake)",
+"Remote Control turned on, with the folder C:\\FrTest shared",
+"the folder C:\\FrTest itself",
+"a setting that points the test at its own profile, so your data is left alone",
+"Windows Credential Manager entries named forerunner-step4",
+"the test build installed over yours, and your build put back afterwards",
+"the uninstall and reinstall cycle of the test install: the app is removed and put back; your projects, settings and keys stay, but the uninstall also deletes downloads in the install folder, such as voice; if you have voice there, you choose first: a copy kept and put back, or that uninstall skipped",
+"the DevTools port on the test install: a local connection that lets the test drive the app's window, open only during the walk and closed at the end; while it is open, any program on your PC could drive the window",
+"Docker Desktop switched to Windows containers and back",
+"the sandbox image removed, if its download must be seen",
+"Focus (Do Not Disturb) turned off, so notifications show",
+"a drive letter X: pointed at a folder",
+"a folder in your OneDrive",
+"the firewall rule removed and added again",
+"Podman installed",
+"using a standard Windows account, if you already have one",
+"the voice download in the test install's folder, only if you say yes to voice"
+],
+"why": "Your rule: nothing changes on your PC without your yes to that change.",
+"default": "I show you this list again before the Windows set-up starts and make only the changes you approve then. A check whose change you refuse is recorded as not tried."
+}
+=== Q9
+{"id": "Q9", "question": "May step 4 make each of these changes on your PC (each has its undo in R7-03, and you can refuse any one; R6-W20 records your answers): sleep setting; Remote Control on and C:\\FrTest shared; C:\\FrTest itself; the FORERUNNER_HOME user variable; Credential Manager entries under forerunner-step4; the test MSI installed over your build and your old build reinstalled; the uninstall and reinstall cycle of the test install (R6-W13: the app is removed and put back; your projects, settings and keys stay, but the uninstall also deletes what was downloaded into the install folder, such as voice; if you have voice there, you choose first: a copy kept and put back, or that uninstall skipped); the DevTools port on the test install (a local connection that lets the test drive the app's window; opened only during the walk and closed at the end; while it is open, any program on your PC could drive the window); Docker Desktop switched to Windows containers and back (W-07); the runner image removed, if W-07's download must be seen; Focus (Do Not Disturb) turned off, so notifications show (W-12); a drive letter pointed at a folder (subst X:, W-04); a folder in your OneDrive (W-19); the firewall rule removed and re-added (W-10); Podman (W-11); using a standard Windows account, if you already have one (W-18); the voice download in the test install's folder, only with Q8 (R6-W21)?", "why": "The hard rule: Windows work happens only with your approval of each change to your PC.", "default": "If you don't answer now, I show you this list again before the Windows set-up starts and make only the changes you approve then. A check whose change you refuse is recorded as not tried."}
+=== PQ10
+{"id": "Q10", "topic": "Time", "question": "Step 4 needs about 59.25 hours of session time: about 44.75 hours of runs and 14.5 hours of fixes first, plus about 4–6 hours for each fault found during step 4. The weekly allowance may pause work until it resets on Sunday. Is it fine that the hand-over comes about 8–10 days after the paid runs start, or after the Windows run if that comes later, or later if more fixes are needed?", "why": "The fixes and the checks that must run don't fit in fewer days.", "default": "The hand-over moves. If you say no, I drop the checks that may be cut, in the order listed under 'If money or time runs short', and hand over at the earliest date that still allows the fixes and the must-run checks. Those alone need several days after the paid runs start."}
+=== Q10
+{"id": "Q10", "question": "Step 4 needs about 59.25 hours of session time (about 44.75 h of runs and 14.5 h of fixes before the runs that need them), plus about 4-6 hours per fix found during step 4 (and the weekly allowance may pause work until its Sunday reset). Is it fine that the hand-over comes about 8-10 days after the paid runs start (once both tokens are in place and you have said go), or after the Windows run if that comes later, or later if more fixes are needed?", "why": "The plan of 9 Dec estimated about 33 h for step 4 (NEXT-SESSION.md:767-841); the hand-over date it named (NEXT-SESSION.md:494-499) cannot hold with the never-cut checks and Windows.", "default": "The hand-over moves. If you say no, the cuttable checks are dropped in the plan's cut order and the hand-over is the earliest date that still allows the fixes and the never-cut checks; those alone need several days after the paid runs start."}
+=== PQ4.answer
+Yes. You run 'claude setup-token' on your own computer and put the token in this cloud environment's settings as FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN, never in chat. I use it on a fresh test profile here on Linux, and you paste the same token on your PC for the Windows check. It uses a little of your Claude plan's usage, not API money.
+=== row
+{"area": "Install and setup", "feature": "Pay through your Claude subscription", "status": "tested (draft method)", "items": ["R5c-23", "R6-W17"], "must_run": false, "platforms": "Linux and Windows", "how": "On Linux, a fresh test profile with only your subscription token runs one chat answer and one task; on your PC one task too, cut first if money runs short.", "why_not": ""}
+=== row
+{"area": "Money and limits", "feature": "Subscription allowance: Forerunner's share of your Claude subscription", "status": "not tested in step 4", "items": [], "must_run": false, "platforms": "Linux and Windows", "how": "", "why_not": "Reaching the allowance would use most of your Claude plan; tests with a stand-in subscription cover it. Its share on Costs is read in the subscription check."}
+=== pre_step4_fixes
+[
+{
+"id": "R0-10",
+"short": "the calibration test kit (live-3 counts)",
+"title": "The calibration test kit counts the right tasks (live-3 helper filter), red first with an offline unit assertion",
+"why": "live-3 expects 20 coder and 40 tasks but each set holds 32 (12 helper cases); it fails before any model call, so the critic and coder calibration must-haves cannot run (live-3-phase3.live.test.ts:174, :233; eval-sets.test.ts:27-36). The count fix is done and accepted by an independent review (calibrationSets(), commit 1eb7b36c); live-8 for R3a-02 and R3a-03 (and optionally live-9 for R3a-06) is a separate free test-only change (branch fix/s4-live8), built and dry-run offline before the tokens; without it R3a-02 and R3a-03 are recorded as not tried.",
+"before_runs": "R3a (R3a-01, R3a-02, R3a-03, R3a-06's live-9 route); first, before the tokens arrive",
+"hours": 2.0,
+"default": "fixed first",
+"kind": "test-only (tests/live); no new build"
+},
+{
+"id": "R0-15",
+"short": "repoRefOf (the test token stays on forerunner-sandbox)",
+"title": "repoRefOf: a linked folder's path is never read as a GitHub owner/name, red first",
+"why": "On a profile with the test token a project linked to a local folder sends token-bearing requests to api.github.com/repos/fr4-work/<name> (intake.ts:792-808, :1304-1310; compose.ts:3095-3114): the hard rule allows the token only on forerunner-sandbox.",
+"before_runs": "R1-00, R2-04, R3b-01, R3b-04, R4-04 and R5c's local projects (every linked-folder project on a token profile)",
+"hours": 4.0,
+"default": "fixed first",
+"kind": "product fix; joined in R0-17"
+},
+{
+"id": "R0-16",
+"short": "the 80% line tells the truth",
+"title": "The 80% line of the monthly cap and a project budget tells the truth (the current task finishes, no new task starts, and the words say so), red first on the real daemon",
+"why": "Before the fix, loop.ts:865-870 raised its warning ('finish the current task, start nothing new') only on the agent loop's in-process emitter, which nothing read, so nothing showed it and new tasks kept starting (runner.ts:2934-2938 never read it); requirements.md:155 (I.5) promises the stop. It misleads (the 9 Dec rule). The fix (branch fix/s4-eighty, accepted by an independent review, joined in R0-17) stops new tasks at the line and says so in the session log, the Inbox and the end notice.",
+"before_runs": "R2-04, R2-05, R2-06, R6-W16b",
+"hours": 6.0,
+"default": "fixed first",
+"kind": "product fix; joined in R0-17"
+},
+{
+"id": "R0-17",
+"short": "one build with the fixes, installed",
+"title": "One build with the fixes: every suite, push, CI and the Desktop app run green, installed on Linux; Windows installs the same run",
+"why": "A fix needs a new commit, CI, a new Desktop build and a reinstall before the runs that meet it; Windows must install the build Linux tested.",
+"before_runs": "R1-00, R2, R3b, R4, R5c, R6",
+"hours": 2.5,
+"default": "fixed first",
+"kind": "build and install"
+}
+]
+=== plain-fixes
+[
+{
+"id": "R0-10",
+"title": "The calibration test kit counts the right tasks",
+"why": "The test kit that calibrates the reviewer and the coder expects 20 coder tasks and 40 in all, but each set now holds 32 (12 of them helper tasks), so it stops before the first model call. Without this fix the calibration you asked for can't run. It changes test code only, so no new app build is needed. The count fix is done and accepted. The reviewer-skill checks are a separate free test change, tried offline before your tokens; if they are not ready, those two checks are reported as not tried.",
+"before": "the reviewer calibration run; first, before your tokens arrive",
+"hours": 2.0
+},
+{
+"id": "R0-15",
+"title": "The test token stays on forerunner-sandbox",
+"why": "When a project is linked to a folder on the computer, the app reads the folder's path as if it were a GitHub repository name and sends requests with the GitHub token to that made-up repository. For a person, the plan can then wait on the wrong repository's files; for step 4 it would break your rule that the test token is used only on forerunner-sandbox.",
+"before": "every project linked to a local folder on the test profile: the real project's linked-folder check, the money stops, the calibration inside the app, the sandbox lab and the targeted checks",
+"hours": 4.0
+},
+{
+"id": "R0-16",
+"title": "The 80% money line tells the truth",
+"why": "At 80% of the monthly cap or a project's budget, the app raised a warning only inside itself: nothing showed it, and new tasks kept starting. The requirements promise the stop. The fix, accepted by an independent review, makes new tasks wait: the current task finishes, no new one starts, and the session log, the Inbox and the end notice say so.",
+"before": "the money-stop runs on Linux and Windows",
+"hours": 6.0
+},
+{
+"id": "R0-17",
+"title": "One app build with the fixes",
+"why": "Every test suite, GitHub's checks on Linux and Windows, and a new app build, installed here on Linux. Windows installs the build of the same commit.",
+"before": "the runs that meet the fixes",
+"hours": 2.5
+}
+]
+=== R2.setup
+Same profile and project as R1 (Book swap shelf), plus a local project 'Swap flyer' for the project and session budgets. The monthly-cap items come last and the cap is raised back to CHF 40 through Settings ('Confirm on this device'). R2 runs on the fix build (R0-17). R0-16 chose its route (i); as in its accepted fix, a session started past the month's 80% line ends at once, so R2-05 and R2-06 run on /home/frp/fr-4b (the expected route; see R2-05).
+=== R2.stops[2]
+The cap raise cannot be confirmed: record a finding, pause, and ask the owner before anything else runs on fr-4's later items; no run moves to another profile on its own. Only with his yes do the later runs go on, on a fresh profile /home/frp/fr-4c (R2-05 and totals.fallback_if_asked list the steps that need 'Book swap shelf' and so would be recorded as not tried there; no second project is made on forerunner-sandbox). Whatever he answers, R2-07, R5c-16, R5c-19 and R5c-20 run on fr-4 (they make no model call, and a reached cap stops only model calls; totals.fallback_if_asked.runs_anyway); R2-06 (route (ii) only) runs on fr-4c, last there, only with his yes, else it is not tried; on route (i) R2-06 runs on the route (i) profile in swap-money, as written. If he says no, the items that need a model call on fr-4 wait until its cap can be raised (tried again after each fix), else they are reported as not tried (totals.fallback_if_asked.if_no).
+=== R2-05 Variant A only ctx
+...'), cancel the run, wait 65 s and start again; count that as a note on the 60 s cache, not as a failed stop. (DynamicCaps caches the caps for 60 s per human and project, packages/runtime/src/daemon/compose.ts:1897; a settings change does not clear it, only roomFor does, compose.ts:1875, :5540.)
+
+Variant A only, on the Book swap shelf project, after R2-01 to R2-04. Research task as R2-01 with the file swap/ics-more.md and a task budget of CHF 1.00. Corrected start (the source steps say only 'Press Start session'): In the Start dialog, empty the 'Session budget (CHF)' field (it is filled with the project's session budget, CHF 5.00 by default: packages/runtime/src/daemon/compose.ts:5143-5174 and apps/ui/src/pages/project/StartSessionDialog.tsx:412-416), because any figure above 'Left this month' is refused there and Start stays greyed (StartSessionDialog.tsx:309-324, :453, :811). Do not type 0.30 either: that would make the session's own budget the limit, with its own 80% no-new-work l
+=== R0-10.method
+Status (check 17): the live-3 count fix is done and accepted by an independent review (calibrationSets() in tests/live/src/calibration-sets.ts, commit 1eb7b36c; joined in R0-17). It covers only the live-3 counts. live-8 for R3a-02 and R3a-03 (and, if it fits, live-9 for R3a-06's primary route) is built before the tokens as a separate free test-only change (branch fix/s4-live8), each with an offline dry run that makes no model call, then an independent review. R3a-02 and R3a-03 run only once live-8 has passed its dry run and review; otherwise they are recorded as not tried. If live-9 is not built, R3a-06 uses its fallback (the CLI watch). R0-10 stays firm and never cut, at USD 0.
+
+Verification 20 Dec: Scope extended. (1) live-3: filter helper cases as packages/runtime/src/jobs/calibration.ts:379-383 does, and derive the counts from the set instead of hard-coding 20 and 40. (2) live-8 (critic skill cases, R3a-02/03). (3) A coder eval-set route for R3a-06: a new tests/live/test/live-9-coder-evals.live.test.ts that builds LoopEvalRunner (packages/runtime/src/models/eval-runner.ts:230, maxTasks at :215, :262) on the metered live provider with the container sandbox port; or, with no new harness, the CLI route `fr models watch --evals` (packages/runtime/src/models/watch-cli.ts:23-48, cli/main.ts:458). Each new or changed harness gets an offline dry run that makes no model call. Cost USD 0. Every live command pins the API host (env -u ANTHROPIC_BASE_URL FORERUNNER_ANTHROPIC_API=https://api.anthropic.com).
+
+A fix before step 4 (pre_step4_fixes; the session lead's decision 3: normal development work under AGENTS.md, no owner question). Red first: a new offline unit test tests/live/test/calibration-sets.test.ts asserts that the calibration sets live-3 uses hold 20 coder tasks and 40 tasks in all, no task tagged helper, and the golden ids coder-001..coder-020; it fails at a08c9618 (32 and 64). It runs in `pnpm --filter @forerunner/live test` with no key and no model call (tests/live is not in the root unit project, vitest.config.ts:27-34, so pnpm check does not run it). Then a small helper in tests/live/src (for example calibrationSets(), filtering helper cases as packages/runtime/src/jobs/calibration.ts:379-383 does) that live-3 uses at both loads, so the live test and the offline test read one list. Then an independent review, pnpm check and the offline harness, and a commit on the work branch. R3a starts from that commit; tests/live is not part of the installed app, so R0-10 needs no new build. The product fixes R0-15 and R0-16 follow the same rule and are joined in R0-17.
+
+Source steps (map-calibration.json CAL-0): 1) In live-3, filter the sets the way the monthly job does: loadEvalSet(...).filter((t) => !t.tags.includes("helper")) at the coder load (near line 173) and at the full-set load (near line 229), so the counts stay 20 and 40. 2) Add tests/live/test/live-8-critic-skills.live.test.ts (CAL-2a/2b), built from live-7-critic-tiers.live.test.ts (gateWorld plus w.critic.service.review) and the skillsFor() helper in packages/critic/test/review-skills.test.ts:53-93. 3) Run the harness offline to prove the edit: `cd /home/user/Forerunner && pnpm --filter @forerunner/live test` (the dry run with a scripted provider, tests/live/src/dry-run.ts). Run pnpm check as well. 4) Set the money limits for each live run: FORERUNNER_LIVE_BUDGET_USD = the ledger total at that moment plus the planned spend (about 12.42 + 10 = 22.5 on Linux), and FORERUNNER_LIVE_RUN_CAP_USD as given in each item. 5) Key: the harness reads FORERUNNER_ANTHROPIC_KEY (tests/live/src/env.ts:15-16). Pass it inline from the owner's variable, as in FORERUNNER_ANTHROPIC_KEY="$FORERUNNER_ANTHROPIC_API_KEY", and never print it. On the network-secret route, give a dummy value; the proxy replaces it.
+=== calendar
+Before the tokens (no paid call): R0-10 (the live-3 fix, done and accepted; then live-8, and live-9 if it fits, as a separate free test-only change with offline dry runs; about 2 h in all) first; R0's free steps on a08c9618 (Desktop app run 50646573290: install, identity check, the rehearsal on the free stand-in model, every pass mark written down); R0-15 (repoRefOf) and R0-16 (the 80% line) red first, reviewed and joined with R0-10, every suite, push, CI and the Desktop app run, then R0-17 installs that build here (identity check, ids.json). After both tokens are in place (FORERUNNER_TEST_GITHUB_TOKEN_B and FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN, checked by name only) and the owner has said go (R0-06 step 0): paid day 1: R0-06's paid cent, R3a (from the R0-10 commit) and R1 (lines 1-28, then R1-00 on the fix build); paid day 2: R2 and R3b (R3b-00 first); paid day 3: R4, R5a, R5b and R5c's first items (about 4.5 h of its 7 h); paid day 4: the rest of R5c (about 2.5 h; R5c-23 and R6-22 among them). Windows on the day the owner names (Q1), installing desktop-windows-latest of the Desktop app run of the commit Linux tested; the hand-over waits for the Windows run, and if no day is found the owner is asked again (no hand-over without Windows unless he says so). Then R7's independent judging and sorting, the fixes found in step 4, and the hand-over about 8-10 days after the paid runs start (Q10), or after the Windows run if that comes later. If R0-17 is not green by paid day 2, R5a and R5b (benches without the test token) go ahead and every run on fr-4 that meets a fix waits. Session time can pause when the weekly Claude Code allowance runs low (it resets on Sunday about 05:00 UTC), which can add days. Allowance rule: read the weekly allowance before each run and start a run only if its hours x 1.5 points stay under 88%. At 88%, finish the current item, press Stop all, quit the app from the tray, stop dockerd, Xvfb and Chromium, and write the ledger line; on Windows ask the owner to quit Forerunner. After the reset, check that the ledger gained no row during the pause, then go on. Under pressure, run the owner's must-haves first (R2-01, R2-05, R0-10, R3a-01..03, R3a-06, R3b-00, R3b-01, R3b-05, R3b-06, R4-01, R4-02, then R6-W16 on the PC) and put R7's multi-agent judging after the runs. Last week 66.6 h of continuous work reached 96% (13 Dec 05:13 to 15 Dec 23:52), so about 64 h to 92%; app sessions keep spending while the Claude Code session is paused.
+=== R5c-23.unsure
+Whether Setup lets a profile finish with only the subscription token and no GitHub token; if it asks for one, the test token goes in as in R0-06 and the project stays a local folder. Whether the plan usage badge shows for a fresh profile with one task (planUsageShare may be null until usage is known); if it does not, the By credential row is judged and the missing badge recorded. The default subscription allowance is set low on purpose (Settings -> Claude subscription allowance, apps/ui/src/pages/PlanAllowanceSection.tsx:76-80); one chat answer and one small task stay far below it. The app starts no new subscription task past 76% of that allowance (80% of the share cap of 0.95, packages/billing/src/router.ts:94; packages/runtime/src/enforcement/hooks.ts:195-205), about CHF 30.40 of list-price use at the default CHF 40 a month (packages/runtime/src/setup/plan-allowance.ts:34); no step here expects a new subscription task past that line. Whether Setup checks a made-up token with a model call; if that would cost anything, step 5 is skipped as not cheap.
+=== R0-15.method[:600]
+Normal development work under AGENTS.md on the session's work branch (the session lead's decision 1; no owner question). (1) Red first, offline, no model call: (a) a unit test that repoRefOf returns null for an absolute posix path ('/home/frp/fr4-work/x', '/home/frp/x'), a Windows path with forward slashes ('C:/Users/me/x') and with backslashes, and still returns {owner, name} for 'owner/name', the https form and the git@ form; (b) a boundary test through the intake with a recording git host (MemoryGitHost wrapped by a spy that records every call) on a project linked to a local folder: the pla
+=== R0-17.method[:400]
+(1) Join R0-10, R0-15 and R0-16 on the session's work branch (signed commits with the attribution lines); resolve conflicts. (2) Every suite on the joined tree: pnpm check, pnpm test:integration, pnpm test:e2e and the UI suite (apps/ui); cargo fmt, clippy and test only if apps/desktop changed. (3) Push the work branch (the only GitHub write besides the app's own work on forerunner-sandbox); wait f

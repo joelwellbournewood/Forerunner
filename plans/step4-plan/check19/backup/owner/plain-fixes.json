@@ -1,0 +1,30 @@
+[
+ {
+  "id": "R0-10",
+  "title": "The calibration test kit counts the right tasks",
+  "why": "The test kit that calibrates the reviewer and the coder expects 20 coder tasks and 40 in all, but each set now holds 32 (12 of them helper tasks), so it stops before the first model call. Without this fix the calibration you asked for can't run. It changes test code only, so no new app build is needed. The count fix is done and accepted by an independent review. The reviewer-skill checks are a separate free test change, tried offline before your tokens; if they are not ready, those two checks are reported as not tried.",
+  "before": "the reviewer calibration run; first, before your tokens arrive",
+  "hours": 2.0
+ },
+ {
+  "id": "R0-15",
+  "title": "The test token stays on forerunner-sandbox",
+  "why": "When a project is linked to a folder on the computer, the app reads the folder's path as if it were a GitHub repository name and sends requests with the GitHub token to that made-up repository. For a person, the plan can then wait on the wrong repository's files; for step 4 it would break your rule that the test token is used only on forerunner-sandbox. The fix is done and accepted by an independent review.",
+  "before": "every project linked to a local folder on the test profile: the real project's linked-folder check, the money stops, the calibration inside the app, the sandbox lab and the targeted checks",
+  "hours": 4.0
+ },
+ {
+  "id": "R0-16",
+  "title": "The 80% money line tells the truth",
+  "why": "At 80% of the monthly cap or a project's budget, the app raised a warning only inside itself: nothing showed it, and new tasks kept starting. The requirements promise the stop. The fix is done and accepted by an independent review. It makes new tasks wait: the current task finishes, no new one starts, and the session log, the Inbox and the end notice say so.",
+  "before": "the money-stop runs on Linux and Windows",
+  "hours": 6.0
+ },
+ {
+  "id": "R0-17",
+  "title": "One app build with the fixes",
+  "why": "Every test suite, GitHub's checks on Linux and Windows, and a new app build, installed here on Linux. Windows installs the build of the same commit. This is being joined and checked now.",
+  "before": "the runs that meet the fixes",
+  "hours": 2.5
+ }
+]

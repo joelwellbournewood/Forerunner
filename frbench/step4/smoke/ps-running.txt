@@ -1,0 +1,13 @@
+  PID  PPID USER         ELAPSED CMD
+18278 18276 frp            00:14 Xvfb :99 -screen 0 1440x900x24 -nolisten tcp
+18285 18283 frp            00:12 stalonetray --geometry 4x1+1200+0 --icon-size 24
+18293 18289 frp            00:11 dbus-run-session -- /usr/bin/forerunner-desktop
+18295 18293 frp            00:11 dbus-daemon --nofork --print-address 4 --session
+18296 18293 frp            00:11 /usr/bin/forerunner-desktop
+18302     1 frp            00:11 /usr/libexec/xdg-desktop-portal
+18314     1 frp            00:10 /usr/libexec/xdg-permission-store
+18324     1 frp            00:10 /usr/libexec/xdg-desktop-portal-gtk
+18405 18296 frp            00:08 /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitNetworkProcess 1 23
+18433 18296 frp            00:07 /usr/lib/Forerunner/runtime/node/node /usr/lib/Forerunner/runtime/node_modules/tsx/dist/cli.mjs /usr/lib/Forerunner/runtime/packages/runtime/src/cli/main.ts daemon
+18454 18433 frp            00:07 /usr/lib/Forerunner/runtime/node/node --require /usr/lib/Forerunner/runtime/node_modules/tsx/dist/preflight.cjs --import file:///usr/lib/Forerunner/runtime/node_modules/tsx/dist/loader.mj
+18527 18296 frp            00:05 /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 6 36

@@ -1,0 +1,16 @@
+{
+  "bundledVersion": "1.0.4",
+  "checks": {
+    "health": true,
+    "me": true,
+    "setup": true,
+    "voiceFolder": "/home/frp/fr-4smoke/data/voice",
+    "voiceFolderNote": "The install folder /usr/lib/Forerunner cannot be written (EACCES: permission denied, mkdir '/usr/lib/Forerunner/dependencies'), so dependencies go to the data folder /home/frp/fr-4smoke/data. Install Forerunner into a folder you can write to, or set FORERUNNER_DEPENDENCIES_DIR, to keep them elsewhere."
+  },
+  "command": "/usr/lib/Forerunner/runtime/node/node /usr/lib/Forerunner/runtime/node_modules/tsx/dist/cli.mjs /usr/lib/Forerunner/runtime/packages/runtime/src/cli/main.ts (Bundled)",
+  "daemonVersion": "1.0.4",
+  "ok": true,
+  "resourceDir": "/usr/lib/Forerunner",
+  "runtimeDir": "/usr/lib/Forerunner/runtime",
+  "seconds": 4.82148362
+}

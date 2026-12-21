@@ -1,0 +1,9 @@
+{
+  "name": "hooks-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "test": "node --test"
+  }
+}

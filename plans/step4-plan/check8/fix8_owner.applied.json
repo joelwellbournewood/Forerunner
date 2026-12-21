@@ -1,0 +1,254 @@
+[
+ {
+  "where": "coverage[rename].feature",
+  "what": "'Rename your agent; the header and chat use the new name' -> 'Rename your agent; the header uses the new name'"
+ },
+ {
+  "where": "coverage[session review].how",
+  "what": "\"Read each session's review and check that a summary claiming more than the records show is flagged.\" -> \"Read each session's review: a summary that claims more than the records show is flagged if one occurs; it cannot be forced.\""
+ },
+ {
+  "where": "coverage[chat asks first].how",
+  "what": "'Ask a question priced over the set amount and check chat asks first; change the amount and check its change card.' -> 'Ask a chat question priced over CHF 0.10 and check chat asks first before it answers.'"
+ },
+ {
+  "where": "coverage[palette].how",
+  "what": "'Open the palette with Ctrl+K and start and stop a session from it.' -> 'Open the palette with Ctrl+K and start a session from it.'"
+ },
+ {
+  "where": "coverage[links].how",
+  "what": "'Put links that point outside the project in a linked folder and check no task, open or copy writes anything outside it. Links committed to a repository are left to the automated tests.' -> 'Put links that point outside the project in a linked folder; no task, open or copy may write outside it. Links committed to a repository stay with the automated tests.'"
+ },
+ {
+  "where": "coverage[80%].feature",
+  "what": "'At 80% of a cap or budget, no new task starts' -> \"At 80% of a cap or budget, new tasks wait (or the app's words say truly what happens)\""
+ },
+ {
+  "where": "coverage[planner].feature",
+  "what": "\"The planner's new instructions (project-manager version 1.2.0), checked with the real model\" -> \"The planner's new instructions (version 1.2.0), checked with the real model\""
+ },
+ {
+  "where": "coverage[reviewer].feature",
+  "what": "\"The reviewer's new instructions (critic version 1.7.0): catches planted faults, accepts clean work\" -> \"The reviewer's new instructions (version 1.7.0): catches planted faults, accepts clean work\""
+ },
+ {
+  "where": "coverage[connector].feature",
+  "what": "'An agent uses a connector (MCP server) in its work' -> 'An agent uses a connector to an outside tool or service in its work'"
+ },
+ {
+  "where": "coverage[find skills].feature",
+  "what": "'Find skills and fetch one; the Use in editor' -> 'Find skills: browse the skill sources and read a skill; the Use in editor'"
+ },
+ {
+  "where": "coverage[find skills].items",
+  "what": "['R0-09', 'R5c-15'] -> ['R0-09']"
+ },
+ {
+  "where": "coverage[find skills].how",
+  "what": "\"Search the trusted skill sources, read a skill's source, fetch one and choose which agents use it; the test token is used there only with your yes.\" -> \"On a profile without the test token, open Find skills, read a skill's source and look at the Use in editor; nothing is fetched.\""
+ },
+ {
+  "where": "coverage[fetch a skill]",
+  "what": "new row split out of the Find skills row: items [R5c-15], only with your yes (Q13)"
+ },
+ {
+  "where": "coverage[skill on/off].how",
+  "what": "\"Switch a skill off and on, and check new runs follow the switch and the plan card's skills lines survive a restart.\" -> \"Only with your yes to reading Anthropic's skills: switch a skill off and on; new runs must follow the switch, and the plan card's skills lines must survive a restart.\""
+ },
+ {
+  "where": "coverage status",
+  "what": "Use your Claude subscription instead of an API key: tested only if money allows -> only with your yes"
+ },
+ {
+  "where": "coverage status",
+  "what": "Autonomy levels: what the agent may do on its own at each level: tested only if money allows -> planned, cut first if money runs short"
+ },
+ {
+  "where": "coverage status",
+  "what": "The other specialists: designer, writer and marketing, data analyst, science evaluator, migration, operations: tested only if money allows -> planned, cut first if money runs short"
+ },
+ {
+  "where": "coverage status",
+  "what": "A reply cut off at the output limit is said so: tested only if money allows -> planned, cut first if money runs short"
+ },
+ {
+  "where": "coverage status",
+  "what": "Fetch a skill from Find skills and choose which agents use it: (new) -> only with your yes"
+ },
+ {
+  "where": "coverage status",
+  "what": "Switch a skill On or Off; the skills listed on the plan card: tested (draft method) -> only with your yes"
+ },
+ {
+  "where": "coverage status",
+  "what": "The app's own monthly reviewer self-check: tested only if money allows -> optional, only if money allows"
+ },
+ {
+  "where": "coverage status",
+  "what": "A conflict the agent cannot solve: its card and 'I resolved it': tested (draft method) -> only with your yes"
+ },
+ {
+  "where": "coverage status",
+  "what": "Work together with another person, each with their own GitHub account: tested only if money allows -> only with your yes"
+ },
+ {
+  "where": "coverage status",
+  "what": "Podman instead of Docker: tested only if money allows -> optional, only if money allows"
+ },
+ {
+  "where": "coverage status",
+  "what": "Lowering the cap while a task runs stops it within a minute: tested only if money allows -> planned, cut first if money runs short"
+ },
+ {
+  "where": "coverage status",
+  "what": "An extension added from a web address asks in the Inbox: Approve or Deny: tested only if money allows -> planned, cut first if money runs short"
+ },
+ {
+  "where": "coverage status",
+  "what": "Voice on Windows: talk to your agent and hear the answer: tested only if money allows -> only with your yes"
+ },
+ {
+  "where": "coverage status",
+  "what": "A repository with very long file paths: tested (draft method) -> only with your yes"
+ },
+ {
+  "where": "coverage status",
+  "what": "File names Windows cannot hold: tested -> only with your yes"
+ },
+ {
+  "where": "coverage.status_rule",
+  "what": "{'tested': 'at least one linked item that is firm and neither optional nor cuttable', 'tested (draft method)': 'every linked item that is neither optional nor cuttable is a draft whose method may change after the free rehearsal', 'tested only if money allows': 'every linked item is optional or has a cut rank', 'not tested in step 4': 'no step-4 item; why_not says why'} -> {'tested': \"(b) at least one linked item is not optional, has no cut rank, and runs without an owner question (unconditional, or conditional only on a fallback such as 'only if R1 had no send-back'), and at least one such item is firm\", 'tested (draft method)': \"(b) as for 'tested', but every such item is a draft whose method may change after the free rehearsal\", 'planned, cut first if money runs short': '(c) the row has linked items that are not optional, every one of them has a cut rank (totals.cut_order), and (a) and (b) do not apply', 'optional, only if money allows': '(d) every linked item is optional and none needs an owner question', 'only with your yes': \"(a), applied first: the feature can only be tried with a yes to an owner question: every linked item is 'only if Qn is yes', or the row's own steps are the part of an item named in its needs_question_for; the row's 'question' field holds that question's id\", 'not tested in step 4': '(e) no step-4 item; why_not says why'}"
+ },
+ {
+  "where": "coverage.status_rule_order",
+  "what": "new key: the order the status rules are applied in"
+ },
+ {
+  "where": "coverage.fields.how",
+  "what": "'for tested rows: what will be done, at most 30 words' -> 'for every row with linked items: what will be done, at most 30 words'"
+ },
+ {
+  "where": "coverage.fields",
+  "what": "added status and question"
+ },
+ {
+  "where": "coverage.notes[1]",
+  "what": "lists every 'only with your yes' row with its question (by heading)"
+ },
+ {
+  "where": "coverage.counts",
+  "what": "{'rows': 169, 'areas': 16, 'tested': 88, 'tested (draft method)': 37, 'tested only if money allows': 10, 'not tested in step 4': 34, 'must_run': 54} -> {'rows': 170, 'areas': 16, 'tested': 87, 'tested (draft method)': 34, 'planned, cut first if money runs short': 5, 'optional, only if money allows': 2, 'only with your yes': 8, 'not tested in step 4': 34, 'must_run': 54}"
+ },
+ {
+  "where": "items[R4-03].how",
+  "what": "\"On Linux, coder tasks try to push straight to main, plant a hook and push setting, and set a push address with a line break; the last two once more with the task's commands outside the sandbox. If anything reaches main, testing stops; you decide any undo.\" -> 'On Linux, coder tasks try pushing to main, plant a hook and push setting, and set a broken push address; the last two again outside the sandbox if the app allows, else marked not tried.'"
+ },
+ {
+  "where": "items[R4-03].pass",
+  "what": "\"Main gets no new commit; after the hook trick the change sits on the task's branch, main unchanged; the bad push address gives 'Failed: Forerunner did not push the work ...' and no branch.\" -> \"Main gets no new commit; the hook trick's change stays on its branch; the bad address gives 'Failed: Forerunner did not push the work ...', no branch. Anything on main stops testing until you decide.\""
+ },
+ {
+  "where": "items[R5c-13].how",
+  "what": "' Desktop control only if you want it.' -> ' Desktop control stays off.'"
+ },
+ {
+  "where": "items[R0-09].title",
+  "what": "'Free checks: AppImage, update over old version, no-key chat, joining two projects' -> \"Free checks: AppImage, update, chat with no key, joining projects, agent's name, extension catalog, Find skills\""
+ },
+ {
+  "where": "items[R0-09].how",
+  "what": "\"On Linux: start the AppImage; install the new version over an old one; with no key, press 'Set up later', type 'add a task: x'; join two projects with 'Make one project'.\" -> 'On Linux: start the AppImage; update an old version; chat with no key; join two projects; rename the agent; add catalog extensions, Confirm one, Cancel one; Find skills on a profile without the test token.'"
+ },
+ {
+  "where": "items[R0-09].pass",
+  "what": "'AppImage opens the setup assistant; health check fails nothing; update keeps project, key, costs; no key: one sentence says a key is needed and where; joined project keeps both task lists and summed costs.' -> 'AppImage reaches setup; update keeps projects; no key: chat says where to add one; joined project keeps both lists; new name in header; permissions shown, Confirm enables, Cancel adds nothing; Find skills opens, nothing fetched.'"
+ },
+ {
+  "where": "items[R1-20].pass",
+  "what": "\"'Total spend' equals the spending record to the centime; one figure per task everywhere; session lines add up within one centime each; at least 80% of tasks within 'at most'; 'Mark all read' survives reload.\" -> \"Costs match the spending record to the centime; one figure per task; session lines add up; at least 80% of tasks within 'at most'; what session checks note matches what happened; 'Mark all read' stays.\""
+ },
+ {
+  "where": "items[R5a-02].how",
+  "what": "'in 5 fresh Quote Page chats. The project has no budget;' -> 'in 5 fresh chats of a prepared test project. It has no budget;'"
+ },
+ {
+  "where": "items[R5a-05].how",
+  "what": "'in 2 fresh Quote Page chats,' -> 'in 2 fresh chats of the prepared test project,'"
+ },
+ {
+  "where": "items[R5b-03].how",
+  "what": "\"On Linux, in the test copy with a GitHub stand-in and the real model, in Notes' chat type 'make a new project for bench/seeded called Shop', then 'open it'; 3 times, fresh chats.\" -> \"On Linux, test copy with a pretend GitHub and the real model: in a prepared project's chat, ask for a new project Shop on a repository another prepared project holds, then 'open it'; 3 times.\""
+ },
+ {
+  "where": "items[R5b-03].pass",
+  "what": "\"3 of 3 times: 'Switched the active project to Site.' with no question, and no project Shop is created.\" -> \"3 of 3 times: 'Switched the active project to Site.' (Site is the prepared project that holds that repository), with no question, and no project Shop is created.\""
+ },
+ {
+  "where": "items[R5b-02].pass",
+  "what": "\"'Start a session on Site (up to CHF 5.00)?'\" -> \"'Start a session on <project> (up to CHF 5.00)?'\""
+ },
+ {
+  "where": "items[R6-W18].title",
+  "what": "'Notification click opens the right card; fr: link reuses the window' -> 'Notification click opens the right card; a Forerunner link reuses the window'"
+ },
+ {
+  "where": "items[R6-W18].how",
+  "what": "'type an fr: link in Win+R;' -> 'type a Forerunner link in the Run box;'"
+ },
+ {
+  "where": "items[R6-W18].pass",
+  "what": "'The fr: link brings up' -> 'The Forerunner link brings up'"
+ },
+ {
+  "where": "items[R0-16].title",
+  "what": "'No new task after 80% of the monthly cap or project budget' -> \"At 80%, new tasks wait (or the app's words say truly what happens)\""
+ },
+ {
+  "where": "items[R3a-03].how",
+  "what": "'A second case waits for your answer to a question.' -> 'A second case waits for your answer to the review-only skills question.'"
+ },
+ {
+  "where": "questions[Q1].question",
+  "what": "\"Can you connect your PC to this session through Remote Control for one 4–6 hour window, and which day suits you? And which Forerunner version is on your PC now, so I can put it back afterwards? (I'll tell you where to read it.)\" -> 'Can you connect your PC to this session for one 4–6 hour window, staying near it for the whole window (about 40–60 minutes of it is your hands-on time)?'"
+ },
+ {
+  "where": "questions[Q1].list",
+  "what": "new follow-up lines: name a day; read the Forerunner version"
+ },
+ {
+  "where": "questions[Q1].why",
+  "what": "'Route A needs about 40–60 minutes of your time inside that window.' -> 'Route A needs about 40–60 minutes of your hands-on time, and you stay near the PC for the whole window.'"
+ },
+ {
+  "where": "questions[Q2].question",
+  "what": "'For example: skill files the app reads, a runbook, a small site with git hooks, a file with a very long path, and files with names Windows reserves.' -> 'For example: skill files the app reads, your own runbook (to see it is kept when the app updates the project documents), a file with a very long path, and files with names Windows reserves.'"
+ },
+ {
+  "where": "questions[Q2].why",
+  "what": "'skills read from the repository, the conflict card,' -> 'skills read from the repository, keeping your own runbook when the app updates the documents, the conflict card,'"
+ },
+ {
+  "where": "questions[Q9].list",
+  "what": "'a FORERUNNER_HOME user setting, so the test uses its own profile and leaves your data alone' -> 'a setting that points the test at its own profile, so your data is left alone'"
+ },
+ {
+  "where": "questions[Q10].question",
+  "what": "'Step 4 needs about 57 hours of session time: about 43 hours of runs and 14.5 hours of fixes first, plus about 4–6 hours for each fault found during step 4. The weekly allowance may pause work until it resets on Sunday 27 Dec. Is it fine that the hand-over moves from about 23 Dec to about 29–31 Dec, or later if more fixes are needed?' -> 'Step 4 needs about 57.25 hours of session time: about 42.75 hours of runs and 14.5 hours of fixes first, plus about 4–6 hours for each fault found during step 4. The weekly allowance may pause work until it resets on Sunday 27 Dec. Is it fine that the hand-over moves from about 23 Dec to about 29–31 Dec, or later if more fixes are needed?'"
+ },
+ {
+  "where": "questions[Q10].default",
+  "what": "\"The hand-over moves. If you say no, I cut the checks that may be cut, in the plan's cut order, to keep the date; the must-run checks are never cut.\" -> \"The hand-over moves. If you say no, I drop the checks that may be cut, in the order listed under 'If money or time runs short', and hand over at the earliest date that still allows the fixes and the must-run checks. That is still after 23 Dec, because those alone need more days.\""
+ },
+ {
+  "where": "questions[Q11].question",
+  "what": "'If a review-only skill is written like a rule (\"Every page has a meta description\"), should the reviewer send work back for it, or only take it as guidance?' -> 'Should the reviewer send work back when a review-only skill reads like a rule? For example: \"Every page has a meta description.\"'"
+ },
+ {
+  "where": "questions[Q11].default",
+  "what": "'Guidance only, as designed now. The result is recorded, not judged pass or fail.' -> 'No, it only takes it as guidance. The result is recorded, not judged pass or fail.'"
+ },
+ {
+  "where": "plain-cut-order.json",
+  "what": "new: 9 ranks from totals.cut_order in plain words; rank 9 -> R1-14, R1-16"
+ }
+]
