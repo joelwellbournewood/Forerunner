@@ -965,7 +965,7 @@ Milestones are mirrored as a field on each task, not as items of their own: a bo
 `project.settings.github_mirror` (type `MirrorSettings`, read by `mirrorSettingsOf`):
 `enabled` (the only switch), `owner` (default: owner of the first repo locator,
 `ownerFromLocator`, which reads it with the runtime's `repositoryOfLink`: a folder linked on this
-computer, in any system's form, `file://localhost/...` included, has no owner, so the mirror is
+computer, in any system's form, `file:///...` included, has no owner, so the mirror is
 refused with a validation error instead of making a board for an owner read off the path, U-115),
 `title` (default: project name), `secret_ref` (default
 `secret:github_token`), `project_id` / `project_url` / `project_number` once the board exists,

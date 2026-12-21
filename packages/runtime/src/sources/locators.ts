@@ -100,10 +100,12 @@ function hostnameOf(url: string): string | null {
 }
 
 /**
- * An owner a project's link may name (U-115): a GitHub login, or a managed user's login on an
- * enterprise, which ends in `_` and the enterprise's short code (`alice_acme`). The readers the
- * one rule replaced took such an owner, so a project linked to a managed user's repository
- * keeps working.
+ * An owner a project's link may name (U-115): a GitHub login, an older account's login that ends
+ * in a hyphen (GitHub took those once; New project's link check refuses them, but the Data tab's
+ * import adds such a repository as `owner/name`), or a managed user's login on an enterprise,
+ * which ends in `_` and the enterprise's short code (`alice_acme`). The readers the one rule
+ * replaced took such owners, so a project linked to such a repository keeps working. A dot is in
+ * no GitHub login, so `github.com/site` names no repository.
  */
 function isLinkOwner(value: string): boolean {
   const [login, code, ...rest] = value.split("_");
@@ -111,7 +113,7 @@ function isLinkOwner(value: string): boolean {
     rest.length === 0 &&
     value.length <= 39 &&
     !!login &&
-    isGitHubLogin(login) &&
+    (isGitHubLogin(login) || (login.endsWith("-") && isGitHubLogin(login.replace(/-+$/, "")))) &&
     (code === undefined || /^[A-Za-z0-9]+$/.test(code))
   );
 }
@@ -205,7 +207,8 @@ export function isFolderLink(text: string): boolean {
  * a folder (`isFolderLink`) names none, whatever its last two folders are called; anything else
  * is read as New project's link check reads it (`parseRepoLocator`: `owner/name`, a web, SSH or
  * scp address, `github.com/owner/name`, a page under it), with a managed user's login
- * (`alice_acme`) also taken as the owner, as the readers before took it. Before, the intake read the last two
+ * (`alice_acme`) and an older login that ends in a hyphen (`old-account-`) also taken as the
+ * owner, as the readers before took them (`isLinkOwner`). Before, the intake read the last two
  * parts of any path as owner and name, so `/home/me/fr4-work/watch-check` was asked about on
  * GitHub, with the person's token, as `fr4-work/watch-check`.
  */

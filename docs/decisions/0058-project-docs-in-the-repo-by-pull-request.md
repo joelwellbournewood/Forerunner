@@ -540,7 +540,8 @@ system's form (`isFolderLink`: a POSIX or Windows path, a UNC path, a `file:` ad
 `./` or `../` path), names no repository, so its set is written in the project's workspace, as
 for a project without a repository, and GitHub is asked nothing about it. Anything else is read
 as New project's link check reads it (`parseRepoLocator`, any host), with a managed user's
-login on an enterprise (`alice_acme`) also taken as the owner.
+login on an enterprise (`alice_acme`) and an older login that ends in a hyphen (`old-account-`,
+which the Data tab's import adds as `owner/name`) also taken as the owner.
 
 Before, the intake's `repoRefOf` read the last two parts of any path of three or more as owner
 and name: a folder at `/home/me/fr4-work/watch-check` was planned, written and checked as the
@@ -558,7 +559,10 @@ check reads the folder, then the workspace, for a file a criterion names.
 Tests: `packages/runtime/test/repo-link.test.ts`, `packages/capabilities/test/projects-mirror.test.ts`
 ("U-115"), `services/cloud-runner/test/runner.test.ts` ("U-115") and
 `apps/ui/test/real-daemon-repository.test.ts` ("U-115 (R0-15)"), where the stand-in GitHub,
-with someone else's public `fr4-work/watch-check` and the person's token in the profile, records
-no request about the folder's path through planning, Approve and start, the session and the
-project's pages. All were red before the change; the boundary case logged
-`GET /repos/fr4-work/watch-check/contents/index.html` after planning.
+with someone else's public `fr4-work/watch-check` and the person's token in the profile, gets
+no repository read (`/repos/...`) and no git request through planning, Approve and start, the
+session and the project's pages. All were red before the change; the boundary case logged
+`GET /repos/fr4-work/watch-check/contents/index.html` after planning. The same file's second
+U-115 case imports `old-account-/site` in the Data tab and the Overview names it and lists its
+pull requests (it failed with the first version of the rule, which took no owner ending in a
+hyphen, and passed before the change).

@@ -518,20 +518,21 @@ Problems and their status, released or not, are tracked in
   fallback for approvals and chat, 8.3.8 for the repository's own tests. Vite only builds the
   apps and serves them during development and tests; the installed app does not contain it.
 - A project linked to a folder on this computer is no longer looked up on GitHub. When the
-  folder's path ended in two names a repository could have (such as `.../fr4-work/watch-check`)
-  and a GitHub token was saved, Forerunner took those two names for a repository on GitHub: the
-  plan's check asked GitHub for that repository's files, the plan card said the docs would go
-  "as a pull request on fr4-work/watch-check", and Approve and start cloned that repository with
-  your token and tried to push the docs there (GitHub refused, as you could not write to it).
-  Other places each read the link their own way: a link such as `file://localhost/home/me/site`
-  gave the GitHub project board the owner `home`, and the cloud runner asked GitHub about a
-  repository named after the path's first folder. Every place now reads a project's link by one
-  rule: a folder, written the way any system writes one (`/home/me/site`, `C:\Users\me\site`,
-  `\\server\share\site`, `file:///...`, `~/site`, `./site`), names no repository, so GitHub is
-  asked nothing about it; the plan's check reads the folder's own files, and the docs are
-  written on this computer. A link to a repository (`owner/name`, a web address, `git@...` or
-  `ssh://...`) is read the same way everywhere, so the docs pull request, the status issue and
-  the cloud runner now also know a repository given by its `git@...` address (U-115).
+  folder's path, written with `/`, ended in two names a repository could have (such as
+  `.../fr4-work/watch-check`) and a GitHub token was saved, Forerunner took those two names for
+  a repository on GitHub: the plan's check asked GitHub for that repository's files, the plan
+  card said the docs would go "as a pull request on fr4-work/watch-check", and Approve and start
+  cloned that repository with your token and pushed the docs there as a pull request (GitHub
+  refused the push unless you could write to that repository). Other places each read the link
+  their own way: a link such as `file:///home/me/site` gave the GitHub project board the owner
+  `home`, and the cloud runner asked GitHub about a repository named after the path's first
+  folder. Every place now reads a project's link by one rule: a folder, written the way any
+  system writes one (`/home/me/site`, `C:\Users\me\site`, `\\server\share\site`, `file:///...`,
+  `~/site`, `./site`), names no repository, so GitHub is asked nothing about it; the plan's
+  check reads the folder's own files, and the docs are written on this computer. A link to a
+  repository (`owner/name`, a web address, `git@...` or `ssh://...`) is read the same way
+  everywhere, so the docs pull request, the status issue and the cloud runner now also know a
+  repository given by its `git@...` address (U-115).
 
 ## [1.0.4] - 2026-10-30
 

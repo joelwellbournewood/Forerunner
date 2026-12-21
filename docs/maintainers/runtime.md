@@ -7701,32 +7701,36 @@ normalisation. Rows are `source` and `source_candidate` (`packages/state`, migra
   with `repositoryOfLink`, so a folder is "no host repository" (the inner executor runs without
   the branch-and-PR flow) instead of being split as `owner/name`.
 - **One rule for a project's link (U-115, R0-15).** `project.repos[0]` holds a repository
-  (`owner/name`, a web, SSH or scp address) or a folder on this computer: New project's
-  "Repository link" takes either. `isFolderLink` (`locators.ts`) says a link is a folder in any
-  system's form: a POSIX path (`/home/me/site`, `//server/share`), a Windows path (a backslash,
-  `C:/...`), a `file:` address, a `~`, `./` or `../` path, or what this computer's
-  `isAbsolute` takes. `repositoryOfLink` is null for a folder and otherwise reads the link as
-  `parseRepoLocator` does (any host), with a managed user's login on an enterprise (`alice_acme`)
-  also taken as the owner, as the readers before took it. Every reader that turns the link into a repository on the
-  git host goes through it: the intake (`repoRefOf`: the plan check, the plan card's docs
-  target, the docs pull request, its retry and rebuild), `compose.ts` (`repoOfProject`, the PR
-  executor's `repoFor`, the repository skills' copy, the watcher's `repositoryProjects`, the
-  chat's `openPullRequests`), `ProjectDocs` (`repositoryOf`, `statusDocRoot`), the status
-  issue (`statusRepoOf`), the chat's facts (`repositoryNameOf`), the Overview's pull requests
+  (`owner/name`, a web, SSH or scp address) or a folder on this computer: New project's "Repository
+  link" takes either. `isFolderLink` (`locators.ts`) says a link is a folder in any system's form: a
+  POSIX path (`/home/me/site`, `//server/share`), a Windows path (a backslash, `C:/...`), a `file:`
+  address, a `~`, `./` or `../` path, or what this computer's `isAbsolute` takes. `repositoryOfLink`
+  is null for a folder and otherwise reads the link as `parseRepoLocator` does (any host), with a
+  managed user's login on an enterprise (`alice_acme`) and an older login that ends in a hyphen
+  (`old-account-`: New project's link check refuses it, the Data tab's import adds it as
+  `owner/name`) also taken as the owner, as the readers before took them (`isLinkOwner`); a dot is
+  in no login, so `github.com/site` names no repository. Every reader that turns the link into a
+  repository on the git host goes through it: the intake (`repoRefOf`: the plan check, the plan
+  card's docs target, the docs pull request, its retry and rebuild), `compose.ts` (`repoOfProject`,
+  the PR executor's `repoFor`, the repository skills' copy, the watcher's `repositoryProjects`, the
+  chat's `openPullRequests`), `ProjectDocs` (`repositoryOf`, `statusDocRoot`), the status issue
+  (`statusRepoOf`), the chat's facts (`repositoryNameOf`), the Overview's pull requests
   (`projectRepository`), Settings (`onHostRepository`), and outside this package the projects
   mirror's `ownerFromLocator`, the PR executor's `knownTarget` and the cloud runner's `repoFor`.
-  Before, the intake read the last two parts of any path of three or more as owner and name,
-  so a folder at `.../fr4-work/watch-check` was planned, written and checked as the GitHub
-  repository `fr4-work/watch-check` with the person's token (the real daemon cloned someone
-  else's public repository of that name and tried to push the docs branch there), and the
-  other readers each had their own parser (the status issue read only `https` and
-  `owner/name`; `file://localhost/home/...` gave the mirror the owner `home`; the cloud runner
-  split the link at `/` and asked GitHub for a repository named after the path's first folder). For a folder project the intake's plan check reads the
-  folder itself, then the workspace, for a file a criterion names. Tests:
-  `test/repo-link.test.ts` (every reader, folders in POSIX, Windows, UNC, `file:`, `~` and
-  relative form, and every spelling of a GitHub address), `apps/ui` `real-daemon-repository`
-  "U-115" (the stand-in GitHub logs no request about the folder's path through planning,
-  Approve and start, the session and the project's pages).
+  Before, the intake read the last two parts of any path of three or more as owner and name, so a
+  folder at `.../fr4-work/watch-check` was planned, written and checked as the GitHub repository
+  `fr4-work/watch-check` with the person's token (the real daemon cloned someone else's public
+  repository of that name and tried to push the docs branch there), and the other readers each had
+  their own parser (the status issue read only `https` and `owner/name`; `file:///home/...`, a link
+  New project takes, gave the mirror the owner `home`; the cloud runner split the link at `/` and
+  asked GitHub for a repository named after the path's first folder). For a folder project the
+  intake's plan check reads the folder itself, then the workspace, for a file a criterion names.
+  Tests: `test/repo-link.test.ts` (every reader, folders in POSIX, Windows, UNC, `file:`, `~` and
+  relative form, every spelling of a GitHub address, and the managed-user and older logins),
+  `apps/ui` `real-daemon-repository` "U-115" (the stand-in GitHub gets no repository read and no git
+  request for the folder project through planning, Approve and start, the session and the project's
+  pages; and a repository the Data tab imports as `old-account-/site` is the project's repository on
+  the Overview, its pull requests read).
 - **Remove.** Deletes the candidates and the source in one transaction; projects are never
   touched. **Owner rule.** Every row carries `author_human`; `list` shows the actor's own
   sources and every other operation on another human's source throws `tool_not_allowed`

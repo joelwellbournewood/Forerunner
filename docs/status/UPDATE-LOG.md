@@ -135,7 +135,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-112 | 2026-12, review probes with GitHub held (W8j-stf-startgate, W8j-sg-skillreadwait, W8j-mgsk-mergehang); added to this round by the owner on 2026-12-09 | With GitHub slow, Start sat with nothing on screen: the press answered only once GitHub had given the project's skills, 20 seconds in one probe and about a minute when GitHub hangs, with no session row. The Start dialog waited too. A task's start waited for the same read while its row said "picks the next task" and the log said nothing, also when the read failed. A Merge pressed while GitHub was slow, then Quit: Forerunner quit at once, the merge never happened, and nothing said so. | A start pressed no longer waits for that read: the session starts at once, its row says "reads the project's skills" and its log "Reading the project's skills."; when GitHub gives up, the log says so. The Start dialog waits for it at most 3 seconds, and its review price uses the skills read last. A task's read that takes more than 3 seconds says 'Waiting for GitHub to read the project's skills before "X" starts.', then how it ended. The time limits are unchanged. Quit waits for a Merge from the moment it is pressed and says "Finishing a merge on GitHub; Forerunner quits when it is done.", and the next start merges it. If GitHub gives up before the Merge went through, the pull request's row says so after the restart: "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again." (ADR 0124 and ADR 0111, amendments of 2026-12-14). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-113 | 2026-12-15, review of c0f4b8ab (hostile tree paths) | A repository whose files include a link (for example `docs` pointing to another folder of the computer) made Forerunner write there: the docs pull request's documents, the project's `.forerunner/project.json` and the intake's drafted docs went where the link pointed, outside the repository's folder. In a project without a repository, a link a run left in the project's folder did the same for the session's status update, the decision record of Inbox answers and the folder's `.gitignore`. Never seen in use. | Forerunner writes no file through a link a repository tracks, nor outside its folder or into its `.git` folder: the documents behind such a link are left out, and the docs pull request (or its comment) names them: "Not written: `docs/overview.md`, ... Forerunner writes no file outside the repository's folder, into its .git folder, through a link, or where the repository has a file in place of a folder." In a project's folder the status update and the answers are not written through a link (the session's log says why, under Details) and the session's work is still committed. A repository that tracks `local only` (other capitals) gets no Local only folder, and a Local only folder that is a link is given to no task; Files says why. | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-114 | 2026-12-15, review of the sandbox (a run can write its task folder's `.git`) | A task's run could write the files in its folder's `.git`, with a command in its Docker container (`git config ...`) or with its file tools: `.git/config` (a setting there names a program), a hook, or the note Forerunner keeps there for Local only. Forerunner's own git commands in that folder (the commit of the run's work, the review's diff, the check of what the run changed) then ran that program on this computer, outside the sandbox. Never seen in use. | With Docker or Podman, the folder's `.git` is read-only for the task's commands: a command such as `git config filter.x.clean ...` fails with "Read-only file system", nothing it names runs, and the task's other changes still arrive; the agent is told git is for reading there. Tried on Linux; on Docker Desktop for Mac and Windows, and on Podman machine on Windows, a command that writes `.GIT/config` instead is not tried yet. Without a container engine, a lighter task's commands still can write it (docs/status/BLOCKERS.md). A run's file tools (Forerunner's write tool and Claude Code's Write, Edit, MultiEdit and NotebookEdit) and the review's try samples are refused any path into a `.git` folder, in any capitals or spelling git reads as it, after "..", or through a link; on Linux Forerunner's own writers also hold when a command swaps a link while they write, which on Mac and Windows, and for Claude Code's own tools, is still open. A named pipe a run leaves where a file is written is refused at once; before, Forerunner waited for a reader there and stopped answering. The agent is told "A git folder (.git) is read-only for a run: nothing was written to `.git/config`. Write the work's own files instead; ..." and goes on; the session's log says "was not allowed to write .git/config (git's own files are read-only for a task)". Reading `.git` stays allowed. Forerunner's own git never looks into a repository the run made inside its folder (`git init sub`), nor fetches into one, so a program its own settings name does not run either; that repository's files stay in the folder and are not part of the pull request. A run that rewrites the note Forerunner keeps in its folder's `.git` no longer gets its Local only files copied into another folder: they go back only into the project's own Local only folder, or, when the note names another, not at all, and the task's result says "Local only was not copied back after this run: ...". | open (fix committed; fixed once CI is green and the owner has tried it) |
-| U-115 | 2026-12, step 4's plan, reading the code for its live check (R0-15) | A project linked to a folder on this computer was looked up on GitHub when the folder's path ended in two names a repository could have, such as `.../fr4-work/watch-check`: with a GitHub token saved, the plan's check asked GitHub for that repository's files, the plan card said "Approve to write the plan and the docs (the docs as a pull request on fr4-work/watch-check)", and Approve and start cloned that repository, whoever owns it, with your token and tried to push the docs there. Never seen in use; found before the live check that would have linked such a folder. | Every place reads a project's link by one rule: a folder, written the way any system writes one, names no repository, so GitHub is asked nothing about it. The plan card says "Approve to write the plan and the docs; nothing is written until then.", the plan's check reads the folder's own files, and the docs are written on this computer. A link to a repository is read the same way everywhere, its `git@...` address included (ADR 0058 and ADR 0069, amendments of 2026-12-21). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-115 | 2026-12, step 4's plan, reading the code for its live check (R0-15) | A project linked to a folder on this computer was looked up on GitHub when the folder's path, written with `/`, ended in two names a repository could have, such as `.../fr4-work/watch-check`: with a GitHub token saved, the plan's check asked GitHub for that repository's files, the plan card said "Approve to write the plan and the docs (the docs as a pull request on fr4-work/watch-check)", and Approve and start cloned that repository, whoever owns it, with your token and tried to push the docs there. Never seen in use; found before the live check that would have linked such a folder. | Every place reads a project's link by one rule: a folder, written the way any system writes one, names no repository, so GitHub is asked nothing about it. The plan card says "Approve to write the plan and the docs; nothing is written until then.", the plan's check reads the folder's own files, and the docs are written on this computer. A link to a repository is read the same way everywhere, its `git@...` address included (ADR 0058 and ADR 0069, amendments of 2026-12-21). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1598,67 +1598,83 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - **Found:** 2026-12, step 4's plan (R0-15), reading the code for its live check, which links a
   project to a folder `fr4-work/watch-check` on the test computer. Never seen in use.
-- **Cause (at a08c9618):** New project's **Repository link** takes a repository or a folder of
-  this computer, and both are kept as the project's first link (`project.repos[0]`). The intake
+- **Cause (at a08c9618):** New project's **Repository link** takes a repository or a folder of this
+  computer, and both are kept as the project's first link (`project.repos[0]`). The intake
   (`repoRefOf`, `packages/runtime/src/session/intake.ts`) read the last two parts of any path of
-  three or more as a repository's owner and name, so `/home/me/fr4-work/watch-check` was the
-  GitHub repository `fr4-work/watch-check`. With a GitHub token saved, the daemon makes its
-  GitHub client from it, and the intake used that repository for the plan's check (it asked
-  GitHub for the files a criterion names), the plan card's words and docs target, the docs
-  write (clone, branch, push, pull request), its retry and its rebuild. A page under a
-  repository (`https://github.com/o/site/tree/main`) was the repository `tree/main` there. The
-  other readers each parsed the link their own way: `parseRepoRef` (the daemon's PR executor,
-  the repository skills, the watcher, the chat's pull requests, the docs, the chat's facts, the
-  Overview's pull requests, Settings) took a `file://localhost/home/me/site` link as `me/site`;
-  the status issue read only `http(s)` addresses and `owner/name`; the projects mirror took the owner
-  `home` from such a link; the cloud runner split the link at `/` and asked GitHub about a
-  repository named after the path's first folder; the PR executor's known target compared the
-  end of the link's text.
+  three or more as a repository's owner and name, so `/home/me/fr4-work/watch-check` was the GitHub
+  repository `fr4-work/watch-check`. With a GitHub token saved, the daemon makes its GitHub client
+  from it, and the intake used that repository for the plan's check (it asked GitHub for the files a
+  criterion names), the plan card's words and docs target, the docs write (clone, branch, push, pull
+  request), its retry and its rebuild. A page under a repository
+  (`https://github.com/o/site/tree/main`) was the repository `tree/main` there. The other readers
+  each parsed the link their own way: `parseRepoRef` (the daemon's PR executor, the repository
+  skills, the watcher, the chat's pull requests, the docs, the chat's facts, the Overview's pull
+  requests, Settings) took a `file://localhost/home/me/site` link as `me/site` (New project refuses
+  that link, as its host is `localhost`); the status issue read only `http(s)` addresses and
+  `owner/name`; the projects mirror took the owner `home` from such a link and from
+  `file:///home/me/site`, which New project takes; the cloud runner split the link at `/` and asked
+  GitHub about a repository named after the path's first folder; the PR executor's known target
+  compared the end of the link's text.
 - **Fix:** one rule in `packages/runtime/src/sources/locators.ts`, used by every one of those
   readers: `isFolderLink` says a link is a folder (a POSIX or Windows path, a UNC path, a `file:`
   address, a `~`, `./` or `../` path, or what this computer reads as an absolute path), and
-  `repositoryOfLink` is null for a folder and otherwise reads the link as New project's link
-  check does, with a managed user's login on an enterprise (`alice_acme`) also taken as the
-  owner, as the readers before took it. A folder project's plan card says "Approve to write the
-  plan and the docs; nothing is written until then.", its plan's check reads the folder itself,
-  then the project's workspace, and its docs are written in the workspace on this computer, as
-  for a project without a repository. A `git@host:owner/name` link now names its repository
-  for the intake, the status issue and the cloud runner too, and a page under a repository is
-  that repository for every reader.
-- **Tests** (red on the code before the fix, logs of 2026-12-21 on Linux):
-  - `apps/ui/test/real-daemon-repository.test.ts` "U-115 (R0-15)": the UI's client against the
-    real daemon, which makes its GitHub client from the token in the profile as the app does;
-    the stand-in GitHub holds someone else's public `fr4-work/watch-check` and records every
+  `repositoryOfLink` is null for a folder and otherwise reads the link as New project's link check
+  does, with a managed user's login on an enterprise (`alice_acme`) and an older login that ends in
+  a hyphen (`old-account-`, which the Data tab's import adds as `owner/name`) also taken as the
+  owner, as the readers before took them. A folder project's plan card says "Approve to write the
+  plan and the docs; nothing is written until then.", its plan's check reads the folder itself, then
+  the project's workspace, and its docs are written in the workspace on this computer, as for a
+  project without a repository. A `git@host:owner/name` link now names its repository for the
+  intake, the status issue and the cloud runner too, and a page under a repository is that
+  repository for every reader.
+- **Tests** (red on the code before the fix unless said otherwise, logs of 2026-12-21 on Linux):
+  - `apps/ui/test/real-daemon-repository.test.ts` "U-115 (R0-15)", first case: the UI's client
+    against the real daemon, which makes its GitHub client from the token in the profile as the app
+    does; the stand-in GitHub holds someone else's public `fr4-work/watch-check` and records every
     request. A project linked to a folder `<work>/fr4-work/watch-check` holding `index.html` is
-    planned, approved with Approve and start, runs its session, and its pages are read: no
-    request names the folder's path, the card names no pull request and keeps the docs on this
-    computer, and the sitemap and README tasks wait for nothing, since `index.html` is in the
-    folder. Red before the fix with `GET /repos/fr4-work/watch-check/contents/index.html` after
-    planning; a probe of the rest showed Approve read and cloned that repository
-    (`GET /repos/fr4-work/watch-check`, `git-upload-pack`) and tried to push the docs branch
-    there, which the stand-in refused ("Write access to repository not granted", 403), so the
-    docs went to the workspace after all. A backslash path was already no repository for the intake, so on
-    Windows this case passes before the fix too.
-  - `packages/runtime/test/repo-link.test.ts`: folders in every system's form are no repository,
-    and every spelling of a repository is that repository, for the intake, the status issue, the
-    chat's facts, the Overview's pull requests and the rule itself (21 of 55 cases red before
-    the fix).
-  - `packages/capabilities/test/projects-mirror.test.ts` "U-115": a folder link gives the mirror
-    no owner and makes no board (red before with the owner `home`).
+    planned, approved with Approve and start, runs its session, and its pages are read: the stand-in
+    gets no repository read (`/repos/...`) and no git request at all, the card names no pull request
+    and keeps the docs on this computer, and the sitemap and README tasks wait for nothing, since
+    `index.html` is in the folder. Red before the fix with
+    `GET /repos/fr4-work/watch-check/contents/index.html` after planning; a probe of the rest showed
+    Approve read and cloned that repository (`GET /repos/fr4-work/watch-check`, `git-upload-pack`)
+    and tried to push the docs branch there, which the stand-in refused ("Write access to repository
+    not granted", 403), so the docs went to the workspace after all. A backslash path was already no
+    repository for the intake, so on Windows this case passes before the fix too. The case's first
+    version counted only requests whose path named `fr4-work` or `watch-check`, so a reader that
+    took the path's first two folders, as the cloud runner did, passed it; with the Overview's
+    reader changed that way, the case now fails with `GET /repos/tmp/w36/pulls` (the first two
+    folders of the test's temporary folder).
+  - The same describe's second case: a repository the Data tab imports as `old-account-/site` (an
+    older account's login that ends in a hyphen, which New project's link check refuses) is the
+    project's repository on the Overview, whose pull requests are read from it
+    (`GET /repos/old-account-/site/pulls`). It passed before this fix and failed with the fix's
+    first version (555f41f2), whose rule took no owner ending in a hyphen: the Overview had no
+    repository.
+  - `packages/runtime/test/repo-link.test.ts`: folders in every system's form are no repository, and
+    every spelling of a repository is that repository, for the intake, the status issue, the chat's
+    facts, the Overview's pull requests and the rule itself. In the red commit (81861732) the file
+    had 55 cases, and 21 of them failed on the code before the fix. It has 101 now: the folder
+    `/srv/site`, the managed-user rows and the rule's own checks came with the fix (555f41f2, 91
+    cases), then the older-login rows (6 cases, which failed at 555f41f2) and four links that name
+    neither a folder nor a repository (`github.com/site`, `a.b/site`, `site`,
+    `https://github.com/o`).
+  - `packages/capabilities/test/projects-mirror.test.ts` "U-115": a folder link gives the mirror no
+    owner and makes no board (red before with the owner `home`).
   - `services/cloud-runner/test/runner.test.ts` "U-115": a task of a folder project runs on the
     cloud runner and the git host is asked about no repository (red before with `/tmp`).
 - **Check in the app** (with your GitHub token saved in Settings):
   1. Make a folder whose path ends in the owner and name of someone else's public repository on
      GitHub, for example `~/octocat/Hello-World` (on Windows `C:\Users\<you>\octocat\Hello-World`),
      and put a file `index.html` in it.
-  2. Press **New project**: give it a name, a brief such as "A small site: a home page and an
-     about page, plain HTML", and the folder's full path in **Repository link**. Press
-     **Create**.
+  2. Press **New project**: give it a name, a brief such as "A small site: a home page and an about
+     page, plain HTML", and the folder's full path in **Repository link**. Press **Create project**.
   3. When the plan's card opens in the Inbox, it ends "Approve to write the plan and the docs;
-     nothing is written until then." and names no pull request (before: "... (the docs as a pull
-     request on octocat/Hello-World) ...").
-  4. Press **Approve and start**. The project's **Docs** tab lists the plan's docs, and the
-     Overview shows no pull request.
+     nothing is written until then." and names no pull request. Before, a path written with `/`, as
+     on Linux and macOS, gave "... (the docs as a pull request on octocat/Hello-World) ..."; a
+     Windows path written with `\` was already read as a folder.
+  4. Press **Approve and start**. The project's **Docs** tab lists the plan's docs, and the Overview
+     shows no pull request.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-114 A run's git folder is read-only in its container and to its file tools
