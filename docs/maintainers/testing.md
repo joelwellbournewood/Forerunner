@@ -2018,8 +2018,9 @@ phase 1 tasks and the kill task, shared by both halves), `src/calibration-sets.t
 tasks without the `helper` delegation cases, and the counts the live file checks),
 `src/critic-skills.ts` (the critic skill cases of `live-8`: their builders, the review through
 the calibration world's critic, the per-case bar, the run rule and the report), `src/coder-evals.ts`
-(the coder evals of `live-9`: the task choice, the eval runner as the daemon composes it, the bar,
-the per-task cost and the report), `src/dry-run.ts` (fake credentials,
+(the coder evals of `live-9`: the task choice, the eval runner as the daemon composes it, the
+split in two parts and the copy of the eval set each part runs on, the bar, the per-task cost,
+the part reports and the combine), `src/dry-run.ts` (fake credentials,
 the fake ladder priced like the real one, and `PrefixCacheFake`, the prompt-cache stand-in of
 the chat cache dry run), `src/estimate.ts` (the pre-run cost estimate and
 `preflight`, below), `src/probe.ts` (`probeEffort`: one tiny request at a model and effort
@@ -2384,16 +2385,34 @@ ledger. The sandbox port is the daemon's (`composeSandbox`, as `composeRuntime` 
 the process stand-in refused, as the daemon's default setting refuses it, and the file checks
 that the container sandbox is ready before the set: when it is not, `beforeAll` fails with the
 sandbox's reason and nothing is spent, so the run needs Docker or Podman with the runner image.
-Every task is graded by its own checks in its container. Bar: a pass rate of at least 0.9 over
-at least 10 decided tasks; and the runner ran exactly the chosen tasks, every request came from
-one of them and carried the registry's coder system prompt (its hash; the report names the
-version, `coder@<version>+<hash>`), every task made at least one call. The runner returns
-totals only, so each task's calls, cost and tokens are read from the metered calls (the runner
-labels them `eval <task> on <model> at <effort>`). Estimate: expected about USD 3, ceiling USD
-5.00 (the ten task budgets of USD 0.50; each task's session stops at its own), so the per-run
-cap must be at least USD 5. Reports `coder-evals-run1.json` (totals, pass rate, per-task cost,
-prompt version, the bar's reasons) and `coder-evals-live.json` (the estimate, the ledger and
-every call).
+Every task is graded by its own checks in its container. The ten run in two parts of five
+(`coder-001` to `coder-005`, then `coder-006` to `coder-010`), each its own test under the
+config's 30 minute test timeout: a part's runner reads a copy of the eval set that holds only
+its tasks' files (`evalSetView`, the files copied byte for byte under their own names, so the
+order is the set's), and the part writes `coder-evals-part<n>.json` as soon as it ends (totals,
+pass rate, the runner's cost and the metered cost, per-task calls, cost and tokens, the harness
+reasons, and `error` or `skipped` when it did not finish or did not start). Each part is held
+to the harness conditions: the runner ran exactly the part's tasks (a task id that two eval
+files carry is copied twice and run twice, which only this count names), every request came
+from one of them and carried the registry's coder system prompt (its hash; the report names the
+version, `coder@<version>+<hash>`), every task made at least one call. The third test reads
+both part reports from the report directory and judges the bar over the ten
+(`combineCoderParts`): a pass rate of at least 0.9 over at least 10 decided tasks; a missing
+report, a report from another run, a part that did not run or did not finish, a harness
+condition a part did not meet, or parts that together ran other tasks than the ten chosen,
+fail it. The runner returns totals only, so each task's calls, cost and tokens are read from
+the metered calls (the runner labels them `eval <task> on <model> at <effort>`). Estimate:
+expected about USD 3, ceiling USD 5.00 (the ten task budgets of USD 0.50; each task's session
+stops at its own), so the per-run cap must be at least USD 5. The budget guard with two parts:
+`beforeAll` checks the USD 5.00 ceiling against what the live budget and the per-run cap have
+left, before any call; before each part, `runCoderPart` checks that part's ceiling (its five
+budgets, USD 2.50) against what is left after the parts before it, and a refusal starts nothing
+and is written as the part's `skipped`. A part that fails or times out still writes its report
+(the test's `signal` stops the runner, and the next part waits until it has stopped), and part
+2 then runs only if the run cap still covers its USD 2.50. Reports `coder-evals-part1.json`,
+`coder-evals-part2.json`, `coder-evals-run1.json` (the combined totals, pass rate, per-task
+cost, the bar's reasons) and `coder-evals-live.json` (the estimate, both part reports, the
+combined result, the ledger and every call).
 
 ### Measured on 2026-10-20
 
@@ -2626,10 +2645,21 @@ the gate's estimate under its ceiling. `coder-evals.test.ts` (`live-9`): the fir
 non-helper coder tasks chosen in file order, two tasks on the process stand-in with scripted
 right answers both passing with only those two run, every request on the registry's coder
 prompt and the per-task cost from the metered calls, scripted wrong answers both failing with
-the pass rate named, a request without the registry's prompt named, the container sandbox not
+the pass rate named, a request without the registry's prompt named, a registry copy whose
+coder set has a second file with `coder-001`'s id (the part's copy runs it twice, every other
+condition is met, and only "the runner ran 2 task(s), the harness chose 1" names it), the live
+split (`coder-001` to `coder-005` and `coder-006` to `coder-010`, USD 2.50 each), two parts of
+one task each where part 1's report is on disk with its totals and per-task cost before part 2
+runs and before the combine (a combine then names part 2's missing report) and the combine of
+both refuses with "2 decided task(s); the bar needs at least 10", the combine over written
+part reports (ten decided at 1.0 and at 0.9 pass; 0.8 fails, nine decided fail, a part from
+another run, a part's unmet harness condition and parts that ran other tasks are named), the
+budget guard (part 1's last call reporting 75,000 tokens written under a USD 1 run cap: part 2
+refused before any call, its report `skipped`, the combine naming it), a part stopped by its
+signal writing its report with `error` while part 2 still runs, the container sandbox not
 ready refused before any call, and the estimate for ten tasks under their USD 5 ceiling.
 
-The 23 live cases in the nine `live-*` files are reported as skipped without
+The 25 live cases in the nine `live-*` files are reported as skipped without
 `FORERUNNER_LIVE=1` (the subscription file also without a token, with that reason). No network,
 no Docker, no Postgres; Windows and Linux (paths through `@forerunner/platform`, temp roots
 under `os.tmpdir()`). CI runs the script on both OS (`ci.yml`, step "Live harness offline
@@ -2708,7 +2738,10 @@ tests", `pnpm --filter @forerunner/live test`), where every live case skips visi
   (`reviewSkillsFor`, the project file list and read tools), and calls `CriticService.review`
   on the calibration world, not through a planned session: a change to how the loop assembles
   a review has to be mirrored in `src/critic-skills.ts`.
-- `live-9` runs its ten tasks in one test under the config's 30 minute test timeout. The
+- `live-9` runs its ten tasks in two tests of five, each under the config's 30 minute test
+  timeout (not raised); a part that times out is stopped through the test's signal, which ends
+  the runner at its next call or task, so part 2 may start late. Each part's runner reads a copy
+  of the eval set holding only its tasks, not the registry's directory with `maxTasks`. The
   runner returns totals only, so a task's pass or fail is not in the report, only its calls
   and cost; the eval runner writes no Run row, so the prompt version is the registry's,
   checked against every request's system prompt.

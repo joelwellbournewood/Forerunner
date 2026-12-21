@@ -1,10 +1,11 @@
-import { mkdtempSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import type { PricingTable } from "@forerunner/billing";
+import { BUILTIN_PRICING, type PricingTable } from "@forerunner/billing";
 import { type GateWorld, gateWorld } from "@forerunner/e2e";
-import { join } from "@forerunner/platform";
+import { errorMessage, join } from "@forerunner/platform";
 import {
   type EffortLevel,
+  EVAL_TASK_FILE_RE,
   type EvalRunOutcome,
   type EvalTaskLite,
   HELPER_TAG,
@@ -23,9 +24,10 @@ import { fileTools } from "@forerunner/runtime/daemon/tools";
 import { withHelpersSection } from "@forerunner/runtime/helpers/prompt";
 import type { EngineDetection } from "@forerunner/runtime/sandbox/detect";
 import { shortSha } from "./critic-skills.ts";
-import type { PlannedCalls } from "./estimate.ts";
+import { estimateSpend, type PlannedCalls, preflight, type SpendEstimate } from "./estimate.ts";
 import { type LiveProvider, removeTreeOrWarn, repositoryRegistryDir } from "./harness.ts";
 import type { LiveCall } from "./metered.ts";
+import { writeReport } from "./report.ts";
 
 /**
  * Step 4's coder eval check on the live model (R3a-06): the daemon's eval runner
@@ -38,6 +40,12 @@ import type { LiveCall } from "./metered.ts";
  * prompt version is the registry's, and every request must carry that prompt (its hash is
  * checked against each request's system prompt).
  *
+ * The live run is split in two parts of {@link CODER_PART_SIZE} tasks (coder-001 to 005, coder-006
+ * to 010), each its own test under the test timeout: a part runs the runner on a copy of the eval
+ * set that holds only its tasks' files (`evalSetView`), writes its report as soon as it ends
+ * (`runCoderPart`, `coder-evals-part<n>.json`), and is checked on the harness conditions only;
+ * the bar is judged over both parts' reports (`combineCoderParts`).
+ *
  * Used by `test/live-9-coder-evals.live.test.ts` (live) and `test/coder-evals.test.ts` (the
  * offline dry run: a scripted provider on two tasks, the process stand-in allowed).
  */
@@ -47,6 +55,13 @@ export const CODER = "coder";
 export const CODER_EVAL_TASKS = 10;
 /** The bar: at least this pass rate over at least this many decided tasks (passed + failed). */
 export const CODER_BAR = Object.freeze({ passRate: 0.9, minDecided: 10 });
+/** The tasks of one part of the live run (two parts of five, each under the test timeout). */
+export const CODER_PART_SIZE = 5;
+
+export interface CoderBar {
+  passRate: number;
+  minDecided: number;
+}
 /** Billing source the eval runs name in the world's ledger (the gate world's own). */
 const BILLING_SOURCE = "bs-gate";
 
@@ -59,6 +74,44 @@ export function coderEvalTasks(registry: Registry, maxTasks: number): EvalTaskLi
   return loadEvalTasksLite(spec.evalSetDir)
     .filter((t) => !t.tags.includes(HELPER_TAG))
     .slice(0, maxTasks);
+}
+
+export interface CoderPart {
+  /** 1-based. */
+  part: number;
+  tasks: EvalTaskLite[];
+}
+
+/** The chosen tasks in parts of `size`, in file order (the live run: coder-001..005, coder-006..010). */
+export function coderEvalParts(
+  tasks: readonly EvalTaskLite[],
+  size: number = CODER_PART_SIZE,
+): CoderPart[] {
+  const parts: CoderPart[] = [];
+  for (let i = 0; i < tasks.length; i += size) {
+    parts.push({ part: parts.length + 1, tasks: tasks.slice(i, i + size) });
+  }
+  return parts;
+}
+
+/**
+ * Copies into `into` the eval set files of `sourceDir` whose task id is one of `ids`, byte for
+ * byte and under their own names (so the runner keeps the file order). Returns the file names
+ * copied: a task id that two files carry is copied twice, and the runner then runs it twice,
+ * which the check names (`the runner ran N task(s), the harness chose M`).
+ */
+export function evalSetView(sourceDir: string, ids: readonly string[], into: string): string[] {
+  const wanted = new Set(ids);
+  const copied: string[] = [];
+  for (const name of readdirSync(sourceDir).sort()) {
+    if (!EVAL_TASK_FILE_RE.test(name)) continue;
+    const raw = JSON.parse(readFileSync(join(sourceDir, name), "utf8")) as { id?: unknown };
+    if (typeof raw.id === "string" && wanted.has(raw.id)) {
+      copyFileSync(join(sourceDir, name), join(into, name));
+      copied.push(name);
+    }
+  }
+  return copied;
 }
 
 export interface CoderExpected {
@@ -128,7 +181,12 @@ export class CoderRequestLog implements ModelProvider {
 
 export interface CoderEvalSession {
   world: GateWorld;
-  runner: LoopEvalRunner;
+  /**
+   * The eval runner as the daemon composes it. No tasks: on the registry's eval set with
+   * `maxTasks` (the session's `tasks`). With tasks: on a copy of the eval set holding only those
+   * tasks' files (`evalSetView`, removed when the session closes), every file it holds run.
+   */
+  runnerFor(tasks?: readonly EvalTaskLite[]): LoopEvalRunner;
   log: CoderRequestLog;
   lp: LiveProvider;
   model: string;
@@ -187,24 +245,46 @@ export async function openCoderEvals(opts: {
     }
   }
   const workRoot = mkdtempSync(join(tmpdir(), "fr-live-coder-evals-"));
-  const runner = new LoopEvalRunner({
-    registry,
-    driver: world.driver,
-    providers: world.providers,
-    tokens: world.tokens,
-    clock: world.clock,
-    humanId: world.human,
-    agentId: world.alice,
-    billingSourceId: BILLING_SOURCE,
-    workRoot,
-    tools: () => fileTools(),
-    sandbox: composed.port,
-    allowProcessSandbox: () => pinned,
-    maxTasks: opts.maxTasks,
-  });
+  const setsRoot = mkdtempSync(join(tmpdir(), "fr-live-coder-sets-"));
+  const spec = registry.specialists.get(CODER);
+  if (!spec) throw new Error(`the registry at ${registryDir} has no ${CODER} specialist`);
+  const runnerFor = (tasks?: readonly EvalTaskLite[]): LoopEvalRunner => {
+    let view = registry;
+    if (tasks) {
+      const dir = mkdtempSync(join(setsRoot, "set-"));
+      const copied = evalSetView(
+        spec.evalSetDir,
+        tasks.map((t) => t.id),
+        dir,
+      );
+      view = {
+        ...registry,
+        specialists: new Map(registry.specialists).set(CODER, {
+          ...spec,
+          evalSetDir: dir,
+          evalTaskCount: copied.length,
+        }),
+      };
+    }
+    return new LoopEvalRunner({
+      registry: view,
+      driver: world.driver,
+      providers: world.providers,
+      tokens: world.tokens,
+      clock: world.clock,
+      humanId: world.human,
+      agentId: world.alice,
+      billingSourceId: BILLING_SOURCE,
+      workRoot,
+      tools: () => fileTools(),
+      sandbox: composed.port,
+      allowProcessSandbox: () => pinned,
+      ...(tasks ? {} : { maxTasks: opts.maxTasks }),
+    });
+  };
   return {
     world,
-    runner,
+    runnerFor,
     log,
     lp: opts.lp,
     model: opts.model,
@@ -218,6 +298,7 @@ export async function openCoderEvals(opts: {
     close: async () => {
       await composed.close();
       removeTreeOrWarn(workRoot);
+      removeTreeOrWarn(setsRoot);
     },
   };
 }
@@ -257,21 +338,47 @@ export interface CoderCheck {
   reasons: string[];
 }
 
+export interface CoderRunContext {
+  tasks: readonly EvalTaskLite[];
+  requests: readonly CoderRequest[];
+  calls: readonly LiveCall[];
+  expected: CoderExpected;
+}
+
 /**
  * The bar and the harness conditions: the runner ran the chosen tasks (no more, no other);
  * every request came from one of them and carried the registry's coder prompt; every task made
  * at least one call; at least `bar.minDecided` decided tasks at a pass rate of `bar.passRate`.
+ * `bar` null: the harness conditions only (a part of the live run, whose bar is judged over
+ * both parts by `combineCoderParts`).
  */
 export function checkCoderEvals(
   out: EvalRunOutcome,
-  ctx: {
-    tasks: readonly EvalTaskLite[];
-    requests: readonly CoderRequest[];
-    calls: readonly LiveCall[];
-    expected: CoderExpected;
-  },
-  bar: { passRate: number; minDecided: number } = CODER_BAR,
+  ctx: CoderRunContext,
+  bar: CoderBar | null = CODER_BAR,
 ): CoderCheck {
+  const reasons = [...coderRunReasons(out, ctx), ...(bar ? coderBarReasons(out, bar) : [])];
+  return { pass: reasons.length === 0, reasons };
+}
+
+/** The bar alone: at least `bar.minDecided` decided tasks (passed + failed) at `bar.passRate`. */
+export function coderBarReasons(t: { passed: number; failed: number }, bar: CoderBar): string[] {
+  const reasons: string[] = [];
+  const decided = t.passed + t.failed;
+  const passRate = decided ? t.passed / decided : 0;
+  if (decided < bar.minDecided) {
+    reasons.push(`${decided} decided task(s); the bar needs at least ${bar.minDecided}`);
+  }
+  if (decided > 0 && passRate < bar.passRate) {
+    reasons.push(
+      `pass rate ${passRate.toFixed(2)} (${t.passed} of ${decided}); the bar needs ${bar.passRate}`,
+    );
+  }
+  return reasons;
+}
+
+/** The harness conditions of one run of the runner (see `checkCoderEvals`). */
+export function coderRunReasons(out: EvalRunOutcome, ctx: CoderRunContext): string[] {
   const reasons: string[] = [];
   const ids = new Set(ctx.tasks.map((t) => t.id));
   if (out.total !== ctx.tasks.length) {
@@ -291,48 +398,268 @@ export function checkCoderEvals(
   for (const t of perTaskCosts(ctx.calls, ctx.tasks)) {
     if (t.calls === 0) reasons.push(`task ${t.task} made no model call`);
   }
-  const decided = out.passed + out.failed;
-  if (decided < bar.minDecided) {
-    reasons.push(`${decided} decided task(s); the bar needs at least ${bar.minDecided}`);
-  }
-  if (decided > 0 && out.passRate < bar.passRate) {
-    reasons.push(
-      `pass rate ${out.passRate.toFixed(2)} (${out.passed} of ${decided}); the bar needs ${bar.passRate}`,
-    );
-  }
-  return { pass: reasons.length === 0, reasons };
+  return reasons;
 }
 
 export interface CoderEvalResult {
+  /** The tasks this run chose (the session's, or the part's). */
+  tasks: EvalTaskLite[];
   outcome: EvalRunOutcome;
   check: CoderCheck;
   perTask: TaskCost[];
   wallMs: number;
 }
 
-/** Runs the chosen tasks once through the runner and checks them against `bar`. */
+/**
+ * Runs the chosen tasks once through the runner and checks them against `bar` (null: the
+ * harness conditions only). `tasks`: run these instead of the session's (a part of the live
+ * run, on a copy of the eval set that holds only their files). `signal`: stops the runner (the
+ * test's own, aborted when the test times out, so a timed-out part spends nothing more).
+ */
 export async function runCoderEvals(
   s: CoderEvalSession,
-  bar: { passRate: number; minDecided: number } = CODER_BAR,
+  opts: { tasks?: readonly EvalTaskLite[]; bar?: CoderBar | null; signal?: AbortSignal } = {},
 ): Promise<CoderEvalResult> {
+  const tasks = [...(opts.tasks ?? s.tasks)];
+  const runner = s.runnerFor(opts.tasks);
   const from = s.lp.provider.calls.length;
   const fromReq = s.log.requests.length;
   const started = Date.now();
-  const outcome = await s.runner.run({
+  const outcome = await runner.run({
     specialist: CODER,
     provider: s.log.name,
     model: s.model,
     effort: s.effort,
     pricing: s.pricing,
+    ...(opts.signal ? { signal: opts.signal } : {}),
   });
   const wallMs = Date.now() - started;
   const calls = s.lp.provider.calls.slice(from);
   const check = checkCoderEvals(
     outcome,
-    { tasks: s.tasks, requests: s.log.requests.slice(fromReq), calls, expected: s.expected },
-    bar,
+    { tasks, requests: s.log.requests.slice(fromReq), calls, expected: s.expected },
+    opts.bar === undefined ? CODER_BAR : opts.bar,
   );
-  return { outcome, check, perTask: perTaskCosts(calls, s.tasks), wallMs };
+  return { tasks, outcome, check, perTask: perTaskCosts(calls, tasks), wallMs };
+}
+
+/** What one part of the live run wrote as soon as it ended (`coder-evals-part<n>.json`). */
+export interface CoderPartReport {
+  run: string;
+  part: number;
+  tasks: string[];
+  specialist: string;
+  promptVersion: string;
+  systemSha: string;
+  model: string;
+  effort: string;
+  sandbox: CoderSandbox;
+  total: number;
+  passed: number;
+  failed: number;
+  needsModel: number;
+  decided: number;
+  passRate: number;
+  /** What the runner reports it spent. */
+  costUsd: number;
+  /** What the metered calls of this part's tasks cost (the sum of `perTask`). */
+  meteredUsd: number;
+  perTask: TaskCost[];
+  wallMs: number;
+  /** The harness conditions this part did not meet (the bar is judged over both parts). */
+  reasons: string[];
+  /** The part did not finish: what stopped it (a timeout's abort, a refusal, an error). */
+  error?: string;
+  /** The part did not start: why (the budget guard's refusal). */
+  skipped?: string;
+  estimate?: SpendEstimate;
+}
+
+/** Where a part's report goes in the report directory. */
+export function coderPartFile(dir: string, part: number): string {
+  return join(dir, `coder-evals-part${part}.json`);
+}
+
+/** The estimate of one part: its planned calls and, as the ceiling, its tasks' own budgets. */
+export function coderPartEstimate(
+  part: CoderPart,
+  opts: {
+    model: string;
+    countTokens: (text: string) => number;
+    coderPrompt: string;
+    pricing?: PricingTable;
+  },
+): SpendEstimate {
+  return estimateSpend(
+    `live-9-coder-evals part ${part.part}`,
+    coderEvalPlan(part.tasks, opts),
+    coderEvalCeilingUsd(part.tasks),
+    opts.pricing ?? BUILTIN_PRICING,
+  );
+}
+
+/**
+ * One part of the live run: the budget guard first (with `estimate`, `preflight` against what
+ * the live budget and the per-run cap still have, after what earlier parts spent: a refusal
+ * starts nothing and the report says so), then the part's tasks through the runner, checked on
+ * the harness conditions. The report is written as soon as the part ends, whether it finished,
+ * was stopped (`signal`) or failed, with the per-task cost of whatever its tasks spent.
+ */
+export async function runCoderPart(
+  s: CoderEvalSession,
+  part: CoderPart,
+  opts: { dir: string; run: string; estimate?: SpendEstimate; signal?: AbortSignal },
+): Promise<{ report: CoderPartReport; file: string }> {
+  const head = {
+    run: opts.run,
+    part: part.part,
+    tasks: part.tasks.map((t) => t.id),
+    specialist: CODER,
+    promptVersion: s.expected.promptVersion,
+    systemSha: s.expected.systemSha,
+    model: s.model,
+    effort: s.effort,
+    sandbox: s.sandbox,
+    ...(opts.estimate ? { estimate: opts.estimate } : {}),
+  };
+  const from = s.lp.provider.calls.length;
+  const started = Date.now();
+  const unfinished = (key: "error" | "skipped", why: string): CoderPartReport => {
+    const perTask = perTaskCosts(s.lp.provider.calls.slice(from), part.tasks);
+    return {
+      ...head,
+      total: 0,
+      passed: 0,
+      failed: 0,
+      needsModel: 0,
+      decided: 0,
+      passRate: 0,
+      costUsd: 0,
+      meteredUsd: perTask.reduce((n, t) => n + t.usd, 0),
+      perTask,
+      wallMs: Date.now() - started,
+      reasons: [],
+      ...(key === "error" ? { error: why } : { skipped: why }),
+    };
+  };
+  let report: CoderPartReport;
+  let guard: string | null = null;
+  if (opts.estimate) {
+    try {
+      preflight(s.lp.budget, opts.estimate);
+    } catch (e) {
+      guard = errorMessage(e);
+    }
+  }
+  if (guard !== null) {
+    report = unfinished("skipped", guard);
+  } else {
+    try {
+      const r = await runCoderEvals(s, {
+        tasks: part.tasks,
+        bar: null,
+        ...(opts.signal ? { signal: opts.signal } : {}),
+      });
+      report = {
+        ...head,
+        total: r.outcome.total,
+        passed: r.outcome.passed,
+        failed: r.outcome.failed,
+        needsModel: r.outcome.needsModel,
+        decided: r.outcome.passed + r.outcome.failed,
+        passRate: r.outcome.passRate,
+        costUsd: r.outcome.costUsdMicro / 1e6,
+        meteredUsd: r.perTask.reduce((n, t) => n + t.usd, 0),
+        perTask: r.perTask,
+        wallMs: r.wallMs,
+        reasons: r.check.reasons,
+      };
+    } catch (e) {
+      report = unfinished("error", errorMessage(e));
+    }
+  }
+  return { report, file: writeReport(opts.dir, `coder-evals-part${part.part}`, report) };
+}
+
+/** The live run's result over its parts (`coder-evals-run1.json`). */
+export interface CoderCombined {
+  run: string;
+  parts: string[];
+  tasks: string[];
+  total: number;
+  passed: number;
+  failed: number;
+  needsModel: number;
+  decided: number;
+  passRate: number;
+  costUsd: number;
+  meteredUsd: number;
+  perTask: TaskCost[];
+  bar: CoderBar;
+  pass: boolean;
+  reasons: string[];
+}
+
+/**
+ * Reads the parts' reports from disk and judges the bar over them: a missing report, a report
+ * from another run, a part that did not run or did not finish, and each part's unmet harness
+ * conditions are reasons; with every part read, the parts must have run exactly the chosen
+ * tasks in order; then the bar over the totals (fewer than `bar.minDecided` decided tasks, or a
+ * pass rate under `bar.passRate`, fails).
+ */
+export function combineCoderParts(opts: {
+  files: readonly string[];
+  run: string;
+  tasks: readonly EvalTaskLite[];
+  bar?: CoderBar;
+}): CoderCombined {
+  const bar = opts.bar ?? CODER_BAR;
+  const reasons: string[] = [];
+  const parts: CoderPartReport[] = [];
+  opts.files.forEach((file, i) => {
+    const n = i + 1;
+    if (!existsSync(file)) {
+      reasons.push(`part ${n} wrote no report (${file})`);
+      return;
+    }
+    const r = JSON.parse(readFileSync(file, "utf8")) as CoderPartReport;
+    if (r.run !== opts.run) {
+      reasons.push(`part ${n}'s report is from run ${r.run}, not ${opts.run}`);
+      return;
+    }
+    parts.push(r);
+    if (r.skipped) reasons.push(`part ${n} did not run: ${r.skipped}`);
+    if (r.error) reasons.push(`part ${n} did not finish: ${r.error}`);
+    for (const why of r.reasons) reasons.push(`part ${n}: ${why}`);
+  });
+  const want = opts.tasks.map((t) => t.id);
+  const got = parts.flatMap((p) => p.tasks);
+  if (parts.length === opts.files.length && got.join(",") !== want.join(",")) {
+    reasons.push(`the parts chose ${got.join(", ")}; the harness chose ${want.join(", ")}`);
+  }
+  const sum = (k: "total" | "passed" | "failed" | "needsModel" | "costUsd" | "meteredUsd") =>
+    parts.reduce((n, p) => n + p[k], 0);
+  const passed = sum("passed");
+  const failed = sum("failed");
+  const decided = passed + failed;
+  reasons.push(...coderBarReasons({ passed, failed }, bar));
+  return {
+    run: opts.run,
+    parts: [...opts.files],
+    tasks: want,
+    total: sum("total"),
+    passed,
+    failed,
+    needsModel: sum("needsModel"),
+    decided,
+    passRate: decided ? passed / decided : 0,
+    costUsd: sum("costUsd"),
+    meteredUsd: sum("meteredUsd"),
+    perTask: parts.flatMap((p) => p.perTask),
+    bar,
+    pass: reasons.length === 0,
+    reasons,
+  };
 }
 
 /** The JSON report of one run of the set. */
@@ -347,7 +674,7 @@ export function coderEvalReport(s: CoderEvalSession, r: CoderEvalResult): Record
     effort: s.effort,
     sandbox: s.sandbox,
     maxTasks: s.maxTasks,
-    tasks: s.tasks.map((t) => t.id),
+    tasks: r.tasks.map((t) => t.id),
     total: r.outcome.total,
     passed: r.outcome.passed,
     failed: r.outcome.failed,
