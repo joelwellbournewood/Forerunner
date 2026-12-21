@@ -16,7 +16,6 @@ import {
   type Clock,
   errorMessage,
   ForerunnerError,
-  isAbsolute,
   join,
   log,
   safeSegment,
@@ -32,6 +31,7 @@ import { scanForInjection } from "../injection/scan.ts";
 import { handoffOf, keptOf } from "../session/budget-pause.ts";
 import { clockTime } from "../session/credential-wait.ts";
 import { extractPathHints, pathsOverlap } from "../session/peers.ts";
+import { repositoryOfLink } from "../sources/locators.ts";
 import { INSTALL_MARKER_FILE, parseInstallMarker } from "../sources/marker.ts";
 import { markerNameOf } from "../sources/repository-use.ts";
 import { isTogether, togetherOf, tookOverOf } from "../sources/repository-words.ts";
@@ -276,12 +276,12 @@ export function withoutAgentMark(body: string): string {
   return body.replace(/\r\n?/g, "\n").split(AGENT_TEXT_MARKER).join("").trimEnd();
 }
 
-/** The repository a project writes its status issue on, or null (a folder, no repository). */
+/**
+ * The repository a project writes its status issue on, or null (a folder in any system's form,
+ * no repository): the link read by the one rule (`repositoryOfLink`, U-115).
+ */
 export function statusRepoOf(project: Pick<ProjectRow, "repos">): RepoRef | null {
-  const first = project.repos[0]?.trim() ?? "";
-  if (!first || isAbsolute(first)) return null;
-  const m = /^(?:https?:\/\/[^/]+\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(first);
-  return m ? { owner: m[1] as string, name: m[2] as string } : null;
+  return repositoryOfLink(project.repos[0]);
 }
 
 /**

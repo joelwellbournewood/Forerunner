@@ -1,5 +1,6 @@
 import { type Clock, errorMessage, ForerunnerError, log } from "@forerunner/platform";
 import type { Scheduler, SchedulerDeps, StartRequest } from "@forerunner/runtime";
+import { repositoryOfLink } from "@forerunner/runtime/sources/locators";
 import {
   type JsonObject,
   type JsonValue,
@@ -168,22 +169,14 @@ export function mirrorSettingsOf(project: Pick<ProjectRow, "settings">): MirrorS
   };
 }
 
-/** `owner/name`, `https://host/owner/name(.git)`, `git@host:owner/name.git` -> owner. */
+/**
+ * `owner/name`, `https://host/owner/name(.git)`, `git@host:owner/name.git` -> owner; null for a
+ * folder on a computer, in any system's form, and for anything else that names no repository:
+ * the one rule for a project's link (`repositoryOfLink`, U-115). Before, `file://localhost/home/me/x`
+ * gave the owner `home`, and the mirror asked GitHub for that account's projects.
+ */
 export function ownerFromLocator(locator: string): string | null {
-  const s = locator.trim();
-  if (!s) return null;
-  const scp = /^[^@\s]+@[^:\s]+:([^/\s]+)\/[^/\s]+?(?:\.git)?$/.exec(s);
-  if (scp?.[1]) return scp[1];
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
-    try {
-      const parts = new URL(s).pathname.split("/").filter(Boolean);
-      return parts.length >= 2 ? (parts[0] ?? null) : null;
-    } catch {
-      return null;
-    }
-  }
-  const plain = /^([^/\s]+)\/[^/\s]+$/.exec(s);
-  return plain?.[1] ?? null;
+  return repositoryOfLink(locator)?.owner ?? null;
 }
 
 // ---- human port --------------------------------------------------------------------------------

@@ -538,6 +538,24 @@ describe("ProjectsMirror", () => {
     });
   });
 
+  it("U-115 (R0-15): a project linked to a folder, in any system's form, gives the mirror no owner and asks GitHub nothing", async () => {
+    for (const folder of [
+      "file://localhost/home/frp/fr4-work/watch-check",
+      "file:///home/frp/fr4-work/watch-check",
+      "C:/fr4-work",
+      "C:\\Users\\me\\fr4-work\\watch-check",
+      "~/fr4-work",
+      "./fr4-work",
+    ]) {
+      expect(ownerFromLocator(folder), folder).toBeNull();
+      const linked = await world({ mirrorSettings: { enabled: true }, repos: [folder] });
+      await expect(linked.mirror.sync(linked.projectId), folder).rejects.toMatchObject({
+        code: "validation",
+      });
+      expect(linked.host.projectCalls, folder).toEqual([]);
+    }
+  });
+
   it("asks the human port once before creating the board; a denial creates nothing", async () => {
     const asked: MirrorApprovalRequest[] = [];
     let answer: "approve" | "deny" = "deny";

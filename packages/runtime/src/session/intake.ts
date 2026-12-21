@@ -25,6 +25,7 @@ import {
   errorMessage,
   ForerunnerError,
   fromPosix,
+  isAbsolute,
   join,
   log,
   normalizeNewlines,
@@ -101,6 +102,7 @@ import {
 } from "../skills/plan.ts";
 import { preloadSkills } from "../skills/preload.ts";
 import type { SkillEntry } from "../skills/resolve.ts";
+import { repositoryOfLink } from "../sources/locators.ts";
 import {
   INSTALL_MARKER_FILE,
   type InstallMarkerWrite,
@@ -788,23 +790,15 @@ const DEFAULT_PROMPT =
 /** The prompt version on the intake Run row when no registry PM prompt is loaded (spec D.5). */
 export const INTAKE_BUILTIN_PROMPT_VERSION = "builtin:project-manager-intake";
 
-/** `owner/name`, or the last two path segments of a repository URL (`.git` dropped). */
+/**
+ * The repository a project's link names on GitHub, or null (a folder, or no link): the one rule
+ * every reader of `repos[0]` follows (`repositoryOfLink`, U-115). Before, this read the last two
+ * parts of any path of three or more as owner and name, so a folder linked at
+ * `.../fr4-work/watch-check` was planned, written and checked as the GitHub repository
+ * `fr4-work/watch-check`, with the person's token.
+ */
 export function repoRefOf(repo: string | undefined): RepoRef | null {
-  if (!repo) return null;
-  const s = repo
-    .trim()
-    .replace(/\.git$/, "")
-    .replace(/\/+$/, "");
-  const direct = /^([\w.-]+)\/([\w.-]+)$/.exec(s);
-  if (direct) return { owner: direct[1] as string, name: direct[2] as string };
-  const path = s.includes("://") ? s.slice(s.indexOf("://") + 3) : s.replace(/^[^@]+@[^:]+:/, "");
-  const parts = path.split("/").filter(Boolean);
-  if (parts.length < 3 && !s.includes("://")) return null;
-  const name = parts.at(-1);
-  const owner = parts.at(-2);
-  if (!name || !owner || parts.length < 2) return null;
-  if (!/^[\w.-]+$/.test(name) || !/^[\w.-]+$/.test(owner)) return null;
-  return { owner, name };
+  return repositoryOfLink(repo);
 }
 
 /**
@@ -1303,11 +1297,16 @@ export class IntakeService {
     const plan = proposal.plan;
     const repo = repoRefOf(project.repos[0]);
     const workspace = this.workspaceDir(project.id);
+    // U-115: a project linked to a folder on this computer has its files there; the folder is
+    // read, never GitHub (its path is no repository). The workspace holds the docs the intake
+    // writes for it.
+    const linked = project.repos[0]?.trim() ?? "";
+    const folder = !repo && linked && isAbsolute(linked) ? linked : null;
     const all = [...plan.milestones.flatMap((m) => m.tasks), ...plan.tasks];
     const { tasks, added, changed } = await waitForPlannedFiles(all, async (path) =>
       repo
         ? (await this.deps.gitHost.getFile(repo, path)) !== null
-        : existsSync(join(workspace, path)),
+        : (folder !== null && existsSync(join(folder, path))) || existsSync(join(workspace, path)),
     );
     if (!added.length && !changed.length) return proposal;
     if (added.length)

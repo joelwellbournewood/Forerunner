@@ -37,6 +37,7 @@ import {
   type RunPricing,
   type RuntimeApp,
   reportingPlanStartFailures,
+  repositoryOfLink,
   type Schedule,
   Scheduler,
   SECRET_NAMES,
@@ -545,11 +546,12 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
     inner: { execute: (ctx) => makeLoop().execute(ctx), withWorktree: (dir) => makeLoop(dir) },
     repoFor: async (task) => {
       const project = await store.project.get(task.project_id);
-      const full = project?.repos[0];
-      if (!full?.includes("/")) return null;
-      const [owner, name] = full.split("/") as [string, string];
-      const info = await rt.gitHost.getRepo({ owner, name });
-      return { clone: info.cloneUrl, repo: { owner, name }, base: info.defaultBranch };
+      // The one rule for a project's link (U-115): a folder, in any system's form, names no
+      // repository, so its path is never asked about on GitHub; a URL names its own.
+      const repo = repositoryOfLink(project?.repos[0]);
+      if (!repo) return null;
+      const info = await rt.gitHost.getRepo(repo);
+      return { clone: info.cloneUrl, repo, base: info.defaultBranch };
     },
     worktreeRoot: dirs.worktrees,
     token: ghToken ?? undefined,

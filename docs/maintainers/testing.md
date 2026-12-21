@@ -3884,7 +3884,7 @@ modules); no later describe there reads it.
 | `real-daemon-budgets.test.ts` | budgets and caps (a pause at a budget, the month's cap, the CHF the person sets at the day's rate, what was spent; U-111: a pause at the month's cap offers Open Settings) | 32 | 67 | 30 |
 | `real-daemon-merge.test.ts` | Merge in the app (the press, its refusals, a pull request closed or merged on GitHub before it; U-105: a docs pull request merged with the app's Merge in what the chat is told; U-107: Forerunner's docs pull request rebuilt on main, closed, or left while its checks ran; both joined: a closed docs pull request in what the chat is told) | 8 | 38 | 105 |
 | `real-daemon-takeout.test.ts` | Open this version and Take this work out, and the lines that write to the person's work across a restart | 3 | 8 | 33 |
-| `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create; U-108: the import on a company GitHub server, where the token goes) | 29 | 63 | 71 |
+| `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create; U-108: the import on a company GitHub server, where the token goes; U-115: a project linked to a folder on this computer, never looked up on GitHub, and a repository the Data tab imports whose owner's login ends in a hyphen) | 30 | 65 | 66 |
 | `real-daemon-github-waits.test.ts` | work that waits for GitHub (kept work, waiting pull requests, Mark done, the Done line, the Last result, the header's count) | 17 | 23 | 42 |
 | `real-daemon-skills.test.ts` | skills (a project's repository skills, sources, search, Fetch, updates, Remove, and the agents that load them; the join of U-109 and U-112: a run whose skills read waits for GitHub, or falls back on the read before, still quotes its skills' text; U-108: which server a source's read sends the token to) | 10 | 26 | 68 |
 | `real-daemon-stop-window.test.ts` | Stop, Stop all and Stop after this task while a session prepares (its context step, the project's skills read), and the row while it reads the skills; U-112: Start, the Start dialog and a run's start while GitHub holds that read | 5 | 11 | 16 |
@@ -3919,6 +3919,11 @@ again alone, one run each, before and after that join, under `/tmp/frbench/heavy
 36-character TMPDIR on the same machine; the table gives vitest's Duration after the join, rounded:
 repository 67.10 s before and 71.17 s after, skills 65.99 s and 67.70 s (the table said 55 and 30,
 the split's figures and older than U-109, U-110 and U-108).
+Recounted for U-115 (2026-12-21): repository has 30 describes and 65 cases (29 and 63 before its two
+U-115 cases), timed alone once under `/tmp/frbench/heavy.lock` with the 36-character TMPDIR on a
+4-CPU machine (one-minute load average 1.2 at the start and end): vitest's Duration 66.17 s, 67.05 s
+by the wall clock; the table gives the Duration, rounded, as before for this file (it said 71, the
+run after the U-108 join).
 
 The whole UI suite took 1419, 1481, 1453 s in three runs before the split and 483, 523, 530 s in
 three runs after; its longest files are now `two-installs-feed-tail.test.ts` and

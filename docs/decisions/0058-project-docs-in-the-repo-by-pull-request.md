@@ -530,3 +530,39 @@ page lists again when its header changes. Tests: `intake-docs-no-conflict.test.t
 U-107" (Replaced by, and a task's start that closes one; the chat route before the listing,
 after it and after a restart) and `real-daemon-merge.test.ts` "U-105 with U-107" (both Merge
 closes: neither names it before the listing).
+
+## Amendment (2026-12-21, step 4's plan, R0-15): a folder linked on this computer names no repository (U-115)
+
+Item 1's resolution of `project.repos[0]` stands, read by one rule: `repositoryOfLink`
+(`packages/runtime/src/sources/locators.ts`). New project's "Repository link" takes a
+repository or a folder of this computer, and both are kept in `repos[0]`. A folder, in any
+system's form (`isFolderLink`: a POSIX or Windows path, a UNC path, a `file:` address, a `~`,
+`./` or `../` path), names no repository, so its set is written in the project's workspace, as
+for a project without a repository, and GitHub is asked nothing about it. Anything else is read
+as New project's link check reads it (`parseRepoLocator`, any host), with a managed user's
+login on an enterprise (`alice_acme`) and an older login that ends in a hyphen (`old-account-`,
+which the Data tab's import adds as `owner/name`) also taken as the owner.
+
+Before, the intake's `repoRefOf` read the last two parts of any path of three or more as owner
+and name: a folder at `/home/me/fr4-work/watch-check` was planned, written and checked as the
+repository `fr4-work/watch-check`, whoever owns it. With the person's GitHub token saved, the
+plan check asked GitHub for that repository's files, the plan card said "the docs as a pull
+request on fr4-work/watch-check", and Approve cloned that repository with the token and tried
+to push the docs branch there. The other readers of `repos[0]` (`parseRepoRef` here and in the
+daemon, the status issue's own pattern, the projects mirror, the cloud runner, the PR executor's
+known target) each parsed it their own way; all now use the one rule. Consequences: a
+`git@host:owner/name` link now names its repository for the intake, the status issue and the
+cloud runner too, and a page under a repository (`https://github.com/o/site/tree/main`) is
+`o/site` for every reader (before, `tree/main` for some). For a folder project the intake's plan
+check reads the folder, then the workspace, for a file a criterion names.
+
+Tests: `packages/runtime/test/repo-link.test.ts`, `packages/capabilities/test/projects-mirror.test.ts`
+("U-115"), `services/cloud-runner/test/runner.test.ts` ("U-115") and
+`apps/ui/test/real-daemon-repository.test.ts` ("U-115 (R0-15)"), where the stand-in GitHub,
+with someone else's public `fr4-work/watch-check` and the person's token in the profile, gets
+no repository read (`/repos/...`) and no git request through planning, Approve and start, the
+session and the project's pages. All were red before the change; the boundary case logged
+`GET /repos/fr4-work/watch-check/contents/index.html` after planning. The same file's second
+U-115 case imports `old-account-/site` in the Data tab and the Overview names it and lists its
+pull requests (it failed with the first version of the rule, which took no owner ending in a
+hyphen, and passed before the change).

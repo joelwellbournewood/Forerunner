@@ -964,7 +964,10 @@ Milestones are mirrored as a field on each task, not as items of their own: a bo
 
 `project.settings.github_mirror` (type `MirrorSettings`, read by `mirrorSettingsOf`):
 `enabled` (the only switch), `owner` (default: owner of the first repo locator,
-`ownerFromLocator`), `title` (default: project name), `secret_ref` (default
+`ownerFromLocator`, which reads it with the runtime's `repositoryOfLink`: a folder linked on this
+computer, in any system's form, `file:///...` included, has no owner, so the mirror is
+refused with a validation error instead of making a board for an owner read off the path, U-115),
+`title` (default: project name), `secret_ref` (default
 `secret:github_token`), `project_id` / `project_url` / `project_number` once the board exists,
 `approved`, `fields_version`, `cursor` (task id -> task `version` last mirrored) and
 `last_sync_at`. The cursor is exact (a per-row version, not a timestamp), so clock skew between
@@ -1566,7 +1569,9 @@ failures of a clone, fetch or push, a GitHub 5xx included, never a 401, 403 or 4
 - The repository's address: `targetOf` remembers each project's clone URL, repository and
   default branch at each answer in `<worktrees>/forerunner-repositories.json`
   (`KNOWN_REPOSITORIES_FILE`, no token) and uses it when `repoFor` gets no answer, as long as
-  the project still names that repository. None known: the task waits (`githubWait`, no model
+  the project still names that repository (`knownTarget` reads the link with the runtime's
+  `repositoryOfLink`, as `repoFor` does, and compares owner and name without case; a folder names
+  none, U-115). None known: the task waits (`githubWait`, no model
   call). `prepareReview` uses it too.
 - Before the run: the start fetch failing goes on from the copy; a clone failing (or any no-answer
   before the paid run) waits. The open pull request unknown (`prUnknown`): the branch as the copy

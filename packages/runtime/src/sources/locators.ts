@@ -99,9 +99,33 @@ function hostnameOf(url: string): string | null {
   }
 }
 
-function ownerName(owner: string, name: string, host: string | null): RepoLocator | null {
+/**
+ * An owner a project's link may name (U-115): a GitHub login, an older account's login that ends
+ * in a hyphen (GitHub took those once; New project's link check refuses them, but the Data tab's
+ * import adds such a repository as `owner/name`), or a managed user's login on an enterprise,
+ * which ends in `_` and the enterprise's short code (`alice_acme`). The readers the one rule
+ * replaced took such owners, so a project linked to such a repository keeps working. A dot is in
+ * no GitHub login, so `github.com/site` names no repository.
+ */
+function isLinkOwner(value: string): boolean {
+  const [login, code, ...rest] = value.split("_");
+  return (
+    rest.length === 0 &&
+    value.length <= 39 &&
+    !!login &&
+    (isGitHubLogin(login) || (login.endsWith("-") && isGitHubLogin(login.replace(/-+$/, "")))) &&
+    (code === undefined || /^[A-Za-z0-9]+$/.test(code))
+  );
+}
+
+function ownerName(
+  owner: string,
+  name: string,
+  host: string | null,
+  ownerOk: (owner: string) => boolean = isGitHubLogin,
+): RepoLocator | null {
   const n = name.endsWith(".git") ? name.slice(0, -4) : name;
-  if (!isGitHubLogin(owner) || !REPO_NAME.test(n) || n === "." || n === "..") return null;
+  if (!ownerOk(owner) || !REPO_NAME.test(n) || n === "." || n === "..") return null;
   return { owner, name: n, locator: `${owner}/${n}`, key: repoKey(owner, n), host };
 }
 
@@ -122,11 +146,15 @@ export function parseRepoLocator(
   return null;
 }
 
-function parseAnyHost(input: string): RepoLocator | null {
+function parseAnyHost(
+  input: string,
+  ownerOk: (owner: string) => boolean = isGitHubLogin,
+): RepoLocator | null {
   const raw = input.trim().replace(/\/+$/, "");
   if (!raw) return null;
   const scp = /^[A-Za-z0-9_.-]+@([^:/\s]+):([^/\s]+)\/([^/\s]+)$/.exec(raw);
-  if (scp?.[1] && scp[2] && scp[3]) return ownerName(scp[2], scp[3], canonicalHost(scp[1]));
+  if (scp?.[1] && scp[2] && scp[3])
+    return ownerName(scp[2], scp[3], canonicalHost(scp[1]), ownerOk);
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
     let url: URL;
     try {
@@ -136,16 +164,61 @@ function parseAnyHost(input: string): RepoLocator | null {
     }
     const parts = url.pathname.split("/").filter(Boolean);
     if (parts.length < 2 || !parts[0] || !parts[1] || !url.hostname) return null;
-    return ownerName(parts[0], parts[1], canonicalHost(url.hostname));
+    return ownerName(parts[0], parts[1], canonicalHost(url.hostname), ownerOk);
   }
   const parts = raw.split("/").filter(Boolean);
   // `github.com/o/n`, also a page under it as a browser shows it (`www.github.com/o/n/tree/main`,
   // d1109-onerepo-link): the host is the first part, the repository the next two.
   if (parts.length >= 3 && parts[0]?.includes(".") && parts[1] && parts[2]) {
-    return ownerName(parts[1], parts[2], canonicalHost(parts[0]));
+    return ownerName(parts[1], parts[2], canonicalHost(parts[0]), ownerOk);
   }
-  if (parts.length === 2 && parts[0] && parts[1]) return ownerName(parts[0], parts[1], null);
+  if (parts.length === 2 && parts[0] && parts[1])
+    return ownerName(parts[0], parts[1], null, ownerOk);
   return null;
+}
+
+/**
+ * U-115 (R0-15): whether a project's link is a folder on a computer, in any system's form: a
+ * POSIX path (`/home/me/site`, `//server/share`), a Windows path (`C:\Users\me\site`,
+ * `C:/Users/me/site`, `\\server\share`), a `file:` address, a `~` path or a `./` or `../` path,
+ * or anything this computer reads as an absolute path. A GitHub repository's name or address is
+ * none of these. New project's "Repository link" takes either, and both are kept in
+ * `project.repos[0]`.
+ */
+export function isFolderLink(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  return (
+    t.includes("\\") ||
+    t.startsWith("/") ||
+    /^[A-Za-z]:(?:\/|$)/.test(t) ||
+    /^file:/i.test(t) ||
+    /^~(?:\/|$)/.test(t) ||
+    /^\.{1,2}(?:\/|$)/.test(t) ||
+    isAbsolute(t)
+  );
+}
+
+/**
+ * U-115 (R0-15): the GitHub repository a project's link names, or null when it names none. The
+ * one rule for every reader that turns `project.repos[0]` into a repository on the git host (the
+ * intake's plan check and docs pull request, the PR executor, the Overview's pull requests, the
+ * status issue, the chat's facts, Settings, the watcher, the projects mirror, the cloud runner):
+ * a folder (`isFolderLink`) names none, whatever its last two folders are called; anything else
+ * is read as New project's link check reads it (`parseRepoLocator`: `owner/name`, a web, SSH or
+ * scp address, `github.com/owner/name`, a page under it), with a managed user's login
+ * (`alice_acme`) and an older login that ends in a hyphen (`old-account-`) also taken as the
+ * owner, as the readers before took them (`isLinkOwner`). Before, the intake read the last two
+ * parts of any path as owner and name, so `/home/me/fr4-work/watch-check` was asked about on
+ * GitHub, with the person's token, as `fr4-work/watch-check`.
+ */
+export function repositoryOfLink(
+  link: string | null | undefined,
+): { owner: string; name: string } | null {
+  const text = link?.trim() ?? "";
+  if (!text || isFolderLink(text)) return null;
+  const repo = parseAnyHost(text, isLinkOwner);
+  return repo ? { owner: repo.owner, name: repo.name } : null;
 }
 
 /** An absolute folder path, resolved and without a trailing separator. */

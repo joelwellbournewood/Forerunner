@@ -116,7 +116,10 @@ in the Inbox as for any brief; its card says what the new tasks cost and nothing
 since approving it writes tasks only. The same holds when you ask in chat or by voice ("make a project
 for o/site": chat answers the sentence and offers Site), for Sources and for the Data tab's
 GitHub import. A link on another git host is refused: 'Forerunner works with repositories on
-github.com, not gitlab.com. Link a GitHub repository or a folder.'
+github.com, not gitlab.com. Link a GitHub repository or a folder.' A folder you link by its full
+path (such as `/home/you/octocat/Hello-World` or `C:\Users\you\octocat\Hello-World`) is never
+taken for a GitHub repository, whatever its folders are called: GitHub is asked nothing about it,
+and the plan's docs are written on this computer.
 
 **Working with someone on one repository.** When the repository already is a Forerunner project
 on another computer (a colleague's, or your own earlier install), New project says so, for

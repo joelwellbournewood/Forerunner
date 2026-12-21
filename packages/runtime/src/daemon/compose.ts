@@ -62,7 +62,6 @@ import {
   currentPlatform,
   errorMessage,
   ForerunnerError,
-  isAbsolute,
   join,
   log,
   newId,
@@ -154,12 +153,7 @@ import {
 } from "../loop/answered-cards.ts";
 import { CommandLoop, sessionCapFromSettings, sessionCommandPorts } from "../loop/commands.ts";
 import { CriticLoop } from "../loop/critic.ts";
-import {
-  docsPullRequestNamesProject,
-  ProjectDocs,
-  parseRepoRef,
-  projectWorkspaceDir,
-} from "../loop/docs.ts";
+import { docsPullRequestNamesProject, ProjectDocs, projectWorkspaceDir } from "../loop/docs.ts";
 import { DocsRepair } from "../loop/docs-repair.ts";
 import { keptWorkChecker } from "../loop/kept-work-check.ts";
 import {
@@ -427,7 +421,7 @@ import {
 import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../skills/review.ts";
 import { workSkillTexts } from "../skills/work.ts";
 import { SourceDiscovery } from "../sources/discovery.ts";
-import { repoHostsFor } from "../sources/locators.ts";
+import { repoHostsFor, repositoryOfLink } from "../sources/locators.ts";
 import { chatLinkCheck, chatTogetherOffer, RepositoryUse } from "../sources/repository-use.ts";
 import { composeUpdateManager } from "../update/compose.ts";
 import { type UpdateConfig, updateConfigOrClosed } from "../update/config.ts";
@@ -3401,9 +3395,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
     });
   // A project's repository (`repos[0]`, as owner/name or a clone URL) on the git host: the
-  // PR executor's target and the project docs' target are the same resolution.
+  // PR executor's target and the project docs' target are the same resolution. A folder linked
+  // on this computer, in any system's form, is none (`repositoryOfLink`, U-115).
   const repoOfProject = async (project: ProjectRow | null | undefined) => {
-    const ref = parseRepoRef(project?.repos[0] ?? "");
+    const ref = repositoryOfLink(project?.repos[0]);
     if (!ref) return null;
     const info = await gitHost.getRepo(ref);
     return { clone: info.cloneUrl, repo: ref, base: info.defaultBranch };
@@ -3451,10 +3446,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
       repoFor: async (task) => {
         const project = await store.project.get(task.project_id);
-        const full = project?.repos[0];
-        // A local folder linked by a source scan (spec A.4) is not a host repository: the
-        // inner executor runs without the branch-and-PR flow, as for a project without one.
-        if (!full?.includes("/") || isAbsolute(full)) return null;
+        // A local folder linked by a source scan or New project (spec A.4) is not a host
+        // repository (`repoOfProject` is null for it, U-115): the inner executor runs without the
+        // branch-and-PR flow, as for a project without one.
         return repoOfProject(project);
       },
       // U-037: a project without a repository works in its workspace folder (where the intake
@@ -3647,7 +3641,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ports: {
       copy: async (p, remembered) => {
         const project = await store.project.get(p.id);
-        if (!project || !parseRepoRef(project.repos[0] ?? "")) return null;
+        if (!project || !repositoryOfLink(project.repos[0])) return null;
         const dir = docs.copyDir(project.id);
         const target = await repoOfProject(project).catch((e: unknown) => {
           if (remembered && fileExists(join(dir, ".git"))) return null;
@@ -3966,8 +3960,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const repositoryProjects = async (): Promise<{ projectId: string; repo: RepoRef }[]> => {
     const out: { projectId: string; repo: RepoRef }[] = [];
     for (const p of await store.project.list({ active: true } as never, { limit: 500 })) {
-      const first = p.repos[0]?.trim() ?? "";
-      const ref = first.includes("/") && !isAbsolute(first) ? parseRepoRef(first) : null;
+      const ref = repositoryOfLink(p.repos[0]);
       if (ref) out.push({ projectId: p.id, repo: ref });
     }
     return out;
@@ -7477,8 +7470,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // app's merge records).
     openPullRequests: async (projectId) => {
       const project = await store.project.get(projectId);
-      const first = project?.repos[0]?.trim() ?? "";
-      const ref = first && !isAbsolute(first) ? parseRepoRef(first) : null;
+      const ref = repositoryOfLink(project?.repos[0]);
       if (!ref) return null;
       try {
         return (await gitHost.listPullRequests(ref, { state: "open" })).map((p) => p.htmlUrl);

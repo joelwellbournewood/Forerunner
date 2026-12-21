@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import type { GitHost, PullRequestInfo, RepoRef } from "@forerunner/capabilities";
 import { ACCEPTED_WITHOUT_REVIEW } from "@forerunner/critic";
-import { errorMessage, ForerunnerError, isAbsolute, log, redact } from "@forerunner/platform";
+import { errorMessage, ForerunnerError, log, redact } from "@forerunner/platform";
 import { dirname, join } from "@forerunner/platform/paths";
 import type { MergeRecordRow, ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 import { githubLimitSentence, githubLimitWords } from "../github-limit-words.ts";
@@ -25,6 +25,7 @@ import { cachedRoles, isOtherForerunnerPr } from "../loop/status-read.ts";
 import type { TaskTakeOut } from "../loop/take-out.ts";
 import type { DocsRebuildDone } from "../loop/task-docs.ts";
 import { ACCEPTED_AT_SIGNOFF } from "../session/findings.ts";
+import { repositoryOfLink } from "../sources/locators.ts";
 import { shownNameOf } from "../sources/repository-words.ts";
 import type {
   ProjectPullRequestsView,
@@ -74,14 +75,15 @@ export function repoWebUrl(apiBase: string | undefined, ref: RepoRef): string {
   return `${origin}/${ref.owner}/${ref.name}`;
 }
 
-/** The repository a project is linked to; null without one or for a local folder (spec A.4). */
+/**
+ * The repository a project is linked to; null without one or for a local folder (spec A.4), in
+ * any system's form (`repositoryOfLink`, U-115).
+ */
 export function projectRepository(
   project: Pick<ProjectRow, "repos">,
   apiBase?: string,
 ): ProjectRepositoryView | null {
-  const first = project.repos[0]?.trim() ?? "";
-  if (!first || isAbsolute(first)) return null;
-  const ref = parseRepoRef(first);
+  const ref = repositoryOfLink(project.repos[0]);
   if (!ref) return null;
   return { fullName: `${ref.owner}/${ref.name}`, url: repoWebUrl(apiBase, ref) };
 }
