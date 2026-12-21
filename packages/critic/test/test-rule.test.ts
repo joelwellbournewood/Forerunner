@@ -34,7 +34,7 @@ const RULE_5_OLD =
   "unless the brief leaves the tests to another task; a change that adds behaviour with no test is a major finding";
 
 const REVIEW_RULES = [
-  "- Every rule in this prompt is one of Forerunner's review rules (\"the review rules\"): never",
+  '- Every rule in this prompt is one of Forerunner\'s review rules ("the review rules"): never',
   "credit one to the brief, the goal, a criterion, the person's words, a note, a skill, the plan,",
   "the project or the worker, and quote a line as a section's only when that section has it.",
 ].join(" ");
