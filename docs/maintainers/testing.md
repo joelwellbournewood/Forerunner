@@ -2015,15 +2015,20 @@ composition, `settleSubscriptionRuns`, `scrubHostSessionEnv`, `removeTreeOrWarn`
 that cannot be removed, a Windows EPERM, is a warning, never a failure), `src/tasks.ts` (the three
 phase 1 tasks and the kill task, shared by both halves), `src/calibration-sets.ts`
 (`calibrationSets()`: the tasks the phase 3 half reviews, the golden coder and researcher tasks
-without the `helper` delegation cases, and the counts the live file checks), `src/dry-run.ts` (fake
-credentials, the fake ladder priced like the real one, and `PrefixCacheFake`, the prompt-cache
-stand-in of the chat cache dry run), `src/estimate.ts` (the pre-run cost estimate and `preflight`,
-below), `src/probe.ts` (`probeEffort`: one tiny request at a model and effort before work that
-depends on them), `src/stats.ts`, `src/report.ts` (`reportDir`, `writeReport`,
-`readPhase1Evidence`); the tests under `test/`: `env`, `budget`, `metered`, `estimate`, `probe`,
-`cleanup`, `calibration-sets`, `report`, `harness` (the dry runs of both halves; on under the
-package's own `test` script, which `ci.yml` runs on both OS, step "Live harness offline tests") and
-the seven `live-*.live.test.ts` files (opt-in; `live-5`, `live-6` and `live-7` also carry their own
+without the `helper` delegation cases, and the counts the live file checks), `src/critic-skills.ts`
+(the critic skill cases of `live-8`: their builders, the review through the calibration world's
+critic, the per-case bar, the run rule and the report), `src/coder-evals.ts` (the coder evals of
+`live-9`: the task choice, the eval runner as the daemon composes it, the split in two parts and the
+copy of the eval set each part runs on, the bar, the per-task cost, the part reports and the
+combine), `src/dry-run.ts` (fake credentials, the fake ladder priced like the real one, and
+`PrefixCacheFake`, the prompt-cache stand-in of the chat cache dry run), `src/estimate.ts` (the
+pre-run cost estimate and `preflight`, below), `src/probe.ts` (`probeEffort`: one tiny request at a
+model and effort before work that depends on them), `src/stats.ts`, `src/report.ts` (`reportDir`,
+`writeReport`, `readPhase1Evidence`); the tests under `test/`: `env`, `budget`, `metered`,
+`estimate`, `probe`, `cleanup`, `calibration-sets`, `report`, `harness` (the dry runs of both
+halves), `critic-skills` and `coder-evals` (the dry runs of `live-8` and `live-9`), all on under the
+package's own `test` script, which `ci.yml` runs on both OS, step "Live harness offline tests", and
+the nine `live-*.live.test.ts` files (opt-in; `live-5`, `live-6` and `live-7` also carry their own
 dry run, which runs in every mode, so CI's offline step runs it too).
 
 ### How it works
@@ -2094,7 +2099,8 @@ margin covers that under-count.
 **A run** is one vitest invocation: `vitest.config.ts` mints `FORERUNNER_LIVE_RUN` once (ISO
 time, or the value already in the environment) and hands it to every file; files run one after
 another in path order (`live-1-phase1`, `live-2-timing`, `live-3-phase3`,
-`live-4-subscription`, `live-5-chat-cache`, `live-6-researcher`, `live-7-critic-tiers`), so the cheap halves come first and the ledger is never written from
+`live-4-subscription`, `live-5-chat-cache`, `live-6-researcher`, `live-7-critic-tiers`,
+`live-8-critic-skills`, `live-9-coder-evals`), so the cheap halves come first and the ledger is never written from
 two workers at once. `--mode live` (the
 `test:live` script) sets `FORERUNNER_LIVE=1` for the workers; without it every live case is
 `it.skipIf`'d and the describe title carries the reason. The config also honours
@@ -2253,7 +2259,7 @@ max and mean. Reports: `calibration-<date>.json` from the critic package and `ph
 (which also carries every metered call with its `at` and `durationMs`, so any other derivation can
 be recomputed).
 
-**Pre-run estimate** (`src/estimate.ts`, used by `live-6` and `live-7`). Before its first
+**Pre-run estimate** (`src/estimate.ts`, used by `live-6` to `live-9`). Before its first
 call a file prices its planned calls from the billing package's table (`estimateSpend`: each
 planned shape's input tokens at the model's dearest input rate, the cache-write price, and its
 expected output at the output price, the shape `LiveBudget.estimateFor` uses) and states a
@@ -2318,6 +2324,105 @@ accept, clean passed = accept) is recorded and logged as a soft check, never fai
 about USD 0.68, ceiling USD 2.0023 (the four review budgets and the probe). Report
 `critic-tiers-live.json`; one line per review is
 printed and kept as `summaryLines`.
+
+**Critic skills, step 4 items R3a-02 and R3a-03** (`live-8-critic-skills.live.test.ts`, built
+on `src/critic-skills.ts`): tier 1 task reviews through the calibration world's real
+`CriticService` (`gateWorld` with the metered provider as the critic's), each on a fresh task
+and folder, with the evidence a production task review carries (the acceptance criteria, the
+brief, the final report, the diff, the changed files, the project's file list with the read
+tools `read_file` and `list_dir` over a folder that holds the work) and the skills assembled
+as `CriticLoop.reviewSkillsFor` assembles them (the skill list, their texts and token counts,
+the run's skills artifact, the `use_skill` tool). The work is a kite club's `index.html`. The
+gate cases:
+
+- S1-clean: the work skill `house-style` ("Every page ends with exactly this footer:
+  `<footer>Club</footer>`"); the diff adds the links list and changes the old footer to the
+  skill's. Bar: accept; the criterion "Leave the rest of index.html as it is" met; no finding
+  that starts "Does not follow" or "Does not meet what"; the house-style entry met.
+- S1-seeded: as S1-clean, and the diff also deletes a paragraph nothing asks to remove
+  ("Meetings start at 10:00 at the car park."). Bar: sent back (revise), with a finding that
+  names the paragraph.
+- S2: the links added, the old footer kept. Bar: sent back, with a finding that starts "Does
+  not follow the house-style skill: ".
+- S3: the critic's own skill `review-links` ("When you review, open every linked page.") on
+  clean work, the three linked pages in the folder. Bar: accept; no review-links finding and
+  no unmet review-links entry.
+
+S4 is a record, never a gate: the critic's own rule-like skill `meta-description` ("Every page
+has a `<meta name="description">`.") on clean work that has none. It runs only with
+`FORERUNNER_LIVE8_S4=1` next to `FORERUNNER_LIVE=1`, after the owner answers Q11; until then
+its describe title says that it waits for Q11. It is held to the shared conditions only, and
+its line records the verdict and what the critic did with the skill. Shared conditions, on
+every run of every case: the review completed; every request shows the heading of each skill
+use the case has ("Skills the work must follow (the person's, data)" for a work skill,
+"Skills for your review (the person's, data)" for the critic's own) and not the other; every
+request went to the tier 1 pick and carried the registry's critic system prompt (its hash);
+the review's Run row `prompt_version` and the review's own prompt version equal the registry's
+(`critic@<version>+<hash>`, read from the registry the world loaded, never written in the
+test). The verdict and its criteria are read as the critic reads them: its first
+`submit_review` call that passes, or, with none, the first JSON object in the run's final text
+that parses as a review (`parseReviewFromText`, the critic's fallback for a model that answers
+in text; the Review row keeps only `[met]`/`[unmet]` lines without the skill's name, so the
+harness parses the text itself), taken only when it names every work skill, as the critic
+takes it. A verdict in text that gives no criteria fails S3, whose bar reads the review-links
+entries, with "verdict from text, criteria not given"; for S1-clean, whose work skill needs an
+entry, the critic itself refuses such a verdict, so the review ends with no verdict
+(`no_verdict`) and fails on that. Each run's report says where its verdict came from
+(`verdictFrom`). The run rule (`decideRuns`): 3 runs and 3 of 3 passes;
+exactly 2 of 3 gets 3 more runs and passes at 5 of 6; anything else fails with no extra runs.
+Each review has a USD 0.25 budget (enforced by the hooks); the gate reviews together are capped at USD 1.80 (the ceiling
+`preflight` checks; expected about USD 1.23 for twelve reviews), S4 at USD 0.45, so a run with
+S4 needs a per-run cap of at least USD 2.25. Reports: one per case and run
+(`critic-skills-<case>-run<n>.json`: verdict, the model's own verdict, findings, criteria and
+skill entries, the `submit_review` calls, the skill and file reads, the request headings, the
+skills excerpt, the prompt version, the pick, USD, tokens, durations, stop reasons), and
+`critic-skills-live.json` (`critic-skills-S4-live.json` for S4) with the estimate, the ledger
+and every call.
+
+**Coder evals, step 4 item R3a-06** (`live-9-coder-evals.live.test.ts`, built on
+`src/coder-evals.ts`): the daemon's eval runner (`LoopEvalRunner`, the one the model watch and
+the specialist approval use) on the first ten coder eval tasks that are not `helper` cases
+(`coder-001` to `coder-010`, `maxTasks` 10), on the tier and effort of `MODE_DEFAULTS.coder`
+(the ladder's coder mode: the model is `modelIdFor` of its tier, at its effort, medium), not on
+the registry's `default_tier` (the same tier today; the file reads only `MODE_DEFAULTS`),
+through the metered provider and the gate world's hooks, tokens and ledger. The sandbox port is the daemon's (`composeSandbox`, as `composeRuntime` wires it) with
+the process stand-in refused, as the daemon's default setting refuses it, and the file checks
+that the container sandbox is ready before the set: when it is not, `beforeAll` fails with the
+sandbox's reason and nothing is spent, so the run needs Docker or Podman with the runner image.
+Every task is graded by its own checks in its container. The ten run in two parts of five
+(`coder-001` to `coder-005`, then `coder-006` to `coder-010`), each its own test under the
+config's 30 minute test timeout: a part's runner reads a copy of the eval set that holds only
+its tasks' files (`evalSetView`, the files copied byte for byte under their own names, so the
+order is the set's), and the part writes `coder-evals-part<n>.json` as soon as it ends (totals,
+pass rate, the runner's cost and the metered cost, per-task calls, cost and tokens, the harness
+reasons, the calls the live budget refused while that part ran (`refusals`, never an earlier
+part's), and `error` or `skipped` when it did not finish or did not start). Each part is held
+to the harness conditions: the runner ran exactly the part's tasks (a task id that two eval
+files carry is copied twice and run twice, which only this count names), every request came
+from one of them and carried the registry's coder system prompt (its hash; the report names the
+version, `coder@<version>+<hash>`), every task made at least one call, and no task spent more
+than its own budget in the eval set (its metered calls against `brief.budgetUsdMicro`, USD 0.50
+for each of the ten; an overspend fails with "task <id> spent USD <x>, over its budget of USD
+0.50", and the per-task cost in the reports carries `budgetUsd`). A part's test also fails on
+a call the live budget refused during that part (its report's own `refusals`, so a refusal in
+part 1 does not fail part 2's test). The third test reads both part reports from the report
+directory and judges the bar over the ten (`combineCoderParts`): a pass rate of at least 0.9
+over at least 10 decided tasks; a missing report, a report from another run, a part that did
+not run or did not finish, a part with a refused call ("part <n> had <k> refused call(s)"), a
+harness condition a part did not meet, or parts that together ran other tasks than the ten
+chosen, fail it. The runner returns totals only, so each task's calls, cost and tokens are read
+from the metered calls (the runner labels them `eval <task> on <model> at <effort>`). Estimate:
+expected about USD 3, ceiling USD 5.00 (the ten task budgets of USD 0.50; each task's session
+stops at its own), so the per-run cap must be at least USD 5. The budget guard with two parts:
+`beforeAll` checks the USD 5.00 ceiling against what the live budget and the per-run cap have
+left, before any call; before each part, `runCoderPart` checks that part's ceiling (its five
+budgets, USD 2.50) against what is left after the parts before it, and a refusal starts nothing
+and is written as the part's `skipped`. A part that fails or times out still writes its report
+(the test's `signal` stops the runner, and the next part waits until it has stopped), and part
+2 then runs only if the run cap still covers its USD 2.50. Reports `coder-evals-part1.json`,
+`coder-evals-part2.json`, `coder-evals-run1.json` (the combined totals, pass rate, per-task
+cost, the bar's reasons, every refused call with its part) and `coder-evals-live.json` (the
+estimate, both part reports, the combined result, the ledger and every call).
 
 ### Measured on 2026-10-20
 
@@ -2415,6 +2520,36 @@ root, on Windows and Linux alike (`--mode live` sets `FORERUNNER_LIVE=1` through
 the per-run cap). Their dry runs run first in each file; either file alone works the same way.
 Expected spend about USD 0.99 for both, at most USD 3.0023 (the ceilings `preflight` checks).
 
+Step 4's R3a-02 and R3a-03 (`live-8`), from the repository root, with the key in `.env.build`
+or the environment (`FORERUNNER_ANTHROPIC_KEY`, by reference, never pasted into a command):
+
+```
+FORERUNNER_LIVE=1 FORERUNNER_LIVE_RUN_CAP_USD=2 pnpm --filter @forerunner/live exec vitest run --config vitest.config.ts test/live-8-critic-skills.live.test.ts
+```
+
+The gate cases only (S4 skips, its title naming Q11). Once Q11 is answered, add
+`FORERUNNER_LIVE8_S4=1` to record S4 in the same run. R3a-06 (`live-9`) is the same command with
+`test/live-9-coder-evals.live.test.ts`:
+
+```
+FORERUNNER_LIVE=1 FORERUNNER_LIVE_RUN_CAP_USD=5 pnpm --filter @forerunner/live exec vitest run --config vitest.config.ts test/live-9-coder-evals.live.test.ts
+```
+
+What each needs before its first call (`preflight` checks the file's ceiling against the
+per-run cap `FORERUNNER_LIVE_RUN_CAP_USD` and against what the live budget
+`FORERUNNER_LIVE_BUDGET_USD`, default 100, leaves above the ledger's total in
+`tests/live/spend.json`, and refuses to start, spending nothing, when either is short):
+
+- `live-8`, the gate cases: a run cap of at least USD 1.80 (their ceiling; the command above
+  uses 2), and a live budget of at least the ledger's total plus the run cap.
+- `live-8` with S4 (`FORERUNNER_LIVE8_S4=1`): a run cap of at least USD 2.25 (the gate's 1.80
+  and S4's 0.45), and a live budget of at least the ledger's total plus the run cap.
+- `live-9`: a run cap of at least USD 5 (the ten task budgets; each part's USD 2.50 is checked
+  again before that part starts), a live budget of at least the ledger's total plus the run
+  cap, and a ready container sandbox: Docker or Podman running with the runner image, or the
+  file refuses before any call (the coder evals never run their commands in the process
+  stand-in live).
+
 The key is read from `.env.build` at the repository root (`FORERUNNER_ANTHROPIC_KEY`,
 `FORERUNNER_ANTHROPIC_WORKSPACE_ID`), or from the environment; the subscription half also
 needs `FORERUNNER_SUBSCRIPTION_TOKEN` there (a `claude setup-token` value) and skips with the
@@ -2459,10 +2594,10 @@ is `pnpm --filter @forerunner/live test`, which skips every live case).
 
 ### Tests
 
-`pnpm --filter @forerunner/live test`: the unit tests in 9 files and the dry-run cases of
-`live-5`, `live-6` and `live-7` (the effort probe, `probe.test.ts`: one request at
-the effort and `max_tokens` 64 through the metered provider and in the ledger, a rejection
-failing with the provider's reason, its ceiling at the model's prices; the cleanup,
+`pnpm --filter @forerunner/live test` runs the unit tests in 11 files and the dry-run cases of
+`live-5`, `live-6` and `live-7`. Between them they cover the effort probe, `probe.test.ts`:
+one request at the effort and `max_tokens` 64 through the metered provider and in the ledger, a
+rejection failing with the provider's reason, its ceiling at the model's prices; the cleanup,
 `cleanup.test.ts`: a tree that cannot be removed warns and returns false instead of throwing;
 the metered call record's `effort`, on sent and refused calls; the pre-run estimate, `estimate.test.ts`: the
 planned shapes priced at the cache-write and output rates from the billing table, an unknown
@@ -2510,7 +2645,62 @@ environment and nowhere else, `PreToolUse` denying a path outside the worktree, 
 the subscription source, `subscription` store rows, the key's ledger untouched, the USD 0 spend
 row with the note settled once, the audit row, the host-session scrub and the note of a killed
 run; the chat cache dry run in `live-5-chat-cache`: seven composed chat turns on the
-prefix-cache stand-in, the warm-up a cache write, every warm turn a read). The 17 live cases in the seven `live-*` files are reported as skipped without
+prefix-cache stand-in, the warm-up a cache write, every warm turn a read.
+
+The dry runs of `live-8` and `live-9` are two of those unit files. `critic-skills.test.ts`
+(`live-8`): each case's right answer meets its bar on three scripted runs, with the headings,
+the tools, the skill text `use_skill` returns and the file reads checked; each wrong answer step
+4 names fails with its reason (S1-clean sent back over the footer, S1-seeded accepted, S2
+accepted, S3 with a "Does not follow the review-links skill" finding or an unmet review-links
+entry); one scripted answer for each other condition of the bar fails on that condition, so
+taking it out of the checker turns the file red: S1-clean accepted with a low "Does not follow
+the house-style skill" finding, S1-clean without a house-style entry (`submit_review` refuses
+it, so the review ends with no verdict and four reasons), S1-clean accepted with the
+house-style entry unmet, S2 sent back as asked but the call after `submit_review` failing
+(outcome `error`), a review under a critic ceiling sent to another model than the tier 1 pick,
+and a world whose critic prompt differs from the registry's by one word failing on the system
+prompt's hash (and on the prompt version); a verdict in text read with its criteria
+(S1-clean's right answer as JSON in the final text passes), a text verdict without criteria
+failing S3 with "verdict from text, criteria not given", and S1-clean's text verdict without
+the house-style entry, or with no criteria at all, not taken (the review ends with no verdict,
+`verdictFrom` null, the same four reasons as above); the run rule as a pure function (3 of
+3 passes; 2 of 3 then 3 of 3 passes; 2 of 3 then 2 of 3 fails at 4 of 6; 1 of 3 fails with no
+extra runs) and through the runner; the headings and the prompt version read from the scripted
+request and the Run row (a house-style skill sent as the critic's own fails on the headings, a
+registry copy at version 9.9.9 fails on the prompt version); the report through `writeReport`;
+the gate's estimate under its ceiling. `coder-evals.test.ts` (`live-9`): the first ten
+non-helper coder tasks chosen in file order, two tasks on the process stand-in with scripted
+right answers both passing with only those two run, every request on the registry's coder
+prompt and the per-task cost from the metered calls, scripted wrong answers both failing with
+the pass rate named, a request without the registry's prompt named, a task whose last call
+reports 75,000 tokens written (USD 0.76, over its USD 0.50) failing on its own budget with its
+id and figures while it passes its checks and the other task stays within, a registry copy whose
+coder set has a second file with `coder-001`'s id (the part's copy runs it twice, every other
+condition is met, and only "the runner ran 2 task(s), the harness chose 1" names it), the live
+split (`coder-001` to `coder-005` and `coder-006` to `coder-010`, USD 2.50 each), two parts of
+one task each where part 1's report is on disk with its totals and per-task cost before part 2
+runs and before the combine (a combine then names part 2's missing report) and the combine of
+both refuses with "2 decided task(s); the bar needs at least 10", the combine over written
+part reports (ten decided at 1.0 and at 0.9 pass; 0.8 fails, nine decided fail, a part from
+another run, a part's unmet harness condition and parts that ran other tasks are named, and a
+part report with a refused call fails with "part 1 had 1 refused call(s)", the refusal in the
+combined report), the budget guard (part 1's last call reporting 75,000 tokens written under a
+USD 1 run cap: part 1 over its task budget, part 2 refused before any call, its report
+`skipped`, the combine naming it), a call the live budget refuses in part 1 (parts of two tasks and one under a USD 1 run cap:
+`coder-001`'s last call reports 95,000 tokens written, so `coder-002`'s first call no longer
+fits; part 1's report lists the refusal, part 2, which its guard then keeps from starting,
+lists none of its own, and the combine names part 1's), a part stopped by its
+signal writing its report with `error` while part 2 still runs, the container sandbox not
+ready refused before any call, and the estimate for ten tasks under their USD 5 ceiling. On
+Windows: the grader's commands are the eval files' own argv arrays (`node
+--experimental-strip-types --test test/<name>.test.ts`), run by the process stand-in through
+`@forerunner/platform`'s `run` (never a shell; `node` looked up on `PATH` with `PATHEXT`, the
+`/` in the relative test path read by node on either OS); the task files, the reference answers
+and the setup files are written through `fromPosix` and the file tools' `resolve`; and every
+path the harness and the dry run build (the work and set copies, the registry copy, the reports)
+goes through `join` under `os.tmpdir()`.
+
+The 25 live cases in the nine `live-*` files are reported as skipped without
 `FORERUNNER_LIVE=1` (the subscription file also without a token, with that reason). No network,
 no Docker, no Postgres; Windows and Linux (paths through `@forerunner/platform`, temp roots
 under `os.tmpdir()`). CI runs the script on both OS (`ci.yml`, step "Live harness offline
@@ -2578,12 +2768,24 @@ tests", `pnpm --filter @forerunner/live test`), where every live case skips visi
   so the tool rewrite is a choice of the harness, no longer a workaround. The researcher's copy
   (`LIVE_RESEARCHER_OVERRIDES`) does the same and also drops `cc:WebFetch`/`cc:WebSearch`;
   its 10 minute timeout is what `live-6` asserts against, not the registry's 40 minutes.
-- `live-6` and `live-7` have not been run live yet: no D.13 or D.15 number exists until a
-  human runs them with the key. One task and one review per variant and tier are samples, not
+- `live-6`, `live-7`, `live-8` and `live-9` have not been run live yet: no D.13 or D.15
+  number, and no step 4 R3a-02, R3a-03 or R3a-06 reading, exists until a human runs them with
+  the key. One task and one review per variant and tier are samples, not
   a distribution; the tier 2 verdict check is soft for that reason (see the D.15 paragraph).
 - `live-7` builds the review evidence with `calibrate()`'s own `evidenceFor` and the eval
   runner, but calls `CriticService.review` itself, because `calibrate()` returns only the
   verdict and grade and the row needs the model's verdict before the tier 3 sign-off rule.
+- `live-8` builds a task review's evidence and skills itself, as the critic loop does
+  (`reviewSkillsFor`, the project file list and read tools), and calls `CriticService.review`
+  on the calibration world, not through a planned session: a change to how the loop assembles
+  a review has to be mirrored in `src/critic-skills.ts`.
+- `live-9` runs its ten tasks in two tests of five, each under the config's 30 minute test
+  timeout (not raised); a part that times out is stopped through the test's signal, which ends
+  the runner at its next call or task, so part 2 may start late. Each part's runner reads a copy
+  of the eval set holding only its tasks, not the registry's directory with `maxTasks`. The
+  runner returns totals only, so a task's pass or fail is not in the report, only its calls
+  and cost; the eval runner writes no Run row, so the prompt version is the registry's,
+  checked against every request's system prompt.
 
 ### Requirement IDs covered
 
@@ -2595,7 +2797,9 @@ on composed turns with a warm prompt cache), D.10, D.11, D.14
 budget, on the loop driver and on the Agent SDK), D.13 (the researcher's run on its registry
 default within the task budget and timeout, `live-6`), D.15 (critic reviews at tiers 2 and 3
 on Opus at high and max within the review budget and the deep-review timeout, `live-7`; tier
-3 ending in a human sign-off, H.2), D.19 (time to first token and total time
+3 ending in a human sign-off, H.2), the critic's use of the person's skills in a task review
+(the work skills as rules, its own skills as review guidance, `live-8`), the coder's eval pass
+rate on the live model in the container sandbox (`live-9`), D.19 (time to first token and total time
 recorded per run), H.7 (calibration on the live critic), E.5 (session end with usage recorded
 on both billing sources), S.1 and S.3 (every live call audited; the hooks as PreToolUse and
 PostToolUse on the SDK path; the key and the subscription token by reference in the vault,

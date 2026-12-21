@@ -6,6 +6,8 @@
  */
 export * from "./budget.ts";
 export * from "./calibration-sets.ts";
+export * from "./coder-evals.ts";
+export * from "./critic-skills.ts";
 export * from "./dry-run.ts";
 export * from "./env.ts";
 export * from "./estimate.ts";
