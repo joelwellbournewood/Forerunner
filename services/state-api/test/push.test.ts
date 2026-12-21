@@ -564,12 +564,23 @@ describe("push fan-out from the state service (spec R.6)", () => {
     expect(h.google.sent[0]?.message.android?.priority).toBe("NORMAL");
   });
 
+  // Review of fix/s4-eighty: the phone's warning says what to do, as the desktop's words do
+  // (runtime `lineWayOut`); before, it named the limit only.
   it.each([
-    ["budget_month_line", "No new task started past 80% of this month's cap."],
-    ["budget_project_line", "No new task started past 80% of the project's budget."],
-    ["budget_plan_line", "No new task started past 80% of your Claude subscription's share."],
+    [
+      "budget_month_line",
+      "No new task started past 80% of this month's cap: raise it in Settings, or wait for next month.",
+    ],
+    [
+      "budget_project_line",
+      "No new task started past 80% of the project's budget: raise it in Settings.",
+    ],
+    [
+      "budget_plan_line",
+      "No new task started past 80% of your Claude subscription's share: press Start next month, or raise its allowance first.",
+    ],
   ])(
-    "R0-16 (U-116): a session that started no new task at a warning line (%s) says which limit, then the end",
+    "R0-16 (U-116): a session that started no new task at a warning line (%s) says which limit and what to do, then the end",
     async (reason, body) => {
       await h.pairPhone(h.seed.ada.id, PHONE_TOKEN);
       // The session's own budget is far from its line: the push names the outer limit, never
