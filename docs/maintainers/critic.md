@@ -472,7 +472,16 @@ worker alone never reached a review, nor one switched on after the session start
   calibration subset runs again with the real model at the independent final check (no
   real-model money was spent on this change). Check there that the critic marks a "keep the file
   as it was" criterion met when the extra changes are what a skill asks, and that a critic-only
-  skill guides the review without becoming a finding of its own.
+  skill guides the review without becoming a finding of its own. Those two checks now have a
+  live file of their own, `tests/live/test/live-8-critic-skills.live.test.ts` (step 4 items
+  R3a-02 and R3a-03; testing.md, "Critic skills"): tier 1 task reviews on the live model with
+  the evidence and skills a task review carries, a work skill's footer change accepted under a
+  "leave the rest as it is" criterion (S1-clean), a deletion nothing asks for sent back
+  (S1-seeded), the skill not followed sent back with "Does not follow the house-style skill: "
+  (S2), and a critic-only skill on clean work with no finding of its own (S3), each run three
+  times (six when exactly two of three pass), every request checked for the right skills
+  heading and the registry's prompt. Its offline dry run (`tests/live/test/critic-skills.test.ts`) passes; it has not been
+  run live yet.
 
 **The joined prompt, critic 1.7.0** (the F24 join of parts A, B and C, 2026-12-13). Parts A
 and B each set critic.md to 1.6.0 on their own branch, and neither was released; the join keeps
@@ -1140,7 +1149,8 @@ had, by their full text:
   price, so the start check, the plan figure and the task's figure hold it.
 - `calibration.ts` strips `skills` from the context: the calibration, the monthly check and the
   model watch's evals load none, and their briefs still say "## Skills you may use" none
-  (`evidenceFor` passes `skills: []`).
+  (`evidenceFor` passes `skills: []`). The live calibration therefore never sees a skill; the
+  live check of skills in a review is `live-8` (testing.md, "Critic skills").
 - A task's planned skills (`task.skills`, ADR 0124 amendment 2026-12-06) narrow its
   specialist's listing, and so the work run's part of the review's section; the critic's own
   part is still the skills on for the critic in the task's project, whatever the plan named.
