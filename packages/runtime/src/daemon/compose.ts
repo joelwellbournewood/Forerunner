@@ -2599,7 +2599,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * reached, read now with nothing cached (a raise counts at once, unlike the calls' minute
    * cache) and no estimate. The month first, as the caps checker orders them. A limit at or past
    * its cap is not a line here: a task then starts and its first call meets the cap's stop (the
-   * pause with its card, ADR 0112), as before.
+   * pause with its card, ADR 0112), as before. While either is at or past its cap there is no
+   * line at all (review of fix/s4-eighty, nit 1): the cap that binds speaks with its own stop.
+   * Before, a month past its cap was skipped and the project's 80% line returned, so the row
+   * and the session said to raise the project's budget, which would not have let anything run.
    */
   const outerLineOf = async (scope: {
     humanId: string;
@@ -2618,6 +2621,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         sessionUsdMicro: Number.MAX_SAFE_INTEGER,
       },
     });
+    const counted = (l: { level: string }) =>
+      (l.level === "month" && monthUsdMicro > 0) || (l.level === "project" && projectUsdMicro > 0);
+    if (r.levels.some((l) => l.decision === "stop" && counted(l))) return null;
     for (const l of r.levels) {
       if (l.decision !== "finish_current") continue;
       if (l.level === "month" && monthUsdMicro > 0)

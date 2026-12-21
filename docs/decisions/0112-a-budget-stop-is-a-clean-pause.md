@@ -817,8 +817,9 @@ CHF 0.36", the Inbox card said "It stopped before it wrote anything.", and Conti
 
 Context: spec I.5 says "At 80% of a cap: finish the current task, no new work." The caps
 checker decided `finish_current` at 80% of this month's cap, the project's budget and the
-subscription's share, but only the agent loop heard it, as a warning in the log ("finish the
-current task, start nothing new"); the session runner took its next task, since it read only
+subscription's share, but only the agent loop heard it: it raised a warning ("finish the
+current task, start nothing new") on its in-process event bus, where nothing listened, so no
+log, stored event or screen showed it. The session runner took its next task, since it read only
 the session's own line. The session ended Done and the money ran on to the cap's pause. The
 step-4 plan found it (R0-16) and the owner chose route (i): new tasks wait at the line, rather
 than route (ii), changing only the words.
@@ -829,7 +830,10 @@ than route (ii), changing only the words.
    a limit raised meanwhile counts at once and a line passed by another session's spend is seen
    too. The share has no reading between runs: a line its calls met holds for the session. A
    limit at or past its cap is not a line: the next task starts and its first call meets the
-   cap's pause (point 6 and the amendment of 2026-11-08), as before.
+   cap's pause (point 6 and the amendment of 2026-11-08), as before. While the month or the
+   project is at or past its cap, no line is read at all: the cap that binds speaks with its own
+   stop, never the other limit's 80% line (a raise of the project's budget would not help while
+   the month is past its cap).
 2. **Past the line the session finishes what runs and takes nothing new.** The running task
    finishes with its review. The tasks after it are not started (no run, no try, still ready),
    no new work is looked for, and no task joins. The session ends cleanly, `completed`, with its
@@ -840,16 +844,29 @@ than route (ii), changing only the words.
    month's cap of CHF 40.00; raise it in Settings, or wait for next month.'; the result and the
    Inbox Update: "No new task started past 80% of this month's cap of CHF 40.00: raise it in
    Settings, or wait for next month." with '"X" did not start.' in place of "is ready to
-   continue"; the phone's normal "Budget warning". While the month or the project is past its
+   continue"; the session's notification, which ends with that sentence whole; the phone's
+   normal "Budget warning" with the same way out. Nothing starts by itself past a line, so the
+   way out says what the person does: raise the limit in Settings, wait for next month (the
+   month's cap), or, for the subscription's share, "press Start next month, or raise its
+   allowance first" (the share is the month's use against the subscription's allowance; a reset
+   of Claude's own usage limit does not lift it). While the month or the project is past its
    line, each ready task's row reads "Waits: this month's cap is past 80%" with **Open Settings**
    (a `limit` blocker carrying the Settings link), and the project's status line says how many
    wait. A raise past the line makes them Ready again.
 4. **What it costs.** A session started past the line runs nothing and ends at once with the
    same words, and the Start dialog still lists the ready tasks as if they would run; a
-   hands-off start ends the same way. Work on a limit close to its cap now stops at 80% of it:
+   hands-off start ends the same way. The share has no reading between runs, so a Start after
+   its line (before the month turns or the allowance is raised) runs one task, whose first call
+   meets the line again. Work on a limit close to its cap now stops at 80% of it:
    whoever plans spend near a cap (the step-4 runs on a CHF 40.00 cap, for one) raises it first.
 
 Alternatives considered: (ii) keep starting tasks and only change the words (the owner chose
 (i)); stop at the line only for the next session (a long session would still run past it);
 read the line only from the calls (a raise between tasks would not count until a call was made,
 and a session past the line at its start would run its first task).
+
+Review of the branch (2026-12-21): the first words for the share said "it goes on once your
+subscription's usage resets", the 100% stop's words for a paused card that does wait; past the
+line nothing waits, so point 3 now gives the person's own step. The notification cut the
+sentence at its 140 characters, and a month past its cap let the project's line speak (point 1);
+both are fixed with the words.

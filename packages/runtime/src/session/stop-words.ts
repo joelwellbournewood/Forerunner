@@ -133,20 +133,28 @@ export function lineLimitWords(level: OuterLineLevel, capChfMicro?: number): str
 }
 
 /**
- * What lets work start again past an 80% line, as the budget stop's notification and a paused
- * task's card say it for the limit itself (`goOnAfter`, `outerLimitHold`).
+ * What lets work start again past an 80% line. Nothing starts by itself there: the tasks the line
+ * kept from starting are plain ready rows (no card, no wake), and they run at the person's next
+ * Start once the limit is raised or resets. The subscription's share is the month's, against its
+ * allowance (Settings -> Claude subscription allowance), and a new session does not know it is
+ * past its line until a call of its own meets it, so its words say what the person does: press
+ * Start next month, or raise that allowance first. Review of fix/s4-eighty (must-fix 2): before,
+ * they borrowed the 100% stop's "it goes on once your subscription's usage resets" (`goOnAfter`),
+ * true there of a paused card, and promised a restart that never came. Every limit's sentence
+ * stays within the 120 characters the Inbox Update keeps of it (`sessionUpdateLine`).
  */
 export function lineWayOut(level: OuterLineLevel): string {
   return level === "month"
     ? "raise it in Settings, or wait for next month"
     : level === "project"
       ? "raise it in Settings"
-      : "it goes on once your subscription's usage resets";
+      : "press Start next month, or raise its allowance first";
 }
 
 /**
  * Where the limit past its line is raised: Settings for this month's cap, Other settings for the
- * project's budget (as its budget card links it, P7-19). The subscription's share is no setting.
+ * project's budget (as its budget card links it, P7-19). The subscription's share has no row to
+ * link from (its line is seen only in a run's calls).
  */
 export function lineSettingsLink(level: Exclude<OuterLineLevel, "plan">): string {
   return level === "project" ? "/settings#other-settings" : "/settings";

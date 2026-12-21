@@ -17,6 +17,9 @@ import { moneyWords } from "../session/money-words.ts";
 import { isNewsLine, stopWords } from "../session/result.ts";
 import {
   isBudgetStopReason,
+  lineLevelOf,
+  lineSentence,
+  lineStatusText,
   MONTH_CAP_STOP,
   outerLimitPassed,
   PLAN_SHARE_STOP,
@@ -178,6 +181,24 @@ function bodyOf(text: string | null | undefined, action: string): string {
 }
 
 /**
+ * The body of a session's end at an 80% line (R0-16, U-116): the line's sentence last and whole,
+ * since it says what to do ("No new task started past 80% of your Claude subscription's share:
+ * press Start next month, or raise its allowance first."), in place of "Open the session for
+ * the details." (the notification opens the session). What else the result says comes first
+ * only where it fits whole, never cut. Review of fix/s4-eighty: before, the body's 140
+ * characters cut the sentence at "raise its…" (the share) or "wait for next…" (the month), and
+ * a session that started past the line made the sentence its title, cut at 60 characters.
+ */
+function lineBody(text: string, line: string, ask: boolean): string {
+  const inbox = " Answer it in the Inbox.";
+  const tail =
+    ask && line.length + inbox.length <= NOTIFICATION_BODY_MAX ? `${line}${inbox}` : line;
+  let t = capitalFirst(plain(text));
+  if (t && !/[.!?"…]$/.test(t)) t = `${t}.`;
+  return t && t.length + 1 + tail.length <= NOTIFICATION_BODY_MAX ? `${t} ${tail}` : tail;
+}
+
+/**
  * What a notification about a card needs beyond its row: the names it gives, and (l4-cred-engine
  * L4-creds-3) the rest of the context the Inbox reads for it (`requestContexts`: an ask card's
  * time zone and filing time, a refused card's category and rule), so the notification's words
@@ -335,24 +356,47 @@ export function sessionEndIsNews(r: SessionEndFacts): boolean {
  */
 export function sessionEnded(humanId: string, r: SessionEndFacts): Notification {
   if (isBudgetStopReason(r.stopReason)) return budgetStop(humanId, r);
-  const lines = r.news ? r.news.map((l) => l.trim()).filter(Boolean) : linesOf(r.summary);
+  const said = r.news ? r.news.map((l) => l.trim()).filter(Boolean) : linesOf(r.summary);
+  // R0-16 (U-116): a session that ended at an 80% line says its sentence whole, last, as what to
+  // do (`lineBody`). It is taken out of the result's lines first, so it is never the title.
+  const level = lineLevelOf(r.stopReason);
+  const line = level ? lineSentence(level, r.stopCapChfMicro, true) : null;
+  const lines = line
+    ? said
+        .map((l) =>
+          l
+            .split(line)
+            .join(" ")
+            .replace(/\s{2,}/g, " ")
+            .trim(),
+        )
+        .filter(Boolean)
+    : said;
   const { first, rest } = splitResult(lines);
   // "Answer it in the Inbox" only when the words name something the person must answer: with
   // `news`, the cards were told on their own.
   const asks = r.news
     ? lines.some((l) => /\bInbox\b/.test(l))
     : r.needsHuman.length > 0 || (r.failed?.length ?? 0) > 0;
-  const gist = resultGist(first) || (r.completed.length ? "session done" : "session ended");
+  const gist =
+    resultGist(first) ||
+    (level
+      ? resultGist(lineStatusText(level))
+      : r.completed.length
+        ? "session done"
+        : "session ended");
   // L4-creds-3: the Inbox is named once ("... The card is in the Inbox." already points there).
   const pointed = /\bInbox\b/.test(rest);
   return {
     kind: "session_ended",
     humanId,
     title: titled(r.projectName, gist),
-    body: bodyOf(
-      rest,
-      asks && !pointed ? "Answer it in the Inbox." : "Open the session for the details.",
-    ),
+    body: line
+      ? lineBody(rest, line, asks && !pointed)
+      : bodyOf(
+          rest,
+          asks && !pointed ? "Answer it in the Inbox." : "Open the session for the details.",
+        ),
     link: `/sessions/${r.sessionId}`,
     projectId: r.projectId ?? undefined,
     sessionId: r.sessionId,

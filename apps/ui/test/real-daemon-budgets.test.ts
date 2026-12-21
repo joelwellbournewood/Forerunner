@@ -458,7 +458,7 @@ describe("the UI client against the real daemon: at 80% of the monthly cap or th
   // anything run. A limit at or past its cap is no line for either: the task starts and meets the
   // month's stop, whose words name the month.
   it("this month past its cap and the project past its line: no 80% words for the project; the Start meets this month's cap and says so", async () => {
-    const { rt, client } = await composeWithRolePlayer();
+    const { rt, client } = await composeWithRolePlayer({});
     try {
       await setMonthlyCapChf(client, 1);
       const me = await client.me();

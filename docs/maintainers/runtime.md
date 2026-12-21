@@ -16523,8 +16523,11 @@ why (`WINDOWS_REFUSES_SENTENCE`, with no "? " that would cut it into sentences t
 
 Spec I.5: at 80% of a cap the session finishes its current task and starts no new work. Before,
 `CapChecker`'s `finish_current` at the month, the project or the subscription's share reached
-only the agent loop, which logged "budget at 80% or reserve reached: finish the current task,
-start nothing new" (`agent/loop.ts`) and went on; the runner read only `budget.noNewWork`, which
+only the agent loop, which raised "budget at 80% or reserve reached: finish the current task,
+start nothing new" as a `warning` on its in-process `run` event bus (`agent/loop.ts`) and went
+on. Nothing read it: compose's listener (`daemon/compose.ts`) takes only `run_end` and
+`injection_flagged`, so no log line, stored event or screen showed it. The runner read only
+`budget.noNewWork`, which
 the session's own line and its review reserve set, so the next task started and the session
 ended "Done". Now (the owner's route (i): new tasks wait):
 
@@ -16539,6 +16542,10 @@ ended "Done". Now (the owner's route (i): new tasks wait):
   minute cache (`DynamicCaps` caches 60 s), so a raise counts at once; the first `finish_current`
   is the line, the month before the project. A level at or past its cap (`stop`) is no line: the
   task starts and its first call meets the cap's pause with its card (ADR 0112), as before.
+  While the month or the project is at or past its cap there is no line at all: `outerLineOf`
+  returns null, so a month past its cap never lets the project's 80% line speak (review of
+  fix/s4-eighty, nit 1: before, the row and the session said to raise the project's budget,
+  which would not have let anything run).
   `refreshOuterLine` replaces a month or project note with the fresh read (null clears it) and
   keeps a `plan` note, which has no reading between runs. A read that throws keeps the note and
   logs "outer caps not read at the task boundary"; the caps check before every call still
@@ -16558,8 +16565,25 @@ ended "Done". Now (the owner's route (i): new tasks wait):
   `lineStatusText` ("Stopped at 80% of this month's cap"), the result's stop sentence and the Inbox
   Update's added sentence `lineSentence(level, cap, true)` ("No new task started past 80% of
   this month's cap of CHF 1.00: raise it in Settings, or wait for next month."; the project's
-  "raise it in Settings."; the share's "it goes on once your subscription's usage resets."), and
-  the leftover line says '"X" did not start.' instead of "is ready to continue" (`result.ts`).
+  "raise it in Settings."; the share's "press Start next month, or raise its allowance first."),
+  and the leftover line says '"X" did not start.' instead of "is ready to continue"
+  (`result.ts`). The ways out are `lineWayOut`'s. Nothing starts by itself past a line (the
+  skipped tasks are plain ready rows: no card, no `wakeLimitWaits` or `wakeBudgetWaits`), so they
+  say what the person does; the share is the month's ledger against the allowance
+  (`planShareAfter`), so a reset of Claude's own usage limit does not lift it. Review of
+  fix/s4-eighty (must-fix 2): the share's words were the 100% stop's `goOnAfter` ("it goes on
+  once your subscription's usage resets"), true there of a paused card, false here. Each
+  sentence stays within the 120 characters the Update keeps after its gist
+  (`sessionUpdateLine`; asserted in `session-status-words.test.ts`).
+- **The notification.** `sessionEnded` (`notifications/producers.ts`) takes the line's sentence
+  out of the result's lines (so it is never the title) and ends the body with it whole
+  (`lineBody`), in place of "Open the session for the details."; the rest of the result comes
+  first only where it fits whole within the 140 characters, and "Answer it in the Inbox." follows
+  where a card was not pointed to and it fits. A session that ran nothing gets the title
+  `lineStatusText` ("stopped at 80% of ...") when nothing else is left for it. Before (review of
+  fix/s4-eighty), `bodyOf` cut the sentence at "raise its…" or "wait for next…", and a session
+  that started past the line had it as its title, cut at 60 characters. The phone's warning
+  (`services/state-api/src/push/fanout.ts`, `LINE_WARNING_BODIES`) says the same way out.
 - **The rows.** The Tasks route, the project card and the project summary give
   `TaskDisplayContext.moneyLine` from `server.ts`'s `moneyLineOf` (`RuntimeApp.outerLine`, the
   same fresh read; null for the share and when nothing is past its line). A ready task then gets
@@ -16573,16 +16597,23 @@ ended "Done". Now (the owner's route (i): new tasks wait):
   state-service.md (U-116).
 
 Not changed: the Start dialog still lists the ready tasks, and a session started past a line
-skips them all and ends with the same words. `preparedExplain` and the Make ready and Resume
+skips them all and ends with the same words (a hands-off start too, with its Update). The
+share's line has no reading between runs, so a Start after it (before the month turns or the
+allowance is raised) runs one task, whose first call notes the line again; the tasks after it
+are skipped. `preparedExplain` and the Make ready and Resume
 explanations still say the task runs at the next Start. The `/projects/:id/speak` summary is
 built without `moneyLine`. `reviewStopWords` (`task-display.ts`) has no case for the line
 reasons (a review is never cut there: the task that runs finishes with its review).
 
-Tests: `runner-outer-line.test.ts` (a `plan` note from a run's call, the boundary's read of the
-month, a project past its line at Start, a raise before the boundary, a read that fails),
-`hooks.test.ts`, `budget.test.ts` and `session-status-words.test.ts` ("R0-16 (U-116)"), the UI's
-`real-daemon-budgets.test.ts` ("at 80% of the monthly cap or the project's budget no new task
-starts (U-116)") and `tasks.test.tsx` ("U-116"). One case changed with the rule:
+Tests: `runner-outer-line.test.ts` (a `plan` note from a run's call with its words in the log,
+the result, the Inbox Update and the notification; the next Start after the share's line
+running one task; the boundary's read of the month; a project past its line at Start; each
+limit's sentence whole in the notification; a raise before the boundary, a read that fails),
+`hooks.test.ts`, `budget.test.ts` and `session-status-words.test.ts` ("R0-16 (U-116)", with each
+sentence within 120 characters), the UI's `real-daemon-budgets.test.ts` ("at 80% of the monthly
+cap or the project's budget no new task starts (U-116)", and "this month past its cap and the
+project past its line"), `tasks.test.tsx` ("U-116") and the state API's `push.test.ts` (the
+three warnings with their ways out). One case changed with the rule:
 `budget-pause.test.ts`'s third case under "a stop at the month's cap names the month" began a new
 task at 90% of the month's cap (CHF 0.01 left, "too little to wrap up") and woke it after a raise.
 That start no longer happens, so the case now asserts that the task does not start (no run, the

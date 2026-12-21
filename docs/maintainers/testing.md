@@ -3866,7 +3866,7 @@ modules); no later describe there reads it.
 | `real-daemon-quit.test.ts` | Quit and the service stopping (what Quit waits for and says, a push or a sync it cuts short, the daemon starting again; U-112: a Merge pressed while GitHub is slow, or does not answer; the join of U-112 and ci-win-skillsauth: Quit while a Merge is held and a skills read runs git in the copy) | 6 | 15 | 35 |
 | `real-daemon-tasks.test.ts` | tasks and chat (the Tasks tab, the task drawer, checks, dependencies, briefs and plans, the Inbox's cards and answers, the conversation; U-105: a paused task gone on with, an edit's words; U-111: the plan card the Overview's banner opens, the words after Stop now during a review) | 51 | 187 | 77 |
 | `real-daemon-start-check.test.ts` | the money a start needs (the start check, the estimates and the plan card's figure, the start line, the month's cap before a start) | 18 | 33 | 25 |
-| `real-daemon-budgets.test.ts` | budgets and caps (a pause at a budget, the month's cap, the CHF the person sets at the day's rate, what was spent; U-111: a pause at the month's cap offers Open Settings; U-116: no new task past 80% of the monthly cap or the project's budget) | 33 | 69 | 37 |
+| `real-daemon-budgets.test.ts` | budgets and caps (a pause at a budget, the month's cap, the CHF the person sets at the day's rate, what was spent; U-111: a pause at the month's cap offers Open Settings; U-116: no new task past 80% of the monthly cap or the project's budget, and none of the project's 80% words while the month is past its cap) | 33 | 70 | 39 |
 | `real-daemon-merge.test.ts` | Merge in the app (the press, its refusals, a pull request closed or merged on GitHub before it; U-105: a docs pull request merged with the app's Merge in what the chat is told; U-107: Forerunner's docs pull request rebuilt on main, closed, or left while its checks ran; both joined: a closed docs pull request in what the chat is told) | 8 | 38 | 105 |
 | `real-daemon-takeout.test.ts` | Open this version and Take this work out, and the lines that write to the person's work across a restart | 3 | 8 | 33 |
 | `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create; U-108: the import on a company GitHub server, where the token goes) | 29 | 63 | 71 |
@@ -3909,7 +3909,11 @@ Recounted with `vitest list` at U-116 (fix/s4-eighty, 2026-12-21): budgets has 3
 cases (32 and 67 before it, its new describe of two cases). It was timed again alone, one run, under
 `/tmp/frbench/heavy.lock` with the 36-character TMPDIR on the same machine (one-minute load average
 0.85 at the start, 0.57 at the end); the table gives vitest's Duration, rounded: 36.46 s (37.04 s
-wall clock; the table said 30, the figure of 2026-12-14).
+wall clock; the table said 30, the figure of 2026-12-14). The branch's review added one case to
+that describe ("this month past its cap and the project past its line"): 33 describes and 70
+cases by `vitest list`, timed again alone, one run, under the same lock and TMPDIR (one-minute
+load average 5.13 at the start, after another job let the lock go, and 3.19 at the end): vitest's
+Duration 38.94 s (39.57 s wall clock), rounded to 39.
 
 The whole UI suite took 1419, 1481, 1453 s in three runs before the split and 483, 523, 530 s in
 three runs after; its longest files are now `two-installs-feed-tail.test.ts` and

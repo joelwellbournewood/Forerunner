@@ -424,11 +424,22 @@ const BUDGET_WARNING_REASONS: ReadonlySet<string> = new Set(["budget_finish_curr
  * R0-16 (U-116, ADR 0112): the session started no new task past 80% of an outer limit (the
  * runtime's `budget_month_line`, `budget_project_line`, `budget_plan_line`). The warning names
  * that limit: "its budget" (the session's own) would be false, as its own budget was not near.
+ * It says what to do as the desktop does (runtime `lineWayOut`): nothing starts by itself past
+ * the line (review of fix/s4-eighty; before, it named the limit only).
  */
 const LINE_WARNING_BODIES: ReadonlyMap<string, string> = new Map([
-  ["budget_month_line", "No new task started past 80% of this month's cap."],
-  ["budget_project_line", "No new task started past 80% of the project's budget."],
-  ["budget_plan_line", "No new task started past 80% of your Claude subscription's share."],
+  [
+    "budget_month_line",
+    "No new task started past 80% of this month's cap: raise it in Settings, or wait for next month.",
+  ],
+  [
+    "budget_project_line",
+    "No new task started past 80% of the project's budget: raise it in Settings.",
+  ],
+  [
+    "budget_plan_line",
+    "No new task started past 80% of your Claude subscription's share: press Start next month, or raise its allowance first.",
+  ],
 ]);
 const ENDED: ReadonlySet<SessionRow["status"]> = new Set(["completed", "failed", "stopped"]);
 

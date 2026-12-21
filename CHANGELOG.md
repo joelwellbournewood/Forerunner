@@ -92,15 +92,20 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
-- At 80% of this month's spending cap or a project's budget, no new task starts. Before, the
-  session's log said "finish the current task, start nothing new" and the next task started
-  anyway, and the session ended Done. Now the task that runs finishes and the ones after it wait:
-  the session ends "Stopped at 80% of this month's cap", its log names the tasks that did not
-  start, its result and the Inbox say "No new task started past 80% of this month's cap of CHF
-  40.00: raise it in Settings, or wait for next month.", and the phone gets a budget warning.
-  On the Tasks tab those tasks read "Waits: this month's cap is past 80%" with **Open
-  Settings**, and the project's status line says so. The same holds at 80% of the share of your
-  Claude subscription Forerunner may use, seen while a task runs (U-116, ADR 0112).
+- At 80% of this month's spending cap or a project's budget, no new task starts. Before,
+  nothing you could see marked the 80% line (an internal warning was raised and nothing read
+  it), the next task started anyway, and the session ended Done. Now the task that runs finishes
+  and the ones after it wait: the session ends "Stopped at 80% of this month's cap", its log
+  names the tasks that did not start, and its result, the Inbox, the session's notification and
+  the phone's budget warning say "No new task started past 80% of this month's cap of CHF 40.00:
+  raise it in Settings, or wait for next month." On the Tasks tab those tasks read "Waits: this
+  month's cap is past 80%" with **Open Settings**, and the project's status line says so. They
+  start at your next Start once the limit is raised or the month turns; nothing starts by
+  itself. While this month is past its cap, the project's 80% line is not said, since raising
+  the project's budget would not help. The same holds at 80% of the share of your Claude
+  subscription Forerunner may use, seen while a task runs; there the words are "press Start next
+  month, or raise its allowance first", and a Start before then runs one task before its calls
+  meet the line again (U-116, ADR 0112).
 - Quit no longer leaves git running in a project's folder of the app. When the Skills panel
   stopped waiting for a slow read of a project's repository (after 3 s), that read went on
   after Quit; on Windows the folder then could not be moved or deleted until it ended. Quit
