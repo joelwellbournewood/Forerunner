@@ -284,7 +284,9 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     // F24 part B fixup: critic.md 1.6.0 grew (how to grade a criterion a skill disagrees with,
     // the reviewer's own skills as guidance), so the review's usage is 10,500 (was 11,000): the
     // session's spend before the guide is CHF 0.0689 (CHF 0.0701 at 11,000, past the edge), and
-    // the guide's CHF 0.0224 still takes the total from CHF 0.06 to CHF 0.09.
+    // the guide's CHF 0.0224 still takes the total from CHF 0.06 to CHF 0.09. U-117's critic.md
+    // 1.8.0 (216 tokens more) puts it at CHF 0.0697, measured, still under the edge: the next
+    // growth of the critic's prompt may cross it, and then the usage is re-sized again.
     const world = await composeWithRolePlayer({
       FORERUNNER_BENCH_LONG: "Write the guide",
       FORERUNNER_BENCH_USAGE: "Alpha:11403",

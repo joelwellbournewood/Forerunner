@@ -130,8 +130,10 @@ describe("renderEvidence: what the critic is given (ADR 0042)", () => {
     expect(prompt).toContain(EVIDENCE_SECTIONS.webRule);
     // F24 part B: the prompt names the skills section. 1.7.0 is the joined F24 prompt: part A's
     // files the checks wrote and part B's skills, notes and skills-first step (each part had 1.6.0).
+    // U-117's 1.8.0 rewrites step 5 (the test rule) and names the review rules as the prompt's own
+    // (test-rule.test.ts): a change of meaning, so the version moves.
     expect(prompt).toContain(EVIDENCE_SECTIONS.skills);
-    expect(CRITIC_PROMPT.promptVersion).toMatch(/^critic@1\.7\.0\+[0-9a-f]{8}$/);
+    expect(CRITIC_PROMPT.promptVersion).toMatch(/^critic@1\.8\.0\+[0-9a-f]{8}$/);
   });
 });
 

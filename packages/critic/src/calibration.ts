@@ -17,6 +17,7 @@ import type { CriticService, ReviewContext } from "./critic.ts";
 import type {
   CheckResultEvidence,
   ReviewEvidence,
+  ReviewFinding,
   ReviewInput,
   ReviewOutput,
   ReviewTier,
@@ -76,12 +77,26 @@ export interface CalibrateOptions {
   onTask?: (row: CalibrationTaskRow) => void;
 }
 
+/** One finding of a calibration review in the critic's words (U-117). */
+export interface CalibrationFindingText {
+  severity: ReviewFinding["severity"];
+  description: string;
+  where?: string;
+}
+
 export interface CalibrationVariantResult {
   verdict: Verdict;
   grade: number;
   confidence: number;
   outcome: ReviewOutput["outcome"];
+  /** How many findings the review has; `findingTexts` holds them. */
   findings: number;
+  /**
+   * U-117: every finding of the review (the model's and the code's), its severity, words and
+   * place, with the work folder scrubbed as in the evidence (`WORK_DIR_PLACEHOLDER`), so a miss
+   * or a false send-back can be read from the report: before, it kept only their number.
+   */
+  findingTexts: CalibrationFindingText[];
   costUsdMicro: number;
   durationMs: number;
   /** What the mechanical checks said before the critic looked. */
@@ -177,6 +192,17 @@ function filesOf(task: EvalTask, variant: "clean" | "seeded_defect"): string[] {
 /** The placeholder for the work directory in check output; its name would reveal the variant. */
 export const WORK_DIR_PLACEHOLDER = "<work dir>";
 
+/** Replaces the work directory, and its bare name, with `WORK_DIR_PLACEHOLDER` in a text. */
+function workDirScrubber(workDir: string | undefined): (text: string) => string {
+  return (text: string): string => {
+    if (!workDir) return text;
+    const base = basename(workDir);
+    let out = text.split(workDir).join(WORK_DIR_PLACEHOLDER);
+    if (base) out = out.split(base).join(WORK_DIR_PLACEHOLDER);
+    return out;
+  };
+}
+
 /**
  * The evidence a calibration review gets (ADR 0042): the brief as the worker saw it, the
  * criteria plus the rubric, the files the worker was given (the researcher's sources, the
@@ -192,13 +218,7 @@ export function evidenceFor(
   workDir: string | undefined,
 ): ReviewEvidence {
   const changedFiles = filesOf(task, variant);
-  const scrub = (text: string): string => {
-    if (!workDir) return text;
-    const base = basename(workDir);
-    let out = text.split(workDir).join(WORK_DIR_PLACEHOLDER);
-    if (base) out = out.split(base).join(WORK_DIR_PLACEHOLDER);
-    return out;
-  };
+  const scrub = workDirScrubber(workDir);
   const checkResults: CheckResultEvidence[] = result.checks
     .filter((c) => c.status !== "needs_model")
     .map((c) => ({
@@ -228,13 +248,20 @@ export function evidenceFor(
 function variantResult(
   out: ReviewOutput,
   mechanical: EvalTaskResult["status"],
+  workDir: string | undefined,
 ): CalibrationVariantResult {
+  const scrub = workDirScrubber(workDir);
   return {
     verdict: out.verdict,
     grade: out.grade,
     confidence: out.confidence,
     outcome: out.outcome,
     findings: out.findings.length,
+    findingTexts: out.findings.map((f) => ({
+      severity: f.severity,
+      description: scrub(f.description),
+      ...(f.where !== undefined ? { where: scrub(f.where) } : {}),
+    })),
     costUsdMicro: out.costUsdMicro,
     durationMs: out.durationMs,
     mechanical,
@@ -301,7 +328,7 @@ export async function calibrate(opts: CalibrateOptions): Promise<CalibrationRepo
       reviews++;
       model = out.model;
       promptVersion = out.promptVersion ?? promptVersion;
-      return variantResult(out, result.status);
+      return variantResult(out, result.status, result.workDir);
     } finally {
       if (result.workDir) rmSync(result.workDir, { recursive: true, force: true });
     }

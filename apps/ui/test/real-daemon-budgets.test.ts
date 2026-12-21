@@ -1560,7 +1560,9 @@ describe("l4-money-pause, run L4", () => {
         // written down again is not fixed) is in each review (1453% before).
         // U-114: the coder's brief says git in the task folder reads only, one line more in each
         // coder call (1454% before).
-        "Session review: planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1456%, with one task tried twice (grade 85, 1 finding).",
+        // U-117: critic.md 1.8.0 rewrites step 5, the test rule, and adds the review-rules
+        // bullet, 216 tokens more of system prompt in each review call (1456% before).
+        "Session review: planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1460%, with one task tried twice (grade 85, 1 finding).",
       );
       // The project's reviews: the session check is a review with no task, and its verdict is
       // the UI's to word ("noted"); the daemon's own summary never says "sent back".
@@ -1572,10 +1574,10 @@ describe("l4-money-pause, run L4", () => {
       // l4c-workstate: what the client gets for the check's one finding, as the Reviews tab's
       // case (reviews.test.tsx, 'a noted finding shows what was noted and no To fix line') feeds
       // the fake: the action is the agent's, and the tab shows no "To fix" line for it.
-      // The figure is the session review line's above (1454% before U-114).
+      // The figure is the session review line's above (1454% before U-114, 1456% before U-117).
       expect(check?.findings.map((f) => [f.description, f.requiredAction])).toEqual([
         [
-          "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1456%, with one task tried twice",
+          "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1460%, with one task tried twice",
           "Record the overrun against the estimate so the next plan is calibrated; split the work that overran",
         ],
       ]);

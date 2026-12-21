@@ -1274,8 +1274,11 @@ describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2,
       // the F24 join's critic.md 1.7.0 adds part A's "Check results" bullet (the files the
       // checks wrote: 114 characters more than part B's) and puts the JSON example's findings
       // entry on one line (19 fewer): 95 characters, 24 tokens of the system prompt, 60 more
-      // than part B's 1.6.0 at the same rate as part B's 408 for its 163 tokens).
-      expect([price?.floorUsdMicro, price?.worstUsdMicro]).toEqual([46_233, 107_673]);
+      // than part B's 1.6.0 at the same rate as part B's 408 for its 163 tokens; U-117's
+      // critic.md 1.8.0 rewrites step 5, the test rule, and adds the review-rules bullet: 864
+      // characters, 216 tokens of the system prompt more than 1.7.0 (2517 against 2301, counted
+      // through the loader with SYSTEM_SUFFIX), 540 more in each figure at the same rate).
+      expect([price?.floorUsdMicro, price?.worstUsdMicro]).toEqual([46_773, 108_213]);
       expect(sumRuns(runs.filter((r) => r.specialist !== "critic"))).toBe(10_000);
     } finally {
       await settleSessions(o.rt);
