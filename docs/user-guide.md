@@ -1793,6 +1793,19 @@ subscription's share the card offers no Continue (a bigger task budget would not
 how the task goes on ("It goes on by itself once you raise the monthly cap in Settings, or on 1
 December."), links Settings, and the task goes on by itself once you raised that limit (or
 removed it) in Settings, or the new month began; until then it stays paused with its card.
+The same holds when the limit is reached by the critic's review rather than by the run: the
+task pauses at that limit with the same card ('"Contact page" is done; its review waits for room
+in the project's budget of CHF 0.01.' in the log; the card says "The work is done;
+its review waits for room in the budget."; the log does not say the critic started a review
+that never ran), it does not count as a failed
+try, and once it goes on its next session reviews the work without running the specialist
+again (its log says only that the critic reviewed it), unless the files it wrote changed
+meanwhile: then the specialist does it again first. The task's own budget is such a limit too,
+since it counts the review: a review that would pass what is left of it pauses the task with
+its work kept, and **Continue** on its card adds what the review needs (its usual cost and one
+step's worst case), so one Continue is enough. A task the critic sent back whose budget is spent
+says so ("The critic sent it back, and its budget of CHF 0.20 is spent (CHF 0.20 so far):
+Continue in the Inbox gives it more for the changes the critic asked for.").
 
 **At 80% of the monthly cap or a project's budget** no new task starts. The task that runs when
 this month's spending (or the project's) passes 80% of the limit finishes, with its review; the
@@ -1815,19 +1828,6 @@ subscription Forerunner may use (Settings → Claude subscription allowance) wor
 80%, once a task's run has seen it there: "press Start next month, or raise its allowance
 first". The Tasks rows do not show that one, and a Start before then runs one task, whose run
 meets the line again. The cap itself still pauses a task that reaches it, as above.
-The same holds when the limit is reached by the critic's review rather than by the run: the
-task pauses at that limit with the same card ('"Contact page" is done; its review waits for room
-in the project's budget of CHF 0.01.' in the log; the card says "The work is done;
-its review waits for room in the budget."; the log does not say the critic started a review
-that never ran), it does not count as a failed
-try, and once it goes on its next session reviews the work without running the specialist
-again (its log says only that the critic reviewed it), unless the files it wrote changed
-meanwhile: then the specialist does it again first. The task's own budget is such a limit too,
-since it counts the review: a review that would pass what is left of it pauses the task with
-its work kept, and **Continue** on its card adds what the review needs (its usual cost and one
-step's worst case), so one Continue is enough. A task the critic sent back whose budget is spent
-says so ("The critic sent it back, and its budget of CHF 0.20 is spent (CHF 0.20 so far):
-Continue in the Inbox gives it more for the changes the critic asked for.").
 
 **A paused task keeps its work.** Forerunner's own code saves what the run did, whatever the
 agent did with the wrap-up: in a project linked to a GitHub repository it is one commit on the

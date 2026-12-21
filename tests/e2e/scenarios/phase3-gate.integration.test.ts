@@ -59,9 +59,10 @@ const reviewable = (set: EvalTask[]) => set.filter((t) => !t.tags.includes(HELPE
  * opt-in below, so the fake case's counts prove the live case's selection offline. The 'helper'
  * cases (021 to 032, helpers-visible HL-15) measure a decision to delegate, not a review: the
  * calibration job leaves them out (jobs/calibration.ts), and so does this gate. The 20 cases
- * each that remain are the sets the gate was fixed on.
+ * each that remain are the sets the gate was fixed on. Must keep the same helper filter as
+ * calibrationSets() in tests/live/src/calibration-sets.ts: tests/live depends on tests/e2e, so
+ * they share no function.
  */
-// Must keep the same helper filter as calibrationSets() in tests/live/src/calibration-sets.ts: tests/live depends on tests/e2e, so they share no function.
 function calibrationSets(): {
   coderAll: EvalTask[];
   researcherAll: EvalTask[];

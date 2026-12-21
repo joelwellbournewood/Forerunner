@@ -30,8 +30,10 @@ const reviewable = (t: EvalTask): boolean => !t.tags.includes(HELPER_EVAL_TAG);
  * skips them (ADR 0125 point 6) as the monthly job does (packages/runtime/src/jobs/calibration.ts)
  * and the fake-provider gate (tests/e2e/scenarios/phase3-gate.integration.test.ts). What is left
  * is the golden set the 0.8 / 0.9 gate was fixed on: 20 coder and 20 researcher tasks.
+ * Must keep the same helper filter as calibrationSets() in
+ * tests/e2e/scenarios/phase3-gate.integration.test.ts: tests/live depends on tests/e2e, so they
+ * share no function.
  */
-// Must keep the same helper filter as calibrationSets() in tests/e2e/scenarios/phase3-gate.integration.test.ts: tests/live depends on tests/e2e, so they share no function.
 export function calibrationSets(registryDir: string = repositoryRegistryDir()): CalibrationSets {
   const coder = loadEvalSet(join(registryDir, "evals", "coder")).filter(reviewable);
   const researcher = loadEvalSet(join(registryDir, "evals", "researcher")).filter(reviewable);
