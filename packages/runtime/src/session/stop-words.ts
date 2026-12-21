@@ -135,7 +135,9 @@ export function lineLimitWords(level: OuterLineLevel, capChfMicro?: number): str
 /**
  * What lets work start again past an 80% line. Nothing starts by itself there: the tasks the line
  * kept from starting are plain ready rows (no card, no wake), and they run at the person's next
- * Start once the limit is raised or resets. The subscription's share is the month's, against its
+ * Start once the limit is raised or, for this month's cap, the month turns. A project's budget
+ * counts all of the project's spending, with no month (`CapChecker`'s project measure), so only
+ * a raise lifts its line. The subscription's share is the month's, against its
  * allowance (Settings -> Claude subscription allowance), and a new session does not know it is
  * past its line until a call of its own meets it, so its words say what the person does: press
  * Start next month, or raise that allowance first. Review of fix/s4-eighty (must-fix 2): before,

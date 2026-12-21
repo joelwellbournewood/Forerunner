@@ -188,15 +188,16 @@ Alternatives considered for this amendment:
    item decides which repository there a project's own link sends it about. For a project's own
    repository, the token goes only to the repository its link names (`repositoryOfLink`,
    `packages/runtime/src/sources/locators.ts`); a folder linked on this computer names none,
-   whatever its last two folders are called, so nothing about it is sent to GitHub (the projects
-   mirror, whose board's owner is by default that repository's owner, gets none from a folder
-   either). Every reader of `project.repos[0]` (the intake, the PR executor, the docs, the status
-   issue, the watcher, the chat, Settings, the projects mirror, the cloud runner) reads the link
-   with that rule, which is null for a folder in any system's form. This item narrows nothing else:
-   the token still goes to the skills reader's sources (item 6), to a repository typed in the Data
-   tab's import before any project names it, and to the account read and repository create, as
-   before. Before, a folder at `.../fr4-work/watch-check` made the daemon read, clone and try to
-   push to the GitHub repository `fr4-work/watch-check` with the person's token (ADR 0058, amendment
-   of 2026-12-21). Tests: `apps/ui/test/real-daemon-repository.test.ts` ("U-115 (R0-15)": the
-   stand-in GitHub gets no repository read and no git request for the folder project) and
+   whatever its last two folders are called, so nothing about its path is sent to GitHub (the
+   projects mirror, whose board's owner is by default that repository's owner, gets none from a
+   folder either; a person who sets `settings.github_mirror.owner` still mirrors the project's tasks
+   to that owner's board). Every reader of `project.repos[0]` (the intake, the PR executor, the
+   docs, the status issue, the watcher, the chat, Settings, the projects mirror, the cloud runner)
+   reads the link with that rule, which is null for a folder in any system's form. This item narrows
+   nothing else: the token still goes to the skills reader's sources (item 6), to a repository typed
+   in the Data tab's import before any project names it, and to the account read and repository
+   create, as before. Before, a folder at `.../fr4-work/watch-check` made the daemon read, clone and
+   try to push to the GitHub repository `fr4-work/watch-check` with the person's token (ADR 0058,
+   amendment of 2026-12-21). Tests: `apps/ui/test/real-daemon-repository.test.ts` ("U-115 (R0-15)":
+   the stand-in GitHub gets no repository read and no git request for the folder project) and
    `packages/runtime/test/repo-link.test.ts`.

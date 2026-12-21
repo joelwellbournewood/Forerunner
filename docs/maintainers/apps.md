@@ -168,6 +168,11 @@ fixtures with both sides and compares key sets so drift fails before a screen do
 
 ### Commands from the UI
 
+The New project dialog's **Repository link** takes a GitHub repository or a folder's full path
+on this computer (the daemon reads it by `repositoryOfLink`, U-115), and its hint says both:
+"Optional. A GitHub repository to import from, or a folder's full path on this computer."
+(review of U-115; before, it named only a GitHub URL; test: `test/home.test.tsx`).
+
 d1109-onerepo-link: the New project dialog (`NewProjectDialog.tsx`) reads a 409 with a link
 cause (`linkOfferOf`) as an offer in place of the create button: the daemon's sentence, then
 Open it (`project.switch`, then the project's page), Add to it when a brief or goal was typed

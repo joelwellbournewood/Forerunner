@@ -280,7 +280,10 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
             name="brief"
           />
         </Field>
-        <Field label="Repository link" hint="Optional. A GitHub URL to import from.">
+        <Field
+          label="Repository link"
+          hint="Optional. A GitHub repository to import from, or a folder's full path on this computer."
+        >
           <input
             className={INPUT_CLASS}
             value={repo}

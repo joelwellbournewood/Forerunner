@@ -164,6 +164,33 @@ describe("Home", () => {
     expect(await screen.findByTestId("project-header")).toHaveTextContent("Gamma");
   });
 
+  // U-115 review: the link takes a GitHub repository or a folder's full path on this computer
+  // (U-115's Check in the app types a folder's path there); its hint named only a GitHub URL.
+  it("the Repository link's hint names a GitHub repository and a folder's full path on this computer, and a folder's path goes as the link (U-115)", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/", harness);
+    await screen.findAllByTestId("project-card");
+    await user.click(screen.getByTestId("new-project"));
+    const dialog = await screen.findByTestId("new-project-dialog");
+    const link = within(dialog).getByLabelText(/Repository link/);
+    expect(link.closest("label")).toHaveTextContent(
+      "Optional. A GitHub repository to import from, or a folder's full path on this computer.",
+    );
+    await user.type(within(dialog).getByLabelText("Name"), "Site");
+    await user.type(
+      within(dialog).getByLabelText(/Brief/),
+      "A small site: a home page and an about page, plain HTML",
+    );
+    await user.type(link, "/home/you/octocat/Hello-World");
+    await user.click(within(dialog).getByTestId("create-project"));
+    await waitFor(() => expect(postedCalls(harness, "/projects")).toHaveLength(1));
+    expect(postedCalls(harness, "/projects")[0]?.body).toMatchObject({
+      name: "Site",
+      repos: ["/home/you/octocat/Hello-World"],
+    });
+  });
+
   /**
    * Review of fix/progress-navigation: a failed plan read "Planning failed: Planning from the
    * brief needs a Claude key or subscription. Add one in the app: Settings → …, then retry." on

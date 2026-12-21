@@ -1799,20 +1799,22 @@ this month's spending (or the project's) passes 80% of the limit finishes, with 
 tasks after it wait. The session ends **Stopped at 80% of this month's cap** (or "of the
 project's budget"), its log names the tasks that did not start ('"Write the second page" did not
 start: no new task starts past 80% of this month's cap of CHF 40.00; raise it in Settings, or
-wait for next month.'), and its result, the Inbox, the session's notification and your phone's
-budget warning say "No new task started past 80% of this month's cap of CHF 40.00: raise it in
-Settings, or wait for next month." On the **Tasks** tab those tasks read "Waits: this month's
-cap is past 80%" with **Open Settings**, and the project's status line says "2 tasks wait: this
-month's cap is past 80%". Nothing starts by itself: raise the limit in Settings (the project's
-budget is under Other settings) above the spending divided by 0.8, or wait for the new month,
-and the rows read Ready again: your next Start runs them. A Start while the spending is still
-past the line ends at once with the same words and runs no task. While this month is past its
-cap, the project's 80% line is not said, since raising the project's budget would not help;
-the month's cap speaks for itself. The share of your Claude subscription Forerunner may use
-(Settings → Claude subscription allowance) works the same at 80%, once a task's run has seen it
-there: "press Start next month, or raise its allowance first". The Tasks rows do not show that
-one, and a Start before then runs one task, whose run meets the line again. The cap itself still
-pauses a task that reaches it, as above.
+wait for next month.'), its result, the Inbox and the session's notification say "No new task
+started past 80% of this month's cap of CHF 40.00: raise it in Settings, or wait for next
+month.", and your phone's budget warning says "No new task started past 80% of this month's
+cap: raise it in Settings, or wait for next month." On the **Tasks** tab those tasks read
+"Waits: this month's cap is past 80%" with **Open Settings**, and the project's status line says
+"2 tasks wait: this month's cap is past 80%". Nothing starts by itself: raise the limit in
+Settings (the project's budget is under Other settings) above the spending divided by 0.8, or,
+for the monthly cap, wait for the new month (a project's budget counts all of the project's
+spending, with no month), and the rows read Ready again: your next Start runs them. A Start
+while the spending is still past the line ends at once with the same words and runs no task.
+While this month is past its cap, the project's 80% line is not said, since raising the
+project's budget would not help; the month's cap speaks for itself. The share of your Claude
+subscription Forerunner may use (Settings → Claude subscription allowance) works the same at
+80%, once a task's run has seen it there: "press Start next month, or raise its allowance
+first". The Tasks rows do not show that one, and a Start before then runs one task, whose run
+meets the line again. The cap itself still pauses a task that reaches it, as above.
 The same holds when the limit is reached by the critic's review rather than by the run: the
 task pauses at that limit with the same card ('"Contact page" is done; its review waits for room
 in the project's budget of CHF 0.01.' in the log; the card says "The work is done;

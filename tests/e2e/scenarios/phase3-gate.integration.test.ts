@@ -61,6 +61,7 @@ const reviewable = (set: EvalTask[]) => set.filter((t) => !t.tags.includes(HELPE
  * calibration job leaves them out (jobs/calibration.ts), and so does this gate. The 20 cases
  * each that remain are the sets the gate was fixed on.
  */
+// Must keep the same helper filter as calibrationSets() in tests/live/src/calibration-sets.ts: tests/live depends on tests/e2e, so they share no function.
 function calibrationSets(): {
   coderAll: EvalTask[];
   researcherAll: EvalTask[];
