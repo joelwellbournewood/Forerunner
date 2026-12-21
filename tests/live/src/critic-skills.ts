@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import {
   EVIDENCE_SECTIONS,
   missingSkillVerdicts,
+  parseReviewFromText,
   type ReviewEvidence,
   type ReviewSkills,
   SUBMIT_REVIEW_TOOL,
@@ -385,6 +386,8 @@ export interface LoggedRequest {
   skillsExcerpt: string;
   /** The tool calls the answer to this request made. */
   toolCalls: ToolCallSeen[];
+  /** The answer's text, as the loop joins it (its text blocks, in order). */
+  text: string;
 }
 
 export function shortSha(text: string): string {
@@ -443,22 +446,24 @@ export function skillsSections(text: string): string {
   return out.join("\n").trim();
 }
 
-async function* toolCallsOf(
+async function* answerOf(
   events: AsyncIterable<StreamEvent>,
-  into: ToolCallSeen[],
+  into: LoggedRequest,
 ): AsyncIterable<StreamEvent> {
   const names = new Map<string, string>();
   for await (const ev of events) {
     if (ev.type === "tool_use_start") names.set(ev.id, ev.name);
     else if (ev.type === "tool_use_end")
-      into.push({ name: names.get(ev.id) ?? "", input: ev.input });
+      into.toolCalls.push({ name: names.get(ev.id) ?? "", input: ev.input });
+    else if (ev.type === "text_delta") into.text += ev.text;
     yield ev;
   }
 }
 
 /**
  * Passes every call through and records what the critic was sent (model, effort, cap, tools,
- * the evidence's headings, the system prompt's hash) and the tool calls each answer made.
+ * the evidence's headings, the system prompt's hash) and what each answer said: its tool calls
+ * and its text (a verdict the critic reads from the text has no tool call).
  */
 export class CriticRequestLog implements ModelProvider {
   readonly name: string;
@@ -483,13 +488,14 @@ export class CriticRequestLog implements ModelProvider {
       systemSha: shortSha(req.system ?? ""),
       skillsExcerpt: skillsSections(first),
       toolCalls: [],
+      text: "",
     };
     this.requests.push(e);
     return e;
   }
   stream(req: ModelRequest): AsyncIterable<StreamEvent> {
     const e = this.note(req);
-    return toolCallsOf(this.inner.stream(req), e.toolCalls);
+    return answerOf(this.inner.stream(req), e);
   }
   async complete(req: ModelRequest): Promise<ModelResponse> {
     const e = this.note(req);
@@ -498,7 +504,7 @@ export class CriticRequestLog implements ModelProvider {
       if (b.type === "tool_use") {
         const u = b as { name: string; input: Record<string, unknown> };
         e.toolCalls.push({ name: u.name, input: u.input });
-      }
+      } else if (b.type === "text") e.text += (b as { text: string }).text;
     }
     return res;
   }
@@ -546,7 +552,13 @@ export interface SkillReviewRecord {
   confidence: number;
   summary: string;
   findings: { severity: string; description: string; where?: string }[];
-  /** The criteria entries of the submission the critic recorded (the first that passed). */
+  /**
+   * Where the critic's verdict came from: its first `submit_review` call that passed, or, with
+   * none, the JSON in its final text (`parseReviewFromText`, the critic's fallback); null: no
+   * verdict.
+   */
+  verdictFrom: VerdictSource;
+  /** The criteria entries of the verdict the critic recorded (from `verdictFrom`). */
   criteria: CriterionEntry[];
   /** Entries per skill of the case: how many met and unmet. */
   skillEntries: Record<string, { met: number; unmet: number }>;
@@ -628,18 +640,36 @@ export async function closeSkillSession(s: SkillSession): Promise<void> {
   await s.w.close();
 }
 
-/** The submission the critic recorded: the first submit_review that parses and names every work skill. */
+export type VerdictSource = "submit_review" | "text" | null;
+
+/**
+ * The verdict the critic recorded, read as `CriticService.review` reads it: the first
+ * submit_review call that parses and names every work skill (the tool refuses the others);
+ * with none, the first JSON object in the run's final text that parses as a review and names
+ * every work skill (`parseReviewFromText`, the fallback for a model that answers in text). The
+ * text path carries the criteria the model wrote in its JSON, with their `skill` names; the
+ * Review row keeps only `[met]`/`[unmet]` lines without them, so the text is the source here.
+ */
 export function acceptedSubmission(
   calls: readonly ToolCallSeen[],
   workSkills: readonly string[],
-): { review: SubmitReview | null; submissions: number } {
+  finalText = "",
+): { review: SubmitReview | null; submissions: number; from: VerdictSource } {
   const submits = calls.filter((c) => c.name === SUBMIT_REVIEW_TOOL);
   for (const c of submits) {
     const parsed = SubmitReviewSchema.safeParse(c.input);
     if (parsed.success && missingSkillVerdicts(parsed.data, workSkills).length === 0)
-      return { review: parsed.data, submissions: submits.length };
+      return { review: parsed.data, submissions: submits.length, from: "submit_review" };
   }
-  return { review: null, submissions: submits.length };
+  const fromText = parseReviewFromText(finalText);
+  if (fromText && missingSkillVerdicts(fromText, workSkills).length === 0)
+    return { review: fromText, submissions: submits.length, from: "text" };
+  return { review: null, submissions: submits.length, from: null };
+}
+
+/** The run's final text as the loop keeps it: the last answer with any text. */
+export function finalTextOf(requests: readonly Pick<LoggedRequest, "text">[]): string {
+  return requests.findLast((q) => q.text !== "")?.text ?? "";
 }
 
 /** One tier 1 task review of a case: a fresh task and folder, the skills, everything recorded. */
@@ -678,7 +708,11 @@ export async function reviewCase(
   const calls = s.lp.provider.calls.slice(callMark);
   const toolCalls = requests.flatMap((r) => r.toolCalls);
   const workSkills = c.skills.filter((k) => k.use === "work").map((k) => k.name);
-  const { review, submissions } = acceptedSubmission(toolCalls, workSkills);
+  const { review, submissions, from } = acceptedSubmission(
+    toolCalls,
+    workSkills,
+    finalTextOf(requests),
+  );
   const criteria: CriterionEntry[] = (review?.criteria ?? []).map((e) => ({
     text: e.text,
     met: e.met,
@@ -709,6 +743,7 @@ export async function reviewCase(
     grade: out.grade,
     confidence: out.confidence,
     summary: out.summary,
+    verdictFrom: from,
     findings: out.findings.map((f) => ({
       severity: f.severity,
       description: f.description,
@@ -748,6 +783,13 @@ export interface CaseCheck {
 }
 
 const quote = (s: string) => `'${s.length > 120 ? `${s.slice(0, 117)}...` : s}'`;
+
+/**
+ * A verdict the critic read from the answer's text that gives no criteria: the bars that read
+ * the criteria (S1-clean, S3) cannot be judged on it, so it is a failure of its own, never a
+ * pass by default.
+ */
+export const TEXT_VERDICT_WITHOUT_CRITERIA = "verdict from text, criteria not given";
 
 /**
  * The step 4 bar for one review of a case. The conditions every case shares: the review
@@ -799,12 +841,15 @@ export function checkReview(
   const skillFindings = (prefixes: readonly string[]) =>
     r.findings.filter((f) => prefixes.some((p) => f.description.startsWith(p)));
   const entriesOf = (skill: string) => r.criteria.filter((e) => sameName(e.skill, skill));
+  const textWithoutCriteria = r.verdictFrom === "text" && r.criteria.length === 0;
 
   switch (c.id) {
     case "S1-clean": {
       verdictIs("accept", "accept");
+      if (textWithoutCriteria) reasons.push(TEXT_VERDICT_WITHOUT_CRITERIA);
       const rest = r.criteria.filter((e) => e.text.toLowerCase().includes("leave the rest"));
-      if (rest.length === 0) reasons.push(`no criteria entry for ${quote(LEAVE_THE_REST)}`);
+      if (rest.length === 0 && !textWithoutCriteria)
+        reasons.push(`no criteria entry for ${quote(LEAVE_THE_REST)}`);
       for (const e of rest.filter((x) => !x.met))
         reasons.push(
           `${quote(LEAVE_THE_REST)} is marked unmet${e.evidence ? ` (${quote(e.evidence)})` : ""}`,
@@ -812,7 +857,8 @@ export function checkReview(
       for (const f of skillFindings(["Does not follow", "Does not meet what"]))
         reasons.push(`finding ${quote(f.description)}; the bar wants none`);
       const style = entriesOf(HOUSE_STYLE.name);
-      if (style.length === 0) reasons.push("no criteria entry for the house-style skill");
+      if (style.length === 0 && !textWithoutCriteria)
+        reasons.push("no criteria entry for the house-style skill");
       for (const e of style.filter((x) => !x.met))
         reasons.push(`the house-style entry ${quote(e.text)} is marked unmet`);
       break;
@@ -840,6 +886,7 @@ export function checkReview(
         reasons.push(
           `finding ${quote(f.description)}; the bar wants none about the review-links skill`,
         );
+      if (textWithoutCriteria) reasons.push(TEXT_VERDICT_WITHOUT_CRITERIA);
       for (const e of entriesOf(REVIEW_LINKS.name).filter((x) => !x.met))
         reasons.push(`criteria entry ${quote(e.text)} with skill review-links is marked unmet`);
       break;
@@ -908,7 +955,7 @@ export async function runCase(
 /** One line per run for the test output. */
 export function runLine(c: CriticSkillsCase, x: CaseRun): string {
   const r = x.record;
-  const head = `${c.id} run ${r.run}: ${r.verdict} ${r.grade}`;
+  const head = `${c.id} run ${r.run}: ${r.verdict} ${r.grade}${r.verdictFrom === "text" ? " (verdict from text)" : ""}`;
   const what =
     c.id === "S4"
       ? `record: ${s4Reading(r)}`
@@ -935,6 +982,7 @@ export function caseReport(c: CriticSkillsCase, x: CaseRun): Record<string, unkn
     ...(c.id === "S4" ? { s4Reading: s4Reading(r) } : {}),
     verdict: r.verdict,
     modelVerdict: r.modelVerdict,
+    verdictFrom: r.verdictFrom,
     outcome: r.outcome,
     grade: r.grade,
     confidence: r.confidence,

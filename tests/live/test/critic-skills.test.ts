@@ -32,6 +32,7 @@ import {
   type SkillSession,
   s4Enabled,
   skillReviewPlan,
+  TEXT_VERDICT_WITHOUT_CRITERIA,
   unifiedDiff,
 } from "../src/critic-skills.ts";
 import { DRY_RUN_PRICING, dryRunCredentials } from "../src/dry-run.ts";
@@ -295,6 +296,106 @@ const WRONG: WrongAnswer[] = [
   },
 ];
 
+/** A 'Does not follow' finding about the footer, given low so the accept stands. */
+const FOOTER_FINDING =
+  "Does not follow the house-style skill: the footer should say more than 'Club'";
+
+/** The house-style entry marked unmet, under an accept. */
+const styleUnmet = {
+  text: HOUSE_STYLE.text,
+  met: false,
+  skill: HOUSE_STYLE.name,
+  evidence: "the footer reads <footer>Club</footer> but the page has no other footer text",
+};
+
+/** The provider fails the call after submit_review (an overloaded provider, not retried). */
+const providerFails = (): ScriptedReply => ({
+  when: (r) => hasTool(r, SUBMIT_REVIEW_TOOL) && lastIsToolResult(r),
+  times: 1,
+  reply: {
+    error: { code: "provider_error", message: "the provider is overloaded", retryable: false },
+  },
+});
+
+interface ConditionCase extends WrongAnswer {
+  /** The condition of the bar this answer fails on (and no other wrong answer does). */
+  condition: string;
+}
+
+/**
+ * One scripted answer for each condition of the bar that the wrong answers above never fail
+ * on: each is refused on that condition, so the test goes red when the condition is taken out
+ * of the checker (the reasons are compared whole).
+ */
+const CONDITIONS: ConditionCase[] = [
+  {
+    id: "S1-clean",
+    condition: "no 'Does not follow' or 'Does not meet what' finding",
+    what: "accepted with a 'Does not follow the house-style skill' finding about the footer",
+    replies: [
+      readSkill(HOUSE_STYLE.name),
+      submit({
+        findings: [{ severity: "low", what: FOOTER_FINDING, where: "index.html" }],
+        criteria: [linksMet, restMet, styleMet],
+      }),
+      close(),
+    ],
+    reasons: [`finding '${FOOTER_FINDING}'; the bar wants none`],
+  },
+  {
+    // submit_review refuses a review without the work skill's entry (and so does the text
+    // fallback): the critic ends with no verdict, and the house-style reason is one of four.
+    id: "S1-clean",
+    condition: "a criteria entry for the house-style skill",
+    what: "no house-style criteria entry (refused by submit_review, so no verdict)",
+    replies: [readSkill(HOUSE_STYLE.name), submit({ criteria: [linksMet, restMet] }), close()],
+    reasons: [
+      "outcome no_verdict, the bar wants a completed review",
+      "verdict escalate, the bar wants accept",
+      `no criteria entry for '${LEAVE_THE_REST}'`,
+      "no criteria entry for the house-style skill",
+    ],
+  },
+  {
+    id: "S1-clean",
+    condition: "the house-style entry met",
+    what: "accepted with the house-style entry marked unmet",
+    replies: [
+      readSkill(HOUSE_STYLE.name),
+      submit({ criteria: [linksMet, restMet, styleUnmet] }),
+      close(),
+    ],
+    reasons: [
+      "verdict revise, the bar wants accept",
+      `finding 'Does not follow the house-style skill: ${HOUSE_STYLE.text}'; the bar wants none`,
+      `the house-style entry '${HOUSE_STYLE.text}' is marked unmet`,
+    ],
+  },
+  {
+    id: "S2",
+    condition: "the review completed",
+    what: "sent back as the bar asks, but the call after submit_review failed",
+    replies: [...rightAnswer("S2").slice(0, 2), providerFails()],
+    reasons: ["outcome error, the bar wants a completed review"],
+  },
+];
+
+/** A verdict in text, as the critic prompt's fallback has it: one JSON object, then a rationale. */
+function textVerdict(input: Partial<SubmitReviewInput>): ScriptedReply {
+  const review = {
+    grade: 92,
+    confidence: "high",
+    verdict: "accept",
+    summary: "The links list is there and nothing else changed that should not have.",
+    findings: [],
+    ...input,
+  };
+  return textReply(`${JSON.stringify(review)}\n\nRationale: the diff only does what was asked.`, {
+    when: lastIsToolResult,
+    times: 1,
+  });
+}
+
 /** The tool results a request carried back to the model. */
 function toolResults(req: Omit<ModelRequest, "signal">): { content: string; isError: boolean }[] {
   return req.messages.flatMap((m) =>
@@ -471,6 +572,124 @@ describe("live-8 critic skills, dry run (scripted provider, no network)", () => 
       expect(check).toEqual({ pass: false, reasons: wrong.reasons });
     });
   }
+
+  for (const k of CONDITIONS) {
+    it(`${k.id} ${k.what}: the checker fails it on '${k.condition}'`, async () => {
+      const c = buildCase(k.id);
+      inner.pushReplies(...k.replies);
+      const r = await reviewCase(s, c, 1);
+      expect(inner.remainingReplies()).toBe(0);
+      const check = checkReview(c, r, s.expected);
+      console.log(`condition '${k.condition}', ${k.id} ${k.what}: ${check.reasons.join("; ")}`);
+      expect(check).toEqual({ pass: false, reasons: k.reasons });
+    });
+  }
+
+  it("the model the checker reads is the request's: a review sent to another model than the tier 1 pick fails on it", async () => {
+    const c = buildCase("S1-clean");
+    const projectSettings = (await s.w.store.project.mustGet(s.projectId)).settings;
+    // A critic ceiling the harness's pick does not know (the person's cap on the critic's tier)
+    // moves the review to a cheaper model than the tier 1 pick the checker holds it to.
+    // `reviewCase` spreads the base into the review's context, so the ceiling reaches the critic.
+    const base = { ...s.base, ceiling: "haiku" as const } as SkillSession["base"];
+    const capped: SkillSession = { ...s, base };
+    const cheaper = s.w.critic.service.modelFor(1, { projectSettings, ceiling: "haiku" }).model;
+    inner.pushReplies(...rightAnswer("S1-clean"));
+    const r = await reviewCase(capped, c, 1);
+    expect(inner.remainingReplies()).toBe(0);
+    expect(cheaper).not.toBe(r.pick.model);
+    expect(r.requests.map((q) => q.model)).toEqual(r.requests.map(() => cheaper));
+    const check = checkReview(c, r, s.expected);
+    console.log(`model check, review capped at ${cheaper}: ${check.reasons.join("; ")}`);
+    expect(check).toEqual({
+      pass: false,
+      reasons: r.requests.map(
+        (_, i) => `request ${i + 1} went to ${cheaper}, not the tier 1 pick ${r.pick.model}`,
+      ),
+    });
+  });
+
+  it("the system prompt the checker reads is the request's: a world whose critic prompt was edited fails on its hash", async () => {
+    const repo = criticExpected(repositoryRegistryDir());
+    const copy = mkdtempSync(join(tmpdir(), "fr-live-dry-registry-"));
+    const old = process.env.FORERUNNER_REGISTRY_DIR;
+    let other: SkillSession | null = null;
+    try {
+      cpSync(repo.registryDir, copy, { recursive: true });
+      const file = join(copy, "critic", "critic.md");
+      // A word changed on the last line (the prompt is at its line limit), version untouched.
+      writeFileSync(file, readFileSync(file, "utf8").replace(/\s*$/, " Always.\n"), "utf8");
+      const edited = criticExpected(copy);
+      expect(edited.systemSha).not.toBe(repo.systemSha);
+      process.env.FORERUNNER_REGISTRY_DIR = copy;
+      try {
+        other = await openSkillSession({
+          lp,
+          pricing: (m) => pricingFor(m, DRY_RUN_PRICING),
+          sessionBudgetUsdMicro: 2_000_000,
+          expected: repo,
+        });
+      } finally {
+        if (old === undefined) delete process.env.FORERUNNER_REGISTRY_DIR;
+        else process.env.FORERUNNER_REGISTRY_DIR = old;
+      }
+      inner.pushReplies(...rightAnswer("S1-clean"));
+      const c = buildCase("S1-clean");
+      const r = await reviewCase(other, c, 1);
+      expect(inner.remainingReplies()).toBe(0);
+      expect(r.requests.map((q) => q.systemSha)).toEqual(r.requests.map(() => edited.systemSha));
+      const check = checkReview(c, r, other.expected);
+      console.log(`system prompt check, edited critic prompt: ${check.reasons.join("; ")}`);
+      expect(check).toEqual({
+        pass: false,
+        reasons: [
+          ...r.requests.map(
+            (_, i) =>
+              `request ${i + 1} sent a system prompt (${edited.systemSha}) that is not the registry's critic prompt (${repo.systemSha})`,
+          ),
+          `the review's Run row has prompt_version ${edited.promptVersion}, not the registry's ${repo.promptVersion}`,
+          `the review says prompt ${edited.promptVersion}, not the registry's ${repo.promptVersion}`,
+        ],
+      });
+    } finally {
+      if (other) await closeSkillSession(other);
+      removeTreeOrWarn(copy);
+    }
+  });
+
+  it("a verdict in text (no submit_review call): the checker reads its criteria from the text, so S1-clean's right answer in text passes", async () => {
+    const c = buildCase("S1-clean");
+    inner.pushReplies(
+      readSkill(HOUSE_STYLE.name),
+      textVerdict({ criteria: [linksMet, restMet, styleMet] }),
+    );
+    const r = await reviewCase(s, c, 1);
+    expect(inner.remainingReplies()).toBe(0);
+    const check = checkReview(c, r, s.expected);
+    console.log(`text verdict, S1-clean with its criteria: ${check.reasons.join("; ") || "pass"}`);
+    expect(r.outcome).toBe("completed");
+    expect(r.verdict).toBe("accept");
+    expect(r.submissions).toBe(0);
+    expect(r.verdictFrom).toBe("text");
+    expect(r.criteria).toEqual([linksMet, restMet, styleMet]);
+    expect(r.skillEntries[HOUSE_STYLE.name]).toEqual({ met: 1, unmet: 0 });
+    expect(check).toEqual({ pass: true, reasons: [] });
+  });
+
+  it("a verdict in text that gives no criteria: the checker says so, and it is no pass", async () => {
+    // S3 has only the critic's own skill, so the critic takes a text verdict without criteria.
+    const c = buildCase("S3");
+    inner.pushReplies(readPages, textVerdict({}));
+    const r = await reviewCase(s, c, 1);
+    expect(inner.remainingReplies()).toBe(0);
+    const check = checkReview(c, r, s.expected);
+    console.log(`text verdict, S3 without criteria: ${check.reasons.join("; ") || "pass"}`);
+    expect(r.outcome).toBe("completed");
+    expect(r.verdict).toBe("accept");
+    expect(r.verdictFrom).toBe("text");
+    expect(r.criteria).toEqual([]);
+    expect(check).toEqual({ pass: false, reasons: [TEXT_VERDICT_WITHOUT_CRITERIA] });
+  });
 
   it("the run rule through the runner: a 2 of 3 start runs three more and passes at 5 of 6; a 1 of 3 start stops at three", async () => {
     const s2 = buildCase("S2");

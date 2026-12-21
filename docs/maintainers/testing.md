@@ -2358,9 +2358,15 @@ use the case has ("Skills the work must follow (the person's, data)" for a work 
 request went to the tier 1 pick and carried the registry's critic system prompt (its hash);
 the review's Run row `prompt_version` and the review's own prompt version equal the registry's
 (`critic@<version>+<hash>`, read from the registry the world loaded, never written in the
-test). The run rule (`decideRuns`): 3 runs and 3 of 3 passes; exactly 2 of 3 gets 3 more runs
-and passes at 5 of 6; anything else fails with no extra runs. Each review has a USD 0.25 budget
-(enforced by the hooks); the gate reviews together are capped at USD 1.80 (the ceiling
+test). The verdict and its criteria are read as the critic reads them: its first
+`submit_review` call that passes, or, with none, the JSON in the run's final text
+(`parseReviewFromText`, the critic's fallback for a model that answers in text; the Review row
+keeps only `[met]`/`[unmet]` lines without the skill's name, so the harness parses the text
+itself). A verdict in text that gives no criteria fails S1-clean and S3, whose bars read the
+criteria, with "verdict from text, criteria not given"; each run's report says where its
+verdict came from (`verdictFrom`). The run rule (`decideRuns`): 3 runs and 3 of 3 passes;
+exactly 2 of 3 gets 3 more runs and passes at 5 of 6; anything else fails with no extra runs.
+Each review has a USD 0.25 budget (enforced by the hooks); the gate reviews together are capped at USD 1.80 (the ceiling
 `preflight` checks; expected about USD 1.23 for twelve reviews), S4 at USD 0.45, so a run with
 S4 needs a per-run cap of at least USD 2.25. Reports: one per case and run
 (`critic-skills-<case>-run<n>.json`: verdict, the model's own verdict, findings, criteria and
@@ -2545,22 +2551,7 @@ is `pnpm --filter @forerunner/live test`, which skips every live case).
 ### Tests
 
 `pnpm --filter @forerunner/live test`: the unit tests in 11 files and the dry-run cases of
-`live-5`, `live-6` and `live-7` (the critic skill cases of `live-8`, `critic-skills.test.ts`:
-each case's right answer meets its bar on three scripted runs, with the headings, the tools,
-the skill text `use_skill` returns and the file reads checked, and each wrong answer fails
-with its reason: S1-clean sent back over the footer, S1-seeded accepted, S2 accepted, S3 with a
-"Does not follow the review-links skill" finding or an unmet review-links entry; the run rule
-as a pure function (3 of 3 passes; 2 of 3 then 3 of 3 passes; 2 of 3 then 2 of 3 fails at 4 of
-6; 1 of 3 fails with no extra runs) and through the runner; the headings and the prompt
-version read from the scripted request and the Run row (a house-style skill sent as the
-critic's own fails on the headings, a registry copy at version 9.9.9 fails on the prompt
-version); the report through `writeReport`; the gate's estimate under its ceiling; the coder
-evals of `live-9`, `coder-evals.test.ts`: the first ten non-helper coder tasks chosen in file
-order, two tasks on the process stand-in with scripted right answers both passing with only
-those two run, every request on the registry's coder prompt and the per-task cost from the
-metered calls, scripted wrong answers both failing with the pass rate named, a request without
-the registry's prompt named, the container sandbox not ready refused before any call, and the
-estimate for ten tasks under their USD 5 ceiling; the effort probe, `probe.test.ts`: one request at
+`live-5`, `live-6` and `live-7` (the effort probe, `probe.test.ts`: one request at
 the effort and `max_tokens` 64 through the metered provider and in the ledger, a rejection
 failing with the provider's reason, its ceiling at the model's prices; the cleanup,
 `cleanup.test.ts`: a tree that cannot be removed warns and returns false instead of throwing;
@@ -2610,7 +2601,35 @@ environment and nowhere else, `PreToolUse` denying a path outside the worktree, 
 the subscription source, `subscription` store rows, the key's ledger untouched, the USD 0 spend
 row with the note settled once, the audit row, the host-session scrub and the note of a killed
 run; the chat cache dry run in `live-5-chat-cache`: seven composed chat turns on the
-prefix-cache stand-in, the warm-up a cache write, every warm turn a read). The 23 live cases in the nine `live-*` files are reported as skipped without
+prefix-cache stand-in, the warm-up a cache write, every warm turn a read).
+
+The dry runs of `live-8` and `live-9` are two of those unit files. `critic-skills.test.ts`
+(`live-8`): each case's right answer meets its bar on three scripted runs, with the headings,
+the tools, the skill text `use_skill` returns and the file reads checked; each wrong answer step
+4 names fails with its reason (S1-clean sent back over the footer, S1-seeded accepted, S2
+accepted, S3 with a "Does not follow the review-links skill" finding or an unmet review-links
+entry); one scripted answer for each other condition of the bar fails on that condition, so
+taking it out of the checker turns the file red: S1-clean accepted with a low "Does not follow
+the house-style skill" finding, S1-clean without a house-style entry (`submit_review` refuses
+it, so the review ends with no verdict and four reasons), S1-clean accepted with the
+house-style entry unmet, S2 sent back as asked but the call after `submit_review` failing
+(outcome `error`), a review under a critic ceiling sent to another model than the tier 1 pick,
+and a world whose critic prompt differs from the registry's by one word failing on the system
+prompt's hash (and on the prompt version); a verdict in text read with its criteria
+(S1-clean's right answer as JSON in the final text passes) and a text verdict without criteria
+failing S3 with "verdict from text, criteria not given"; the run rule as a pure function (3 of
+3 passes; 2 of 3 then 3 of 3 passes; 2 of 3 then 2 of 3 fails at 4 of 6; 1 of 3 fails with no
+extra runs) and through the runner; the headings and the prompt version read from the scripted
+request and the Run row (a house-style skill sent as the critic's own fails on the headings, a
+registry copy at version 9.9.9 fails on the prompt version); the report through `writeReport`;
+the gate's estimate under its ceiling. `coder-evals.test.ts` (`live-9`): the first ten
+non-helper coder tasks chosen in file order, two tasks on the process stand-in with scripted
+right answers both passing with only those two run, every request on the registry's coder
+prompt and the per-task cost from the metered calls, scripted wrong answers both failing with
+the pass rate named, a request without the registry's prompt named, the container sandbox not
+ready refused before any call, and the estimate for ten tasks under their USD 5 ceiling.
+
+The 23 live cases in the nine `live-*` files are reported as skipped without
 `FORERUNNER_LIVE=1` (the subscription file also without a token, with that reason). No network,
 no Docker, no Postgres; Windows and Linux (paths through `@forerunner/platform`, temp roots
 under `os.tmpdir()`). CI runs the script on both OS (`ci.yml`, step "Live harness offline
