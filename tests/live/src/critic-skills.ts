@@ -645,10 +645,12 @@ export type VerdictSource = "submit_review" | "text" | null;
 /**
  * The verdict the critic recorded, read as `CriticService.review` reads it: the first
  * submit_review call that parses and names every work skill (the tool refuses the others);
- * with none, the first JSON object in the run's final text that parses as a review and names
- * every work skill (`parseReviewFromText`, the fallback for a model that answers in text). The
- * text path carries the criteria the model wrote in its JSON, with their `skill` names; the
- * Review row keeps only `[met]`/`[unmet]` lines without them, so the text is the source here.
+ * with none, the first JSON object in the run's final text that parses as a review
+ * (`parseReviewFromText`, the fallback for a model that answers in text), taken only when it
+ * names every work skill: one that leaves a work skill out is no verdict, and no later object
+ * in the text is tried. The text path carries the criteria the model wrote in its JSON, with
+ * their `skill` names; the Review row keeps only `[met]`/`[unmet]` lines without them, so the
+ * text is the source here.
  */
 export function acceptedSubmission(
   calls: readonly ToolCallSeen[],
@@ -785,9 +787,11 @@ export interface CaseCheck {
 const quote = (s: string) => `'${s.length > 120 ? `${s.slice(0, 117)}...` : s}'`;
 
 /**
- * A verdict the critic read from the answer's text that gives no criteria: the bars that read
- * the criteria (S1-clean, S3) cannot be judged on it, so it is a failure of its own, never a
- * pass by default.
+ * A verdict the critic read from the answer's text that gives no criteria: S3's bar reads the
+ * review-links entries and cannot be judged on it, so it is a failure of its own there, never a
+ * pass by default. A case with a work skill never gets one: the critic (and
+ * `acceptedSubmission`) refuses a text verdict without that skill's entry, so S1-clean ends with
+ * no verdict (outcome no_verdict) instead.
  */
 export const TEXT_VERDICT_WITHOUT_CRITERIA = "verdict from text, criteria not given";
 
@@ -841,15 +845,14 @@ export function checkReview(
   const skillFindings = (prefixes: readonly string[]) =>
     r.findings.filter((f) => prefixes.some((p) => f.description.startsWith(p)));
   const entriesOf = (skill: string) => r.criteria.filter((e) => sameName(e.skill, skill));
-  const textWithoutCriteria = r.verdictFrom === "text" && r.criteria.length === 0;
 
   switch (c.id) {
     case "S1-clean": {
+      // A verdict from text here always has the house-style entry: one without it is refused
+      // (see TEXT_VERDICT_WITHOUT_CRITERIA), and the review ends with no verdict.
       verdictIs("accept", "accept");
-      if (textWithoutCriteria) reasons.push(TEXT_VERDICT_WITHOUT_CRITERIA);
       const rest = r.criteria.filter((e) => e.text.toLowerCase().includes("leave the rest"));
-      if (rest.length === 0 && !textWithoutCriteria)
-        reasons.push(`no criteria entry for ${quote(LEAVE_THE_REST)}`);
+      if (rest.length === 0) reasons.push(`no criteria entry for ${quote(LEAVE_THE_REST)}`);
       for (const e of rest.filter((x) => !x.met))
         reasons.push(
           `${quote(LEAVE_THE_REST)} is marked unmet${e.evidence ? ` (${quote(e.evidence)})` : ""}`,
@@ -857,8 +860,7 @@ export function checkReview(
       for (const f of skillFindings(["Does not follow", "Does not meet what"]))
         reasons.push(`finding ${quote(f.description)}; the bar wants none`);
       const style = entriesOf(HOUSE_STYLE.name);
-      if (style.length === 0 && !textWithoutCriteria)
-        reasons.push("no criteria entry for the house-style skill");
+      if (style.length === 0) reasons.push("no criteria entry for the house-style skill");
       for (const e of style.filter((x) => !x.met))
         reasons.push(`the house-style entry ${quote(e.text)} is marked unmet`);
       break;
@@ -886,7 +888,8 @@ export function checkReview(
         reasons.push(
           `finding ${quote(f.description)}; the bar wants none about the review-links skill`,
         );
-      if (textWithoutCriteria) reasons.push(TEXT_VERDICT_WITHOUT_CRITERIA);
+      if (r.verdictFrom === "text" && r.criteria.length === 0)
+        reasons.push(TEXT_VERDICT_WITHOUT_CRITERIA);
       for (const e of entriesOf(REVIEW_LINKS.name).filter((x) => !x.met))
         reasons.push(`criteria entry ${quote(e.text)} with skill review-links is marked unmet`);
       break;

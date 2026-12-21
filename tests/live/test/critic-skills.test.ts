@@ -7,6 +7,7 @@ import { loadRegistry, type ModelRequest, pricingFor } from "@forerunner/runtime
 import { FakeProvider, type ScriptedReply, textReply, toolReply } from "@forerunner/testenv";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  acceptedSubmission,
   buildCase,
   type CaseId,
   CRITERIA,
@@ -17,6 +18,7 @@ import {
   criticExpected,
   DELETED_PARAGRAPH,
   decideRuns,
+  finalTextOf,
   GATE_CASES,
   GATE_CEILING_USD,
   HOUSE_STYLE,
@@ -690,6 +692,46 @@ describe("live-8 critic skills, dry run (scripted provider, no network)", () => 
     expect(r.criteria).toEqual([]);
     expect(check).toEqual({ pass: false, reasons: [TEXT_VERDICT_WITHOUT_CRITERIA] });
   });
+
+  /** S1-clean's verdicts in text that leave out its work skill's entry. */
+  const textWithoutHouseStyle: { what: string; input: Partial<SubmitReviewInput> }[] = [
+    { what: "leaves out the house-style entry", input: { criteria: [linksMet, restMet] } },
+    { what: "gives no criteria", input: {} },
+  ];
+  for (const k of textWithoutHouseStyle) {
+    it(`S1-clean, a verdict in text that ${k.what}: not taken, as the critic does not take it, so no verdict and no criteria are read`, async () => {
+      // F24 part B: the critic's text fallback, like submit_review, refuses a review that leaves
+      // out a work skill's verdict; the harness reads the verdict as the critic does.
+      const c = buildCase("S1-clean");
+      inner.pushReplies(readSkill(HOUSE_STYLE.name), textVerdict(k.input));
+      const r = await reviewCase(s, c, 1);
+      expect(inner.remainingReplies()).toBe(0);
+      const check = checkReview(c, r, s.expected);
+      console.log(`text verdict, S1-clean that ${k.what}: ${check.reasons.join("; ")}`);
+      expect(r.outcome).toBe("no_verdict");
+      expect(r.submissions).toBe(0);
+      expect(r.verdictFrom).toBeNull();
+      expect(r.criteria).toEqual([]);
+      expect(r.skillEntries[HOUSE_STYLE.name]).toEqual({ met: 0, unmet: 0 });
+      expect(check).toEqual({
+        pass: false,
+        reasons: [
+          "outcome no_verdict, the bar wants a completed review",
+          "verdict escalate, the bar wants accept",
+          `no criteria entry for '${LEAVE_THE_REST}'`,
+          "no criteria entry for the house-style skill",
+        ],
+      });
+      // The same final text parses as a review: only the missing work skill's entry refuses it.
+      const text = finalTextOf(r.requests);
+      expect(acceptedSubmission([], [HOUSE_STYLE.name], text)).toEqual({
+        review: null,
+        submissions: 0,
+        from: null,
+      });
+      expect(acceptedSubmission([], [], text).from).toBe("text");
+    });
+  }
 
   it("the run rule through the runner: a 2 of 3 start runs three more and passes at 5 of 6; a 1 of 3 start stops at three", async () => {
     const s2 = buildCase("S2");

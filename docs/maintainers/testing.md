@@ -2360,12 +2360,15 @@ request went to the tier 1 pick and carried the registry's critic system prompt 
 the review's Run row `prompt_version` and the review's own prompt version equal the registry's
 (`critic@<version>+<hash>`, read from the registry the world loaded, never written in the
 test). The verdict and its criteria are read as the critic reads them: its first
-`submit_review` call that passes, or, with none, the JSON in the run's final text
-(`parseReviewFromText`, the critic's fallback for a model that answers in text; the Review row
-keeps only `[met]`/`[unmet]` lines without the skill's name, so the harness parses the text
-itself). A verdict in text that gives no criteria fails S1-clean and S3, whose bars read the
-criteria, with "verdict from text, criteria not given"; each run's report says where its
-verdict came from (`verdictFrom`). The run rule (`decideRuns`): 3 runs and 3 of 3 passes;
+`submit_review` call that passes, or, with none, the first JSON object in the run's final text
+that parses as a review (`parseReviewFromText`, the critic's fallback for a model that answers
+in text; the Review row keeps only `[met]`/`[unmet]` lines without the skill's name, so the
+harness parses the text itself), taken only when it names every work skill, as the critic
+takes it. A verdict in text that gives no criteria fails S3, whose bar reads the review-links
+entries, with "verdict from text, criteria not given"; for S1-clean, whose work skill needs an
+entry, the critic itself refuses such a verdict, so the review ends with no verdict
+(`no_verdict`) and fails on that. Each run's report says where its verdict came from
+(`verdictFrom`). The run rule (`decideRuns`): 3 runs and 3 of 3 passes;
 exactly 2 of 3 gets 3 more runs and passes at 5 of 6; anything else fails with no extra runs.
 Each review has a USD 0.25 budget (enforced by the hooks); the gate reviews together are capped at USD 1.80 (the ceiling
 `preflight` checks; expected about USD 1.23 for twelve reviews), S4 at USD 0.45, so a run with
@@ -2654,8 +2657,10 @@ house-style entry unmet, S2 sent back as asked but the call after `submit_review
 (outcome `error`), a review under a critic ceiling sent to another model than the tier 1 pick,
 and a world whose critic prompt differs from the registry's by one word failing on the system
 prompt's hash (and on the prompt version); a verdict in text read with its criteria
-(S1-clean's right answer as JSON in the final text passes) and a text verdict without criteria
-failing S3 with "verdict from text, criteria not given"; the run rule as a pure function (3 of
+(S1-clean's right answer as JSON in the final text passes), a text verdict without criteria
+failing S3 with "verdict from text, criteria not given", and S1-clean's text verdict without
+the house-style entry, or with no criteria at all, not taken (the review ends with no verdict,
+`verdictFrom` null, the same four reasons as above); the run rule as a pure function (3 of
 3 passes; 2 of 3 then 3 of 3 passes; 2 of 3 then 2 of 3 fails at 4 of 6; 1 of 3 fails with no
 extra runs) and through the runner; the headings and the prompt version read from the scripted
 request and the Run row (a house-style skill sent as the critic's own fails on the headings, a
