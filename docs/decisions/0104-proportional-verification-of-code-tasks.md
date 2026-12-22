@@ -236,7 +236,10 @@ proposed for the owner to confirm at hand-over; they are not yet the owner's dec
    test that runs part of the new behaviour is at most a minor finding. A change with no test, or
    with one that runs none of the behaviour, stays a major finding where no limit leaves tests
    out, so the production miss of 2026-11-01 (a "title: outcome" brief, no test) is still sent
-   back. New against 1.7.0, which named only the missing test, and R3a-01 read partial as major.
+   back. New against 1.7.0, which named only the missing test. R3a-01 sent clean coder-008 and
+   coder-010 back as "revise 72" with one finding each, and their summaries say criteria 2 and 3
+   have no test; the 1.7.0 report kept only the count of findings, so that finding's severity
+   was not recorded.
 2. **An explicit file limit leaves tests out, like "another task" did.** A brief, a criterion, the
    person's words, a note or a skill the work must follow that limits the change to named files
    ("change only src/a.ts") leaves tests out: a missing or partial test is then no finding. Only

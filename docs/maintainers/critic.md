@@ -496,14 +496,17 @@ with the real model is due on 1.7.0 at the independent final check.
 to confirm at hand-over). The live calibration subset of step 4, run R3a-01 (19:46 UTC on 21 Dec
 2026, `critic@1.7.0+587f0cd1`, tier 1, coder-001 to coder-010), caught 10 of 10 seeded defects
 and accepted only 8 of 10 clean outputs, under the 0.9 bar. Clean coder-008 and coder-010 came
-back `revise` at 72 because criteria 2 and 3 had no test of the worker's own (their reference
-outputs test criterion 1 only; the code is right), while clean coder-005 to coder-007, with no
-test at all, were accepted under "Change only the files named in the goal". 1.7.0's step 5 had
-one exception, keyed to the brief ("unless the brief leaves the tests to another task"), and
-called "a change that adds behaviour with no test" major: the model held a partial test major
-and excused an absent one by reading the file limit as that exception. It also credited step 5
-to the brief (coder-008: "The brief says new behaviour needs a test that runs it"; coder-010:
-"The brief's own rule"), which says no such thing. 1.8.0's step 5 decides in this order:
+back `revise` at 72 with one finding each, and their summaries say criteria 2 and 3 have no test
+of the worker's own (their reference outputs test criterion 1 only; the code is right). The 1.7.0
+report kept only the count of each review's findings, so that finding's severity was not
+recorded. Clean coder-005 to coder-007, with no test at all, were accepted under "Change only the
+files named in the goal". 1.7.0's step 5 had one exception, keyed to the brief ("unless the brief
+leaves the tests to another task"), called "a change that adds behaviour with no test" major and
+said nothing of a test that runs part of the behaviour; the model excused an absent test by
+reading the file limit as that exception (coder-007: "I do not count that as a finding"). It also
+credited step 5 to the brief (coder-008: "The brief says new behaviour needs a test that runs
+it"; coder-010: "The brief's own rule"), which says no such thing. 1.8.0's step 5 decides in this
+order:
 
 1. **An ask.** Tests the brief, a criterion, the person's words, a note or a skill the work must
    follow ask for are judged as that ask, whatever a file limit says: a test or case the ask

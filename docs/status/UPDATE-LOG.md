@@ -1848,10 +1848,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   another task; a change that adds behaviour with no test is a major finding." Its one exception
   was keyed to the brief and named only "another task", not a file limit, and it said nothing of
   a test that runs part of the behaviour. The model excused a missing test by reading the file
-  limit as that exception, and held a partial test to the full rule as major. Nothing in the
-  prompt said whose rules its steps are, so the review quoted step 5 as the brief's. The
-  calibration report kept only a count of each review's findings, so their words could be read
-  only from the summary.
+  limit as that exception. Clean coder-008 and coder-010 came back "revise 72" with one finding
+  each, and their summaries say criteria 2 and 3 have no test; that finding's severity was not
+  recorded. Nothing in the prompt said whose rules its steps are, so the review quoted step 5 as
+  the brief's. The calibration report kept only a count of each review's findings, so their
+  words could be read only from the summary, and their severities not at all.
 - **Fix:** branch `fix/critic-rule5`; ADR 0104, amendment of 2026-12-21, written as new rules for
   the owner to confirm at hand-over.
   - Critic 1.8.0 (`critic@1.8.0+328f13e0`, body 120 lines, the loader's limit, kept by removing
