@@ -103,6 +103,12 @@ R5b-06 pass (status replies true and fast, holds not taken as cancels, project s
 credentials journey). R5b-04 fail: Stop after this task cannot reach a session while it
 prepares (F147). R5b-05 not tried (its condition failed).
 
+The independent checker agrees with every R3b, R5a and R5b verdict, money and safety held
+(F161). It added: a lesson called missing that exists (F159); a search described that never
+ran; the first stronger-answer estimate 6-20 times too high (F160); R3b-05 and R3b-06 were
+a spending choice, so coder 1.2.0 and tester 1.3.0 are still not calibrated with the real
+model; R5b-05's check (a retry's own cost line) is covered nowhere in step 4.
+
 The seeded bench home (about 60 dated records over two projects) is the basis for W3's chat
 eval; its seed script is on the backup branch (`step4-evidence/scripts/`).
 

@@ -25,7 +25,7 @@ Read, in this order: this file; `AGENTS.md` (working rules; its Validation secti
 `docs/maintainers/validation.md` decide when a change is done);
 `docs/status/handoff/round-2026-12-22/step4-results.md` (what was tested and what each run
 found); `docs/status/handoff/round-2026-12-22/step4-findings.md` (every finding with its
-evidence, numbered F1 to F155+; this file cites them as F-numbers).
+evidence, numbered F1 to F161 and growing while R4 runs; this file cites them as F-numbers).
 
 ## 1. Where things stand
 
@@ -72,6 +72,10 @@ have said yes in this session or in the commit that updates this section):
   from the app's data and are shown as the app words them; changes happen only through the
   app's own read-backs and cards; Chat never states a fact or an action the data does not
   back. Chat does less, but what it says is true. See W3.
+- **D3, small amounts and rounding.** The 5% rule cannot hold at two decimals below about
+  0.10 (0.0172 shown as 0.02 is 16% off), and today's footers floor (F140, 28-49% low).
+  Recommended: show spend rounded to the nearest cent, never floored; below 0.01 show
+  "less than 0.01"; apply the 5% rule from 0.10 up and the 0.05 rule below. See W2.
 
 Any other choice about what a person sees or must do goes to the owner as options
 (AGENTS.md, "Rules from the build prompt"). They are reachable during these two days; ask early,
@@ -142,7 +146,8 @@ Definition of done in `AGENTS.md`.
   F137); "I've noted it" storing nothing (F78); notes given to the wrong tasks (F94); a
   criterion filed as a note (F79); natural names not matched ("no task matches 'how-to page'",
   F77, F149); open PR left out (F81); wrong actor (F84); German answers to English (F138);
-  machinery talk (F148); a true statement retracted (F139); slow first text (F80).
+  machinery talk (F148); a true statement retracted (F139); slow first text (F80); a lesson
+  called missing that exists (F159); a search described that never ran (checker, R5a-01 run 1).
 - Cause, by design: Chat is a language model writing free text. It has read tools and a recall
   search (`packages/runtime/src/conversation/agent.ts`, about 4,000 lines;
   `recall.ts`, about 2,100), decides itself whether to use them, and a phrase filter
@@ -204,7 +209,8 @@ cap ran out" after it was passed: say by how much); F152 (the wrap-up came after
 names: a reply cut off at its length limit cost more than the step's worst case); F25 (Start
 dialog does not show which limit stops first); F95 (a stopped answer's tokens not counted);
 R2-01's Chat budget offer (Chat cannot set a task budget; it must say so and point to the
-field, never offer an amount the app refuses).
+field, never offer an amount the app refuses); F160 (the first stronger-answer ask says
+"about 0.30" for turns that cost 0.014-0.05).
 
 ### W7. Smaller faults a person meets (tier C, batches per screen)
 
@@ -216,14 +222,18 @@ screen with before/after screenshots:
   (first Cancel refused), F92 (review text contradicts itself), F96 (Think it through), F98
   (Full review can never try a page: no browser in the runner image; either ship one or say so
   plainly), F133 (planner assumes input files exist), F132 (AGENTS.md left modified).
-- Stop and sessions: F147 (Stop after this task cannot reach a preparing session), F24, F37,
+- Stop and sessions: F147 (Stop after this task cannot reach a preparing session, and the
+  screen keeps saying "preparing" after the session ended), F24, F37,
   F40 (stop requests held in the browser for up to 24 s on the stand-in; check on the real
   daemon first).
 - Setup and doctor: F9-F12, F29 (no `fr` command in the installed app, doctor reports false
   failures and writes a second vault), F53 (401 sentences), F55 (raw Docker error), F23
   (stand-in labelled as subscription), F28.
 - Calibration in the installed app: F141 (the installed CLI lacks `@forerunner/evals`), F142
-  (the schedule cannot fire in an install's first month), F144, F145.
+  (the schedule cannot fire in an install's first month), F144, F145; its notification reaches
+  no channel. This is tier A in effect: the monthly job fails silently in every install.
+- Chat project switch: after "open it" the person lands on the other project's chat under an
+  old, unrelated last line, while the confirmation and its Undo stay in Notes (R5b-03).
 - Privacy: F43 (the subscription route writes into the person's own Claude Code files: set a
   config folder of the app's own).
 - Critic words: F57, F61 ("fell short of the brief" credits the brief; U-117 holds wording
@@ -328,7 +338,9 @@ On the Desktop app build of the final head, installed on Linux, with the real mo
 - A folder project, with and without git.
 - The W3 chat eval: all its bars.
 - The step 4 items that waited for these fixes: R1-00, R1-05, R2-04, R3b-01, R3b-04, R3b-05,
-  R3b-06, R4-02, R4-04; and the ones that failed: R1-02, R1-09, R1-10, R1-15, R1-16, R1-18,
+  R3b-06 (coder 1.2.0 and tester 1.3.0 are still not calibrated with the real model, about
+  USD 2.4), R4-02, R4-04, R5b-05 (a retry's own cost line, free from R1's books session on
+  the step 4 profile); and the ones that failed: R1-02, R1-09, R1-10, R1-15, R1-16, R1-18,
   R1-20, R2-01, R5a-01, R5a-02, R5b-04. Then R5c (targeted checks) if time allows.
 - Windows on the owner's PC (attached to the session through Remote Control; every command
   there needs their yes): install the MSI from the Desktop app run, the owner's folder
