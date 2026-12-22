@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, SimulatedClock } from "@forerunner/platform";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   credWorld,
   type SdkMessage,
   sdkThrow,
+  sdkWrite,
   seedProject,
   setPolicy,
   syntheticError,
@@ -38,10 +39,12 @@ describe("l4-cred-engine, run L4: work kept when the subscription stops mid-task
     world.setRunScript(async function* (options, n): AsyncIterable<SdkMessage> {
       yield { type: "system", subtype: "init", session_id: `cc-kept-${n}` };
       folder = typeof options.cwd === "string" ? options.cwd : "";
-      if (folder) {
-        mkdirSync(join(folder, "notes"), { recursive: true });
-        writeFileSync(join(folder, "notes", "a.md"), "# A\n\nThe first half of the note.\n");
-      }
+      if (folder)
+        await sdkWrite(
+          options,
+          join(folder, "notes", "a.md"),
+          "# A\n\nThe first half of the note.\n",
+        );
       yield {
         type: "assistant",
         message: {

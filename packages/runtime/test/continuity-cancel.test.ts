@@ -699,19 +699,20 @@ describe("Undo of a cancel after the session's next task changed the same file (
   // Live check of phase C (2026-11-02), Bakery: the print task was cancelled while it ran, the
   // session's next task wrote index.html six seconds later, and Undo said "What it changed
   // could not be put back: the folder changed in the same places since." while the dialog and
-  // the line had promised "Undo brings it back". The words now say what Undo does: it reopens
-  // the task, and its changes come back unless the same files changed since; when they did,
-  // the task's next run does the work again.
+  // the line had promised "Undo brings it back". The words now say what Undo does. Since ADR 0127
+  // each file comes back by itself: one the later task changed on the same lines stays as it is,
+  // with the cancelled task's version beside it.
   const clock = new SimulatedClock("2026-11-02T14:00:00Z");
   const home = mkdtempSync(join(tmpdir(), "fr-continuity-undo-conflict-"));
   // "Print stylesheet" writes print.css and links it from index.html, then waits until it is
-  // stopped; "Menu" rewrites index.html; the critic accepts it.
+  // stopped; "Menu" rewrites the same heading of index.html; the critic accepts it. (Work on
+  // other lines comes back beside the later work: ADR 0127, persons-folder.test.ts.)
   const provider = new ScriptedProvider(
     [
       write("print.css", "@media print { nav { display: none; } }\n"),
       write(
         "index.html",
-        '<link rel="stylesheet" media="print" href="print.css">\n<h1>Bakery</h1>\n',
+        '<link rel="stylesheet" media="print" href="print.css">\n<h1 class="print">Bakery</h1>\n',
       ),
       { ttftMs: HOUR, text: "never sent" },
       write("index.html", "<h1>Bakery Bern</h1>\n<p>Menu: Nussgipfel, Zopf.</p>\n"),
@@ -731,7 +732,7 @@ describe("Undo of a cancel after the session's next task changed the same file (
     await rt?.close();
   });
 
-  it("the cancel's line promises what Undo does, and Undo says the work could not come back and that the next run redoes it", async () => {
+  it("the cancel's line promises what Undo does; Undo puts back the file nobody touched since, keeps the later heading and puts the task's version beside it", async () => {
     const project = await rt.store.project.insert({
       name: "Bakery Bern",
       goal: "A page for the bakery",
@@ -795,18 +796,23 @@ describe("Undo of a cancel after the session's next task changed the same file (
     expect(lines).toContain(
       'You cancelled it while "Print stylesheet" ran; what it changed is removed and the session goes on.',
     );
-    // Undo in Changes: the task is ready again; its work could not come back, and it says so.
+    // Undo in Changes: the task is ready again, and the line says which file is back and which stays.
     const undone = await req(`/changes/${String(change.changeLogId)}/undo`, {
       method: "POST",
       body: "{}",
     });
     expect(undone.status).toBe(200);
-    expect(JSON.stringify(await undone.json())).toContain(
-      "What it changed could not be put back: the same files changed since. Its next run does the work again.",
+    expect(((await undone.json()) as Json).sentence).toBe(
+      'Undone: reopened the task "Print stylesheet"; it is ready again. What it changed is back in the folder (1 file). index.html changed again since on the same lines, so it stays as it is; the task\'s version is in "index (with Print stylesheet).html".',
     );
     expect((await rt.store.task.mustGet(print.id)).status).toBe("ready");
-    expect(existsSync(join(workspace, "print.css"))).toBe(false);
-    expect(readFileSync(join(workspace, "index.html"), "utf8")).toContain("Nussgipfel");
+    expect(existsSync(join(workspace, "print.css"))).toBe(true);
+    expect(readFileSync(join(workspace, "index.html"), "utf8")).toBe(
+      "<h1>Bakery Bern</h1>\n<p>Menu: Nussgipfel, Zopf.</p>\n",
+    );
+    expect(readFileSync(join(workspace, "index (with Print stylesheet).html"), "utf8")).toContain(
+      '<h1 class="print">',
+    );
   }, 60_000);
 });
 

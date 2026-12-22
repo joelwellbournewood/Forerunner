@@ -1,6 +1,6 @@
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { appDirs, join, type SimulatedClock } from "@forerunner/platform";
+import { appDirs, dirname, join, type SimulatedClock } from "@forerunner/platform";
 import {
   type KeyAnswer,
   keyIdOf,
@@ -113,6 +113,31 @@ export async function* runReply(n: number, text = SUBSCRIPTION_REPORT): AsyncIte
     },
   };
   yield { type: "result", subtype: "success", is_error: false, result: text };
+}
+
+type SdkHook = (input: Record<string, unknown>) => Promise<Record<string, unknown>>;
+
+/**
+ * Claude Code's own Write as a run script plays it: the step passes the driver's hooks before and
+ * after, as the real one's does (ADR 0127: a file no step wrote is the person's, not the task's).
+ */
+export async function sdkWrite(
+  options: Record<string, unknown>,
+  file: string,
+  content: string,
+): Promise<void> {
+  const hooks = options.hooks as Record<string, { hooks: SdkHook[] }[]> | undefined;
+  const call = {
+    tool_name: "Write",
+    tool_use_id: `write-${file}`,
+    tool_input: { file_path: file, content },
+  };
+  const said = await hooks?.PreToolUse?.[0]?.hooks[0]?.(call);
+  if (!JSON.stringify(said ?? {}).includes('"permissionDecision":"allow"'))
+    throw new Error(`the hooks did not allow Write ${file}: ${JSON.stringify(said)}`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, content);
+  await hooks?.PostToolUse?.[0]?.hooks[0]?.({ ...call, tool_response: { success: true } });
 }
 
 /**
