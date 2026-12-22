@@ -232,26 +232,32 @@ the test rule to the brief ("The brief says new behaviour needs a test that runs
 says so. These are new rules, written into critic 1.8.0 (step 5 and one line under "Rules") and
 proposed for the owner to confirm at hand-over; they are not yet the owner's decision:
 
-1. **A partial test is at most minor where none is asked for.** Where nothing asks for tests, a
-   test that runs part of the new behaviour is at most a minor finding. A change with no test, or
+1. **A partial test is at most minor where none is asked for, and never alone a send-back.**
+   Where nothing asks for tests, a test that runs part of the new behaviour is at most a minor
+   finding, and a minor test point (here or under rule 3) never sends the work back on its own:
+   "A minor test point is never alone a send-back." A minor finding blocks nothing in code, but
+   the code never turns a revise into an accept, so a review could still send work back for such
+   a point through its grade; the prompt is where that is ruled out. A change with no test, or
    with one that runs none of the behaviour, stays a major finding where no limit leaves tests
    out, so the production miss of 2026-11-01 (a "title: outcome" brief, no test) is still sent
    back. New against 1.7.0, which named only the missing test. R3a-01 sent clean coder-008 and
    coder-010 back as "revise 72" with one finding each, and their summaries say criteria 2 and 3
    have no test; the 1.7.0 report kept only the count of findings, so that finding's severity
    was not recorded.
-2. **An explicit file limit leaves tests out, like "another task" did.** A brief, a criterion, the
-   person's words, a note or a skill the work must follow that limits the change to named files
-   ("change only src/a.ts") leaves tests out: a missing or partial test is then no finding. Only
-   an explicit limit counts; an outcome that lists the files it makes is not one. A test added
-   under such a limit is never widened scope on the brief's or a criterion's limit alone; a limit
-   the person wrote themselves still applies (point 4 of the prompt's review order: the person's
-   words, notes and skills come before the plan's wording).
+2. **An explicit limit to files that are not tests leaves tests out, like "another task" did.**
+   A brief, a criterion, the person's words, a note or a skill the work must follow that
+   explicitly limits the change to files that are not tests ("change only src/a.ts") leaves
+   tests out: a missing or partial test is then no finding. Only an explicit limit counts; an
+   outcome that lists the files it makes is not meant as one. A test added under such a limit is
+   never widened scope on the brief's or a criterion's limit alone; a limit the person wrote
+   themselves still applies (point 4 of the prompt's review order: the person's words, notes and
+   skills come before the plan's wording).
 3. **Asked-for tests are judged as the ask, case by case.** Tests the brief, a criterion, the
    person's words, a note or a skill the work must follow ask for are that ask, whatever a file
    limit says: a test or a case the ask names and the work lacks is unmet (a criterion that names
    "ms, s, m and h" is not met with a case missing, and an unmet criterion sends the work back),
-   and a gap the ask does not name is minor at most. The critic's own review skills are guidance and never an ask.
+   and a gap the ask does not name is minor at most (and, as in rule 1, never alone a
+   send-back). The critic's own review skills are guidance and never an ask.
 4. **The project's conventions decide how tests are written, never whether.** A line on how tests
    are written or run, or on what the code lets a test do ("so the test can use node:test mock
    timers"), asks for no test and leaves none out.

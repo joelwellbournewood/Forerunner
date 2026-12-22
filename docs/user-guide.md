@@ -547,8 +547,9 @@ them as you left them; an open file or task stays on its own tab.
   under **Details**; its check of each session's summary is folded under **Session checks**. The "review" link in a task's
   drawer opens its review highlighted. When a review says "the review rules", it means
   Forerunner's own rules for the critic (`evals/registry/critic/critic.md`), not your brief:
-  for example, new code comes with a test unless a brief, a criterion, your words, a note or a
-  skill limit the change to named files or leave the tests to another task.
+  for example, new code needs a test unless a brief, a criterion, your words, a note or a skill
+  the work must follow explicitly limits the change to files that are not tests, or leaves the
+  tests to another task.
 - **Costs** (under More): spend by model, specialist and task, in CHF, with the savings from
   caching and context compression (a kind that saved nothing is not listed, and a project that
   saved nothing shows no savings).
