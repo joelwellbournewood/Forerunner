@@ -547,6 +547,10 @@ Problems and their status, released or not, are tracked in
   from the network let others run code on the computer): 7.3.8 for the desktop app and the web
   fallback for approvals and chat, 8.3.8 for the repository's own tests. Vite only builds the
   apps and serves them during development and tests; the installed app does not contain it.
+- parse5 moved to its patched release 8.1.1 (GHSA-wp8c-jm64-5g84: denial of service when it
+  parses HTML with wrongly paired low surrogates). It comes with jsdom, which only the tests of
+  the desktop app, the phone app and the web fallback for approvals and chat use; no installed
+  app contains it.
 - A project linked to a folder on this computer is no longer looked up on GitHub. When the
   folder's path, written with `/`, ended in two names a repository could have (such as
   `.../fr4-work/watch-check`) and a GitHub token was saved, Forerunner took those two names for

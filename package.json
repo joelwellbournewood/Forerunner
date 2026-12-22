@@ -53,7 +53,8 @@
     "overrides": {
       "body-parser": ">=2.4.0",
       "cross-spawn": "^7.1.0",
-      "joi": ">=18.3.1"
+      "joi": ">=18.3.1",
+      "parse5": "^8.1.1"
     }
   }
 }
