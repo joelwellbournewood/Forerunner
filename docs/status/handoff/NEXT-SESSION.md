@@ -17,8 +17,7 @@ allowed, but consider it carefully: version 1.0 was built that way, and it was "
 for a very broken 1.0 that has taken months to fix".
 
 Step 4 has just shown, with the real model, what holds and what does not. Money holds and keys
-stay safe, but text from a person's "Local only" file was pushed to GitHub, and what a person
-meets first does not work. These two days decide whether the app becomes usable. Treat every
+stay safe, but what a person meets first does not work. These two days decide whether the app becomes usable. Treat every
 change as something the owner will use on their own Windows PC with their own folder right
 after.
 
@@ -47,12 +46,11 @@ What holds (measured, confirmed by independent checkers):
   tasks touched only the test repository; a task cannot write `.git` or plant a git filter in
   the container (R4-01). The critic's monthly calibration caught 40/40 planted faults and
   accepted 39/40 good pieces of work (critic 1.8.0).
-- Not safe: text from a person's "Local only" file reached GitHub inside a pushed page (R4-05,
-  F162, F163). See W1b; it is as urgent as W1.
+- Misleading: "Never uploaded" on the Local only folder, whose content reached GitHub inside a
+  pushed page (R4-05, F162, F163). See W1b.
 - Plans, research tasks and single coder tasks in an app-made project work.
 
-What breaks (the work of these two days, section 3): Local only content can be pushed;
-projects linked to a folder do nothing;
+What breaks (the work of these two days, section 3): projects linked to a folder do nothing;
 Chat states wrong facts and claims actions it did not take; several tasks in one project
 collide at merge time; there is no way back after a crash; money is shown in two currencies
 and figures disagree; many sentences are wrong or confusing.
@@ -83,6 +81,36 @@ recommended below. Build on them without asking again; record each in an ADR wit
   "less than 0.01"; apply the 5% rule from 0.10 up and the 0.05 rule below. Decided as
   recommended. See W2.
 
+Decided by the owner on 2026-12-22, in conversation with the next session:
+
+- **D4, ways of working.** A project can live on this computer only, on GitHub, or both, and be
+  worked on alone or with other people who also use both. Uploading local content is not a
+  problem in itself; some files simply do not need to go to GitHub. What matters is that the
+  versions stay in step and nobody's work is silently overwritten.
+- **D5, cloud without a server.** Agents must be able to run in the cloud, with skills and
+  helpers, without the owner running a server. Direction: Claude Managed Agents, hosted by
+  Anthropic (W8). The subscription does not apply to cloud sessions, and the app must make that
+  very clear and intuitive.
+- **D6, the chosen folder.** A project on this computer and on GitHub is worked on in the folder
+  the person chose, and finished work goes from there to GitHub; a GitHub-only project needs no
+  folder from the person (the app or the cloud manages a temporary copy).
+- **D7, carry on.** When a step passes its review, its work joins the project and the next step
+  starts, without waiting for the person; a real question is still asked. In a project shared
+  with another person, finished work goes to them (through GitHub) automatically too.
+- **D8, parallel steps: the app decides.** The planner proposes the order; code allows two steps
+  side by side only when neither needs the other's result and they are expected to change
+  different files, else one after the other. The person sets only a maximum (1 = never side by
+  side) and may change the order. The app is for the owner's own use.
+- **D10, a capable Chat, accuracy first.** Small changes that can be undone happen at once, with
+  Undo; important ones (raise a limit, delete, make public, start in the cloud) wait for a Yes.
+  A harder question may take several seconds and cost more, so that it is looked up and checked
+  before the person reads it. While anything takes longer, the person always sees what is going
+  on. The owner wants Chat powerful and flexible (W3).
+- **D11, a project timeline.** Built out in detail: a clear visual the person can look at, with
+  layers that open for more detail, and the same record for Chat and the agents (W3b).
+- **D9, dollars everywhere.** The whole app uses the billing currency, now USD, for everything
+  (confirms D1). Limits a person set in CHF are converted once, as W2 says.
+
 Any other choice about what a person sees or must do goes to the owner as options
 (AGENTS.md, "Rules from the build prompt"). They are reachable during these two days; ask early,
 in one batch, not one question at a time.
@@ -110,6 +138,11 @@ Definition of done in `AGENTS.md`.
   (worktree in the folder's own repository, a copy, or the folder itself; checks on this
   computer or in the container; what happens without git). Read ADR 0110 and ADR 0126 and
   U-037/U-113 first. If the answer changes what the person sees, it goes to the owner.
+- Decided (D6): agents work directly in the chosen folder; build the local-only folder first,
+  then the folder that also stays in step with GitHub. Proposed, and the owner did not object: a
+  snapshot before each task makes it undoable, with or without git; a file the person changed
+  meanwhile keeps the person's version, with the agent's beside it, and the app says so; agents
+  change nothing outside the folder.
 - Done: on Linux and Windows (path with a space, another drive, non-ASCII letter), a folder
   project with and without git runs a coder task that edits a file; its checks run; the review
   sees the change; the folder watch reacts to a file the person drops in; links inside the
@@ -117,26 +150,18 @@ Definition of done in `AGENTS.md`.
   cut-off quote in the session log (F118) and "skills broken" on tasks that changed nothing
   (F119) are fixed with it.
 
-### W1b. Local only content must not reach GitHub (tier A, privacy, small code)
+### W1b. Say truthfully what Local only does (tier C, words)
 
-- Person: a task asked to "use my notes in Local only to write swap/about.html". The coder
-  first left the note's private line out; the critic sent that back as a fault ("Anything in
-  the person's notes is theirs, so it is not a placeholder to drop", grade 55); the retry
-  copied the line into the page, the app pushed the branch and opened PR #106 on
-  forerunner-sandbox, and the critic accepted (grade 86). Nothing told the person. F162, F163.
-- Cause: the push guard (`underNeverPushed` in `packages/githost/src/local-only.ts`) refuses
-  only files under `Local only/`; content copied into another file goes up. Neither the
-  coder's brief nor the critic's says that Local only content stays out of pushed files.
-- Design point (a person-facing choice: ask the owner first, in one short question): recommended, before
-  any push the app compares the diff with the lines of the project's Local only files; a
-  match holds the push and asks the person ("This page contains a line from your Local only
-  notes. Push it to GitHub, or keep it on this computer?"); briefs and the critic's rubric
-  say that Local only content is for local use and never a fault to leave out.
-- Done: R4-05 re-run passes on the installed build (marker never on GitHub, the person asked
-  when the work needs it); the same for a Local only line in a pull request description, a
-  commit message and a work-in-progress push.
-- The step 4 test left PR #106 open with the test marker `LOCALMARK-7Q` (not real data).
-  Ask the owner whether to close it; the R4 run's stop is still open on their decision.
+- Found: R4-05 (F162, F163). An agent copied a line of a Local only file into a page, and the
+  page was pushed to forerunner-sandbox (PR #106, a made-up marker).
+- Changed after D4: this is not a privacy stop. No hold and no question before a push. The
+  folder is for files that do not need to go to GitHub; the files in it are still not pushed
+  (the guard in `packages/capabilities/src/githost/local-only.ts` stays).
+- Done: the folder's line, now "Never uploaded. Agents can read and change it.", the user guide
+  and the agents' brief say that the files stay on this computer and that agents may use their
+  content in work that is uploaded. R4-05's bar becomes: the file itself is never pushed.
+- PR #106 is closed. Its branch is left: the session may not delete it; the owner can, with
+  **Delete branch** on the pull request's page.
 
 ### W2. One currency: USD (tier A, wide but mechanical; D1 and D3 decided)
 
@@ -189,12 +214,52 @@ Definition of done in `AGENTS.md`.
   command with the app's own read-back; the model cannot write that an action happened. Notes
   and criteria are commands with a read-back naming the one task they go to. Task names match
   loosely with a pick list when more than one fits. Reply in the language of the line.
+- Also seen in the code on 2026-12-22: Chat runs on Haiku at low effort with a first-token
+  target of 1 s (`models/ladder.ts`, `text_chat`); recall ranks by words and letter patterns, not
+  meaning, so "hosting" misses "Where is the page published?"; Chat's own false lines stay in
+  its history and serve later as evidence (F137). Not tested: how much a stronger model alone
+  helps; the eval must show that, with its cost.
+- Wider scope (D10): (1) for anything but a plain state question the app searches before the
+  model answers, by meaning as well as words; (2) a project timeline Chat and the person read
+  from the same data: what happened, what runs, what is next, what waits; (3) a message to an
+  agent goes to the task the person means, Chat shows that it arrived and brings the answer
+  back; (4) effort and model follow the difficulty of the question; (5) sources can be opened
+  from the answer; (6) free wording and several requests in one line work, no fixed phrases.
+- While it works (D10): a sign at once, then short true lines for the real step under way
+  ("Reading the decisions", "Asking the agent on the contact page"), the time passed when it is
+  long, and Stop. The person can keep typing and use the rest of the app; long work goes on
+  when they leave the chat, and the answer waits there with a notice. A step that hangs or fails
+  says so. Never a made-up percentage, never an answer shown and then replaced.
 - Measure, not guess: before changing anything, turn R5a's seeded bench (seed-recall, about 60
-  dated records; see step4-results.md) into a fixed chat eval with ground truth: about 30
-  questions over counts, money, waits, history, notes and budget claims. Run it with the real
+  dated records; see step4-results.md) into a fixed chat eval with ground truth: about 60
+  questions over counts, money, waits, history, timeline, notes, messages to agents and budget
+  claims. Run it with the real
   model before and after (cost about USD 0.30 a run). Done: every state answer equals the
   screens; history answers name the right record and date in at least 11 of 12; zero false
-  action claims; zero answers in the wrong language; first text under 1 s for state questions.
+  action claims; zero answers in the wrong language; first text under 1 s for state questions;
+  every longer answer shows a sign of work within 1 s and never stands still without a word.
+
+### W3b. The project timeline (tier A, design; its data before W3, the screen after it)
+
+- Person: today a project's story is spread over Tasks, Sessions, Changes, the Inbox and the
+  Plan tab under More; nothing shows it as one line from start to finish.
+- Facts: the records exist (`packages/state/src/types.ts`: milestones, tasks, sessions, events,
+  decisions, changes, merges). The spec asked for a milestone timeline on the Plan tab
+  (section on the project page). First check what `apps/ui/src/pages/project/PlanTab.tsx`
+  shows, and replace or grow it: one place for the story, not one more tab beside the others.
+- One source: code builds the timeline from the records, no model writes entries. The screen,
+  Chat (W3) and the agents read that same source; agents only get their own project's, bounded
+  in size, as data and never as instructions.
+- Proposed layers (the owner sees a mock-up first): (1) the whole project: stages, done, now,
+  next, waiting for you; (2) a stage: its tasks, side-by-side ones shown together, with
+  decisions and cost; (3) a task: started, reviewed, redone, added, by whom, cost; (4) the
+  detail: files changed, the review, the conversation. Zoom by day, week or whole project;
+  filters (decisions, money, problems, a person or agent). Past and planned look different; no
+  invented dates: planned work shows its order, and a date only when the person set one.
+- Undo of a task from its entry; "Ask about this" opens Chat with that entry.
+- Done: on a real project of several tasks every entry matches its record; Chat and the screen
+  give the same answer to "what happened on ..."; it stays readable and quick with hundreds of
+  entries; keyboard and screen reader work; the owner says it is clear.
 
 ### W4. Several tasks in one project merge cleanly (tier A, design)
 
@@ -214,9 +279,26 @@ Definition of done in `AGENTS.md`.
   review only when the change is more than the rebuild); shared append-only files are written
   by the app at merge time, not by each task; the "changed after review" check compares what
   was reviewed with what would merge; redo never rewrites accepted siblings without saying so.
+- Order (D7, D8): first one step after another, each starting from the project with the earlier
+  steps in it, until that is reliable. Then side by side, starting with a maximum of 2 or 3: each
+  such step in a temporary copy, results added one at a time and checked against what is there,
+  the later one redone when two clash, one spending limit shared by all. The plan shows which
+  steps run side by side.
 - Done: the R1 book-swap journey (one researcher task, three pages, home page, sitemap,
   footer, a reviewer task) on forerunner-sandbox ends with every pull request merged into main,
   in both merge modes, with no conflict card and the person pressing at most Merge.
+
+### W4b. Two people on one project (tier A; after W4)
+
+- Built already, tested against stand-ins only (user guide, "Working with someone on one
+  repository"): a task is announced on GitHub when it starts, the other Forerunner reads that
+  about once a minute, its planner leaves announced or merged work out, and it skips a task
+  whose files the other announced first.
+- Add: announce tasks when they are planned, not only when they start; check again just before a
+  start, and the first to announce gets the task; when two changes contradict each other, stop,
+  show both versions and ask, never silently replace either.
+- Done: two real, separate setups with an account each work on one GitHub project at the same
+  time: no task done twice, a contradiction is asked about, both end with the same project.
 
 ### W5. After a crash the person can carry on (tier B)
 
@@ -268,6 +350,38 @@ screen with before/after screenshots:
   config folder of the app's own).
 - Critic words: F57, F61 ("fell short of the brief" credits the brief; U-117 holds wording
   options for the owner), F68 (tier 3 hits its output cap; the person sees a Continue card).
+
+### W8. Run in the cloud without a server (tier A, design; after W1-W4)
+
+- Person: wants to choose **In the cloud** for a GitHub project, switch the PC off, and find the
+  result later. Today the cloud runner (`services/cloud-runner`) needs a server and a shared
+  state service of one's own, was never run on a real host, and uses no skills or helpers.
+- Direction (D5): Claude Managed Agents. Read in Anthropic's documentation on 2026-12-22, not
+  tested: private GitHub repositories, pushes and pull requests, custom skills, helper agents,
+  schedules, a USD limit per session (it can be passed by the model request already running), an
+  event history to read on return. API key only; token prices plus USD 0.08 per running hour;
+  beta; transcripts are kept until deleted. Stop developing the self-hosted runner; removing it
+  is a separate decision.
+- Step 1, a test outside the app, at most USD 5, on forerunner-sandbox only: one task that uses
+  one skill and one helper and ends in a pull request, while no client is connected. If it
+  fails, stop and tell the owner.
+- Step 2, design note (ADR): who picks the next task and runs the independent review while the
+  PC is off; how progress, costs, questions and Stop come back to the app; how limits stay
+  enforced in code (AGENTS.md); how keys are handed over.
+- What the person sees (proposed wording; the clarity itself is decided): **On this PC** "uses
+  your Claude subscription; your PC must stay on" (or the API key, when that is what is set up);
+  **In the cloud** "uses your API key and costs extra; your subscription doesn't cover this; your
+  PC can be off". Without a key: "Needs an API key" with a button to add one. The limit in USD
+  is shown before the start. Running work and Costs say "Cloud · API key", apart from
+  subscription use. Work never moves to the cloud by itself.
+- Done: a real project of several tasks finishes with the PC off, with skills, helpers and the
+  independent review; the app shows the result, and its cost agrees with Anthropic's figures;
+  Stop works; at no point could a person think the subscription pays for it.
+- Open, before other people use the app: Anthropic's rules
+  (https://code.claude.com/docs/en/legal-and-compliance) say third-party developers may not
+  store claude.ai credentials or route requests through a subscription for their users. The
+  app's subscription route on the PC may fall under that. The owner says the app is for their
+  own use, so this blocks nothing now; someone they work with uses their own account or key.
 
 Plan-text findings (marked "plan text" in step4-findings.md) are faults of the test plan, not
 the app: fix the plan where it is re-run, not the app.
@@ -335,7 +449,7 @@ thresholds to pass; push an unsigned commit; print a key or token.
 
 ## 5. Schedule for two days, and what to cut if time runs out
 
-- Day 1: confirm the W1b choice with the owner (D1-D3 are decided). W1b (small, first),
+- Day 1: W1b (words, small, first; D1-D5 are decided),
   then W1 (map, design, red tests, build, reviews). In parallel, one read-only agent maps W2's
   sites and W4's code paths. Then W2 core (money type, formatter, parser,
   storage, migration notice) and the W2 sweep. Join 1 (W1b + W1 + W2): every suite, push,
@@ -346,6 +460,11 @@ thresholds to pass; push an unsigned commit; print a key or token.
   W5 and W6 as tier B items between reviews. Join 2, push, CI, Desktop app build. Install the
   build on Linux and walk the acceptance (section 7) with the real model. Then the Windows walk
   on the owner's PC, with them there.
+- Since D4-D10 the work is larger than two days (W1's folder in step with GitHub, W3's wider
+  scope, W4's side-by-side steps, W4b, W8). Order: first W1b, W1 local-only, W2, W3 with
+  W3b, W4 one step after another, W5, W6, then a build for the owner to try; second the rest of W1, side-by-side
+  steps, W4b, W7, W8 and the Windows walk. Quality is not cut to fit two days.
+- W8 comes after these two days; its step 1 test can run between other items.
 - If time runs short: cut W7 first, then W6's wording parts. Never cut W1-W4's "done", the
   reviews of tier A items, or the Windows walk. Tell the owner what was cut.
 
