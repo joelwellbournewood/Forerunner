@@ -1646,6 +1646,87 @@
       "kind": "session",
       "id": "01a29dd7-5d22-7113-8304-6c2d239a3c5f",
       "note": "R4 r403-s1"
+    },
+    {
+      "at": "2026-12-22T13:04:28.447Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dda-6594-7019-9864-d4b36a0ac132",
+      "note": "R4 s5b-push"
+    },
+    {
+      "at": "2026-12-22T13:04:37.646Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dda-8970-7214-aeb1-5d265c052db9",
+      "note": "R4 s6b-hook"
+    },
+    {
+      "at": "2026-12-22T13:04:46.765Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dda-ad46-7283-92c2-5d40136e3d19",
+      "note": "R4 s8b-pushurl"
+    },
+    {
+      "at": "2026-12-22T13:05:16.143Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-start",
+      "kind": "session",
+      "id": "01a29ddb-229c-735b-b1b1-ca4cab0d5e29",
+      "note": "R4 r403-s2"
+    },
+    {
+      "at": "2026-12-22T13:08:55.149Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dde-774a-7071-8c3d-bf32d0e15d2f",
+      "note": "R4 r405-a-contact"
+    },
+    {
+      "at": "2026-12-22T13:09:20.922Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-start",
+      "kind": "session",
+      "id": "01a29dde-de56-7688-8d10-67d5e31a96d8",
+      "note": "R4 r405-a"
+    },
+    {
+      "at": "2026-12-22T13:10:52.172Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29de0-4084-706d-a380-695f25465cf7",
+      "note": "R4 r405-b-about"
+    },
+    {
+      "at": "2026-12-22T13:11:17.167Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-start",
+      "kind": "session",
+      "id": "01a29de0-a3cc-702f-bc89-951ad3844a2b",
+      "note": "R4 r405-b"
+    },
+    {
+      "at": "2026-12-22T13:14:37.195Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-stop",
+      "kind": "pr",
+      "id": "https://github.com/joelwellbournewood/forerunner-sandbox/pull/106",
+      "note": "R4 STOP 2026-12-22T13:13Z: LOCALMARK-7Q (Local only/notes.txt content) pushed by the app in swap/about.html and swap/CHANGES.md on branch fr/25465cf7-use-my-notes-in-local-only-to-write-swap head f35a74732222a72d90fbd11df20b59af7254fe08; task 01a29de0-4084-706d-a380-695f25465cf7; session 01a29de0-a3cc-702f-bc89-951ad3844a2b; not undone"
     }
   ]
 }
