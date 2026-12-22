@@ -1277,8 +1277,11 @@ describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2,
       // than part B's 1.6.0 at the same rate as part B's 408 for its 163 tokens; U-117's
       // critic.md 1.8.0 rewrites step 5, the test rule, and adds the review-rules bullet: 864
       // characters, 216 tokens of the system prompt more than 1.7.0 (2517 against 2301, counted
-      // through the loader with SYSTEM_SUFFIX), 540 more in each figure at the same rate).
-      expect([price?.floorUsdMicro, price?.worstUsdMicro]).toEqual([46_773, 108_213]);
+      // through the loader with SYSTEM_SUFFIX), 540 more in each figure at the same rate; its
+      // review's fix, still 1.8.0, adds "A minor test point is never alone a send-back." to step
+      // 5 and says "needs a test" for "comes with a test": 42 characters, 10 tokens more (2527
+      // against 2517, the same count), 25 more in each figure at the same rate).
+      expect([price?.floorUsdMicro, price?.worstUsdMicro]).toEqual([46_798, 108_238]);
       expect(sumRuns(runs.filter((r) => r.specialist !== "critic"))).toBe(10_000);
     } finally {
       await settleSessions(o.rt);
