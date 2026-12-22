@@ -91,6 +91,16 @@ Decided by the owner on 2026-12-22, in conversation with the next session:
   helpers, without the owner running a server. Direction: Claude Managed Agents, hosted by
   Anthropic (W8). The subscription does not apply to cloud sessions, and the app must make that
   very clear and intuitive.
+- **D6, the chosen folder.** A project on this computer and on GitHub is worked on in the folder
+  the person chose, and finished work goes from there to GitHub; a GitHub-only project needs no
+  folder from the person (the app or the cloud manages a temporary copy).
+- **D7, carry on.** When a step passes its review, its work joins the project and the next step
+  starts, without waiting for the person; a real question is still asked. Whether this also
+  holds for a project shared with another person is still open.
+- **D8, parallel steps: the app decides.** The planner proposes the order; code allows two steps
+  side by side only when neither needs the other's result and they are expected to change
+  different files, else one after the other. The person sets only a maximum (1 = never side by
+  side) and may change the order. The app is for the owner's own use.
 
 Any other choice about what a person sees or must do goes to the owner as options
 (AGENTS.md, "Rules from the build prompt"). They are reachable during these two days; ask early,
@@ -119,10 +129,11 @@ Definition of done in `AGENTS.md`.
   (worktree in the folder's own repository, a copy, or the folder itself; checks on this
   computer or in the container; what happens without git). Read ADR 0110 and ADR 0126 and
   U-037/U-113 first. If the answer changes what the person sees, it goes to the owner.
-- Proposed to the owner, not confirmed yet: agents work directly in the folder, with or
-  without git; a snapshot before each task makes it undoable; a file the person changed
-  meanwhile keeps the person's version and the app says so. Still open: whether a folder the
-  person chose can also stay in step with a GitHub repository.
+- Decided (D6): agents work directly in the chosen folder; build the local-only folder first,
+  then the folder that also stays in step with GitHub. Proposed, and the owner did not object: a
+  snapshot before each task makes it undoable, with or without git; a file the person changed
+  meanwhile keeps the person's version, with the agent's beside it, and the app says so; agents
+  change nothing outside the folder.
 - Done: on Linux and Windows (path with a space, another drive, non-ASCII letter), a folder
   project with and without git runs a coder task that edits a file; its checks run; the review
   sees the change; the folder watch reacts to a file the person drops in; links inside the
@@ -219,6 +230,11 @@ Definition of done in `AGENTS.md`.
   review only when the change is more than the rebuild); shared append-only files are written
   by the app at merge time, not by each task; the "changed after review" check compares what
   was reviewed with what would merge; redo never rewrites accepted siblings without saying so.
+- Order (D7, D8): first one step after another, each starting from the project with the earlier
+  steps in it, until that is reliable. Then side by side, starting with a maximum of 2 or 3: each
+  such step in a temporary copy, results added one at a time and checked against what is there,
+  the later one redone when two clash, one spending limit shared by all. The plan shows which
+  steps run side by side.
 - Done: the R1 book-swap journey (one researcher task, three pages, home page, sitemap,
   footer, a reviewer task) on forerunner-sandbox ends with every pull request merged into main,
   in both merge modes, with no conflict card and the person pressing at most Merge.
@@ -303,7 +319,8 @@ screen with before/after screenshots:
 - Open, before other people use the app: Anthropic's rules
   (https://code.claude.com/docs/en/legal-and-compliance) say third-party developers may not
   store claude.ai credentials or route requests through a subscription for their users. The
-  app's subscription route on the PC may fall under that: the owner asks Anthropic.
+  app's subscription route on the PC may fall under that. The owner says the app is for their
+  own use, so this blocks nothing now; someone they work with uses their own account or key.
 
 Plan-text findings (marked "plan text" in step4-findings.md) are faults of the test plan, not
 the app: fix the plan where it is re-run, not the app.
