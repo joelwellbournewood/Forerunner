@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import nodePath from "node:path"; // path-ok: path.win32 compares a Windows path on any platform (the platform module has no win32 form)
 import {
   type GitHost,
@@ -8,12 +9,24 @@ import {
   type RepoRef,
   readForerunnerMarker,
 } from "@forerunner/capabilities";
-import { type Clock, currentPlatform, ForerunnerError, type Platform } from "@forerunner/platform";
+import {
+  type Clock,
+  currentPlatform,
+  ForerunnerError,
+  join,
+  type Platform,
+} from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
 import { githubLimitSentence } from "../github-limit-words.ts";
 import { scanForInjection } from "../injection/scan.ts";
 import { parseWriterComment, readStatusIssueKey } from "../loop/status-board-words.ts";
-import { DEFAULT_REPO_HOSTS, parseRepoLocator, type RepoLocator, repoKey } from "./locators.ts";
+import {
+  DEFAULT_REPO_HOSTS,
+  parseRepoLocator,
+  type RepoLocator,
+  repoKey,
+  typedLink,
+} from "./locators.ts";
 import { INSTALL_MARKER_FILE, parseInstallMarker } from "./marker.ts";
 import { repositoryAccessOf } from "./repository-access.ts";
 import { activityOf } from "./repository-activity.ts";
@@ -952,6 +965,34 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return x.length === y.length && x.every((v, i) => v === y[i]);
 }
 
+/** Where a refused folder is, seen from the other project's folder. */
+function placeOf(link: LinkIdentity, theirs: LinkIdentity): "inside" | "holds" | "same" {
+  if (!link.folder || !theirs.folder || link.folder === theirs.folder) return "same";
+  const p = currentPlatform();
+  if (strictlyInside(link.folder, theirs.folder, p)) return "inside";
+  return strictlyInside(theirs.folder, link.folder, p) ? "holds" : "same";
+}
+
+/**
+ * W1: why a link is not taken when it is neither a repository nor a full path, or when it reads as
+ * a repository's name and a folder of that name is in the person's home; null for any other.
+ */
+function unreadLinkSentence(entry: string, links: readonly LinkIdentity[]): string | null {
+  if (!entry) return null;
+  const read = links.find((l) => l.entry === entry);
+  const inHome = join(homedir(), ...entry.split(/[\\/]+/).filter(Boolean));
+  const isFolder = () => statSync(inHome, { throwIfNoEntry: false })?.isDirectory() === true;
+  if (!read)
+    return `"${entry}" is not a GitHub repository's address, and not the full path of a folder on this computer. ${
+      !/^[a-z]+:/i.test(entry) && isFolder()
+        ? `If you mean the folder "${inHome}", give that path.`
+        : "Copy the address from GitHub, or the folder's path from your file manager."
+    }`;
+  if (read.kind === "repo" && !/[:.]/.test(entry.split("/")[0] ?? "") && isFolder())
+    return `"${entry}" could be a GitHub repository or your folder "${inHome}". For the folder, give that path; for the repository, give https://github.com/${entry}.`;
+  return null;
+}
+
 /**
  * The one check of a link (ADR 0117), run before anything is written by every creation
  * (`createProjectRecord`: POST /projects, Sources' accept, the chat's port), by `project.create`'s
@@ -1043,8 +1084,13 @@ export class RepositoryUse {
     }
   }
 
-  async check(repos: readonly string[], opts: LinkCheckOptions = {}): Promise<LinkCheck> {
+  async check(typed: readonly string[], opts: LinkCheckOptions = {}): Promise<LinkCheck> {
+    const repos = typed.map((r) => typedLink(r));
     const links = this.identities(repos);
+    for (const entry of repos) {
+      const why = unreadLinkSentence(entry, links);
+      if (why) throw linkRefusal(why, { cause: "folder_refused" });
+    }
     if (!links.length) {
       if (opts.together)
         throw linkRefusal(togetherFolderSentence(null), { cause: "together_refused" });
@@ -1056,7 +1102,8 @@ export class RepositoryUse {
       const use = index.projectsUsing(link, opts.except)[0];
       if (use) {
         const locator = linkWords(link, use.identity);
-        throw linkRefusal(inUseSentence({ kind: link.kind, locator }, use.project.name), {
+        const place = placeOf(link, use.identity);
+        throw linkRefusal(inUseSentence({ kind: link.kind, locator, place }, use.project.name), {
           cause: "repository_in_use",
           projectId: use.project.id,
           projectName: use.project.name,

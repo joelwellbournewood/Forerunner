@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { isWindows, join } from "@forerunner/platform";
 import { afterAll, describe, expect, it } from "vitest";
-import { fileUnder, listProjectFiles } from "../src/daemon/docs-routes.ts";
+import { FILES_MAX_ENTRIES, fileUnder, listProjectFiles } from "../src/daemon/docs-routes.ts";
 
 /**
  * The Files tab's reader (design §3.10) and the task drawer's file links (phase E, later #65):
@@ -111,5 +111,20 @@ describe("the project's files as the Files tab reads them (later #65)", () => {
     const page = entries.find((e) => e.path === "my page.html");
     expect(page?.sizeBytes).toBe(10);
     expect(Date.parse(page?.updatedAt ?? "")).not.toBeNaN();
+  });
+
+  it("with more than fits, what is nearest the top is listed: a folder full of pictures hides no page beside it (W1)", () => {
+    const root = folder();
+    mkdirSync(join(root, "bilder", "alt"), { recursive: true });
+    for (let i = 0; i < FILES_MAX_ENTRIES; i++) writeFileSync(join(root, "bilder", `${i}.jpg`), "");
+    writeFileSync(join(root, "bilder", "alt", "a.jpg"), "");
+    const { entries, truncated } = listProjectFiles(root);
+    expect(truncated).toBe(true);
+    expect(entries).toHaveLength(FILES_MAX_ENTRIES);
+    const paths = entries.map((e) => e.path);
+    expect(paths).toEqual(expect.arrayContaining(["my page.html", "a.txt", "notes"]));
+    // Each folder's content still follows it.
+    expect(paths[paths.indexOf("bilder") + 1]).toMatch(/^bilder\//);
+    expect(paths.at(-1)).toMatch(/^notes/);
   });
 });

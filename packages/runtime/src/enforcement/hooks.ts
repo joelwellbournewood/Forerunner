@@ -569,6 +569,12 @@ export class EnforcementHooks {
   }
 
   /**
+   * A tool call `beforeToolCall` allowed ended with no result (W1): the tool failed, or the driver
+   * did not run it. Nothing to redact or to book; the daemon's hooks end the step here.
+   */
+  async toolCallFailed(_ctx: RunContext, _tool: ToolSpec, _input: unknown): Promise<void> {}
+
+  /**
    * After a tool call: redact secrets, wrap untrusted output, audit.
    *
    * `opts.answered` (sk-carried-nc, W8j-rvcr-mergequit): the call's effect is already outside

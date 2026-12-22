@@ -63,4 +63,13 @@ describe("shell runner", () => {
     expect(node).toBeTruthy();
     expect(await which("definitely-not-a-real-binary-xyz")).toBeNull();
   });
+
+  it("a letter of two bytes that arrives in two parts is that letter", async () => {
+    const script =
+      "const b = Buffer.from('März'); process.stdout.write(b.subarray(0, 2)); setTimeout(() => process.stdout.write(b.subarray(2)), 100)";
+    const seen: string[] = [];
+    const r = await run([process.execPath, "-e", script], { onStdout: (c) => seen.push(c) });
+    expect(r.stdout).toBe("März");
+    expect(seen.join("")).toBe("März");
+  });
 });

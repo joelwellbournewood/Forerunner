@@ -359,7 +359,9 @@ request (a project linked to the person's own folder is worded as any folder pro
 [ADR 0127](../decisions/0127-work-in-the-persons-own-folder.md)), and for a task that does not run
 (a paused one) the `setAsideWork` port's answer: "its work so far is set aside; Undo brings it
 back." (`after.set_aside`, which the undo reads to call `bringBackWork`: "Its work so far is
-back.") or "its files stay in the folder: "Y" built on it.". Undo of a cancel says 'Undone:
+back.") or "its files stay in the folder: "Y" built on it. Take this work out removes
+them.", and when only some of it could go, both: "... Some of it stays: a.html changed since."
+Undo of a cancel says 'Undone:
 reopened the task "X"; it is ready again.' and promises no session (C-30). `task.reopen` of a
 cancelled task calls `bringBackWork` too ("Its work so far is back."): the Inbox card's Cancel
 task has no Undo. A person's move out of `in_review` stops the review through `stopTask` as

@@ -172,9 +172,13 @@ export function dayWords(iso: string, timezone?: string | null): string {
 
 /** OR-02: a link another project here uses. */
 export function inUseSentence(
-  use: { kind: "repo" | "folder"; locator: string },
+  use: { kind: "repo" | "folder"; locator: string; place?: "inside" | "holds" | "same" },
   name: string,
 ): string {
+  if (use.kind === "folder" && use.place === "inside")
+    return `This folder is inside the folder of the project "${name}", so agents of both would change the same files. Open that project, or link a folder outside it.`;
+  if (use.kind === "folder" && use.place === "holds")
+    return `This folder holds the folder of the project "${name}", so agents of both would change the same files. Link a folder that does not hold it.`;
   return use.kind === "repo"
     ? `${use.locator} is already the project "${name}". Open it, or add this to it as new work.`
     : `This folder is already used by the project "${name}". Open it, or add this to it as new work.`;

@@ -706,6 +706,13 @@ export async function taskContextBlock(
     const persons = isPersonTask(dep);
     // A task the person did has no run: its result is what they answered, never the outcome
     // the plan wrote for it (a promise of where the answers would go).
+    // W1: work the person took out of the project's folder is not there to build on.
+    if (dep.folder_work === "out" && !dep.pr_url) {
+      deps.push(
+        `- "${dep.title}": done, and then the person took its work out of the folder. Its files are not there now: do not count on them, and do not make them again unless this task needs them.`,
+      );
+      continue;
+    }
     const result = note.report
       ? firstLine(note.report)
       : said.pairs.length

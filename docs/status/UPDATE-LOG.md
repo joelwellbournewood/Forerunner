@@ -1848,14 +1848,21 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 - **Found while testing, before release:** a change the person saved in the page the agent was
   changing went out with the task's work, and a cancel took files the person had saved within two
   seconds of an agent's step (`real-daemon-folder.test.ts`, red before the fix).
+- **Found by the two reviews of it, before release (35 faults):** a cancel during a review removed
+  what the person had saved since; after a take-out that could not finish, the next press took the
+  person's later changes for the task's; a file copied in, renamed or deleted after a command counted
+  as the task's; the work of a run the app was closed in could not be taken out; text in an older
+  encoding came back damaged; two tasks' neighbouring lines could not be taken out one by one; a path
+  in quotes, or half a path, was taken for a repository. The part that moves work in the folder was
+  written anew (`folder-work.ts`), with a test for each.
 - **Tests:** `packages/runtime/test/persons-folder.test.ts`, `persons-folder-link.test.ts`,
-  `apps/ui/test/real-daemon-folder.test.ts`, `apps/ui/test/tasks.test.tsx` ("work in the project's
+  `take-out-words.test.ts`, `apps/ui/test/real-daemon-folder.test.ts`, `apps/ui/test/tasks.test.tsx` ("work in the project's
   folder leaves it at once"), `packages/state/test/task-folder-work.test.ts`.
 - **Check in the app:** make a folder with a text file in it, such as `Documents\Bookshop test`.
   New project, its full path under Repository link, a goal such as "a one-page site for a
   bookshop", approve the plan, Start. While it works, change your text file and save it. At the end
-  the page is in your folder, your text is as you saved it, and there is no new folder or hidden
-  file of Forerunner's. In Tasks, click **Take this work out** on a done task: its changes leave the
+  the page is in your folder, your text is as you saved it, and besides the work there is only the
+  `docs` folder with the plan's documents (the plan's card said so). In Tasks, click **Take this work out** on a done task: its changes leave the
   folder. Click **Put it back**: they return. New project with `C:\` as the link: it is refused, and
   says why.
 

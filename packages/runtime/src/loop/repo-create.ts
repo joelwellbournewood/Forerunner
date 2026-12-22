@@ -24,6 +24,7 @@ import { REPO_OFFER_BODY, repoOfferQuestion } from "../daemon/request-words.ts";
 import { ANSWER_CARD_KEYS, repoProposalAnswer } from "../wiring/request-answers.ts";
 import { projectWorkspaceDir } from "./docs.ts";
 import type { CommandResultView } from "./ports.ts";
+import { linkedFolderOf } from "./project-folder.ts";
 import { createRefusedSentence, firstPushFailedSentence } from "./repo-create-words.ts";
 
 /**
@@ -197,7 +198,9 @@ export class RepoCreator implements RepoCommandPort {
     if (project.repos.length > 0) {
       throw new ForerunnerError(
         "validation",
-        `${project.name} already has a repository (${project.repos[0]}); one is created only for a project without one`,
+        linkedFolderOf(project)
+          ? `${project.name} works in your own folder (${project.repos[0]}); a repository cannot be created for it yet`
+          : `${project.name} already has a repository (${project.repos[0]}); one is created only for a project without one`,
       );
     }
     if (!(await this.deps.token())) throw new ForerunnerError("unavailable", NO_TOKEN);

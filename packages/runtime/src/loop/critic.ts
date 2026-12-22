@@ -1,5 +1,5 @@
 import { existsSync, rmSync } from "node:fs";
-import { DEPS_BASE_REF, guideChangeLine, snapshotRef } from "@forerunner/capabilities";
+import { DEPS_BASE_REF, didRefs, guideChangeLine, snapshotRef } from "@forerunner/capabilities";
 import {
   applyVerdict,
   type CheckCommand,
@@ -293,6 +293,14 @@ export function checksFromSettings(settings: JsonObject | null | undefined): {
   return { checks, invalid };
 }
 
+type Git = (args: string[], input?: string) => Promise<RunResult>;
+
+function cutDiff(diff: string, files: number): string {
+  return diff.length > MAX_DIFF_CHARS
+    ? `${diff.slice(0, MAX_DIFF_CHARS)}\n[... diff cut at ${MAX_DIFF_CHARS} characters; ${files} file(s) changed]`
+    : diff;
+}
+
 /**
  * The diff of a task's work from git: the branch against the clone's default branch
  * (`origin/HEAD...HEAD`, the merge base), or against the base a task that builds on unmerged
@@ -322,7 +330,7 @@ export class GitDiffPort implements DiffPort {
     // a filter its own config names. `all`, not `dirty`: with `dirty` a `diff.submodule=diff` in
     // the folder's config still showed the repository's own diff, through its textconv. The cost:
     // a gitlink the branch adds or moves is not in the review's diff.
-    const git = (args: string[]) =>
+    const git: Git = (args, input) =>
       this.runFn(
         [
           ...["git", "-c", "core.fsmonitor=false", "-c", "diff.ignoreSubmodules=all"],
@@ -334,11 +342,14 @@ export class GitDiffPort implements DiffPort {
           ...gitRunEnv(dir),
           allowFailure: true,
           timeoutMs: 60_000,
+          ...(input === undefined ? {} : { input }),
         },
       );
     try {
       const inside = await git(["rev-parse", "--is-inside-work-tree"]);
       if (inside.code !== 0) return null;
+      const did = await this.lastRunsChange(task, git);
+      if (did) return did;
       // A task that builds on unmerged work (C-49, ADR 0106) started from the default branch
       // with its dependencies' branches merged in (`DEPS_BASE_REF`): its own change is what it
       // added on top of that, never the dependencies' files. Any other task: its branch
@@ -397,14 +408,53 @@ export class GitDiffPort implements DiffPort {
           for (const f of opts.taskFiles) files.add(f);
         }
       }
-      let diff = parts.join("\n");
-      if (diff.length > MAX_DIFF_CHARS)
-        diff = `${diff.slice(0, MAX_DIFF_CHARS)}\n[... diff cut at ${MAX_DIFF_CHARS} characters; ${files.size} file(s) changed]`;
-      return { diff, changedFiles: [...files] };
+      return { diff: cutDiff(parts.join("\n"), files.size), changedFiles: [...files] };
     } catch (e) {
       this.logger.warn("diff failed", { taskId: task.id, error: errorMessage(e) });
       return null;
     }
+  }
+
+  /**
+   * W1 (ADR 0127): in a project's folder, what the task's last run changed, as the history keeps
+   * it (`FolderWork.endRun`): the person works in the folder too, and what they save while the
+   * review goes on is no work to judge. Null for a worktree of a repository, and for a run whose
+   * change was not kept.
+   */
+  private async lastRunsChange(task: TaskRow, git: Git): Promise<DiffResult | null> {
+    const refs = await git(["for-each-ref", "--format=%(refname) %(objectname)", didRefs(task.id)]);
+    const last = refs.stdout
+      .split("\n")
+      .flatMap((l) => {
+        const m = /\/(\d+) ([0-9a-f]{40,64})$/.exec(l.trim());
+        return m ? [{ n: Number(m[1]), sha: m[2] as string }] : [];
+      })
+      .sort((a, b) => b.n - a.n)[0];
+    if (!last) return null;
+    const mine = await git(["merge-base", "--is-ancestor", snapshotRef(task.id), `${last.sha}~1`]);
+    if (mine.code !== 0) return null;
+    const range = [`${last.sha}~1`, last.sha];
+    const names = await git(["diff", "--name-only", "--no-renames", "-z", ...range]);
+    if (names.code !== 0) return null;
+    const changedFiles = names.stdout.split("\0").filter(Boolean);
+    // Files the folder's .gitignore names hold what is not for others to read (keys, passwords).
+    const ignored = await git(
+      ["check-ignore", "--no-index", "-z", "--stdin"],
+      changedFiles.map((f) => `${f}\0`).join(""),
+    );
+    const hidden = ignored.stdout.split("\0").filter(Boolean);
+    const leave = hidden.map((f) => `:(exclude,top,literal)${f}`);
+    const shown = await git([
+      ...["diff", "--no-color", "--no-ext-diff", ...range, "--", ":(top)", ...leave],
+    ]);
+    if (shown.code !== 0) return null;
+    const parts = [
+      shown.stdout,
+      ...(hidden.length
+        ? [`[changed too, not shown because .gitignore names them: ${hidden.join(", ")}]`]
+        : []),
+    ].filter((p) => p.trim());
+    return { diff: cutDiff(parts.join("\n"), changedFiles.length), changedFiles };
   }
 }
 

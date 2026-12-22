@@ -1,4 +1,6 @@
-import { currentPlatform, isAbsolute, normalize, resolve } from "@forerunner/platform";
+import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { currentPlatform, isAbsolute, join, normalize, resolve } from "@forerunner/platform";
 
 /**
  * Locator normalisation for source discovery (spec A.4, ADR 0056). A project's `repos` entry
@@ -219,6 +221,27 @@ export function repositoryOfLink(
   if (!text || isFolderLink(text)) return null;
   const repo = parseAnyHost(text, isLinkOwner);
   return repo ? { owner: repo.owner, name: repo.name } : null;
+}
+
+/**
+ * W1: a link as the person typed or pasted it, in the form a project keeps: without the quotes
+ * Windows' "Copy as path" puts around it, a `file:` address and a `~` path as the full path.
+ */
+export function typedLink(text: string, home: string = homedir()): string {
+  const t = text
+    .trim()
+    .replace(/^(["'])(.*)\1$/, "$2")
+    .replace(/^“(.*)”$/, "$1")
+    .trim();
+  if (/^file:/i.test(t)) {
+    try {
+      return fileURLToPath(t);
+    } catch {
+      return t;
+    }
+  }
+  const under = /^~(?:[\\/]+(.*))?$/.exec(t);
+  return under ? join(home, ...(under[1] ?? "").split(/[\\/]+/).filter(Boolean)) : t;
 }
 
 /** An absolute folder path, resolved and without a trailing separator. */

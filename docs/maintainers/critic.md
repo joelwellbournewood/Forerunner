@@ -671,6 +671,10 @@ rule the store enforces holds:
 | escalate | the runtime's `retryAction(attempt + 1, currentTier, ceiling)`: 1st `improve_brief`, 2nd `split_or_change_specialist`, 3rd `escalate` with `nextTier = nextRung(current, ceiling)` when under the ceiling, otherwise `human`. The task goes back to ready and the owner agent is told; the session runner applies the decision | `{ action: "retry", retry, task, attempt, nextTier, messageId, requiredActions }` or `{ action: "human", ..., reason: "retry_ladder_exhausted" }` |
 | human | `in_review -> needs_human`; the review's sign-off request is reused while open, otherwise a new blocking one is created | `{ action: "human", task, humanRequestId, reason: "verdict" }` |
 
+The note to the next attempt quotes the report's first sentences (`sentencesOf`): a dot inside a
+file name or standing alone ends none (F118, U-118). A run that did none of its work gets the unmet
+criteria only, not one more finding for each skill it had (F119, U-118).
+
 A `lesson` subject (spec G.6, [ADR 0059](../decisions/0059-cross-project-promotion-in-the-loop.md)):
 the runtime's promotion review of a lesson proposed for the shared store, a tier-1 light read
 of the lesson text (an input file and the claims) against the promotion criteria the runtime

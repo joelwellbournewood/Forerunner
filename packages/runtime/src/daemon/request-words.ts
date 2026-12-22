@@ -165,6 +165,11 @@ export interface RequestWordsContext {
    */
   projectRepository?: boolean;
   /**
+   * W1 (ADR 0127): the project works in the person's own folder: the plan card says that the
+   * plan's documents go in it, and that a rejected plan leaves nothing there.
+   */
+  ownFolder?: boolean;
+  /**
    * A budget card's task holds work its Cancel sets aside (W15-56, `taskHeldWork`, read when the
    * card is shown): false when its run wrote nothing, so the card promises no set-aside and keeps
    * nothing; absent when not read (worded as before).
@@ -744,7 +749,11 @@ function intakeCard(
         label: option === "approve" ? "Approve and start" : option,
         explain: workWaitsOnPerson(card)
           ? `Writes ${n}; the work starts once you answer its questions in the Inbox.`
-          : `Writes ${n} and starts working on ${tasks === 1 ? "it" : "them"} now.`,
+          : `Writes ${n} and starts working on ${tasks === 1 ? "it" : "them"} now.${
+              ctx.ownFolder && card.plan_only !== true
+                ? " The plan's documents go in your folder, under docs."
+                : ""
+            }`,
         tone: "primary",
         confirm: null,
         input: null,
@@ -775,7 +784,9 @@ function intakeCard(
             ? "Nothing is written. You can draft a new plan later from the project page."
             : ctx.projectRepository
               ? "Nothing from this plan is written. Forerunner opens a pull request with any standard docs the repository lacks. You can draft a new plan later from the project page."
-              : "Nothing from this plan is written; any standard docs the project lacks are added from templates. You can draft a new plan later from the project page.",
+              : ctx.ownFolder
+                ? "Nothing is written in your folder. You can draft a new plan later from the project page."
+                : "Nothing from this plan is written; any standard docs the project lacks are added from templates. You can draft a new plan later from the project page.",
         tone: "secondary",
         confirm: null,
         input: null,
@@ -1296,9 +1307,11 @@ function budgetOutcome(card: JsonObject, ctx: RequestWordsContext): string | nul
             ? ` ${q(waiting[0] as string)} is stuck.`
             : ` ${waiting.length} tasks after it are stuck.`;
       const kept = str(card.kept);
-      if (kept) return `${task} was cancelled; its files stay in the folder: ${kept}.${stuck}`;
-      return typeof card.set_aside === "number" && card.set_aside > 0
-        ? `${task} was cancelled; its work is set aside until you reopen it.${stuck}`
+      const aside = typeof card.set_aside === "number" && card.set_aside > 0;
+      if (kept && !aside)
+        return `${task} was cancelled; its files stay in the folder: ${kept}.${stuck}`;
+      return aside
+        ? `${task} was cancelled; its work is set aside until you reopen it.${kept ? ` Some of it stays: ${kept}.` : ""}${stuck}`
         : `${task} was cancelled.${stuck}`;
     }
     case "task_moved_on":

@@ -12,6 +12,7 @@ import {
   andList,
   type FolderMove,
   folderBusySentence,
+  folderNothingSentence,
   folderPutBackSentence,
   folderStuckSentence,
   folderTakenOutSentence,
@@ -76,6 +77,8 @@ export interface TaskTakeOutDeps {
   git: (TakeOutGitPort & Partial<FolderWorkPort>) | null;
   /** W1: why the project's folder cannot be worked in now, in one sentence, or null. */
   folderHold?: (task: TaskRow) => Promise<string | null>;
+  /** W1: whether the task's project is worked on in a folder on this computer. */
+  inFolder?: (task: TaskRow) => Promise<boolean>;
   humanId: string;
   agentId: string;
   /** A take-out opened, merged or closed: the project's screens read again. */
@@ -224,17 +227,26 @@ export class TaskTakeOut {
       : git?.takeOutOfFolder?.(task, busy));
     if (moved?.result === "busy" && other)
       return answer("refused", folderBusySentence(task.title, other, back));
-    if (moved?.result === "stuck") return answer("refused", folderStuckSentence(task.title, back));
+    if (moved?.result === "stuck")
+      return answer("refused", folderStuckSentence(task.title, back, moved.file));
     if (moved?.result !== "moved")
       return answer(
         "refused",
-        `Nothing of ${quoted(task.title)} is ${back ? "kept to put back" : "in the folder to take out"}.`,
+        back
+          ? `Nothing of ${quoted(task.title)} is kept to put back.`
+          : folderNothingSentence(task.title),
       );
     const all = await store.task.list({ project_id: task.project_id } as never, { limit: 10_000 });
     const names = new Set((back ? [] : await this.builtOn(task)).map((t) => t.id));
     for (const id of moved.later) names.add(id);
     const later = all.filter((t) => names.has(t.id) && t.status === "done").map((t) => t.title);
-    const move: FolderMove = { files: moved.files, kept: moved.kept, later };
+    const title = new Map(all.map((t) => [t.id, t.title]));
+    const move: FolderMove = {
+      files: moved.files,
+      kept: moved.kept.map((k) => ({ ...k, by: k.by.flatMap((id) => title.get(id) ?? []) })),
+      later,
+      left: moved.left,
+    };
     this.logger.info(back ? "work put back in the folder" : "work taken out of the folder", {
       taskId: task.id,
       files: moved.files.length,
@@ -268,6 +280,8 @@ export class TaskTakeOut {
       return refused(`The work of ${quoted(task.title)} is out of the folder already.`);
     if (!task.pr_url && task.folder_work === "in" && ENDED.includes(task.status))
       return this.moveInFolder(task, false);
+    if (!task.pr_url && (await this.deps.inFolder?.(task)))
+      return refused(folderNothingSentence(task.title));
     if (task.status !== "done")
       return refused(`${quoted(task.title)} is not done, so it has no merged work to take out.`);
     const ref = task.pr_url ? parsePullUrl(task.pr_url) : null;

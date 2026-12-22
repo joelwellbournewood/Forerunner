@@ -25,6 +25,7 @@ import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
 import { createClient, type DaemonClient } from "../src/api/client.ts";
 import { actionsFor } from "../src/lib/task-actions.ts";
 import {
+  composeWithRolePlayer,
   endWhatRuns,
   eventually,
   inProcessFetch,
@@ -288,6 +289,108 @@ describe("a project in the person's own folder, through the real daemon (W1)", (
     );
     expect(existsSync(join(w.folder, "Notizen.txt"))).toBe(true);
   }, 120_000);
+
+  it("Cancel says which page stays when Ada changed it on the same line while the task ran", async () => {
+    const w = await world();
+    const client = await w.start();
+    const project = await client.createProject({
+      name: "Bücherladen",
+      goal: "A page for the shop",
+      repos: [w.folder],
+    });
+    const task = await addTask(client, project.id, "Rewrite the page");
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const { session } = await client.startSession({ agentId, projectId: project.id });
+    const lines = async () =>
+      (await client.sessionEvents(session?.id ?? "")).map((e) => e.text).join("\n");
+    // The step has ended, not only written the file: what is saved from here on is Ada's.
+    await eventually(
+      async () => (await lines()).includes("wrote index.html"),
+      "the run to write the page",
+      lines,
+      30_000,
+    );
+    const hers = "<h1>Neu, von Ada</h1>\n";
+    writeFileSync(join(w.folder, "index.html"), hers);
+    const running = await taskOf(client, project.id, task.id);
+    await client.taskAction(task.id, { action: "cancel", version: running.version });
+    await eventually(
+      async () =>
+        (await lines()).includes("Its files stay in the folder: index.html changed since."),
+      "the session to say which page stays",
+      lines,
+      30_000,
+    );
+    expect(w.page()).toBe(hers);
+  }, 120_000);
+
+  it("a plan's card says that its documents go in the folder; Reject leaves nothing there, Approve only those", async () => {
+    const root = mkdtempSync(join(tmpdir(), "fr-ui-real-folder-plan-"));
+    roots.push(root);
+    const home = join(root, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const made = await composeWithRolePlayer(
+      {},
+      {
+        env,
+        dirs: appDirs({ env }),
+        config: null,
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        tryIt: false,
+      },
+    );
+    rt = made.rt;
+    ui = made.client;
+    const client = made.client;
+    const planned = async (name: string) => {
+      const folder = join(root, "Adas Büro", name);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "Preise.txt"), "Seife 3\n");
+      const project = await client.createProject({
+        name,
+        goal: "A page for the shop",
+        repos: [folder],
+        brief: "A small static site for the shop: a home page and a contact page; plain HTML.",
+        intake: true,
+      });
+      const me = await client.me();
+      const open = async () =>
+        (await client.inbox(me.id)).requests.find(
+          (r) => r.projectId === project.id && r.status === "open",
+        );
+      await eventually(async () => !!(await open()), "the plan's card", undefined, 60_000);
+      const card = await open();
+      if (!card) throw new Error("no plan card");
+      const explain = (label: string) =>
+        card.choices?.find((c) => c.label === label)?.explain ?? "";
+      return { folder, card, explain };
+    };
+
+    const no = await planned("Shop eins");
+    expect(no.explain("Approve and start")).toContain(
+      "The plan's documents go in your folder, under docs.",
+    );
+    expect(no.explain("Reject")).toBe(
+      "Nothing is written in your folder. You can draft a new plan later from the project page.",
+    );
+    await client.answerRequest(no.card.id, { answer: "Reject", version: no.card.version });
+    expect(readdirSync(no.folder)).toEqual(["Preise.txt"]);
+
+    const yes = await planned("Shop zwei");
+    await client.answerRequest(yes.card.id, {
+      answer: "Approve and start",
+      version: yes.card.version,
+    });
+    await eventually(
+      async () => existsSync(join(yes.folder, "docs")),
+      "the plan's documents",
+      undefined,
+      30_000,
+    );
+    expect(existsSync(join(yes.folder, ".git"))).toBe(false);
+  }, 180_000);
 
   it("New project refuses the home folder and a folder that is not there, in words, and makes nothing; a folder that went away later stops the start and is not made again", async () => {
     const w = await world();

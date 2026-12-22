@@ -35,50 +35,100 @@ export const TAKEN_OUT_LABEL = "Taken out of the folder";
 /** What a take-out (or a put-back) did in the project's folder on this computer (W1, ADR 0127). */
 export interface FolderMove {
   files: readonly string[];
-  /** Files whose lines changed again since: left as they are, the other version `beside` them. */
-  kept: readonly { file: string; beside: string | null }[];
+  /** Files that stay as they are, why (`StaysBecause`), and the other version `beside` them. */
+  kept: readonly KeptFile[];
   /** Titles of the done tasks that built on it, or changed the same files after it. */
   later: readonly string[];
+  /** Folders its commands made that stay ("node_modules"). */
+  left?: readonly string[];
+}
+export interface KeptFile {
+  file: string;
+  why: "lines" | "made" | "gone" | "big" | "else";
+  beside: string | null;
+  /** Titles of the later tasks that changed the same file. */
+  by: readonly string[];
 }
 
 const fileCount = (n: number): string => (n === 1 ? "1 file" : `${n} files`);
 
-/** " index.html changed again on the same lines, so it stays as it is; <how> is in "…"." */
-function keptWords(kept: FolderMove["kept"], how: (one: boolean) => string): string {
-  if (!kept.length) return "";
-  const one = kept.length === 1;
-  const beside = kept.flatMap((k) => (k.beside ? [`"${k.beside}"`] : []));
-  return ` ${namesList(kept.map((k) => k.file))} changed again since on the same lines, so ${
-    one ? "it stays as it is" : "they stay as they are"
-  }${beside.length ? `; ${how(one)} ${one ? "is" : "are"} in ${namesList(beside)}` : ""}.`;
+/**
+ * Why files stay as they are, one sentence for each reason, with what the person can do.
+ * `how`: what the version beside a file is ("how it was before").
+ */
+function keptWords(kept: readonly KeptFile[], how: (one: boolean) => string): string {
+  const groups = new Map<string, KeptFile[]>();
+  for (const k of kept) {
+    const key = `${k.why}\n${k.why === "lines" || k.why === "made" ? k.by.join("\n") : ""}`;
+    groups.set(key, [...(groups.get(key) ?? []), k]);
+  }
+  return [...groups.values()]
+    .map((group) => {
+      const one = group.length === 1;
+      const names = namesList(group.map((k) => k.file));
+      const [it, stays, was, is] = one
+        ? ["it", "stays", "was", "is"]
+        : ["them", "stay", "were", "are"];
+      const they = one ? "it" : "they";
+      const { why, by } = group[0] as KeptFile;
+      const beside = group.flatMap((k) => (k.beside ? [`"${k.beside}"`] : []));
+      const where = beside.length
+        ? `; ${how(one)} ${beside.length === 1 ? "is" : "are"} in ${namesList(beside)}`
+        : "";
+      const others = by.length ? namesList(by.map(quoted)) : null;
+      if (why === "lines" && others)
+        return ` ${names} ${stays} as ${they} ${is}: ${others} changed the same lines later. Take ${by.length === 1 ? "that work" : "their work"} out first${where}.`;
+      if (why === "lines")
+        return ` ${names} changed again since on the same lines, so ${they} ${stays} as ${they} ${is}${where}.`;
+      if (why === "made")
+        return ` ${others ?? "You"} changed ${names} since, so ${they} ${stays}: delete ${it} yourself if you do not want ${it}.`;
+      if (why === "gone") return ` ${names} ${was} deleted since and ${stays} deleted.`;
+      if (why === "big")
+        return ` ${names} ${is} too big now to keep a copy of, so ${they} ${stays} as ${they} ${is}.`;
+      return ` Something else is in the place of ${names} now, so ${they} ${stays} as ${they} ${is}${where}.`;
+    })
+    .join("");
 }
 
 /** The answer of Take this work out in the project's folder: what went, what stays, what to check. */
 export function folderTakenOutSentence(title: string, move: FolderMove): string {
   const before = (one: boolean) => (one ? "how it was before" : "how they were before");
+  const left = move.left?.length
+    ? ` ${namesList(move.left)}, made by its commands, ${move.left.length === 1 ? "stays: delete it" : "stay: delete them"} yourself if you do not want ${move.left.length === 1 ? "it" : "them"}.`
+    : "";
   if (!move.files.length)
     return move.kept.length
       ? `${quoted(title)} could not be taken out by itself.${keptWords(move.kept, before)}`
-      : `Nothing of ${quoted(title)} was left in the folder.`;
+      : `Nothing of ${quoted(title)} was left in the folder.${left}`;
   const later = move.later.length
     ? ` Check ${namesList(move.later.map(quoted))}: ${
         move.later.length === 1 ? "it" : "they"
       } came later and may need it.`
     : "";
-  return `Took ${quoted(title)} out of the folder (${fileCount(move.files.length)}).${keptWords(move.kept, before)}${later}`;
+  return `Took ${quoted(title)} out of the folder (${fileCount(move.files.length)}).${keptWords(move.kept, before)}${left}${later}`;
 }
+
+const itsVersion = (one: boolean) => (one ? "the task's version" : "the task's versions");
 
 /** The answer of Put it back. */
-export function folderPutBackSentence(title: string, move: FolderMove): string {
-  const its = (one: boolean) => (one ? "the task's version" : "the task's versions");
+export function folderPutBackSentence(title: string, move: Omit<FolderMove, "later">): string {
   return move.files.length || !move.kept.length
-    ? `${quoted(title)} is back in the folder (${fileCount(move.files.length)}).${keptWords(move.kept, its)}`
-    : `${quoted(title)} could not be put back by itself.${keptWords(move.kept, its)}`;
+    ? `${quoted(title)} is back in the folder (${fileCount(move.files.length)}).${keptWords(move.kept, itsVersion)}`
+    : `${quoted(title)} could not be put back by itself.${keptWords(move.kept, itsVersion)}`;
 }
 
+/** After "Undone: ..." of a cancel, when some files changed since: what is back and what is not. */
+export function folderPartlyBackWords(move: Omit<FolderMove, "later">): string {
+  return `What it changed is back in the folder (${fileCount(move.files.length)}).${keptWords(move.kept, itsVersion)}`;
+}
+
+/** Undo of a cancel while a file of it was open in another program: its next run puts it back. */
+export const FOLDER_BACK_LATER_WORDS =
+  "What it changed could not be put back now: a file may be open in another program. It goes back when the task runs again.";
+
 /** A file of the folder could not be written (Windows: it is open in another program). */
-export function folderStuckSentence(title: string, back = false): string {
-  return `${quoted(title)} was not ${back ? "put back" : "taken out"}, and nothing changed: a file in the folder may be open in another program. Close it and try again.`;
+export function folderStuckSentence(title: string, back = false, file?: string | null): string {
+  return `${quoted(title)} was not ${back ? "put back" : "taken out"}, and nothing changed: ${file ?? "a file in the folder"} may be open in another program. Close it and try again.`;
 }
 
 /** Refused while another task works in the same folder: which one, and what to do. */
@@ -91,6 +141,11 @@ export function folderBusySentence(
   return `${quoted(other.title)} ${doing} in this folder: ${
     back ? `put ${quoted(title)} back` : `take ${quoted(title)} out`
   } once it is done.`;
+}
+
+/** "Take this work out" of a task whose work is not in the project's folder (never GitHub's words). */
+export function folderNothingSentence(title: string): string {
+  return `Nothing of ${quoted(title)} is in the folder to take out.`;
 }
 
 /** The sentence for a merge whose shape Forerunner cannot undo safely (the fix scope's words). */

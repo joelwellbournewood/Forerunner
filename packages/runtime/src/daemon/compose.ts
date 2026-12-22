@@ -563,6 +563,7 @@ import { type ComposedSandbox, composeSandbox } from "./sandbox-wiring.ts";
 import { ShellPresence } from "./shells.ts";
 import { busyHere, startBlocked as startBlockedReason } from "./start-blocked.ts";
 import { createStartGate, type GatePassed, type StartGate } from "./start-gate.ts";
+import { FOLDER_BACK_LATER_WORDS, folderPartlyBackWords } from "./take-out-words.ts";
 import { credentialWaitRow, monthStopOf } from "./task-display.ts";
 import { fileTools } from "./tools.ts";
 import { requestContexts, requestViews } from "./views.ts";
@@ -3526,7 +3527,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         const project = await store.project.get(task.project_id);
         return project ? linkedFolderHold(project, { data: dirs.data }) : null;
       },
-      changedByOthers: (dir, files, sinceMs) => writers.others(dir, files, sinceMs),
+      folderSteps: writers,
       folderWorkIs: (taskId, state) => store.task.setFolderWork(taskId, state),
       worktreeRoot: dirs.worktrees,
       token: githubTokenNow,
@@ -3558,6 +3559,20 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     await executor.recoverLocalOnly();
   } catch (e) {
     logger.warn("Local only copies not recovered at the start", { error: errorMessage(e) });
+  }
+  // W1 (ADR 0127): what a run the app died in left in a project's folder is kept as that task's
+  // work now, before the person or another task changes the folder further.
+  for (const project of await store.project.list()) {
+    if (project.repos.length > 0 && !linkedFolderOf(project)) continue;
+    if (linkedFolderHold(project, { data: dirs.data })) continue;
+    await executor
+      .settleFolder(projectFolderOf(dataAssets.projectsRoot, project))
+      .catch((e: unknown) =>
+        logger.warn("a project's folder was not settled at the start", {
+          projectId: project.id,
+          error: errorMessage(e),
+        }),
+      );
   }
   // A repository for a project that has none (U-037, ADR 0097): the `repo.create` command's
   // port, with the person's GitHub token; the project's agent proposes one (`repoProposals`,
@@ -3684,6 +3699,19 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // from this computer's copy after a fetch (read only: nothing is built on them).
     wipNotes: (project) => readWipNotes(project),
   });
+  /** The person redoes a done task: it is theirs to do here, and what it did so far is accepted. */
+  const redone = (task: { id: string; project_id: string }): void => {
+    statusBoard.markRedone(task.project_id, task.id);
+    void store.task
+      .get(task.id)
+      .then((row) => row && executor.acceptWork(row))
+      .catch((e: unknown) =>
+        logger.warn("the task's work so far was not kept as accepted", {
+          taskId: task.id,
+          error: errorMessage(e),
+        }),
+      );
+  };
   docs.statusIssueState = (project) =>
     statusBoard.guideState(project as Pick<ProjectRow, "id" | "settings">);
   // merged-copy (ADR 0113, the owner's decision of 2026-11-02): this computer's copy of a
@@ -4003,6 +4031,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     folderHold: async (task) => {
       const project = await store.project.get(task.project_id);
       return project ? linkedFolderHold(project, { data: dirs.data }) : null;
+    },
+    inFolder: async (task) => {
+      const project = await store.project.get(task.project_id);
+      return !!project && (project.repos.length === 0 || !!linkedFolderOf(project));
     },
     humanId: human.id,
     agentId: agent.id,
@@ -6770,7 +6802,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // folder when the person cancelled it goes back in (`PrTaskExecutor.bringBack`).
       bringBackWork: async (taskId) => {
         const task = await store.task.mustGet(taskId);
-        return (await executor.bringBack(task)).result;
+        const back = await executor.bringBack(task);
+        if (back.result === "stuck") return { said: FOLDER_BACK_LATER_WORDS };
+        if (back.result === "restored" && back.kept)
+          return { said: folderPartlyBackWords({ files: back.files, kept: back.kept }) };
+        return back.result;
       },
       // budget-resume: the cancel of a paused task sets its work in progress aside (Undo and
       // Reopen bring it back); in the project's folder only while no later task built on it.
@@ -6778,7 +6814,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // fixup-w8h-github-work-rest (W8f-left-2): the Redo of a done task is recorded on the
       // status board, so no merged pull request for the same work holds it again (the runner,
       // the screens and the start check read the record).
-      redone: (task) => statusBoard.markRedone(task.project_id, task.id),
+      redone,
       // Mark done's check (`task.mark_done`): the runner's rule over the board's last good read,
       // as the row shows it (no GitHub call).
       doneElsewhere: async (taskId) => {
@@ -7357,7 +7393,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // fixup-w8j-quit-wait: its push and pull request are a sync with GitHub Quit waits for.
         takeOut: { takeOut: (taskId) => syncingWithGitHub(() => takeOut.takeOut(taskId)) },
         // w8i-redo-minor-a: a rebuild card's Redo is recorded as the Tasks row's Redo is.
-        redone: (task) => statusBoard.markRedone(task.project_id, task.id),
+        redone,
         since: prAnswersSince,
         ...resumeStart,
       }),
@@ -8698,7 +8734,14 @@ class DaemonHooks extends GatedEnforcementHooks {
   }
 
   /** The steps that can write, going on now, by run and call (W1, `FolderWriters`). */
-  private readonly writing = new Map<string, (() => void)[]>();
+  private readonly writing = new Map<string, (() => Promise<void>)[]>();
+
+  override async beforeModelCall(
+    ...args: Parameters<EnforcementHooks["beforeModelCall"]>
+  ): ReturnType<EnforcementHooks["beforeModelCall"]> {
+    this.writers.passed(args[0].cwd);
+    return super.beforeModelCall(...args);
+  }
 
   override async beforeToolCall(
     ctx: RunContext,
@@ -8711,13 +8754,27 @@ class DaemonHooks extends GatedEnforcementHooks {
       const writes = WRITES_ONE_FILE.has(tool.name)
         ? (tool.pathFields ?? []).map((f) => input[f]).filter((p) => typeof p === "string")
         : undefined;
-      const end = this.writers.begin(ctx.cwd, writes, {
+      const end = await this.writers.step(ctx.cwd, writes, {
         staysOpen: input.run_in_background === true,
       });
       const key = stepKey(ctx, tool, rawInput);
       this.writing.set(key, [...(this.writing.get(key) ?? []), end]);
     }
     return d;
+  }
+
+  /** A step that failed has ended too: what changes from now on is not its work. */
+  override async toolCallFailed(ctx: RunContext, tool: ToolSpec, input: unknown): Promise<void> {
+    await this.stepEnded(ctx, tool, input);
+    await super.toolCallFailed(ctx, tool, input);
+  }
+
+  private async stepEnded(ctx: RunContext, tool: ToolSpec, input: unknown): Promise<void> {
+    const key = stepKey(ctx, tool, input);
+    const [end, ...rest] = this.writing.get(key) ?? [];
+    if (rest.length) this.writing.set(key, rest);
+    else this.writing.delete(key);
+    await end?.();
   }
 
   override async afterToolCall(
@@ -8727,11 +8784,7 @@ class DaemonHooks extends GatedEnforcementHooks {
     result: Parameters<EnforcementHooks["afterToolCall"]>[3],
     opts?: Parameters<EnforcementHooks["afterToolCall"]>[4],
   ): ReturnType<EnforcementHooks["afterToolCall"]> {
-    const key = stepKey(ctx, tool, input);
-    const [end, ...rest] = this.writing.get(key) ?? [];
-    end?.();
-    if (rest.length) this.writing.set(key, rest);
-    else this.writing.delete(key);
+    await this.stepEnded(ctx, tool, input);
     const out = await super.afterToolCall(ctx, tool, input, result, opts);
     if (isBridgedTool(tool)) {
       await this.extensions.recordCost(tool.extensionId, result.costUsdMicro ?? 0);

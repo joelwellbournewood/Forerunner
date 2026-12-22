@@ -729,14 +729,16 @@ export function moveSentence(
      * or a paused task's work set aside.
      */
     work?: CancelWorkKind;
-    /** A paused task's work stays: why ('"Y" built on it'). */
+    /** A task's work, or some of it, stays in the project's folder: why ('"Y" built on it'). */
     kept?: string | null;
+    /** Some of it was set aside all the same. */
+    partly?: boolean;
   } = {},
 ): string {
   const t = movedName(task);
   let s: string;
   if (to === "cancelled" && extra.work)
-    s = `Cancelled ${t}: ${cancelledWorkWords(extra.work, extra.kept, prNumberOfUrl(task.pr_url))}`;
+    s = `Cancelled ${t}: ${cancelledWorkWords(extra.work, extra.kept, prNumberOfUrl(task.pr_url), extra.partly)}`;
   else if (to === "cancelled") s = `Cancelled ${t}.`;
   else if (to === "needs_human")
     s = RUNNING.includes(from)
@@ -872,7 +874,7 @@ async function personMove(
       stuck,
       redo: from === "done",
       fromMain: redone.ids.length > 0,
-      ...(work ? { work, kept } : {}),
+      ...(work ? { work, kept, partly: setAside } : {}),
     }),
     projectId: task.project_id,
     reversible: true,
@@ -957,6 +959,7 @@ async function undoMove(before: JsonValue, after: JsonValue, ctx: CommandContext
     if (back === "restored")
       return ran ? "What it changed is back in the folder." : "Its work so far is back.";
     if (back === "conflict") return UNDO_CONFLICT_WORDS;
+    if (typeof back === "object") return back.said;
   }
   return undefined;
 }
@@ -1851,6 +1854,7 @@ export const taskReopen: CommandDef<TaskReopenParams> = {
       const back = await ctx.ports.bringBackWork(task.id).catch(() => "missing" as const);
       if (back === "restored") moved.sentence += " Its work so far is back.";
       if (back === "conflict") moved.sentence += ` ${UNDO_CONFLICT_WORDS}`;
+      if (typeof back === "object") moved.sentence += ` ${back.said}`;
     }
     return withNextLine(ctx, moved, task);
   },

@@ -1031,6 +1031,7 @@ export class SdkAgentDriver {
               code: "domain_not_allowed",
               reason: lists.refused,
             });
+            await this.deps.hooks.toolCallFailed(ctx, spec, input.tool_input);
             return {
               hookSpecificOutput: {
                 hookEventName: "PreToolUse",
@@ -1075,6 +1076,16 @@ export class SdkAgentDriver {
           },
         };
       }
+    };
+    // W1: Claude Code reports a tool that failed (an Edit whose text is not there, a command with an
+    // exit code) here and not to PostToolUse, so the step never ended for the hooks.
+    const failed = async (input: Record<string, unknown>) => {
+      const useId = String(input.tool_use_id ?? "");
+      const modelInput = rawInputs.has(useId) ? rawInputs.get(useId) : input.tool_input;
+      rawInputs.delete(useId);
+      const spec = resolveSpec(tools, String(input.tool_name ?? ""));
+      await this.deps.hooks.toolCallFailed(ctx, spec, modelInput);
+      return {};
     };
     const post = async (input: Record<string, unknown>) => {
       const toolName = String(input.tool_name ?? "");
@@ -1234,6 +1245,7 @@ export class SdkAgentDriver {
     return {
       PreToolUse: [{ hooks: [pre] }],
       PostToolUse: [{ hooks: [post] }],
+      PostToolUseFailure: [{ hooks: [failed] }],
     };
   }
 }

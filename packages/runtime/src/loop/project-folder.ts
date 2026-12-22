@@ -4,10 +4,12 @@ import { HISTORY_MAX_FILE_BYTES, WORKSPACE_GITIGNORE } from "@forerunner/capabil
 import {
   currentPlatform,
   dirname,
+  errorMessage,
   isAbsolute,
   isInside,
   join,
   keepHistoryOutside,
+  log,
   run,
   safeSegment,
 } from "@forerunner/platform";
@@ -79,10 +81,30 @@ const within = (inner: string, outer: string): boolean => {
   return c(inner) === c(outer) || isInside(c(outer), c(inner));
 };
 
+/** The folders the computer itself runs from: a change there can stop it from starting. */
+function systemFolders(): string[] {
+  const os = currentPlatform();
+  if (os === "windows") {
+    const env = (name: string, usual: string) => process.env[name]?.trim() || usual;
+    return [
+      env("SystemRoot", "C:\\Windows"),
+      env("ProgramFiles", "C:\\Program Files"),
+      env("ProgramFiles(x86)", "C:\\Program Files (x86)"),
+      env("ProgramData", "C:\\ProgramData"),
+    ];
+  }
+  const both = ["/etc", "/usr", "/bin", "/sbin", "/dev"];
+  return os === "macos"
+    ? [...both, "/System", "/Library", "/Applications", "/private/etc"]
+    : [...both, "/lib", "/lib64", "/boot", "/proc", "/sys", "/run/systemd"];
+}
+
 /** Why no project may work in `folder` (a full path), whatever is in it; null when one may. */
 function placeRefusal(folder: string, places: ReservedPlaces): string | null {
   const home = normaliseFolder(places.home ?? homedir());
   if (dirname(folder) === folder) return `"${folder}" is a whole drive. ${ONE_PROJECT}`;
+  if (systemFolders().some((s) => within(folder, s)))
+    return `"${folder}" belongs to the computer's own system. ${ONE_PROJECT}`;
   if (within(home, folder))
     return `"${folder}" ${within(folder, home) ? "is" : "holds"} your whole home folder. ${ONE_PROJECT}`;
   const data = places.data ? normaliseFolder(places.data) : null;
@@ -137,6 +159,8 @@ export async function folderLinkRefusal(
 /** Read by git with an empty history of its own, so what the folder's `.gitignore` names is left out. */
 async function contentRefusal(folder: string): Promise<string | null> {
   const dir = mkdtempSync(join(tmpdir(), "forerunner-folder-"));
+  // One that cannot be looked through is not taken: what it holds could be too much, or no undo.
+  const unread = `Forerunner could not look through "${folder}", so it was not linked. Check that you can open every folder in it, then try again.`;
   const tooMuch = (what: string) =>
     `"${folder}" holds ${what}, more than Forerunner can keep undo copies of. Link the folder of one project.`;
   try {
@@ -147,7 +171,7 @@ async function contentRefusal(folder: string): Promise<string | null> {
       timeoutMs: 60_000,
       maxOutputBytes: 64 * 1024 * 1024,
     };
-    if ((await run(["git", "init", "-q"], opts)).code !== 0) return null;
+    if ((await run(["git", "init", "-q"], opts)).code !== 0) return unread;
     writeFileSync(join(dir, "git", "info", "exclude"), WORKSPACE_GITIGNORE, "utf8");
     const listed = await run(
       [
@@ -157,7 +181,8 @@ async function contentRefusal(folder: string): Promise<string | null> {
       opts,
     );
     if (listed.truncated) return tooMuch("a very large number of files");
-    if (listed.code !== 0) return null;
+    if (listed.timedOut) return tooMuch("so many files that listing them took over a minute");
+    if (listed.code !== 0) return unread;
     const files = listed.stdout.split("\0").filter(Boolean);
     if (files.length > FOLDER_MAX_FILES)
       return tooMuch(`${files.length.toLocaleString("en-US")} files`);
@@ -172,6 +197,9 @@ async function contentRefusal(folder: string): Promise<string | null> {
       if (bytes > FOLDER_MAX_BYTES) return tooMuch("more than 3 GB of files");
     }
     return null;
+  } catch (e) {
+    log("project-folder").warn("the folder was not looked through", { error: errorMessage(e) });
+    return unread;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

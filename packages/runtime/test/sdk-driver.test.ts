@@ -1,4 +1,4 @@
-import { ForerunnerError } from "@forerunner/platform";
+import { ForerunnerError, join } from "@forerunner/platform";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -98,7 +98,53 @@ describe("SdkAgentDriver", () => {
     expect(opts.allowedTools).toEqual(["Edit", "Read", "mcp__forerunner__echo"]);
     expect(opts.permissionMode).toBe("dontAsk");
     expect(opts.allowDangerouslySkipPermissions).toBe(false);
-    expect(Object.keys(opts.hooks as object)).toEqual(["PreToolUse", "PostToolUse"]);
+    expect(Object.keys(opts.hooks as object)).toEqual([
+      "PreToolUse",
+      "PostToolUse",
+      "PostToolUseFailure",
+    ]);
+  });
+
+  it("a step Claude Code reports as failed has ended for the hooks, with the input they allowed (W1)", async () => {
+    const h = harness();
+    const ended: unknown[] = [];
+    vi.spyOn(h.hooks, "toolCallFailed").mockImplementation(async (_ctx, tool, input) => {
+      ended.push([tool.name, input]);
+    });
+    type Hook = (input: Record<string, unknown>) => Promise<unknown>;
+    const q: QueryLike = async function* ({ options }) {
+      const hooks = options?.hooks as Record<string, { hooks: Hook[] }[]>;
+      const call = {
+        tool_name: "Edit",
+        tool_input: { file_path: join(process.cwd(), "a.txt"), old_string: "a", new_string: "b" },
+        tool_use_id: "use-1",
+      };
+      await hooks.PreToolUse?.[0]?.hooks[0]?.(call);
+      await hooks.PostToolUseFailure?.[0]?.hooks[0]?.({ ...call, error: "String not found" });
+      yield { type: "system", subtype: "init", session_id: "s" };
+      yield assistant("done");
+      yield { type: "result", subtype: "success", is_error: false, result: "done" };
+    };
+    await new SdkAgentDriver({
+      hooks: h.hooks,
+      kill: h.kill,
+      clock: h.clock,
+      queryImpl: q,
+    }).run({
+      token: issue(h, { allowedTools: ["cc:Edit"], budgetUsdMicro: 2_500_000 }),
+      budget: budget("sess-1", 5_000_000, h.clock),
+      billingSourceId: "bs",
+      credential: { kind: "oauth_token", value: "oat-value" },
+      model: "claude-sonnet-5-5",
+      effort: "medium",
+      systemPrompt: "sys",
+      prompt: "do it",
+      cwd: process.cwd(),
+      tools: registry(),
+      pricing: flatPricing,
+      timeoutMs: 60_000,
+    });
+    expect(ended).toEqual([["cc:Edit", expect.objectContaining({ new_string: "b" })]]);
   });
 
   it("PreToolUse hook denies tools outside the token and stops on budget exhaustion", async () => {

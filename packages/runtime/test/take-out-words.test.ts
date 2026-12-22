@@ -1,41 +1,78 @@
 import { describe, expect, it } from "vitest";
+import { cancelledWorkWords } from "../src/daemon/cancel-words.ts";
 import {
-  takeOutConflictSentence,
-  takeOutOpenedSentence,
-  unknownShapeSentence,
+  folderPartlyBackWords,
+  folderPutBackSentence,
+  folderStuckSentence,
+  folderTakenOutSentence,
+  type KeptFile,
 } from "../src/daemon/take-out-words.ts";
 
-/**
- * "Take this work out"'s words (merged-actions, design §5: titles in quotes, up to three names
- * and then "and N more", ≤ 2 sentences). The bench walk of 2026-11-08 found "A", "B" and "C"
- * and 1 more" with two "and"s for a chain of four tasks.
- */
-describe("Take this work out's words", () => {
-  // w8j-plain-words (W8i-rv8-takeoutdone): one sentence the Inbox's Done line reads at a glance
-  // (design §5), with the pull request's number, what merging it does and the way back. Before,
-  // with a task built on it, two sentences: '... or close it to keep the work. "Style it" built
-  // on it: check it still works once #9 is merged.', three with the Inbox's "Done:".
-  it("names the tasks that built on it: one, three, and more than three", () => {
-    expect(takeOutOpenedSentence("Add the page", 9, [])).toBe(
-      'Opened #9 to take "Add the page" out: merge it to remove the work, or close it to keep the work.',
+/** W1 (ADR 0127): why a file stays when a task's work is taken out, with what the person can do. */
+const kept = (file: string, why: KeptFile["why"], more: Partial<KeptFile> = {}): KeptFile => ({
+  ...{ file, why, beside: null, by: [] },
+  ...more,
+});
+const takenOut = (files: string[], k: KeptFile[], left: string[] = []) =>
+  folderTakenOutSentence("Add a menu", { files, kept: k, later: [], left });
+
+describe("the words of Take this work out in a folder (W1)", () => {
+  it("names the later work on the same lines, to be taken out first", () => {
+    const k = kept("index.html", "lines", {
+      by: ["Add a phone number"],
+      beside: "index (before Add a menu).html",
+    });
+    expect(takenOut([], [k])).toBe(
+      '"Add a menu" could not be taken out by itself. index.html stays as it is: "Add a phone number" changed the same lines later. Take that work out first; how it was before is in "index (before Add a menu).html".',
     );
-    expect(takeOutOpenedSentence("Add the page", 9, ["Style it"])).toBe(
-      'Opened #9 to take "Add the page" out: merge it to remove the work and check "Style it", which built on it, or close it to keep the work.',
-    );
-    expect(takeOutOpenedSentence("Add the page", 9, ["A", "B", "C"])).toBe(
-      'Opened #9 to take "Add the page" out: merge it to remove the work and check "A", "B" and "C", which built on it, or close it to keep the work.',
-    );
-    expect(takeOutOpenedSentence("Add the page", 9, ["A", "B", "C", "D"])).toBe(
-      'Opened #9 to take "Add the page" out: merge it to remove the work and check "A", "B", "C" and 1 more, which built on it, or close it to keep the work.',
+    expect(takenOut(["a.css"], [{ ...k, beside: null, by: [] }])).toBe(
+      'Took "Add a menu" out of the folder (1 file). index.html changed again since on the same lines, so it stays as it is.',
     );
   });
 
-  it("a conflict names up to three files; an unknown shape says what to do", () => {
-    expect(takeOutConflictSentence("Set the price", ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts"])).toBe(
-      '"Set the price" could not be taken out by itself. Later work changed the same lines in a.ts, b.ts, c.ts and 2 more: undo it on GitHub by hand, or ask in Chat for a task that does it.',
+  it("says who changed a page the task made, and that it is the person's to delete", () => {
+    expect(takenOut(["a.css"], [kept("about.html", "made")])).toBe(
+      'Took "Add a menu" out of the folder (1 file). You changed about.html since, so it stays: delete it yourself if you do not want it.',
     );
-    expect(unknownShapeSentence(4)).toBe(
-      "#4 was merged in a way Forerunner cannot undo safely; undo it on GitHub.",
+    expect(takenOut([], [kept("a.html", "made"), kept("b.html", "made")])).toContain(
+      "You changed a.html and b.html since, so they stay: delete them yourself if you do not want them.",
+    );
+  });
+
+  it("says what is too big, what was deleted, and which folders of its commands stay", () => {
+    expect(takenOut(["a"], [kept("film.mp4", "big")])).toContain(
+      " film.mp4 is too big now to keep a copy of, so it stays as it is.",
+    );
+    expect(takenOut(["a"], [kept("old.html", "gone")])).toContain(
+      " old.html was deleted since and stays deleted.",
+    );
+    expect(takenOut(["app.js"], [], ["node_modules"])).toBe(
+      'Took "Add a menu" out of the folder (1 file). node_modules, made by its commands, stays: delete it yourself if you do not want it.',
+    );
+  });
+
+  it("Put it back and Undo of a cancel say what did not go back", () => {
+    const move = { files: ["new.html"], kept: [kept("about.html", "gone")] };
+    expect(folderPutBackSentence("Two pages", move)).toBe(
+      '"Two pages" is back in the folder (1 file). about.html was deleted since and stays deleted.',
+    );
+    expect(folderPartlyBackWords(move)).toBe(
+      "What it changed is back in the folder (1 file). about.html was deleted since and stays deleted.",
+    );
+  });
+
+  it("names the file another program holds", () => {
+    expect(folderStuckSentence("Add a menu", false, "Preise.docx")).toBe(
+      '"Add a menu" was not taken out, and nothing changed: Preise.docx may be open in another program. Close it and try again.',
+    );
+  });
+
+  it("a cancel says when work stays, and how to remove it", () => {
+    expect(cancelledWorkWords("paused", '"Add phone" built on it', null)).toBe(
+      'its files stay in the folder: "Add phone" built on it. Take this work out removes them.',
+    );
+    expect(cancelledWorkWords("paused", "a.html changed since", null, true)).toBe(
+      "its work so far is set aside; Undo brings it back. Some of it stays: a.html changed since.",
     );
   });
 });

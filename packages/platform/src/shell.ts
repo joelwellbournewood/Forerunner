@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { ForerunnerError } from "./errors.ts";
 import { currentPlatform } from "./os.ts";
 
@@ -158,13 +159,15 @@ export async function run(argv: readonly string[], opts: RunOptions = {}): Promi
   let errBytes = 0;
   let truncated = false;
   let timedOut = false;
+  const decode = { stdout: new StringDecoder("utf8"), stderr: new StringDecoder("utf8") };
 
   const collect = (
     which: "stdout" | "stderr",
     chunk: Buffer,
     cb: ((c: string) => void) | undefined,
   ) => {
-    const text = chunk.toString("utf8");
+    // A letter such as "ü" can be split over two chunks (W1: a file's name came back damaged).
+    const text = decode[which].write(chunk);
     cb?.(text);
     if (which === "stdout") {
       if (outBytes + chunk.length <= maxBytes) stdout += text;

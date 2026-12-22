@@ -153,52 +153,57 @@ export const FILES_MAX_ENTRIES = 2000;
 const FILES_MAX_DEPTH = 8;
 
 /**
- * The project's files under its folder (design §3.10): every file and folder, depth first in
- * name order, with sizes and change dates, without following links out of it.
+ * The project's files under its folder (design §3.10): every file and folder, each folder's
+ * content after it in name order, with sizes and change dates, without following links out of it.
+ * When there are more than fit, what is nearest the top is listed (W1: a folder of 2,000 pictures
+ * first in the name order hid the page beside it).
  */
 export function listProjectFiles(root: string): {
   entries: ProjectFileEntryView[];
   truncated: boolean;
 } {
-  const entries: ProjectFileEntryView[] = [];
+  const entries: { at: string[]; view: ProjectFileEntryView }[] = [];
   let truncated = false;
-  const walk = (dir: string, prefix: string, depth: number) => {
-    let names: string[];
-    try {
-      names = readdirSync(dir).sort((a, b) => a.localeCompare(b));
-    } catch {
-      return;
-    }
-    for (const name of names) {
-      if (FILES_SKIPPED.has(name)) continue;
-      if (entries.length >= FILES_MAX_ENTRIES) {
-        truncated = true;
-        return;
-      }
-      const full = join(dir, name);
-      let st: ReturnType<typeof lstatSync>;
+  let level: string[][] = [[]];
+  for (let depth = 0; level.length > 0 && depth <= FILES_MAX_DEPTH; depth++) {
+    const next: string[][] = [];
+    for (const folder of level) {
+      let names: string[];
       try {
-        st = lstatSync(full);
+        names = readdirSync(join(root, ...folder)).sort((a, b) => a.localeCompare(b));
       } catch {
         continue;
       }
-      if (st.isSymbolicLink()) continue;
-      const path = prefix ? `${prefix}/${name}` : name;
-      if (st.isDirectory()) {
-        entries.push({ path, kind: "dir", sizeBytes: 0, updatedAt: st.mtime.toISOString() });
-        if (depth < FILES_MAX_DEPTH) walk(full, path, depth + 1);
-      } else if (st.isFile()) {
+      for (const name of names) {
+        if (FILES_SKIPPED.has(name)) continue;
+        if (entries.length >= FILES_MAX_ENTRIES) {
+          truncated = true;
+          break;
+        }
+        const at = [...folder, name];
+        const st = lstatSync(join(root, ...at), { throwIfNoEntry: false });
+        if (!st || !(st.isDirectory() || st.isFile())) continue;
+        const kind = st.isDirectory() ? "dir" : "file";
+        const sizeBytes = st.isFile() ? st.size : 0;
         entries.push({
-          path,
-          kind: "file",
-          sizeBytes: st.size,
-          updatedAt: st.mtime.toISOString(),
+          at,
+          view: { path: at.join("/"), kind, sizeBytes, updatedAt: st.mtime.toISOString() },
         });
+        if (kind === "dir") next.push(at);
       }
     }
+    level = next;
+  }
+  const byPlace = (a: string[], b: string[]): number => {
+    const i = a.findIndex((name, n) => name !== b[n]);
+    return i < 0
+      ? a.length - b.length
+      : i >= b.length
+        ? 1
+        : (a[i] as string).localeCompare(b[i] as string);
   };
-  walk(root, "", 0);
-  return { entries, truncated };
+  entries.sort((a, b) => byPlace(a.at, b.at));
+  return { entries: entries.map((e) => e.view), truncated };
 }
 
 /** Windows' device names, which name no file in any folder ("CON", "nul.txt", "COM1.md"). */

@@ -57,7 +57,7 @@ import { boundedPlanEstimate, taskSizeFactor } from "../estimates/model.ts";
 import { isProjectDocsPr, scaffoldBranchesOf } from "../loop/docs.ts";
 import { guideFactsOf, guideNameOf } from "../loop/guide.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
-import { linkedFolderOf, projectFolderOf } from "../loop/project-folder.ts";
+import { linkedFolderHold, linkedFolderOf, projectFolderOf } from "../loop/project-folder.ts";
 import {
   type AnnouncedWork,
   cleanTitle,
@@ -3253,7 +3253,9 @@ export class IntakeService {
     if (!this.deps.docs) return "";
     try {
       const out = await this.deps.docs.scaffoldProject(project);
-      if (!out.created.length) return "; the standard doc set was already in place";
+      // W1 (ADR 0127): nothing of the app's own goes in the person's folder.
+      if (!out.created.length)
+        return linkedFolderOf(project) ? "" : "; the standard doc set was already in place";
       return `; the standard doc set was scaffolded from the templates (${out.created.length === 1 ? "1 file" : `${out.created.length} files`}${
         out.prUrl ? `, pull request ${out.prUrl}` : ""
       })`;
@@ -3334,6 +3336,9 @@ export class IntakeService {
     docs: Record<string, string>,
   ): Promise<Extract<IntakeDocsOutcome, { target: "workspace" }>> {
     const dir = this.folderOf(project);
+    // W1: the person's own folder is never made anew; the outcome says why no doc was written.
+    const hold = linkedFolderHold(project);
+    if (hold) throw new ForerunnerError("unavailable", hold);
     const {
       left: _left,
       notWritten: _notWritten,

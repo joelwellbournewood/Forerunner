@@ -26,12 +26,19 @@ import { ensureBaseBranch } from "./base-branch.ts";
 // branch-rules.ts reads DEPS_BASE_REF from this module; both are used only inside functions.
 import { holdsMergedWork, ownChangeId } from "./branch-rules.ts";
 import {
-  type ChangedByOthers,
+  type FolderSteps,
+  FolderWork,
+  type FolderWorkMoved,
+  type FolderWorkState,
+  type RunChanges,
+  type StayedFile,
+} from "./folder-work.ts";
+import {
   GitOps,
   type GitTokenSource,
   gitAuthFor,
+  HISTORY_MAX_FILE_BYTES,
   resolveGitToken,
-  type StoredFile,
 } from "./git.ts";
 import { GITHUB_DID_NOT_ANSWER } from "./github.ts";
 import {
@@ -50,6 +57,7 @@ import {
   underNeverPushed,
 } from "./local-only.ts";
 import { pushFailedWords, pushFailure } from "./push-words.ts";
+import { setAsideRef, setAsideWipRef, wipRef } from "./task-refs.ts";
 import type { GitHost, MergeMethod, PullRequestInfo, RepoRef } from "./types.ts";
 // A worktree a step works in now: a rebuild never touches one that a run, a resolved conflict,
 // another rebuild or the merge step is using (`inWorktree` waits for it, `tryWorktree` skips).
@@ -191,11 +199,10 @@ export interface PrTaskExecutorDeps {
    */
   workspaceHold?: (task: TaskRow) => Promise<string | null>;
   /**
-   * W1 (ADR 0127): of the files that changed in the project's folder since `sinceMs`, what no
-   * step of a run wrote: the person's (`FolderWriters`, runtime). Absent: every change is the
-   * run's, as before.
+   * W1 (ADR 0127): who changes what in the project's folder while a run works in it
+   * (`FolderWriters`, runtime): the run's steps, or the person. Absent: every change is the run's.
    */
-  changedByOthers?: (dir: string, files: readonly string[], sinceMs: number) => ChangedByOthers;
+  folderSteps?: FolderSteps;
   /**
    * W1 (ADR 0127): whether a task's work is in the project's folder has changed (`task.folder_work`,
    * what its row and its drawer offer): a run left some, the person took it out or put it back, a
@@ -937,35 +944,6 @@ export function dependencyConflictWords(
 /** The identity of a workspace's baseline commits when the executor is given none (U-037). */
 export const WORKSPACE_IDENTITY = { name: "Forerunner", email: "forerunner@localhost" } as const;
 
-/** Where a cancelled task's changes are kept until Undo brings them back (`setAside`). */
-export function setAsideRef(taskId: string): string {
-  return `refs/forerunner/set-aside/${safeSegment(taskId)}`;
-}
-
-/**
- * budget-resume (ADR 0112 amended): the commit of a task's work in progress, in the folder it
- * runs in (its own worktree of a repository, or the project's folder). Its next run starts from
- * it: in a repository from the task's own local branch, never `checkout -B` from the host (which
- * carried the files over, or git refused when main had changed them). Removed once the work goes
- * to review, when the branch starts again from the base, and when a cancel sets the work aside.
- */
-export function wipRef(taskId: string): string {
-  return `refs/forerunner/wip/${safeSegment(taskId)}`;
-}
-/**
- * A task's last snapshot in a project's folder ("Workspace before ..."), and its first one (the
- * folder as it was before the task): refs of Forerunner's own, which the critic's diff and the
- * project's checks read (l3-small, run L3; live check 3, L3-run-11). The commit names the task by
- * its title only; before, its message carried "(task <id>)" for those lookups, and git log in
- * the person's folder showed the id once per attempt. A folder an earlier version wrote keeps
- * its "(task <id>)" commits, which the lookups still read.
- */
-export function snapshotRef(taskId: string): string {
-  return `refs/forerunner/before/${safeSegment(taskId)}`;
-}
-export function firstSnapshotRef(taskId: string): string {
-  return `refs/forerunner/first/${safeSegment(taskId)}`;
-}
 const titleOf = (task: Pick<TaskRow, "title">) => task.title.replace(/\s+/g, " ").trim();
 /** `info/attributes` outranks every `.gitattributes`: the files' bytes, never a conversion. */
 const BYTES_AS_THEY_ARE = "* !filter !diff !ident !working-tree-encoding !text !eol\n";
@@ -1006,6 +984,15 @@ function withNestedRepositories(summary: string, dirs: readonly string[]): strin
   return `${summary}\n\n${shown.join(", ")}${more} ${one ? "has" : "have"} a git history of ${one ? "its" : "their"} own: changes in ${one ? "it" : "them"} are not in the review, and Take this work out leaves them.`;
 }
 
+/** W1: the report's line about files the run changed that Forerunner keeps no copy of. */
+function withUncovered(summary: string, files: readonly string[]): string {
+  if (!files.length) return summary;
+  const shown = files.slice(0, 3).map((f) => `"${f}"`);
+  const more = files.length > 3 ? ` and ${files.length - 3} more` : "";
+  const one = files.length === 1;
+  return `${summary}\n\nChanged too, with no copy kept: ${shown.join(", ")}${more}. ${one ? "It is" : "They are"} over ${HISTORY_MAX_FILE_BYTES / 1024 / 1024} MB or named in the folder's .gitignore, so the review does not show ${one ? "it" : "them"} and Take this work out leaves ${one ? "it" : "them"}.`;
+}
+
 /** The subject of a task's snapshot commit: its title, never its id (L3-run-11). */
 export function snapshotSubject(task: Pick<TaskRow, "title">): string {
   return `Workspace before "${titleOf(task)}"`;
@@ -1018,10 +1005,6 @@ export function snapshotSubject(task: Pick<TaskRow, "title">): string {
  */
 export function wipFromBaseRef(taskId: string): string {
   return `refs/forerunner/wip-from-base/${safeSegment(taskId)}`;
-}
-/** A cancelled task's work in progress (its commits), kept until Undo brings it back. */
-export function setAsideWipRef(taskId: string): string {
-  return `refs/forerunner/set-aside-wip/${safeSegment(taskId)}`;
 }
 /** What a failed run left uncommitted in the task's worktree (W6-24), kept but out of the way. */
 export function failedRef(taskId: string): string {
@@ -1152,62 +1135,6 @@ export function workInProgressMessage(
         ]
       : []),
   ].join("\n\n");
-}
-
-/** The task whose run built on a work-in-progress commit, from the subjects after it. */
-function builtOnBy(subjects: readonly string[]): string | null {
-  for (const s of [...subjects].reverse()) {
-    // An earlier version's subject ended in "(task <id>)" (L3-run-11).
-    const before = /^Workspace before "(.*)"(?: \(task [^)]*\))?$/.exec(s);
-    if (before) return before[1] ?? "another task";
-    if (s.startsWith(WIP_SUBJECT))
-      return s.slice(WIP_SUBJECT.length).replace(/ \([^)]*\)$/, "") || "another task";
-  }
-  return null;
-}
-
-/** W1 (ADR 0127): what each run of a task changed in the project's folder (`<n>`: its runs). */
-const didRef = (taskId: string, n: number) => `refs/forerunner/did/${taskId}/${n}`;
-const DID_REFS = "refs/forerunner/did/";
-/** W1: those of a cancelled task, whose work is set aside, until Undo of the cancel. */
-const DID_ASIDE_REFS = "refs/forerunner/did-aside/";
-/** W1: the commit that took a task's work out of the project's folder; gone once put back. */
-const outRef = (taskId: string) => `refs/forerunner/out/${taskId}`;
-
-/** W1: a task's work in the project's folder: there (`in`), or taken out by the person (`out`). */
-export type FolderWorkState = "in" | "out";
-
-/** W1: what "Take this work out" (or "Put it back") did in the project's folder. */
-export type FolderWorkMoved =
-  | {
-      result: "moved";
-      files: string[];
-      /** Changed again since in the same place, so left as they are; `beside` has the other. */
-      kept: { file: string; beside: string | null }[];
-      /** The tasks whose work came later and changed some of the same files (their ids). */
-      later: string[];
-    }
-  /**
-   * `busy`: another task works in the folder now (`TaskTakeOut` names it). `stuck`: a file could
-   * not be written (open in another program), and the folder is as it was.
-   */
-  | { result: "nothing" | "busy" | "stuck" };
-
-/**
- * W1: the name a version of `path` gets beside it: `index (before Add a footer).html`. Only what
- * every computer's file names can hold.
- */
-function besideName(path: string, words: string): string {
-  const slash = path.lastIndexOf("/") + 1;
-  const dot = path.lastIndexOf(".");
-  const end = dot > slash ? dot : path.length;
-  const plain = words
-    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 60)
-    .trim();
-  return `${path.slice(0, end)} (${plain})${path.slice(end)}`;
 }
 
 /** What `setAsideWork` did: the files taken out, or why the work stays (`kept`). */
@@ -3935,45 +3862,20 @@ export class PrTaskExecutor implements TaskExecutor {
    * A task cancelled while it ran or was reviewed (phase C, live walk 2 C1): what its run
    * changed since its baseline ("Workspace before …", or the branch's last commit) is taken out
    * of the folder and kept under `setAsideRef(task)`, so the next task never builds on it and
-   * Undo of the cancel brings it back (`bringBack`). Returns the files taken out.
+   * Undo of the cancel brings it back (`bringBack`).
+   *
+   * budget-resume: a cancelled task's work set aside, Undo bringing it back (`bringBack`). In its
+   * own worktree of a repository: its work in progress (`wipRef`) and what a run the cancel
+   * stopped changed since; the branch goes back to where its work started, and a branch pushed
+   * with "Push unfinished work to GitHub" leaves the host (no pull request is open on it). In a
+   * project's folder: `setAsideInFolder`.
    */
-  async setAside(task: TaskRow): Promise<string[]> {
-    return (await this.setAsideWork(task, { running: true })).files;
-  }
-
-  /**
-   * budget-resume: a cancelled task's work set aside, Undo bringing it back (`bringBack`). Its
-   * work in progress (`wipRef`: a pause's commit) and, for a run the cancel stopped
-   * (`running`), what the run changed since. In its own worktree of a repository: the branch
-   * goes back to where its work started, and a branch pushed with "Push unfinished work to
-   * GitHub" leaves the host (no pull request is open on it). In the project's folder, which
-   * every task shares: only while no later task built on it; else its files stay and `kept`
-   * says why ('"Y" built on it'). A paused task's cancel never touches what is uncommitted in
-   * the shared folder: that is no work of its.
-   */
-  async setAsideWork(task: TaskRow, opts: { running?: boolean } = {}): Promise<SetAsideResult> {
+  async setAsideWork(task: TaskRow): Promise<SetAsideResult> {
     const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
-    if (workspace) {
-      if (!hasGitFolder(workspace)) return { files: [], kept: null };
-      const aside = await this.setAsideInFolder(task, workspace, !!opts.running);
-      if (aside.files.length && !aside.kept) {
-        await this.moveDidRefs(workspace, task.id, DID_REFS, DID_ASIDE_REFS);
-        await this.noteFolderWork(task.id, null);
-      }
-      return aside;
-    }
+    if (workspace) return this.setAsideInFolder(task, workspace);
     const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
     if (!existsSync(join(dir, ".git"))) return { files: [], kept: null };
     return inWorktree(dir, () => this.setAsideInWorktree(task, dir));
-  }
-
-  /** W1: what a cancelled task's runs changed is not in the folder: nothing to take out of it. */
-  private async moveDidRefs(dir: string, taskId: string, from: string, to: string): Promise<void> {
-    const git = new GitOps({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
-    for (const r of await git.refsUnder(`${from}${taskId}/`)) {
-      await git.setRef(`${to}${r.ref.slice(from.length)}`, r.sha);
-      await git.setRef(r.ref, null);
-    }
   }
 
   /** Never fails what it follows: the row then offers what it did before. */
@@ -3984,6 +3886,59 @@ export class PrTaskExecutor implements TaskExecutor {
         error: errorMessage(e),
       }),
     );
+  }
+
+  /**
+   * W1 (ADR 0127): `fn` with the project's folder held and what a killed process left there ended
+   * first (`FolderWork.settle`); null when the folder is not there or has no history yet.
+   */
+  private async inFolder<T>(
+    dir: string | null,
+    fn: (work: FolderWork) => Promise<T>,
+  ): Promise<T | null> {
+    if (!dir || !existsSync(dir) || !hasGitFolder(dir)) return null;
+    return inWorktree(dir, async () => {
+      refuseForeignGit(dir);
+      const work = new FolderWork({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
+      for (const id of await work.settle(this.deps.folderSteps))
+        await this.noteFolderWork(id, "in");
+      return (await work.hasCommits()) ? fn(work) : null;
+    });
+  }
+
+  /** W1: at the app's start, the folder of a project: see `inFolder`. */
+  async settleFolder(dir: string): Promise<void> {
+    await this.inFolder(dir, async () => undefined);
+  }
+
+  /** W1: the person redoes a done task: a cancel of the redo leaves what they had accepted. */
+  async acceptWork(task: TaskRow): Promise<void> {
+    await this.inFolder((await this.deps.workspaceFor?.(task)) ?? null, (work) =>
+      work.acceptWork(task.id),
+    );
+  }
+
+  /**
+   * A cancel in a project's folder: what the task's runs changed and nobody accepted is taken out
+   * file by file (`FolderWork.setWorkAside`); what the person did there meanwhile stays.
+   */
+  private async setAsideInFolder(task: TaskRow, dir: string): Promise<SetAsideResult> {
+    const aside = await this.inFolder(dir, async (work) => {
+      const r = await work.setWorkAside({ id: task.id, title: titleOf(task) });
+      await this.noteFolderWork(task.id, await work.workState(task.id));
+      return r;
+    });
+    if (!aside) return { files: [], kept: null };
+    const other = aside.after ? await this.deps.store.task.get(aside.after) : null;
+    const names = aside.kept.map((k) => k.file);
+    const kept = aside.after
+      ? `"${other ? titleOf(other) : "another task"}" built on it`
+      : aside.stuck
+        ? `${aside.stuck} may be open in another program`
+        : names.length
+          ? `${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""} changed since`
+          : null;
+    return { files: aside.files, kept };
   }
 
   private async setAsideInWorktree(task: TaskRow, dir: string): Promise<SetAsideResult> {
@@ -4021,48 +3976,44 @@ export class PrTaskExecutor implements TaskExecutor {
     return { files: [...files].sort(), kept: null };
   }
 
-  private async setAsideInFolder(
-    task: TaskRow,
-    dir: string,
-    running: boolean,
-  ): Promise<SetAsideResult> {
-    const git = new GitOps({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
-    if (!(await git.hasCommits())) return { files: [], kept: null };
-    const title = task.title.replace(/\s+/g, " ").trim();
-    const files = new Set(
-      running
-        ? await git.setAside(setAsideRef(task.id), `Set aside: "${task.title}" was cancelled`)
-        : [],
-    );
-    const marker = await git.resolveRef(wipRef(task.id));
-    if (!marker) return { files: [...files].sort(), kept: null };
-    const later = (await git.isAncestor(marker)) ? await git.subjectsBetween(marker) : null;
-    const builtOn = later === null ? "another task" : builtOnBy(later);
-    if (builtOn) return { files: [...files].sort(), kept: `"${builtOn}" built on it` };
-    const taken = await git.applyCommitted(marker, `Set aside: "${title}" was cancelled`, {
-      reverse: true,
-    });
-    if (!taken.ok) return { files: [...files].sort(), kept: "its files changed since" };
-    await git.setRef(setAsideWipRef(task.id), marker);
-    await git.setRef(wipRef(task.id), null);
-    for (const f of taken.files) files.add(f);
-    return { files: [...files].sort(), kept: null };
-  }
-
   /**
-   * Undo of a cancel: what `setAsideWork` took out goes back. Its work in progress comes back as
-   * work in progress (in a repository, the branch as it was; in the project's folder, one commit
-   * "Work in progress: <title> (brought back)"), so its next run continues from it; what a
-   * stopped run changed comes back uncommitted on top. `conflict`: the folder changed since in
-   * the same places, and nothing is put back.
+   * Undo of a cancel: what `setAsideWork` took out goes back. In a repository the branch is as it
+   * was, and what a stopped run changed comes back uncommitted on top; its next run continues
+   * from it. `conflict`: the folder changed since in the same places, and nothing is put back. In
+   * a project's folder every file that still fits goes back, and `kept` names the others.
    */
   async bringBack(
     task: TaskRow,
-  ): Promise<{ result: "restored"; files: string[] } | { result: "missing" | "conflict" }> {
+  ): Promise<
+    | { result: "restored"; files: string[]; kept?: StayedFile[] }
+    | { result: "missing" | "conflict" | "stuck" }
+  > {
     const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
-    const dir = workspace ?? join(this.deps.worktreeRoot, safeSegment(task.id));
+    if (workspace) {
+      const back = await this.inFolder(workspace, async (work) => {
+        const r = await work.bringWorkBack({ id: task.id, title: titleOf(task) });
+        await this.noteFolderWork(task.id, await work.workState(task.id));
+        return r;
+      });
+      if (back?.result === "stuck") return { result: "stuck" };
+      if (back?.result !== "moved") return { result: "missing" };
+      if (!back.files.length && back.kept.length) return { result: "conflict" };
+      return {
+        result: "restored",
+        files: back.files,
+        ...(back.kept.length ? { kept: back.kept } : {}),
+      };
+    }
+    const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
     if (!hasGitFolder(dir)) return { result: "missing" };
-    const target = workspace ? null : await this.deps.repoFor(task);
+    return inWorktree(dir, () => this.bringBackInWorktree(task, dir));
+  }
+
+  private async bringBackInWorktree(
+    task: TaskRow,
+    dir: string,
+  ): Promise<{ result: "restored"; files: string[] } | { result: "missing" | "conflict" }> {
+    const target = await this.deps.repoFor(task);
     const git = target
       ? await this.gitFor(target, dir)
       : new GitOps({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
@@ -4070,25 +4021,18 @@ export class PrTaskExecutor implements TaskExecutor {
     const back = new Set<string>();
     const aside = await git.resolveRef(setAsideWipRef(task.id));
     if (aside) {
-      if (workspace) {
-        const title = task.title.replace(/\s+/g, " ").trim();
-        const r = await git.applyCommitted(`${aside}`, `${WIP_SUBJECT}${title} (brought back)`);
-        if (!r.ok) return { result: "conflict" };
-        for (const f of r.files) back.add(f);
-      } else {
-        if ((await git.status()).dirty) return { result: "conflict" };
-        await git.resetHard(aside);
-        for (const f of target ? await this.ownFiles(git, target) : []) back.add(f);
-        if (target && task.branch && (await this.deps.pushUnfinishedFor?.(task)))
-          await git
-            .push(task.branch, { force: true, defaultBranch: target.base })
-            .catch((e: unknown) =>
-              this.logger.warn("brought-back work in progress not pushed", {
-                taskId: task.id,
-                error: errorMessage(e),
-              }),
-            );
-      }
+      if ((await git.status()).dirty) return { result: "conflict" };
+      await git.resetHard(aside);
+      for (const f of target ? await this.ownFiles(git, target) : []) back.add(f);
+      if (target && task.branch && (await this.deps.pushUnfinishedFor?.(task)))
+        await git
+          .push(task.branch, { force: true, defaultBranch: target.base })
+          .catch((e: unknown) =>
+            this.logger.warn("brought-back work in progress not pushed", {
+              taskId: task.id,
+              error: errorMessage(e),
+            }),
+          );
       await git.setRef(wipRef(task.id), await git.headSha());
       await git.setRef(setAsideWipRef(task.id), null);
     }
@@ -4096,55 +4040,18 @@ export class PrTaskExecutor implements TaskExecutor {
     if (loose.result === "conflict")
       return back.size ? { result: "restored", files: [...back] } : loose;
     if (loose.result === "restored") for (const f of loose.files) back.add(f);
-    if (workspace && back.size) {
-      await this.moveDidRefs(workspace, task.id, DID_ASIDE_REFS, DID_REFS);
-      if ((await git.refsUnder(`${DID_REFS}${task.id}/`)).length)
-        await this.noteFolderWork(task.id, "in");
-    }
     return back.size ? { result: "restored", files: [...back].sort() } : { result: "missing" };
   }
 
   /**
-   * "Take this work out" in the project's folder (W1, ADR 0127): what each run of the task changed
-   * goes, newest first, and whatever was done to the same files since stays (`GitOps.takeBack`).
-   * The folder as it was is kept first, so `putBackInFolder` brings the work back. `busy` is asked
-   * with the folder held, so a task that starts meanwhile waits for this to end.
+   * "Take this work out" in the project's folder (W1, ADR 0127): `FolderWork.takeOut`. `busy` is
+   * asked with the folder held, so a task that starts meanwhile waits for this to end.
    */
   async takeOutOfFolder(
     task: TaskRow,
     busy: () => Promise<boolean> = async () => false,
   ): Promise<FolderWorkMoved> {
-    const runsOf = async (git: GitOps) =>
-      (await git.refsUnder(`${DID_REFS}${task.id}/`))
-        .map((r) => ({ ...r, n: Number(r.ref.split("/").pop()) }))
-        .sort((a, b) => b.n - a.n);
-    return this.moveFolderWork(task, busy, {
-      words: "taken out",
-      any: async (git) => !(await git.hasRef(outRef(task.id))) && (await runsOf(git)).length > 0,
-      move: async (git, title, done) => {
-        const runs = await runsOf(git);
-        const files = new Set<string>(done);
-        const kept = new Map<string, string | null>();
-        for (const r of runs) {
-          const beside = (p: string) => besideName(p, `before ${title}`);
-          const back = await git.takeBack(`${r.sha}~1`, r.sha, beside, done);
-          for (const f of back.files) files.add(f);
-          for (const k of back.kept) kept.set(k.file, k.beside ?? kept.get(k.file) ?? null);
-        }
-        for (const f of kept.keys()) files.delete(f);
-        const out = await git.commitAll(`Taken out: "${title}"`, { allowEmpty: true });
-        if (files.size) {
-          await git.setRef(outRef(task.id), out.sha);
-          await this.noteFolderWork(task.id, "out");
-        } else if (!kept.size) {
-          // The person undid all of it by hand already: nothing is left to offer.
-          for (const r of runs) await git.setRef(r.ref, null);
-          await this.noteFolderWork(task.id, null);
-        }
-        const first = runs.at(-1)?.sha as string;
-        return { files, kept, later: await this.laterOnTheSame(git, task.id, first, files) };
-      },
-    });
+    return this.moveFolderWork(task, busy, (work, t) => work.takeOut(t));
   }
 
   /** "Put it back": the work `takeOutOfFolder` took out, with what was done since kept. */
@@ -4152,99 +4059,22 @@ export class PrTaskExecutor implements TaskExecutor {
     task: TaskRow,
     busy: () => Promise<boolean> = async () => false,
   ): Promise<FolderWorkMoved> {
-    return this.moveFolderWork(task, busy, {
-      words: "put back",
-      any: (git) => git.hasRef(outRef(task.id)),
-      move: async (git, title, done) => {
-        const out = await git.resolveRef(outRef(task.id));
-        const beside = (p: string) => besideName(p, `with ${title}`);
-        const back = await git.takeBack(`${out}~1`, `${out}`, beside, done);
-        const files = new Set([...done, ...back.files]);
-        const put = await git.commitAll(`Put back: "${title}"`, { allowEmpty: true });
-        // Nothing of it fits any more: it stays out, and can be tried again.
-        if (files.size || !back.kept.length) {
-          await git.setRef(outRef(task.id), null);
-          // What can be taken out again is what came back.
-          for (const r of await git.refsUnder(`${DID_REFS}${task.id}/`))
-            await git.setRef(r.ref, null);
-          if (files.size) await git.setRef(didRef(task.id, 1), put.sha);
-          await this.noteFolderWork(task.id, files.size ? "in" : null);
-        }
-        return { files, kept: new Map(back.kept.map((k) => [k.file, k.beside])), later: [] };
-      },
-    });
+    return this.moveFolderWork(task, busy, (work, t) => work.putBack(t));
   }
 
-  /** The tasks whose work in the folder came after `sha` and changed one of `files`. */
-  private async laterOnTheSame(
-    git: GitOps,
-    taskId: string,
-    sha: string,
-    files: ReadonlySet<string>,
-  ): Promise<string[]> {
-    const out = new Set<string>();
-    for (const c of await git.changesUnder(DID_REFS)) {
-      const other = c.ref.slice(DID_REFS.length).split("/")[0] as string;
-      if (other === taskId || out.has(other) || !c.files.some((f) => files.has(f))) continue;
-      if (await git.hasRef(outRef(other))) continue;
-      if (await git.isAncestor(`${sha}~1`, `${c.sha}~1`)) out.add(other);
-    }
-    return [...out];
-  }
-
-  /**
-   * One move in the project's folder, all or nothing: the folder as it is is committed first, and
-   * goes back to that when a file cannot be written (on Windows, one open in another program).
-   * One the process died in is ended by the next press: that commit is still the last one then,
-   * and `done` holds the files that were moved already.
-   */
   private async moveFolderWork(
     task: TaskRow,
     busy: () => Promise<boolean>,
-    way: {
-      words: string;
-      any: (git: GitOps) => Promise<boolean>;
-      move: (
-        git: GitOps,
-        title: string,
-        done: ReadonlySet<string>,
-      ) => Promise<{ files: Set<string>; kept: Map<string, string | null>; later: string[] }>;
-    },
+    move: (work: FolderWork, t: { id: string; title: string }) => Promise<FolderWorkMoved>,
   ): Promise<FolderWorkMoved> {
     const dir = (await this.deps.workspaceFor?.(task)) ?? null;
-    if (!dir || !hasGitFolder(dir)) return { result: "nothing" };
-    return inWorktree(dir, async () => {
+    const moved = await this.inFolder(dir, async (work): Promise<FolderWorkMoved> => {
       if (await busy()) return { result: "busy" };
-      refuseForeignGit(dir);
-      const git = new GitOps({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
-      if (!(await git.hasCommits()) || !(await way.any(git))) return { result: "nothing" };
-      const title = titleOf(task);
-      const before = `The folder before "${title}" was ${way.words}`;
-      let done = new Set<string>();
-      if ((await git.headSubject()) === before) {
-        await git.stageAll();
-        done = new Set(await git.stagedFiles());
-      } else await git.commitAll(before, { allowEmpty: true });
-      try {
-        const moved = await way.move(git, title, done);
-        return {
-          result: "moved",
-          files: [...moved.files].filter((f) => !moved.kept.has(f)).sort(),
-          kept: [...moved.kept].map(([file, beside]) => ({ file, beside })),
-          later: moved.later,
-        };
-      } catch (e) {
-        this.logger.warn("work not moved in the folder", {
-          taskId: task.id,
-          error: errorMessage(e),
-        });
-        if (!done.size && (await git.headSubject()) === before) {
-          await git.stageAll();
-          await git.resetHard("HEAD");
-        }
-        return { result: "stuck" };
-      }
+      const r = await move(work, { id: task.id, title: titleOf(task) });
+      if (r.result === "moved") await this.noteFolderWork(task.id, await work.workState(task.id));
+      return r;
     });
+    return moved ?? { result: "nothing" };
   }
 
   /**
@@ -4259,19 +4089,75 @@ export class PrTaskExecutor implements TaskExecutor {
    */
   private async inWorkspace(ctx: ExecuteCtx, dir: string): Promise<TaskExecutionResult> {
     const { task } = ctx;
+    const steps = this.deps.folderSteps;
+    // The workspace's own commits (a baseline per run) never depend on the person's git
+    // setup: many machines have no user.name / user.email, and git refuses to commit without
+    // them (found by Windows CI).
+    const work = new FolderWork({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
     // W1: a Take this work out (or Put it back) going on in the folder ends first; one pressed
     // from now on finds this task at work and is refused.
-    await inWorktree(dir, async () => undefined);
+    const started = await inWorktree(dir, async () => {
+      await this.prepareWorkspace(work, dir);
+      for (const id of await work.settle(steps)) await this.noteFolderWork(id, "in");
+      // What a cancel set aside and its Undo could not put back then (a file was open elsewhere).
+      if (await work.hasRef(setAsideRef(task.id)))
+        await work.bringWorkBack({ id: task.id, title: titleOf(task) });
+      return work.startRun({ id: task.id, title: titleOf(task) }, steps);
+    });
+    const inner = this.deps.inner.withWorktree
+      ? this.deps.inner.withWorktree(dir)
+      : this.deps.inner;
+    let changes: RunChanges = { files: [], others: [], shared: [], uncovered: [] };
+    let nested: string[] = [];
+    // W1 (ADR 0127): the run's change as a commit of its own, however the run ended, so a review
+    // reads it (not the folder, which the person works in too) and it can be taken out. What the
+    // person changed in the folder while the run worked is no work of the task.
+    const readChanges = async (reviewed: boolean, message?: string): Promise<void> => {
+      try {
+        changes = await inWorktree(dir, () =>
+          work.endRun(started, steps, { reviewed, ...(message ? { message } : {}) }),
+        );
+        await this.noteFolderWork(task.id, await work.workState(task.id));
+        nested = await work.nestedRepositories();
+      } catch (e) {
+        // The change set is evidence for the critic; a git failure here never fails the work.
+        this.logger.warn("workspace change set not read", {
+          taskId: task.id,
+          error: errorMessage(e),
+        });
+      }
+    };
+    let result: TaskExecutionResult;
+    try {
+      result = await inner.execute(ctx);
+    } catch (e) {
+      await readChanges(false, `Stopped: "${titleOf(task)}"`);
+      throw e;
+    }
+    const reviewed = result.outcome === "done" || result.outcome === "in_review";
+    await readChanges(reviewed, reviewed ? undefined : workInProgressMessage(task, result));
+    return {
+      ...result,
+      summary: withUncovered(
+        withNestedRepositories(
+          withOthersFiles(result.summary, changes.others, changes.shared),
+          nested,
+        ),
+        changes.uncovered,
+      ),
+      worktree: dir,
+      ...(changes.files.length ? { changedFiles: changes.files } : {}),
+    };
+  }
+
+  /** The folder a run works in, with its history ready. */
+  private async prepareWorkspace(git: FolderWork, dir: string): Promise<void> {
     // W1 (ADR 0127): the person's own folder is never made, and gets no file of Forerunner's.
     const persons = historyOutside(dir) !== null;
     if (!persons) mkdirSync(dir, { recursive: true });
     // U-114: a `.git` that is not a folder of its own (a run's command can leave one) is refused
     // before git or Forerunner writes through it.
     refuseForeignGit(dir);
-    // The workspace's own commits (a baseline per run) never depend on the person's git
-    // setup: many machines have no user.name / user.email, and git refuses to commit without
-    // them (found by Windows CI).
-    const git = new GitOps({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
     if (!hasGitFolder(dir)) await git.init("main");
     if (persons) prepareOutsideHistory(dir);
     else ensureWorkspaceGitignore(dir);
@@ -4287,126 +4173,6 @@ export class PrTaskExecutor implements TaskExecutor {
         error: errorMessage(e),
       }),
     );
-    const before = snapshotSubject(task);
-    // budget-resume: the task's own work in progress (its pause's commit), while no later task
-    // built on it, stays out of this snapshot: its files go back into this run's change set, so
-    // the critic reviews the whole work. Otherwise the snapshot takes everything, as before.
-    const keepOut = await this.ownWorkInProgress(git, task);
-    await git.setRef(wipRef(task.id), null);
-    // Another task's work in progress in the folder: this run's snapshot is made even when
-    // nothing changed, so a cancel of that task knows this one built on it.
-    const othersPaused = (await git.hasCommits())
-      ? (await git.refsUnder("refs/forerunner/wip/")).length > 0
-      : false;
-    const snapshot = keepOut
-      ? await git.commitAllExcept(
-          `${before}\n\nIts work in progress (${keepOut.files.slice(0, 5).join(", ")}${keepOut.files.length > 5 ? ", ..." : ""}) is kept out of this snapshot: its review reads the whole work.`,
-          keepOut,
-        )
-      : await git.commitAll(before, { allowEmpty: othersPaused || !(await git.hasCommits()) });
-    // L3-run-11: the snapshot is found by its ref, as its "(task <id>)" message found it before.
-    if (snapshot.committed) {
-      await git.setRef(snapshotRef(task.id), snapshot.sha);
-      if (!(await git.hasRef(firstSnapshotRef(task.id))))
-        await git.setRef(firstSnapshotRef(task.id), snapshot.sha);
-    }
-    const inner = this.deps.inner.withWorktree
-      ? this.deps.inner.withWorktree(dir)
-      : this.deps.inner;
-    let changedFiles: string[] = [];
-    let others: string[] = [];
-    let nested: string[] = [];
-    const startedMs = Date.now();
-    // Before this run's own `finally`: a run a cancel stopped ends in a throw, and what the
-    // person changed meanwhile must be theirs before the cancel sets the run's work aside.
-    let shared: string[] = [];
-    let made: ReadonlyMap<string, StoredFile> = new Map();
-    const readChanges = async (stopped = false): Promise<void> => {
-      await git.stageAll();
-      changedFiles = await git.stagedFiles();
-      nested = await git.nestedRepositories();
-      // W1 (ADR 0127): what the person changed in the folder while the run worked is no work of
-      // the task: it goes into the history as theirs, so no review judges it and neither a cancel
-      // nor Take this work out touches it.
-      const theirs = this.deps.changedByOthers?.(dir, changedFiles, startedMs);
-      if (!theirs) return;
-      const words = `Changed by you during "${titleOf(task)}"`;
-      others = theirs.files;
-      ({ parts: shared, made } = await git.commitTheirs(theirs, words, { stopped }));
-      changedFiles = await git.stagedFiles();
-    };
-    let result: TaskExecutionResult;
-    try {
-      result = await inner.execute(ctx);
-    } catch (e) {
-      await readChanges(true).catch((err: unknown) =>
-        this.logger.warn("what the person changed during a stopped run was not kept apart", {
-          taskId: task.id,
-          error: errorMessage(err),
-        }),
-      );
-      throw e;
-    }
-    try {
-      await readChanges();
-      // W1: kept apart from HEAD, so the critic still reads it as the run's change.
-      if (changedFiles.length) {
-        // A run after its work was taken out starts anew: that work is not in the folder.
-        if (await git.hasRef(outRef(task.id))) {
-          for (const r of await git.refsUnder(`${DID_REFS}${task.id}/`))
-            await git.setRef(r.ref, null);
-          await git.setRef(outRef(task.id), null);
-        }
-        const n = (await git.refsUnder(`${DID_REFS}${task.id}/`)).map((r) =>
-          Number(r.ref.split("/").pop()),
-        );
-        const ref = didRef(task.id, Math.max(0, ...n) + 1);
-        await git.keepStaged(ref, `Done: "${titleOf(task)}"`, made);
-        await this.noteFolderWork(task.id, "in");
-      }
-    } catch (e) {
-      // The change set is evidence for the critic; a git failure here never fails the work.
-      this.logger.warn("workspace change set not read", {
-        taskId: task.id,
-        error: errorMessage(e),
-      });
-    }
-    // budget-resume: a pause leaves the run's work as its own commit in the folder, so the next
-    // task's snapshot (or the session's commit at its end) does not take it in as everyone's
-    // starting point, and a cancel can set it aside while nothing built on it.
-    if (result.outcome === "paused" && changedFiles.length) {
-      try {
-        await git.commitAll(workInProgressMessage(task, result));
-        await git.setRef(wipRef(task.id), await git.headSha());
-      } catch (e) {
-        this.logger.warn("work in progress not committed in the folder", {
-          taskId: task.id,
-          error: errorMessage(e),
-        });
-      }
-    }
-    return {
-      ...result,
-      summary: withNestedRepositories(withOthersFiles(result.summary, others, shared), nested),
-      worktree: dir,
-      ...(changedFiles.length ? { changedFiles } : {}),
-    };
-  }
-
-  /**
-   * A folder's work in progress of `task` (`wipRef`) that no later task built on: the commit's
-   * parent and its files, for `commitAllExcept`. Null when it has none, or something built on it.
-   */
-  private async ownWorkInProgress(
-    git: GitOps,
-    task: TaskRow,
-  ): Promise<{ rev: string; files: string[] } | null> {
-    if (!(await git.hasCommits())) return null;
-    const marker = await git.resolveRef(wipRef(task.id));
-    if (!marker || !(await git.isAncestor(marker))) return null;
-    if (builtOnBy(await git.subjectsBetween(marker))) return null;
-    const files = await git.filesBetween(`${marker}~1`, marker);
-    return files.length ? { rev: `${marker}~1`, files } : null;
   }
 
   /**

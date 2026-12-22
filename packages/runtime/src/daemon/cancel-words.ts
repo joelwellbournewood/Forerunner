@@ -53,6 +53,8 @@ export function cancelledWorkWords(
   kind: CancelWorkKind,
   kept?: string | null,
   pr?: number | null,
+  /** Some of it was set aside, and `kept` says why the rest stays. */
+  partly?: boolean,
 ): string {
   switch (kind) {
     case "run":
@@ -64,8 +66,10 @@ export function cancelledWorkWords(
     case "review_pull_request":
       return `its review stopped; ${staysOpen(pr)}`;
     case "paused":
+      if (kept && partly)
+        return `its work so far is set aside; Undo brings it back. Some of it stays: ${kept}.`;
       return kept
-        ? `its files stay in the folder: ${kept}.`
+        ? `its files stay in the folder: ${kept}. Take this work out removes them.`
         : "its work so far is set aside; Undo brings it back.";
   }
 }

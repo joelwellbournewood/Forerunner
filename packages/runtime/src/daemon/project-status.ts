@@ -27,6 +27,7 @@ import {
 import type { ProjectCard, TaskDisplay } from "./api-types.ts";
 import type { HeldByOther } from "./held-by-others.ts";
 import { outerLimitHold } from "./held-words.ts";
+import { TAKEN_OUT_LABEL } from "./take-out-words.ts";
 import { TASK_PROPOSAL_KEY } from "./task-proposal-words.ts";
 import {
   cardKindOf,
@@ -731,7 +732,9 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // Merge ("Taken out in #9 (waiting for you to merge)") is counted with the pull requests that
     // wait for Merge, as the Overview lists it; only one that is merged counts as taken out.
     // Before, it counted as taken out and nothing waited, by the line.
-    const takenOut = labels.filter((l) => /^Taken out in #\d+$/.test(l)).length;
+    const takenOut = labels.filter(
+      (l) => l === TAKEN_OUT_LABEL || /^Taken out in #\d+$/.test(l),
+    ).length;
     const takeOutPrs = labels.filter((l) => /^Taken out in #\d+ \(/.test(l)).length;
     // W8a-left-8: one rule for the header and the Overview's group: the task pull requests and
     // the docs pull requests that wait for the person's Merge (before: tasks only, so the header

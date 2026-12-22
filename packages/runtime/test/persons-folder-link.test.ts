@@ -9,14 +9,16 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import { dirname, join, keepHistoryOutside, run, SystemClock } from "@forerunner/platform";
 import { openStore } from "@forerunner/state";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ToolExecutionContext, ToolSpec } from "../src/agent/tools.ts";
 import { fileTools } from "../src/daemon/tools.ts";
 import { folderLinkRefusal, linkedFolderHold } from "../src/loop/project-folder.ts";
 import { gitConstraints } from "../src/session/executor.ts";
 import { SkillCopies } from "../src/skills/copy-in.ts";
+import { typedLink } from "../src/sources/locators.ts";
 import { RepositoryUse } from "../src/sources/repository-use.ts";
 
 /**
@@ -121,6 +123,88 @@ describe("the folder a project is linked to (W1)", () => {
       await expect(use.check([dirname(dir)])).rejects.toThrow("holds your whole home folder");
     } finally {
       await store.close();
+    }
+  });
+});
+
+describe("a link as people type it (W1)", () => {
+  async function check(link: string, home: string, projects: string[] = []) {
+    const store = await openStore({ url: "sqlite::memory:" });
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("USERPROFILE", home);
+    try {
+      for (const [i, repo] of projects.entries())
+        await store.project.insert({ name: `Shop ${i}`, repos: [repo] });
+      const use = new RepositoryUse({ store, clock: new SystemClock(), host: async () => null });
+      return await use.check([link]).then(
+        () => "taken",
+        (e: Error) => e.message,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      await store.close();
+    }
+  }
+
+  it("quotes, a file: address and ~ are read as the folder they name", () => {
+    const dir = folder();
+    for (const t of [`"${dir}"`, `'${dir}'`, `“${dir}”`, ` ${dir} `, pathToFileURL(dir).href])
+      expect(typedLink(t), t).toBe(dir);
+    expect(typedLink("~/Mein Büro", dirname(dir))).toBe(join(dirname(dir), "Mein Büro"));
+    expect(typedLink("~", dir)).toBe(dir);
+    expect(typedLink("https://github.com/ada/shop")).toBe("https://github.com/ada/shop");
+  });
+
+  it("a name or a path that is not a full one is refused with the folder it may mean", async () => {
+    const dir = folder("Bookshop");
+    const home = dirname(dirname(dir));
+    expect(await check("Bookshop", home)).toBe(
+      "\"Bookshop\" is not a GitHub repository's address, and not the full path of a folder on this computer. Copy the address from GitHub, or the folder's path from your file manager.",
+    );
+    expect(await check("Bookshop", dirname(dir))).toContain(
+      `If you mean the folder "${dir}", give that path.`,
+    );
+    expect(await check("./Bookshop", dirname(dir))).toContain("not the full path of a folder");
+    // It reads as a repository of the account "Work", and it is a folder of that name too.
+    mkdirSync(join(home, "Work", "Bookshop"), { recursive: true });
+    expect(await check("Work/Bookshop", home)).toBe(
+      `"Work/Bookshop" could be a GitHub repository or your folder "${join(home, "Work", "Bookshop")}". For the folder, give that path; for the repository, give https://github.com/Work/Bookshop.`,
+    );
+    expect(await check("Work/Other", home)).toBe("taken");
+    expect(await check("https://github.com/Work/Bookshop", home)).toBe("taken");
+  });
+
+  it("a folder inside, or around, another project's folder is refused as that", async () => {
+    const dir = folder();
+    mkdirSync(join(dir, "img"));
+    expect(await check(join(dir, "img"), "/nowhere", [dir])).toBe(
+      'This folder is inside the folder of the project "Shop 0", so agents of both would change the same files. Open that project, or link a folder outside it.',
+    );
+    expect(await check(dirname(dir), "/nowhere", [dir])).toBe(
+      'This folder holds the folder of the project "Shop 0", so agents of both would change the same files. Link a folder that does not hold it.',
+    );
+    expect(await check(dir, "/nowhere", [dir])).toContain("This folder is already used by");
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "a folder of the computer's own system is refused",
+    async () => {
+      expect(await folderLinkRefusal("/etc")).toBe(
+        '"/etc" belongs to the computer\'s own system. Link the folder of one project, so agents cannot change anything else.',
+      );
+      expect(await folderLinkRefusal("/usr/share")).toContain("the computer's own system");
+    },
+  );
+
+  it("a folder that cannot be looked through is not taken", async () => {
+    const dir = folder();
+    vi.stubEnv("PATH", "/nowhere");
+    try {
+      expect(await folderLinkRefusal(dir).catch(() => "threw")).toBe(
+        `Forerunner could not look through "${dir}", so it was not linked. Check that you can open every folder in it, then try again.`,
+      );
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 });

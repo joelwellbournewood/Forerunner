@@ -16664,15 +16664,23 @@ are kept as a unit case in "an outer limit's start line is whole".
 - *Which folder not.* `folderLinkRefusal` at every link (`RepositoryUse.check`, cause
   `folder_refused`), `linkedFolderHold` before every run and every take-out (the drive may be gone).
 - *Who wrote what.* `loop/folder-writers.ts`: `DaemonHooks` tells `FolderWriters` when a step that
-  can write begins and ends; `WRITES_ONE_FILE` names the tools of both drivers that write only the
+  can write begins and ends (a failed one too: `toolCallFailed`, from Claude Code's
+  `PostToolUseFailure`); `WRITES_ONE_FILE` names the tools of both drivers that write only the
   file they name, everything else counts as a command. A new tool that writes one file belongs in
-  that set. `others()` answers whole files and shared ones; `GitOps.commitTheirs` puts the person's
-  part into the history before the review reads the diff.
+  that set. It is the executor's `folderSteps` port: `begin`, `end` (whole files of the person's,
+  shared ones with each change of theirs, files `.gitignore` names) and `recover`, for a run the app
+  died in, from the copies it kept in the history folder's `forerunner-run/<task>`.
+- *What a run changed.* `FolderWork` (capabilities, `githost/folder-work.ts`): `startRun`, `endRun`
+  and `settle`, which ends what a killed process left (at the daemon's start, and first in every
+  other use of the folder). `GitDiffPort` reads the run's commit, never the live folder. Every use
+  holds the folder's lock (`inWorktree`).
 - *Reading before writing.* `daemon/tools.ts` `SeenFiles`: `write_file` in a person's folder.
 - *Take this work out, Put it back.* `TaskTakeOut` (`loop/take-out.ts`) answers both routes
   (`POST /tasks/:id/take-out`, `POST /tasks/:id/put-back`); the engine is
-  `PrTaskExecutor.takeOutOfFolder` / `putBackInFolder` over `GitOps.takeBack`. What each run
-  changed is kept at `refs/forerunner/did/<task>/<n>` in the folder's history. The sentences are
+  `PrTaskExecutor.takeOutOfFolder` / `putBackInFolder` over `FolderWork.takeOut` / `putBack`, and a
+  cancel and its Undo are `setWorkAside` / `bringWorkBack` there. All four go through `move`, the
+  only code that writes the person's files: change it with care, and read its comment first. The
+  refs are listed in `githost/task-refs.ts`. The sentences are
   `daemon/take-out-words.ts`'s. Quit waits for one going on (`finishing: folder`).
 - *The brief.* `OWN_FOLDER_BRIEF_LINES` (`session/executor.ts`). The review checks no standard
   documents in a person's folder.

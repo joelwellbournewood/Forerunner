@@ -264,6 +264,7 @@ import {
 } from "@forerunner/runtime/daemon/start-words";
 import {
   folderBusySentence,
+  folderNothingSentence,
   folderPutBackSentence,
   folderTakenOutSentence,
   quoted,
@@ -2878,6 +2879,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         ...(repositoryOf(state.projects.find((p) => p.id === r.projectId)?.repos ?? [])
           ? { projectRepository: true }
           : {}),
+        // W1 (ADR 0127), as the daemon: the plan's documents go in the folder the person linked.
+        ...(recordPlaceOfFake(state.projects.find((p) => p.id === r.projectId)?.repos) === "folder"
+          ? { ownFolder: true }
+          : {}),
         // fixup-w8-l4-leftovers-chat (W8a-left-11, -24), as the daemon's `recordPlaceOf`: a
         // person-questions card's body says its decision record is kept in the app, not in the
         // repository (or the folder you linked), for a project linked to one.
@@ -4799,6 +4804,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const title = quoted(task.title);
     // W1 (ADR 0127): work done in the project's folder leaves it at once.
     if (state.taskMeta.folderWork.get(task.id) === "in") return movedInFolder(c, task, "out");
+    const repos = state.projects.find((p) => p.id === task.projectId)?.repos;
+    if (!task.prUrl && recordPlaceOfFake(repos) !== "repository" && !record)
+      return refused(folderNothingSentence(task.title));
     if (task.status !== "done")
       return refused(`${title} is not done, so it has no merged work to take out.`);
     if (record?.take_out_state === "open" && record.take_out_pr_number)
@@ -9776,7 +9784,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const project = resolved.project;
       if ((project.repos ?? []).length > 0)
         return refuse(
-          `${project.name} already has a repository (${project.repos?.[0]}); one is created only for a project without one`,
+          recordPlaceOfFake(project.repos) === "folder"
+            ? `${project.name} works in your own folder (${project.repos?.[0]}); a repository cannot be created for it yet`
+            : `${project.name} already has a repository (${project.repos?.[0]}); one is created only for a project without one`,
         );
       const isPrivate = params.private !== false;
       const owner = typeof params.owner === "string" && params.owner ? params.owner : "alice";

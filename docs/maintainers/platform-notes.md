@@ -125,6 +125,15 @@ Before (the real-model check on 7fd4024d) a Python task's pull request carried `
 `apps/ui/test/real-daemon-command-leftovers.test.ts` (the bench knob `FORERUNNER_BENCH_CACHES`
 makes the stand-in coder's matching task leave both caches beside its work; testing.md).
 
+### The history of a person's own folder (`src/folder-history.ts`, U-118, ADR 0127)
+
+A project can work in a folder of the person's; its history is then a git folder in Forerunner's
+own data. `keepHistoryOutside(folder, gitDir)` names it, in memory, at every start; every place that
+runs git in a project's folder asks `gitEnvOf(folder)` for the environment (`GIT_DIR`,
+`GIT_WORK_TREE`; empty for a folder with its own `.git`), and `gitFolderOf` / `hasGitFolder` instead
+of looking for `.git`. `run()` reads a command's output with a `StringDecoder`, so a letter of two
+bytes cut between two chunks is that letter (a diff with "März" was garbled now and then).
+
 ### Names Windows cannot hold (`src/windows-names.ts`, U-110 W8j-wf-wincopy)
 
 One set of rules for the names Windows cannot hold as files, used by the skills reader (SK-14,

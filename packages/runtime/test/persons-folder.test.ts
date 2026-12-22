@@ -1,16 +1,26 @@
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { GitOps, MemoryGitHost, PrTaskExecutor } from "@forerunner/capabilities";
-import { join, run } from "@forerunner/platform";
+import {
+  type FolderSteps,
+  FolderWork,
+  HISTORY_MAX_FILE_BYTES,
+  MemoryGitHost,
+  PrTaskExecutor,
+} from "@forerunner/capabilities";
+import { dirname, join, run } from "@forerunner/platform";
+import type { TaskExecutionResult } from "@forerunner/runtime";
 import type { TaskRow } from "@forerunner/state";
 import { openStore, type StateStore } from "@forerunner/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -44,6 +54,12 @@ const git = async (cwd: string, ...args: string[]) =>
       env: { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined },
     })
   ).stdout;
+
+/** `FolderSteps` for a run in which Ada changed these files, and no step of it. */
+const othersAre = (files: string[]): FolderSteps => {
+  const by = async () => ({ files, shared: [], hidden: [], unseen: [] });
+  return { begin: async () => undefined, end: by, recover: by };
+};
 
 /** Ada's folder with a page in it, and a project linked to it. */
 async function world(opts: { git?: boolean } = {}) {
@@ -89,10 +105,8 @@ async function world(opts: { git?: boolean } = {}) {
       repoFor: async () => null,
       workspaceFor: async () => projectFolderOf(projectsRoot, project),
       workspaceHold: async () => linkedFolderHold(project),
-      ...(o.others ? { changedByOthers: () => ({ files: o.others ?? [], shared: [] }) } : {}),
-      ...(o.writers
-        ? { changedByOthers: (dir, files, since) => o.writers?.others(dir, files, since) as never }
-        : {}),
+      ...(o.others ? { folderSteps: othersAre(o.others) } : {}),
+      ...(o.writers ? { folderSteps: o.writers } : {}),
       folderWorkIs: (id, state) => store.task.setFolderWork(id, state),
       worktreeRoot: join(root, "worktrees"),
     }).execute({
@@ -107,17 +121,19 @@ async function world(opts: { git?: boolean } = {}) {
 }
 
 /** The executor as the daemon has it between runs: for a cancel, or Take this work out. */
-const executorOf = (w: Awaited<ReturnType<typeof world>>) =>
-  new PrTaskExecutor({
-    store: w.store,
-    clock: harness().clock,
-    host: new MemoryGitHost("ada"),
-    inner: { execute: async () => ({ outcome: "done", summary: "", costUsdMicro: 0 }) },
-    repoFor: async () => null,
-    workspaceFor: async () => projectFolderOf(w.projectsRoot, w.project),
-    folderWorkIs: (id, state) => w.store.task.setFolderWork(id, state),
-    worktreeRoot: join(w.root, "worktrees"),
-  });
+const executorDeps = (
+  w: Awaited<ReturnType<typeof world>>,
+): ConstructorParameters<typeof PrTaskExecutor>[0] => ({
+  store: w.store,
+  clock: harness().clock,
+  host: new MemoryGitHost("ada"),
+  inner: { execute: async () => ({ outcome: "done", summary: "", costUsdMicro: 0 }) },
+  repoFor: async () => null,
+  workspaceFor: async () => projectFolderOf(w.projectsRoot, w.project),
+  folderWorkIs: (id, state) => w.store.task.setFolderWork(id, state),
+  worktreeRoot: join(w.root, "worktrees"),
+});
+const executorOf = (w: Awaited<ReturnType<typeof world>>) => new PrTaskExecutor(executorDeps(w));
 /** Where the task's work is, as its row and its drawer read it. */
 const where = async (w: Awaited<ReturnType<typeof world>>, t: TaskRow) =>
   (await w.store.task.mustGet(t.id)).folder_work;
@@ -207,12 +223,30 @@ describe("a project linked to the person's own folder works in that folder (W1)"
     expect(existsSync(join(w.folder, ".gitignore"))).toBe(false);
   });
 
+  it.skipIf(process.platform === "win32")(
+    "a file whose name has quotes, a line end or a backslash goes out and comes back like any other",
+    async () => {
+      const w = await world();
+      const names = ['a "b".txt', "c\\d.txt", "e\nf.txt"];
+      const t = await w.task("Odd names");
+      const result = await w.work(t, (dir) => {
+        for (const n of names) writeFileSync(join(dir, n), "1\n");
+      });
+      expect([...(result.changedFiles ?? [])].sort()).toEqual([...names].sort());
+      const ex = executorOf(w);
+      expect(await ex.takeOutOfFolder(t)).toMatchObject({ result: "moved" });
+      expect(names.filter((n) => existsSync(join(w.folder, n)))).toEqual([]);
+      expect(await ex.putBackInFolder(t)).toMatchObject({ result: "moved" });
+      expect(names.filter((n) => existsSync(join(w.folder, n)))).toEqual(names);
+    },
+  );
+
   it("a cancelled task's work is taken out of the folder, and Undo brings it back", async () => {
     const w = await world();
     const t = await w.task("Add a footer");
     await w.work(t, (dir) => writeFileSync(join(dir, "footer.html"), "Hi\n", "utf8"));
     const exec = executorOf(w);
-    expect(await exec.setAside(t)).toEqual(["footer.html"]);
+    expect((await exec.setAsideWork(t)).files).toEqual(["footer.html"]);
     expect(existsSync(join(w.folder, "footer.html"))).toBe(false);
     expect(await exec.bringBack(t)).toEqual({ result: "restored", files: ["footer.html"] });
     expect(readFileSync(join(w.folder, "footer.html"), "utf8")).toBe("Hi\n");
@@ -268,6 +302,7 @@ describe("Take this work out, in the project's folder (W1)", () => {
       kept: [],
       // It changed index.html after this one: the answer names it, to be checked.
       later: [foot.id],
+      left: [],
     });
     expect(read(w, "index.html")).toBe(page([...top, "<footer/>"]));
     expect(existsSync(join(w.folder, "img"))).toBe(false);
@@ -295,8 +330,9 @@ describe("Take this work out, in the project's folder (W1)", () => {
     expect(await executorOf(w).takeOutOfFolder(t)).toEqual({
       result: "moved",
       files: [],
-      kept: [{ file: "index.html", beside: "index (before Say hello).html" }],
+      kept: [{ file: "index.html", why: "lines", beside: "index (before Say hello).html", by: [] }],
       later: [],
+      left: [],
     });
     // Nothing left the folder, so nothing says it did.
     expect(await where(w, t)).toBe("in");
@@ -360,7 +396,7 @@ describe("Take this work out, in the project's folder (W1)", () => {
     const t = await w.task("Add a page");
     await w.work(t, (dir) => writeFileSync(join(dir, "a.html"), "a\n"));
     const ex = executorOf(w);
-    await ex.setAside(t);
+    await ex.setAsideWork(t);
     expect(await ex.takeOutOfFolder(t)).toEqual({ result: "nothing" });
     expect(await where(w, t)).toBeNull();
     await ex.bringBack(t);
@@ -404,10 +440,13 @@ describe("Take this work out, in the project's folder (W1)", () => {
     await w.work(t, (dir) => {
       for (const f of ["about.html", "index.html"]) writeFileSync(join(dir, f), "new\n");
     });
-    const real = Reflect.get(GitOps.prototype, "writeBlob") as (...a: unknown[]) => Promise<void>;
+    const real = Reflect.get(FolderWork.prototype, "writeHere") as (...a: unknown[]) => boolean;
     let writes = 0;
-    const spy = vi.spyOn(GitOps.prototype as unknown as { writeBlob: typeof real }, "writeBlob");
-    spy.mockImplementation(async function (this: unknown, ...a: unknown[]) {
+    const spy = vi.spyOn(
+      FolderWork.prototype as unknown as { writeHere: typeof real },
+      "writeHere",
+    );
+    spy.mockImplementation(function (this: unknown, ...a: unknown[]) {
       if (++writes === 2) throw new Error("EBUSY: resource busy or locked");
       return real.apply(this, a);
     });
@@ -418,7 +457,7 @@ describe("Take this work out, in the project's folder (W1)", () => {
     const { w, t, spy } = await stuckWorld();
     writeFileSync(join(w.folder, "mine.txt"), "Ada's\n");
     const ex = executorOf(w);
-    expect(await ex.takeOutOfFolder(t)).toEqual({ result: "stuck" });
+    expect(await ex.takeOutOfFolder(t)).toEqual({ result: "stuck", file: "index.html" });
     for (const f of ["about.html", "index.html"]) expect(read(w, f)).toBe("new\n");
     expect(read(w, "mine.txt")).toBe("Ada's\n");
     expect(await where(w, t)).toBe("in");
@@ -429,11 +468,14 @@ describe("Take this work out, in the project's folder (W1)", () => {
 
   it("one the app died in is finished by the next press, and Put it back brings all of it back", async () => {
     const { w, t, spy } = await stuckWorld();
-    const reset = vi.spyOn(GitOps.prototype, "resetHard").mockRejectedValue(new Error("killed"));
+    const undo = vi.spyOn(FolderWork.prototype as unknown as { undoMove: () => void }, "undoMove");
+    undo.mockImplementation(() => {
+      throw new Error("killed");
+    });
     await expect(executorOf(w).takeOutOfFolder(t)).rejects.toThrow("killed");
     expect([read(w, "about.html"), read(w, "index.html")]).toEqual(["about\n", "new\n"]);
     spy.mockRestore();
-    reset.mockRestore();
+    undo.mockRestore();
     const ex = executorOf(w);
     expect(await ex.takeOutOfFolder(t)).toMatchObject({
       files: ["about.html", "index.html"],
@@ -561,73 +603,128 @@ describe("Take this work out and Put it back, as the app answers them (W1)", () 
 });
 
 describe("what the person changes in the folder while a task runs stays theirs (W1)", () => {
-  const at = (file: string, ms: number) => utimesSync(file, new Date(ms), new Date(ms));
+  /** A run's steps in the folder, as the enforcement hooks report them. */
+  type Steps = {
+    /** A Write or Edit step. */
+    write: (file: string, text: string | Buffer) => Promise<void>;
+    /** A command, which can write anywhere; what it runs is `fn`. */
+    command: (fn: () => void | Promise<void>, o?: { staysOpen?: boolean }) => Promise<void>;
+    /** A step that only reads, or a model call. */
+    read: () => void;
+    writers: FolderWriters;
+    dir: string;
+  };
+  const stepsOf = (writers: FolderWriters, dir: string): Steps => ({
+    write: async (file, text) => {
+      const end = await writers.step(dir, [file]);
+      writeFileSync(join(dir, file), text);
+      await end();
+    },
+    command: async (fn, o) => {
+      const end = await writers.step(dir, undefined, o);
+      await fn();
+      await end();
+    },
+    read: () => writers.passed(dir),
+    writers,
+    dir,
+  });
 
-  it("a file no step of the run wrote is the person's; when a command may have written it, it is the task's", () => {
-    const dir = mkdtempSync(join(tmpdir(), "fr-own "));
-    roots.push(dir);
-    let now = 1_000_000_000_000;
-    const start = now;
-    const writers = new FolderWriters(() => now);
-    for (const f of ["page.html", "built.js", "mine.txt", "moved-in.txt"])
-      writeFileSync(join(dir, f), f);
-    const files = ["page.html", "built.js", "mine.txt", "moved-in.txt", "gone.txt"];
-    const all = () => writers.others(dir, files, start).files;
-    // No step seen at all: everything is the run's.
-    expect(all()).toEqual([]);
-    const steps = (command = true) => {
-      now = start + 10_000;
-      writers.begin(dir, ["page.html"])();
-      now = start + 20_000;
-      const ran = command ? writers.begin(dir) : undefined;
-      now = start + 40_000;
-      ran?.();
-      now = start + 120_000;
-    };
-    steps();
-    at(join(dir, "page.html"), start + 80_000);
-    at(join(dir, "built.js"), start + 30_000);
-    at(join(dir, "mine.txt"), start + 80_000);
-    at(join(dir, "moved-in.txt"), start - 500_000);
-    expect(all()).toEqual(["mine.txt"]);
-    // A command left running may write at any time.
-    steps();
-    writers.begin(dir, undefined, { staysOpen: true })();
-    now += 60_000;
-    at(join(dir, "mine.txt"), now - 30_000);
-    expect(all()).toEqual([]);
-    // Without a command nothing else can have written, or removed, a file no step named: also
-    // one saved in the very second of a step.
-    steps(false);
-    at(join(dir, "mine.txt"), start + 10_000);
-    expect(all()).toEqual(["built.js", "mine.txt", "moved-in.txt", "gone.txt"]);
+  /** A task run in Ada's folder whose steps are `script`, beside what Ada does there. */
+  async function run1(
+    w: Awaited<ReturnType<typeof world>>,
+    t: TaskRow,
+    script: (s: Steps) => void | Promise<void>,
+  ) {
+    const writers = new FolderWriters();
+    return w.work(t, (dir) => script(stepsOf(writers, dir)), { writers }).catch((e: Error) => e);
+  }
+  const put = (w: { folder: string }, f: string, text: string | Buffer) => {
+    mkdirSync(dirname(join(w.folder, f)), { recursive: true });
+    writeFileSync(join(w.folder, f), text);
+  };
+  const read = (w: { folder: string }, f: string) => readFileSync(join(w.folder, f), "utf8");
+
+  it("tells the files of a command's from the person's by when each changed, however old the file is", async () => {
+    const w = await world();
+    for (const f of ["mine.txt", "old.txt", "gone.txt"]) put(w, f, `${f}\n`);
+    const elsewhere = join(w.root, "copied.txt");
+    writeFileSync(elsewhere, "copied\n");
+    utimesSync(elsewhere, new Date(1_000_000_000_000), new Date(1_000_000_000_000));
+    const t = await w.task("Build the shop");
+    const result = await run1(w, t, async (s) => {
+      put(w, "mine.txt", "before the command\n");
+      await s.command(() => put(w, "built.js", "built\n"));
+      // After it Ada copies an old file in, renames one and removes one.
+      cpSync(elsewhere, join(w.folder, "copied.txt"), { preserveTimestamps: true });
+      renameSync(join(w.folder, "old.txt"), join(w.folder, "renamed.txt"));
+      rmSync(join(w.folder, "gone.txt"));
+      await s.command(() => put(w, "built.css", "built\n"));
+    });
+    expect(result).toMatchObject({ changedFiles: ["built.css", "built.js"] });
+    expect((result as TaskExecutionResult).summary).toContain("not by this task");
+    expect(await executorOf(w).takeOutOfFolder(t)).toMatchObject({
+      files: ["built.css", "built.js"],
+      kept: [],
+    });
+    expect(readdirSync(w.folder).sort()).toEqual([
+      "copied.txt",
+      "index.html",
+      "mine.txt",
+      "renamed.txt",
+    ]);
+  });
+
+  it("a command left running may write until the run is over; a step that never ended has the file", async () => {
+    const w = await world();
+    const t = await w.task("Watch the pages");
+    const result = await run1(w, t, async (s) => {
+      await s.command(() => undefined, { staysOpen: true });
+      put(w, "later.js", "by the watcher\n");
+    });
+    expect(result).toMatchObject({ changedFiles: ["later.js"] });
+    const cut = await w.task("Write a page");
+    const second = await run1(w, cut, async (s) => {
+      put(w, "mine.txt", "Ada's\n");
+      await s.writers.step(s.dir, ["page.html"]);
+      put(w, "page.html", "half\n");
+    });
+    expect(second).toMatchObject({ changedFiles: ["page.html"] });
+  });
+
+  it("a run that only read claims nothing the person did; one whose steps nothing saw has it all", async () => {
+    const w = await world();
+    const t = await w.task("Read the pages");
+    const result = await run1(w, t, (s) => {
+      s.read();
+      put(w, "mine.txt", "Ada's\n");
+    });
+    expect((result as TaskExecutionResult).changedFiles).toBeUndefined();
+    expect(await where(w, t)).toBeNull();
+    const unseen = await run1(w, await w.task("Old kind of run"), () => put(w, "a.html", "a\n"));
+    expect(unseen).toMatchObject({ changedFiles: ["a.html"] });
   });
 
   /** A run whose steps are `write`s of the page, with what Ada saves in between. */
   async function together(
-    script: (page: { write: (text: string) => void; ada: (text: string | null) => void }) => void,
+    script: (page: {
+      write: (text: string) => Promise<void>;
+      ada: (text: string | null) => void;
+    }) => Promise<void>,
     start: string | null = PAGE,
   ) {
     const w = await world();
     const file = join(w.folder, "index.html");
     if (start === null) rmSync(file);
     else writeFileSync(file, start);
-    const writers = new FolderWriters();
     const t = await w.task("Add a menu");
-    const work = w.work(
-      t,
-      (dir) =>
-        script({
-          write: (text) => {
-            const end = writers.begin(dir, ["index.html"]);
-            writeFileSync(file, text);
-            end();
-          },
-          ada: (text) => (text === null ? rmSync(file) : writeFileSync(file, text)),
-        }),
-      { writers },
+    const result = await run1(w, t, (s) =>
+      script({
+        write: (text) => s.write("index.html", text),
+        ada: (text) => (text === null ? rmSync(file) : writeFileSync(file, text)),
+      }),
     );
-    return { w, t, result: await work.catch(() => null), file };
+    return { w, t, result: result instanceof Error ? null : result, file };
   }
   const PAGE = "<h1>Shop</h1>\n1\n2\n3\n4\n5\n6\n7\n8\n";
   const adas = PAGE.replace("Shop", "Ada's shop");
@@ -635,9 +732,28 @@ describe("what the person changes in the folder while a task runs stays theirs (
   it("in the page the run changes too, the person's lines are theirs: before its first change, between two and after the last", async () => {
     const menu = (p: string) => `${p}<nav/>\n`;
     for (const [when, script] of [
-      ["before", (p) => [p.ada(adas), p.write(menu(adas))]],
-      ["between", (p) => [p.write(menu(PAGE)), p.ada(menu(adas)), p.write(`${menu(adas)}<hr/>\n`)]],
-      ["after", (p) => [p.write(menu(PAGE)), p.ada(menu(adas))]],
+      [
+        "before",
+        async (p) => {
+          p.ada(adas);
+          await p.write(menu(adas));
+        },
+      ],
+      [
+        "between",
+        async (p) => {
+          await p.write(menu(PAGE));
+          p.ada(menu(adas));
+          await p.write(`${menu(adas)}<hr/>\n`);
+        },
+      ],
+      [
+        "after",
+        async (p) => {
+          await p.write(menu(PAGE));
+          p.ada(menu(adas));
+        },
+      ],
     ] as [string, Parameters<typeof together>[0]][]) {
       const { w, t, result, file } = await together(script);
       expect(result?.changedFiles, when).toEqual(["index.html"]);
@@ -655,15 +771,18 @@ describe("what the person changes in the folder while a task runs stays theirs (
 
   it("a page the person removed or put back as it was after the run's change is no work of the task", async () => {
     for (const ends of [null, PAGE]) {
-      const { w, t, result } = await together((p) => [p.write("new\n"), p.ada(ends)]);
+      const { w, t, result } = await together(async (p) => {
+        await p.write("new\n");
+        p.ada(ends);
+      });
       expect(result?.changedFiles).toBeUndefined();
       expect(await where(w, t)).toBeNull();
     }
   });
 
   it("on the very lines the run changed, what the person wrote wins; the rest stays the task's", async () => {
-    const { w, t, result, file } = await together((p) => {
-      p.write(`${PAGE.replace("Shop", "Our shop")}<nav/>\n`);
+    const { w, t, result, file } = await together(async (p) => {
+      await p.write(`${PAGE.replace("Shop", "Our shop")}<nav/>\n`);
       p.ada(`${adas}<nav/>\n`);
     });
     expect(result?.changedFiles).toEqual(["index.html"]);
@@ -671,24 +790,50 @@ describe("what the person changes in the folder while a task runs stays theirs (
     expect(readFileSync(file, "utf8")).toBe(adas);
   });
 
+  it("where the person wrote over all the run had changed, their page stays, and the earlier one is put beside it", async () => {
+    for (const how of ["take out", "cancel"]) {
+      const { w, t, result, file } = await together(async (p) => {
+        await p.write("<h1>Neu</h1>\n");
+        p.ada("<h1>Neu, von Ada</h1>\n");
+      });
+      expect(result?.changedFiles, how).toEqual(["index.html"]);
+      const diff = await new GitDiffPort(run).diffFor(t, w.folder);
+      expect(diff?.diff, how).toContain("+<h1>Neu</h1>");
+      expect(diff?.diff, how).not.toContain("Ada");
+      if (how === "cancel")
+        expect(await executorOf(w).setAsideWork(t)).toEqual({
+          files: [],
+          kept: "index.html changed since",
+        });
+      else {
+        expect(await executorOf(w).takeOutOfFolder(t)).toMatchObject({
+          files: [],
+          kept: [{ file: "index.html", why: "lines", beside: "index (before Add a menu).html" }],
+        });
+        expect(read(w, "index (before Add a menu).html")).toBe(PAGE);
+      }
+      expect(readFileSync(file, "utf8"), how).toBe("<h1>Neu, von Ada</h1>\n");
+    }
+  });
+
   it("a file the run made and the person changed since is reviewed as the task's, and neither taking it out nor a cancel removes it", async () => {
-    const script = (p: Parameters<Parameters<typeof together>[0]>[0], stop = false) => {
-      p.write("<h1>About</h1>\n");
+    const script = async (p: Parameters<Parameters<typeof together>[0]>[0], stop = false) => {
+      await p.write("<h1>About</h1>\n");
       p.ada("<h1>About</h1>\nAda's lines\n");
-      p.write("<h1>About</h1>\nAda's lines\n<hr/>\n");
+      await p.write("<h1>About</h1>\nAda's lines\n<hr/>\n");
       if (stop) throw new Error("stopped");
     };
     const { w, t, result, file } = await together(script, null);
     expect(result?.changedFiles).toEqual(["index.html"]);
     expect(await executorOf(w).takeOutOfFolder(t)).toMatchObject({
       files: [],
-      kept: [{ file: "index.html", beside: null }],
+      kept: [{ file: "index.html", why: "made", beside: null }],
     });
     expect(readFileSync(file, "utf8")).toContain("Ada's lines");
     const cut = await together((p) => script(p, true), null);
-    expect(await executorOf(cut.w).setAsideWork(cut.t, { running: true })).toEqual({
+    expect(await executorOf(cut.w).setAsideWork(cut.t)).toEqual({
       files: [],
-      kept: null,
+      kept: "index.html changed since",
     });
     expect(readFileSync(cut.file, "utf8")).toContain("Ada's lines");
   });
@@ -711,7 +856,309 @@ describe("what the person changes in the folder while a task runs stays theirs (
     const diff = await new GitDiffPort(run).diffFor(t, w.folder);
     expect(diff?.changedFiles).toEqual(["footer.html"]);
     const ex = executorOf(w);
-    expect(await ex.setAside(t)).toEqual(["footer.html"]);
+    expect((await ex.setAsideWork(t)).files).toEqual(["footer.html"]);
     expect(readdirSync(w.folder).sort()).toEqual(["index.html", "mine.txt"]);
+  });
+
+  // --- what the two reviews of W1 found -----------------------------------------------------
+
+  it("what the person saves after a take-out that could not finish is never taken for the task's work", async () => {
+    const w = await world();
+    put(w, "about.html", "about\n");
+    const t = await w.task("Rewrite both");
+    await run1(w, t, async (s) => {
+      await s.write("about.html", "new\n");
+      await s.write("index.html", "new\n");
+    });
+    const real = Reflect.get(FolderWork.prototype, "writeHere") as (...a: unknown[]) => boolean;
+    const proto = FolderWork.prototype as unknown as { writeHere: typeof real };
+    let writes = 0;
+    const spy = vi.spyOn(proto, "writeHere").mockImplementation(function (this: unknown, ...a) {
+      if (++writes === 2) {
+        // In that very moment Ada saves another file, which the way back must not undo.
+        put(w, "mine.txt", "saved meanwhile\n");
+        throw new Error("EBUSY");
+      }
+      return real.apply(this, a);
+    });
+    const ex = executorOf(w);
+    expect(await ex.takeOutOfFolder(t)).toEqual({ result: "stuck", file: "index.html" });
+    expect([read(w, "about.html"), read(w, "mine.txt")]).toEqual(["new\n", "saved meanwhile\n"]);
+    spy.mockRestore();
+    put(w, "prices.txt", "soap 3\n");
+    expect(await ex.takeOutOfFolder(t)).toMatchObject({ files: ["about.html", "index.html"] });
+    put(w, "prices.txt", "soap 4\n");
+    expect(await ex.putBackInFolder(t)).toMatchObject({ files: ["about.html", "index.html"] });
+    expect([read(w, "prices.txt"), read(w, "mine.txt")]).toEqual(["soap 4\n", "saved meanwhile\n"]);
+  });
+
+  it("a page the person saves in the very second it is taken out keeps what they wrote", async () => {
+    const w = await world();
+    put(w, "index.html", PAGE);
+    const t = await w.task("Add a menu");
+    await run1(w, t, (s) => s.write("index.html", `${PAGE}<nav/>\n`));
+    const real = Reflect.get(FolderWork.prototype, "writeHere") as (...a: unknown[]) => boolean;
+    const proto = FolderWork.prototype as unknown as { writeHere: typeof real };
+    let saved = false;
+    const spy = vi.spyOn(proto, "writeHere").mockImplementation(function (this: unknown, ...a) {
+      if (!saved) put(w, "index.html", `${adas}<nav/>\n`);
+      saved = true;
+      return real.apply(this, a);
+    });
+    expect(await executorOf(w).takeOutOfFolder(t)).toMatchObject({
+      files: ["index.html"],
+      kept: [],
+    });
+    spy.mockRestore();
+    expect(read(w, "index.html")).toBe(adas);
+  });
+
+  it("a file that grew too big to keep a copy of stays as it is", async () => {
+    const w = await world();
+    const t = await w.task("Write the list");
+    await run1(w, t, (s) => s.write("list.csv", "a\n"));
+    const big = Buffer.alloc(HISTORY_MAX_FILE_BYTES + 1, "x");
+    put(w, "list.csv", big);
+    expect(await executorOf(w).takeOutOfFolder(t)).toMatchObject({
+      files: [],
+      kept: [{ file: "list.csv", why: "big", beside: null }],
+    });
+    expect(statSync(join(w.folder, "list.csv")).size).toBe(big.length);
+  });
+
+  it("what the person saves while the task is reviewed is not reviewed, and a cancel leaves it", async () => {
+    const w = await world();
+    put(w, "index.html", PAGE);
+    const t = await w.task("Add a menu");
+    await run1(w, t, (s) => s.write("index.html", `${PAGE}<nav/>\n`));
+    put(w, "index.html", `${adas}<nav/>\n`);
+    put(w, "mine.txt", "Ada's\n");
+    const diff = await new GitDiffPort(run).diffFor(t, w.folder);
+    expect(diff?.changedFiles).toEqual(["index.html"]);
+    expect(diff?.diff).not.toContain("Ada");
+    const ex = executorOf(w);
+    expect(await ex.setAsideWork(t)).toEqual({ files: ["index.html"], kept: null });
+    expect([read(w, "index.html"), read(w, "mine.txt")]).toEqual([adas, "Ada's\n"]);
+    expect(await ex.bringBack(t)).toEqual({ result: "restored", files: ["index.html"] });
+    expect(read(w, "index.html")).toBe(`${adas}<nav/>\n`);
+  });
+
+  it("a cancel and its Undo give a page in another encoding back byte for byte", async () => {
+    const w = await world();
+    const latin = (s: string) => Buffer.from(s, "latin1");
+    put(w, "alt.txt", latin("Café\n1\n2\n3\n4\n5\n"));
+    const t = await w.task("Add a line");
+    await run1(w, t, (s) => s.write("alt.txt", latin("Café\n1\n2\n3\n4\n5\nMärz\n")));
+    put(w, "alt.txt", latin("Cafés\n1\n2\n3\n4\n5\nMärz\n"));
+    const ex = executorOf(w);
+    await ex.setAsideWork(t);
+    expect(readFileSync(join(w.folder, "alt.txt"))).toEqual(latin("Cafés\n1\n2\n3\n4\n5\n"));
+    await ex.bringBack(t);
+    expect(readFileSync(join(w.folder, "alt.txt"))).toEqual(latin("Cafés\n1\n2\n3\n4\n5\nMärz\n"));
+  });
+
+  it("a stopped run's work is the task's in its next run's review and in Take this work out", async () => {
+    const w = await world();
+    const t = await w.task("Write two pages");
+    await run1(w, t, async (s) => {
+      await s.write("a.html", "a\n");
+      throw new Error("stopped");
+    });
+    expect(await where(w, t)).toBe("in");
+    put(w, "mine.txt", "Ada's\n");
+    const result = await run1(w, t, (s) => s.write("b.html", "b\n"));
+    expect(result).toMatchObject({ changedFiles: ["a.html", "b.html"] });
+    const diff = await new GitDiffPort(run).diffFor(t, w.folder);
+    expect(diff?.changedFiles).toEqual(["a.html", "b.html"]);
+    expect(await executorOf(w).takeOutOfFolder(t)).toMatchObject({ files: ["a.html", "b.html"] });
+    expect(readdirSync(w.folder).sort()).toEqual(["index.html", "mine.txt"]);
+  });
+
+  it("the work of a run the app died in is the task's after the restart, and what the person did since is not", async () => {
+    const w = await world();
+    const t = await w.task("Write a page");
+    const writers = new FolderWriters();
+    let wrote = () => {};
+    const ready = new Promise<void>((r) => {
+      wrote = r;
+    });
+    void w.work(
+      t,
+      async (dir) => {
+        await stepsOf(writers, dir).write("a.html", "a\n");
+        put(w, "early.txt", "Ada's\n");
+        wrote();
+        await new Promise(() => {});
+      },
+      { writers },
+    );
+    await ready;
+    put(w, "later.txt", "Ada's\n");
+    // The app starts again: nothing of the process before is there.
+    vi.resetModules();
+    const again = await import("@forerunner/capabilities");
+    const fresh = await import("../src/loop/folder-writers.ts");
+    const folders = await import("../src/loop/project-folder.ts");
+    const ex = new again.PrTaskExecutor({
+      ...executorDeps(w),
+      workspaceFor: async () => folders.projectFolderOf(w.projectsRoot, w.project),
+      folderSteps: new fresh.FolderWriters(),
+    });
+    await ex.settleFolder(folders.projectFolderOf(w.projectsRoot, w.project));
+    expect(await where(w, t)).toBe("in");
+    expect(await ex.takeOutOfFolder(t)).toMatchObject({ files: ["a.html"], kept: [] });
+    expect(readdirSync(w.folder).sort()).toEqual(["early.txt", "index.html", "later.txt"]);
+  });
+
+  it("a cancel takes out every run of the task nobody accepted; one of a Redo only the redo's", async () => {
+    const w = await world();
+    const two = await w.task("Write two pages");
+    await run1(w, two, (s) => s.write("a.html", "a\n"));
+    await run1(w, two, (s) => s.write("b.html", "b\n"));
+    const ex = executorOf(w);
+    expect(await ex.setAsideWork(two)).toEqual({ files: ["a.html", "b.html"], kept: null });
+    expect(await ex.bringBack(two)).toMatchObject({ files: ["a.html", "b.html"] });
+
+    await ex.acceptWork(two);
+    await run1(w, two, (s) => s.write("c.html", "c\n"));
+    expect(await ex.setAsideWork(two)).toEqual({ files: ["c.html"], kept: null });
+    expect(readdirSync(w.folder).sort()).toEqual(["a.html", "b.html", "index.html"]);
+    // What was accepted before is there still, and can be taken out.
+    expect(await where(w, two)).toBe("in");
+    expect(await ex.takeOutOfFolder(two)).toMatchObject({ files: ["a.html", "b.html"] });
+  });
+
+  it("a cancel leaves work another task ran after, and says which", async () => {
+    const w = await world();
+    const t = await w.task("Add a page");
+    await run1(w, t, (s) => s.write("a.html", "a\n"));
+    await run1(w, await w.task("Add phone"), (s) => s.write("phone.html", "p\n"));
+    const ex = executorOf(w);
+    expect(await ex.setAsideWork(t)).toEqual({ files: [], kept: '"Add phone" built on it' });
+    expect(await where(w, t)).toBe("in");
+    expect(await ex.takeOutOfFolder(t)).toMatchObject({ files: ["a.html"] });
+  });
+
+  it("each task's own line in one list comes out by itself, and goes back in any order", async () => {
+    const w = await world();
+    put(w, "list.txt", "top\nend\n");
+    const tasks: TaskRow[] = [];
+    for (const name of ["one", "two", "three"]) {
+      const t = await w.task(`Add ${name}`);
+      tasks.push(t);
+      await run1(w, t, (s) =>
+        s.write("list.txt", read(w, "list.txt").replace("end\n", `${name}\nend\n`)),
+      );
+    }
+    const [one, two, three] = tasks as [TaskRow, TaskRow, TaskRow];
+    const ex = executorOf(w);
+    expect(await ex.takeOutOfFolder(two)).toMatchObject({ files: ["list.txt"], kept: [] });
+    expect(read(w, "list.txt")).toBe("top\none\nthree\nend\n");
+    expect(await ex.takeOutOfFolder(one)).toMatchObject({ files: ["list.txt"], kept: [] });
+    expect(await ex.putBackInFolder(two)).toMatchObject({ files: ["list.txt"], kept: [] });
+    expect(await ex.putBackInFolder(one)).toMatchObject({ files: ["list.txt"], kept: [] });
+    expect(read(w, "list.txt").split("\n").sort()).toEqual(
+      ["", "end", "one", "three", "top", "two"].sort(),
+    );
+    expect(await ex.takeOutOfFolder(three)).toMatchObject({ kept: [] });
+    expect(read(w, "list.txt")).not.toContain("three");
+  });
+
+  it("a later task that changed the same line is named, so it can be taken out first", async () => {
+    const w = await world();
+    const first = await w.task("New title");
+    await run1(w, first, (s) => s.write("index.html", "<h1>Books</h1>\n"));
+    const second = await w.task("Better title");
+    await run1(w, second, (s) => s.write("index.html", "<h1>Good books</h1>\n"));
+    const ex = executorOf(w);
+    expect(await ex.takeOutOfFolder(first)).toMatchObject({
+      files: [],
+      kept: [{ file: "index.html", why: "lines", by: [second.id] }],
+    });
+    await ex.takeOutOfFolder(second);
+    expect(await ex.takeOutOfFolder(first)).toMatchObject({ files: ["index.html"] });
+    expect(read(w, "index.html")).toBe("<h1>Shop</h1>\n");
+  });
+
+  it("a file .gitignore names that the run wrote is taken out too, and the review is told its name only", async () => {
+    const w = await world();
+    put(w, ".gitignore", ".env\ncache/\n");
+    put(w, ".env", "KEY=old\n");
+    const t = await w.task("Set the key");
+    const result = await run1(w, t, async (s) => {
+      await s.write(".env", "KEY=new-secret\n");
+      await s.write("a.html", "a\n");
+    });
+    expect(result).toMatchObject({ changedFiles: [".env", "a.html"] });
+    const diff = await new GitDiffPort(run).diffFor(t, w.folder);
+    expect(diff?.changedFiles).toEqual([".env", "a.html"]);
+    expect(diff?.diff).not.toContain("new-secret");
+    expect(diff?.diff).toContain("not shown because .gitignore names them: .env");
+    expect(await executorOf(w).takeOutOfFolder(t)).toMatchObject({ files: [".env", "a.html"] });
+    expect(read(w, ".env")).toBe("KEY=old\n");
+  });
+
+  it("a file .gitignore names that a command changed has no copy, and the report says so", async () => {
+    const w = await world();
+    put(w, ".gitignore", "data.db\n");
+    put(w, "data.db", "old\n");
+    const result = await run1(w, await w.task("Move the data"), (s) =>
+      s.command(() => put(w, "data.db", "new\n")),
+    );
+    expect((result as TaskExecutionResult).summary).toContain(
+      'Changed too, with no copy kept: "data.db".',
+    );
+  });
+
+  it("folders a command made that no history covers are named when the work is taken out", async () => {
+    const w = await world();
+    const t = await w.task("Install");
+    await run1(w, t, (s) =>
+      s.command(() => {
+        put(w, "node_modules/x/index.js", "1\n");
+        put(w, "app.js", "1\n");
+      }),
+    );
+    expect(await executorOf(w).takeOutOfFolder(t)).toMatchObject({
+      files: ["app.js"],
+      left: ["node_modules"],
+    });
+  });
+
+  it("a page the task made and the person removed stays removed, by Put it back too", async () => {
+    const w = await world();
+    put(w, "about.html", "about\n");
+    const t = await w.task("Two pages");
+    await run1(w, t, async (s) => {
+      await s.write("about.html", "about us\n");
+      await s.write("new.html", "new\n");
+    });
+    const ex = executorOf(w);
+    await ex.takeOutOfFolder(t);
+    rmSync(join(w.folder, "about.html"));
+    expect(await ex.putBackInFolder(t)).toMatchObject({
+      files: ["new.html"],
+      kept: [{ file: "about.html", why: "gone", beside: null }],
+    });
+    expect(existsSync(join(w.folder, "about.html"))).toBe(false);
+  });
+
+  it("on Windows a step names a file in any case, and it is that file", async () => {
+    vi.spyOn(process, "platform", "get").mockReturnValue("win32");
+    try {
+      const dir = mkdtempSync(join(tmpdir(), "fr-own "));
+      roots.push(dir);
+      const keep = mkdtempSync(join(tmpdir(), "fr-keep "));
+      roots.push(keep);
+      writeFileSync(join(dir, "Page.html"), "a\n");
+      const writers = new FolderWriters();
+      await writers.begin(dir, keep, []);
+      const end = await writers.step(dir, ["Page.html"]);
+      writeFileSync(join(dir, "Page.html"), "b\n");
+      await end();
+      expect(await writers.end(dir, ["page.html"])).toMatchObject({ files: [], shared: [] });
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

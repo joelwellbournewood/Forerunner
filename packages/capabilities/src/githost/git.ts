@@ -5,10 +5,8 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  rmdirSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import {
@@ -22,9 +20,7 @@ import {
   hasGitFolder,
   historyOutside,
   isAbsolute,
-  isInside,
   join,
-  linkOnTheWay,
   pathsThisComputerCannotHold,
   type RunOptions,
   type RunResult,
@@ -342,26 +338,11 @@ export interface StoredFile {
   sha: string;
 }
 
-/**
- * What someone other than the run changed in a folder while it worked there (`FolderWriters`,
- * runtime): whole files, and files the run wrote too, as its first step on them found them
- * (undefined: not there then, which a command of the run may have done), with each change someone
- * else made after one of its steps.
- */
-export interface ChangedByOthers {
-  files: string[];
-  shared: {
-    file: string;
-    first: Buffer | null | undefined;
-    later: { from: Buffer | null; to: Buffer | null }[];
-  }[];
-}
-
 /** A file above this size stays out of the history of the person's own folder (`tooBig`). */
 export const HISTORY_MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 export class GitOps {
-  constructor(private readonly opts: GitOpsOptions) {}
+  constructor(protected readonly opts: GitOpsOptions) {}
 
   private base(): string[] {
     const argv = ["git"];
@@ -420,7 +401,7 @@ export class GitOps {
    * then does the token header reach the process, scoped by `tokenScope()`. Local commands
    * never carry it.
    */
-  private async git(
+  protected async git(
     args: string[],
     extra: Partial<RunOptions> = {},
     remoteUrl?: string | null,
@@ -516,7 +497,7 @@ export class GitOps {
     return this.opts.timeoutMs ?? 5 * 60 * 1000;
   }
 
-  private must(r: RunResult, what: string): RunResult {
+  protected must(r: RunResult, what: string): RunResult {
     if (r.timedOut) {
       // The runner killed the process tree at the wall-clock limit (a clone that never answers).
       throw new ForerunnerError("timeout", `git ${what} timed out after ${this.timeoutMs()} ms`, {
@@ -960,7 +941,7 @@ export class GitOps {
    *   finds nothing there to look into: a removal is committed, an empty folder (a submodule
    *   nobody initialised) is no change.
    */
-  private async addAll(): Promise<void> {
+  protected async addAll(): Promise<void> {
     const { tracked, untracked } = await this.nestedByKind();
     const repos = tracked.filter((p) => existsAtAll(join(this.opts.cwd, ...p.split("/"), ".git")));
     const keepOut = [...untracked, ...repos, ...(await this.tooBig())].map(
@@ -1005,8 +986,12 @@ export class GitOps {
 
   /** The files the index changes against `base` (default HEAD): what `stageAll` staged. */
   async stagedFiles(base = "HEAD"): Promise<string[]> {
-    return this.must(await this.git(["diff", "--cached", "--name-only", base]), "diff --cached")
-      .stdout.split(/\r?\n/)
+    // `-z`: a name with a quote or a letter outside ASCII comes back quoted without it.
+    return this.must(
+      await this.git(["diff", "--cached", "--no-renames", "--name-only", "-z", base]),
+      "diff --cached",
+    )
+      .stdout.split("\0")
       .filter(Boolean);
   }
 
@@ -1523,18 +1508,18 @@ export class GitOps {
     if (!refs.length) return [];
     const r = this.must(
       await this.git([
-        ...["-c", "core.quotePath=false", "log", "--no-walk=unsorted", "--no-renames"],
-        ...["--name-only", "--format=>%H", `--glob=${prefix}*`],
+        ...["log", "--no-walk=unsorted", "--no-renames", "--name-only", "-z"],
+        ...["--format=>%H", `--glob=${prefix}*`],
       ]),
       "log",
     );
     const files = new Map<string, string[]>();
     let at: string[] = [];
-    for (const line of r.stdout.split("\n"))
-      if (/^>[0-9a-f]{40,64}$/.test(line)) {
+    for (const part of r.stdout.split("\0"))
+      if (/^>[0-9a-f]{40,64}$/.test(part)) {
         at = [];
-        files.set(line.slice(1), at);
-      } else if (line) at.push(line);
+        files.set(part.slice(1), at);
+      } else if (part) at.push(part.startsWith("\n") && !at.length ? part.slice(1) : part);
     return refs.map((x) => ({ ...x, files: files.get(x.sha) ?? [] }));
   }
 
@@ -1693,97 +1678,8 @@ export class GitOps {
     return files;
   }
 
-  /**
-   * Keep what is staged now (`stageAll`), against HEAD, under `ref`, with the folder and HEAD as
-   * they are (W1, ADR 0127: what one run of a task changed, so it can be taken out later). Null,
-   * and no ref, when nothing is staged. `made`: files kept as they were then (`commitTheirs`).
-   */
-  async keepStaged(
-    ref: string,
-    message: string,
-    made: ReadonlyMap<string, StoredFile> = new Map(),
-  ): Promise<string | null> {
-    if (!(await this.stagedFiles()).length) return null;
-    let tree = this.must(await this.git(["write-tree"]), "write-tree").stdout.trim();
-    if (made.size) {
-      const env = { GIT_INDEX_FILE: join(tmpdir(), `forerunner-index-${randomUUID()}`) };
-      try {
-        this.must(await this.git(["read-tree", tree], { env }), "read-tree");
-        await this.setEntries(made, env);
-        tree = this.must(await this.git(["write-tree"], { env }), "write-tree").stdout.trim();
-      } finally {
-        rmSync(env.GIT_INDEX_FILE, { force: true });
-      }
-    }
-    const commit = this.must(
-      await this.git(["commit-tree", tree, "-p", "HEAD", "-m", message]),
-      "commit-tree",
-    ).stdout.trim();
-    this.must(await this.git(["update-ref", ref, commit]), "update-ref");
-    return commit;
-  }
-
-  /**
-   * Commit what someone else changed in the folder while a run worked there (W1, ADR 0127), so
-   * that what is staged after it is the run's change alone: their files as they are staged, and of
-   * a file the run wrote too their part of it. That part is the file as the run found it, with each
-   * later change of theirs merged in; on the very lines the run had changed too, theirs counts.
-   * The folder and everything staged stay as they are.
-   *
-   * A file the run itself made is its work, whatever they changed in it since: `made` says how it
-   * was before their latest change, for `keepStaged`, so taking the work out leaves it. With
-   * `stopped` (a run that was cut short, which no review reads) such a file is theirs.
-   */
-  async commitTheirs(
-    theirs: ChangedByOthers,
-    message: string,
-    opts: { stopped?: boolean } = {},
-  ): Promise<{ parts: string[]; made: Map<string, StoredFile> }> {
-    const temp = join(tmpdir(), `forerunner-theirs-${randomUUID()}`);
-    mkdirSync(temp);
-    try {
-      const names = new Set([...theirs.files, ...theirs.shared.map((s) => s.file)]);
-      const staged = await this.entries(["ls-files", "-s", "-z"], names);
-      const head = await this.entries(["ls-tree", "-r", "-z", "--full-tree", "HEAD"], names);
-      const change = new Map<string, StoredFile | null>();
-      for (const f of theirs.files) change.set(f, staged.get(f) ?? null);
-      const parts: string[] = [];
-      const made = new Map<string, StoredFile>();
-      for (const s of theirs.shared) {
-        const had = head.get(s.file) ?? null;
-        const mode = staged.get(s.file)?.mode ?? had?.mode ?? "100644";
-        if (!mode.startsWith("100") || (s.first === undefined && had)) continue;
-        const last = s.later.at(-1);
-        if (!had && !s.first && last?.from && last.to) {
-          parts.push(s.file);
-          if (opts.stopped) change.set(s.file, staged.get(s.file) ?? null);
-          else made.set(s.file, { mode, sha: await this.stored(temp, s.file, last.from) });
-          continue;
-        }
-        const part = await this.theirPart(temp, s.first ?? null, s.later);
-        const sha = part ? await this.stored(temp, s.file, part) : null;
-        if (sha === (had?.sha ?? null)) continue;
-        change.set(s.file, sha ? { mode: had?.mode ?? mode, sha } : null);
-        parts.push(s.file);
-      }
-      if (!change.size) return { parts, made };
-      const env = { GIT_INDEX_FILE: join(temp, "index") };
-      this.must(await this.git(["read-tree", "HEAD"], { env }), "read-tree");
-      await this.setEntries(change, env);
-      const tree = this.must(await this.git(["write-tree"], { env }), "write-tree").stdout.trim();
-      const commit = this.must(
-        await this.git(["commit-tree", tree, "-p", "HEAD", "-m", message]),
-        "commit-tree",
-      ).stdout.trim();
-      this.must(await this.git(["update-ref", "HEAD", commit]), "update-ref");
-      return { parts, made };
-    } finally {
-      rmSync(temp, { recursive: true, force: true });
-    }
-  }
-
   /** Set these files in the index `env` names (null: not in it). */
-  private async setEntries(
+  protected async setEntries(
     files: ReadonlyMap<string, StoredFile | null>,
     env: { GIT_INDEX_FILE: string },
   ): Promise<void> {
@@ -1795,7 +1691,7 @@ export class GitOps {
   }
 
   /** Of `names`, the mode and the stored content each has in the index or a commit. */
-  private async entries(
+  protected async entries(
     list: string[],
     names: ReadonlySet<string>,
   ): Promise<Map<string, StoredFile>> {
@@ -1808,155 +1704,6 @@ export class GitOps {
       if (tab > 0 && sha && names.has(path)) out.set(path, { mode: rec.slice(0, 6), sha });
     }
     return out;
-  }
-
-  /** A file as one step found it, with what someone else made of it later merged in. */
-  private async theirPart(
-    temp: string,
-    first: Buffer | null,
-    later: readonly { from: Buffer | null; to: Buffer | null }[],
-  ): Promise<Buffer | null> {
-    let part = first;
-    const [ours, base, theirs] = ["ours", "base", "theirs"].map((n) => join(temp, n)) as [
-      string,
-      string,
-      string,
-    ];
-    for (const { from, to } of later) {
-      if (!to) part = null;
-      else if (part && from) {
-        writeFileSync(ours, part);
-        writeFileSync(base, from);
-        writeFileSync(theirs, to);
-        // Written into `ours` by git; where both changed the same lines, theirs. A file git cannot
-        // merge (a picture) is theirs as a whole.
-        const merged = await this.git(["merge-file", "-q", "--theirs", ours, base, theirs]);
-        part = merged.code === 0 ? readFileSync(ours) : to;
-      } else part = to;
-    }
-    return part;
-  }
-
-  /** `content` stored as git would store it from `path`. */
-  private async stored(temp: string, path: string, content: Buffer): Promise<string> {
-    const file = join(temp, "content");
-    writeFileSync(file, content);
-    const args = ["hash-object", "-w", `--path=${path}`, file];
-    return this.must(await this.git(args), "hash-object").stdout.trim();
-  }
-
-  /**
-   * Take the change from `before` to `after` back out of the folder, file by file, keeping what
-   * was done since (W1, ADR 0127; Take this work out in a project's folder). A file still as
-   * `after` has it goes back to `before`. One changed since has only this change taken out of it
-   * (`git apply` of the reverse), and where the same lines changed it stays as it is: its version
-   * of `before` is then written beside it under `besideName`'s name, unless something is there.
-   * `done`: files a move that was cut short went through already.
-   * Nothing goes through a link on the way. The caller committed the folder first, so nothing it
-   * replaces is lost.
-   */
-  async takeBack(
-    before: string,
-    after: string,
-    besideName: (path: string) => string,
-    done: ReadonlySet<string> = new Set(),
-  ): Promise<{ files: string[]; kept: { file: string; beside: string | null }[] }> {
-    await this.stageAll();
-    const files: string[] = [];
-    const kept: { file: string; beside: string | null }[] = [];
-    const raw = this.must(
-      await this.git(["diff-tree", "-r", "-z", "--raw", "--no-renames", before, after]),
-      "diff-tree",
-    ).stdout.split("\0");
-    for (let i = 0; i + 1 < raw.length; i += 2) {
-      const path = raw[i + 1] as string;
-      const [mode = "", , was = "", then = ""] = (raw[i] as string).slice(1).split(" ");
-      const old = /^0+$/.test(was) ? null : { mode, sha: was };
-      const made = /^0+$/.test(then) ? null : then;
-      // A repository of its own inside the folder is nothing Forerunner takes apart.
-      if (mode === "160000" || (raw[i] as string).split(" ")[1] === "160000") continue;
-      if (done.has(path)) continue;
-      const abs = join(this.opts.cwd, ...path.split("/"));
-      if (path.includes("/") && linkOnTheWay(this.opts.cwd, dirname(abs)) !== null) {
-        kept.push({ file: path, beside: null });
-        continue;
-      }
-      const now = this.must(
-        await this.git(["ls-files", "-s", "-z", "--", `:(top,literal)${path}`]),
-        "ls-files",
-      ).stdout.split(" ")[1];
-      const there = existsAtAll(abs);
-      if (there ? now === old?.sha : !old) continue;
-      if (there ? now === made : !made) {
-        if (old) await this.writeBlob(path, old);
-        else this.removeFile(abs);
-        files.push(path);
-        continue;
-      }
-      // It was removed since, by a person or a later task: that stays.
-      if (!there) continue;
-      if (old && made && now && (await this.applyBetween(after, before, path))) {
-        files.push(path);
-        continue;
-      }
-      const beside = old ? besideName(path) : null;
-      const free = beside && !existsAtAll(join(this.opts.cwd, ...beside.split("/")));
-      if (old && beside && free) await this.writeBlob(beside, old);
-      kept.push({ file: path, beside: free ? beside : null });
-    }
-    return { files, kept };
-  }
-
-  /** The change of one file from `from` to `to` applied to the folder; false: it does not fit. */
-  private async applyBetween(from: string, to: string, path: string): Promise<boolean> {
-    const file = join(tmpdir(), `forerunner-back-${randomUUID()}.patch`);
-    try {
-      this.must(
-        // Written by git itself: the bytes of a file in any encoding, never read as text here.
-        await this.git([
-          "diff",
-          "--binary",
-          "--no-color",
-          "--no-ext-diff",
-          `--output=${file}`,
-          from,
-          to,
-          "--",
-          `:(top,literal)${path}`,
-        ]),
-        "diff --output",
-      );
-      return (await this.git(["apply", "--whitespace=nowarn", file])).code === 0;
-    } finally {
-      rmSync(file, { force: true });
-    }
-  }
-
-  /** Write a stored file to `path` in the folder, its bytes and mode as stored. */
-  private async writeBlob(path: string, blob: { mode: string; sha: string }): Promise<void> {
-    const env = { GIT_INDEX_FILE: join(tmpdir(), `forerunner-index-${randomUUID()}`) };
-    try {
-      const entry = `${blob.mode},${blob.sha},${path}`;
-      this.must(
-        await this.git(["update-index", "--add", "--cacheinfo", entry], { env }),
-        "update-index",
-      );
-      this.must(await this.git(["checkout-index", "-f", "--", path], { env }), "checkout-index");
-    } finally {
-      rmSync(env.GIT_INDEX_FILE, { force: true });
-    }
-  }
-
-  /** Remove a file, and the folders it leaves empty up to the project's folder. */
-  private removeFile(abs: string): void {
-    rmSync(abs, { force: true });
-    for (let d = dirname(abs); d !== this.opts.cwd && isInside(this.opts.cwd, d); d = dirname(d)) {
-      try {
-        rmdirSync(d);
-      } catch {
-        return;
-      }
-    }
   }
 
   /**
@@ -1976,13 +1723,11 @@ export class GitOps {
       .stdout.split(/\r?\n/)
       .filter(Boolean);
     // git's own patch, plain: a person's `color.ui=always` or external diff tool would make
-    // `git apply` refuse it, and the work would not come back.
-    const patch = this.must(
-      await this.git(["diff", "--binary", "--no-color", "--no-ext-diff", `${ref}~1`, ref]),
-      "diff --binary",
-    ).stdout;
+    // `git apply` refuse it, and the work would not come back. Written by git itself (the
+    // review of W1): read as text here, a file in another encoding came back damaged.
     const file = join(gitFolderOf(this.opts.cwd), "forerunner-bring-back.patch");
-    writeFileSync(file, patch.endsWith("\n") ? patch : `${patch}\n`);
+    const args = ["diff", "--binary", "--no-color", "--no-ext-diff", `--output=${file}`];
+    this.must(await this.git([...args, `${ref}~1`, ref]), "diff --binary");
     try {
       const applied = await this.git(["apply", "--binary", "--whitespace=nowarn", file]);
       if (applied.code !== 0) return { result: "conflict" };
@@ -1991,65 +1736,6 @@ export class GitOps {
     }
     this.must(await this.git(["update-ref", "-d", ref]), "update-ref -d");
     return { result: "restored", files };
-  }
-
-  /**
-   * `commitAll`, except that `keepOut.files` go into the commit as `keepOut.rev` has them (the
-   * worktree keeps its own versions, uncommitted): a project folder's snapshot before a task's
-   * next run keeps the task's own work in progress out of it, so that run's change set (what the
-   * critic reads, `git diff HEAD`) is the task's whole work (budget-resume). A file `rev` lacks
-   * is left out of the commit. Empty when nothing else changed.
-   */
-  async commitAllExcept(
-    message: string,
-    keepOut: { rev: string; files: readonly string[] },
-  ): Promise<{ sha: string; committed: boolean }> {
-    await this.addAll();
-    if (keepOut.files.length)
-      this.must(
-        await this.git(["reset", "-q", keepOut.rev, "--", ...keepOut.files]),
-        "reset (keep out)",
-      );
-    this.must(await this.git(["commit", "-q", "--allow-empty", "-m", message]), "commit");
-    return { sha: await this.headSha(), committed: true };
-  }
-
-  /**
-   * The change of commit `rev` (against its first parent) applied to the folder, or taken back
-   * (`reverse`), and committed as `message` with only those files (other changes in the folder
-   * stay as they are): a cancelled task's work in progress set aside and brought back
-   * (budget-resume). `ok` false, with nothing changed, when the same files changed since.
-   */
-  async applyCommitted(
-    rev: string,
-    message: string,
-    opts: { reverse?: boolean } = {},
-  ): Promise<{ ok: boolean; files: string[] }> {
-    const files = await this.filesBetween(`${rev}~1`, rev);
-    if (!files.length) return { ok: true, files };
-    const patch = this.must(
-      await this.git(["diff", "--binary", "--no-color", "--no-ext-diff", `${rev}~1`, rev]),
-      "diff --binary",
-    ).stdout;
-    // In the system's temp folder, never under `<cwd>/.git`: in a linked worktree `.git` is a
-    // file, and writing there failed (the review of budget-resume).
-    const file = join(tmpdir(), `forerunner-apply-${randomUUID()}.patch`);
-    writeFileSync(file, patch.endsWith("\n") ? patch : `${patch}\n`);
-    try {
-      const applied = await this.git([
-        "apply",
-        "--index",
-        "--binary",
-        "--whitespace=nowarn",
-        ...(opts.reverse ? ["-R"] : []),
-        file,
-      ]);
-      if (applied.code !== 0) return { ok: false, files };
-    } finally {
-      rmSync(file, { force: true });
-    }
-    this.must(await this.git(["commit", "-q", "-m", message, "--", ...files]), "commit");
-    return { ok: true, files };
   }
 
   /** `reset --hard <rev>`: the checked-out branch and the folder as `rev` has them. */

@@ -22,6 +22,7 @@ import {
   TokenIssuer,
 } from "@forerunner/runtime";
 import { requestViews } from "@forerunner/runtime/daemon/views";
+import { GitDiffPort } from "@forerunner/runtime/loop/critic";
 import { syncPrAnswers } from "@forerunner/runtime/session/pr-answers";
 import { openStore } from "@forerunner/state";
 import { describe, expect, it, vi } from "vitest";
@@ -1908,10 +1909,10 @@ describe("a paused task keeps its work and continues from it (budget-resume)", {
       .execute(await s.ctx());
     expect(paused.outcome).toBe("paused");
     expect(paused.changedFiles).toEqual(["guide.md"]);
-    expect(await s.gitIn(s.workspace, ["log", "-1", "--format=%s"])).toBe(
-      "Work in progress: Write the guide (paused at its budget)",
+    const wip = `refs/forerunner/wip/${s.task.id}`;
+    expect(await s.gitIn(s.workspace, ["show", "--name-only", "--format=%s", wip])).toBe(
+      "Work in progress: Write the guide (paused at its budget)\n\nguide.md",
     );
-    expect(await s.gitIn(s.workspace, ["status", "--porcelain"])).toBe("");
     // The session's own commit at its end changes the status only (statusInFolder).
     writeFileSync(join(s.workspace, "status.md"), "# Status\n");
     await run(["git", "-C", s.workspace, "add", "-A"]);
@@ -1941,13 +1942,14 @@ describe("a paused task keeps its work and continues from it (budget-resume)", {
       .execute(await s.ctx());
     expect(resumed.outcome).toBe("done");
     expect(resumed.changedFiles).toEqual(["guide.md"]);
-    const diff = await s.gitIn(s.workspace, ["diff", "--cached", "HEAD", "--", "guide.md"]);
-    expect(diff).toContain("+## Part 1");
-    expect(diff).toContain("+## Part 2");
+    const diff = await new GitDiffPort(run).diffFor(s.task, s.workspace);
+    expect(diff?.changedFiles).toEqual(["guide.md"]);
+    expect(diff?.diff).toContain("+## Part 1");
+    expect(diff?.diff).toContain("+## Part 2");
     await s.w.store.close();
   });
 
-  it("in a project's folder, another task's run after a pause starts from a snapshot without the paused work; Cancel of the paused task then keeps its files and says why", async () => {
+  it("in a project's folder, another task's run after a pause is reviewed without the paused work; Cancel of the paused task then keeps its files and says why", async () => {
     const s = await setup({ folder: true });
     await s
       .exec(
@@ -1962,11 +1964,14 @@ describe("a paused task keeps its work and continues from it (budget-resume)", {
       .exec(agent((dir) => writeFileSync(join(dir, "notes.md"), "# Notes\n")))
       .execute(await s.ctx(other.id));
     expect(notes.changedFiles).toEqual(["notes.md"]);
-    // Its snapshot ("Workspace before ...") took nothing of the paused task's work.
-    const snapshot = await s.gitIn(s.workspace, ["show", "--name-only", "--format=%s", "HEAD"]);
-    // L3-run-11: the subject names the task, never its id.
-    expect(snapshot.split("\n")[0]).toBe(`Workspace before "Write the notes"`);
-    expect(snapshot).not.toContain("guide.md");
+    // L3-run-11: the snapshot's subject names the task, never its id.
+    expect(await s.gitIn(s.workspace, ["log", "-1", "--format=%s"])).toBe(
+      `Workspace before "Write the notes"`,
+    );
+    // Its review reads nothing of the paused task's work.
+    const diff = await new GitDiffPort(run).diffFor(other, s.workspace);
+    expect(diff?.changedFiles).toEqual(["notes.md"]);
+    expect(diff?.diff).not.toContain("Part 1");
     const exec = s.exec(agent(() => undefined));
     const aside = await exec.setAsideWork(await s.w.store.task.mustGet(s.task.id));
     expect(aside.files).toEqual([]);
@@ -1993,9 +1998,12 @@ describe("a paused task keeps its work and continues from it (budget-resume)", {
     const back = await exec.bringBack(await s.w.store.task.mustGet(s.task.id));
     expect(back).toEqual({ result: "restored", files: ["guide.md"] });
     expect(readFileSync(join(s.workspace, "guide.md"), "utf8")).toBe("# Guide\n\n## Part 1\n");
-    expect(await s.gitIn(s.workspace, ["log", "-1", "--format=%s"])).toBe(
-      "Work in progress: Write the guide (brought back)",
-    );
+    // ... so the next run's review reads it with what that run adds.
+    const more = agent((dir) => writeFileSync(join(dir, "more.md"), "# More\n"));
+    expect((await s.exec(more).execute(await s.ctx())).changedFiles).toEqual([
+      "guide.md",
+      "more.md",
+    ]);
     await s.w.store.close();
   });
 

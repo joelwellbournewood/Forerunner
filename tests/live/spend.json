@@ -15268,6 +15268,242 @@
       "cacheRead": 6575,
       "cacheWrite": 642,
       "usd": 0.005634
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:45:08.716Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 4,
+      "tokensOut": 49,
+      "cacheRead": 0,
+      "cacheWrite": 4669,
+      "usd": 0.012171
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:45:08.716Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 313,
+      "cacheRead": 4669,
+      "cacheWrite": 306,
+      "usd": 0.004833
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:45:08.716Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 270,
+      "cacheRead": 4975,
+      "cacheWrite": 330,
+      "usd": 0.004524
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:45:08.716Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 4,
+      "tokensOut": 49,
+      "cacheRead": 0,
+      "cacheWrite": 5829,
+      "usd": 0.015071
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:45:08.716Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 487,
+      "cacheRead": 5829,
+      "cacheWrite": 382,
+      "usd": 0.006995
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:45:08.716Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 193,
+      "cacheRead": 6211,
+      "cacheWrite": 505,
+      "usd": 0.004439
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:45:08.716Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 4,
+      "tokensOut": 116,
+      "cacheRead": 3382,
+      "cacheWrite": 1287,
+      "usd": 0.005062
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:45:08.716Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 608,
+      "cacheRead": 4669,
+      "cacheWrite": 523,
+      "usd": 0.008325
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:45:08.716Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "usd": 0,
+      "note": "no usage reported; aborted"
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 4,
+      "tokensOut": 94,
+      "cacheRead": 3382,
+      "cacheWrite": 1287,
+      "usd": 0.004842
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 313,
+      "cacheRead": 4669,
+      "cacheWrite": 417,
+      "usd": 0.00511
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 274,
+      "cacheRead": 5086,
+      "cacheWrite": 330,
+      "usd": 0.004586
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 4,
+      "tokensOut": 49,
+      "cacheRead": 4830,
+      "cacheWrite": 1003,
+      "usd": 0.003972
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 471,
+      "cacheRead": 5833,
+      "cacheWrite": 382,
+      "usd": 0.006836
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 181,
+      "cacheRead": 6215,
+      "cacheWrite": 489,
+      "usd": 0.00428
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 4,
+      "tokensOut": 116,
+      "cacheRead": 3382,
+      "cacheWrite": 1289,
+      "usd": 0.005067
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 604,
+      "cacheRead": 4671,
+      "cacheWrite": 523,
+      "usd": 0.008286
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "usd": 0,
+      "note": "no usage reported; aborted"
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 4,
+      "tokensOut": 99,
+      "cacheRead": 4830,
+      "cacheWrite": 1132,
+      "usd": 0.004794
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 500,
+      "cacheRead": 5962,
+      "cacheWrite": 574,
+      "usd": 0.007631
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2,
+      "tokensOut": 153,
+      "cacheRead": 6536,
+      "cacheWrite": 518,
+      "usd": 0.004136
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 2387,
+      "tokensOut": 1036,
+      "cacheRead": 84236,
+      "cacheWrite": 21876,
+      "usd": 0,
+      "kind": "subscription",
+      "note": "subscription: plan usage, est. USD 0.1064"
+    },
+    {
+      "date": "2026-12-22",
+      "run": "2026-12-22T18:47:32.171Z",
+      "model": "claude-sonnet-5-5",
+      "tokensIn": 6,
+      "tokensOut": 48,
+      "cacheRead": 60311,
+      "cacheWrite": 3166,
+      "usd": 0,
+      "kind": "subscription",
+      "note": "subscription: plan usage, est. USD 0.0000; killed; no SDK cost reported, hooks est. USD 0.0205"
     }
   ]
 }

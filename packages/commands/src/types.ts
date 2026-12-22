@@ -257,14 +257,15 @@ export interface CommandPorts {
    * Undo of the cancel of a task that ran (phase C, live walk 2 C1): what its run changed,
    * which the session took out of the folder, goes back in. `missing` when nothing was taken
    * out; `conflict` when the folder changed since in the same places (nothing is put back).
+   * In a project's folder some of it may go back and some not: `said` says which (ADR 0127).
    * Absent: the undo moves the task only.
    */
-  bringBackWork?(taskId: string): Promise<"restored" | "missing" | "conflict">;
+  bringBackWork?(taskId: string): Promise<"restored" | "missing" | "conflict" | { said: string }>;
   /**
    * The cancel of a task that is not running (a paused one, budget-resume): its work in
    * progress is set aside (Undo and Reopen bring it back with `bringBackWork`). `files`: what was
-   * taken out; `kept`: why it stays ('"Y" built on it', in a project's folder that another task
-   * built on since). Absent: nothing is set aside.
+   * taken out; `kept`: why it, or some of it, stays ('"Y" built on it', "a.html changed since", in
+   * a project's folder). Absent: nothing is set aside.
    */
   setAsideWork?(taskId: string): Promise<{ files: string[]; kept: string | null }>;
   /**

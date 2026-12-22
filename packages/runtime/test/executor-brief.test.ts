@@ -14,6 +14,7 @@ import {
 import type { QueueNote } from "../src/session/next-session.ts";
 import { stepLine, type TaskStep } from "../src/session/runner.ts";
 import { applyTaskChanges, type TaskChangePort } from "../src/session/task-check.ts";
+import { taskContextBlock } from "../src/session/task-context.ts";
 import { flatPricing, harness, issue, registry, ScriptedProvider } from "./helpers.ts";
 
 /**
@@ -221,6 +222,14 @@ describe("what a specialist is told (design §4.6)", () => {
     expect(brief).toContain("Keep everything in plain HTML.");
     // A first attempt has no retry line and no promise of findings.
     expect(brief).not.toContain("findings below");
+
+    // W1: once the person took that work out of the project's folder, the brief says so.
+    await w.store.task.setFolderWork(dep.id, "out");
+    const after = await taskContextBlock(w.store, await w.store.task.mustGet(task.id));
+    expect(after).toContain(
+      '- "Create the page skeleton in index.html": done, and then the person took its work out of the folder.',
+    );
+    expect(after).not.toContain("Files: index.html");
   });
 
   it("a brief never asks for a commit: it says Forerunner records the changes after the run (live check of 2026-11-01)", async () => {
@@ -706,6 +715,17 @@ describe("l3-small, run L3: a refused step says what was refused (L3-run-7)", ()
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("a file of the run's folder is named from there, as Claude Code gives its full path (U-118)", () => {
+    const folder = join(tmpdir(), "Adas Büro", "shop site");
+    const line = (name: string, input: unknown, more: Partial<TaskStep & { kind: "tool" }> = {}) =>
+      stepLine({ kind: "tool", name, input, isError: false, folder, ...more });
+    expect(line("cc:Read", { file_path: join(folder, "index.html") })).toBe("read index.html");
+    expect(line("cc:Edit", { file_path: join(folder, "img", "a.svg") })).toBe("wrote img/a.svg");
+    expect(line("cc:Glob", { path: folder })).toBe("looked at the folder");
+    const beside = join(tmpdir(), "Adas Büro", "shop site 2", "a.html");
+    expect(line("cc:Read", { file_path: beside })).toBe(`read ${beside}`);
   });
 
   it("each kind of refusal says what it was and why, never only the tool's name", () => {

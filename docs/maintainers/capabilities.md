@@ -210,8 +210,8 @@ with their milestone.
   project's own submodule when the work tree's `.gitmodules` said `fetchRecurseSubmodules = true`,
   and ran the ssh command of a repository the run made in its folder, here
   (`pr-executor.test.ts`, "the project's submodule folder a repository of its own"). `git add`
-  does not read `diff.ignoreSubmodules` either, so `commitAll`, `stageAll` and
-  `commitAllExcept` add through `addAll`: `git add -A -- . ':(exclude,literal)<path>'` for each
+  does not read `diff.ignoreSubmodules` either, so `commitAll` and
+  `stageAll` add through `addAll`: `git add -A -- . ':(exclude,literal)<path>'` for each
   path `nestedRepositories()` names (the index's gitlinks, mode 160000, and each untracked folder
   `ls-files --others --exclude-standard` lists as "path/", which git does for a folder that holds
   a repository), plain `git add -A` when there is none. `nestedByKind()` keeps the two apart:
@@ -664,24 +664,17 @@ with their milestone.
   above). Before, it
   carried them into its own work, git refused its `checkout -B` ("untracked working tree files
   would be overwritten"), or a half-done rebase made the next conflict card name no file. In a
-  project's folder (`inWorkspace`) a pause is one commit of its own with the same message and
-  marker; the task's next run keeps that commit's files out of its snapshot
-  (`GitOps.commitAllExcept`, while `builtOnBy` finds no later task's "Workspace before" or work
-  in progress after it: `ownWorkInProgress`), so its change set is the whole work; another
-  task's snapshot is made even when nothing changed while a work in progress is in the folder,
-  so a cancel knows it built on it. `setAsideWork(task, { running })` (the runner's `setAside`
+  project's folder (`inWorkspace`) `FolderWork` keeps each run's change as a commit of its own with
+  the same message, a pause's marked by `wipRef` too, so the task's next run is reviewed with it
+  ([ADR 0127](../decisions/0127-work-in-the-persons-own-folder.md)). `setAsideWork(task)` (the runner's `setAside`
   for a stopped run, and the cancel of a paused task through the commands' `setAsideWork` port
   and the budget card's Cancel): in a repository the worktree's uncommitted changes as before,
   then the work in progress kept under `setAsideWipRef(task)`, the branch reset to where its work
   started, and a pushed branch with no open pull request deleted on the host
-  (`GitOps.deleteRemoteBranch`); in the project's folder only while nothing built on it
-  (`GitOps.applyCommitted(rev, message, { reverse: true })`, its own commit "Set aside: ..."),
+  (`GitOps.deleteRemoteBranch`); in the project's folder `FolderWork.setWorkAside`, only while no other task ran after it,
   else `{ files: [], kept: '"Y" built on it' }`. `bringBack(task)` restores the work in
   progress first (repository: `resetHard` to it and the marker again, pushed again when the
-  setting is on; folder: `applyCommitted` as "Work in progress: <title> (brought back)"), then
-  what a stopped run changed. `applyCommitted` writes its patch to the system's temp folder,
-  never under `<cwd>/.git`, which is a file in a linked worktree (the review of budget-resume;
-  `git.test.ts` "applyCommitted works in a git worktree"). Tests: `pr-executor.test.ts` "a
+  setting is on; folder: `FolderWork.bringWorkBack`), then what a stopped run changed. Tests: `pr-executor.test.ts` "a
   paused task keeps its work and continues from it". `GitOps` gained `commitAll(message, { allowEmpty })`, `hasCommits`, `stageAll`, `stagedFiles`
   and `setRemote` for it and for the repository creation; `createRepo` takes `autoInit` (default
   true, the host's README commit; false: an empty repository for a first push).

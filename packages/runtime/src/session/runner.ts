@@ -4,9 +4,13 @@ import {
   type Clock,
   errorMessage,
   ForerunnerError,
+  isAbsolute,
   isForerunnerError,
+  isInside,
   log,
   newId,
+  relative,
+  toPosix,
 } from "@forerunner/platform";
 import {
   type AgentRow,
@@ -798,9 +802,10 @@ export interface TaskExecutor {
   /**
    * A task the person cancelled while it ran or was reviewed (phase C, live walk 2 C1): what
    * its run changed is taken out of the folder it ran in and kept for Undo of the cancel, so
-   * the next task never builds on it. Returns the files taken out. Absent: the files stay.
+   * the next task never builds on it. Returns the files taken out, and why some or all of it
+   * stays (`kept`). Absent: the files stay.
    */
-  setAside?(task: TaskRow): Promise<string[]>;
+  setAsideWork?(task: TaskRow): Promise<{ files: string[]; kept: string | null }>;
   /**
    * The specialist the next attempt of the task runs with, when it is not the plan item's
    * (U-044): the retry ladder's stand-in after two failed attempts by it, or the registry's name
@@ -937,6 +942,8 @@ export type TaskStep =
       kind: "tool";
       name: string;
       input?: unknown;
+      /** The folder the run works in: a file in it is named from there. */
+      folder?: string;
       isError: boolean;
       denied?: boolean;
       /** Why a denied step was refused: the hook's code (`path_not_allowed`, ...). */
@@ -1392,6 +1399,15 @@ function inputField(input: unknown, ...keys: string[]): string {
   return "";
 }
 
+/**
+ * U-118: a file of the run's folder by its path there. Claude Code names each file by its full
+ * path, so on a subscription every line began with the whole folder ("read /home/ada/…").
+ */
+function inFolder(path: string, folder: string | undefined): string {
+  if (!folder || !isAbsolute(path) || !isInside(folder, path)) return path;
+  return toPosix(relative(folder, path));
+}
+
 /** A web address as a step line names it: the host and the path, no scheme, query or fragment. */
 function webPageName(url: string): string {
   try {
@@ -1522,7 +1538,7 @@ export function stepLine(step: Extract<TaskStep, { kind: "tool" }>): string {
     .replace(/^mcp__forerunner__/, "")
     .toLowerCase();
   const raw = inputField(step.input, "path", "file_path", "file");
-  const path = raw === "." || raw === "./" ? "" : raw;
+  const path = raw === "." || raw === "./" ? "" : inFolder(raw, step.folder);
   const cut = (s: string) => (s.length > 80 ? `${s.slice(0, 79)}…` : s);
   if (step.denied) return refusedLine(name, step, path);
   // skills-run fixup (SK-2): a skill read that failed (a file the skill does not have) says what
@@ -2287,10 +2303,10 @@ export class SessionRunner {
       // `stopTask` stopped); a cancel that came between the run's end and its review stopped
       // nothing and said nothing about the files, which stay. A failure here leaves the files
       // where they are and says so in the log; it never ends the session.
-      let setAside: string[] | null = null;
-      if (t.status === "cancelled" && stopped && this.deps.executor.setAside) {
+      let aside: { files: string[]; kept: string | null } | null = null;
+      if (t.status === "cancelled" && stopped && this.deps.executor.setAsideWork) {
         try {
-          setAside = await this.deps.executor.setAside(t);
+          aside = await this.deps.executor.setAsideWork(t);
         } catch (e) {
           this.logger.warn("the cancelled task's changes were not set aside", {
             taskId: t.id,
@@ -2303,7 +2319,11 @@ export class SessionRunner {
         during,
         reason: t.reason,
         outcome,
-        ...(setAside?.length ? { setAside: setAside.length, files: setAside.slice(0, 20) } : {}),
+        ...(aside?.files.length
+          ? { setAside: aside.files.length, files: aside.files.slice(0, 20) }
+          : {}),
+        // W1 (ADR 0127): the person changed the same lines meanwhile, or a file is open elsewhere.
+        ...(aside?.kept ? { kept: aside.kept } : {}),
         warning: `"${t.title}" was moved to ${t.status} while ${
           during === "run" ? "it ran; its run was stopped" : "it was reviewed"
         } and the session goes on`,

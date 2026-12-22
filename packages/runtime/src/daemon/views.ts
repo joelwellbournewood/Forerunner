@@ -1513,6 +1513,7 @@ export async function requestContexts(
   // L-20: which projects work on a repository (the plan card's line while Approve and start
   // writes its docs pull request).
   const onRepository = new Map<string, boolean>();
+  const ownFolder = new Set<string>();
   // fixup-w8-l4-leftovers-chat (W8a-left-24): what each project is linked to, for the record a
   // person-questions card's body names (kept in the app, not in the repository or the folder).
   const recordPlaces = new Map<string, RecordPlace | null>();
@@ -1536,6 +1537,7 @@ export async function requestContexts(
       projects.set(r.project_id, p?.name ?? r.project_id);
       const first = p?.repos[0]?.trim() ?? "";
       onRepository.set(r.project_id, !!first && !isAbsolute(first));
+      if (first && isAbsolute(first)) ownFolder.add(r.project_id);
       recordPlaces.set(r.project_id, recordPlaceOf(p));
     }
     let tasks: TaskRow[] = [];
@@ -1582,6 +1584,7 @@ export async function requestContexts(
       projectName: r.project_id ? (projects.get(r.project_id) ?? null) : null,
       taskTitle: null,
       ...(r.project_id && onRepository.get(r.project_id) ? { projectRepository: true } : {}),
+      ...(r.project_id && ownFolder.has(r.project_id) ? { ownFolder: true } : {}),
       ...(r.status === "open"
         ? { credentialRefused: await credentialRefusedFor(store, r).catch(() => null) }
         : {}),

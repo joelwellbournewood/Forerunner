@@ -2008,6 +2008,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           kind: "tool",
           name: ev.name,
           input: call?.input,
+          ...((worktree ?? sdkCwd) ? { folder: worktree ?? sdkCwd } : {}),
           isError: ev.type === "tool_denied" || ev.isError,
           denied: ev.type === "tool_denied",
           // L3-run-7: the step line says what was refused and why, from the hook's code.
