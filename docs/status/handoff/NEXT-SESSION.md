@@ -66,21 +66,22 @@ Decided:
   from another by more than 0.05 or 5% counts as misleading.
 - Review effort is calibrated to impact and complexity (section 4).
 
-To confirm with the owner at the start (recommended; proceed on the recommendation only if they
-have said yes in this session or in the commit that updates this section):
+Decided by the owner on 2026-12-22 at 16:10 UTC ("Use all three defaults"): D1, D2 and D3 as
+recommended below. Build on them without asking again; record each in an ADR with W2 and W3.
 
-- **D1, USD only.** The owner asked "would it be simpler to keep things in USD?". Recommended:
+- **D1, USD only.** The owner asked "would it be simpler to keep things in USD?". Decided:
   yes. Anthropic bills in USD, so the app's figures would match the bill and the console
   exactly; CHF figures can never match a card statement (the bank's rate differs), and the
   conversion caused real faults (F71, F72, F140, F144). See W2.
 - **D2, Chat answers from data.** Recommended: counts, money, status, lists and history come
   from the app's data and are shown as the app words them; changes happen only through the
   app's own read-backs and cards; Chat never states a fact or an action the data does not
-  back. Chat does less, but what it says is true. See W3.
+  back. Chat does less, but what it says is true. Decided as recommended. See W3.
 - **D3, small amounts and rounding.** The 5% rule cannot hold at two decimals below about
   0.10 (0.0172 shown as 0.02 is 16% off), and today's footers floor (F140, 28-49% low).
   Recommended: show spend rounded to the nearest cent, never floored; below 0.01 show
-  "less than 0.01"; apply the 5% rule from 0.10 up and the 0.05 rule below. See W2.
+  "less than 0.01"; apply the 5% rule from 0.10 up and the 0.05 rule below. Decided as
+  recommended. See W2.
 
 Any other choice about what a person sees or must do goes to the owner as options
 (AGENTS.md, "Rules from the build prompt"). They are reachable during these two days; ask early,
@@ -126,7 +127,7 @@ Definition of done in `AGENTS.md`.
 - Cause: the push guard (`underNeverPushed` in `packages/githost/src/local-only.ts`) refuses
   only files under `Local only/`; content copied into another file goes up. Neither the
   coder's brief nor the critic's says that Local only content stays out of pushed files.
-- Design point (a person-facing choice: offer it to the owner with D1-D3): recommended, before
+- Design point (a person-facing choice: ask the owner first, in one short question): recommended, before
   any push the app compares the diff with the lines of the project's Local only files; a
   match holds the push and asks the person ("This page contains a line from your Local only
   notes. Push it to GitHub, or keep it on this computer?"); briefs and the critic's rubric
@@ -137,7 +138,7 @@ Definition of done in `AGENTS.md`.
 - The step 4 test left PR #106 open with the test marker `LOCALMARK-7Q` (not real data).
   Ask the owner whether to close it; the R4 run's stop is still open on their decision.
 
-### W2. One currency: USD (tier A, wide but mechanical; only after D1)
+### W2. One currency: USD (tier A, wide but mechanical; D1 and D3 decided)
 
 - Person: asked for "a budget of CHF 1.00", the plan set USD 1.00 = CHF 0.80 (F71); the drawer
   shows dollars (F72); the calibration result shows USD (F144); footers round down 49% (F140);
@@ -164,7 +165,7 @@ Definition of done in `AGENTS.md`.
   pause cards, notifications and Chat agree for the same task to the cent; R2's money stops
   re-run on the installed build give the same results in USD.
 
-### W3. Chat tells the truth (tier A, design; after D2)
+### W3. Chat tells the truth (tier A, design; D2 decided)
 
 - Person: wrong counts ("one task is done" with seven done, F76, F100, F105); wrong money
   (F99); a recorded decision called missing 3 of 3 times (F134); "no record" without looking
@@ -334,9 +335,9 @@ thresholds to pass; push an unsigned commit; print a key or token.
 
 ## 5. Schedule for two days, and what to cut if time runs out
 
-- Day 1: confirm D1-D3 and the W1b choice with the owner (minutes, not hours). W1b (small,
-  first), then W1 (map, design, red tests, build, reviews). In parallel, one read-only agent
-  maps W2's sites and W4's code paths. Then W2 core (money type, formatter, parser,
+- Day 1: confirm the W1b choice with the owner (D1-D3 are decided). W1b (small, first),
+  then W1 (map, design, red tests, build, reviews). In parallel, one read-only agent maps W2's
+  sites and W4's code paths. Then W2 core (money type, formatter, parser,
   storage, migration notice) and the W2 sweep. Join 1 (W1b + W1 + W2): every suite, push,
   CI, Desktop app build.
 - Day 2: W3 (eval first, then the change) and W4. They touch different modules
