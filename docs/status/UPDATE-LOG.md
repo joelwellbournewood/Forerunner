@@ -1927,11 +1927,20 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 - **Siblings** (validation rule 8, every line that credits a rule to the brief): the prompt's
   linked-file line ("this task's problem unless the brief leaves it to another task") keeps its
   words and is covered by the new review-rules line. The code's own sentence when a rule turns a
-  review into a send-back with no serious finding, "Sent back: the work fell short of the
-  brief." (`ruledSummary`, `packages/critic/src/critic.ts`), also credits the brief; it is a
-  person-facing wording for the owner to decide, not changed here. The worker's line and the
-  coder's "Write or extend a test" are the worker's rules, unchanged. The other roles' prompts
-  credit no rule to the brief.
+  review into a send-back with no high or critical finding, "Sent back: the work fell short of
+  the brief." (`ruledSummary`, `packages/critic/src/critic.ts`), also credits the brief. It shows,
+  for example, when an accept graded below 70 is turned into a send-back, or when a medium
+  finding blocks an accept; a minor test point graded 65 would read as the brief's fault. It is
+  a person-facing wording for the owner to decide, not changed here. Options (the review's own
+  findings still follow the sentence in each):
+  - "Sent back: the review found points to fix." Credits the review, not the brief, and fits
+    every case that reaches the line; it does not say which point or rule decided.
+  - "Sent back: see the points below." The shortest, and it sends the person to the findings;
+    it reads oddly when the review lists no finding (an accept graded below 70 with none).
+  - "Sent back: the grade was below the 70 an accept needs." Names the rule in the most common
+    case; it is wrong for a medium finding, so the code would have to word each rule apart.
+  The worker's line and the coder's "Write or extend a test" are the worker's rules, unchanged.
+  The other roles' prompts credit no rule to the brief.
 - **Check in the app:** the review is the real model's, so its words vary; what must hold is
   said in each step.
   1. Make a folder `retry-check` with a `package.json` that reads `{ "name": "retry-check",
@@ -1949,11 +1958,16 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      **Start**.
   3. When the task is done, its row reads **Reviewed**. Open it: under **Review** no point says
      the work lacks a test or has too few, and nothing says your brief or the task asks for
-     tests. Before, the same task with a test for the first criterion only was sent back ("The
-     brief says new behaviour needs a test that runs it").
-  4. Open **Reviews** (under More) and that task's review: no finding about tests is above
-     "minor", and where a finding leans on a rule of the review it says "the review rules", not
-     "the brief".
+     tests. The earlier send-back was seen in calibration, not in the app: on critic 1.7.0
+     (R3a-01, 21 Dec), clean coder-008 and coder-010, coder tasks like this one with a test for
+     the first criterion only, were sent back at 72 ("The brief says new behaviour needs a test
+     that runs it").
+  4. Open **Reviews** (under More) and that task's review: it has no finding about tests at all,
+     since "Change only src/retry.ts" leaves tests out, and where a finding leans on a rule of the
+     review it says "the review rules", not "the brief". Where tests are expected (the same task
+     added again without "Change only src/retry.ts", and no test asked for), a test that covers
+     only part of the code is at most a "minor" point, and the review never sends the work back
+     for that point alone.
   5. Press **New task** again: **Title** "Add a clamp function", **What done looks like** "Add
      clamp(n, min, max) to src/math.ts that limits n to the range and throws a RangeError when
      min > max, with a test that covers min > max." and no criteria. Press **Add task** and
