@@ -95,12 +95,14 @@ Decided by the owner on 2026-12-22, in conversation with the next session:
   the person chose, and finished work goes from there to GitHub; a GitHub-only project needs no
   folder from the person (the app or the cloud manages a temporary copy).
 - **D7, carry on.** When a step passes its review, its work joins the project and the next step
-  starts, without waiting for the person; a real question is still asked. Whether this also
-  holds for a project shared with another person is still open.
+  starts, without waiting for the person; a real question is still asked. In a project shared
+  with another person, finished work goes to them (through GitHub) automatically too.
 - **D8, parallel steps: the app decides.** The planner proposes the order; code allows two steps
   side by side only when neither needs the other's result and they are expected to change
   different files, else one after the other. The person sets only a maximum (1 = never side by
   side) and may change the order. The app is for the owner's own use.
+- **D9, dollars everywhere.** The whole app uses the billing currency, now USD, for everything
+  (confirms D1). Limits a person set in CHF are converted once, as W2 says.
 
 Any other choice about what a person sees or must do goes to the owner as options
 (AGENTS.md, "Rules from the build prompt"). They are reachable during these two days; ask early,
@@ -238,6 +240,18 @@ Definition of done in `AGENTS.md`.
 - Done: the R1 book-swap journey (one researcher task, three pages, home page, sitemap,
   footer, a reviewer task) on forerunner-sandbox ends with every pull request merged into main,
   in both merge modes, with no conflict card and the person pressing at most Merge.
+
+### W4b. Two people on one project (tier A; after W4)
+
+- Built already, tested against stand-ins only (user guide, "Working with someone on one
+  repository"): a task is announced on GitHub when it starts, the other Forerunner reads that
+  about once a minute, its planner leaves announced or merged work out, and it skips a task
+  whose files the other announced first.
+- Add: announce tasks when they are planned, not only when they start; check again just before a
+  start, and the first to announce gets the task; when two changes contradict each other, stop,
+  show both versions and ask, never silently replace either.
+- Done: two real, separate setups with an account each work on one GitHub project at the same
+  time: no task done twice, a contradiction is asked about, both end with the same project.
 
 ### W5. After a crash the person can carry on (tier B)
 
