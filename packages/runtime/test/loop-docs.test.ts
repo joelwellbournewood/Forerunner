@@ -608,23 +608,18 @@ describe("project docs at session end (spec G.5)", () => {
     await w.close();
   });
 
-  it("a project linked to a local folder keeps its G.5 doc set in the workspace, and docsDirsFor lists both", async () => {
-    // Review w2-chat-memory finding 4: the daemon's repoFor is null for a local path
-    // (`parseRepoRef`), so the scaffold and the status updates write the workspace; the chat
-    // must search it beside the folder's own docs.
+  it("a project linked to a folder of the person's gets no template document, in it or elsewhere (ADR 0127)", async () => {
     const w = await loopWorld();
     const { root } = await bareRepo();
     const { docs } = await docsFor(w, root, null);
     const folder = join(root, "seed");
+    const before = readdirSync(folder).sort();
     const project = await w.store.project.patch(w.project, { repos: [folder] });
     const out = await docs.scaffoldProject(project);
-    expect(out.location).toBe("data_dir");
-    const workspace = join(root, "projects", w.project, WORKSPACE_DIR);
-    // W8-guide-1, -2: the set brings the guide and no docs/status.md.
-    expect(existsSync(join(workspace, "docs", "overview.md"))).toBe(true);
-    expect(existsSync(join(workspace, "AGENTS.md"))).toBe(true);
-    expect(existsSync(join(workspace, "docs", "status.md"))).toBe(false);
-    expect(docs.docsDirsFor(project)).toEqual([folder, workspace]);
+    expect(out).toMatchObject({ location: "data_dir", dir: folder, created: [] });
+    expect(readdirSync(folder).sort()).toEqual(before);
+    expect(existsSync(join(root, "projects", w.project, WORKSPACE_DIR))).toBe(false);
+    expect(docs.docsDirsFor(project)).toEqual([folder]);
     await w.close();
   });
 });

@@ -7407,7 +7407,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         clock,
         humanId: human.id,
         agentId: agent.id,
-        workspaceDir: folderOfProject,
+        // The record of a folder the person linked stays in the app, as a repository's does.
+        workspaceDir: (projectId) => intake.workspaceDir(projectId),
         ...(opts.startServices !== false
           ? { prepare: (req: PrepareRequest) => prepareWorkPort(req) }
           : {}),

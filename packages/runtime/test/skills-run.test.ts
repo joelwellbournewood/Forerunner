@@ -918,7 +918,13 @@ describe("skills-agents, SK-31 and F24 part B: a task review checks the work aga
     for (const line of ["Skill a: list each change in one line.", "Body e."])
       expect(outsideFences(message)).not.toContain(line);
     expect(message).not.toContain("Skill c:");
-    expect((first?.tools ?? []).map((t) => t.name).sort()).toEqual(["submit_review", "use_skill"]);
+    // The project is linked to a folder, where its tasks work (ADR 0127): the critic reads it.
+    expect((first?.tools ?? []).map((t) => t.name).sort()).toEqual([
+      "list_dir",
+      "read_file",
+      "submit_review",
+      "use_skill",
+    ]);
     // use_skill reads the worker's skill under the critic's own token.
     expect(JSON.stringify(w.provider.calls[1]?.messages)).toContain(
       "Skill a: list each change in one line.",

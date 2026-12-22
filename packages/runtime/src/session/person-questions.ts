@@ -1124,7 +1124,7 @@ export interface PersonQuestionsSyncDeps {
   /** The principal agent: files the cards and moves the tasks. */
   agentId: string;
   /** `<projects>/<id>/workspace`: where the decision doc is written. */
-  workspaceDir: (projectId: string) => string | Promise<string>;
+  workspaceDir: (projectId: string) => string;
   /**
    * Answering prepares work (d1109-starts-engine S-2, ADR 0118): the work the answer made
    * runnable joins the project's running session if it fits, else it waits for the person's next
@@ -1196,7 +1196,7 @@ async function fileDueQuestions(deps: PersonQuestionsSyncDeps): Promise<number> 
           // they were answered); an earlier card's record when the workspace has none yet.
           decisionRecord: await decisionRecordForProject(
             tx,
-            await deps.workspaceDir(task.project_id),
+            deps.workspaceDir(task.project_id),
             task.project_id,
             deps.clock.nowIso(),
           ).catch(() => null),
@@ -1336,7 +1336,7 @@ async function applyAnswers(
           const human = await store.human.get(deps.humanId);
           doc = {
             doc: await writeAnswersToDecisionDoc({
-              workspace: await deps.workspaceDir(row.project_id),
+              workspace: deps.workspaceDir(row.project_id),
               request: row,
               card,
               answers: answer.answers,

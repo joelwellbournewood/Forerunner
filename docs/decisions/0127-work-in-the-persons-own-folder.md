@@ -33,7 +33,9 @@ Forerunner's own folders both come from a git history in the folder's `.git`.
    (`<projects>/<project id>/folder-history`), and every git command Forerunner runs there names
    both places (`GIT_DIR`, `GIT_WORK_TREE`; `packages/platform/src/folder-history.ts`). The
    person's `.git`, if there is one, is neither read nor written. Forerunner leaves nothing of its
-   own in the folder: no `.gitignore`, marker, guide or template document. What it needs there for a
+   own in the folder: no `.gitignore`, marker, guide or template document; the record of
+   the answers you give stays in the app, as for a repository. The drafted documents of a plan the
+   person approves are part of the work and go in the folder. What it needs there for a
    while (`.forerunner-skills`, `.forerunner-try`) hides itself from the person's git and is
    removed afterwards. Files are kept byte for byte. A file above 50 MB is worked with, and not
    kept in the history.

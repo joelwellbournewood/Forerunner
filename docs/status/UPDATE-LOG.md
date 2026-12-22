@@ -1832,6 +1832,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 ### U-118 A project linked to a folder is worked on in that folder
 
+- **Status:** open.
 - **Found:** 2026-12-21, step 4's walk with the real model: F116 and F117 (every path refused, "no
   worktree for this run", no check run, the task ends "needs you" and asks for wider allowed paths),
   F118 and F119 beside them, and F162 and F163 (an agent used a Local only file's content in a pull
