@@ -106,6 +106,8 @@ Decided by the owner on 2026-12-22, in conversation with the next session:
   A harder question may take several seconds and cost more, so that it is looked up and checked
   before the person reads it. While anything takes longer, the person always sees what is going
   on. The owner wants Chat powerful and flexible (W3).
+- **D11, a project timeline.** Built out in detail: a clear visual the person can look at, with
+  layers that open for more detail, and the same record for Chat and the agents (W3b).
 - **D9, dollars everywhere.** The whole app uses the billing currency, now USD, for everything
   (confirms D1). Limits a person set in CHF are converted once, as W2 says.
 
@@ -236,6 +238,28 @@ Definition of done in `AGENTS.md`.
   screens; history answers name the right record and date in at least 11 of 12; zero false
   action claims; zero answers in the wrong language; first text under 1 s for state questions;
   every longer answer shows a sign of work within 1 s and never stands still without a word.
+
+### W3b. The project timeline (tier A, design; its data before W3, the screen after it)
+
+- Person: today a project's story is spread over Tasks, Sessions, Changes, the Inbox and the
+  Plan tab under More; nothing shows it as one line from start to finish.
+- Facts: the records exist (`packages/state/src/types.ts`: milestones, tasks, sessions, events,
+  decisions, changes, merges). The spec asked for a milestone timeline on the Plan tab
+  (section on the project page). First check what `apps/ui/src/pages/project/PlanTab.tsx`
+  shows, and replace or grow it: one place for the story, not one more tab beside the others.
+- One source: code builds the timeline from the records, no model writes entries. The screen,
+  Chat (W3) and the agents read that same source; agents only get their own project's, bounded
+  in size, as data and never as instructions.
+- Proposed layers (the owner sees a mock-up first): (1) the whole project: stages, done, now,
+  next, waiting for you; (2) a stage: its tasks, side-by-side ones shown together, with
+  decisions and cost; (3) a task: started, reviewed, redone, added, by whom, cost; (4) the
+  detail: files changed, the review, the conversation. Zoom by day, week or whole project;
+  filters (decisions, money, problems, a person or agent). Past and planned look different; no
+  invented dates: planned work shows its order, and a date only when the person set one.
+- Undo of a task from its entry; "Ask about this" opens Chat with that entry.
+- Done: on a real project of several tasks every entry matches its record; Chat and the screen
+  give the same answer to "what happened on ..."; it stays readable and quick with hundreds of
+  entries; keyboard and screen reader work; the owner says it is clear.
 
 ### W4. Several tasks in one project merge cleanly (tier A, design)
 
@@ -437,8 +461,8 @@ thresholds to pass; push an unsigned commit; print a key or token.
   build on Linux and walk the acceptance (section 7) with the real model. Then the Windows walk
   on the owner's PC, with them there.
 - Since D4-D10 the work is larger than two days (W1's folder in step with GitHub, W3's wider
-  scope, W4's side-by-side steps, W4b, W8). Order: first W1b, W1 local-only, W2, W3, W4 one step
-  after another, W5, W6, then a build for the owner to try; second the rest of W1, side-by-side
+  scope, W4's side-by-side steps, W4b, W8). Order: first W1b, W1 local-only, W2, W3 with
+  W3b, W4 one step after another, W5, W6, then a build for the owner to try; second the rest of W1, side-by-side
   steps, W4b, W7, W8 and the Windows walk. Quality is not cut to fit two days.
 - W8 comes after these two days; its step 1 test can run between other items.
 - If time runs short: cut W7 first, then W6's wording parts. Never cut W1-W4's "done", the
