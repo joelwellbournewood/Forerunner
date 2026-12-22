@@ -726,8 +726,9 @@ needed (no phone source changed). Still no allowance reading from the owner this
   names their ids; the review takes the Start note of the reviewed run's session, while queue
   notes come from every session of the task (the owner may want one rule); the email command
   path queues the model's summary of a mail as the person's note; chat notes stored before this
-  change stay marked as the agent's; critic 1.7.0, project-manager 1.2.0, coder 1.2.0 and tester
-  1.3.0 are calibrated with the real model at the independent final check.
+  change stay marked as the agent's; critic 1.8.0 (1.7.0 when this note was written; U-117
+  changed its test rule after R3a-01), project-manager 1.2.0, coder 1.2.0 and tester 1.3.0 are
+  calibrated with the real model at the independent final check.
 - **Now (since 19:26 UTC): the medium findings**, base f4a314a6, each group red-first with two
   reviewers, fixup and recheck: `fix/step3-chat` (U-105: F15 "nothing merged yet today" after a
   docs merge, F13 "go on with" a paused task, F6 a changed criterion read back without its
