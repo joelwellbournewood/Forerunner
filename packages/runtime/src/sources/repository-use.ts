@@ -22,6 +22,7 @@ import { scanForInjection } from "../injection/scan.ts";
 import { parseWriterComment, readStatusIssueKey } from "../loop/status-board-words.ts";
 import {
   DEFAULT_REPO_HOSTS,
+  normaliseFolder,
   parseRepoLocator,
   type RepoLocator,
   repoKey,
@@ -1111,8 +1112,9 @@ export class RepositoryUse {
       }
     }
     for (const link of links) {
-      if (link.kind !== "folder" || !link.folder) continue;
-      const why = await this.deps.folderRefusal?.(link.folder);
+      // As it was typed: `link.folder` is the form links are compared in (Windows: small letters).
+      if (link.kind !== "folder") continue;
+      const why = await this.deps.folderRefusal?.(normaliseFolder(link.entry));
       if (why) throw linkRefusal(why, { cause: "folder_refused" });
     }
     const repoLink = links.find((l) => l.kind === "repo" && l.repo);

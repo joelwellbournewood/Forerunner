@@ -517,31 +517,32 @@ export class FolderWork extends GitOps {
   ): Promise<FolderRun> {
     const start = await this.tree();
     let base = start;
-    let folded = await this.resolveRef(wipRef(task.id));
+    const refs = new Map<string, string | null>();
+    const names = [wipRef(task.id), outRef(task.id), firstSnapshotRef(task.id)];
+    const had = await this.refsNamed(names);
+    let folded = had.get(wipRef(task.id)) ?? null;
     if (folded) {
-      const without = (await this.hasRef(outRef(task.id)))
-        ? null
-        : await this.without(start, folded);
+      const without = had.has(outRef(task.id)) ? null : await this.without(start, folded);
       if (without) base = without;
       else {
         folded = null;
-        await this.setRef(wipRef(task.id), null);
+        refs.set(wipRef(task.id), null);
       }
     }
-    const had = (await this.hasCommits()) ? await this.headSha() : null;
-    if (!had || (await this.treeOf("HEAD")) !== base) {
+    let head = await this.resolveRef("HEAD");
+    if (!head || (await this.treeOf(head)) !== base) {
       const note = folded
         ? "\n\nThe task's own work so far is kept out of this snapshot: its review reads the whole work."
         : "";
       const subject = `Workspace before "${task.title}"`;
-      await this.setRef("HEAD", await this.commitOf(base, had, `${subject}${note}`));
+      head = await this.commitOf(base, head, `${subject}${note}`);
+      refs.set("HEAD", head);
     }
-    const head = await this.headSha();
-    await this.setRef(snapshotRef(task.id), head);
-    if (!(await this.hasRef(firstSnapshotRef(task.id))))
-      await this.setRef(firstSnapshotRef(task.id), head);
+    refs.set(snapshotRef(task.id), head);
+    if (!had.has(firstSnapshotRef(task.id))) refs.set(firstSnapshotRef(task.id), head);
     const mark = await this.commitOf(start, head, `Running: "${task.title}"\n\n${folded ?? ""}`);
-    await this.setRef(runningRef(task.id), mark);
+    refs.set(runningRef(task.id), mark);
+    await this.setRefs(refs);
     running.set(resolve(this.dir), task.id);
     const keep = this.keepOf(task.id);
     rmSync(keep, { recursive: true, force: true });
@@ -628,14 +629,14 @@ export class FolderWork extends GitOps {
       }
       const files = (await this.changes(kept.theirs, kept.tree)).map((c) => c.path);
       const runs = await this.runsOf(didRefs(run.taskId));
+      const refs = new Map<string, string | null>();
       let did: string | null = null;
       if (files.length) {
         // A run after its work was taken out starts anew: that work is not in the folder.
         const anew = await this.hasRef(outRef(run.taskId));
         if (anew) {
-          for (const r of runs) await this.setRef(r.ref, null);
-          await this.setRef(outRef(run.taskId), null);
-          await this.setRef(acceptedRef(run.taskId), null);
+          for (const r of runs) refs.set(r.ref, null);
+          refs.set(outRef(run.taskId), null).set(acceptedRef(run.taskId), null);
         }
         const left = run.ignored
           ? (await this.ignoredHere()).filter((p) => p.endsWith("/") && !run.ignored?.has(p))
@@ -651,12 +652,12 @@ export class FolderWork extends GitOps {
           Object.keys(note).length ? `${message}\n\n${NOTE}${JSON.stringify(note)}` : message,
         );
         const n = Math.max(0, ...runs.map((r) => r.n)) + 1;
-        await this.setRef(`${didRefs(run.taskId)}${n}`, did);
+        refs.set(`${didRefs(run.taskId)}${n}`, did);
       }
       // This run's change holds the earlier one it went on with (or undid it).
-      if (run.folded)
-        for (const r of runs) if (r.sha === run.folded) await this.setRef(r.ref, null);
-      await this.setRef(wipRef(run.taskId), opts.reviewed ? null : did);
+      if (run.folded) for (const r of runs) if (r.sha === run.folded) refs.set(r.ref, null);
+      refs.set(wipRef(run.taskId), opts.reviewed ? null : did).set(runningRef(run.taskId), null);
+      await this.setRefs(refs);
       ended = true;
       return {
         files,
@@ -668,7 +669,7 @@ export class FolderWork extends GitOps {
       if (running.get(resolve(this.dir)) === run.taskId) running.delete(resolve(this.dir));
       // One that failed keeps its mark: `settle` tries once more, from the copies kept.
       if (ended || opts.cutShort) {
-        await this.setRef(runningRef(run.taskId), null);
+        if (!ended) await this.setRef(runningRef(run.taskId), null);
         rmSync(run.keep, { recursive: true, force: true });
       }
     }
@@ -1021,7 +1022,7 @@ export class FolderWork extends GitOps {
     await this.endMove(refs);
   }
   private async endMove(refs: [string, string | null][]): Promise<void> {
-    for (const [ref, sha] of refs) await this.setRef(ref, sha);
+    await this.setRefs(refs);
     rmSync(this.moveDir, { recursive: true, force: true });
     // Git's own list follows the folder, so `git status` there names no file that is gone. A
     // file in use can stop it, and the next run's snapshot does it again.

@@ -11,7 +11,7 @@ import { builtinModelConfig, parseModelSettings } from "../src/models/settings.t
 import { type EvalRunnerPort, recordModelWatchBaseline } from "../src/models/watch.ts";
 import type { ModelRef } from "../src/provider/types.ts";
 import { MODEL_SETTINGS_READ_TOOL } from "../src/wiring/model-config.ts";
-import { ScriptedProvider } from "./helpers.ts";
+import { ScriptedProvider, workSessions, workSessionsEnded } from "./helpers.ts";
 
 /**
  * The adopted model settings inside the running system (spec D, ADR 0039): `composeRuntime`
@@ -68,26 +68,6 @@ const fakeEvals: EvalRunnerPort = {
   },
 };
 
-const ENDED = new Set(["completed", "stopped", "failed", "killed"]);
-
-/** Wait until more than `before` work sessions of the project exist and every one has ended. */
-async function sessionsEnded(rt: RuntimeApp, projectId: string, before: number): Promise<void> {
-  for (let i = 0; i < 500; i++) {
-    const rows = (
-      await rt.store.session.list({ project_id: projectId } as never, { limit: 50 })
-    ).filter((s) => s.summary !== "conversation");
-    if (rows.length > before && rows.every((s) => ENDED.has(s.status))) return;
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  throw new Error(`a session of project ${projectId} is still running`);
-}
-
-/** Work sessions of the project so far (the conversation session never counts). */
-async function workSessions(rt: RuntimeApp, projectId: string): Promise<number> {
-  const rows = await rt.store.session.list({ project_id: projectId } as never, { limit: 50 });
-  return rows.filter((s) => s.summary !== "conversation").length;
-}
-
 describe("model settings wired into the daemon", () => {
   let rt: RuntimeApp;
   let app: ReturnType<typeof createDaemonApp>["app"];
@@ -139,14 +119,14 @@ describe("model settings wired into the daemon", () => {
         acceptanceCriteria: ["the note is written"],
       }),
     );
-    const before = await workSessions(rt, project);
+    const before = (await workSessions(rt, project)).length;
     const started = await post("/sessions", {
       agentId: rt.agent.id,
       projectId: project,
       budgetUsdMicro: 2_000_000,
     });
     expect(started.status).toBe(202);
-    await sessionsEnded(rt, project, before);
+    await workSessionsEnded(rt, project, before);
     const all = await rt.store.run.forTask(str(task.id));
     const coder = all.filter((r) => r.specialist === "coder");
     const critic = all.filter((r) => r.specialist === "critic");

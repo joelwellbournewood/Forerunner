@@ -22,7 +22,15 @@ import type { EffortLevel } from "../src/provider/types.ts";
 import { LoopTaskExecutor, type SpecialistSpec } from "../src/session/executor.ts";
 import { INTAKE_CALLS, IntakeService } from "../src/session/intake.ts";
 import { FakeStt, FakeTts } from "../src/voice/pkg.ts";
-import { flatPricing, harness, issue, registry, ScriptedProvider } from "./helpers.ts";
+import {
+  flatPricing,
+  harness,
+  issue,
+  registry,
+  ScriptedProvider,
+  workSessions,
+  workSessionsEnded,
+} from "./helpers.ts";
 
 /**
  * The speed-versus-quality slider in the running system (spec D.16): every mode's effort for a
@@ -306,8 +314,6 @@ describe("chat, voice and planning read the project's slider per turn and per se
   });
 });
 
-const ENDED = new Set(["completed", "stopped", "failed", "killed"]);
-
 describe("work sessions read the project's slider per run", () => {
   let rt: RuntimeApp;
   let api: ReturnType<typeof client>;
@@ -336,12 +342,6 @@ describe("work sessions read the project's slider per run", () => {
     await rt?.close();
   });
 
-  /** Work sessions of the project (the conversation session never counts). */
-  const workSessions = async (projectId: string) =>
-    (await rt.store.session.list({ project_id: projectId } as never, { limit: 50 })).filter(
-      (s) => s.summary !== "conversation",
-    );
-
   /**
    * One new task in the project, then one session; the Run rows of that session. A task the
    * critic sent back in an earlier session runs again in this one: its retry is a run of the
@@ -356,21 +356,16 @@ describe("work sessions read the project's slider per run", () => {
       }),
     );
     expect((await rt.store.task.mustGet(str(task.id))).risk_tier).toBe(1);
-    const before = new Set((await workSessions(projectId)).map((s) => s.id));
+    const before = new Set((await workSessions(rt, projectId)).map((s) => s.id));
     const started = await api.post("/sessions", {
       agentId: rt.agent.id,
       projectId,
       budgetUsdMicro: 2_000_000,
     });
     expect(started.status).toBe(202);
-    let session: { id: string; status: string } | undefined;
-    for (let i = 0; i < 500; i++) {
-      session = (await workSessions(projectId)).find((s) => !before.has(s.id));
-      if (session && ENDED.has(session.status)) break;
-      await new Promise((r) => setTimeout(r, 20));
-    }
+    const ended = await workSessionsEnded(rt, projectId, before.size);
+    const session = ended.find((s) => !before.has(s.id));
     if (!session) throw new Error("no session started");
-    expect(ENDED.has(session.status)).toBe(true);
     const runs = await rt.store.run.forSession(session.id);
     const coder = runs.filter((r) => r.specialist === "coder");
     const critic = runs.filter((r) => r.specialist === "critic");

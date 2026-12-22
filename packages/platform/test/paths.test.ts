@@ -1,9 +1,11 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   appDirs,
   fromPosix,
   isInside,
   join,
+  normalize,
   normalizeNewlines,
   safeSegment,
   toPosix,
@@ -14,6 +16,16 @@ describe("paths", () => {
     const native = join("a", "b", "c.txt");
     expect(toPosix(native)).toBe("a/b/c.txt");
     expect(fromPosix("a/b/c.txt")).toBe(native);
+  });
+
+  it("strips a separator at the end, and keeps a whole drive or share as it is", () => {
+    expect(normalize("/work/proj/", path.posix)).toBe("/work/proj");
+    expect(normalize("/", path.posix)).toBe("/");
+    expect(normalize("C:\\work\\", path.win32)).toBe("C:\\work");
+    // "C:" alone is another place on Windows: the folder last used on that drive.
+    expect(normalize("C:\\", path.win32)).toBe("C:\\");
+    expect(normalize("C:/", path.win32)).toBe("C:\\");
+    expect(normalize("\\\\nas\\home\\", path.win32)).toBe("\\\\nas\\home\\");
   });
 
   it("detects containment without string prefix bugs", () => {

@@ -5271,7 +5271,9 @@ anything the person could see moves (the agent's open sessions' status, steps, s
 task, status words and log length, and its waiting starts), fails after 45 s with nothing moved or
 90 s in all, and then first ends what runs (`endWhatRuns`) and says what it saw. The case gives
 itself 120 s. A wait for a Start's whole work uses this, not a fixed bound: how long that work
-takes depends on what earlier cases left and on the runner.
+takes depends on what earlier cases left and on the runner. In `packages/runtime/test` the same wait
+is `workSessionsEnded(rt, projectId, before)` (`helpers.ts`; CI run 51153090544, four runs of a task
+took over the 10 s that `effort-offset` and `model-config-wiring` gave them on Windows).
 
 The line `[vitest-pool]: Timeout terminating forks worker for test files .../real-daemon.test.ts.`
 at the end of that run's log is not this case's session (an earlier version of this section said

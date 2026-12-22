@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   truncateSync,
   writeFileSync,
 } from "node:fs";
@@ -104,6 +105,31 @@ describe("the folder a project is linked to (W1)", () => {
     expect(await folderLinkRefusal(dir)).toBe(
       `"${dir}" holds more than 3 GB of files, more than Forerunner can keep undo copies of. Link the folder of one project.`,
     );
+  });
+
+  it("a place is told by where it is, not by how its path is written: through a link, or Windows' short names", async () => {
+    const dir = folder();
+    const other = join(dirname(dirname(dir)), "other name");
+    // A junction on Windows, which takes no rights to make.
+    symlinkSync(dir, other, "junction");
+    const refused = "is your whole home folder";
+    expect(await folderLinkRefusal(dir, { home: other })).toContain(`"${dir}" ${refused}`);
+    expect(await folderLinkRefusal(other, { home: dir })).toContain(`"${other}" ${refused}`);
+    expect(linkedFolderHold({ repos: [other] }, { home: dir })).toContain(`"${other}" ${refused}`);
+    expect(await folderLinkRefusal(join(other, "x"), { data: dir })).toContain("own data");
+    const store = await openStore({ url: "sqlite::memory:" });
+    try {
+      const use = new RepositoryUse({
+        store,
+        clock: new SystemClock(),
+        host: async () => null,
+        folderRefusal: (f) => folderLinkRefusal(f, { home: dir }),
+      });
+      // The sentence names the folder as the person wrote it.
+      await expect(use.check([other])).rejects.toThrow(`"${other}" ${refused}`);
+    } finally {
+      await store.close();
+    }
   });
 
   it("New project's link check answers with that sentence and makes nothing", async () => {

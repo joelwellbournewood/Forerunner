@@ -1,7 +1,8 @@
-import { lstatSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { HISTORY_MAX_FILE_BYTES, WORKSPACE_GITIGNORE } from "@forerunner/capabilities";
 import {
+  basename,
   currentPlatform,
   dirname,
   errorMessage,
@@ -81,6 +82,19 @@ const within = (inner: string, outer: string): boolean => {
   return c(inner) === c(outer) || isInside(c(outer), c(inner));
 };
 
+/**
+ * Where a path leads, spelled the disk's own way: a link's target, and on Windows the long name
+ * for a short one (`RUNNER~1`). Of one that is not there, where the folder it would be in leads.
+ */
+function placeOf(path: string): string {
+  try {
+    return normaliseFolder(realpathSync.native(path));
+  } catch {
+    const at = normaliseFolder(path);
+    return dirname(at) === at ? at : join(placeOf(dirname(at)), basename(at));
+  }
+}
+
 /** The folders the computer itself runs from: a change there can stop it from starting. */
 function systemFolders(): string[] {
   const os = currentPlatform();
@@ -99,17 +113,21 @@ function systemFolders(): string[] {
     : [...both, "/lib", "/lib64", "/boot", "/proc", "/sys", "/run/systemd"];
 }
 
-/** Why no project may work in `folder` (a full path), whatever is in it; null when one may. */
+/**
+ * Why no project may work in `folder` (a full path), whatever is in it; null when one may. Told by
+ * where the paths lead (`placeOf`), and said with the folder as the person wrote it.
+ */
 function placeRefusal(folder: string, places: ReservedPlaces): string | null {
-  const home = normaliseFolder(places.home ?? homedir());
-  if (dirname(folder) === folder) return `"${folder}" is a whole drive. ${ONE_PROJECT}`;
-  if (systemFolders().some((s) => within(folder, s)))
+  const at = placeOf(folder);
+  const home = placeOf(places.home ?? homedir());
+  if (dirname(at) === at) return `"${folder}" is a whole drive. ${ONE_PROJECT}`;
+  if (systemFolders().some((s) => within(at, s) || within(at, placeOf(s))))
     return `"${folder}" belongs to the computer's own system. ${ONE_PROJECT}`;
-  if (within(home, folder))
-    return `"${folder}" ${within(folder, home) ? "is" : "holds"} your whole home folder. ${ONE_PROJECT}`;
-  const data = places.data ? normaliseFolder(places.data) : null;
-  if (data && (within(data, folder) || within(folder, data)))
-    return `"${folder}" ${within(folder, data) ? "is" : "holds"} Forerunner's own data. Link another folder.`;
+  if (within(home, at))
+    return `"${folder}" ${within(at, home) ? "is" : "holds"} your whole home folder. ${ONE_PROJECT}`;
+  const data = places.data ? placeOf(places.data) : null;
+  if (data && (within(data, at) || within(at, data)))
+    return `"${folder}" ${within(at, data) ? "is" : "holds"} Forerunner's own data. Link another folder.`;
   return null;
 }
 
@@ -164,9 +182,10 @@ async function contentRefusal(folder: string): Promise<string | null> {
   const tooMuch = (what: string) =>
     `"${folder}" holds ${what}, more than Forerunner can keep undo copies of. Link the folder of one project.`;
   try {
+    const at = placeOf(folder);
     const opts = {
-      cwd: folder,
-      env: { ...process.env, GIT_DIR: join(dir, "git"), GIT_WORK_TREE: folder },
+      cwd: at,
+      env: { ...process.env, GIT_DIR: join(dir, "git"), GIT_WORK_TREE: at },
       allowFailure: true,
       timeoutMs: 60_000,
       maxOutputBytes: 64 * 1024 * 1024,

@@ -14,7 +14,7 @@ import type {
   ModelResponse,
   StreamEvent,
 } from "../src/provider/types.ts";
-import { ScriptedProvider } from "./helpers.ts";
+import { ScriptedProvider, workSessionsEnded } from "./helpers.ts";
 
 /**
  * Opus fast mode through the composed daemon (spec D.20, ADR 0057): `composeRuntime` wires the
@@ -55,8 +55,6 @@ class FastAnthropicStub implements ModelProvider {
     return this.inner.countTokens(text);
   }
 }
-
-const ENDED = new Set(["completed", "stopped", "failed", "killed"]);
 
 describe("Opus fast mode wired into the daemon (D.20)", () => {
   let rt: RuntimeApp;
@@ -160,13 +158,7 @@ describe("Opus fast mode wired into the daemon (D.20)", () => {
       budgetUsdMicro: 20_000_000,
     });
     expect(started.status).toBe(202);
-    for (let i = 0; i < 500; i++) {
-      const rows = (await rt.store.session.list({ project_id: project } as never)).filter(
-        (s) => s.summary !== "conversation",
-      );
-      if (rows.length > 0 && rows.every((s) => ENDED.has(s.status))) break;
-      await new Promise((r) => setTimeout(r, 20));
-    }
+    await workSessionsEnded(rt, project);
     const runs = await rt.store.run.forTask(str(task.id));
     const coder = runs.filter((r) => r.specialist === "coder");
     const critic = runs.filter((r) => r.specialist === "critic");

@@ -1486,6 +1486,36 @@ export class GitOps {
   }
 
   /**
+   * `setRef` for several refs, in one step: all of them change, or none does. One git command
+   * (two when some are removed), where one each takes a noticeable part of a second on Windows.
+   */
+  async setRefs(refs: Iterable<readonly [string, string | null]>): Promise<void> {
+    const want = new Map(refs);
+    const removed = [...want].filter(([, rev]) => rev === null).map(([ref]) => ref);
+    const there = await this.refsNamed(removed);
+    const input = [...want]
+      .filter(([ref, rev]) => rev !== null || there.has(ref))
+      .map(([ref, rev]) => (rev === null ? `delete ${ref}\n` : `update ${ref} ${rev}\n`))
+      .join("");
+    if (input)
+      this.must(await this.git(["update-ref", "--stdin"], { input }), "update-ref --stdin");
+  }
+
+  /** Of the refs with these exact names, the commit each names; one that is not there is left out. */
+  async refsNamed(names: readonly string[]): Promise<Map<string, string>> {
+    if (!names.length) return new Map();
+    const r = this.must(
+      await this.git(["for-each-ref", "--format=%(refname) %(objectname)", ...names]),
+      "for-each-ref",
+    );
+    const found = r.stdout
+      .split(/\r?\n/)
+      .map((l) => l.trim().split(" "))
+      .filter((p): p is [string, string] => p.length === 2 && names.includes(p[0] ?? ""));
+    return new Map(found);
+  }
+
+  /**
    * The refs under `prefix` (`refs/forerunner/deps/`) with the commit each names, sorted by
    * name: the dependencies a dependent branch's marker holds.
    */

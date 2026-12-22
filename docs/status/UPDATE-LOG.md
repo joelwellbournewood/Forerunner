@@ -1855,7 +1855,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   encoding came back damaged; two tasks' neighbouring lines could not be taken out one by one; a path
   in quotes, or half a path, was taken for a repository. The part that moves work in the folder was
   written anew (`folder-work.ts`), with a test for each.
-- **Tests:** `packages/runtime/test/persons-folder.test.ts`, `persons-folder-link.test.ts`,
+- **Found by the Windows runs of CI, before release:** the home folder was not refused when Windows
+  spelled it in two ways (a short name, a link); the refusal named the folder in small letters; a
+  whole drive was read as `C:`, which names another place than `C:\`; and a run started about 18 git
+  processes more than it needed, each a noticeable wait there (now 5 fewer for a task's run).
+- **Tests:** `packages/platform/test/paths.test.ts`, `packages/runtime/test/persons-folder.test.ts`, `persons-folder-link.test.ts`,
   `take-out-words.test.ts`, `apps/ui/test/real-daemon-folder.test.ts`, `apps/ui/test/tasks.test.tsx` ("work in the project's
   folder leaves it at once"), `packages/state/test/task-folder-work.test.ts`.
 - **Check in the app:** make a folder with a text file in it, such as `Documents\Bookshop test`.

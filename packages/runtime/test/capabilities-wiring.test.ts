@@ -25,7 +25,7 @@ import { composeRuntime, INJECTION_FLAGGED_AUDIT, type RuntimeApp } from "../src
 import { createDaemonApp } from "../src/daemon/server.ts";
 import type { NotificationRecord } from "../src/notifications/types.ts";
 import { BROWSER_CAPABILITY_NAME, browserSettingsOf } from "../src/wiring/browser-ports.ts";
-import { removeHomes, settleSessions } from "./helpers.ts";
+import { removeHomes, settleSessions, workSessionsEnded } from "./helpers.ts";
 
 /**
  * The sandboxed browser and agent email inside the running system (spec L.2, L.3, S.2, S.25;
@@ -44,7 +44,6 @@ const REGISTRY = join(process.cwd(), "evals", "registry");
 type Json = Record<string, unknown>;
 const json = async (r: Response): Promise<Json> => (await r.json()) as Json;
 const str = (v: unknown): string => String(v);
-const ENDED = new Set(["completed", "stopped", "failed", "killed"]);
 const SCOUT_TOOLS = [
   "browser_navigate",
   "browser_read",
@@ -244,17 +243,6 @@ describe("the sandboxed browser and agent email wired into the daemon", () => {
   const toolNames = () => rt.toolsForRun().names();
   const emailSettings = () => rt.capabilities.email.ports.settings;
 
-  /** Wait until more than `before` work sessions of the project exist and every one has ended. */
-  const sessionsEnded = async (projectId: string, before: number): Promise<void> => {
-    for (let i = 0; i < 1000; i++) {
-      const rows = (
-        await rt.store.session.list({ project_id: projectId } as never, { limit: 50 })
-      ).filter((s) => s.summary !== "conversation");
-      if (rows.length > before && rows.every((s) => ENDED.has(s.status))) return;
-      await new Promise((r) => setTimeout(r, 20));
-    }
-    throw new Error(`a session of project ${projectId} is still running`);
-  };
   /** One scout task in a project of its own, run by one session through the daemon's route. */
   const runScout = async (title: string, settings: Json = {}) => {
     const card = await json(
@@ -290,7 +278,7 @@ describe("the sandboxed browser and agent email wired into the daemon", () => {
       budgetUsdMicro: 2_000_000,
     });
     expect(started.status).toBe(202);
-    await sessionsEnded(projectId, 0);
+    await workSessionsEnded(rt, projectId);
     const runs = await rt.store.run.forTask(task.id);
     const scout = runs.find((r) => r.specialist === "scout");
     if (!scout) throw new Error(`no scout run for ${title}: ${JSON.stringify(runs)}`);

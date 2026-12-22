@@ -1,8 +1,10 @@
 import { type Clock, SimulatedClock } from "@forerunner/platform";
+import type { SessionRow } from "@forerunner/state";
 import { removeFolder } from "@forerunner/testenv/test-tmp";
 import { z } from "zod";
 import type { RunPricing } from "../src/agent/loop.ts";
 import { ToolRegistry, type ToolSpec } from "../src/agent/tools.ts";
+import type { RuntimeApp } from "../src/daemon/compose.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { EnforcementHooks, type HookDeps } from "../src/enforcement/hooks.ts";
 import { KillSwitch } from "../src/enforcement/killswitch.ts";
@@ -277,6 +279,42 @@ export async function until(cond: () => boolean, what: string): Promise<void> {
     await new Promise((r) => setTimeout(r, 5));
   }
   throw new Error(`timed out waiting for ${what}`);
+}
+
+const SESSION_ENDED = new Set(["completed", "stopped", "failed", "killed"]);
+
+/** The project's work sessions, newest first (its conversation is a session too, and no work). */
+export async function workSessions(rt: RuntimeApp, projectId: string): Promise<SessionRow[]> {
+  const rows = await rt.store.session.list({ project_id: projectId } as never, { limit: 50 });
+  return rows.filter((s) => s.summary !== "conversation");
+}
+
+/**
+ * Waits in real time until the project has more than `before` work sessions and each has ended.
+ * It waits for a state, never for a speed (validation.md; CI run 51153090544: a session of four
+ * runs takes over 10 s on a busy Windows machine): it goes on while the session's steps, spend or
+ * runs move, and fails when nothing moved for 45 s, saying what it saw. The test's own time limit
+ * is the outer bound.
+ */
+export async function workSessionsEnded(
+  rt: RuntimeApp,
+  projectId: string,
+  before = 0,
+): Promise<SessionRow[]> {
+  let seen = "";
+  let movedAt = Date.now();
+  for (;;) {
+    const rows = await workSessions(rt, projectId);
+    if (rows.length > before && rows.every((s) => SESSION_ENDED.has(s.status))) return rows;
+    const runs = await Promise.all(rows.map((s) => rt.store.run.forSession(s.id)));
+    const now = JSON.stringify(
+      rows.map((s, i) => [s.status, s.version, runs[i]?.map((r) => [r.specialist, r.version])]),
+    );
+    if (now !== seen) [seen, movedAt] = [now, Date.now()];
+    else if (Date.now() - movedAt > 45_000)
+      throw new Error(`a session of project ${projectId} stands still: ${seen}`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
 }
 
 /** The critic's tool name (`@forerunner/critic`'s SUBMIT_REVIEW_TOOL), kept here to avoid a cycle. */

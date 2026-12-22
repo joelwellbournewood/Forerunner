@@ -47,14 +47,13 @@ export function fromPosix(p: string): string {
   return p.split("/").join(path.sep);
 }
 
-/** Normalise and strip trailing separators; keeps roots intact. */
-export function normalize(p: string): string {
-  const n = path.normalize(p);
-  if (n.length > 1 && (n.endsWith(path.sep) || n.endsWith("/"))) {
-    const stripped = n.replace(/[\\/]+$/, "");
-    return stripped.length === 0 ? n : stripped;
-  }
-  return n;
+/**
+ * Normalise and strip trailing separators; keeps roots intact: `C:\` stays that, since `C:` alone
+ * names the folder last used on the drive.
+ */
+export function normalize(p: string, api: path.PlatformPath = path): string {
+  const n = api.normalize(p);
+  return n.length > api.parse(n).root.length ? n.replace(/(?<=[^\\/])[\\/]+$/, "") : n;
 }
 
 /** True when `child` is inside `parent` (or equal). Case-insensitive on Windows. */

@@ -16663,6 +16663,9 @@ are kept as a unit case in "an outer limit's start line is whole".
   through these: a bare `git` there would use the person's repository.
 - *Which folder not.* `folderLinkRefusal` at every link (`RepositoryUse.check`, cause
   `folder_refused`), `linkedFolderHold` before every run and every take-out (the drive may be gone).
+  Both tell a place by where its path leads (`placeOf`: a link's target, the long form of a Windows
+  short name) and name it as the person wrote it, so `check` hands over the typed path, never the
+  small-letter form links are compared in.
 - *Who wrote what.* `loop/folder-writers.ts`: `DaemonHooks` tells `FolderWriters` when a step that
   can write begins and ends (a failed one too: `toolCallFailed`, from Claude Code's
   `PostToolUseFailure`); `WRITES_ONE_FILE` names the tools of both drivers that write only the
