@@ -12,6 +12,7 @@
     "./os": "./src/os.ts",
     "./ids": "./src/ids.ts",
     "./errors": "./src/errors.ts",
+    "./folder-history": "./src/folder-history.ts",
     "./log": "./src/log.ts",
     "./lock": "./src/lock.ts",
     "./plain-output": "./src/plain-output.ts",

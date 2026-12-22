@@ -35,6 +35,8 @@ import {
   type Clock,
   errorMessage,
   ForerunnerError,
+  gitRunEnv,
+  hideFromPersonsGit,
   join,
   log,
   type RunOptions,
@@ -105,6 +107,7 @@ import {
   scriptsBefore,
   untestedFiles,
 } from "./project-checks.ts";
+import { linkedFolderOf } from "./project-folder.ts";
 import { MAX_PAGES_TRIED, pagesToTry, type TryItPort } from "./try-it.ts";
 import { planTries, TRY_FOLDER, type TryPlan } from "./try-plan.ts";
 import { runTries } from "./try-run.ts";
@@ -321,9 +324,14 @@ export class GitDiffPort implements DiffPort {
     // a gitlink the branch adds or moves is not in the review's diff.
     const git = (args: string[]) =>
       this.runFn(
-        ["git", "-c", "core.fsmonitor=false", "-c", "diff.ignoreSubmodules=all", ...args],
+        [
+          ...["git", "-c", "core.fsmonitor=false", "-c", "diff.ignoreSubmodules=all"],
+          // W1: a file's name as it is, umlauts included (git's default is octal in quotes).
+          ...["-c", "core.quotePath=false", ...args],
+        ],
         {
           cwd: dir,
+          ...gitRunEnv(dir),
           allowFailure: true,
           timeoutMs: 60_000,
         },
@@ -677,19 +685,24 @@ export class CriticLoop implements CriticPort {
       // Doc drift of the project's standard doc set (spec G.5, memory package); a drift is a
       // non-required check, so it is a low finding the human sees and the PM fixes at session
       // end, never a reason to block a correct change (ADR 0036). W8-guide-2: the status is the
-      // app's, never a doc the change must touch; the guide is Forerunner's to write.
+      // app's, never a doc the change must touch; the guide is Forerunner's to write. W1 (ADR
+      // 0127): the person's own folder has the docs they want in it, so none is missing there.
       try {
-        const drift = await checkDocDrift(worktree, { changedFiles, tasksChanged: true });
-        evidence.checkResults = [
-          {
-            name: "docs-drift",
-            passed: drift.length === 0,
-            output: drift.length
-              ? drift.map((d) => `${d.doc}: ${d.reason}`).join("\n")
-              : "standard docs consistent with the change",
-            required: false,
-          },
-        ];
+        const personsFolder = project !== undefined && linkedFolderOf(project) !== null;
+        const drift = personsFolder
+          ? []
+          : await checkDocDrift(worktree, { changedFiles, tasksChanged: true });
+        if (!personsFolder)
+          evidence.checkResults = [
+            {
+              name: "docs-drift",
+              passed: drift.length === 0,
+              output: drift.length
+                ? drift.map((d) => `${d.doc}: ${d.reason}`).join("\n")
+                : "standard docs consistent with the change",
+              required: false,
+            },
+          ];
         evidence.docsTouched = changedFiles.filter(
           (f) => f === "README.md" || f.startsWith("docs/"),
         );
@@ -760,6 +773,7 @@ export class CriticLoop implements CriticPort {
           ),
           signal: req.signal ?? new AbortController().signal,
         });
+        hideFromPersonsGit(root, TRY_FOLDER);
       } catch (e) {
         this.logger.warn("review sandbox not opened; the checks are not run", {
           taskId: task.id,

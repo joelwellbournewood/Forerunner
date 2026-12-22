@@ -80,6 +80,7 @@ import {
   TASK_MEMORY_BUDGET_SETTING,
   tierForAttempt,
 } from "../loop/ports.ts";
+import { linkedFolderOf } from "../loop/project-folder.ts";
 import {
   HOW_WORK_IS_CHECKED,
   outcomeCriterion,
@@ -683,15 +684,15 @@ function refusedSkillOf(
  * container the folder's `.git` is read-only (U-114), so git add, commit, stash, checkout and
  * config fail there, and so does a project script that runs git config itself; the brief says
  * so, and how to undo a change instead. In the process stand-in they would go through, so the
- * line is a rule as well as a fact.
+ * line is a rule as well as a fact. W1 (ADR 0127): in the person's own folder (a full path in
+ * `repos`) any git there is the person's, and they may change files while the run works.
  */
 export function gitConstraints(
   branch: string | null | undefined,
   repos: readonly string[] | undefined,
 ): string[] {
   const linked = repos?.[0]?.trim() ?? "";
-  // A project linked to a local folder of the person's runs with no folder of its own and
-  // records nothing: only the rule not to commit applies.
+  if (!branch && linkedFolderOf({ repos: [linked] })) return [...OWN_FOLDER_BRIEF_LINES];
   if (!branch && linked)
     return ["Do not commit, push or open a pull request: the person keeps the history."];
   return [
@@ -705,6 +706,12 @@ export function gitConstraints(
     ...(branch ? [LOCAL_ONLY_BRIEF_LINE] : []),
   ];
 }
+
+/** The brief's lines for work in the person's own folder (W1, ADR 0127). */
+export const OWN_FOLDER_BRIEF_LINES = [
+  "You work directly in the person's own folder on this computer, and they may change files in it while you work. Read a file right before you change it, keep what they wrote, change only what this task needs, and leave no files behind that the task did not ask for.",
+  "Do not commit, and change nothing with git: a git history in this folder is the person's own (its read commands, such as git log, work when there is one). Forerunner keeps its own record of what you change, so the person can take it out again; it cannot see into a folder with a git history of its own, so tell a tool that sets up a project to make none. A criterion that asks for a commit is not yours to meet: do not report it as not met.",
+] as const;
 
 /**
  * The brief's line about git's writes (U-114): the task folder's `.git` is read-only in the
@@ -720,7 +727,7 @@ export const GIT_READ_ONLY_BRIEF_LINE =
  * only when the task asks for it.
  */
 export const LOCAL_ONLY_BRIEF_LINE =
-  "A folder named \"Local only\" in the project's folder, when there is one, holds the person's own files on this computer and is never uploaded: read or change them when the task needs it, and put their content into your work only when the task asks for it.";
+  "A folder named \"Local only\" in the project's folder, when there is one, holds the person's own files, which stay on this computer: read or change them when the task needs it. You may use what they say in your work; your work goes to GitHub, so copy into it only what the task needs.";
 
 /**
  * The brief's date line (W15-31): today in the person's time zone (an unknown or invalid one is

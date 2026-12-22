@@ -5,6 +5,7 @@ import {
   COMMAND_ENV,
   errorMessage,
   ForerunnerError,
+  historyOutside,
   join,
   log,
   run as platformRun,
@@ -375,6 +376,10 @@ async function taskGitFolder(worktree: string): Promise<boolean> {
   });
   if (st === null) return false;
   if (st.isDirectory() && !st.isSymbolicLink()) return true;
+  // W1 (ADR 0127): the person's own folder can be a git worktree of theirs (a `.git` file). The
+  // file is mounted read-only over itself, as a folder is: git finds nothing behind it in the
+  // container, and a run cannot point it elsewhere. Forerunner's own git never reads it.
+  if (st.isFile() && historyOutside(worktree)) return true;
   const kind = st.isSymbolicLink() ? "link" : "file";
   throw new ForerunnerError(
     "path_not_allowed",

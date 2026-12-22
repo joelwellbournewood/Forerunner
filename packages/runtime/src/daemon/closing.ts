@@ -26,7 +26,8 @@
  * its approval is written, `ProjectPullRequests.merge`), a repository the Inbox's answer
  * creates (`repo`: the answer stays unapplied and the next start finishes it, finding the
  * repository it made), the first plan's documents pull request (`docs`: the next start sends
- * them again), and a Take this work out pressed on a Tasks row (`take_out`: pressed again).
+ * them again), and a Take this work out pressed on a Tasks row (`take_out`: pressed again; `folder`, W1:
+ * one in the project's folder on this computer, or its Put it back, which take a moment).
  */
 export type FinishingKind =
   | "push"
@@ -35,6 +36,7 @@ export type FinishingKind =
   | "repo"
   | "docs"
   | "take_out"
+  | "folder"
   | "sync";
 
 /** Which one `/health` names when several run: the first in this order. */
@@ -45,6 +47,7 @@ export const FINISHING_ORDER: readonly FinishingKind[] = [
   "repo",
   "docs",
   "take_out",
+  "folder",
   "sync",
 ];
 
@@ -84,6 +87,7 @@ export const FINISHING_LINE: Record<FinishingKind, string> = {
   repo: "Finishing a new repository on GitHub; Forerunner quits when it is done.",
   docs: "Finishing the project's documents on GitHub; Forerunner quits when it is done.",
   take_out: "Finishing taking work out on GitHub; Forerunner quits when it is done.",
+  folder: "Finishing a change in the project's folder; Forerunner quits when it is done.",
   sync: "Finishing a sync with GitHub; Forerunner quits when it is done.",
 };
 
@@ -99,6 +103,8 @@ export const QUIT_NOW_LINE: Record<FinishingKind, string> = {
   repo: "Quitting now stops it; Forerunner finishes the repository when it starts.",
   docs: "Quitting now stops it; Forerunner sends the documents again when it starts.",
   take_out: "Quitting now stops it: press Take this work out again once Forerunner has started.",
+  folder:
+    "Quitting now can leave it half done: press the task's button again once Forerunner has started.",
   sync: "Quitting now stops the sync; Forerunner syncs again when it starts.",
 };
 
@@ -117,6 +123,7 @@ export function createFinishing(): Finishing {
     repo: 0,
     docs: 0,
     take_out: 0,
+    folder: 0,
     sync: 0,
     held: 0,
   };

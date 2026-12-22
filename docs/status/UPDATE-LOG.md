@@ -39,7 +39,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
 - Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 to U-104, U-105,
-  U-106, U-107 and U-108 to U-117 are open; U-036 is won't fix. U-089 to U-098 are already named
+  U-106, U-107 and U-108 to U-118 are open; U-036 is won't fix. U-089 to U-098 are already named
   in commits and plans (U-089 to U-096 by run C, `docs/status/handoff/NEXT-SESSION.md`); their
   entries are not written here yet.
 
@@ -138,6 +138,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-115 | 2026-12, step 4's plan, reading the code for its live check (R0-15) | A project linked to a folder on this computer was looked up on GitHub when the folder's path, written with `/`, ended in two names a repository could have, such as `.../fr4-work/watch-check`: with a GitHub token saved, the plan's check asked GitHub for that repository's files, the plan card said "Approve to write the plan and the docs (the docs as a pull request on fr4-work/watch-check)", and Approve and start cloned that repository, whoever owns it, with your token and tried to push the docs there. Never seen in use; found before the live check that would have linked such a folder. | Every place reads a project's link by one rule: a folder, written the way any system writes one, names no repository, so GitHub is asked nothing about it. The plan card says "Approve to write the plan and the docs; nothing is written until then.", the plan's check reads the folder's own files, and the docs are written on this computer. A link to a repository is read the same way everywhere, its `git@...` address included (ADR 0058 and ADR 0069, amendments of 2026-12-21). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-116 | 2026-12-20, the step-4 plan's read of the code (R0-16) | At 80% of the monthly spending cap or a project's budget nothing you could see marked the line (the agent loop raised an internal warning that nothing stored or showed), and the next task started anyway: the session ended Done, the money kept going until the cap itself stopped a task midway, and nothing on screen said the 80% line had been passed. The requirements promise the opposite (I.5: "At 80% of a cap: finish the current task, no new work."). | At 80% of this month's cap or the project's budget the task that runs finishes and no new one starts: the session ends "Stopped at 80% of this month's cap", its log names the tasks that did not start and what lets them start ('"Write the second page" did not start: no new task starts past 80% of this month's cap of CHF 40.00; raise it in Settings, or wait for next month.'), its result, the Inbox and the session's notification say "No new task started past 80% of this month's cap of CHF 40.00: raise it in Settings, or wait for next month.", and the phone's budget warning says "No new task started past 80% of this month's cap: raise it in Settings, or wait for next month.". On the Tasks tab those tasks read "Waits: this month's cap is past 80%" with **Open Settings**, and the project's status line says "2 tasks wait: this month's cap is past 80%". Once the cap is raised past the line, the rows read Ready and the next Start runs them; nothing starts by itself. While this month is past its cap, the project's line is not said. The share of your Claude subscription Forerunner may use stops new tasks at 80% too, as seen in a run's own calls, with "press Start next month, or raise its allowance first" (ADR 0112, amendment of 2026-12-21). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-117 | 2026-12-21, step 4's live calibration subset (R3a-01, critic 1.7.0) | The review sent back correct code at 72 because the worker's own test covered one criterion of three, in tasks whose brief said "Change only the files named in the goal", while tasks under the same line with no test at all were accepted; 8 of 10 clean outputs were accepted, under the 0.9 bar. It also said "The brief says new behaviour needs a test that runs it", which no brief says: that rule is the review's own. | The critic's test rule (critic 1.8.0) decides in order: tests a brief, a criterion, your words, a note or a skill the work must follow ask for are judged as that ask; where nothing asks and an explicit limit keeps the change to files that are not tests, or the tests are left to another task, a missing or partial test is no finding; otherwise new code with no test is sent back, and a test that covers part of it is a minor point at most, which never sends the work back on its own. A review that leans on one of its rules calls it "the review rules", never your brief, and the user guide says what those are. The calibration report keeps each review's findings in words (ADR 0104, amendment of 2026-12-21, for the owner to confirm). The live re-run on the real model is still to come. | open (fix committed; fixed once step 4's live re-run passes, CI is green and the owner has tried it) |
+| U-118 | 2026-12-21, step 4's walk with the real model (F116 to F119, F162, F163) | A project linked to a folder on your computer did no work: every task ended "needs you" and asked you to widen allowed paths, which nothing in the app offers. "Never uploaded" under Local only sounded as if agents would keep what is in it to themselves. | Agents work right in your folder; what you change meanwhile stays yours; Take this work out and Put it back undo and redo a task's work there; a whole drive or your home folder is refused; the Local only line says what agents do with it (ADR 0127). | open |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -1828,6 +1829,34 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      this month's cap, never 80% of the project's budget.
   8. Put the monthly cap and the project's budget back where they were.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-118 A project linked to a folder is worked on in that folder
+
+- **Found:** 2026-12-21, step 4's walk with the real model: F116 and F117 (every path refused, "no
+  worktree for this run", no check run, the task ends "needs you" and asks for wider allowed paths),
+  F118 and F119 beside them, and F162 and F163 (an agent used a Local only file's content in a pull
+  request, under a line that read "Never uploaded").
+- **Cause:** `workspaceFor` gave a run a folder only for a project with no link at all; one linked to
+  a folder has a link and no repository, so its runs got none. The review and undo also rested on a
+  `.git` inside the folder, which a person's folder must not get.
+- **Fix ([ADR 0127](../decisions/0127-work-in-the-persons-own-folder.md)):** the linked folder is the
+  project's folder; its history is kept in Forerunner's data; what the person changes during a run is
+  theirs, by file and by line; an agent never writes over a file it has not read; Take this work out
+  and Put it back on done, failed and cancelled tasks; Cancel takes the run's changes out; unsafe
+  folders are refused. File names with umlauts are read as they are in every list of changes.
+- **Found while testing, before release:** a change the person saved in the page the agent was
+  changing went out with the task's work, and a cancel took files the person had saved within two
+  seconds of an agent's step (`real-daemon-folder.test.ts`, red before the fix).
+- **Tests:** `packages/runtime/test/persons-folder.test.ts`, `persons-folder-link.test.ts`,
+  `apps/ui/test/real-daemon-folder.test.ts`, `apps/ui/test/tasks.test.tsx` ("work in the project's
+  folder leaves it at once"), `packages/state/test/task-folder-work.test.ts`.
+- **Check in the app:** make a folder with a text file in it, such as `Documents\Bookshop test`.
+  New project, its full path under Repository link, a goal such as "a one-page site for a
+  bookshop", approve the plan, Start. While it works, change your text file and save it. At the end
+  the page is in your folder, your text is as you saved it, and there is no new folder or hidden
+  file of Forerunner's. In Tasks, click **Take this work out** on a done task: its changes leave the
+  folder. Click **Put it back**: they return. New project with `C:\` as the link: it is refused, and
+  says why.
 
 ### U-117 The review's test rule: a partial test under a file limit, and rules credited to the brief
 

@@ -1,10 +1,10 @@
-import { existsSync } from "node:fs";
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { GitOps } from "@forerunner/capabilities/githost/git";
 import {
   type Clock,
   errorMessage,
   ForerunnerError,
+  hasGitFolder,
   isAbsolute,
   join,
   linkOnTheWay,
@@ -1098,7 +1098,7 @@ async function answersIntoBaseline(
   section: string,
   about: string,
 ): Promise<void> {
-  if (!existsSync(join(workspace, ".git"))) return;
+  if (!hasGitFolder(workspace)) return;
   try {
     const git = new GitOps({ cwd: workspace, identity: WORKSPACE_GIT_IDENTITY });
     if (!(await git.hasCommits())) return;
@@ -1124,7 +1124,7 @@ export interface PersonQuestionsSyncDeps {
   /** The principal agent: files the cards and moves the tasks. */
   agentId: string;
   /** `<projects>/<id>/workspace`: where the decision doc is written. */
-  workspaceDir: (projectId: string) => string;
+  workspaceDir: (projectId: string) => string | Promise<string>;
   /**
    * Answering prepares work (d1109-starts-engine S-2, ADR 0118): the work the answer made
    * runnable joins the project's running session if it fits, else it waits for the person's next
@@ -1196,7 +1196,7 @@ async function fileDueQuestions(deps: PersonQuestionsSyncDeps): Promise<number> 
           // they were answered); an earlier card's record when the workspace has none yet.
           decisionRecord: await decisionRecordForProject(
             tx,
-            deps.workspaceDir(task.project_id),
+            await deps.workspaceDir(task.project_id),
             task.project_id,
             deps.clock.nowIso(),
           ).catch(() => null),
@@ -1336,7 +1336,7 @@ async function applyAnswers(
           const human = await store.human.get(deps.humanId);
           doc = {
             doc: await writeAnswersToDecisionDoc({
-              workspace: deps.workspaceDir(row.project_id),
+              workspace: await deps.workspaceDir(row.project_id),
               request: row,
               card,
               answers: answer.answers,

@@ -106,6 +106,8 @@ describe("Tasks tab (design §3.5)", () => {
       added: new Map(TASKS.map((t, i) => [t.id, i])),
       notLive: new Set(),
       credentialWaits: new Map(),
+      inFolder: new Set(),
+      folderWork: new Map(),
     });
     expect(
       filterTasks(views, { status: "done", specialist: "", text: "" }).map((t) => t.id),
@@ -424,11 +426,11 @@ describe("Tasks tab (design §3.5)", () => {
     );
   });
 
-  it("Cancel on a running task of a project linked to your own folder says what it wrote stays there, in at most 100 characters (C-37, W6-7)", async () => {
-    // Before: "what it changed is removed; Undo brings it back", and nothing was set aside there.
+  it("Cancel on a running task of a project linked to your own folder says its changes are removed and Undo restores them, in at most 100 characters (W1, W6-7)", async () => {
+    // Before W1 (C-37): "what it wrote stays in your folder", with no way to take it out.
     const user = userEvent.setup();
     const harness = createHarness();
-    harness.daemon.state.taskMeta.ownFolder?.add("proj_atlas");
+    harness.daemon.state.taskMeta.inFolder.add("proj_atlas");
     addTask(harness, "t_own", "Tidy the notes folder", {
       status: "in_progress",
       claimedBy: "agent_1",
@@ -437,17 +439,14 @@ describe("Tasks tab (design §3.5)", () => {
     await user.click(within(await rowOf("t_own")).getByTestId("action-cancel"));
     const dialog = await screen.findByTestId("action-dialog");
     const explain = within(dialog).getByTestId("action-explain").textContent ?? "";
-    expect(explain).toBe("Drops it. Its run stops now; what it wrote stays in your folder.");
+    expect(explain).toBe(
+      "Drops it. Its run stops and its changes are removed; Undo restores them unless the files changed.",
+    );
     expect(explain.length).toBeLessThanOrEqual(100);
     await user.click(within(dialog).getByTestId("confirm-action"));
     expect(await screen.findByTestId("task-moved-sentence")).toHaveTextContent(
-      'Cancelled "Tidy the notes folder": its run stopped; what it wrote stays in your folder.',
+      'Cancelled "Tidy the notes folder": its run stopped and its changes are removed; Undo restores them unless the files changed.',
     );
-    // As the daemon: nothing was set aside, so the undo brings no files back.
-    const entry = harness.daemon.state.changes.find((c) =>
-      c.sentence.startsWith('Cancelled "Tidy the notes folder"'),
-    );
-    expect((entry?.after as { set_aside?: boolean } | null)?.set_aside).toBeUndefined();
   });
 
   it("a task left Being reviewed with no review going on: Cancel says only Drops it, and the line only that it is cancelled (stops, L-7)", async () => {
@@ -1721,6 +1720,65 @@ describe("Take this work out (merged-actions, the owner's decision of 2026-11-02
     );
     expect(link).toHaveTextContent(
       "Its work is being taken out in #41: merge it on the Overview. Open #41",
+    );
+  });
+
+  it("work in the project's folder leaves it at once, and Put it back brings it back; a failed and a cancelled task offer it too (W1)", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const meta = harness.daemon.state.taskMeta;
+    meta.inFolder.add("proj_atlas");
+    const t2 = harness.daemon.state.tasks.find((t) => t.id === "task_2");
+    if (t2) t2.status = "done";
+    addTask(harness, "t_failed", "Write the prices", { status: "failed" });
+    addTask(harness, "t_dropped", "Write the news", { status: "cancelled" });
+    for (const id of ["task_1", "t_failed", "t_dropped"]) meta.folderWork.set(id, "in");
+    renderApp("/projects/proj_atlas/tasks", harness);
+    expect(actionsOf(await rowOf("t_failed"))).toEqual([
+      "Try again",
+      "Edit",
+      "Cancel",
+      "Take this work out",
+    ]);
+    expect(actionsOf(await rowOf("t_dropped"))).toEqual(["Reopen", "Take this work out"]);
+    // Nothing of task_2 is in the folder: nothing to take out.
+    expect(actionsOf(await rowOf("task_2"))).toEqual(["Redo"]);
+    const row = await rowOf("task_1");
+    expect(actionsOf(row)).toEqual(["Redo", "Take this work out"]);
+    await user.click(within(row).getByTestId("action-take_out"));
+    const dialog = await screen.findByTestId("take-out-dialog");
+    expect(within(dialog).getByTestId("take-out-explain")).toHaveTextContent(
+      "Takes its changes out of the folder; what was done since stays, and you can put it back.",
+    );
+    expect(within(dialog).getByTestId("take-out-built-on")).toHaveTextContent(
+      /^"Add the search box to the header" built on it: it may need this work\.$/,
+    );
+    await user.click(within(dialog).getByTestId("confirm-take-out"));
+    expect(await screen.findByTestId("task-moved-sentence")).toHaveTextContent(
+      'Took "Index the documentation pages" out of the folder (2 files). Check "Add the search box to the header": it came later and may need it.',
+    );
+    await waitFor(async () =>
+      expect(within(await rowOf("task_1")).getByTestId("task-status")).toHaveTextContent(
+        "Taken out of the folder",
+      ),
+    );
+    expect(actionsOf(await rowOf("task_1"))).toEqual(["Redo", "Put it back"]);
+    // While another task works there, it stays out and the line says why.
+    addTask(harness, "t_now", "Fix the footer", { status: "in_progress", claimedBy: "agent_1" });
+    await user.click(within(await rowOf("task_1")).getByTestId("action-put_back"));
+    expect(
+      await screen.findByText(
+        '"Fix the footer" is being worked on in this folder: put "Index the documentation pages" back once it is done.',
+      ),
+    ).toBeInTheDocument();
+    const now = harness.daemon.state.tasks.find((t) => t.id === "t_now");
+    if (now) now.status = "done";
+    await user.click(within(await rowOf("task_1")).getByTestId("action-put_back"));
+    expect(await screen.findByTestId("task-moved-sentence")).toHaveTextContent(
+      '"Index the documentation pages" is back in the folder (2 files).',
+    );
+    await waitFor(async () =>
+      expect(actionsOf(await rowOf("task_1"))).toEqual(["Redo", "Take this work out"]),
     );
   });
 

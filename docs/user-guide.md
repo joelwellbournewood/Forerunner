@@ -405,10 +405,11 @@ them as you left them; an open file or task stays on its own tab.
   and readme.md from o/r, so this computer makes no copy of it: rename them in the repository,
   then try again. ..." Its tasks wait for you with the same words, before anything is paid.
 - **Local only** (on Files, for a repository project): a folder inside this computer's copy,
-  "Never uploaded. Agents can read and change it." Put files there that the work may use but
-  that must stay out of the repository (notes, data, drafts). An agent reads what its task needs
-  from it, and what it reads goes to Claude like the rest of the work: keep passwords and keys
-  out of it. **Open folder** beside it opens that folder. Each task's run gets a copy of it in
+  "Stays on this computer. Agents can read and change it, and use what it says in work that goes
+  to GitHub." Put files there that the work may use but that must stay out of the repository
+  (notes, data, drafts). An agent reads what its task needs from it, and what it reads goes to
+  Claude and can end up in what it writes: keep passwords and keys, and anything no one else may
+  know, out of it. **Open folder** beside it opens that folder. Each task's run gets a copy of it in
   its own folder and gives back what it changed or added; a file it deleted stays with you. If
   you change a file there while a run uses it, your version stays and the agent's is kept beside
   it as "notes (from <task title>).txt", and the task's result says so. Forerunner never uploads
@@ -935,7 +936,28 @@ the app was closed meanwhile, with no card; after about a day of waiting (the ch
 running, or GitHub not answering) it is left to you with a card that says which. A merge that
 waits for you always says why.
 
-**A project without a repository** works in its own folder on this computer (where its docs
+**A project in a folder of yours.** Type a folder's full path under **Repository link** in New
+project (such as `C:\Users\you\Documents\Bookshop`) and the agents work right in that folder: you
+see their changes there as they make them, and nothing goes to GitHub.
+
+- Forerunner adds nothing of its own to the folder. If you use git there yourself, your commits and
+  staged files stay as they are. (While a task runs you may see a folder named
+  `.forerunner-skills` or `.forerunner-try`; it is removed when the task or its review ends.)
+- You can keep working in the folder. What you save while a task runs stays yours, also in a page
+  the agent is changing; the task's report names it.
+- **Take this work out** on a done, failed or cancelled task takes its changes out of the folder and
+  keeps what came later: 'Took "Add a menu" out of the folder (1 file).' Where you changed the same
+  lines since, your version stays and the earlier one is put beside it, as "index (before Add a
+  menu).html". **Put it back** brings the work back. Neither works while another task is working in
+  the folder, or while a file is open in a program that locks it; the app then says so and changes
+  nothing.
+- Some folders are not taken, and the app says why: a whole drive, your home folder, a folder that
+  is not there, one with more than 50,000 files or 3 GB, and one that holds another folder with a git
+  history of its own (link that folder instead).
+- A file above 50 MB can be used and changed by agents, but is not covered by Take this work out.
+- If the folder is on a drive that is not connected, tasks wait and say so.
+
+**A project without a repository or a folder** works in its own folder on this computer (where its docs
 are): the agents read and write there, and the critic reviews what each task changed. At the
 end of each session the folder's history records what the session did (one commit), so the
 folder is never left with uncommitted work; a `.gitignore` keeps caches such as `__pycache__`
@@ -1857,8 +1879,8 @@ task built on it; Undo brings it back."); in a project's folder that another tas
 since, its files stay and the line says why. A task paused before its run wrote anything has no
 work to set aside: its card says "It stopped before it wrote anything." and its Cancel says only
 "Drops it." (with the tasks that will be stuck). Undo, or Reopen later, brings the work back, and its
-next run continues from it. Cancel of a running task in a project linked to your own folder says
-that what it wrote stays in your folder. A task's run never spends more than what
+next run continues from it. In a project linked to your own folder, Cancel of a running task takes
+out what it wrote, and leaves what you changed there meanwhile. A task's run never spends more than what
 is left of the session's work budget (the fifth kept for reviews stays for them), so a task that
 fills a whole session gets about 64% of it for its work. On a Claude subscription a budget stop really stops Claude Code: the run
 ends only once Claude Code has exited, and Stop now still ends it at once.

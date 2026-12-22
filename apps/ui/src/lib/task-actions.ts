@@ -24,7 +24,8 @@ export type TaskActionKey =
   | "dependencies"
   | "answer"
   | "open_settings"
-  | "take_out";
+  | "take_out"
+  | "put_back";
 
 export const ACTIONS: Readonly<Record<TaskActionKey, { label: string; explain: string }>> = {
   // d1109-starts-engine S-9 (ADR 0118): a made-ready task starts no session.
@@ -74,6 +75,11 @@ export const ACTIONS: Readonly<Record<TaskActionKey, { label: string; explain: s
   take_out: {
     label: "Take this work out",
     explain: "Opens a pull request that takes its changes out of main; you merge it.",
+  },
+  // W1 (ADR 0127): on a task whose work was taken out of the project's folder.
+  put_back: {
+    label: "Put it back",
+    explain: "Brings its changes back into the folder; what was done since stays.",
   },
   // w8h-github-work-rest (W8f-left-2): offered only on a ready task whose same work another
   // Forerunner's merged pull request did (`display.mergedPr`).
@@ -156,16 +162,24 @@ export function actionsFor(
     case "paused":
       return ["resume", "edit", "cancel"];
     case "failed":
-      return ["try_again", "edit", "cancel"];
+      return ["try_again", "edit", "cancel", ...inFolder(task)];
     case "done":
       // merged-actions: a task whose work is in main can be taken out (`display.takeOut`). While
       // its take-out pull request is open, Redo is not offered (R-pin, leftovers7-merge: the
       // redo's new pull request would drop the take-out from the list); the row says it waits.
       if (task?.display?.takeOut?.state === "open") return [];
+      if (task?.display?.takeOut?.where === "folder") return ["redo", ...inFolder(task)];
       return task?.display?.takeOut?.state === "offered" ? ["redo", "take_out"] : ["redo"];
     case "cancelled":
-      return ["reopen"];
+      return ["reopen", ...inFolder(task)];
   }
+}
+
+/** W1 (ADR 0127): Take this work out, or Put it back, for work done in the project's folder. */
+function inFolder(task?: Partial<Pick<TaskView, "display">>): readonly TaskActionKey[] {
+  const t = task?.display?.takeOut;
+  if (t?.where !== "folder") return [];
+  return t.state === "offered" ? ["take_out"] : t.state === "out" ? ["put_back"] : [];
 }
 
 /**
@@ -173,16 +187,14 @@ export function actionsFor(
  * stops and what it changed is taken out of the folder, Undo restores it unless the files
  * changed since (phase C, L-6); a pull request already opened stays open; a paused task's work
  * so far is set aside (budget-resume) when its run wrote some (W15-56, said by the daemon: one
- * paused before it wrote anything is only dropped); a project linked to the person's own folder
- * keeps what it wrote (C-37, said by the daemon). Null for a task whose Cancel changes no work, and for one
- * whose run or review does not go on in the app (`display.live`, L-7).
+ * paused before it wrote anything is only dropped). Null for a task whose Cancel changes no
+ * work, and for one whose run or review does not go on in the app (`display.live`, L-7).
  */
 export function cancelWorkLine(
   task: Pick<TaskView, "status" | "prUrl" | "display" | "reason">,
 ): string | null {
-  // budget-resume: the daemon says it (`display.cancelWork`: a paused task's work set aside, a
-  // project linked to the person's own folder that keeps it, C-37), in the line the read-back
-  // and the line after the action use (W6-7: at most 100 characters after "Drops it.").
+  // budget-resume: the daemon says it (`display.cancelWork`: a paused task's work set aside), in
+  // the line the read-back and the line after the action use (W6-7: at most 100 characters after "Drops it.").
   if (task.display?.cancelWork) return task.display.cancelWork;
   const display = displayOf(task);
   const key = display.key;
@@ -194,7 +206,6 @@ export function cancelWorkLine(
     // its run wrote something); guessed from the card only for a row without the daemon's words.
     paused: !task.display && key === "answer" && display.blocker?.cardKind === "budget",
     pullRequest: !!task.prUrl,
-    ownFolder: false,
   });
   return kind ? cancelWorkWords(kind, prNumberOf(task.prUrl)) : null;
 }
@@ -216,6 +227,8 @@ export function actionExplain(
   // R0-16 (U-116): a ready task past an 80% line is not paused: it waits for that limit.
   if (key === "open_settings" && task.display?.key === "cap")
     return "Opens Settings, where you raise the limit it waits for.";
+  if (key === "take_out" && task.display?.takeOut?.where === "folder")
+    return "Takes its changes out of the folder; what was done since stays, and you can put it back.";
   const ready = task.readyClause?.trim();
   if (ready && key === "make_ready") return `Ready to run: ${ready}.`;
   if (ready && key === "resume") return `It is ready again: ${ready}.`;
@@ -252,6 +265,7 @@ export const FORM_ACTIONS: readonly TaskActionKey[] = [
   "answer",
   "open_settings",
   "take_out",
+  "put_back",
 ];
 
 /**

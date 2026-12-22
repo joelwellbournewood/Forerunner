@@ -311,6 +311,11 @@ export interface TaskRow extends BaseRow {
    * task stored before.
    */
   skills_seen: TaskSkillsSeen | null;
+  /**
+   * Whether its work is in the project's folder on this computer (migration 0017, W1): `in`, and
+   * it can be taken out; `out`, the person took it out and can put it back; null otherwise.
+   */
+  folder_work: "in" | "out" | null;
 }
 export type NewTask = New<TaskRow, "project_id" | "title">;
 

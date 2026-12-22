@@ -516,8 +516,7 @@ export const TaskDisplay = z.object({
   /**
    * What Cancel does to its work, in the line the Cancel dialog shows after "Drops it."
    * (budget-resume, `cancel-words.ts`): its run or review stops and its changes are removed, its
-   * pull request stays open, what it wrote stays in the person's own folder (C-37), or a paused
-   * task's work so far is set aside. Absent when Cancel changes no work, and from an older
+   * pull request stays open, or a paused task's work so far is set aside. Absent when Cancel changes no work, and from an older
    * service (the dialog then words it from the status).
    */
   cancelWork: z.string().optional(),
@@ -526,13 +525,16 @@ export const TaskDisplay = z.object({
    * `offered`, its work is in main and the row offers the action; `open`, the pull request that
    * takes it out waits for the person to merge it (`number`, `url`); `merged`, that pull
    * request is merged and the work is out of main. Absent for any other task and from an older
-   * service.
+   * service. W1 (ADR 0127): with `where: "folder"`, its work is in the project's folder on this
+   * computer: `offered`, Take this work out takes it out at once; `out`, it is out and the row
+   * offers Put it back.
    */
   takeOut: z
     .object({
-      state: z.enum(["offered", "open", "merged"]),
+      state: z.enum(["offered", "open", "merged", "out"]),
       number: z.number().int().nullable(),
       url: z.string().nullable(),
+      where: z.literal("folder").optional(),
     })
     .optional(),
   /**
@@ -2012,16 +2014,18 @@ export type OnGitHubView = z.infer<typeof OnGitHubView>;
 /**
  * `POST /tasks/:id/take-out` (merged-actions): "Take this work out" on a merged task, a pull
  * request that reverts its merge by the way it was merged and names the done tasks that built on
- * it (`TaskTakeOut`, `loop/take-out.ts`).
+ * it (`TaskTakeOut`, `loop/take-out.ts`). W1 (ADR 0127): on a task done in the project's folder,
+ * its changes leave the folder at once, and `POST /tasks/:id/put-back` brings them back.
  */
 export const TaskTakeOutAnswer = z.object({
   /**
    * `opened`: the pull request that takes the task's work out is open on the host and waits
    * for the person to merge it (`number`, `url`); main is untouched. `conflict`: later work
    * changed the same lines, nothing was pushed, and one Inbox card says so. `refused`: nothing
-   * was done, and `sentence` says why.
+   * was done, and `sentence` says why. In the project's folder: `taken_out` (Put it back undoes
+   * it), `put_back`; `conflict` there: later changes touched the same lines, so the files stay.
    */
-  state: z.enum(["opened", "conflict", "refused"]),
+  state: z.enum(["opened", "conflict", "refused", "taken_out", "put_back"]),
   sentence: z.string(),
   number: z.number().int().nullable(),
   url: z.string().nullable(),
@@ -2794,7 +2798,7 @@ export const HealthView = z.object({
       // w8j-carried-rest (W8j-rvquit-heldwrites): a merge, a new repository, the first plan's
       // documents and a Take this work out pressed on a Tasks row are waited for too.
       finishing: z
-        .enum(["push", "merge", "merge_again", "repo", "docs", "take_out", "sync"])
+        .enum(["push", "merge", "merge_again", "repo", "docs", "take_out", "folder", "sync"])
         .nullable(),
       line: z.string().nullable(),
       quitNow: z.string().nullable(),
@@ -4489,7 +4493,9 @@ export const DAEMON_ROUTES = {
   taskAction:
     "POST /tasks/:id/action (TaskActionBody { version, action, note? } -> TaskChangeView: a person's action on the Tasks tab, design §3.5: make_ready, pause, resume, stop (stops the run, pauses the task), try_again, go_ahead (back to ready without the answers its cards ask for), cancel, reopen (a cancelled task), redo (a done task), mark_done (a ready task whose same work another Forerunner's pull request did and is merged, display.mergedPr: closed as done with no run, no Undo; Redo brings it back); every other one logged with its Undo; a move out of waiting for answers withdraws the task's open Inbox cards; the note goes into the task's next brief; an action the task's status does not offer, or a stale version, is 409 conflict naming the status now)",
   takeOutTask:
-    "POST /tasks/:id/take-out (TaskTakeOutAnswer: 'Take this work out' on a merged task, merged-actions: a branch from main that reverts the task's merge by the way its pull request was merged (a merge commit, a squash or a rebase, read from the merge record and the host), pushed with a pull request 'Take out: <title>' that names the done tasks that built on it; never pushes to main; opened with its number, conflict with one Inbox card, or refused with the sentence why)",
+    "POST /tasks/:id/take-out (TaskTakeOutAnswer: 'Take this work out' on a merged task, merged-actions: a branch from main that reverts the task's merge by the way its pull request was merged (a merge commit, a squash or a rebase, read from the merge record and the host), pushed with a pull request 'Take out: <title>' that names the done tasks that built on it; never pushes to main; opened with its number, conflict with one Inbox card, or refused with the sentence why; W1, on a task done in the project's folder: its changes leave the folder at once, keeping what was done since, taken_out or conflict)",
+  putBackTask:
+    "POST /tasks/:id/put-back (TaskTakeOutAnswer: 'Put it back' on a task whose work was taken out of the project's folder, W1: put_back, conflict when later changes touched the same lines, or refused with the sentence why)",
   setTaskDependencies:
     "POST /tasks/:id/dependencies (SetTaskDependenciesBody { version, dependsOn, reason?, note? } -> TaskChangeView: the tasks it waits on, all of them, through the `task.dependencies` command (logged, with its Undo); an id that is no task of the project, the task itself, a cancelled task or a cycle is 409 conflict with cause validation and a message naming it, a stale version 409 conflict, nothing written; 404 for an unknown task; U-040)",
   startCheck:
@@ -4538,7 +4544,7 @@ export const DAEMON_ROUTES = {
     "GET /kill (KillStateView: whether sessions are stopped, the projects whose sessions Stop all ended (what Continue where it stopped starts again), and, when Continue would start a session there whose project's session budget is above what is left of the month's cap, the one sentence that says the cap pauses its work there; fixup-w8f-start-money, ADR 0118 amended 2026-11-30)",
   resume: "POST /kill/resume",
   shutdown:
-    "POST /shutdown (202 { stopping, finishing, stoppedRuns, killedProcesses, revokedTokens, durationMs, scope }; stops every run, finishes a push, a merge, a new repository, the first plan's documents, a Take this work out or a sync with GitHub under way (`finishing`: push | merge | merge_again | repo | docs | take_out | sync | null; GET /health's `closing` says it meanwhile) and lets an approvals sync under way finish (with no word until it reaches GitHub, at most 8 s once nothing counted runs), then the daemon exits 0; 409 when it cannot end its process; the desktop shell's Quit, ADR 0094)",
+    "POST /shutdown (202 { stopping, finishing, stoppedRuns, killedProcesses, revokedTokens, durationMs, scope }; stops every run, finishes a push, a merge, a new repository, the first plan's documents, a Take this work out or a sync with GitHub under way (`finishing`: push | merge | merge_again | repo | docs | take_out | folder | sync | null; GET /health's `closing` says it meanwhile) and lets an approvals sync under way finish (with no word until it reaches GitHub, at most 8 s once nothing counted runs), then the daemon exits 0; 409 when it cannot end its process; the desktop shell's Quit, ADR 0094)",
   inbox:
     "GET /inbox?humanId= (requests with the card's words, an open plan card's planTasks: who does each task here and where it runs, U-078; messages; counts)",
   answerRequest: "POST /requests/:id/answer",

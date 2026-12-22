@@ -96,7 +96,6 @@ import {
   csvLine,
   jsonlLine,
 } from "@forerunner/runtime/daemon/audit-export";
-import { cancelWorkLine } from "@forerunner/runtime/daemon/cancel-words";
 import { closingHealth, type FinishingKind } from "@forerunner/runtime/daemon/closing";
 import { duplicateProjectSentence } from "@forerunner/runtime/daemon/create-project";
 import {
@@ -264,6 +263,9 @@ import {
   startMissedWords,
 } from "@forerunner/runtime/daemon/start-words";
 import {
+  folderBusySentence,
+  folderPutBackSentence,
+  folderTakenOutSentence,
   quoted,
   TAKE_OUT_NOTICE_PREFIX,
   takeOutConflictSentence,
@@ -4753,6 +4755,41 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // `state.takeOutConflict` set by a test: the revert conflicts, and one Inbox notice is filed
   // per task while it is open, as `TaskTakeOut.notice` files it (the screens read it from
   // GET /inbox, worded by `request-words.ts`).
+  const movedInFolder = (c: Context, task: TaskView, to: "in" | "out") => {
+    const reply = (state: string, sentence: string, builtOn: string[] = []) =>
+      c.json({ state, sentence, number: null, url: null, builtOn });
+    const busy = state.tasks.find(
+      (t) =>
+        t.projectId === task.projectId &&
+        ["claimed", "in_progress", "in_review"].includes(t.status),
+    );
+    if (busy) return reply("refused", folderBusySentence(task.title, busy, to === "in"));
+    const later = state.tasks
+      .filter((t) => t.status === "done" && t.dependsOn.includes(task.id))
+      .map((t) => t.title);
+    const move = {
+      files: ["index.html", "style.css"],
+      kept: [],
+      later: to === "out" ? later : [],
+    };
+    state.taskMeta.folderWork.set(task.id, to);
+    return to === "out"
+      ? reply("taken_out", folderTakenOutSentence(task.title, move), later)
+      : reply("put_back", folderPutBackSentence(task.title, move));
+  };
+  app.post("/tasks/:id/put-back", (c) => {
+    const task = state.tasks.find((t) => t.id === c.req.param("id"));
+    if (!task) return errorBody(c, 404, "not_found", "no such task");
+    if (state.taskMeta.folderWork.get(task.id) !== "out")
+      return c.json({
+        state: "refused",
+        sentence: `The work of ${quoted(task.title)} was not taken out of the folder.`,
+        number: null,
+        url: null,
+        builtOn: [],
+      });
+    return movedInFolder(c, task, "in");
+  });
   app.post("/tasks/:id/take-out", (c) => {
     const task = state.tasks.find((t) => t.id === c.req.param("id"));
     if (!task) return errorBody(c, 404, "not_found", "no such task");
@@ -4760,6 +4797,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const refused = (sentence: string) =>
       c.json({ state: "refused", sentence, number: null, url: null, builtOn: [] });
     const title = quoted(task.title);
+    // W1 (ADR 0127): work done in the project's folder leaves it at once.
+    if (state.taskMeta.folderWork.get(task.id) === "in") return movedInFolder(c, task, "out");
     if (task.status !== "done")
       return refused(`${title} is not done, so it has no merged work to take out.`);
     if (record?.take_out_state === "open" && record.take_out_pr_number)
@@ -4915,12 +4954,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // whether its work is set aside follow it).
     const live = liveWork(viewOf(task));
     // budget-resume: a paused task's work in progress is set aside too (as the daemon's
-    // `setAsideWork`), and a project linked to the person's own folder keeps a run's (C-37).
+    // `setAsideWork`).
     const shown = viewOf(task).display;
-    const ownFolder = shown?.cancelWork === cancelWorkLine("own_folder");
     const setAside =
-      target.to === "cancelled" &&
-      ((live && !task.prUrl && !ownFolder) || shown?.blocker?.cardKind === "budget");
+      target.to === "cancelled" && ((live && !task.prUrl) || shown?.blocker?.cardKind === "budget");
     // The row as it was, for the undo (as the daemon's change log records it).
     const was = {
       reason: task.reason,
@@ -5050,8 +5087,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const shown = viewOf(task).display;
     const setAside =
       parsed.data.to === "cancelled" &&
-      ((live && !task.prUrl && shown?.cancelWork !== cancelWorkLine("own_folder")) ||
-        shown?.blocker?.cardKind === "budget");
+      ((live && !task.prUrl) || shown?.blocker?.cardKind === "budget");
     task.status = parsed.data.to;
     task.reason = parsed.data.reason ?? parsed.data.note ?? `Moved by you`;
     if (parsed.data.to === "needs_human") state.taskMeta.pausedByPerson.add(task.id);

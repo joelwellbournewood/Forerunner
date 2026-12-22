@@ -280,7 +280,7 @@ describe("what a specialist is told (design §4.6)", () => {
     expect(constraints).not.toContain("in the project's folder after the run");
     // merged-copy (ADR 0113): the person's Local only folder, what it is and what not to do.
     expect(constraints).toContain(
-      "- A folder named \"Local only\" in the project's folder, when there is one, holds the person's own files on this computer and is never uploaded: read or change them when the task needs it, and put their content into your work only when the task asks for it.",
+      "- A folder named \"Local only\" in the project's folder, when there is one, holds the person's own files, which stay on this computer: read or change them when the task needs it. You may use what they say in your work; your work goes to GitHub, so copy into it only what the task needs.",
     );
   });
 

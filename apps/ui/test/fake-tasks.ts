@@ -65,11 +65,10 @@ export interface FakeTaskMeta {
       save?: { label: string; to: string } | null;
     }
   >;
-  /**
-   * Projects linked to the person's own folder (C-37): a Cancel there keeps what a run wrote,
-   * as the daemon's `display.cancelWork` says. A test adds them.
-   */
-  ownFolder?: Set<string>;
+  /** W1 (ADR 0127): the projects worked on in a folder on this computer. A test adds them. */
+  inFolder: Set<string>;
+  /** The tasks whose work is in that folder, or taken out of it (`task.folder_work`). */
+  folderWork: Map<string, "in" | "out">;
   /**
    * The merge record of a done task's pull request, by task (merge-in-app's words and
    * merged-actions' "Take this work out", as the daemon's `TaskDisplayContext.merges`). A test
@@ -109,7 +108,8 @@ export function createTaskMeta(tasks: readonly TaskView[]): FakeTaskMeta {
     added: new Map(tasks.map((t, i) => [t.id, i])),
     notLive: new Set(),
     credentialWaits: new Map(),
-    ownFolder: new Set(),
+    inFolder: new Set(),
+    folderWork: new Map(),
     merges: new Map(),
     heldWork: new Set(),
     moneyLines: new Map(),
@@ -148,6 +148,7 @@ function rowOf(t: TaskView, meta: FakeTaskMeta): TaskRow {
     // words never read it.
     skills: null,
     skills_seen: null,
+    folder_work: meta.folderWork.get(t.id) ?? null,
     created_at: new Date(Date.UTC(2026, 0, 1) + added * 1000).toISOString(),
     updated_at: t.updatedAt,
     author_agent: paused ? null : "agent_alice",
@@ -196,7 +197,7 @@ export function projectTaskViews(
     agentNames: new Map([["agent_alice", "Alice"]]),
     live: (taskId: string) => !meta.notLive.has(taskId),
     credentialWait: meta.credentialWaits.get(projectId) ?? null,
-    ...(meta.ownFolder?.has(projectId) ? { ownFolder: true } : {}),
+    ...(meta.inFolder.has(projectId) ? { inFolder: true } : {}),
     ...(meta.merges?.size ? { merges: meta.merges } : {}),
     ...(meta.heldWork?.size ? { heldWork: meta.heldWork } : {}),
     ...(gone?.size ? { gone } : {}),
@@ -283,8 +284,7 @@ export function actionSentence(
   // A task cancelled while it ran or was reviewed (phase C): what happens to its work. As the
   // daemon, said only when a live run or review was stopped (`liveWork`).
   const ran = extra.live ?? ["claimed", "in_progress", "in_review"].includes(from);
-  // budget-resume: a paused task's work in progress is set aside; a project linked to the
-  // person's own folder keeps what it wrote (C-37), as the daemon's display says.
+  // budget-resume: a paused task's work in progress is set aside, as the daemon's display says.
   const work =
     to === "cancelled"
       ? cancelWorkKind({
@@ -295,7 +295,6 @@ export function actionSentence(
             (extra.shown ?? task.display)?.blocker?.cardKind === "budget" ||
             (extra.shown ?? task.display)?.cancelWork === cancelWorkLine("paused"),
           pullRequest: !!task.prUrl,
-          ownFolder: (extra.shown ?? task.display)?.cancelWork === cancelWorkLine("own_folder"),
         })
       : null;
   if (to === "cancelled" && work)

@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { excludeNeverPushed } from "@forerunner/capabilities";
-import { ForerunnerError, linkOnTheWay } from "@forerunner/platform";
+import { ForerunnerError, hideFromPersonsGit, linkOnTheWay } from "@forerunner/platform";
 import { basename, dirname, isInside, join } from "@forerunner/platform/paths";
 import { runCopyKey, SKILLS_COPY_DIR } from "./copy-path.ts";
 
@@ -105,6 +105,7 @@ export class SkillCopies {
     // A person's own linked worktree (`.git` file) keeps its line where git reads it; a `.git`
     // link is refused (U-114).
     excludeNeverPushed(workDir, [SKILLS_COPY_DIR], { linkedWorktree: true });
+    hideFromPersonsGit(workDir, SKILLS_COPY_DIR);
     const rel: Record<string, string> = {};
     for (const s of skills) {
       const into = join(root, s.name);
@@ -181,7 +182,7 @@ function removeCopy(root: string): boolean {
   if (perRun && linkOnTheWay(dirname(parent), parent) !== null) return false;
   try {
     rmSync(root, { recursive: true, force: true });
-    if (perRun && readdirSync(parent).length === 0)
+    if (perRun && readdirSync(parent).every((f) => f === ".gitignore"))
       rmSync(parent, { recursive: true, force: true });
     return true;
   } catch {

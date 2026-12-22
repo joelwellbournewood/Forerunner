@@ -331,3 +331,10 @@ and 15); written as `<repo>`, git-lfs now and then sends it in place of the toke
 40 checkouts failed; written at an address inside the repository's (`<repo>/info/lfs`), it
 replaces the token on every LFS request. (`GitOps.clone` and `pathsCannotHold`, capabilities.md;
 the copy, runtime.md; the sentence, platform-notes.md.)
+
+## Amendment, 2026-12-22 (W1b, ADR 0127): the line under Local only
+
+"Never uploaded. Agents can read and change it." was true of the files and misleading about what
+they say: an agent that read the folder used its content in a pull request (F162, F163). The files still never leave this computer. The line now says both: "Stays on this
+computer. Agents can read and change it, and use what it says in work that goes to GitHub."
+Where this record quotes the old line, read the new one.

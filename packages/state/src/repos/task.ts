@@ -199,6 +199,17 @@ export class TaskRepo extends Repository<TaskRow> {
   }
 
   /**
+   * W1 (ADR 0127): whether the task's work is in the project's folder (`folder_work`). Written
+   * while the task runs, so, as `addCost`, it bumps no version.
+   */
+  async setFolderWork(id: string, state: TaskRow["folder_work"]): Promise<void> {
+    await this.rows(
+      `UPDATE ${this.qt} SET "folder_work" = ?, "updated_at" = ? WHERE "id" = ? RETURNING "id"`,
+      [state, this.clock.nowIso(), id],
+    );
+  }
+
+  /**
    * Claim in ONE atomic update: succeeds when the task is unclaimed, held by the same
    * agent from the same runtime (`opts.deviceId`, W8-own-4), or the previous claim has expired,
    * and the task is ready / claimed / in_progress. A ready task becomes claimed; an in_progress

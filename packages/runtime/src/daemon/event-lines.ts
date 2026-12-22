@@ -8,7 +8,7 @@
  */
 import { formatChf, rowsTotal, usdToChfMicro } from "@forerunner/billing";
 import { branchWords } from "@forerunner/capabilities";
-import { quotedWords, saidByName } from "@forerunner/critic";
+import { quotedWords, saidByName, sentencesOf } from "@forerunner/critic";
 import { AUTONOMY_NAMES } from "../enforcement/autonomy.ts";
 import { helperEventLine } from "../helpers/event-line.ts";
 import {
@@ -111,9 +111,7 @@ const PERSON_TASK_WAITS = /^Waiting for your answers in the Inbox\b/;
 
 /** The first sentence of a text (a dot inside a file name ends none, as in `couldNotWords`). */
 function firstSentence(text: string): string {
-  const t = text.trim();
-  const m = /^(?:[^.!?]|[.!?](?=\S))+[.!?]*/.exec(t);
-  return (m?.[0] ?? t).trim();
+  return (sentencesOf(text.trim())[0] ?? text).trim();
 }
 
 /** "The work ..." -> "the work ..." after a colon; a name or a quote keeps its case. */
@@ -164,11 +162,7 @@ function reportWords(summary: string, max = 120): string | null {
 export function couldNotWords(summary: string): string | null {
   const words = reportWords(summary, 200);
   if (!words) return null;
-  // C-50: a dot inside a file name ("index.html", "data/members.csv") ends no sentence, as in
-  // `quotedWords`; before, the reason was cut at it ("html cannot be created from it").
-  const sentences = words.match(
-    /(?:[^.!?]|[.!?](?=\S))+[.!?]+(?=\s|$)|(?:[^.!?]|[.!?](?=\S))+$/g,
-  ) ?? [words];
+  const sentences = sentencesOf(words);
   const first = sentences[0]?.trim() ?? "";
   if (!COULD_NOT.test(first)) return null;
   // "I could not complete this task. The work needs X." -> "The work needs X."

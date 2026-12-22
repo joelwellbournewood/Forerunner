@@ -411,7 +411,9 @@ export type LinkRefusalCause =
   /** w8-shared-repo (W8-repo-1): this account can read the repository and not push to it. */
   | "github_read_only"
   /** w8-shared-repo (W8-repo-1): this account's token cannot see the repository. */
-  | "github_no_access";
+  | "github_no_access"
+  /** W1 (ADR 0127): a folder no project may work in (a whole drive, the home folder, gone). */
+  | "folder_refused";
 
 /** The offer's facts the refusal carries (the person never sees an id; the buttons use them). */
 export interface LinkRefusalDetails {
@@ -440,7 +442,8 @@ export function isLinkRefusalCause(cause: unknown): cause is LinkRefusalCause {
     cause === "together_refused" ||
     cause === "github_unreadable" ||
     cause === "github_read_only" ||
-    cause === "github_no_access"
+    cause === "github_no_access" ||
+    cause === "folder_refused"
   );
 }
 

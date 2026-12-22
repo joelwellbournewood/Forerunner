@@ -83,6 +83,17 @@ export function signoffCard(input: SignoffCardInput): JsonObject {
 }
 
 /**
+ * The sentences of a line of plain words. A sentence ends at ".", "!" or "?" before a space or the
+ * end; a dot inside a word (a file name such as "data/members.csv") does not end one (before, the
+ * quote began at "csv ..."), nor does one that stands alone: "Reading `index.html` and listing `.`
+ * both failed" was quoted as "Reading index.html and listing" (F118, U-118).
+ */
+export function sentencesOf(line: string): string[] {
+  const inside = String.raw`(?:[^.!?]|[.!?](?=\S)|(?<=\s)[.!?])+`;
+  return line.match(new RegExp(`${inside}[.!?]+(?=\\s|$)|${inside}$`, "g")) ?? [line];
+}
+
+/**
  * One or two sentences of a report or a summary as the card quotes them (design §3.8, §5): no
  * markdown, no stand-in tag, no heading words, at most `max` characters, cut at a word.
  */
@@ -103,13 +114,8 @@ export function quotedWords(text: string | null | undefined, max = 160): string 
     .trim()
     .replace(/^[:;,.\-–—]+\s*/, "");
   if (!t) return null;
-  // A sentence ends at ".", "!" or "?" before a space or the end; a dot inside a word (a file
-  // name such as "data/members.csv") does not end it (before, the quote began at "csv ...").
-  const sentences = t.match(/(?:[^.!?]|[.!?](?=\S))+[.!?]+(?=\s|$)|(?:[^.!?]|[.!?](?=\S))+$/g) ?? [
-    t,
-  ];
   let out = "";
-  for (const s of sentences.slice(0, 2)) {
+  for (const s of sentencesOf(t).slice(0, 2)) {
     const next = `${out}${out ? " " : ""}${s.trim()}`;
     if (out && next.length > max) break;
     out = next;

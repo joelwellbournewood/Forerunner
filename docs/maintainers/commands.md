@@ -355,9 +355,9 @@ the words of `@forerunner/runtime/daemon/cancel-words` (budget-resume; one place
 command, the Tasks tab's dialog and the fake daemon): 'Cancelled "X": its run stopped and its
 changes are removed; Undo restores them unless the files changed.' (L-6: the session's next task
 may rewrite the same file within seconds), "its pull request stays open" for a task with a pull
-request, "what it wrote stays in your folder" for a project linked to the person's own folder
-(C-37, `ownFolderOf`: its `repos[0]` is an absolute path), and for a task that does not run (a
-paused one) the `setAsideWork` port's answer: "its work so far is set aside; Undo brings it
+request (a project linked to the person's own folder is worded as any folder project since W1,
+[ADR 0127](../decisions/0127-work-in-the-persons-own-folder.md)), and for a task that does not run
+(a paused one) the `setAsideWork` port's answer: "its work so far is set aside; Undo brings it
 back." (`after.set_aside`, which the undo reads to call `bringBackWork`: "Its work so far is
 back.") or "its files stay in the folder: "Y" built on it.". Undo of a cancel says 'Undone:
 reopened the task "X"; it is ready again.' and promises no session (C-30). `task.reopen` of a

@@ -5,6 +5,8 @@ import {
   cannotHoldSentence,
   errorMessage,
   ForerunnerError,
+  hasGitFolder,
+  historyOutside,
   join,
   linkOnTheWay,
   log,
@@ -23,7 +25,14 @@ import type {
 import { ensureBaseBranch } from "./base-branch.ts";
 // branch-rules.ts reads DEPS_BASE_REF from this module; both are used only inside functions.
 import { holdsMergedWork, ownChangeId } from "./branch-rules.ts";
-import { GitOps, type GitTokenSource, gitAuthFor, resolveGitToken } from "./git.ts";
+import {
+  type ChangedByOthers,
+  GitOps,
+  type GitTokenSource,
+  gitAuthFor,
+  resolveGitToken,
+  type StoredFile,
+} from "./git.ts";
 import { GITHUB_DID_NOT_ANSWER } from "./github.ts";
 import {
   copyLocalOnlyBack,
@@ -175,6 +184,24 @@ export interface PrTaskExecutorDeps {
    * absent) runs the inner executor with no folder, as before.
    */
   workspaceFor?: (task: TaskRow) => Promise<string | null>;
+  /**
+   * W1 (ADR 0127): why the person's own folder cannot be worked in now (it is gone, or on a drive
+   * that is not connected), in one sentence, or null. With a sentence the task waits on it
+   * (`needs_human`) and nothing is run or spent; the folder is never made anew.
+   */
+  workspaceHold?: (task: TaskRow) => Promise<string | null>;
+  /**
+   * W1 (ADR 0127): of the files that changed in the project's folder since `sinceMs`, what no
+   * step of a run wrote: the person's (`FolderWriters`, runtime). Absent: every change is the
+   * run's, as before.
+   */
+  changedByOthers?: (dir: string, files: readonly string[], sinceMs: number) => ChangedByOthers;
+  /**
+   * W1 (ADR 0127): whether a task's work is in the project's folder has changed (`task.folder_work`,
+   * what its row and its drawer offer): a run left some, the person took it out or put it back, a
+   * cancel set it aside.
+   */
+  folderWorkIs?: (taskId: string, state: FolderWorkState | null) => Promise<void>;
   worktreeRoot: string;
   /** The person's token, or a function that reads it for each task (U-082). */
   token?: GitTokenSource;
@@ -939,9 +966,49 @@ export function snapshotRef(taskId: string): string {
 export function firstSnapshotRef(taskId: string): string {
   return `refs/forerunner/first/${safeSegment(taskId)}`;
 }
+const titleOf = (task: Pick<TaskRow, "title">) => task.title.replace(/\s+/g, " ").trim();
+/** `info/attributes` outranks every `.gitattributes`: the files' bytes, never a conversion. */
+const BYTES_AS_THEY_ARE = "* !filter !diff !ident !working-tree-encoding !text !eol\n";
+
+/** W1: the run's report, saying which files the person changed meanwhile, and which with it. */
+function withOthersFiles(
+  summary: string,
+  files: readonly string[],
+  shared: readonly string[],
+): string {
+  const names = (list: readonly string[]) =>
+    `${list.slice(0, 3).join(", ")}${list.length > 3 ? ` and ${list.length - 3} more` : ""}`;
+  const one = files.length === 1;
+  return [
+    summary,
+    ...(files.length
+      ? [
+          `Changed in the folder meanwhile, not by this task: ${names(files)}. Forerunner left ${one ? "it" : "them"} as ${one ? "it is" : "they are"} and counts ${one ? "it" : "them"} as yours.`,
+        ]
+      : []),
+    ...(shared.length
+      ? [
+          `Changed by you too while this task worked on ${shared.length === 1 ? "it" : "them"}: ${names(shared)}. What you wrote there is yours, the rest is this task's.`,
+        ]
+      : []),
+  ].join("\n\n");
+}
+
+/**
+ * W1: the report's line about folders with a git history of their own inside the project's folder:
+ * git does not look into them, so neither the review's diff nor Take this work out covers them.
+ */
+function withNestedRepositories(summary: string, dirs: readonly string[]): string {
+  if (!dirs.length) return summary;
+  const shown = dirs.slice(0, 3).map((d) => `"${d}"`);
+  const more = dirs.length > 3 ? ` and ${dirs.length - 3} more` : "";
+  const one = dirs.length === 1;
+  return `${summary}\n\n${shown.join(", ")}${more} ${one ? "has" : "have"} a git history of ${one ? "its" : "their"} own: changes in ${one ? "it" : "them"} are not in the review, and Take this work out leaves them.`;
+}
+
 /** The subject of a task's snapshot commit: its title, never its id (L3-run-11). */
 export function snapshotSubject(task: Pick<TaskRow, "title">): string {
-  return `Workspace before "${task.title.replace(/\s+/g, " ").trim()}"`;
+  return `Workspace before "${titleOf(task)}"`;
 }
 /**
  * TM-3 (leftovers7-tailmerge): set beside `wipRef` when the work in progress was made by a run
@@ -1099,6 +1166,50 @@ function builtOnBy(subjects: readonly string[]): string | null {
   return null;
 }
 
+/** W1 (ADR 0127): what each run of a task changed in the project's folder (`<n>`: its runs). */
+const didRef = (taskId: string, n: number) => `refs/forerunner/did/${taskId}/${n}`;
+const DID_REFS = "refs/forerunner/did/";
+/** W1: those of a cancelled task, whose work is set aside, until Undo of the cancel. */
+const DID_ASIDE_REFS = "refs/forerunner/did-aside/";
+/** W1: the commit that took a task's work out of the project's folder; gone once put back. */
+const outRef = (taskId: string) => `refs/forerunner/out/${taskId}`;
+
+/** W1: a task's work in the project's folder: there (`in`), or taken out by the person (`out`). */
+export type FolderWorkState = "in" | "out";
+
+/** W1: what "Take this work out" (or "Put it back") did in the project's folder. */
+export type FolderWorkMoved =
+  | {
+      result: "moved";
+      files: string[];
+      /** Changed again since in the same place, so left as they are; `beside` has the other. */
+      kept: { file: string; beside: string | null }[];
+      /** The tasks whose work came later and changed some of the same files (their ids). */
+      later: string[];
+    }
+  /**
+   * `busy`: another task works in the folder now (`TaskTakeOut` names it). `stuck`: a file could
+   * not be written (open in another program), and the folder is as it was.
+   */
+  | { result: "nothing" | "busy" | "stuck" };
+
+/**
+ * W1: the name a version of `path` gets beside it: `index (before Add a footer).html`. Only what
+ * every computer's file names can hold.
+ */
+function besideName(path: string, words: string): string {
+  const slash = path.lastIndexOf("/") + 1;
+  const dot = path.lastIndexOf(".");
+  const end = dot > slash ? dot : path.length;
+  const plain = words
+    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60)
+    .trim();
+  return `${path.slice(0, end)} (${plain})${path.slice(end)}`;
+}
+
 /** What `setAsideWork` did: the files taken out, or why the work stays (`kept`). */
 export interface SetAsideResult {
   files: string[];
@@ -1121,6 +1232,31 @@ export const WORKSPACE_GITIGNORE = [
   "Thumbs.db",
   "",
 ].join("\n");
+
+/**
+ * W1 (ADR 0127): the same names kept out of the history of the person's own folder, in that
+ * history's own exclude file, so nothing is written in the folder. And its files are kept byte
+ * for byte, whatever their `.gitattributes` say (no filter, no line-end or encoding change), so
+ * taking work out gives back exactly the file that was there.
+ */
+export function prepareOutsideHistory(dir: string): void {
+  const history = historyOutside(dir);
+  if (!history) return;
+  const file = join(history, "info", "exclude");
+  mkdirSync(join(history, "info"), { recursive: true });
+  writeFileSync(join(history, "info", "attributes"), BYTES_AS_THEY_ARE, "utf8");
+  const had = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const lines = new Set(had.split(/\r?\n/));
+  const missing = WORKSPACE_GITIGNORE.split("\n").filter(
+    (l) => l && !l.startsWith("#") && !lines.has(l),
+  );
+  if (missing.length)
+    writeFileSync(
+      file,
+      `${had}${had && !had.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`,
+      "utf8",
+    );
+}
 
 /**
  * A `.gitignore` in a project's folder when it has none; one it has is never changed. U-113
@@ -1160,6 +1296,8 @@ export class PrTaskExecutor implements TaskExecutor {
       return githubWaitResult();
     }
     if (!target) {
+      const gone = (await this.deps.workspaceHold?.(task)) ?? null;
+      if (gone) return { outcome: "needs_human", summary: gone, costUsdMicro: 0 };
       const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
       if (workspace) return this.inWorkspace(ctx, workspace);
       // Tasks without a repository or a workspace run the inner executor as is.
@@ -3816,12 +3954,36 @@ export class PrTaskExecutor implements TaskExecutor {
   async setAsideWork(task: TaskRow, opts: { running?: boolean } = {}): Promise<SetAsideResult> {
     const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
     if (workspace) {
-      if (!existsSync(join(workspace, ".git"))) return { files: [], kept: null };
-      return this.setAsideInFolder(task, workspace, !!opts.running);
+      if (!hasGitFolder(workspace)) return { files: [], kept: null };
+      const aside = await this.setAsideInFolder(task, workspace, !!opts.running);
+      if (aside.files.length && !aside.kept) {
+        await this.moveDidRefs(workspace, task.id, DID_REFS, DID_ASIDE_REFS);
+        await this.noteFolderWork(task.id, null);
+      }
+      return aside;
     }
     const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
     if (!existsSync(join(dir, ".git"))) return { files: [], kept: null };
     return inWorktree(dir, () => this.setAsideInWorktree(task, dir));
+  }
+
+  /** W1: what a cancelled task's runs changed is not in the folder: nothing to take out of it. */
+  private async moveDidRefs(dir: string, taskId: string, from: string, to: string): Promise<void> {
+    const git = new GitOps({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
+    for (const r of await git.refsUnder(`${from}${taskId}/`)) {
+      await git.setRef(`${to}${r.ref.slice(from.length)}`, r.sha);
+      await git.setRef(r.ref, null);
+    }
+  }
+
+  /** Never fails what it follows: the row then offers what it did before. */
+  private async noteFolderWork(taskId: string, state: FolderWorkState | null): Promise<void> {
+    await this.deps.folderWorkIs?.(taskId, state).catch((e: unknown) =>
+      this.logger.warn("whether the task's work is in the folder was not stored", {
+        taskId,
+        error: errorMessage(e),
+      }),
+    );
   }
 
   private async setAsideInWorktree(task: TaskRow, dir: string): Promise<SetAsideResult> {
@@ -3899,7 +4061,7 @@ export class PrTaskExecutor implements TaskExecutor {
   ): Promise<{ result: "restored"; files: string[] } | { result: "missing" | "conflict" }> {
     const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
     const dir = workspace ?? join(this.deps.worktreeRoot, safeSegment(task.id));
-    if (!existsSync(join(dir, ".git"))) return { result: "missing" };
+    if (!hasGitFolder(dir)) return { result: "missing" };
     const target = workspace ? null : await this.deps.repoFor(task);
     const git = target
       ? await this.gitFor(target, dir)
@@ -3934,7 +4096,155 @@ export class PrTaskExecutor implements TaskExecutor {
     if (loose.result === "conflict")
       return back.size ? { result: "restored", files: [...back] } : loose;
     if (loose.result === "restored") for (const f of loose.files) back.add(f);
+    if (workspace && back.size) {
+      await this.moveDidRefs(workspace, task.id, DID_ASIDE_REFS, DID_REFS);
+      if ((await git.refsUnder(`${DID_REFS}${task.id}/`)).length)
+        await this.noteFolderWork(task.id, "in");
+    }
     return back.size ? { result: "restored", files: [...back].sort() } : { result: "missing" };
+  }
+
+  /**
+   * "Take this work out" in the project's folder (W1, ADR 0127): what each run of the task changed
+   * goes, newest first, and whatever was done to the same files since stays (`GitOps.takeBack`).
+   * The folder as it was is kept first, so `putBackInFolder` brings the work back. `busy` is asked
+   * with the folder held, so a task that starts meanwhile waits for this to end.
+   */
+  async takeOutOfFolder(
+    task: TaskRow,
+    busy: () => Promise<boolean> = async () => false,
+  ): Promise<FolderWorkMoved> {
+    const runsOf = async (git: GitOps) =>
+      (await git.refsUnder(`${DID_REFS}${task.id}/`))
+        .map((r) => ({ ...r, n: Number(r.ref.split("/").pop()) }))
+        .sort((a, b) => b.n - a.n);
+    return this.moveFolderWork(task, busy, {
+      words: "taken out",
+      any: async (git) => !(await git.hasRef(outRef(task.id))) && (await runsOf(git)).length > 0,
+      move: async (git, title, done) => {
+        const runs = await runsOf(git);
+        const files = new Set<string>(done);
+        const kept = new Map<string, string | null>();
+        for (const r of runs) {
+          const beside = (p: string) => besideName(p, `before ${title}`);
+          const back = await git.takeBack(`${r.sha}~1`, r.sha, beside, done);
+          for (const f of back.files) files.add(f);
+          for (const k of back.kept) kept.set(k.file, k.beside ?? kept.get(k.file) ?? null);
+        }
+        for (const f of kept.keys()) files.delete(f);
+        const out = await git.commitAll(`Taken out: "${title}"`, { allowEmpty: true });
+        if (files.size) {
+          await git.setRef(outRef(task.id), out.sha);
+          await this.noteFolderWork(task.id, "out");
+        } else if (!kept.size) {
+          // The person undid all of it by hand already: nothing is left to offer.
+          for (const r of runs) await git.setRef(r.ref, null);
+          await this.noteFolderWork(task.id, null);
+        }
+        const first = runs.at(-1)?.sha as string;
+        return { files, kept, later: await this.laterOnTheSame(git, task.id, first, files) };
+      },
+    });
+  }
+
+  /** "Put it back": the work `takeOutOfFolder` took out, with what was done since kept. */
+  async putBackInFolder(
+    task: TaskRow,
+    busy: () => Promise<boolean> = async () => false,
+  ): Promise<FolderWorkMoved> {
+    return this.moveFolderWork(task, busy, {
+      words: "put back",
+      any: (git) => git.hasRef(outRef(task.id)),
+      move: async (git, title, done) => {
+        const out = await git.resolveRef(outRef(task.id));
+        const beside = (p: string) => besideName(p, `with ${title}`);
+        const back = await git.takeBack(`${out}~1`, `${out}`, beside, done);
+        const files = new Set([...done, ...back.files]);
+        const put = await git.commitAll(`Put back: "${title}"`, { allowEmpty: true });
+        // Nothing of it fits any more: it stays out, and can be tried again.
+        if (files.size || !back.kept.length) {
+          await git.setRef(outRef(task.id), null);
+          // What can be taken out again is what came back.
+          for (const r of await git.refsUnder(`${DID_REFS}${task.id}/`))
+            await git.setRef(r.ref, null);
+          if (files.size) await git.setRef(didRef(task.id, 1), put.sha);
+          await this.noteFolderWork(task.id, files.size ? "in" : null);
+        }
+        return { files, kept: new Map(back.kept.map((k) => [k.file, k.beside])), later: [] };
+      },
+    });
+  }
+
+  /** The tasks whose work in the folder came after `sha` and changed one of `files`. */
+  private async laterOnTheSame(
+    git: GitOps,
+    taskId: string,
+    sha: string,
+    files: ReadonlySet<string>,
+  ): Promise<string[]> {
+    const out = new Set<string>();
+    for (const c of await git.changesUnder(DID_REFS)) {
+      const other = c.ref.slice(DID_REFS.length).split("/")[0] as string;
+      if (other === taskId || out.has(other) || !c.files.some((f) => files.has(f))) continue;
+      if (await git.hasRef(outRef(other))) continue;
+      if (await git.isAncestor(`${sha}~1`, `${c.sha}~1`)) out.add(other);
+    }
+    return [...out];
+  }
+
+  /**
+   * One move in the project's folder, all or nothing: the folder as it is is committed first, and
+   * goes back to that when a file cannot be written (on Windows, one open in another program).
+   * One the process died in is ended by the next press: that commit is still the last one then,
+   * and `done` holds the files that were moved already.
+   */
+  private async moveFolderWork(
+    task: TaskRow,
+    busy: () => Promise<boolean>,
+    way: {
+      words: string;
+      any: (git: GitOps) => Promise<boolean>;
+      move: (
+        git: GitOps,
+        title: string,
+        done: ReadonlySet<string>,
+      ) => Promise<{ files: Set<string>; kept: Map<string, string | null>; later: string[] }>;
+    },
+  ): Promise<FolderWorkMoved> {
+    const dir = (await this.deps.workspaceFor?.(task)) ?? null;
+    if (!dir || !hasGitFolder(dir)) return { result: "nothing" };
+    return inWorktree(dir, async () => {
+      if (await busy()) return { result: "busy" };
+      refuseForeignGit(dir);
+      const git = new GitOps({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
+      if (!(await git.hasCommits()) || !(await way.any(git))) return { result: "nothing" };
+      const title = titleOf(task);
+      const before = `The folder before "${title}" was ${way.words}`;
+      let done = new Set<string>();
+      if ((await git.headSubject()) === before) {
+        await git.stageAll();
+        done = new Set(await git.stagedFiles());
+      } else await git.commitAll(before, { allowEmpty: true });
+      try {
+        const moved = await way.move(git, title, done);
+        return {
+          result: "moved",
+          files: [...moved.files].filter((f) => !moved.kept.has(f)).sort(),
+          kept: [...moved.kept].map(([file, beside]) => ({ file, beside })),
+          later: moved.later,
+        };
+      } catch (e) {
+        this.logger.warn("work not moved in the folder", {
+          taskId: task.id,
+          error: errorMessage(e),
+        });
+        if (!done.size && (await git.headSubject()) === before) {
+          await git.stageAll();
+          await git.resetHard("HEAD");
+        }
+        return { result: "stuck" };
+      }
+    });
   }
 
   /**
@@ -3949,7 +4259,12 @@ export class PrTaskExecutor implements TaskExecutor {
    */
   private async inWorkspace(ctx: ExecuteCtx, dir: string): Promise<TaskExecutionResult> {
     const { task } = ctx;
-    mkdirSync(dir, { recursive: true });
+    // W1: a Take this work out (or Put it back) going on in the folder ends first; one pressed
+    // from now on finds this task at work and is refused.
+    await inWorktree(dir, async () => undefined);
+    // W1 (ADR 0127): the person's own folder is never made, and gets no file of Forerunner's.
+    const persons = historyOutside(dir) !== null;
+    if (!persons) mkdirSync(dir, { recursive: true });
     // U-114: a `.git` that is not a folder of its own (a run's command can leave one) is refused
     // before git or Forerunner writes through it.
     refuseForeignGit(dir);
@@ -3957,8 +4272,9 @@ export class PrTaskExecutor implements TaskExecutor {
     // setup: many machines have no user.name / user.email, and git refuses to commit without
     // them (found by Windows CI).
     const git = new GitOps({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
-    if (!existsSync(join(dir, ".git"))) await git.init("main");
-    ensureWorkspaceGitignore(dir);
+    if (!hasGitFolder(dir)) await git.init("main");
+    if (persons) prepareOutsideHistory(dir);
+    else ensureWorkspaceGitignore(dir);
     // W6-26: a review's try folder a daemon that died mid-review left is never committed, nor a
     // run's copied skills (skills-find, SK-8).
     excludeNeverPushed(dir, FORERUNNER_OWN_DIRS);
@@ -3997,11 +4313,57 @@ export class PrTaskExecutor implements TaskExecutor {
     const inner = this.deps.inner.withWorktree
       ? this.deps.inner.withWorktree(dir)
       : this.deps.inner;
-    const result = await inner.execute(ctx);
     let changedFiles: string[] = [];
-    try {
+    let others: string[] = [];
+    let nested: string[] = [];
+    const startedMs = Date.now();
+    // Before this run's own `finally`: a run a cancel stopped ends in a throw, and what the
+    // person changed meanwhile must be theirs before the cancel sets the run's work aside.
+    let shared: string[] = [];
+    let made: ReadonlyMap<string, StoredFile> = new Map();
+    const readChanges = async (stopped = false): Promise<void> => {
       await git.stageAll();
       changedFiles = await git.stagedFiles();
+      nested = await git.nestedRepositories();
+      // W1 (ADR 0127): what the person changed in the folder while the run worked is no work of
+      // the task: it goes into the history as theirs, so no review judges it and neither a cancel
+      // nor Take this work out touches it.
+      const theirs = this.deps.changedByOthers?.(dir, changedFiles, startedMs);
+      if (!theirs) return;
+      const words = `Changed by you during "${titleOf(task)}"`;
+      others = theirs.files;
+      ({ parts: shared, made } = await git.commitTheirs(theirs, words, { stopped }));
+      changedFiles = await git.stagedFiles();
+    };
+    let result: TaskExecutionResult;
+    try {
+      result = await inner.execute(ctx);
+    } catch (e) {
+      await readChanges(true).catch((err: unknown) =>
+        this.logger.warn("what the person changed during a stopped run was not kept apart", {
+          taskId: task.id,
+          error: errorMessage(err),
+        }),
+      );
+      throw e;
+    }
+    try {
+      await readChanges();
+      // W1: kept apart from HEAD, so the critic still reads it as the run's change.
+      if (changedFiles.length) {
+        // A run after its work was taken out starts anew: that work is not in the folder.
+        if (await git.hasRef(outRef(task.id))) {
+          for (const r of await git.refsUnder(`${DID_REFS}${task.id}/`))
+            await git.setRef(r.ref, null);
+          await git.setRef(outRef(task.id), null);
+        }
+        const n = (await git.refsUnder(`${DID_REFS}${task.id}/`)).map((r) =>
+          Number(r.ref.split("/").pop()),
+        );
+        const ref = didRef(task.id, Math.max(0, ...n) + 1);
+        await git.keepStaged(ref, `Done: "${titleOf(task)}"`, made);
+        await this.noteFolderWork(task.id, "in");
+      }
     } catch (e) {
       // The change set is evidence for the critic; a git failure here never fails the work.
       this.logger.warn("workspace change set not read", {
@@ -4023,7 +4385,12 @@ export class PrTaskExecutor implements TaskExecutor {
         });
       }
     }
-    return { ...result, worktree: dir, ...(changedFiles.length ? { changedFiles } : {}) };
+    return {
+      ...result,
+      summary: withNestedRepositories(withOthersFiles(result.summary, others, shared), nested),
+      worktree: dir,
+      ...(changedFiles.length ? { changedFiles } : {}),
+    };
   }
 
   /**
@@ -4433,10 +4800,9 @@ export class PrTaskExecutor implements TaskExecutor {
   async reviewWorktreeHere(task: TaskRow): Promise<string | null> {
     const project = await this.deps.store.project.get(task.project_id).catch(() => undefined);
     if (!project) return null;
-    if (project.repos.length === 0) {
-      const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
-      return workspace && existsSync(join(workspace, ".git")) ? workspace : null;
-    }
+    const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
+    if (workspace) return hasGitFolder(workspace) ? workspace : null;
+    if (project.repos.length === 0) return null;
     const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
     return task.branch && existsSync(join(dir, ".git")) ? dir : null;
   }
@@ -4458,7 +4824,7 @@ export class PrTaskExecutor implements TaskExecutor {
     if (target === undefined) return null;
     if (!target) {
       const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
-      return workspace && existsSync(join(workspace, ".git")) ? { worktree: workspace } : null;
+      return workspace && hasGitFolder(workspace) ? { worktree: workspace } : null;
     }
     const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
     const branch = task.branch;

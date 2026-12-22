@@ -1,6 +1,7 @@
 export * from "./clock.ts";
 export * from "./command-caches.ts";
 export * from "./errors.ts";
+export * from "./folder-history.ts";
 export * from "./ids.ts";
 export * from "./lock.ts";
 export * from "./log.ts";

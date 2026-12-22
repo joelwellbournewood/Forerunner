@@ -880,6 +880,8 @@ export interface RepositoryUseDeps {
    * branch, read as a file: `ProjectDocs.copyMarker`); null without one.
    */
   copyMarker?: (projectId: string) => string | null;
+  /** W1 (ADR 0127): why no project may work in this folder, in one sentence (`folderLinkRefusal`). */
+  folderRefusal?: (folder: string) => Promise<string | null>;
   /**
    * C2-left-10: how long a check waits on GitHub before it counts the read as failed (a GitHub
    * that hangs rather than refuses follows the same rule as an error: creation goes on without
@@ -1060,6 +1062,11 @@ export class RepositoryUse {
           projectName: use.project.name,
         });
       }
+    }
+    for (const link of links) {
+      if (link.kind !== "folder" || !link.folder) continue;
+      const why = await this.deps.folderRefusal?.(link.folder);
+      if (why) throw linkRefusal(why, { cause: "folder_refused" });
     }
     const repoLink = links.find((l) => l.kind === "repo" && l.repo);
     if (!repoLink?.repo) {

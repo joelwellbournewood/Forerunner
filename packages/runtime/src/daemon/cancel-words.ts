@@ -10,18 +10,10 @@
  *   (live check 3, G5): the line names it and what to do ("#43 stays open on GitHub: close it
  *   there if you do not want it."); before, "its pull request stays open", with no number and
  *   no next step, and no list in the app named it once the task was cancelled.
- * - `own_folder`: a project linked to the person's own folder: nothing is set aside there, so
- *   what the run wrote stays (C-37: before, the dialog promised a removal that never came).
  * - `paused`: a task paused at a budget: its work in progress (a commit of its own) is set aside,
  *   and Undo brings it back; in a project's folder only while no later task built on it.
  */
-export type CancelWorkKind =
-  | "run"
-  | "review"
-  | "pull_request"
-  | "review_pull_request"
-  | "own_folder"
-  | "paused";
+export type CancelWorkKind = "run" | "review" | "pull_request" | "review_pull_request" | "paused";
 
 /** The number of a pull request from its URL ("…/pull/43"), or null. */
 export function prNumberOf(url: string | null | undefined): number | null {
@@ -48,8 +40,6 @@ export function cancelWorkLine(kind: CancelWorkKind, pr?: number | null): string
       return `Its run stops now; ${staysOpen(pr)}`;
     case "review_pull_request":
       return `Its review stops now; ${staysOpen(pr)}`;
-    case "own_folder":
-      return "Its run stops now; what it wrote stays in your folder.";
     case "paused":
       return "Its work so far is set aside unless a later task built on it; Undo brings it back.";
   }
@@ -73,8 +63,6 @@ export function cancelledWorkWords(
       return `its run stopped; ${staysOpen(pr)}`;
     case "review_pull_request":
       return `its review stopped; ${staysOpen(pr)}`;
-    case "own_folder":
-      return "its run stopped; what it wrote stays in your folder.";
     case "paused":
       return kept
         ? `its files stay in the folder: ${kept}.`
@@ -84,20 +72,17 @@ export function cancelledWorkWords(
 
 /**
  * Which of them a Cancel means for a task now: `running` (a run goes on, wherever), `liveReview`
- * (a review goes on in this app), `paused` (it waits on its budget card), whether it has a pull
- * request, and whether the project is linked to the person's own folder. Null: nothing happens
- * to any work (a ready task, a review no one runs).
+ * (a review goes on in this app), `paused` (it waits on its budget card), and whether it has a
+ * pull request. Null: nothing happens to any work (a ready task, a review no one runs).
  */
 export function cancelWorkKind(t: {
   running: boolean;
   liveReview: boolean;
   paused: boolean;
   pullRequest: boolean;
-  ownFolder: boolean;
 }): CancelWorkKind | null {
-  if (t.running) return t.pullRequest ? "pull_request" : t.ownFolder ? "own_folder" : "run";
-  if (t.liveReview)
-    return t.pullRequest ? "review_pull_request" : t.ownFolder ? "own_folder" : "review";
-  if (t.paused) return t.ownFolder ? null : "paused";
+  if (t.running) return t.pullRequest ? "pull_request" : "run";
+  if (t.liveReview) return t.pullRequest ? "review_pull_request" : "review";
+  if (t.paused) return "paused";
   return null;
 }

@@ -62,7 +62,7 @@ describe("F20: what was on when a task's skills were named (migration 0016)", ()
           JSON.stringify(["kite-house-style"]),
         ],
       );
-      expect(await migrate(db, { clock })).toEqual({ applied: [16], version: 16 });
+      expect(await migrate(db, { clock })).toEqual({ applied: [16, 17], version: 17 });
       expect(
         await db.query(`SELECT "id", "skills", "skills_seen", "version", "updated_at" FROM "task"`),
       ).toEqual([
@@ -75,7 +75,7 @@ describe("F20: what was on when a task's skills were named (migration 0016)", ()
         },
       ]);
       // A second run applies nothing.
-      expect(await migrate(db, { clock })).toEqual({ applied: [], version: 16 });
+      expect(await migrate(db, { clock })).toEqual({ applied: [], version: 17 });
     } finally {
       await db.close();
     }

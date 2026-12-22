@@ -681,6 +681,8 @@ export interface DaemonClient {
    * waiting for the person to merge it; or why not, or the conflict with later work.
    */
   takeOutTask(taskId: string): Promise<TaskTakeOutAnswer>;
+  /** "Put it back": the work taken out of the project's folder (W1, ADR 0127). */
+  putBackTask(taskId: string): Promise<TaskTakeOutAnswer>;
   /** Edit: the fields that change, the version the drawer showed; the task and its Undo. */
   updateTask(taskId: string, body: UpdateTaskInput): Promise<TaskTransitionView>;
   /** The task drawer: what it asks, waits for, its runs, review and open cards. */
@@ -1233,6 +1235,8 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
       post(routePath("transitionTask", { id: taskId }), TaskTransitionViewSchema, body),
     takeOutTask: (taskId) =>
       post(routePath("takeOutTask", { id: taskId }), TaskTakeOutAnswerSchema, {}),
+    putBackTask: (taskId) =>
+      post(routePath("putBackTask", { id: taskId }), TaskTakeOutAnswerSchema, {}),
     taskAction: (taskId, body) =>
       post(routePath("taskAction", { id: taskId }), TaskTransitionViewSchema, body),
     updateTask: (taskId, body) =>

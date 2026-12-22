@@ -16,6 +16,10 @@ Problems and their status, released or not, are tracked in
 
 ### Added
 
+- **Agents work in a folder of yours**: link a project to a folder on this computer and the work
+  appears right there, with nothing of Forerunner's left in it and git of your own untouched. What
+  you change while a task runs stays yours. **Take this work out** and **Put it back** undo and
+  redo any task's work in the folder (U-118, ADR 0127).
 - **Rename your agent** in Settings → Your agent; it was always "Alice" (U-025).
 - **Mark all read** in the inbox marks every unread message read with one click (U-020).
 - **Questions only you can answer** (the stack, hosting, a repository) come to the Inbox as

@@ -712,7 +712,7 @@ describe("this computer's copy: one lock per copy, and its Local only folder (me
     expect(docs.localOnlyFolder(project)).toBe(local);
     expect(docs.copyView(project)?.localOnly).toEqual({
       folder: local,
-      line: "Never uploaded. Agents can read and change it.",
+      line: "Stays on this computer. Agents can read and change it, and use what it says in work that goes to GitHub.",
     });
     writeFileSync(join(local, "notes.txt"), "mine\n");
     const git = new GitOps({ cwd: clone, identity });
@@ -1008,7 +1008,7 @@ describe("this computer's copy: one lock per copy, and its Local only folder (me
     expect(docs.localOnlyFolder(project)).toBe(local);
     expect(docs.copyView(project)?.localOnly).toEqual({
       folder: local,
-      line: "Never uploaded. Agents can read and change it.",
+      line: "Stays on this computer. Agents can read and change it, and use what it says in work that goes to GitHub.",
     });
     expect(readdirSync(outside)).toEqual([]);
     await w.close();

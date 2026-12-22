@@ -1996,11 +1996,25 @@ export function createDaemonApp(
     // w8j-carried-rest (W8j-rvquit-heldwrites, never cut): Quit waits for it to the end and its
     // closing window says so (`take_out`), with Quit now's "press Take this work out again".
     // Before, it was held with no word (`finishing.holding`) at most 8 s and then cut.
-    const answer: TaskTakeOutAnswer = await rt.finishing.around("take_out", () =>
+    const kind = !task.pr_url && task.folder_work ? "folder" : "take_out";
+    const answer: TaskTakeOutAnswer = await rt.finishing.around(kind, () =>
       rt.takeOut.takeOut(task.id),
     );
     rt.events.emit("project", { id: task.project_id });
-    if (answer.state === "conflict") rt.events.emit("inbox", {});
+    if (answer.state === "conflict" && task.pr_url) rt.events.emit("inbox", {});
+    return c.json(answer);
+  });
+
+  // W1 (ADR 0127): "Put it back" on a task whose work was taken out of the project's folder.
+  app.post("/tasks/:id/put-back", async (c) => {
+    const task = await rt.store.task.mustGet(c.req.param("id"));
+    const project = await rt.store.project.mustGet(task.project_id);
+    if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
+      return c.json({ code: "forbidden", message: "not your project" }, 403);
+    const answer: TaskTakeOutAnswer = await rt.finishing.around("folder", () =>
+      rt.takeOut.putBack(task.id),
+    );
+    rt.events.emit("project", { id: task.project_id });
     return c.json(answer);
   });
 

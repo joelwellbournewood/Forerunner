@@ -156,6 +156,7 @@ import { CommandLoop, sessionCapFromSettings, sessionCommandPorts } from "../loo
 import { CriticLoop } from "../loop/critic.ts";
 import { docsPullRequestNamesProject, ProjectDocs, projectWorkspaceDir } from "../loop/docs.ts";
 import { DocsRepair } from "../loop/docs-repair.ts";
+import { FolderWriters } from "../loop/folder-writers.ts";
 import { keptWorkChecker } from "../loop/kept-work-check.ts";
 import {
   isMemoryConsolidationRequest,
@@ -166,6 +167,12 @@ import {
   scheduleMemoryConsolidation,
 } from "../loop/memory.ts";
 import { MERGE_PR_TOOL, ReviewedPrMerge } from "../loop/merge.ts";
+import {
+  folderLinkRefusal,
+  linkedFolderHold,
+  linkedFolderOf,
+  projectFolderOf,
+} from "../loop/project-folder.ts";
 import { RepoCreator, RepoProposals } from "../loop/repo-create.ts";
 import { StatusBoard } from "../loop/status-board.ts";
 import {
@@ -2759,7 +2766,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     audit: ports.audit,
     approvals: ports.approvals,
   };
-  const hooks = new DaemonHooks(hookDeps, gate, extensions);
+  const writers = new FolderWriters();
+  const hooks = new DaemonHooks(hookDeps, gate, extensions, writers);
   const driver = new LoopAgentDriver({ hooks, kill, clock });
   // The Agent SDK driver (ADR 0004): the same hooks, kill switch and clock; `queryImpl` is
   // the test seam so no test spawns Claude Code. A task picks it when its billing source is a
@@ -3168,6 +3176,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     timezone: async () => (await store.human.get(human.id))?.timezone ?? null,
     // OR-07: the Overview reads this computer's copy of the repository (made further down).
     copyMarker: (projectId) => docs.copyMarker(projectId),
+    folderRefusal: (folder) => folderLinkRefusal(folder, { data: dirs.data }),
     ...(opts.githubReadWaitMs !== undefined ? { readWaitMs: opts.githubReadWaitMs } : {}),
   });
   const appVersion = opts.appVersion ?? env.FORERUNNER_VERSION ?? APP_VERSION;
@@ -3296,16 +3305,23 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const helperDef = registry.helper;
   // `withMemory: false` is the handover test's executor (spec P.15 "only the repo and docs",
   // ADR 0060): its specialists get no lesson, the shared scope included.
+  // W1 (ADR 0127): a project's folder on this computer, the person's own when they linked one.
+  const folderOfProject = async (projectId: string): Promise<string> => {
+    const project = await store.project.get(projectId);
+    return project
+      ? projectFolderOf(dataAssets.projectsRoot, project)
+      : projectWorkspaceDir(dataAssets.projectsRoot, projectId);
+  };
   const makeLoop = (worktree?: string, withMemory = true) =>
     new LoopTaskExecutor({
       store,
       clock,
       // W8a-left-11: a person task a session reaches first files the card the sync would: it
       // names the record its answers go to (the project's workspace), and where it is.
-      decisionRecord: (projectId) =>
+      decisionRecord: async (projectId) =>
         decisionRecordForProject(
           store,
-          projectWorkspaceDir(dataAssets.projectsRoot, projectId),
+          await folderOfProject(projectId),
           projectId,
           clock.nowIso(),
         ),
@@ -3500,13 +3516,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
       // U-037: a project without a repository works in its workspace folder (where the intake
       // writes its docs); the session grant carries the folder, so the run token keeps it. A
-      // project linked to a local folder is not given the workspace: its folder is the
-      // person's own, which a run never writes to unasked.
+      // project linked to the person's own folder works in that folder (W1, ADR 0127).
       workspaceFor: async (task) => {
         const project = await store.project.get(task.project_id);
-        if (!project || project.repos.length > 0) return null;
-        return projectWorkspaceDir(dataAssets.projectsRoot, project.id);
+        if (!project || (project.repos.length > 0 && !linkedFolderOf(project))) return null;
+        return projectFolderOf(dataAssets.projectsRoot, project);
       },
+      workspaceHold: async (task) => {
+        const project = await store.project.get(task.project_id);
+        return project ? linkedFolderHold(project, { data: dirs.data }) : null;
+      },
+      changedByOthers: (dir, files, sinceMs) => writers.others(dir, files, sinceMs),
+      folderWorkIs: (taskId, state) => store.task.setFolderWork(taskId, state),
       worktreeRoot: dirs.worktrees,
       token: githubTokenNow,
       identity: gitIdentity,
@@ -3979,6 +4000,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     store,
     host: gitHost,
     git: executor,
+    folderHold: async (task) => {
+      const project = await store.project.get(task.project_id);
+      return project ? linkedFolderHold(project, { data: dirs.data }) : null;
+    },
     humanId: human.id,
     agentId: agent.id,
     changed: (projectId) => events.emit("project", { id: projectId }),
@@ -4983,7 +5008,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // The shared secrets active for this agent join the grant by name (spec S.13): the hooks'
   // granted-names rule is unchanged, the resolver finds the value by reference.
   const sessionGrant = (
-    project: { id: string; settings: JsonObject } | null,
+    project: { id: string; repos: string[]; settings: JsonObject } | null,
     sharedNames: string[],
   ) => ({
     allowedTools: [
@@ -5005,7 +5030,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // runs its tasks there, and a run token derived from this grant keeps only paths inside it.
     allowedPaths: [
       dirs.worktrees,
-      ...(project ? [projectWorkspaceDir(dataAssets.projectsRoot, project.id)] : []),
+      ...(project ? [projectFolderOf(dataAssets.projectsRoot, project)] : []),
     ],
     allowedDomains: [
       ...new Set([
@@ -7382,7 +7407,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         clock,
         humanId: human.id,
         agentId: agent.id,
-        workspaceDir: (projectId) => intake.workspaceDir(projectId),
+        workspaceDir: folderOfProject,
         ...(opts.startServices !== false
           ? { prepare: (req: PrepareRequest) => prepareWorkPort(req) }
           : {}),
@@ -8666,8 +8691,32 @@ class DaemonHooks extends GatedEnforcementHooks {
     deps: HookDeps,
     gate: ExtensionGate,
     private readonly extensions: ExtensionRegistry,
+    private readonly writers: FolderWriters,
   ) {
     super(deps, gate);
+  }
+
+  /** The steps that can write, going on now, by run and call (W1, `FolderWriters`). */
+  private readonly writing = new Map<string, (() => void)[]>();
+
+  override async beforeToolCall(
+    ctx: RunContext,
+    tool: ToolSpec,
+    rawInput: unknown,
+  ): ReturnType<EnforcementHooks["beforeToolCall"]> {
+    const d = await super.beforeToolCall(ctx, tool, rawInput);
+    if (d.allowed && ctx.cwd && tool.actionClass !== "read") {
+      const input = (rawInput ?? {}) as Record<string, unknown>;
+      const writes = WRITES_ONE_FILE.has(tool.name)
+        ? (tool.pathFields ?? []).map((f) => input[f]).filter((p) => typeof p === "string")
+        : undefined;
+      const end = this.writers.begin(ctx.cwd, writes, {
+        staysOpen: input.run_in_background === true,
+      });
+      const key = stepKey(ctx, tool, rawInput);
+      this.writing.set(key, [...(this.writing.get(key) ?? []), end]);
+    }
+    return d;
   }
 
   override async afterToolCall(
@@ -8677,12 +8726,25 @@ class DaemonHooks extends GatedEnforcementHooks {
     result: Parameters<EnforcementHooks["afterToolCall"]>[3],
     opts?: Parameters<EnforcementHooks["afterToolCall"]>[4],
   ): ReturnType<EnforcementHooks["afterToolCall"]> {
+    const key = stepKey(ctx, tool, input);
+    const [end, ...rest] = this.writing.get(key) ?? [];
+    end?.();
+    if (rest.length) this.writing.set(key, rest);
+    else this.writing.delete(key);
     const out = await super.afterToolCall(ctx, tool, input, result, opts);
     if (isBridgedTool(tool)) {
       await this.extensions.recordCost(tool.extensionId, result.costUsdMicro ?? 0);
     }
     return out;
   }
+}
+
+/** The tools of both drivers that write the file they name and nothing else (`FolderWriters`). */
+const WRITES_ONE_FILE = new Set(["write_file", "Write", "Edit", "MultiEdit", "NotebookEdit"]);
+
+/** One tool call of a run, before and after it (the same input is given to both hooks). */
+function stepKey(ctx: RunContext, tool: ToolSpec, input: unknown): string {
+  return `${ctx.token.claims.runId}\n${tool.name}\n${JSON.stringify(input) ?? ""}`;
 }
 
 function hostOf(url: string): string {

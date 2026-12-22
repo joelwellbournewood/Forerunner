@@ -598,7 +598,9 @@ describe("the UI client against the real daemon: this computer's copy follows ev
     writeFileSync(join(folder, "notes.txt"), "the person's own notes\n");
     const listed = await client.projectFiles(project.id);
     expect(listed.entries.map((e) => e.path)).toContain("Local only/notes.txt");
-    expect(listed.copy?.localOnly?.line).toBe("Never uploaded. Agents can read and change it.");
+    expect(listed.copy?.localOnly?.line).toBe(
+      "Stays on this computer. Agents can read and change it, and use what it says in work that goes to GitHub.",
+    );
 
     const task = await client.createTask(project.id, {
       title: "Write the summary in summary.md",

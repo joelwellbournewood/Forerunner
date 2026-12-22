@@ -1157,6 +1157,10 @@ export class CriticService {
           where: f.where ?? f.how_to_see,
         });
       }
+      // F119 (U-118): a run that did not do its work changed no file a skill could apply to. The
+      // criteria say so; each skill said it again as a finding of its own.
+      const nothingDone =
+        !e.changedFiles?.length && submitted.criteria.some((c) => !c.met && !c.skill?.trim());
       for (const c of submitted.criteria) {
         evidence.push(
           `[${c.met ? "met" : "unmet"}] ${c.text}${c.evidence ? ` — ${c.evidence}` : ""}`,
@@ -1172,6 +1176,7 @@ export class CriticService {
           );
           if (
             !c.met &&
+            !nothingDone &&
             !findings.some(
               (f) => f.description.includes(c.text) && BLOCKING_SEVERITIES.has(f.severity),
             )

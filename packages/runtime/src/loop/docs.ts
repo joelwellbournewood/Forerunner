@@ -30,6 +30,7 @@ import {
   NEVER_PUSHED,
   type PullRequestInfo,
   plainFolder,
+  prepareOutsideHistory,
   type RepoRef,
   readForerunnerMarker,
   refuseForeignGit,
@@ -66,6 +67,7 @@ import {
   errorMessage,
   ForerunnerError,
   fromPosix,
+  hasGitFolder,
   isAbsolute,
   join,
   log,
@@ -91,6 +93,7 @@ import type {
   SessionStatusOutcome,
   SessionStatusUpdate,
 } from "./ports.ts";
+import { linkedFolderOf, projectFolderOf, projectWorkspaceDir } from "./project-folder.ts";
 import {
   closeEmptyDocsPr,
   type DocsRebuild,
@@ -383,16 +386,7 @@ export interface DocInPullRequest {
   url: string;
 }
 
-/** Directory under the project's data root holding the doc set of a project without a repo. */
-export const WORKSPACE_DIR = "workspace";
-
-/**
- * `<projectsRoot>/<project id>/workspace`: the folder of a project without a repository, where
- * the intake and the doc scaffold write the docs and where its tasks run (U-037).
- */
-export function projectWorkspaceDir(projectsRoot: string, projectId: string): string {
-  return join(projectsRoot, safeSegment(projectId, "project"), WORKSPACE_DIR);
-}
+export { projectWorkspaceDir, WORKSPACE_DIR } from "./project-folder.ts";
 
 /** How many tasks each top section of `docs/status.md` lists from the project's state. */
 export const STATUS_STATE_LIMIT = 15;
@@ -613,7 +607,12 @@ export class ProjectDocs implements ProjectDocsPort {
 
   /** `<projectsRoot>/<project id>/workspace`: the doc set of a project without a repository. */
   workspaceDir(projectId: string): string {
-    return join(this.deps.projectsRoot, safeSegment(projectId, "project"), WORKSPACE_DIR);
+    return projectWorkspaceDir(this.deps.projectsRoot, projectId);
+  }
+
+  /** The folder a project without a repository is worked on in: the person's own, else ours. */
+  folderOf(project: Pick<ProjectRow, "id" | "repos">): string {
+    return projectFolderOf(this.deps.projectsRoot, project);
   }
 
   /** `<projectsRoot>/<project id>/app-status`: a repository project's status in the app (C-57). */
@@ -627,7 +626,7 @@ export class ProjectDocs implements ProjectDocsPort {
    * GitHub's copy of the status is the status issue, never a file in the repository.
    */
   statusDocRoot(project: ProjectRow): string | null {
-    if (!repositoryOf(project)) return null;
+    if (!repositoryOf(project) && !linkedFolderOf(project)) return null;
     const dir = this.statusInAppDir(project.id);
     return existsSync(join(dir, fromPosix(STATUS_DOC))) ? dir : null;
   }
@@ -989,7 +988,11 @@ export class ProjectDocs implements ProjectDocsPort {
     }
     try {
       const target = await this.deps.repoFor(project);
-      if (!target) {
+      const own = target ? null : linkedFolderOf(project);
+      if (own) {
+        // W1 (ADR 0127): the person's own folder gets no template document, guide or marker.
+        outcome = { location: "data_dir", dir: own, created: [], existing: [] };
+      } else if (!target) {
         const dir = this.workspaceDir(project.id);
         mkdirSync(dir, { recursive: true });
         // W8-guide-1: a project kept in a folder gets its guide too (no GitHub part).
@@ -1553,15 +1556,18 @@ export class ProjectDocs implements ProjectDocsPort {
     session: SessionRow,
     update: StatusUpdate,
   ): Promise<SessionStatusOutcome> {
-    const dir = this.workspaceDir(project.id);
-    mkdirSync(dir, { recursive: true });
+    const dir = this.folderOf(project);
+    // W1 (ADR 0127): the status of the person's own folder is the app's, as a repository's is.
+    const persons = linkedFolderOf(project) !== null;
+    const statusDir = persons ? this.statusInAppDir(project.id) : dir;
+    mkdirSync(statusDir, { recursive: true });
     // A status write that fails (U-113: a link a run left on the way to docs/status.md) still
     // leaves the session's work committed below; the failure is thrown after, for the session's
     // log line.
     let res: StatusWriteResult | null = null;
     let notWritten: unknown = null;
     try {
-      res = await writeStatusUpdate(dir, update);
+      res = await writeStatusUpdate(statusDir, update);
     } catch (e) {
       notWritten = e;
     }
@@ -1576,7 +1582,7 @@ export class ProjectDocs implements ProjectDocsPort {
       // file is refused before any git command, so no config, exclude line or commit goes where
       // it points; the status above is the folder's own file and stays written.
       refuseForeignGit(dir);
-      if (!existsSync(join(dir, ".git"))) await git.init("main");
+      if (!hasGitFolder(dir)) await git.init("main");
       // W15-11: a project folder made before git.init pinned our line endings says so too; a
       // failure is logged, never fatal (the commit goes on).
       else
@@ -1586,7 +1592,8 @@ export class ProjectDocs implements ProjectDocsPort {
             error: errorMessage(e),
           }),
         );
-      ensureWorkspaceGitignore(dir);
+      if (persons) prepareOutsideHistory(dir);
+      else ensureWorkspaceGitignore(dir);
       // W6-26: a review's try folder a dead daemon left is never committed with the session,
       // nor a run's skills copy (skills-agents, W8j-skfind-gitexclude: another session's run
       // in this folder may hold one while this commit is made).
@@ -1611,7 +1618,13 @@ export class ProjectDocs implements ProjectDocsPort {
       });
     }
     if (res === null) throw notWritten;
-    return { location: "data_dir", dir, path: res.path, created: res.created, commit };
+    return {
+      location: persons ? "app" : "data_dir",
+      dir: statusDir,
+      path: res.path,
+      created: res.created,
+      commit,
+    };
   }
 
   /**
@@ -1635,6 +1648,7 @@ export class ProjectDocs implements ProjectDocsPort {
     if (isTogether(project) || project.status === "archived") return none;
     const target = await this.deps.repoFor(project);
     if (!target) {
+      if (linkedFolderOf(project)) return none;
       const dir = this.workspaceDir(project.id);
       if (!existsSync(dir)) return none;
       const facts = guideFactsOf(project, {

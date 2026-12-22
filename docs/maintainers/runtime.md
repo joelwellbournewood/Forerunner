@@ -3126,8 +3126,7 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
 - *Cancel words (`daemon/cancel-words.ts`).* `cancelWorkKind` and `cancelWorkLine` (the dialog
   and the read-back, at most 100 characters after "Drops it.", W6-7) and `cancelledWorkWords`
   (the line after the action): a run or review stopped and its changes removed, a pull request
-  kept, the person's own folder keeping what a run wrote (C-37; `TaskDisplayContext.ownFolder`
-  from the project's absolute `repos[0]`), a paused task's work set aside. `taskDisplay` sends
+  kept, a paused task's work set aside. `taskDisplay` sends
   the line as `TaskDisplay.cancelWork` for a running task, a live review and a paused one, and
   for a ready task holding a paused run's work (`TaskDisplayContext.heldWork`, P7-20,
   polish-words: Continue, or a Reopen after a cancel). `loadTaskDisplayContext` counts a ready
@@ -8431,7 +8430,7 @@ system"), as does a project script that runs git config itself, such as a hook i
 undo a change, write the file back." The task folder's `.git` is read-only in the container
 (sandbox.md, "The folder's git, read-only"); in the process stand-in those commands would go
 through, so the line is a rule there. A project linked
-to a local folder of the person's gets only "do not commit, push or open a pull request". Live
+to a local folder of the person's gets `OWN_FOLDER_BRIEF_LINES` instead (ADR 0127). Live
 (2026-11-01) a planned outcome asked the coder for a commit it never makes; on GitHub
 (2026-11-02) the coder found git broken (`scrubGitConfigEnv`, sandbox.md), wrote "I can't
 commit, push or open a PR" into its report, and that text became the PR body
@@ -9216,7 +9215,8 @@ default branch as the host has it after every merge, not only at a session's end
 - `GET /projects/:id/files` gains `copy` (`ProjectDocs.copyView`: `updatedAt`, `localOnly {
   folder, line }`, null for a project without a repository; read from the record, no git): the
   Files tab says "This computer's copy of <repo>. As merged on GitHub, updated 14:05." and shows
-  Local only with "Never uploaded. Agents can read and change it." and its own Open folder, or
+  Local only with "Stays on this computer. Agents can read and change it, and use what it says in
+  work that goes to GitHub." and its own Open folder, or
   "No Local only folder here: this repository already has a folder of that name.", or, when the
   record says folder but `<copy>/Local only` is a link (`LOCAL_ONLY_LINKED_LINE`, U-113, review of
   8d3b8014), 'No Local only folder here: "Local only" in this copy is a link, and Forerunner
@@ -11444,8 +11444,8 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   `origin/<branch>`. The chat's `project.create` scaffolds in the background, so a project
   card read right after the reply may not carry `summary_cache.docs` yet. The install marker
   reaches the default branch only when the scaffold's pull request is merged; until then a
-  scan proposes the repository as unmarked. A project linked to a local folder keeps marker
-  and docs in its workspace, never in the folder. The PR executor still hands the token to
+  scan proposes the repository as unmarked. A project linked to a local folder gets no marker
+  and no document set, in the folder or elsewhere (ADR 0127). The PR executor still hands the token to
   git unscoped (its own residual); the docs clone and the A.3 import scope it.
 - Source discovery (A.4): the `.forerunner/project.json` marker is written by the G.5 docs
   scaffold with the doc set (ADR 0058 amendment of 2026-10-25) and read on the default
@@ -11454,9 +11454,8 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   The install check costs one `contents` call per repository on a host scan, which
   is why one scan is bounded at `maxCandidates` (1,000) repositories or subfolders: an
   organisation beyond it is refused and connected as narrower sources instead. A
-  project created from a local folder links the path in `repos`; the PR executor then runs
-  the inner executor without a host repository (no branch-and-PR flow) rather than
-  working in that folder. GitLab and plain git remotes are refused at `add`, and so is a
+  project created from a local folder links the path in `repos`, and its tasks work in that
+  folder (ADR 0127), with no branch and no pull request. GitLab and plain git remotes are refused at `add`, and so is a
   repository URL on any host but the install's (`repoHostsFor`).
 - The task workflow has no `needs_human -> done` edge, so an accepted critic sign-off closes
   the task along the graph's own edges (`ready -> claimed -> in_progress -> in_review -> done`)
@@ -16653,3 +16652,27 @@ That start no longer happens, so the case now asserts that the task does not sta
 line's words, its row) and runs the same budget-resume checks on the two tasks the case's earlier
 runs paused at the cap; the month's "too little to wrap up" words with nothing kept for a review
 are kept as a unit case in "an outer limit's start line is whole".
+
+## A project in the person's own folder (W1, U-118, 2026-12-22, [ADR 0127](../decisions/0127-work-in-the-persons-own-folder.md))
+
+- *Which folder.* `loop/project-folder.ts`: `linkedFolderOf(project)` is the person's folder (its
+  one link is a full path), `projectFolderOf(root, project)` the folder a project without a
+  repository is worked on in, linked or made; for a linked one it first names where the history is
+  (`keepHistoryOutside`, platform), so every git call in that folder finds it (`gitEnvOf`,
+  `gitRunEnv`, `gitFolderOf`, `hasGitFolder`). Code that runs git in a project's folder must go
+  through these: a bare `git` there would use the person's repository.
+- *Which folder not.* `folderLinkRefusal` at every link (`RepositoryUse.check`, cause
+  `folder_refused`), `linkedFolderHold` before every run and every take-out (the drive may be gone).
+- *Who wrote what.* `loop/folder-writers.ts`: `DaemonHooks` tells `FolderWriters` when a step that
+  can write begins and ends; `WRITES_ONE_FILE` names the tools of both drivers that write only the
+  file they name, everything else counts as a command. A new tool that writes one file belongs in
+  that set. `others()` answers whole files and shared ones; `GitOps.commitTheirs` puts the person's
+  part into the history before the review reads the diff.
+- *Reading before writing.* `daemon/tools.ts` `SeenFiles`: `write_file` in a person's folder.
+- *Take this work out, Put it back.* `TaskTakeOut` (`loop/take-out.ts`) answers both routes
+  (`POST /tasks/:id/take-out`, `POST /tasks/:id/put-back`); the engine is
+  `PrTaskExecutor.takeOutOfFolder` / `putBackInFolder` over `GitOps.takeBack`. What each run
+  changed is kept at `refs/forerunner/did/<task>/<n>` in the folder's history. The sentences are
+  `daemon/take-out-words.ts`'s. Quit waits for one going on (`finishing: folder`).
+- *The brief.* `OWN_FOLDER_BRIEF_LINES` (`session/executor.ts`). The review checks no standard
+  documents in a person's folder.

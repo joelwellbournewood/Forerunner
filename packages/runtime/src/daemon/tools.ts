@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import {
   type FolderWriteRefusal,
   ForerunnerError,
   gitFolderRefusal,
+  historyOutside,
   inGitFolder,
   isInside,
   join,
@@ -42,7 +44,46 @@ function inside(
   return abs;
 }
 
+/**
+ * What each run last saw of the files in the person's own folder (W1, ADR 0127): they work there
+ * too, so a file they saved since a run read it is never overwritten with that run's older copy.
+ * The Agent SDK driver's own Write and Edit check the same.
+ */
+class SeenFiles {
+  private readonly runs = new Map<string, Map<string, string>>();
+
+  note(runId: string, abs: string, content: Buffer | string): void {
+    const files = this.runs.get(runId) ?? new Map<string, string>();
+    this.runs.delete(runId);
+    this.runs.set(runId, files.set(abs, hashOf(content)));
+    // Runs that ended say nothing: only the latest are kept.
+    for (const id of this.runs.keys()) {
+      if (this.runs.size <= 50) break;
+      this.runs.delete(id);
+    }
+  }
+
+  /** Why the run may not write over the file now, or null. */
+  refusal(runId: string, abs: string, path: string): string | null {
+    let now: Buffer;
+    try {
+      now = readFileSync(abs);
+    } catch {
+      return null;
+    }
+    const seen = this.runs.get(runId)?.get(abs);
+    if (seen === hashOf(now)) return null;
+    return seen
+      ? `${path} changed since you read it, and the person works in this folder too: read it again and write your change into what is there now.`
+      : `${path} is there already and you have not read it: read it first, so nothing the person wrote is lost.`;
+  }
+}
+
+const hashOf = (content: Buffer | string): string =>
+  createHash("sha256").update(content).digest("hex");
+
 export function fileTools(): ToolRegistry {
+  const seen = new SeenFiles();
   const readFile: ToolSpec<{ path: string }> = {
     name: "read_file",
     description: "Read a UTF-8 text file inside the worktree.",
@@ -52,7 +93,9 @@ export function fileTools(): ToolRegistry {
     pathFields: ["path"],
     async execute(input, ctx) {
       const abs = inside(ctx, input.path);
-      const text = readFileSync(abs, "utf8");
+      const bytes = readFileSync(abs);
+      const text = bytes.toString("utf8");
+      if (ctx.cwd && historyOutside(ctx.cwd)) seen.note(ctx.runId, abs, bytes);
       return {
         content: text.length > 200_000 ? `${text.slice(0, 200_000)}\n…[truncated]` : text,
         untrusted: { source: "repo_file", origin: input.path },
@@ -75,6 +118,9 @@ export function fileTools(): ToolRegistry {
       // gives up on (a loop of links, or folders that kept changing under it) is refused in
       // words that say so, where it was a plain error before (U-114 follow-up).
       const root = ctx.allowedPaths.find((r) => isInside(r, abs)) ?? abs;
+      const persons = !!ctx.cwd && historyOutside(ctx.cwd) !== null;
+      const older = persons ? seen.refusal(ctx.runId, abs, input.path) : null;
+      if (older) return { content: older, isError: true };
       writeFileInFolder(root, abs, input.content, {
         refuse: (reason) => {
           const words: Record<FolderWriteRefusal, () => string> = {
@@ -87,6 +133,7 @@ export function fileTools(): ToolRegistry {
           return new ForerunnerError("path_not_allowed", words[reason]());
         },
       });
+      if (persons) seen.note(ctx.runId, abs, input.content);
       return { content: `wrote ${input.path} (${input.content.length} chars)` };
     },
   };

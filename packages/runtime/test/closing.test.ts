@@ -129,6 +129,7 @@ describe("Finishing: the pushes and syncs with GitHub Quit waits for (W8i-cm-qui
   it("names a merge, a new repository, the plan's documents and a take-out with what quitting now leaves, in order, and waits for each", async () => {
     const f = createFinishing();
     const gates = {
+      folder: gate(),
       take_out: gate(),
       docs: gate(),
       repo: gate(),
@@ -143,7 +144,7 @@ describe("Finishing: the pushes and syncs with GitHub Quit waits for (W8i-cm-qui
       settled = true;
     });
     const seen: unknown[] = [];
-    for (const k of ["merge", "merge_again", "repo", "docs", "take_out"] as const) {
+    for (const k of ["merge", "merge_again", "repo", "docs", "take_out", "folder"] as const) {
       seen.push(closingHealth(f));
       gates[k].open();
       await new Promise((r) => setTimeout(r, 0));
@@ -174,6 +175,12 @@ describe("Finishing: the pushes and syncs with GitHub Quit waits for (W8i-cm-qui
         line: "Finishing taking work out on GitHub; Forerunner quits when it is done.",
         quitNow:
           "Quitting now stops it: press Take this work out again once Forerunner has started.",
+      },
+      {
+        finishing: "folder",
+        line: "Finishing a change in the project's folder; Forerunner quits when it is done.",
+        quitNow:
+          "Quitting now can leave it half done: press the task's button again once Forerunner has started.",
       },
     ]);
     await Promise.all(runs);

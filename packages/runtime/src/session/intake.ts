@@ -57,6 +57,7 @@ import { boundedPlanEstimate, taskSizeFactor } from "../estimates/model.ts";
 import { isProjectDocsPr, scaffoldBranchesOf } from "../loop/docs.ts";
 import { guideFactsOf, guideNameOf } from "../loop/guide.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
+import { linkedFolderOf, projectFolderOf } from "../loop/project-folder.ts";
 import {
   type AnnouncedWork,
   cleanTitle,
@@ -1331,7 +1332,12 @@ export class IntakeService {
     };
   }
 
-  /** `<projectsRoot>/<project id>/workspace`: the doc root of a project without a repository. */
+  /** Where a project's docs go on this computer: the person's own folder, else its workspace. */
+  private folderOf(project: Pick<ProjectRow, "id" | "repos">): string {
+    return projectFolderOf(this.deps.projectsRoot, project);
+  }
+
+  /** `<projectsRoot>/<project id>/workspace`: the doc root of a project that links nothing. */
   workspaceDir(projectId: string): string {
     return join(this.deps.projectsRoot, safeSegment(projectId, "project"), "workspace");
   }
@@ -3327,7 +3333,7 @@ export class IntakeService {
     project: ProjectRow,
     docs: Record<string, string>,
   ): Promise<Extract<IntakeDocsOutcome, { target: "workspace" }>> {
-    const dir = this.workspaceDir(project.id);
+    const dir = this.folderOf(project);
     const {
       left: _left,
       notWritten: _notWritten,
@@ -3514,7 +3520,7 @@ export class IntakeService {
       notWritten.length ? `\n\n${notWrittenSentence(notWritten)}` : ""
     }${
       // d1109-onerepo-link: a take-over's docs pull request says whose the repository is now.
-      r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, name)}` : ""
+      r.marker?.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, name)}` : ""
     }\n\nOpened by Forerunner.\n\n${
       // L4-github-111: the hidden mark names the project (the branch no longer carries its id).
       forerunnerMarker({ project: project.id })
@@ -3759,7 +3765,8 @@ async function writeDocSet(
   written: string[];
   kept: string[];
   scaffolded: string[];
-  marker: InstallMarkerWrite;
+  /** Absent for the person's own folder, which gets none (W1). */
+  marker?: InstallMarkerWrite;
   left: string[];
   notWritten: string[];
 }> {
@@ -3807,6 +3814,16 @@ async function writeDocSet(
   for (const rel of leaveOut)
     if (!left.includes(rel) && !kept.includes(rel) && !existsSync(join(dir, fromPosix(rel))))
       left.push(rel);
+  // W1 (ADR 0127): the person's own folder gets the drafted docs of the plan they approved, and
+  // no template, guide or marker beside them.
+  if (linkedFolderOf(project))
+    return {
+      written,
+      kept,
+      scaffolded: [],
+      left,
+      notWritten: [...new Set(notWritten)],
+    };
   const scaffold = await scaffoldDocs(
     dir,
     { ...info, guide: guideFactsOf(project, { dir, defaultBranch }) },

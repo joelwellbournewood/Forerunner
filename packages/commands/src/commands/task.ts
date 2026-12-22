@@ -1,5 +1,5 @@
 import { CHF_TWO_DECIMALS, isWholeCents } from "@forerunner/billing/cents";
-import { ForerunnerError, isAbsolute } from "@forerunner/platform";
+import { ForerunnerError } from "@forerunner/platform";
 import { defaultRiskTier, riskTierFor } from "@forerunner/runtime";
 // The module itself (a pure module of words), as the priority one below.
 import {
@@ -580,15 +580,6 @@ export async function waitingOn(
   );
 }
 
-/** Whether the task's project is linked to the person's own folder (its repo is a path, C-37). */
-async function ownFolderOf(
-  ctx: Pick<CommandContext, "store">,
-  task: Pick<TaskRow, "project_id">,
-): Promise<boolean> {
-  const linked = (await ctx.store.project.get(task.project_id))?.repos[0]?.trim();
-  return !!linked && isAbsolute(linked);
-}
-
 /** What a Cancel of the task does to its work now, for its read-back (`moveAsk`). */
 async function cancelWorkFor(
   ctx: CommandContext,
@@ -608,7 +599,6 @@ async function cancelWorkFor(
       (r) => (r.change_card as { key?: unknown } | null)?.key === "task:budget_stop",
     ),
     pullRequest: !!task.pr_url,
-    ownFolder: await ownFolderOf(ctx, task),
   });
 }
 
@@ -674,8 +664,8 @@ export function moveAsk(
   /** Whether a run or review of the task goes on now (`CommandPorts.liveWork`); see there. */
   live?: boolean,
   /**
-   * What Cancel does to its work (`cancelWorkFor`: a paused task's work set aside, a linked
-   * folder that keeps it, C-37); absent: worded from the status, the pull request and `live`.
+   * What Cancel does to its work (`cancelWorkFor`: a paused task's work set aside); absent:
+   * worded from the status, the pull request and `live`.
    */
   work?: CancelWorkKind | null,
 ): string {
@@ -694,7 +684,6 @@ export function moveAsk(
             liveReview: from === "in_review" && live === true,
             paused: false,
             pullRequest: !!task.pr_url,
-            ownFolder: false,
           });
     const parts = [
       "Drops it.",
@@ -737,7 +726,7 @@ export function moveSentence(
     /**
      * What happened to the work of a cancelled task (phase C, live walk 2 C1; budget-resume): a
      * run or review stopped and its changes removed (Undo restores them), its pull request kept,
-     * what it wrote kept in the person's own folder (C-37), or a paused task's work set aside.
+     * or a paused task's work set aside.
      */
     work?: CancelWorkKind;
     /** A paused task's work stays: why ('"Y" built on it'). */
@@ -828,15 +817,13 @@ async function personMove(
   const stuck = to === "cancelled" ? (await waitingOn(ctx, task)).map((t) => t.title) : [];
   // What happens to the work of a cancelled task. A run or review the cancel stopped: the
   // session's runner takes what it changed out of the folder once it stops (phase C), a pull
-  // request already opened stays open, and a project linked to the person's own folder keeps
-  // what it wrote (C-37). Said only when a live run or review was stopped: a task in review that
+  // request already opened stays open. Said only when a live run or review was stopped: a task in review that
   // no session reviews has nothing taken out. A task that does not run (a paused one,
   // budget-resume): its work in progress is set aside now, Undo and Reopen bring it back.
   let work: CancelWorkKind | undefined;
   let kept: string | null = null;
   let setAside = false;
   if (to === "cancelled") {
-    const ownFolder = await ownFolderOf(ctx, task);
     if (stopped === true)
       work =
         cancelWorkKind({
@@ -844,9 +831,8 @@ async function personMove(
           liveReview: from === "in_review",
           paused: false,
           pullRequest: !!task.pr_url,
-          ownFolder,
         }) ?? undefined;
-    else if (!ownFolder && ctx.ports.setAsideWork) {
+    else if (ctx.ports.setAsideWork) {
       const aside = await ctx.ports.setAsideWork(task.id).catch(() => null);
       if (aside && (aside.files.length > 0 || aside.kept)) {
         work = "paused";

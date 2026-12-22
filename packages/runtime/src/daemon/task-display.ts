@@ -163,10 +163,10 @@ export async function loadTaskDisplayContext(
     if (record && record.pr_url === t.pr_url) merges.set(t.id, record);
   }
   const credentialWait = projectId ? await credentialWaitRow(store, projectId) : null;
-  // C-37: a project linked to the person's own folder (its first repo is a path on this
-  // computer) keeps what a cancelled run wrote: the Cancel dialog says so.
+  // W1 (ADR 0127): with no repository on GitHub its tasks work in a folder on this computer.
   const project = projectId ? await store.project.get(projectId) : undefined;
   const linked = project?.repos[0]?.trim();
+  const inFolder = !!project && (!linked || isAbsolute(linked));
   const keptThere = here ? await keptThereOf(store, projectTasks, here.deviceId) : null;
   const gone = here ? await goneTasksOf(store, projectTasks, here) : null;
   return {
@@ -182,7 +182,7 @@ export async function loadTaskDisplayContext(
     // R-queuedwords: a queued accept merges by itself in the automatic mode.
     ...(project ? { mergeMode: mergeModeOf(project.settings) } : {}),
     ...(credentialWait ? { credentialWait } : {}),
-    ...(linked && isAbsolute(linked) ? { ownFolder: true } : {}),
+    ...(inFolder ? { inFolder: true } : {}),
     ...(keptThere?.size ? { keptThere } : {}),
     ...(gone?.size ? { gone } : {}),
   };

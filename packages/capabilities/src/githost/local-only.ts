@@ -20,6 +20,8 @@ import {
   errorMessage,
   extname,
   ForerunnerError,
+  gitFolderOf,
+  historyOutside,
   isInside,
   join,
   linkOnTheWay,
@@ -59,7 +61,8 @@ import type { GitOps } from "./git.ts";
 export const LOCAL_ONLY_DIR = "Local only";
 
 /** The one line the Files tab shows with the folder (design §3.10). */
-export const LOCAL_ONLY_LINE = "Never uploaded. Agents can read and change it.";
+export const LOCAL_ONLY_LINE =
+  "Stays on this computer. Agents can read and change it, and use what it says in work that goes to GitHub.";
 
 /**
  * The sentence for a repository that already has files under `Local only/`: Forerunner makes no
@@ -107,7 +110,9 @@ const logger = log("local-only");
  * there is none, or when it is a link or a `gitdir:` file.
  */
 function gitDirOf(dir: string): string | null {
-  const g = join(dir, ".git");
+  // W1 (ADR 0127): the history of a person's own folder is kept outside it, whatever `.git` the
+  // folder has of its own.
+  const g = gitFolderOf(dir);
   try {
     return lstatSync(g).isDirectory() ? g : null;
   } catch {
@@ -142,6 +147,7 @@ function excludeFileOf(dir: string, gitDir: string): string {
  * would follow it, and so would Forerunner's own writes. No `.git` at all is no refusal.
  */
 export function refuseForeignGit(dir: string): void {
+  if (historyOutside(dir)) return;
   const g = join(dir, ".git");
   let st: ReturnType<typeof lstatSync>;
   try {
@@ -163,7 +169,9 @@ export function refuseForeignGit(dir: string): void {
  */
 function excludeGitDirOf(dir: string, linkedWorktree = false): string | null {
   const own = gitDirOf(dir);
-  if (own) return own;
+  // W1 (ADR 0127): a folder with its history outside is the person's: before that history is made
+  // there is nothing to keep out of, and their own `.git` is never written.
+  if (own || historyOutside(dir)) return own;
   const file = join(dir, ".git");
   let st: ReturnType<typeof lstatSync>;
   try {

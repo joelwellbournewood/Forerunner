@@ -293,6 +293,13 @@ value read back after the store is opened again), the conformance suite's "F20" 
 FORERUNNER_TEST_PG), schema.test.ts and migrations.integration.test.ts (the v15 to v16 step on
 Postgres, run against a PostgreSQL 16 cluster on 2026-12-10).
 
+## 0017 task-folder-work (2026-12-22, W1, U-118, [ADR 0127](../decisions/0127-work-in-the-persons-own-folder.md))
+Adds `task.folder_work` (text, nullable): `in`, the task's work is in the project's folder on this
+computer; `out`, the person took it out; NULL, there is none. `TaskRepo.setFolderWork` writes it
+without raising the task's version, since it follows what is on this computer's disk and is no edit
+of the task. No fill: work done before 0017 has no record of what each run changed, so it offers
+nothing. Tests: `packages/state/test/task-folder-work.test.ts`.
+
 ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
 SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
 Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.

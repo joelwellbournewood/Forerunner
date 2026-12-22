@@ -167,6 +167,7 @@ function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
     claimed_device: null,
     skills: null,
     skills_seen: null,
+    folder_work: null,
     ...overrides,
   };
 }

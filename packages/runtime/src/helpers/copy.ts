@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
 import { copyFile, lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { NEVER_PUSHED } from "@forerunner/capabilities";
 import {
   COMMAND_CACHE_PATTERNS,
   dirname,
   errorMessage,
+  gitEnvOf,
+  hasGitFolder,
   isInside,
   join,
 } from "@forerunner/platform";
@@ -184,11 +185,11 @@ function kept(rel: string): boolean {
 
 /** The parent's files, read without writing: the git list, or a walk where there is no git. */
 async function listFiles(source: string, env: NodeJS.ProcessEnv, hooks: string): Promise<string[]> {
-  const hasGit = existsSync(join(source, ".git"));
+  const hasGit = hasGitFolder(source);
   if (hasGit) {
     const out = await git(
       [...safeConfig(hooks), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-      { cwd: source, env },
+      { cwd: source, env: { ...env, ...gitEnvOf(source) } },
     );
     return [...new Set(out.toString("utf8").split("\0").filter(Boolean))];
   }

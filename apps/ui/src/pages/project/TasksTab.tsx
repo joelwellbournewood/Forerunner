@@ -391,6 +391,19 @@ export function TasksTab({
     // under Other settings).
     if (key === "open_settings") return navigate(displayOf(task).blocker?.settings ?? "/settings");
     if (key === "take_out") return setTakingOut(task);
+    // W1: it only undoes a take-out, so it asks nothing; its answer stands above the list.
+    if (key === "put_back") {
+      setMoved(null);
+      return void client.putBackTask(task.id).then(
+        (answer) => {
+          if (answer.state === "refused") return setError(answer.sentence);
+          setError(null);
+          setMoved({ sentence: answer.sentence, undoToken: null, inChanges: false });
+          tasks.reload();
+        },
+        (e) => setError(describeError(e)),
+      );
+    }
     setPending({ task, action: key });
   };
 
@@ -685,7 +698,7 @@ export function TasksTab({
           setMoved({ sentence: answer.sentence, undoToken: null, inChanges: false });
           setTakingOut(null);
           tasks.reload();
-          if (answer.state === "conflict") refreshInboxCount();
+          if (answer.state === "conflict" && !inFolder(task)) refreshInboxCount();
         }}
       />
       <ActionDialog
@@ -815,7 +828,8 @@ export function ActionDialog({
  * "Take this work out" (merged-actions, the owner's decision of 2026-11-02): what it does in
  * one line, the done tasks that built on it named (they may need the work), and the person's
  * yes. The daemon opens a pull request that reverts the task's merge; nothing reaches main
- * until the person merges it. A refusal stays in the dialog in the daemon's words.
+ * until the person merges it. In a project worked on in a folder (W1, ADR 0127) the changes
+ * leave the folder at once. A refusal stays in the dialog in the daemon's words.
  */
 export function TakeOutDialog({
   task,
@@ -856,12 +870,14 @@ export function TakeOutDialog({
     <Dialog open onClose={onClose} title={`Take "${task.title}" out?`} testId="take-out-dialog">
       <form onSubmit={submit} className="space-y-3">
         <p className="text-sm" data-testid="take-out-explain">
-          {ACTIONS.take_out.explain}
+          {actionExplain("take_out", task)}
         </p>
         {builtOn.length ? (
           <p className="text-sm" data-testid="take-out-built-on">
-            {list} built on it: {builtOn.length === 1 ? "it" : "they"} may need this work. The pull
-            request names {builtOn.length === 1 ? "it" : "them"}.
+            {list} built on it: {builtOn.length === 1 ? "it" : "they"} may need this work.
+            {inFolder(task)
+              ? null
+              : ` The pull request names ${builtOn.length === 1 ? "it" : "them"}.`}
           </p>
         ) : null}
         {error ? <ErrorBanner message={error} /> : null}
@@ -877,6 +893,9 @@ export function TakeOutDialog({
     </Dialog>
   );
 }
+
+/** Whether the task's work is in the project's folder on this computer, not on GitHub (W1). */
+const inFolder = (task: TaskView): boolean => task.display?.takeOut?.where === "folder";
 
 /** The done tasks that built on `task`, directly or through another (as the daemon names them). */
 function builtOnTitles(task: TaskView, tasks: readonly TaskView[]): string[] {

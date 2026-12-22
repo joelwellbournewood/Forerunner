@@ -1,7 +1,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { firstSnapshotRef, LOCAL_ONLY_DIR } from "@forerunner/capabilities";
 import type { CheckCommand } from "@forerunner/critic";
-import { isCommandCache, join, type RunOptions, type RunResult } from "@forerunner/platform";
+import {
+  gitRunEnv,
+  isCommandCache,
+  join,
+  type RunOptions,
+  type RunResult,
+} from "@forerunner/platform";
 import { TRY_FOLDER } from "./try-plan.ts";
 
 /**
@@ -185,7 +191,12 @@ export async function scriptsBefore(
   run: RunFn,
 ): Promise<ScriptsBefore | null> {
   const git = (args: string[]) =>
-    run(["git", ...args], { cwd: root, allowFailure: true, timeoutMs: 30_000 });
+    run(["git", ...args], {
+      cwd: root,
+      ...gitRunEnv(root),
+      allowFailure: true,
+      timeoutMs: 30_000,
+    });
   try {
     if ((await git(["rev-parse", "--is-inside-work-tree"])).code !== 0) return null;
     const mine = await git([

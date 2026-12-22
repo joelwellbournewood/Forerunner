@@ -4,6 +4,8 @@ import { type FolderWrites, folderWritesLines } from "@forerunner/critic";
 import {
   dirname,
   errorMessage,
+  gitRunEnv,
+  hasGitFolder,
   isInside,
   join,
   log,
@@ -365,7 +367,7 @@ export class FolderWatch {
 
   /** The paths git ignores in the folder, or null when it is no git folder (all is work). */
   private async ignoredPaths(): Promise<Ignored | null> {
-    if (!existsSync(join(this.root, ".git"))) return null;
+    if (!hasGitFolder(this.root)) return null;
     try {
       const r = await this.git(
         [
@@ -378,7 +380,13 @@ export class FolderWatch {
           "--exclude-standard",
           "--directory",
         ],
-        { cwd: this.root, allowFailure: true, timeoutMs: 60_000, maxOutputBytes: 16 * 1024 * 1024 },
+        {
+          cwd: this.root,
+          ...gitRunEnv(this.root),
+          allowFailure: true,
+          timeoutMs: 60_000,
+          maxOutputBytes: 16 * 1024 * 1024,
+        },
       );
       if (r.code !== 0 || r.truncated) return null;
       const files = new Set<string>();
@@ -396,10 +404,11 @@ export class FolderWatch {
 
   /** The new files git does not ignore (all of them in a folder that is no git folder). */
   private async notIgnored(files: string[]): Promise<string[]> {
-    if (!files.length || !existsSync(join(this.root, ".git"))) return files;
+    if (!files.length || !hasGitFolder(this.root)) return files;
     try {
       const r = await this.git(["git", ...NO_FOLDER_MONITOR, "check-ignore", "-z", "--stdin"], {
         cwd: this.root,
+        ...gitRunEnv(this.root),
         allowFailure: true,
         timeoutMs: 60_000,
         input: `${files.join("\0")}\0`,

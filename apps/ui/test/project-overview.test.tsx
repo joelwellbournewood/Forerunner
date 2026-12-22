@@ -244,7 +244,7 @@ describe("Files (design §3.10)", () => {
       updatedAt: today.toISOString(),
       localOnly: {
         folder: `${copyDir}/Local only`,
-        line: "Never uploaded. Agents can read and change it.",
+        line: "Stays on this computer. Agents can read and change it, and use what it says in work that goes to GitHub.",
       },
     };
     const atlasFiles = harness.daemon.state.files.proj_atlas ?? [];
@@ -279,7 +279,7 @@ describe("Files (design §3.10)", () => {
       );
       const local = within(tab).getByTestId("local-only");
       expect(within(local).getByTestId("local-only-line")).toHaveTextContent(
-        "Local only · Never uploaded. Agents can read and change it.",
+        "Local only · Stays on this computer. Agents can read and change it, and use what it says in work that goes to GitHub.",
       );
       expect(within(local).getByTestId("local-only-folder-path")).toHaveTextContent(
         `${copyDir}/Local only`,

@@ -1,4 +1,5 @@
 import {
+  type FolderWorkMoved,
   type GitHost,
   type PullRequestInfo,
   type TakeOutGitResult,
@@ -9,6 +10,11 @@ import type { MergeMethod, MergeRecordRow, StateStore, TaskRow } from "@forerunn
 import type { TaskTakeOutAnswer } from "../daemon/api-types.ts";
 import {
   andList,
+  type FolderMove,
+  folderBusySentence,
+  folderPutBackSentence,
+  folderStuckSentence,
+  folderTakenOutSentence,
   noMergeCommitSentence,
   quoted,
   TAKE_OUT_NOTICE_PREFIX,
@@ -57,11 +63,19 @@ export interface TakeOutGitPort {
   }): Promise<TakeOutGitResult>;
 }
 
+/** The same in the project's folder on this computer (W1, ADR 0127): no pull request, at once. */
+export interface FolderWorkPort {
+  takeOutOfFolder(task: TaskRow, busy: () => Promise<boolean>): Promise<FolderWorkMoved>;
+  putBackInFolder(task: TaskRow, busy: () => Promise<boolean>): Promise<FolderWorkMoved>;
+}
+
 export interface TaskTakeOutDeps {
   store: StateStore;
   host: GitHost;
   /** The PR executor (null: no repository work in this install). */
-  git: TakeOutGitPort | null;
+  git: (TakeOutGitPort & Partial<FolderWorkPort>) | null;
+  /** W1: why the project's folder cannot be worked in now, in one sentence, or null. */
+  folderHold?: (task: TaskRow) => Promise<string | null>;
   humanId: string;
   agentId: string;
   /** A take-out opened, merged or closed: the project's screens read again. */
@@ -109,6 +123,17 @@ function takeOutBody(
   return lines.join("\n");
 }
 
+/** The statuses in which no run or review of a task goes on or waits. */
+const ENDED: readonly TaskRow["status"][] = ["done", "failed", "cancelled"];
+
+const answer = (state: TaskTakeOutAnswer["state"], sentence: string): TaskTakeOutAnswer => ({
+  state,
+  sentence,
+  number: null,
+  url: null,
+  builtOn: [],
+});
+
 export class TaskTakeOut {
   private readonly logger = log("take-out");
 
@@ -146,20 +171,83 @@ export class TaskTakeOut {
    * second press while the first runs is refused, so two clicks never open two pull requests.
    */
   async takeOut(taskId: string): Promise<TaskTakeOutAnswer> {
+    return this.once(taskId, "taken out", () => this.takeOutNow(taskId));
+  }
+
+  /** W1 (ADR 0127): "Put it back" on a task whose work is out of the project's folder. */
+  async putBack(taskId: string): Promise<TaskTakeOutAnswer> {
+    return this.once(taskId, "put back", async () => {
+      const task = await this.deps.store.task.get(taskId);
+      if (!task) return answer("refused", "That task no longer exists.");
+      if (task.folder_work !== "out")
+        return answer(
+          "refused",
+          `The work of ${quoted(task.title)} was not taken out of the folder.`,
+        );
+      return this.moveInFolder(task, true);
+    });
+  }
+
+  private async once(
+    taskId: string,
+    how: string,
+    act: () => Promise<TaskTakeOutAnswer>,
+  ): Promise<TaskTakeOutAnswer> {
     if (this.running.has(taskId))
-      return {
-        state: "refused",
-        sentence: "Its work is being taken out now: the answer comes in a moment.",
-        number: null,
-        url: null,
-        builtOn: [],
-      };
+      return answer("refused", `Its work is being ${how} now: the answer comes in a moment.`);
     this.running.add(taskId);
     try {
-      return await this.takeOutNow(taskId);
+      return await act();
     } finally {
       this.running.delete(taskId);
     }
+  }
+
+  /** The task's work out of the project's folder, or back into it (W1, ADR 0127). */
+  private async moveInFolder(task: TaskRow, back: boolean): Promise<TaskTakeOutAnswer> {
+    const { store, git } = this.deps;
+    const hold = (await this.deps.folderHold?.(task)) ?? null;
+    if (hold) return answer("refused", hold);
+    let other: TaskRow | undefined;
+    // Asked with the folder held: a task that is claimed after this waits for the move to end.
+    const busy = async (): Promise<boolean> => {
+      other = (
+        await store.task.list(
+          { project_id: task.project_id, status: ["claimed", "in_progress", "in_review"] } as never,
+          { limit: 1 },
+        )
+      )[0];
+      return !!other;
+    };
+    const moved = await (back
+      ? git?.putBackInFolder?.(task, busy)
+      : git?.takeOutOfFolder?.(task, busy));
+    if (moved?.result === "busy" && other)
+      return answer("refused", folderBusySentence(task.title, other, back));
+    if (moved?.result === "stuck") return answer("refused", folderStuckSentence(task.title, back));
+    if (moved?.result !== "moved")
+      return answer(
+        "refused",
+        `Nothing of ${quoted(task.title)} is ${back ? "kept to put back" : "in the folder to take out"}.`,
+      );
+    const all = await store.task.list({ project_id: task.project_id } as never, { limit: 10_000 });
+    const names = new Set((back ? [] : await this.builtOn(task)).map((t) => t.id));
+    for (const id of moved.later) names.add(id);
+    const later = all.filter((t) => names.has(t.id) && t.status === "done").map((t) => t.title);
+    const move: FolderMove = { files: moved.files, kept: moved.kept, later };
+    this.logger.info(back ? "work put back in the folder" : "work taken out of the folder", {
+      taskId: task.id,
+      files: moved.files.length,
+      kept: moved.kept.length,
+    });
+    this.deps.changed?.(task.project_id);
+    return {
+      ...answer(
+        !moved.files.length && moved.kept.length ? "conflict" : back ? "put_back" : "taken_out",
+        back ? folderPutBackSentence(task.title, move) : folderTakenOutSentence(task.title, move),
+      ),
+      builtOn: later,
+    };
   }
 
   /** The tasks whose take-out runs now in this process. */
@@ -176,6 +264,10 @@ export class TaskTakeOut {
     });
     const task = await store.task.get(taskId);
     if (!task) return refused("That task no longer exists.");
+    if (!task.pr_url && task.folder_work === "out")
+      return refused(`The work of ${quoted(task.title)} is out of the folder already.`);
+    if (!task.pr_url && task.folder_work === "in" && ENDED.includes(task.status))
+      return this.moveInFolder(task, false);
     if (task.status !== "done")
       return refused(`${quoted(task.title)} is not done, so it has no merged work to take out.`);
     const ref = task.pr_url ? parsePullUrl(task.pr_url) : null;

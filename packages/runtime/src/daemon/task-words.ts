@@ -51,7 +51,7 @@ import {
 import type { TaskAction, TaskDisplay } from "./api-types.ts";
 import { cancelWorkKind, cancelWorkLine, prNumberOf } from "./cancel-words.ts";
 import { outerLimitHold } from "./held-words.ts";
-import { TAKE_OUT_NOTICE_PREFIX } from "./take-out-words.ts";
+import { TAKE_OUT_NOTICE_PREFIX, TAKEN_OUT_LABEL } from "./take-out-words.ts";
 
 /*
  * The words of a task's status and the person's actions on it (design §2 and §3.5,
@@ -203,10 +203,11 @@ export interface TaskDisplayContext {
    */
   heldWork?: ReadonlySet<string>;
   /**
-   * The project is linked to the person's own folder (C-37): a Cancel sets nothing aside there,
-   * so what a run wrote stays (`cancelWork`). Absent: a project's folder or a repository.
+   * W1 (ADR 0127): the project is worked on in a folder on this computer, with no pull requests:
+   * a task whose work is in it (`folder_work`) offers Take this work out, one whose work is out
+   * Put it back. Absent: a repository on GitHub.
    */
-  ownFolder?: boolean;
+  inFolder?: boolean;
   /**
    * The project's work waits for a Claude credential (U-078): its reset ("Waits until 15:40,
    * your subscription's limit") or a new key ("Waits for a new API key"), as the row says it,
@@ -793,7 +794,6 @@ function display(
 /** What Cancel does to the task's work now, as the dialog says it (budget-resume, C-37). */
 function cancelWorkOf(
   task: Pick<TaskRow, "pr_url">,
-  ctx: Pick<TaskDisplayContext, "ownFolder">,
   state: { running?: boolean; liveReview?: boolean; paused?: boolean },
 ): string | undefined {
   const kind = cancelWorkKind({
@@ -801,7 +801,6 @@ function cancelWorkOf(
     liveReview: !!state.liveReview,
     paused: !!state.paused,
     pullRequest: !!task.pr_url,
-    ownFolder: !!ctx.ownFolder,
   });
   return kind ? cancelWorkLine(kind, prNumberOf(task.pr_url)) : undefined;
 }
@@ -854,6 +853,20 @@ function goneDisplay(words: { label: string; detail: string } | undefined): Task
 }
 
 export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay {
+  const d = statusDisplay(task, ctx);
+  // W1 (ADR 0127): the work of a task that ended is in the project's folder, or out of it.
+  if (!ctx.inFolder || task.pr_url || !task.folder_work) return d;
+  if (!["done", "failed", "cancelled"].includes(task.status)) return d;
+  const out = task.folder_work === "out";
+  const takeOut = { state: out ? "out" : "offered", number: null, url: null, where: "folder" };
+  return {
+    ...d,
+    ...(out && task.status === "done" ? { label: TAKEN_OUT_LABEL, tone: "neutral" } : {}),
+    takeOut: takeOut as NonNullable<TaskDisplay["takeOut"]>,
+  };
+}
+
+function statusDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay {
   const card = ctx.cards.get(task.id);
   switch (task.status) {
     case "draft":
@@ -1002,9 +1015,7 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       return display("review", "Being reviewed", "info", {
         detail: "The critic is checking the work.",
         ...(ctx.live ? { live: ctx.live(task.id) } : {}),
-        ...(ctx.live?.(task.id)
-          ? { cancelWork: cancelWorkOf(task, ctx, { liveReview: true }) }
-          : {}),
+        ...(ctx.live?.(task.id) ? { cancelWork: cancelWorkOf(task, { liveReview: true }) } : {}),
       });
     case "claimed":
     case "in_progress": {
@@ -1024,7 +1035,7 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
         // Without a run in flight it says no time, never a wrong one.
         since: run?.outcome === "running" ? run.created_at : null,
         ...(run?.specialist ? { detail: `The ${run.specialist} is working on it.` } : {}),
-        cancelWork: cancelWorkOf(task, ctx, { running: true }),
+        cancelWork: cancelWorkOf(task, { running: true }),
       });
     }
     case "needs_human": {
@@ -1037,7 +1048,7 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
           // W15-56: only when its run wrote something (`taskHeldWork`); a task paused before
           // any step wrote a file is only dropped ("Drops it.").
           ...(ctx.heldWork?.has(task.id)
-            ? { cancelWork: cancelWorkOf(task, ctx, { paused: true }) }
+            ? { cancelWork: cancelWorkOf(task, { paused: true }) }
             : {}),
           blocker: {
             kind: "card",
@@ -1191,7 +1202,7 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
         return display("cap", `Waits: ${lineLimitWords(ctx.moneyLine.level)} is past 80%`, "warn", {
           detail: lineSentence(ctx.moneyLine.level, ctx.moneyLine.capChfMicro),
           ...(ctx.heldWork?.has(task.id)
-            ? { cancelWork: cancelWorkOf(task, ctx, { paused: true }) }
+            ? { cancelWork: cancelWorkOf(task, { paused: true }) }
             : {}),
           // Open Settings goes where the limit is raised (the project's budget is under Other
           // settings, as its budget card links it).
@@ -1208,7 +1219,7 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
         "ready",
         "Ready",
         "neutral",
-        ctx.heldWork?.has(task.id) ? { cancelWork: cancelWorkOf(task, ctx, { paused: true }) } : {},
+        ctx.heldWork?.has(task.id) ? { cancelWork: cancelWorkOf(task, { paused: true }) } : {},
       );
     }
   }

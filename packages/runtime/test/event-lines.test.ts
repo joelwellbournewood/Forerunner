@@ -1,11 +1,23 @@
 import { reviseCause } from "@forerunner/critic";
 import { describe, expect, it } from "vitest";
-import { personLine } from "../src/daemon/event-lines.ts";
+import { couldNotWords, personLine } from "../src/daemon/event-lines.ts";
 import { describeEvent } from "../src/daemon/views.ts";
 import { closingReply, doneExecutor, loopWorld, submitReply } from "./loop-helpers.ts";
 
 /** Session log lines for the events added with U-013 and U-017. */
 describe("session log lines", () => {
+  it("quotes a whole sentence, also with a lone dot in it (F118)", () => {
+    // The real model, 2026-12-22: quoted as "Reading index.html and listing".
+    expect(
+      couldNotWords(
+        "I could not add the footer. Reading `index.html` and listing `.` both failed with DENIED.",
+      ),
+    ).toBe("Reading index.html and listing . both failed with DENIED");
+    expect(couldNotWords("I could not do it. data/members.csv is empty. Sorry.")).toBe(
+      "data/members.csv is empty",
+    );
+  });
+
   it("a task's changed files name the pull request they went to (GitHub walk, 2026-11-02)", () => {
     // Before: "Changed 1 file: index.html." with no word of the PR or its branch.
     expect(

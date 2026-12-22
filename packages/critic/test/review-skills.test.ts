@@ -314,6 +314,37 @@ describe("skills-agents, SK-31 and F24 part B: the skills in a task review", () 
     }
   });
 
+  it("a run that did nothing is not said to break each skill too (F119)", async () => {
+    const w = await world({
+      replies: [
+        submitReply({
+          verdict: "revise",
+          criteria: [
+            { text: "index.html has a footer", met: false, evidence: "no file was changed" },
+            { text: STYLE, met: false, evidence: "nothing to look at", skill: "review-style" },
+          ],
+        }),
+        closingReply(),
+      ],
+    });
+    try {
+      const out = await w.critic.review(
+        {
+          subject: { kind: "task", taskId: w.ids.task },
+          tier: 1,
+          evidence: baseEvidence({ changedFiles: [] }),
+        },
+        w.ctx({ skills: skillsFor([], []) }),
+      );
+      expect(out.verdict).toBe("revise");
+      expect(out.findings.map((f) => f.description)).toEqual([
+        "Acceptance criterion not met: index.html has a footer",
+      ]);
+    } finally {
+      await w.close();
+    }
+  });
+
   it("fixup item 3: a skill on only for the critic is guidance under its own section, fenced, after the work's skills; it needs no verdict and is never a rule the work is graded on", async () => {
     const GUIDE = "When you review, open every page the change links to before you grade it.";
     const w = await world({

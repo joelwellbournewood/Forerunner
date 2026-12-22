@@ -1142,7 +1142,7 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
     await w.store.close();
   });
 
-  it("cancel of a running task in a project linked to your own folder says what it wrote stays there (C-37)", async () => {
+  it("cancel of a running task in a project linked to your own folder says its changes are removed, as in any folder (W1)", async () => {
     const w = await world();
     const linked = await w.store.project.insert({
       name: "Notes",
@@ -1163,7 +1163,7 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
       ctx: chat,
     });
     expect((asked as { readback: string }).readback).toBe(
-      'Cancel "Tidy the notes folder"? Drops it. Its run stops now; what it wrote stays in your folder.',
+      'Cancel "Tidy the notes folder"? Drops it. Its run stops and its changes are removed; Undo restores them unless the files changed.',
     );
     await w.store.close();
   });

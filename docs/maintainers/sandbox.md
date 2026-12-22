@@ -296,8 +296,10 @@ Every sandbox Forerunner opens goes through `createSandbox` (`factory.ts`) from 
 `run_command` and the review's checks, marker checks and tries (`executor.ts`, `critic.ts`,
 `try-run.ts`) and the kept-work check (`kept-work-check.ts`) on the task's folder (a clone, or
 a project's workspace made by `git init`); a helper's copy; an eval's folder
-(`eval-runner.ts`). A linked local folder project opens no sandbox, and the pull request
-previews' linked worktrees (`docs.ts`, `git.ts`) run nothing.
+(`eval-runner.ts`). A project in the person's own folder opens one on that folder (W1, ADR 0127):
+its git folder, if it has one, is the person's and is read-only like any other, and Forerunner's
+history of it is outside the folder and never mounted. The pull request previews' linked
+worktrees (`docs.ts`, `git.ts`) run nothing.
 
 What a command in the container meets (`sandbox.integration.test.ts`, git 2.39 in
 `node:22-bookworm`): `git status`, `git diff` and `git log` work; `git config`, `git add`,

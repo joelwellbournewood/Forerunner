@@ -165,7 +165,7 @@ describe("this computer's copy follows a merge the app makes (merged-copy)", {
     expect(firstUpdate).toBe("2026-11-03T09:00:00.000Z");
     expect(before.copy?.localOnly).toEqual({
       folder: join(rt.docs.copyDir(project.id), "Local only"),
-      line: "Never uploaded. Agents can read and change it.",
+      line: "Stays on this computer. Agents can read and change it, and use what it says in work that goes to GitHub.",
     });
 
     const { task, pr } = await acceptedTask(rt, project.id);

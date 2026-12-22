@@ -1,0 +1,325 @@
+// @vitest-environment node
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { appDirs, dirname, join, run, SimulatedClock } from "@forerunner/platform";
+import { composeRuntime, type RuntimeApp } from "@forerunner/runtime/daemon/compose";
+import { createDaemonApp } from "@forerunner/runtime/daemon/server";
+import type { ModelRequest } from "@forerunner/runtime/provider/types";
+import { MemoryVault } from "@forerunner/vault";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  AcceptingCriticProvider,
+  removeHomes,
+  ScriptedProvider,
+  type ScriptReply,
+} from "../../../packages/runtime/test/helpers.ts";
+import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
+import { createClient, type DaemonClient } from "../src/api/client.ts";
+import { actionsFor } from "../src/lib/task-actions.ts";
+import {
+  endWhatRuns,
+  eventually,
+  inProcessFetch,
+  NO_ENGINE,
+  REGISTRY,
+} from "./real-daemon-harness.ts";
+
+/**
+ * W1 (ADR 0127): a project that works in the person's own folder on this computer, through the
+ * real daemon and the UI's own client: New project with the folder's path, two sessions, Take
+ * this work out, a restart, Put it back, Cancel and its Undo. The folder's path has a space and
+ * an umlaut, and the folder is under git of the person's own, which must stay as it is.
+ */
+const PAGE = "<h1>Bücherladen</h1>\n1\n2\n3\n4\n5\n6\n";
+const NAV = "<nav>Menü</nav>\n";
+const FOOTER = "<footer>Zürich</footer>\n";
+
+/** The text of the page as `read_file` answered it, without the mark that it is data. */
+const pageIn = (result: unknown) =>
+  /^(<(?:nav|h1)>[\s\S]*?\n)\n?UNTRUSTED_CONTENT>>>/m.exec(String(result ?? ""))?.[1] ?? "";
+
+const isRun = (req: ModelRequest, title: string) =>
+  (req.origin?.label ?? "").startsWith(`coder on ${title}`);
+
+describe("a project in the person's own folder, through the real daemon (W1)", () => {
+  const roots: string[] = [];
+  let rt: RuntimeApp | undefined;
+  let ui: DaemonClient | undefined;
+  afterEach(async () => {
+    if (rt && ui) {
+      await endWhatRuns(rt, ui);
+      await rt.close();
+    }
+    rt = undefined;
+    removeHomes(roots.splice(0));
+  });
+
+  /** Forerunner on a home that stays, and Ada's folder beside it, under git of Ada's own. */
+  async function world() {
+    const root = mkdtempSync(join(tmpdir(), "fr-ui-real-folder-"));
+    roots.push(root);
+    const home = join(root, "home");
+    const folder = join(root, "Adas Büro", "shop site");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "index.html"), PAGE);
+    writeFileSync(join(folder, "Preise für März.txt"), "Seife 3\n");
+    const git = async (...args: string[]) =>
+      (
+        await run(["git", "-c", "user.name=Ada", "-c", "user.email=ada@example.test", ...args], {
+          cwd: folder,
+        })
+      ).stdout.trim();
+    await git("init", "-q", "-b", "main");
+    await git("add", "index.html");
+    await git("commit", "-q", "-m", "Ada's own commit");
+    // Git replaces a file by removing it and writing it again: null in between.
+    const page = () => {
+      const file = join(folder, "index.html");
+      return existsSync(file) ? readFileSync(file, "utf8") : null;
+    };
+    /** What a run does before its first write (Ada saves the page), and while it waits. */
+    const during: { beforeWrite?: () => void } = {};
+    const clock = new SimulatedClock("2026-12-22T08:00:00Z");
+    const script = (req: ModelRequest): ScriptReply => {
+      const past = pastToolCalls(req.messages);
+      const reads = past.filter((c) => c.name === "read_file").length;
+      const last = past.at(-1);
+      const read = {
+        text: "Reading.",
+        tools: [{ name: "read_file", input: { path: "index.html" } }],
+      };
+      const write = (content: string) => ({
+        text: "Writing.",
+        tools: [{ name: "write_file", input: { path: "index.html", content } }],
+      });
+      if (isRun(req, "Add a menu")) {
+        if (!reads) return read;
+        if (last?.name === "read_file") {
+          during.beforeWrite?.();
+          during.beforeWrite = undefined;
+          return write(NAV + pageIn(last.result));
+        }
+        // Refused: Ada saved the page since; it is read again and written with her change.
+        if (String(last?.result ?? "").includes("changed since you read it")) return read;
+        return { text: "Added the menu to index.html.\n\nLeft to do: nothing" };
+      }
+      if (isRun(req, "Add a footer")) {
+        if (!reads) return read;
+        if (last?.name === "read_file") return write(pageIn(last.result) + FOOTER);
+        return { text: "Added the footer to index.html.\n\nLeft to do: nothing" };
+      }
+      if (isRun(req, "Rewrite the page")) {
+        if (!reads) return read;
+        if (last?.name === "read_file") return write("<h1>Neu</h1>\n");
+        return { ttftMs: 3_600_000, text: "never sent" };
+      }
+      return { text: "Done." };
+    };
+    const provider = new ScriptedProvider(script, clock);
+    const start = async (): Promise<DaemonClient> => {
+      const env = { FORERUNNER_HOME: home };
+      rt = await composeRuntime({
+        env,
+        dirs: appDirs({ env }),
+        config: null,
+        clock,
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        provider: new AcceptingCriticProvider(provider),
+        registryDir: REGISTRY,
+        identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+      });
+      const { app, token } = createDaemonApp(rt);
+      ui = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        inProcessFetch(app),
+      );
+      return ui;
+    };
+    mkdirSync(home, { recursive: true });
+    return { root, home, folder, git, page, during, provider, start };
+  }
+
+  async function addTask(client: DaemonClient, projectId: string, title: string) {
+    return client.createTask(projectId, {
+      title,
+      outcome: `${title}: index.html has it`,
+      acceptanceCriteria: ["index.html has it"],
+      priority: "high",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 2_000_000,
+      specialist: "coder",
+      riskTier: 0,
+    });
+  }
+  const taskOf = async (client: DaemonClient, projectId: string, id: string) => {
+    const t = (await client.tasks(projectId)).find((x) => x.id === id);
+    if (!t) throw new Error("no such task");
+    return t;
+  };
+  async function startAndWait(client: DaemonClient, projectId: string) {
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const id = (await client.startSession({ agentId, projectId })).session?.id ?? "";
+    expect(id).toBeTruthy();
+    await eventually(
+      async () => !["running", "paused", "planned"].includes((await client.session(id)).status),
+      "the session to end",
+      async () =>
+        (await client.sessionEvents(id))
+          .slice(-6)
+          .map((e) => e.text)
+          .join(" | "),
+      60_000,
+    );
+    return id;
+  }
+
+  it("agents change only what the task needs, keep what Ada saved meanwhile, and leave nothing of Forerunner's; the work goes out and comes back, also after a restart", async () => {
+    const w = await world();
+    let client = await w.start();
+    const project = await client.createProject({
+      name: "Bücherladen",
+      goal: "A page for the shop",
+      repos: [w.folder],
+    });
+    const before = readdirSync(w.folder).sort();
+    const menu = await addTask(client, project.id, "Add a menu");
+    // Ada saves the page between the agent's read and its write.
+    w.during.beforeWrite = () =>
+      writeFileSync(join(w.folder, "index.html"), PAGE.replace("Bücherladen", "Adas Bücher"));
+    await startAndWait(client, project.id);
+    const adas = PAGE.replace("Bücherladen", "Adas Bücher");
+    expect(w.page()).toBe(NAV + adas);
+    expect((await taskOf(client, project.id, menu.id)).display).toMatchObject({
+      label: "Done",
+      takeOut: { state: "offered", where: "folder" },
+    });
+    const footer = await addTask(client, project.id, "Add a footer");
+    await startAndWait(client, project.id);
+    expect(w.page()).toBe(NAV + adas + FOOTER);
+
+    // Nothing of Forerunner's is left in the folder, and Ada's own git is as she left it.
+    expect(readdirSync(w.folder).sort()).toEqual(before);
+    expect(await w.git("log", "--format=%an %s")).toBe("Ada Ada's own commit");
+    expect(await w.git("diff", "--cached", "--name-only")).toBe("");
+    expect(await w.git("-c", "core.quotePath=false", "status", "--porcelain")).toBe(
+      'M index.html\n?? "Preise für März.txt"',
+    );
+
+    // Take the first one out: the footer and Ada's title stay.
+    expect(await client.takeOutTask(menu.id)).toMatchObject({
+      state: "taken_out",
+      sentence:
+        'Took "Add a menu" out of the folder (1 file). Check "Add a footer": it came later and may need it.',
+      builtOn: ["Add a footer"],
+    });
+    expect(w.page()).toBe(adas + FOOTER);
+
+    // A restart keeps it: the row still says it is out, and Put it back works.
+    await rt?.close();
+    client = await w.start();
+    const out = await taskOf(client, project.id, menu.id);
+    expect(out.display).toMatchObject({
+      label: "Taken out of the folder",
+      takeOut: { state: "out", where: "folder" },
+    });
+    expect(actionsFor(out.display?.key as never, out)).toEqual(["redo", "put_back"]);
+    expect(await client.putBackTask(menu.id)).toMatchObject({
+      state: "put_back",
+      sentence: '"Add a menu" is back in the folder (1 file).',
+    });
+    expect(w.page()).toBe(NAV + adas + FOOTER);
+    expect((await taskOf(client, project.id, footer.id)).display?.takeOut?.state).toBe("offered");
+    expect(readdirSync(w.folder).sort()).toEqual(before);
+  }, 120_000);
+
+  it("Cancel on a running task takes what it wrote out of the folder, and its Undo brings it back", async () => {
+    const w = await world();
+    const client = await w.start();
+    const project = await client.createProject({
+      name: "Bücherladen",
+      goal: "A page for the shop",
+      repos: [w.folder],
+    });
+    const task = await addTask(client, project.id, "Rewrite the page");
+    const agentId = (await client.agents())[0]?.id ?? "";
+    await client.startSession({ agentId, projectId: project.id });
+    await eventually(async () => w.page() !== PAGE, "the run to write the page", undefined, 30_000);
+    writeFileSync(join(w.folder, "Notizen.txt"), "Drucker anrufen\n");
+    const running = await taskOf(client, project.id, task.id);
+    expect(running.display?.cancelWork).toBe(
+      "Its run stops and its changes are removed; Undo restores them unless the files changed.",
+    );
+    const answer = await client.taskAction(task.id, {
+      action: "cancel",
+      version: running.version,
+    });
+    await eventually(async () => w.page() === PAGE, "the page to be as before", undefined, 30_000);
+    // What Ada wrote while it ran is hers.
+    expect(readFileSync(join(w.folder, "Notizen.txt"), "utf8")).toBe("Drucker anrufen\n");
+    expect(answer.change?.sentence).toBe(
+      'Cancelled "Rewrite the page": its run stopped and its changes are removed; Undo restores them unless the files changed.',
+    );
+    const undone = await client.undoChange(answer.change?.undoToken ?? "");
+    expect(undone.status).toBe("done");
+    await eventually(
+      async () => w.page() === "<h1>Neu</h1>\n",
+      "its page to be back",
+      undefined,
+      30_000,
+    );
+    expect(existsSync(join(w.folder, "Notizen.txt"))).toBe(true);
+  }, 120_000);
+
+  it("New project refuses the home folder and a folder that is not there, in words, and makes nothing; a folder that went away later stops the start and is not made again", async () => {
+    const w = await world();
+    const client = await w.start();
+    const make = (folder: string) =>
+      client.createProject({ name: "Shop", goal: "A page", repos: [folder] });
+    await expect(make(homedir())).rejects.toThrow(
+      `"${homedir()}" is your whole home folder. Link the folder of one project, so agents cannot change anything else.`,
+    );
+    const gone = join(dirname(w.folder), "weg");
+    await expect(make(gone)).rejects.toThrow(
+      `There is no folder "${gone}" on this computer. Make it first, or check the path.`,
+    );
+    expect(existsSync(gone)).toBe(false);
+    expect(await client.projects()).toEqual([]);
+
+    const project = await make(w.folder);
+    const task = await addTask(client, project.id, "Add a menu");
+    rmSync(w.folder, { recursive: true, force: true });
+    const agentId = (await client.agents())[0]?.id ?? "";
+    await client.startSession({ agentId, projectId: project.id }).catch(() => undefined);
+    await eventually(
+      async () => (await taskOf(client, project.id, task.id)).status !== "ready",
+      "the task to stop",
+      async () => JSON.stringify((await taskOf(client, project.id, task.id)).display),
+      30_000,
+    ).catch(() => undefined);
+    expect(existsSync(w.folder)).toBe(false);
+    const said = JSON.stringify([
+      await taskOf(client, project.id, task.id),
+      (await client.inbox((await client.me()).id)).requests,
+    ]);
+    expect(said).toContain("is not there now, so nothing was done");
+  }, 120_000);
+});
