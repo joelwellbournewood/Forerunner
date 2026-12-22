@@ -504,6 +504,9 @@ Problems and their status, released or not, are tracked in
 
 ### Security
 
+- The library that reads the text of an HTML email in the project mailbox is on a patched version:
+  a specially built email could have kept the computer busy (GHSA-42h4-gpjh-8xhf,
+  GHSA-67qx-9g9r-35qr).
 - A repository that tracks a link (for example `docs` pointing to another folder of the
   computer) no longer makes Forerunner write there: on Linux and macOS, the docs pull request's
   documents, the project's `.forerunner/project.json`, the intake's drafted docs and each
