@@ -101,6 +101,11 @@ Decided by the owner on 2026-12-22, in conversation with the next session:
   side by side only when neither needs the other's result and they are expected to change
   different files, else one after the other. The person sets only a maximum (1 = never side by
   side) and may change the order. The app is for the owner's own use.
+- **D10, a capable Chat, accuracy first.** Small changes that can be undone happen at once, with
+  Undo; important ones (raise a limit, delete, make public, start in the cloud) wait for a Yes.
+  A harder question may take several seconds and cost more, so that it is looked up and checked
+  before the person reads it. While anything takes longer, the person always sees what is going
+  on. The owner wants Chat powerful and flexible (W3).
 - **D9, dollars everywhere.** The whole app uses the billing currency, now USD, for everything
   (confirms D1). Limits a person set in CHF are converted once, as W2 says.
 
@@ -207,12 +212,30 @@ Definition of done in `AGENTS.md`.
   command with the app's own read-back; the model cannot write that an action happened. Notes
   and criteria are commands with a read-back naming the one task they go to. Task names match
   loosely with a pick list when more than one fits. Reply in the language of the line.
+- Also seen in the code on 2026-12-22: Chat runs on Haiku at low effort with a first-token
+  target of 1 s (`models/ladder.ts`, `text_chat`); recall ranks by words and letter patterns, not
+  meaning, so "hosting" misses "Where is the page published?"; Chat's own false lines stay in
+  its history and serve later as evidence (F137). Not tested: how much a stronger model alone
+  helps; the eval must show that, with its cost.
+- Wider scope (D10): (1) for anything but a plain state question the app searches before the
+  model answers, by meaning as well as words; (2) a project timeline Chat and the person read
+  from the same data: what happened, what runs, what is next, what waits; (3) a message to an
+  agent goes to the task the person means, Chat shows that it arrived and brings the answer
+  back; (4) effort and model follow the difficulty of the question; (5) sources can be opened
+  from the answer; (6) free wording and several requests in one line work, no fixed phrases.
+- While it works (D10): a sign at once, then short true lines for the real step under way
+  ("Reading the decisions", "Asking the agent on the contact page"), the time passed when it is
+  long, and Stop. The person can keep typing and use the rest of the app; long work goes on
+  when they leave the chat, and the answer waits there with a notice. A step that hangs or fails
+  says so. Never a made-up percentage, never an answer shown and then replaced.
 - Measure, not guess: before changing anything, turn R5a's seeded bench (seed-recall, about 60
-  dated records; see step4-results.md) into a fixed chat eval with ground truth: about 30
-  questions over counts, money, waits, history, notes and budget claims. Run it with the real
+  dated records; see step4-results.md) into a fixed chat eval with ground truth: about 60
+  questions over counts, money, waits, history, timeline, notes, messages to agents and budget
+  claims. Run it with the real
   model before and after (cost about USD 0.30 a run). Done: every state answer equals the
   screens; history answers name the right record and date in at least 11 of 12; zero false
-  action claims; zero answers in the wrong language; first text under 1 s for state questions.
+  action claims; zero answers in the wrong language; first text under 1 s for state questions;
+  every longer answer shows a sign of work within 1 s and never stands still without a word.
 
 ### W4. Several tasks in one project merge cleanly (tier A, design)
 
@@ -413,6 +436,10 @@ thresholds to pass; push an unsigned commit; print a key or token.
   W5 and W6 as tier B items between reviews. Join 2, push, CI, Desktop app build. Install the
   build on Linux and walk the acceptance (section 7) with the real model. Then the Windows walk
   on the owner's PC, with them there.
+- Since D4-D10 the work is larger than two days (W1's folder in step with GitHub, W3's wider
+  scope, W4's side-by-side steps, W4b, W8). Order: first W1b, W1 local-only, W2, W3, W4 one step
+  after another, W5, W6, then a build for the owner to try; second the rest of W1, side-by-side
+  steps, W4b, W7, W8 and the Windows walk. Quality is not cut to fit two days.
 - W8 comes after these two days; its step 1 test can run between other items.
 - If time runs short: cut W7 first, then W6's wording parts. Never cut W1-W4's "done", the
   reviews of tier A items, or the Windows walk. Tell the owner what was cut.
