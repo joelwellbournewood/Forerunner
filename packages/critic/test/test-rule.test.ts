@@ -18,15 +18,15 @@ import { baseEvidence, closingReply, submitReply, world } from "./helpers.ts";
  * They cannot show the model's verdict: the live R3a re-run on 1.8.0 is that proof.
  */
 const RULE_5 = [
-  "5. Tests the brief, a criterion, the person's words, a note or a skill the work must follow ask",
-  "for are that ask, whatever a file limit says: a test or case it names and lacks is unmet, a",
-  "gap it does not name minor at most; a line on how tests are written or run, or what the code",
-  "lets a test do, asks for none. Where none asks and one leaves tests out (to another task, or by",
-  'an explicit limit such as "change only src/a.ts"), a missing or partial test is no finding.',
-  "Otherwise new behaviour in code (a function, a command, a route, logic in a script) comes with",
-  "a test that runs it: none, or one that runs none of it, is a major finding; one that runs part",
-  "of it, minor at most. Step 4 decides where the person disagrees; a brief's or criterion's",
-  "limit never makes an added test widened scope. A page's look is tried, not tested.",
+  "5. Tests the brief, a criterion, the person's words, a note or a skill the work must follow ask for",
+  "are that ask, whatever a file limit says: a test or case it names and lacks is unmet, a gap it",
+  "does not name minor at most; a line on how tests are written or run, or what the code lets a test",
+  "do, asks for none. Where none asks and one leaves tests out (to another task, or by an explicit",
+  'limit such as "change only src/a.ts"), a missing or partial test is no finding. Otherwise new',
+  "behaviour in code (a function, a command, a route, logic in a script) needs a test that runs it:",
+  "none, or one that runs none of it, is a major finding; one that runs part of it, minor at most. A",
+  "minor test point is never alone a send-back. Step 4 decides where the person disagrees; a brief's",
+  "or criterion's limit never makes an added test widened scope. A page's look is tried, not tested.",
 ].join(" ");
 
 /** 1.7.0's step 5: partial tests were held major, and its one exception was the brief's. */
@@ -61,13 +61,16 @@ const task = (id: string): EvalTask => {
 };
 
 describe("U-117: the critic's test rule (step 5) and the review rules", () => {
-  it("T1: step 5 judges asked-for tests as the ask, leaves no finding where none asks and a source leaves tests out, holds a partial test minor at most, and defers to step 4", async () => {
+  it("T1: step 5 judges asked-for tests as the ask, leaves no finding where none asks and a source leaves tests out, holds a partial test minor at most and never alone a send-back, and defers to step 4", async () => {
     const system = await reviewSystem();
     expect(system).toContain(RULE_5);
     // The parts R3a-01's review turned on, each named so a reword that drops one fails here.
     expect(system).toContain("a skill the work must follow ask for are that ask");
     expect(system).toContain("a missing or partial test is no finding");
     expect(system).toContain("one that runs part of it, minor at most");
+    // Review 1, item 1: a minor finding can still send work back through the grade, so the rule
+    // says a minor test point alone never does (draft v2 had it; v3 dropped it unsaid).
+    expect(system).toContain("A minor test point is never alone a send-back.");
     expect(system).toContain("Step 4 decides where the person disagrees");
     expect(system).not.toContain(RULE_5_OLD);
     // It is the fifth step of "How you review", between steps 4 and 6.
