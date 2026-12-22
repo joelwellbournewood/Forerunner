@@ -1177,7 +1177,7 @@ describe("d1109-onerepo-link, run C", () => {
           }),
         );
         expect(inside.message).toBe(
-          'This folder is already used by the project "Notes". Open it, or add this to it as new work.',
+          'This folder is inside the folder of the project "Notes", so agents of both would change the same files. Open that project, or link a folder outside it.',
         );
         expect(inside.details).toMatchObject({ cause: "repository_in_use", projectId: notes.id });
         const gitlab = await refusalOf(

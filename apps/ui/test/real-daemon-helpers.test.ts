@@ -369,7 +369,11 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
       p === ".git/packed-refs" ||
       p.startsWith(".git/hooks/") ||
       p.startsWith(".git/refs/");
-    expect(changed(held, snapshot(w.workspace)).filter(kept)).toEqual([]);
+    // The one difference is the app's own mark of a run going on there, gone with the run (ADR 0127).
+    const running = `.git/refs/forerunner/running/${created.id}`;
+    const after = snapshot(w.workspace);
+    expect(changed(held, after).filter(kept)).toEqual([running]);
+    expect([running in held, running in after]).toEqual([true, false]);
     expect(
       Object.keys(held)
         .filter(kept)

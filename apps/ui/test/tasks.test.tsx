@@ -1730,13 +1730,14 @@ describe("Take this work out (merged-actions, the owner's decision of 2026-11-02
     meta.inFolder.add("proj_atlas");
     const t2 = harness.daemon.state.tasks.find((t) => t.id === "task_2");
     if (t2) t2.status = "done";
+    // Work in a folder goes through no pull request.
+    for (const t of harness.daemon.state.tasks) t.prUrl = null;
     addTask(harness, "t_failed", "Write the prices", { status: "failed" });
     addTask(harness, "t_dropped", "Write the news", { status: "cancelled" });
     for (const id of ["task_1", "t_failed", "t_dropped"]) meta.folderWork.set(id, "in");
     renderApp("/projects/proj_atlas/tasks", harness);
     expect(actionsOf(await rowOf("t_failed"))).toEqual([
       "Try again",
-      "Edit",
       "Cancel",
       "Take this work out",
     ]);
