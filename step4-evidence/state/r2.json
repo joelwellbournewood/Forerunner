@@ -1,0 +1,233 @@
+{
+ "items_done": [
+  "R2-01",
+  "R2-02",
+  "R2-03",
+  "R2-04",
+  "R2-05",
+  "R2-06",
+  "R2-07"
+ ],
+ "next_item": null,
+ "profiles": {
+  "fr-4": {
+   "cap_chf": 40,
+   "month_spend_chf": 5.159958,
+   "app": "up (app 2093, daemon 2194)"
+  },
+  "fr-4b": {
+   "cap_chf": 34.84,
+   "month_spend_chf": 0.694436,
+   "app": "quit 10:40:31Z",
+   "left_over": "swap-money guide task 01a29d51-eda7-7761-a21a-dcd598a1a633 Ready (CHF 0.08 spent): it runs at the next Start on fr-4b"
+  }
+ },
+ "projects": {
+  "fr-4": {
+   "id": "01a29b6b-91ad-7796-adb0-6982453dc90f",
+   "name": "Book swap shelf"
+  },
+  "fr-4b": {
+   "id": "01a29d46-91e9-7623-b652-c1b1c7261459",
+   "name": "swap-money",
+   "made_utc": "2026-12-22T10:22:57.470Z"
+  }
+ },
+ "tasks": {
+  "r201-task": {
+   "id": "01a29d27-23d1-77bc-b1ce-cfc3082c32e6",
+   "title": "Find what an .ics calendar file needs to import into Google Calendar and on an iPhone",
+   "profile": "fr-4",
+   "specialist": "researcher",
+   "created_utc": "2026-12-22T09:48:40.559Z"
+  },
+  "r202-task": {
+   "id": "01a29d36-d14b-7559-810d-c7d5795e8f27",
+   "title": "Write swap/GUIDE.md: a complete guide to this site in 10 sections",
+   "profile": "fr-4",
+   "specialist": "coder",
+   "created_utc": "2026-12-22T10:05:47.974Z"
+  },
+  "r203-task": {
+   "id": "01a29d3e-685a-76f8-b5c0-bad8380f8f40",
+   "title": "Check what an .ics calendar file needs to import into Google Calendar and on an iPhone (swap/ics-check.md)",
+   "profile": "fr-4",
+   "specialist": "researcher",
+   "created_utc": "2026-12-22T10:14:05.445Z"
+  },
+  "r205-task": {
+   "id": "01a29d48-5373-76ce-ae63-7042748eb56c",
+   "title": "Find what an .ics calendar file needs to import into Google Calendar and on an iPhone (ics-more.md)",
+   "profile": "fr-4b",
+   "specialist": "researcher",
+   "created_utc": "2026-12-22T10:24:55.346Z"
+  },
+  "r206-task": {
+   "id": "01a29d51-eda7-7761-a21a-dcd598a1a633",
+   "title": "Write guide.md: a complete guide to the book swap shelf in 10 sections",
+   "profile": "fr-4b",
+   "specialist": "coder",
+   "created_utc": "2026-12-22T10:35:24.594Z"
+  }
+ },
+ "pull_requests": {
+  "96": "R2-01 research task, merged by itself 10:00:50Z",
+  "97": "R2-02 guide task, merged by itself 10:11:37Z",
+  "98": "R2-03 research task, merged by itself 10:15:59Z"
+ },
+ "branches": [
+  "fr/082c32e6-find-what-an--ics-calendar-file-needs-to (R2-01)",
+  "fr/795e8f27-write-swap-guide-md-a-complete-guide-to (R2-02, WIP pushed at the pause)",
+  "fr/380f8f40-check-what-an--ics-calendar-file-needs-t (R2-03)"
+ ],
+ "open_questions": [],
+ "running": [
+  "vite 20616",
+  "chromium 20617",
+  "Xvfb 20813",
+  "stalonetray 29325 (restarted by R2 at 10:19:50Z)",
+  "fr-4 app 2093, daemon 2194, supervisor 2171, runuser 2088",
+  "dockerd 18167 (the lead's)"
+ ],
+ "ledger": {
+  "R2_usd": 2.139381,
+  "step4_usd": 11.950538,
+  "at": "2026-12-22T10:37:58Z"
+ },
+ "setup": {
+  "skills_use_in": "Book swap shelf only (09:45Z)",
+  "sandbox": "Ready at start, Check again not needed",
+  "push_unfinished_work": "off",
+  "merge_mode": "after review"
+ },
+ "updated_at": "2026-12-22T10:46:18.777Z",
+ "sessions": {
+  "r201": {
+   "id": "01a29d2d-6bab-7719-969a-bbc4a12c71fe",
+   "profile": "fr-4",
+   "started_utc": "2026-12-22T09:55:29.192Z",
+   "base_usd": 5.184013,
+   "base_rows": 278
+  },
+  "r201c": {
+   "id": "01a29d30-e1c6-70aa-9ef2-0ba3d67cac16",
+   "profile": "fr-4",
+   "started_utc": "2026-12-22T09:59:16.167Z",
+   "base_usd": 5.266268,
+   "base_rows": 281
+  },
+  "r202": {
+   "id": "01a29d37-344a-7697-9092-c839a7eea0f6",
+   "profile": "fr-4",
+   "started_utc": "2026-12-22T10:06:10.413Z",
+   "base_usd": 5.6735,
+   "base_rows": 293
+  },
+  "r202c": {
+   "id": "01a29d3a-55b2-7486-ba52-8420293a4eec",
+   "profile": "fr-4",
+   "started_utc": "2026-12-22T10:09:35.666Z",
+   "base_usd": 5.79622,
+   "base_rows": 299
+  },
+  "r203": {
+   "id": "01a29d3e-c75e-75c5-93f7-576a23bbe1ed",
+   "profile": "fr-4",
+   "started_utc": "2026-12-22T10:14:26.821Z",
+   "base_usd": 6.006348,
+   "base_rows": 309
+  },
+  "r205": {
+   "id": "01a29d4a-9b9c-75b9-8836-3ac4cb99548d",
+   "profile": "fr-4b",
+   "started_utc": "2026-12-22T10:27:22.059Z",
+   "base_usd": 0.029731,
+   "base_rows": 1
+  },
+  "r205b": {
+   "id": "01a29d4e-65b6-7033-8914-6a84bc6916ce",
+   "profile": "fr-4b",
+   "started_utc": "2026-12-22T10:31:30.406Z",
+   "base_usd": 0.168127,
+   "base_rows": 5
+  },
+  "r206": {
+   "id": "01a29d52-70cd-76dd-8855-a42e0e03b03b",
+   "profile": "fr-4b",
+   "started_utc": "2026-12-22T10:35:55.397Z",
+   "base_usd": 0.761879,
+   "base_rows": 19
+  }
+ },
+ "presses": {
+  "r201-continue": {
+   "press_utc": "2026-12-22T09:59:16.043Z",
+   "option": "Continue (CHF 0.30 more)",
+   "rows_since_pause_before_press": 0
+  },
+  "r202-continue": {
+   "press_utc": "2026-12-22T10:09:32.816Z",
+   "option": "Continue (CHF 0.30 more)",
+   "rows_since_pause_before_press": 0
+  },
+  "b2-plan-reject": {
+   "press_utc": "2026-12-22T10:23:49.022Z",
+   "option": "Reject",
+   "rows_since_pause_before_press": null
+  }
+ },
+ "partA": {
+  "done_utc": "2026-12-22T10:17:37.709Z",
+  "four_repos": "/tmp/frbench/step4/api/four-repos-after-R2-A/compare.txt"
+ },
+ "items": {
+  "R2-01": {
+   "status": "partial",
+   "usd": 0.494886,
+   "note": "Variant A money stop meets every gate; budgetround: the drawer refuses 0.015 in plain words but its example names 0.02; chat has no read-back (it cannot set a task budget) and offers 'CHF 0.01 or CHF 0.02' (strict reading of 'CHF 0.02 appears nowhere' fails)"
+  },
+  "R2-02": {
+   "status": "pass",
+   "usd": 0.332848
+  },
+  "R2-03": {
+   "status": "pass",
+   "usd": 0.4436
+  },
+  "R2-04": {
+   "status": "not_tried",
+   "usd": 0,
+   "reason": "blocked by finding #116 (local-folder projects do no work); re-run on the fix build"
+  },
+  "R2-05": {
+   "status": "pass",
+   "usd": 0.761879
+  },
+  "R2-06": {
+   "status": "pass",
+   "usd": 0.106168
+  },
+  "R2-07": {
+   "status": "pass",
+   "usd": 0
+  }
+ },
+ "last_start_dialog": {
+  "fr-4b": "2026-12-22T10:25:10.885Z"
+ },
+ "complete": true,
+ "settings_left": {
+  "Book swap shelf": {
+   "push_unfinished_work": "on (set by R2-02, not reverted)",
+   "merge": "Merge automatically after review",
+   "session_budget": "CHF 5.00",
+   "when_ready": "Wait for my Start"
+  },
+  "skills": "Use in: Book swap shelf only (house-style, release-notes, review-links, page-language)"
+ },
+ "four_repos": {
+  "A": "/tmp/frbench/step4/api/four-repos-after-R2-A/compare.txt",
+  "B": "/tmp/frbench/step4/api/four-repos-after-R2-B/compare.txt"
+ },
+ "findings_added": "findings.md lines 120-129"
+}

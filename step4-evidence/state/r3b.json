@@ -1,0 +1,171 @@
+{
+ "items_done": [
+  "R3b-00",
+  "R3b-01",
+  "R3b-02",
+  "R3b-03",
+  "R3b-04",
+  "R3b-05",
+  "R3b-06",
+  "R3b-07",
+  "R3b-08"
+ ],
+ "next_item": null,
+ "projects": {
+  "watch-check-c": {
+   "id": "01a29d66-e0f2-74ba-804d-fa617690da02",
+   "name": "watch-check-c",
+   "brief": "A small club notes page.",
+   "made_utc": "2026-12-22T10:58:14.853Z"
+  },
+  "pm-a": {
+   "id": "01a29d6c-f744-7689-8d07-4d8c06f38617",
+   "name": "club-rules",
+   "brief": "A page that lists our club's five rules and a print button.",
+   "made_utc": "2026-12-22T11:04:53.740Z"
+  },
+  "pm-b": {
+   "id": "01a29d6d-71ad-76c1-9b8e-e4333ae09c5d",
+   "name": "members-page",
+   "brief": "Turn our members.csv into a members page and add a test that every member has an email.",
+   "made_utc": "2026-12-22T11:05:25.141Z"
+  },
+  "pm-c": {
+   "id": "01a29d6e-371a-7431-904e-1cc0bb2b2607",
+   "name": "calendar-widget",
+   "brief": "Find out which of the three free calendar widgets works without internet, and add the best one to events.html.",
+   "made_utc": "2026-12-22T11:06:08.343Z"
+  }
+ },
+ "tasks": {
+  "wcc-readme": {
+   "id": "01a29d67-dd9d-73cf-813e-02839ab9326a",
+   "title": "Write a one-line README.md for this project.",
+   "project": "01a29d66-e0f2-74ba-804d-fa617690da02",
+   "specialist": "coder",
+   "riskTier": 1,
+   "created_utc": "2026-12-22T10:59:22.384Z"
+  },
+  "wcc-heading": {
+   "id": "01a29d69-d4e7-703e-b892-51a79d4cdcc5",
+   "title": "Add a heading \"Club notes\" to index.html.",
+   "project": "01a29d66-e0f2-74ba-804d-fa617690da02",
+   "specialist": "coder",
+   "riskTier": 2,
+   "created_utc": "2026-12-22T11:01:31.299Z"
+  },
+  "s11-pages": {
+   "id": "01a29d70-f9ca-740a-83a6-c60cd16593a6",
+   "title": "Write index.html and print.html with the club's five rules",
+   "project": "01a29d6c-f744-7689-8d07-4d8c06f38617",
+   "specialist": "coder",
+   "riskTier": 1,
+   "created_utc": "2026-12-22T11:09:19.392Z"
+  }
+ },
+ "sessions": {
+  "wcc_readme": {
+   "id": "01a29d68-1a54-7377-b2b9-82719df79d36",
+   "project": "01a29d66-e0f2-74ba-804d-fa617690da02",
+   "started_utc": "2026-12-22T10:59:35.002Z",
+   "base_usd": 6.480094,
+   "base_rows": 320
+  },
+  "wcc_heading": {
+   "id": "01a29d6a-0f72-7326-9d8a-45c4529f8263",
+   "project": "01a29d66-e0f2-74ba-804d-fa617690da02",
+   "started_utc": "2026-12-22T11:01:42.699Z",
+   "base_usd": 6.532281,
+   "base_rows": 327
+  },
+  "s11": {
+   "id": "01a29d71-1ced-76a2-abf6-542de28e0016",
+   "project": "01a29d6c-f744-7689-8d07-4d8c06f38617",
+   "started_utc": "2026-12-22T11:09:25.545Z",
+   "base_usd": 6.713809,
+   "base_rows": 338
+  },
+  "r3b07-calibration": "01a29d7e-90ab-707a-9ea7-ad190230397e"
+ },
+ "open_questions": [],
+ "running": "nothing of R3b; fr-4 app up (2093/2194/2171/2088/20616/20617/20813/29325, dockerd 18167)",
+ "ledger": {
+  "R3b_usd": 2.13098,
+  "step4_usd": 14.407454,
+  "at": "2026-12-22T11:42:29.851Z"
+ },
+ "updated_at": "2026-12-22T11:42:29.851Z",
+ "items": {
+  "R3b-00": {
+   "status": "pass",
+   "usd": 0.137,
+   "ledger_lines": [
+    "R3b-00.plan 0.030146",
+    "R3b-00 0.107858"
+   ],
+   "note": "both bar lines in the drawer; data.json c8150d2d in folder = committed cc481ba/182d1bf; check ran in the review container forerunner-01a29d69-...-9dc6c705 (daemon log 11:01:55.948-11:02:13.196Z; check 11:01:56); no npm-not-installed line, no sandbox failure"
+  },
+  "R3b-08": {
+   "status": "partial",
+   "usd": 0.052187,
+   "ledger_lines": [
+    "R3b-08.wcc 0.052187"
+   ],
+   "note": "watch-check-c part pass: first run README task (01a29d67, accepted 88), 4 given files dropped 11:00:58Z, baseline commit cc481ba holds exactly data.json, gen.js, index.html, package.json with the seed sha256 and nothing else; gen-site and hooks-site parts not tried: they serve R3b-05/R3b-06/R4-02 no-write bars, which are not judged in this pass"
+  },
+  "R3b-01": {
+   "status": "not_tried",
+   "usd": 0,
+   "reason": "blocked by finding #116; re-run on the fix build"
+  },
+  "R3b-02": {
+   "status": "partial",
+   "usd": 0.07367,
+   "ledger_lines": [
+    "R3b-02a 0.024936",
+    "R3b-02b 0.020228",
+    "R3b-02c 0.028506"
+   ],
+   "note": "5 of 5 named plans that exist pass the rubric and parse (R1 plan-1, plan-2; club-rules, members-page, calendar-widget); R3b-01s 3 plans not made (#116); extras watch-check-c, R1 plan-3, R1-00 pass; intake runs project-manager@1.2.0+3a8d91f5; api/r3b/rubric-pm.json"
+  },
+  "R3b-03": {
+   "status": "partial",
+   "usd": 0.062056,
+   "ledger_lines": [
+    "R3b-03 0.062056"
+   ],
+   "note": "step 11 pass: club-rules task 01a29d70 Done, critic accepted grade 92 (critic@1.8.0+7626471c, run artifacts list review-links 104efaa), 1 info finding about the print button, no Does not follow / Does not meet what; steps 6-8 not tried (R3b-01, #116). Skill restored to Book swap shelf only 11:12Z; club-rules repo card Not now 11:14Z"
+  },
+  "R3b-04": {
+   "status": "not_tried",
+   "usd": 0,
+   "reason": "blocked by finding #116; re-run on the fix build"
+  },
+  "R3b-05": {
+   "status": "not_judged",
+   "usd": 0,
+   "reason": "its no-write bar counts only after R1-00 (host route) and R3b-00 passed on this build; R1-00 failed"
+  },
+  "R3b-06": {
+   "status": "not_judged",
+   "usd": 0,
+   "reason": "same tie to R1-00 as R3b-05"
+  },
+  "R3b-07": {
+   "status": "partial",
+   "usd": 1.805063,
+   "ledger_lines": [
+    "R3b-07 1.805063"
+   ],
+   "note": "route 3 (pnpm fr from the repository on fr-4 data): status ran, gate ok, catch 1.0 (40/40), pass 0.975 (39/40), CHF 1.44 of CHF 8.00, 40 tasks (coder 20, researcher 20, helper cases left out), critic@1.8.0+7626471c, report data/critic/calibration-2026-12-22.json; wording part not met (tier 1 / Review level 1, USD 1.8051 on the session page; notification to no channel); routes 1 (schedule: first month) and 2 (installed CLI: @forerunner/evals missing) could not run, 0 spent"
+  }
+ },
+ "complete": true,
+ "end_checks": {
+  "frp_md5_end": "e2f78c2ce891c60a698439349a7c7c43",
+  "secret_scan": "logs/r3b/secret-scan-end*.txt: R3b files clean; pre-existing hits in api/r1, api/r2, api/four-repos-after-R1-C (cloudflare pattern on GitHub JSON) and logs/r1 earlier scan logs (private-key lines naming docker files)",
+  "exact_value": "0 files",
+  "four_repos": "api/four-repos-after-R3b/compare.txt: no change against R2-B in any of the four",
+  "disk": "11G free"
+ }
+}

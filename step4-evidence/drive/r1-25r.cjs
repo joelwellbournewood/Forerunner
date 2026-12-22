@@ -1,0 +1,56 @@
+// R1 line 25, the way round once for "#85 conflicts with main in swap/CHANGES.md: ... or redo the
+// task": Tasks -> the rules task's drawer -> Redo (no note: the line has no typing) -> Overview
+// Start (no note). Records partD_sessions.l25r; r1-24c-style waiting is done by r1-25w.cjs.
+"use strict";
+const R = require("./r1-common.cjs");
+R.run("r1-25r", async () => {
+  const st = R.readState();
+  const enc = encodeURIComponent(st.project_id);
+  const TASK = st.partD_tasks["l21-t1"].id;
+  const { page, close } = await R.open();
+  await R.goto(page, `/projects/${enc}/tasks`);
+  const row = page.locator(`[data-testid="task-row"][data-task-id="${TASK}"]`);
+  await row.waitFor({ timeout: 15000 });
+  await R.sleep(1200);
+  R.log(`ROW before: ${R.clean(await row.innerText())}`);
+  await row.locator('[data-testid="task-title"]').click();
+  const drawer = page.locator('[data-testid="task-drawer"]');
+  await drawer.waitFor({ timeout: 15000 });
+  await R.sleep(1500);
+  R.log(`DRAWER actions: ${R.clean(await drawer.locator('[data-testid="drawer-actions"]').innerText().catch(() => "?"))}`);
+  await drawer.locator('[data-testid="drawer-action-redo"]').click();
+  const dlg = page.locator('[data-testid="action-dialog"]');
+  await dlg.waitFor({ timeout: 10000 });
+  R.log(`REDO dialog: ${R.clean(await dlg.innerText())}`);
+  await R.both(page, "l25r-01-redo-dialog");
+  await dlg.locator('[data-testid="confirm-action"]').click();
+  await R.sleep(2500);
+  R.log(`TASK-MOVED line after Redo: ${R.clean(await page.locator('[data-testid="task-moved"]').innerText().catch(() => "(none)"))}`);
+  const t1 = await R.getSave("l25r-task-after-redo", `/tasks/${TASK}`);
+  R.log(`API after Redo: status ${t1.json?.task?.status} prUrl ${t1.json?.task?.prUrl} reason ${t1.json?.task?.reason}`);
+  await page.keyboard.press("Escape");
+  await R.sleep(500);
+  R.log(`ROW after Redo: ${R.clean(await row.innerText())}`);
+  await R.both(page, "l25r-02-after-redo");
+  await R.goto(page, `/projects/${enc}`);
+  await R.sleep(2000);
+  R.precheck(process.env.EST || "0.1");
+  await R.click(page, "start-session", { expect: { visible: "start-session-dialog" } });
+  await R.sleep(1500);
+  const sd = R.tid(page, "start-session-dialog");
+  R.log(`START DIALOG: ${R.clean(await sd.innerText()).slice(0, 1200)}`);
+  const l0 = R.ledgerShow();
+  const t0 = Date.now();
+  await R.click(page, "confirm-start-session", { expect: { visible: "start-session-notice" }, settle: 20000 });
+  R.log(`START NOTICE: ${await R.text(page, "start-session-notice")}`);
+  let sid = null;
+  const open = R.tid(page, "start-session-open");
+  if (await open.count()) sid = decodeURIComponent(/\/sessions\/([^/?#]+)/.exec((await open.getAttribute("href")) ?? "")?.[1] ?? "");
+  await sd.locator("button", { hasText: /^Close$/ }).last().click({ timeout: 3000 }).catch(async () => page.keyboard.press("Escape"));
+  R.log(`SESSION ${sid}`);
+  R.recordId("session", sid, "R1 part D l25r (Redo of the rules task after its conflict; automatic merging on)");
+  const s2 = { ...(R.readState().partD_sessions ?? {}) };
+  s2.l25r = { id: sid, started_utc: new Date(t0).toISOString(), note: null, base_usd: l0.usd };
+  R.writeState({ partD_sessions: s2, running: [`session ${sid}`] });
+  await close();
+});

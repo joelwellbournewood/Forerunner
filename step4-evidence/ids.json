@@ -1,0 +1,236 @@
+{
+ "written_at": "2026-12-21T09:22:29Z",
+ "item": "R0-01 (free part), step 4",
+ "commit": "037648c9803e0c8816a7aff4ef80bd3c26622a38",
+ "desktop_run": {
+  "id": 50743590258,
+  "name": "Desktop app",
+  "event": "push",
+  "head_branch": "claude/nifty-knuth-f9udt0",
+  "head_sha": "037648c9803e0c8816a7aff4ef80bd3c26622a38",
+  "head_sha_equals_commit": true,
+  "status": "completed",
+  "conclusion": "success",
+  "created_at": "2026-12-21T06:31:17Z",
+  "updated_at": "2026-12-21T07:00:14Z",
+  "commit_check_runs": {
+   "total": 19,
+   "success": 18,
+   "other": {
+    "no installers from a red run": "skipped"
+   }
+  }
+ },
+ "artifacts": [
+  {
+   "name": "desktop-ubuntu-22.04",
+   "id": 17415181945,
+   "size_in_bytes": 470533272,
+   "digest": "sha256:1b42897cd50e916e13ace0bfea23c26dbee7f801c94fc9f97481c3dc1112f751",
+   "created_at": "2026-12-21T07:00:02Z",
+   "used": true,
+   "local_zip": "/tmp/frbench/step4/dl/50743590258/desktop-ubuntu-22.04/desktop-ubuntu-22.04.zip",
+   "local_zip_sha256_equals_digest": true
+  },
+  {
+   "name": "desktop-windows-latest",
+   "id": 17415110907,
+   "size_in_bytes": 193266665,
+   "digest": "sha256:18f67b5eccc3f375430c8039571184b7bc69feead5f3ea1a0b6e711fc47adb37",
+   "created_at": "2026-12-21T07:00:12Z",
+   "used": true,
+   "local_zip": "/tmp/frbench/step4/dl/50743590258/desktop-windows-latest/desktop-windows-latest.zip",
+   "local_zip_sha256_equals_digest": true
+  },
+  {
+   "name": "desktop-window-check",
+   "id": 17414126877,
+   "size_in_bytes": 621289,
+   "digest": "sha256:0ecdd8348a139baf42c99dfc76af9f2486082e6b58d5707357af94d4a931ea78",
+   "created_at": "2026-12-21T06:47:09Z",
+   "used": false,
+   "note": "window check screenshots and logs, not an installer; not downloaded"
+  }
+ ],
+ "installers": {
+  "deb": {
+   "path": "/tmp/frbench/step4/dl/50743590258/desktop-ubuntu-22.04/deb/Forerunner_1.0.4_amd64.deb",
+   "sha256": "16467db03a427d95180990d5590a2ab256ea07bfc35473e268bef1ac3faf1b61"
+  },
+  "appimage": {
+   "path": "/tmp/frbench/step4/dl/50743590258/desktop-ubuntu-22.04/appimage/Forerunner_1.0.4_amd64.AppImage",
+   "sha256": "3c77db6e61a67898703538309712833e209b880a7cd4d633e4dc48f7bb698e5b"
+  },
+  "msi": {
+   "path": "/tmp/frbench/step4/dl/50743590258/desktop-windows-latest/msi/Forerunner_1.0.4_x64_en-US.msi",
+   "sha256": "30d60a0e36ca5855671d35e658cb6e8673b32f7caa99704ac2637c7bb20f3746"
+  },
+  "note": "each sha256 equals the matching member of the desktop-* zip (logs/r0-01-artifacts-sha256.txt)"
+ },
+ "linux_install": {
+  "package": "forerunner 1.0.4 (dpkg: install ok installed)",
+  "start_utc": "2026-12-21T07:07:45Z",
+  "end_utc": "2026-12-21T07:07:51Z",
+  "command": "apt-get install -y --reinstall /tmp/frbench/step4/pkg-037648c9/x/deb/Forerunner_1.0.4_amd64.deb (no purge first; dpkg.log: upgrade 1.0.4 -> 1.0.4)",
+  "sources": [
+   "/var/log/apt/history.log",
+   "/var/log/dpkg.log",
+   "/tmp/frbench/step4/logs/install.log"
+  ],
+  "installed_deb_sha256": "16467db03a427d95180990d5590a2ab256ea07bfc35473e268bef1ac3faf1b61",
+  "installed_deb_is_desktop_ubuntu_member": true,
+  "deb_md5sums_equal_installed_md5sums": true,
+  "dpkg_verify_clean": true,
+  "pre_merge_zip": {
+   "path": "/tmp/frbench/step4/dl/50743590258/desktop-ubuntu-22.04/build-ubuntu.zip",
+   "sha256": "290737cce2d8870810d39b977faba9cb1620dfbfed760c10a862f10cea8afa7d",
+   "note": "downloaded 06:53 UTC, before job 'installers' (06:59:40-07:00:14) made desktop-ubuntu-22.04: it is the build-ubuntu-22.04 zip, deleted on GitHub by the merge. Same size, other zip bytes (member times 06:36 vs 06:59), byte-identical .deb and .AppImage. Not used; can be deleted (470 MB). Deleted by the lead at 09:41 UTC (see 'deleted'); the path above no longer exists.",
+   "deleted": {
+    "at_utc": "2026-12-21T09:41Z",
+    "by": "the lead (orchestrator), not a readiness agent (/tmp/frbench/status-notes.md: 'deleted my unused build-ubuntu.zip'; dl/50743590258/desktop-ubuntu-22.04 ctime 09:41:22)",
+    "why": "unused: the installed .deb is byte-identical to desktop-ubuntu-22.04's (installed_deb_is_desktop_ubuntu_member true)",
+    "path_exists": false
+   }
+  }
+ },
+ "harness": {
+  "commit": "300fd2d738ecd90852e6c7b413dcc7d74857f0c9",
+  "ci_run": {
+   "id": 50757368246,
+   "name": "CI",
+   "head_sha": "300fd2d738ecd90852e6c7b413dcc7d74857f0c9",
+   "status": "completed",
+   "conclusion": "success",
+   "created_at": "2026-12-21T08:09:19Z",
+   "updated_at": "2026-12-21T08:42:15Z"
+  },
+  "commit_check_runs": {
+   "total": 11,
+   "success": 11
+  }
+ },
+ "evidence": [
+  "/tmp/frbench/step4/logs/run-50743590258.json",
+  "/tmp/frbench/step4/logs/run-50743590258-artifacts.json",
+  "/tmp/frbench/step4/logs/run-50743590258-jobs.json",
+  "/tmp/frbench/step4/logs/run-50757368246.json",
+  "/tmp/frbench/step4/logs/checks-037648c9.json",
+  "/tmp/frbench/step4/logs/checks-300fd2d7.json",
+  "/tmp/frbench/step4/logs/r0-01-pkg-identity.txt",
+  "/tmp/frbench/step4/logs/r0-01-artifacts-sha256.txt",
+  "/tmp/frbench/step4/logs/r0-01-installed-vs-deb.txt",
+  "/tmp/frbench/step4/logs/r0-01-installers-sha256.txt",
+  "/tmp/frbench/step4/logs/r0-01-identity.txt",
+  "/tmp/frbench/step4/logs/r0-01-diff-src.txt"
+ ],
+ "bars": {
+  "path": "/tmp/frbench/step4/judge/bars.json",
+  "sha256": "f8f8a98843560d5fc18eec069b6d400bf81c88a8a84b92f468c7c6b1799a5e6a",
+  "mtime_utc": "2026-12-21T17:22:50Z",
+  "version": 1,
+  "items": 134
+ },
+ "setup_commits": [],
+ "setup_commits_note": "Q2 = no: no setup commit by the driver or runner on forerunner-sandbox (R0-12); the app's own work may push task branches, open pull requests and merge, as step P did.",
+ "token_reach_decision": {
+  "utc": "2026-12-21T19:54:55Z",
+  "answer": "keep the test token as is (owner, in this session: \"Keep token as is\")",
+  "facts": "FORERUNNER_TEST_GITHUB_TOKEN is a fine-grained token (prefix checked only) that the app reports reaching 4 repositories with admin: joelwellbournewood/forerunner, forerunner-sandbox, scrapy, you-get",
+  "consequence": "R1 and every later run that uses the token record before/after reads of all four repositories (branches, open/closed PRs, default-branch head, settings-visible fields) without the test token; the app works only on forerunner-sandbox; any request with the token to another repository stops everything"
+ },
+ "token_b_check": {
+  "utc": "2026-12-21T21:16:00Z",
+  "type": "classic",
+  "scopes": "repo",
+  "expiry": "2027-01-20 16:59:55 UTC",
+  "sandbox_permissions": {
+   "admin": false,
+   "push": true
+  },
+  "reach": [
+   "joelwellbournewood/forerunner-sandbox"
+  ],
+  "deviation": "plan rule asks expiry on or after 31 Jan 2027; it is 20 Jan 2027. Every token-B use (R0-06 reads, R6-22) is planned within days, so the run goes on; recorded, owner told.",
+  "logs": "logs/token-b-r0-06-*.txt, logs/token-b-reach-*.txt"
+ },
+ "container_restart": {
+  "utc": "2026-12-21T21:16:00Z",
+  "note": "container restarted about 21:14 UTC; disk kept; private dockerd stopped; FORERUNNER_TEST_GITHUB_TOKEN_B and FORERUNNER_TEST_CLAUDE_OAUTH_TOKEN now visible (test -n)"
+ },
+ "bars_v2": {
+  "file": "/tmp/frbench/step4/judge/bars.v2.json",
+  "sha256": "41b64926f2fb88d3c3b2cab265ade21417451f3dffd790ed85b52efcd057654b",
+  "mode": "444",
+  "mtime": "2026-12-22T00:52:47Z",
+  "critic_prompt_version": "critic@1.8.0+7626471c",
+  "fix_commit": "b243bf449a9fcedbfa80ae2da87383098f7d292f",
+  "note": "frozen before the R3a re-run on critic 1.8.0; bars.json (v1) unchanged"
+ },
+ "critic_fix": {
+  "branch": "fix/critic-rule5",
+  "head": "b243bf449a9fcedbfa80ae2da87383098f7d292f",
+  "base": "300fd2d738ecd90852e6c7b413dcc7d74857f0c9",
+  "u_entry": "U-117",
+  "reviews": "critic-fix-notes/review-1.md (ok, then recheck ok)",
+  "main_checkout_ff_utc": "2026-12-22T00:52Z"
+ },
+ "build_v2": {
+  "commit": "b243bf449a9fcedbfa80ae2da87383098f7d292f",
+  "desktop_run": 50940698256,
+  "why": "critic 1.8.0 (U-117); app code differs from 037648c9 only in evals/registry/critic/critic.md and packages/critic/src/calibration.ts",
+  "artifacts": [
+   {
+    "name": "desktop-window-check",
+    "id": 17500026530,
+    "size_in_bytes": 631441,
+    "digest": "sha256:1bc86704a4a58db9c20934f1f21c637d6af6d232359f6294b1841326ebb7f5a8"
+   },
+   {
+    "name": "desktop-windows-latest",
+    "id": 17499846812,
+    "size_in_bytes": 193273622,
+    "digest": "sha256:7c2687f9c26bf9923149a0d90e55e303db5ce8fd9a0463594bc407661d9f45cc"
+   },
+   {
+    "name": "desktop-ubuntu-22.04",
+    "id": 17499548974,
+    "size_in_bytes": 470533105,
+    "digest": "sha256:a28d1790bee7bf0742ee297c908104af46247dbb581391ebe5db950dd1b836fd"
+   }
+  ],
+  "linux": {
+   "artifact_id": 17499548974,
+   "zip_sha256_equals_digest": true,
+   "zip_deleted_after_check": true,
+   "deb": "/tmp/frbench/step4/dl/50940698256/desktop-ubuntu-22.04/deb/Forerunner_1.0.4_amd64.deb",
+   "deb_sha256": "6594ff06c1dc9c916f292f0918a1692d7d08fabb6ab6a75ebf32ee0380d9b52b",
+   "install": {
+    "command": "apt-get install -y --reinstall /tmp/frbench/step4/dl/50940698256/desktop-ubuntu-22.04/deb/Forerunner_1.0.4_amd64.deb",
+    "start_utc": "2026-12-22T01:33:59Z",
+    "end_utc": "2026-12-22T01:34:06Z",
+    "log": "/tmp/frbench/step4/logs/install-v2.log"
+   },
+   "deb_md5sums_equal_installed_md5sums": true,
+   "dpkg_verify_output": "",
+   "dpkg_verify_clean": true,
+   "critic_prompt_files": [
+    "/usr/lib/Forerunner/runtime/evals/registry/critic/critic.md"
+   ],
+   "critic_prompt_version_line": "version: \"1.8.0\" sha256=7626471c8f4ea973490d7b19c7355aec53200191037c2c3a2535a90270c9d544 equals_commit=true"
+  },
+  "ui": {
+   "dist": "/tmp/frbench/step4/ui-dist",
+   "built_at": "037648c9",
+   "note": "apps/ui source is unchanged between 037648c9 and b243bf44 (only two apps/ui test files changed), so the driver UI is the UI of this build"
+  },
+  "windows": "route A on the owner PC downloads desktop-windows-latest of this run"
+ },
+ "deleted": [
+  {
+   "utc": "2026-12-22T01:59:17Z",
+   "path": "/tmp/frbench/step4/dl/50743590258",
+   "why": "old build 037648c9 downloads (deb, AppImage, MSI); step 4 now tests build_v2 b243bf44; their sha256 stay recorded under installers/artifacts; disk was 9.1 GB near the 8 GB stop line",
+   "by": "the lead"
+  }
+ ]
+}

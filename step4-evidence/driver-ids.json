@@ -1,0 +1,1651 @@
+{
+  "entries": [
+    {
+      "at": "2026-12-21T09:33:06.764Z",
+      "run": "rehearsal",
+      "profile": "/home/frp/fr-4-rehearsal",
+      "driver": "r-06-project",
+      "kind": "project",
+      "id": "01a297f2-924d-7388-a78c-0cc874889941",
+      "note": "Rehearsal notes, folder /home/frp/fr4-rehearsal-work/notes-site"
+    },
+    {
+      "at": "2026-12-21T09:38:47.924Z",
+      "run": "rehearsal",
+      "profile": "/home/frp/fr-4-rehearsal",
+      "driver": "r-08-approve",
+      "kind": "task",
+      "id": "01a297f7-c7df-74ea-8410-c0d8a7fb2e42",
+      "note": "Write the club notes page"
+    },
+    {
+      "at": "2026-12-21T09:39:12.881Z",
+      "run": "rehearsal",
+      "profile": "/home/frp/fr-4-rehearsal",
+      "driver": "r-08-approve",
+      "kind": "task",
+      "id": "01a297f8-2782-772c-8d3b-586a58a308c8",
+      "note": "List the next three meetings"
+    },
+    {
+      "at": "2026-12-21T09:40:47.835Z",
+      "run": "rehearsal",
+      "profile": "/home/frp/fr-4-rehearsal",
+      "driver": "r-10-session",
+      "kind": "session",
+      "id": "01a297f9-9a84-7361-86ac-65a350dbc27d",
+      "note": "r-10 Start session"
+    },
+    {
+      "at": "2026-12-21T09:52:18.934Z",
+      "run": "rehearsal2",
+      "profile": "/home/frp/fr-4-rehearsal",
+      "driver": "r-06-project",
+      "kind": "project",
+      "id": "01a29804-26fa-7047-aa79-6f2a3dfd0017",
+      "note": "Rehearsal notes, folder /home/frp/fr4-rehearsal-work/notes-site"
+    },
+    {
+      "at": "2026-12-21T09:53:22.533Z",
+      "run": "rehearsal2",
+      "profile": "/home/frp/fr-4-rehearsal",
+      "driver": "r-08-approve",
+      "kind": "task",
+      "id": "01a29805-1f59-769f-96ae-a8e44ee451cb",
+      "note": "Write the club notes page"
+    },
+    {
+      "at": "2026-12-21T09:53:22.888Z",
+      "run": "rehearsal2",
+      "profile": "/home/frp/fr-4-rehearsal",
+      "driver": "r-08-approve",
+      "kind": "task",
+      "id": "01a29805-21b2-70d4-88c4-b3ff5da298cc",
+      "note": "List the next three meetings"
+    },
+    {
+      "at": "2026-12-21T10:00:53.404Z",
+      "run": "rehearsal3",
+      "profile": "/home/frp/fr-4-rehearsal",
+      "driver": "r-06-project",
+      "kind": "project",
+      "id": "01a2980c-009e-757b-acaf-16bd92ee18a3",
+      "note": "Rehearsal notes, folder /home/frp/fr4-rehearsal-work/notes-site"
+    },
+    {
+      "at": "2026-12-21T10:01:58.233Z",
+      "run": "rehearsal3",
+      "profile": "/home/frp/fr-4-rehearsal",
+      "driver": "r-08-approve",
+      "kind": "task",
+      "id": "01a2980c-f83e-76d9-80cb-d0ffd007a1bd",
+      "note": "Write the club notes page"
+    },
+    {
+      "at": "2026-12-21T10:01:58.726Z",
+      "run": "rehearsal3",
+      "profile": "/home/frp/fr-4-rehearsal",
+      "driver": "r-08-approve",
+      "kind": "task",
+      "id": "01a2980c-ffb9-726d-a928-3a325d2748e6",
+      "note": "List the next three meetings"
+    },
+    {
+      "at": "2026-12-21T10:47:07.866Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "r-06-project",
+      "kind": "project",
+      "id": "01a29836-5657-767f-be17-5779da77d316",
+      "note": "gen-site, app-made (no folder, no repository)"
+    },
+    {
+      "at": "2026-12-21T10:50:46.199Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-10-chat-task",
+      "kind": "task",
+      "id": "01a29838-8a88-716a-ac9f-98914c41de42",
+      "note": "chat: add a task: Write a one-line README for the events page (added at 10:49Z, read-back wait timed out)"
+    },
+    {
+      "at": "2026-12-21T10:50:54.707Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "r-10-session",
+      "kind": "session",
+      "id": "01a29839-cb40-706b-960d-33526857bf04",
+      "note": "r-10 Start session"
+    },
+    {
+      "at": "2026-12-21T10:51:54.793Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-10-chat-task",
+      "kind": "task",
+      "id": "01a2983a-ae4b-7319-8c65-52ee4c4417a5",
+      "note": "chat: add a task: Add a location field to every event that gen.mjs writes"
+    },
+    {
+      "at": "2026-12-21T10:51:57.761Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-10-chat-task",
+      "kind": "task",
+      "id": "01a2983a-b86c-716d-ba11-5bb13e92f16f",
+      "note": "chat: add a task: Add a test that checks events.js is what gen.mjs generates"
+    },
+    {
+      "at": "2026-12-21T10:52:06.920Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "r-11-stop",
+      "kind": "session",
+      "id": "01a2983a-e656-7460-bb8b-27b948d0809a",
+      "note": "r-11 Start for stop kind r11-after"
+    },
+    {
+      "at": "2026-12-21T10:56:43.989Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "r-11-stop",
+      "kind": "session",
+      "id": "01a2983f-20b7-7247-8869-260c57971b23",
+      "note": "r-11 Start for stop kind r11-now"
+    },
+    {
+      "at": "2026-12-21T10:58:38.950Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-e1d6-73b5-a896-43c3d0bda248",
+      "note": "New task dialog: Stop walk task 1: check the dates in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:39.367Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-e371-7555-84fe-2d6116a911f0",
+      "note": "New task dialog: Stop walk task 2: check the titles in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:39.766Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-e501-743a-af47-073aa3f17dfd",
+      "note": "New task dialog: Stop walk task 3: check the places in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:40.193Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-e6b5-71af-9d08-230a6dd5a26e",
+      "note": "New task dialog: Stop walk task 4: check the links in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:40.652Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-e86e-7286-b4dd-85b73b134a3a",
+      "note": "New task dialog: Stop walk task 5: check the order in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:41.120Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-ea3b-70ec-b3b4-386724d1579a",
+      "note": "New task dialog: Stop walk task 6: check the years in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:41.559Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-ebff-750f-86b0-0bc3d2326501",
+      "note": "New task dialog: Stop walk task 7: check the names in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:41.973Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-eda8-753f-bd0d-a68190a9c444",
+      "note": "New task dialog: Stop walk task 8: check the tags in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:42.358Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-ef29-77b3-9242-261198150b4f",
+      "note": "New task dialog: Stop walk task 9: check the notes in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:42.738Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-f0a6-713c-895e-c4e721ef1af2",
+      "note": "New task dialog: Stop walk task 10: check the times in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:43.123Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-f227-75bf-941f-f32d077aca45",
+      "note": "New task dialog: Stop walk task 11: check the rooms in events.json"
+    },
+    {
+      "at": "2026-12-21T10:58:43.517Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29840-f3a7-7645-8946-6f2f9ad81554",
+      "note": "New task dialog: Stop walk task 12: check the hosts in events.json"
+    },
+    {
+      "at": "2026-12-21T10:59:40.941Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a29841-d40c-77e4-b981-da6068efde80",
+      "note": "g-13 Start for stop kind page_after"
+    },
+    {
+      "at": "2026-12-21T10:59:44.702Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a29841-e2c0-70ec-931a-c73d114ad39e",
+      "note": "g-13 Start for stop kind page_now"
+    },
+    {
+      "at": "2026-12-21T11:00:55.299Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29842-f639-7587-8605-6f017bfc05da",
+      "note": "New task dialog: Stop walk task 13: check the costs in events.json"
+    },
+    {
+      "at": "2026-12-21T11:00:55.825Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29842-f84a-7196-a2de-c3a3424c9901",
+      "note": "New task dialog: Stop walk task 14: check the pages in events.json"
+    },
+    {
+      "at": "2026-12-21T11:00:56.361Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29842-fa42-7042-973b-776155bed80a",
+      "note": "New task dialog: Stop walk task 15: check the lists in events.json"
+    },
+    {
+      "at": "2026-12-21T11:00:56.928Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29842-fc89-7246-9db8-7f0969f63f9e",
+      "note": "New task dialog: Stop walk task 16: check the dots in events.json"
+    },
+    {
+      "at": "2026-12-21T11:00:57.491Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29842-febd-71ae-acd6-71774fb6c0a6",
+      "note": "New task dialog: Stop walk task 17: check the rows in events.json"
+    },
+    {
+      "at": "2026-12-21T11:00:58.069Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-00f7-71bc-9607-613867a99a11",
+      "note": "New task dialog: Stop walk task 18: check the cols in events.json"
+    },
+    {
+      "at": "2026-12-21T11:00:58.637Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-033b-764a-9859-341fbe5f9611",
+      "note": "New task dialog: Stop walk task 19: check the keys in events.json"
+    },
+    {
+      "at": "2026-12-21T11:00:59.186Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-0563-76ad-a8c5-24ecebde1f3d",
+      "note": "New task dialog: Stop walk task 20: check the ends in events.json"
+    },
+    {
+      "at": "2026-12-21T11:00:59.679Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-0756-7208-9737-60e3d47d52ff",
+      "note": "New task dialog: Stop walk task 21: check the dates in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:00.204Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-0958-7211-9302-71c252dd259b",
+      "note": "New task dialog: Stop walk task 22: check the titles in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:00.822Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-0ba3-733b-ace7-a3338484a107",
+      "note": "New task dialog: Stop walk task 23: check the places in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:01.416Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-0e0a-7244-ac4c-a871780c9a8a",
+      "note": "New task dialog: Stop walk task 24: check the links in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:04.040Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a29843-18a3-7101-9fec-ae938ac16dbf",
+      "note": "g-13 Start for stop kind bar_after"
+    },
+    {
+      "at": "2026-12-21T11:01:53.062Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-d787-7593-8d88-66d3f1560c03",
+      "note": "New task dialog: Stop walk task 25: check the order in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:53.747Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-da19-7214-863b-54d81f70b279",
+      "note": "New task dialog: Stop walk task 26: check the years in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:54.499Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-dd20-7101-8efe-fbee07f96877",
+      "note": "New task dialog: Stop walk task 27: check the names in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:55.197Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-dfc0-70fb-8f6e-e320c50b3524",
+      "note": "New task dialog: Stop walk task 28: check the tags in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:55.867Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-e299-75d2-b384-b2acd3716c30",
+      "note": "New task dialog: Stop walk task 29: check the notes in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:56.488Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-e4fa-7267-93b3-45bcbab18b86",
+      "note": "New task dialog: Stop walk task 30: check the times in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:57.132Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-e770-76f8-9d51-e35bdee9972b",
+      "note": "New task dialog: Stop walk task 31: check the rooms in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:57.756Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-e9e5-73e9-bc29-f7149853578d",
+      "note": "New task dialog: Stop walk task 32: check the hosts in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:58.413Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-ec74-733d-a5a0-5b0b63eec95c",
+      "note": "New task dialog: Stop walk task 33: check the costs in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:59.134Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-ef3c-7250-bb60-1d0d1812582c",
+      "note": "New task dialog: Stop walk task 34: check the pages in events.json"
+    },
+    {
+      "at": "2026-12-21T11:01:59.816Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-f1bf-7024-9dc5-a5fe9d8e0d97",
+      "note": "New task dialog: Stop walk task 35: check the lists in events.json"
+    },
+    {
+      "at": "2026-12-21T11:02:00.510Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29843-f4c1-772f-b990-ea769d805cd0",
+      "note": "New task dialog: Stop walk task 36: check the dots in events.json"
+    },
+    {
+      "at": "2026-12-21T11:02:03.066Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a29843-ff3c-705e-8dc0-7c141b412320",
+      "note": "g-13 Start for stop kind bar_after"
+    },
+    {
+      "at": "2026-12-21T11:03:25.942Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-410a-777c-949a-c969dcb9fc5a",
+      "note": "New task dialog: Stop walk task 37: check the rows in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:26.784Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-44f4-7781-addd-d02903ab0a5d",
+      "note": "New task dialog: Stop walk task 38: check the cols in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:27.799Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-48ca-727d-ac7b-7a464315671e",
+      "note": "New task dialog: Stop walk task 39: check the keys in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:28.718Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-4ca7-7771-8b71-50898dc10061",
+      "note": "New task dialog: Stop walk task 40: check the ends in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:29.952Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-506e-7691-9699-5bad0a5586f2",
+      "note": "New task dialog: Stop walk task 41: check the dates in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:31.089Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-54c7-773d-90ff-c317480deb7a",
+      "note": "New task dialog: Stop walk task 42: check the titles in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:32.000Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-5933-767a-8e39-25f15f42bb35",
+      "note": "New task dialog: Stop walk task 43: check the places in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:33.178Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-5d26-758c-8f0d-0d22621be83a",
+      "note": "New task dialog: Stop walk task 44: check the links in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:34.127Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-613a-7747-8ad5-6b8af339c6ed",
+      "note": "New task dialog: Stop walk task 45: check the order in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:35.127Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-6577-760b-a21c-70f115cdfd18",
+      "note": "New task dialog: Stop walk task 46: check the years in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:36.056Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-6930-7657-a20c-99702a9ab3b1",
+      "note": "New task dialog: Stop walk task 47: check the names in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:37.144Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29845-6cd7-776d-a2bd-1b7043ec522f",
+      "note": "New task dialog: Stop walk task 48: check the tags in events.json"
+    },
+    {
+      "at": "2026-12-21T11:03:40.015Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a29845-79fc-76c2-9be7-008d39845d48",
+      "note": "g-13 Start for stop kind bar_after"
+    },
+    {
+      "at": "2026-12-21T11:05:33.057Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-30cb-73a2-a177-72aca269e696",
+      "note": "New task dialog: Stop walk task 49: check the notes in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:34.543Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-3608-75fd-b1c5-0d9ee5d6db3b",
+      "note": "New task dialog: Stop walk task 50: check the times in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:35.711Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-3b6e-72a8-ae19-c67579ea166b",
+      "note": "New task dialog: Stop walk task 51: check the rooms in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:36.926Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-4007-751f-afc0-738ce0f18cd6",
+      "note": "New task dialog: Stop walk task 52: check the hosts in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:38.260Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-44f2-7455-bc95-7f7627eb6083",
+      "note": "New task dialog: Stop walk task 53: check the costs in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:39.562Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-4a10-71f2-80b0-8721935b604e",
+      "note": "New task dialog: Stop walk task 54: check the pages in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:40.814Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-4f41-75e9-b558-70cd3ac7e2ef",
+      "note": "New task dialog: Stop walk task 55: check the lists in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:42.036Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-5401-77a7-b41d-94ba988a0341",
+      "note": "New task dialog: Stop walk task 56: check the dots in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:43.252Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-58cf-70e5-bf4e-f34546bea576",
+      "note": "New task dialog: Stop walk task 57: check the rows in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:44.385Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-5d86-705e-b9ec-61820318ef9d",
+      "note": "New task dialog: Stop walk task 58: check the cols in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:45.644Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-62a0-721a-8aca-f90f859a062d",
+      "note": "New task dialog: Stop walk task 59: check the keys in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:47.227Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29847-680f-724f-a73b-e26ea7df4524",
+      "note": "New task dialog: Stop walk task 60: check the ends in events.json"
+    },
+    {
+      "at": "2026-12-21T11:05:50.175Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a29847-769b-7581-b0d5-e20c41e23401",
+      "note": "g-13 Start for stop kind bar_after"
+    },
+    {
+      "at": "2026-12-21T11:06:05.649Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a29847-b307-7753-89db-033f664ee04e",
+      "note": "g-13 Start for stop kind page_now"
+    },
+    {
+      "at": "2026-12-21T11:07:33.189Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a29849-08cb-7272-be9a-e8fed668a1cc",
+      "note": "g-13 Start for stop kind page_now"
+    },
+    {
+      "at": "2026-12-21T11:07:50.891Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a29849-4e4e-73fe-aa4a-38e0e674d69b",
+      "note": "g-13 Start for stop kind page_now"
+    },
+    {
+      "at": "2026-12-21T11:08:35.938Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a29849-fb58-711e-bbc4-9c03ac629131",
+      "note": "New task dialog: Stop walk task 61: check the dates in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:37.506Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-014b-7212-bfce-f21042359be1",
+      "note": "New task dialog: Stop walk task 62: check the titles in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:38.941Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-0716-74dd-babe-c4237640c6c1",
+      "note": "New task dialog: Stop walk task 63: check the places in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:40.723Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-0cda-7225-b296-7518c321a962",
+      "note": "New task dialog: Stop walk task 64: check the links in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:42.191Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-130c-732f-9c24-474aea369168",
+      "note": "New task dialog: Stop walk task 65: check the order in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:43.590Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-18b0-71ce-bc73-eb802343462f",
+      "note": "New task dialog: Stop walk task 66: check the years in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:44.752Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-1e27-7618-9ae4-f4370b45a5b3",
+      "note": "New task dialog: Stop walk task 67: check the names in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:46.336Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-2369-7221-a523-188809a22699",
+      "note": "New task dialog: Stop walk task 68: check the tags in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:47.802Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-28c3-74bf-be3e-776a38b5c3ee",
+      "note": "New task dialog: Stop walk task 69: check the notes in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:49.153Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-2ea3-7588-b7f0-68b02161b74f",
+      "note": "New task dialog: Stop walk task 70: check the times in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:50.428Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-33c8-7624-90bc-3e751be37cd9",
+      "note": "New task dialog: Stop walk task 71: check the rooms in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:51.954Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-3902-7240-a5b0-9702990c6331",
+      "note": "New task dialog: Stop walk task 72: check the hosts in events.json"
+    },
+    {
+      "at": "2026-12-21T11:08:54.777Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a2984a-47b4-72ea-902f-b94152daddbd",
+      "note": "g-13 Start for stop kind bar_now"
+    },
+    {
+      "at": "2026-12-21T11:09:05.641Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-6f2a-7754-8856-58feae33a167",
+      "note": "New task dialog: Stop walk task 73: check the costs in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:06.829Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-743e-7071-8e8c-3f8ce67289fa",
+      "note": "New task dialog: Stop walk task 74: check the pages in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:08.106Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-796b-73ad-9a00-5e6bce20e0ac",
+      "note": "New task dialog: Stop walk task 75: check the lists in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:09.438Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-7e53-7543-993d-e2528c85ce6b",
+      "note": "New task dialog: Stop walk task 76: check the dots in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:10.832Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-83a6-764a-a1aa-4f5e4e97bebc",
+      "note": "New task dialog: Stop walk task 77: check the rows in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:12.351Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-896c-743b-822a-fd0ebba8f511",
+      "note": "New task dialog: Stop walk task 78: check the cols in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:13.742Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-8f3c-7274-8612-ea5e454efdef",
+      "note": "New task dialog: Stop walk task 79: check the keys in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:15.086Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-948d-74e1-a0cf-d897b89aa377",
+      "note": "New task dialog: Stop walk task 80: check the ends in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:16.413Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-99ad-7498-b09d-45187b384c85",
+      "note": "New task dialog: Stop walk task 81: check the dates in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:17.861Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-9f9a-7649-8c59-7e95f2e08126",
+      "note": "New task dialog: Stop walk task 82: check the titles in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:19.238Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-a477-77c3-8db6-4209a300a1a0",
+      "note": "New task dialog: Stop walk task 83: check the places in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:20.540Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984a-a9d9-7620-990e-ffe5c845278b",
+      "note": "New task dialog: Stop walk task 84: check the links in events.json"
+    },
+    {
+      "at": "2026-12-21T11:09:33.510Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a2984a-df3f-740a-9e9f-d490afa12ea9",
+      "note": "g-13 Start for stop kind bar_all"
+    },
+    {
+      "at": "2026-12-21T11:10:19.544Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a2984b-92f6-70b4-87cf-c7b9c0a230d9",
+      "note": "g-13 Start for stop kind bar_all"
+    },
+    {
+      "at": "2026-12-21T11:10:46.751Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "r-06-project",
+      "kind": "project",
+      "id": "01a2984b-fd3b-74bd-92b8-49561fe10fbb",
+      "note": "hooks-site, app-made (no folder, no repository)"
+    },
+    {
+      "at": "2026-12-21T11:12:11.872Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-12-new-tasks",
+      "kind": "task",
+      "id": "01a2984d-4957-708e-9281-e0c389fb9e89",
+      "note": "New task dialog: Add a formatTime helper next to formatDate"
+    },
+    {
+      "at": "2026-12-21T11:12:14.491Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a2984d-539d-72d6-84ee-63354c8dded6",
+      "note": "g-13 Start for stop kind page_after"
+    },
+    {
+      "at": "2026-12-21T11:13:13.710Z",
+      "run": "gaps",
+      "profile": "/home/frp/fr-4-rehearsal2",
+      "driver": "g-13-stops",
+      "kind": "session",
+      "id": "01a2984e-3b71-72f4-bc37-be5a8df0c187",
+      "note": "g-13 Start for stop kind page_after"
+    },
+    {
+      "at": "2026-12-22T01:44:26.101Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-1b",
+      "kind": "project",
+      "id": "01a29b6b-91ad-7796-adb0-6982453dc90f",
+      "note": "Book swap shelf, https://github.com/joelwellbournewood/forerunner-sandbox, Take it over (r1-1)"
+    },
+    {
+      "at": "2026-12-22T02:07:06.045Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-start2",
+      "kind": "session",
+      "id": "01a29b80-96e4-7487-8178-3e19401ef40b",
+      "note": "R1 part B second session (after line 6)"
+    },
+    {
+      "at": "2026-12-22T02:33:43.872Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-14c",
+      "kind": "task",
+      "id": "01a29b98-f5c9-75e5-ad5e-85b24d29f310",
+      "note": "R1 line 14 footer task (Make this a task)"
+    },
+    {
+      "at": "2026-12-22T02:34:23.818Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-20a",
+      "kind": "task",
+      "id": "01a29b99-8c2f-7575-8f04-bd2dedcf6940",
+      "note": "R1 line 20 reviewer task"
+    },
+    {
+      "at": "2026-12-22T02:37:51.499Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-start3",
+      "kind": "session",
+      "id": "01a29b9c-c023-7490-92e5-6168b44626f7",
+      "note": "R1 part C third session (lines 15, 18, 19, 20; how-to redo)"
+    },
+    {
+      "at": "2026-12-22T02:45:48.731Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-start4",
+      "kind": "session",
+      "id": "01a29ba4-0837-7515-94e4-a649c28ce916",
+      "note": "R1 part C fourth session (books try again, footer cancel retry, how-to with sign-off)"
+    },
+    {
+      "at": "2026-12-22T02:50:00.968Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-start5",
+      "kind": "session",
+      "id": "01a29ba7-e13e-71f3-b393-45b6b86d57d0",
+      "note": "R1 part C fifth session (how-to with Full review and sign-off, footer again)"
+    },
+    {
+      "at": "2026-12-22T03:20:57.061Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-newtask",
+      "kind": "task",
+      "id": "01a29bc4-2b5e-722e-a3ba-e5b9bc7b144c",
+      "note": "R1 part D l21-t1"
+    },
+    {
+      "at": "2026-12-22T03:21:13.144Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-stop",
+      "kind": "session",
+      "id": "01a29bc4-737e-77fd-987c-399305bff515",
+      "note": "R1 part D l21"
+    },
+    {
+      "at": "2026-12-22T03:22:23.456Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-newtask",
+      "kind": "task",
+      "id": "01a29bc5-7cea-755d-8801-17d6d0f4a910",
+      "note": "R1 part D l22-t2"
+    },
+    {
+      "at": "2026-12-22T03:22:29.355Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-newtask",
+      "kind": "task",
+      "id": "01a29bc5-93d4-7315-9e28-e9292ffd0aec",
+      "note": "R1 part D l22-t3"
+    },
+    {
+      "at": "2026-12-22T03:23:10.364Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-stop",
+      "kind": "session",
+      "id": "01a29bc6-3d75-77db-ba9d-afe1519cfb56",
+      "note": "R1 part D l22a"
+    },
+    {
+      "at": "2026-12-22T03:24:50.237Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-stop",
+      "kind": "session",
+      "id": "01a29bc7-c352-71fd-81b5-e7358a6a4ce3",
+      "note": "R1 part D l22b"
+    },
+    {
+      "at": "2026-12-22T03:26:37.317Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-22c",
+      "kind": "session",
+      "id": "01a29bc9-64f2-74e7-962e-74e311a12167",
+      "note": "R1 part D l22c: started from Ctrl+K"
+    },
+    {
+      "at": "2026-12-22T03:30:34.574Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-newtask",
+      "kind": "task",
+      "id": "01a29bcc-fb44-72f7-b91b-df55f88ea3df",
+      "note": "R1 part D l23-t4"
+    },
+    {
+      "at": "2026-12-22T03:30:40.712Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-newtask",
+      "kind": "task",
+      "id": "01a29bcd-130c-72bb-8655-a2eae61a831a",
+      "note": "R1 part D l24-t5"
+    },
+    {
+      "at": "2026-12-22T03:32:07.105Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-23b",
+      "kind": "session",
+      "id": "01a29bce-6dd9-73da-9d58-f73b7f90bf2a",
+      "note": "R1 part D l23b (quit during the volunteers review)"
+    },
+    {
+      "at": "2026-12-22T03:35:12.936Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-23c",
+      "kind": "session",
+      "id": "01a29bd1-43d3-7601-bf5a-15e7e9ea3cab",
+      "note": "R1 part D l23c (after the restart, note 'Use short sentences.')"
+    },
+    {
+      "at": "2026-12-22T03:40:36.292Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-24c",
+      "kind": "session",
+      "id": "01a29bd6-3308-7249-aa3d-092e07ae644b",
+      "note": "R1 part D l24c (Start after the crash, no note)"
+    },
+    {
+      "at": "2026-12-22T03:47:35.884Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-25r",
+      "kind": "session",
+      "id": "01a29bdc-9a30-7168-adf1-891747140519",
+      "note": "R1 part D l25r (Redo of the rules task after its conflict; automatic merging on)"
+    },
+    {
+      "at": "2026-12-22T03:49:18.051Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-newtask",
+      "kind": "task",
+      "id": "01a29bde-1fd8-77b7-ae5e-4496cfc38ea5",
+      "note": "R1 part D l26-a"
+    },
+    {
+      "at": "2026-12-22T03:49:23.931Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-newtask",
+      "kind": "task",
+      "id": "01a29bde-36cd-7548-8a68-39dd5d5f82d1",
+      "note": "R1 part D l26-b"
+    },
+    {
+      "at": "2026-12-22T03:49:41.079Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-startd",
+      "kind": "session",
+      "id": "01a29bde-8338-7595-8b99-6d71e15d5387",
+      "note": "R1 part D l26"
+    },
+    {
+      "at": "2026-12-22T03:51:55.982Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-26r",
+      "kind": "session",
+      "id": "01a29be0-9205-718a-bad9-de3486787e86",
+      "note": "R1 part D l26r (Redo)"
+    },
+    {
+      "at": "2026-12-22T03:56:48.005Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1-startd",
+      "kind": "session",
+      "id": "01a29be5-0739-70d7-ae13-e5df21972d07",
+      "note": "R1 part D l27t"
+    },
+    {
+      "at": "2026-12-22T05:01:28.682Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1e-1-project",
+      "kind": "project",
+      "id": "01a29c20-3de5-7240-8a3d-ecbd69f7ca88",
+      "note": "R1 part E watch-check, folder /home/frp/fr4-work/watch-check"
+    },
+    {
+      "at": "2026-12-22T05:02:46.799Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1e-task",
+      "kind": "task",
+      "id": "01a29c21-6579-724a-9b90-cf52d4349621",
+      "note": "R1 part E step1"
+    },
+    {
+      "at": "2026-12-22T05:03:01.671Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1e-start",
+      "kind": "session",
+      "id": "01a29c21-a8cd-7456-ba0c-2cda89dd0ffe",
+      "note": "R1 part E step1"
+    },
+    {
+      "at": "2026-12-22T05:04:56.421Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1e-start",
+      "kind": "session",
+      "id": "01a29c23-68e9-74e4-b5b4-0fac9c0953c2",
+      "note": "R1 part E step1b"
+    },
+    {
+      "at": "2026-12-22T05:05:48.602Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1e-task",
+      "kind": "task",
+      "id": "01a29c24-2b8e-7740-96bb-299d9aece5d5",
+      "note": "R1 part E step19"
+    },
+    {
+      "at": "2026-12-22T05:05:54.669Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1e-start",
+      "kind": "session",
+      "id": "01a29c24-4c5a-774c-bfef-7db2e4cd7666",
+      "note": "R1 part E step19"
+    },
+    {
+      "at": "2026-12-22T05:07:22.226Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1e-task",
+      "kind": "task",
+      "id": "01a29c25-993a-7162-8cfd-d453d889b3e0",
+      "note": "R1 part E step2"
+    },
+    {
+      "at": "2026-12-22T05:07:28.276Z",
+      "run": "r1",
+      "profile": "/home/frp/fr-4",
+      "driver": "r1e-start",
+      "kind": "session",
+      "id": "01a29c25-b9d9-73dd-ad1a-deee8f722d2e",
+      "note": "R1 part E step2"
+    },
+    {
+      "at": "2026-12-22T09:48:40.557Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4",
+      "driver": "r2-newtask",
+      "kind": "task",
+      "id": "01a29d27-23d1-77bc-b1ce-cfc3082c32e6",
+      "note": "R2 r201-task"
+    },
+    {
+      "at": "2026-12-22T09:55:31.471Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4",
+      "driver": "r2-start",
+      "kind": "session",
+      "id": "01a29d2d-6bab-7719-969a-bbc4a12c71fe",
+      "note": "R2 r201-s1"
+    },
+    {
+      "at": "2026-12-22T09:59:48.486Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4",
+      "driver": "r2-card",
+      "kind": "session",
+      "id": "01a29d30-e1c6-70aa-9ef2-0ba3d67cac16",
+      "note": "R2 r201-continue"
+    },
+    {
+      "at": "2026-12-22T10:05:47.973Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4",
+      "driver": "r2-newtask",
+      "kind": "task",
+      "id": "01a29d36-d14b-7559-810d-c7d5795e8f27",
+      "note": "R2 r202-task"
+    },
+    {
+      "at": "2026-12-22T10:06:12.750Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4",
+      "driver": "r2-start",
+      "kind": "session",
+      "id": "01a29d37-344a-7697-9092-c839a7eea0f6",
+      "note": "R2 r202-s1"
+    },
+    {
+      "at": "2026-12-22T10:10:07.353Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4",
+      "driver": "r2-card",
+      "kind": "session",
+      "id": "01a29d3a-55b2-7486-ba52-8420293a4eec",
+      "note": "R2 r202-continue"
+    },
+    {
+      "at": "2026-12-22T10:14:05.444Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4",
+      "driver": "r2-newtask",
+      "kind": "task",
+      "id": "01a29d3e-685a-76f8-b5c0-bad8380f8f40",
+      "note": "R2 r203-task"
+    },
+    {
+      "at": "2026-12-22T10:14:29.060Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4",
+      "driver": "r2-start",
+      "kind": "session",
+      "id": "01a29d3e-c75e-75c5-93f7-576a23bbe1ed",
+      "note": "R2 r203-s1"
+    },
+    {
+      "at": "2026-12-22T10:22:57.765Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4b",
+      "driver": "r2-project-4b",
+      "kind": "project",
+      "id": "01a29d46-91e9-7623-b652-c1b1c7261459",
+      "note": "swap-money on fr-4b, app-made (no folder, no repository)"
+    },
+    {
+      "at": "2026-12-22T10:24:55.345Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4b",
+      "driver": "r2-newtask",
+      "kind": "task",
+      "id": "01a29d48-5373-76ce-ae63-7042748eb56c",
+      "note": "R2 r205-task"
+    },
+    {
+      "at": "2026-12-22T10:27:24.333Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4b",
+      "driver": "r2-start",
+      "kind": "session",
+      "id": "01a29d4a-9b9c-75b9-8836-3ac4cb99548d",
+      "note": "R2 r205-s1"
+    },
+    {
+      "at": "2026-12-22T10:31:32.782Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4b",
+      "driver": "r2-start",
+      "kind": "session",
+      "id": "01a29d4e-65b6-7033-8914-6a84bc6916ce",
+      "note": "R2 r205-s2"
+    },
+    {
+      "at": "2026-12-22T10:35:24.593Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4b",
+      "driver": "r2-newtask",
+      "kind": "task",
+      "id": "01a29d51-eda7-7761-a21a-dcd598a1a633",
+      "note": "R2 r206-task"
+    },
+    {
+      "at": "2026-12-22T10:35:57.735Z",
+      "run": "r2",
+      "profile": "/home/frp/fr-4b",
+      "driver": "r2-start",
+      "kind": "session",
+      "id": "01a29d52-70cd-76dd-8855-a42e0e03b03b",
+      "note": "R2 r206-s1"
+    },
+    {
+      "at": "2026-12-22T10:58:15.164Z",
+      "run": "r3b",
+      "profile": "/home/frp/fr-4",
+      "driver": "r3b-project",
+      "kind": "project",
+      "id": "01a29d66-e0f2-74ba-804d-fa617690da02",
+      "note": "R3b watch-check-c 'watch-check-c', app-made (no folder, no repository)"
+    },
+    {
+      "at": "2026-12-22T10:59:22.383Z",
+      "run": "r3b",
+      "profile": "/home/frp/fr-4",
+      "driver": "r3b-newtask",
+      "kind": "task",
+      "id": "01a29d67-dd9d-73cf-813e-02839ab9326a",
+      "note": "R3b wcc-readme"
+    },
+    {
+      "at": "2026-12-22T10:59:37.442Z",
+      "run": "r3b",
+      "profile": "/home/frp/fr-4",
+      "driver": "r3b-start",
+      "kind": "session",
+      "id": "01a29d68-1a54-7377-b2b9-82719df79d36",
+      "note": "R3b wcc-s1"
+    },
+    {
+      "at": "2026-12-22T11:01:31.298Z",
+      "run": "r3b",
+      "profile": "/home/frp/fr-4",
+      "driver": "r3b-newtask",
+      "kind": "task",
+      "id": "01a29d69-d4e7-703e-b892-51a79d4cdcc5",
+      "note": "R3b wcc-heading"
+    },
+    {
+      "at": "2026-12-22T11:01:45.629Z",
+      "run": "r3b",
+      "profile": "/home/frp/fr-4",
+      "driver": "r3b-start",
+      "kind": "session",
+      "id": "01a29d6a-0f72-7326-9d8a-45c4529f8263",
+      "note": "R3b wcc-s2"
+    },
+    {
+      "at": "2026-12-22T11:04:54.110Z",
+      "run": "r3b",
+      "profile": "/home/frp/fr-4",
+      "driver": "r3b-project",
+      "kind": "project",
+      "id": "01a29d6c-f744-7689-8d07-4d8c06f38617",
+      "note": "R3b pm-a 'club-rules', app-made (no folder, no repository)"
+    },
+    {
+      "at": "2026-12-22T11:05:25.431Z",
+      "run": "r3b",
+      "profile": "/home/frp/fr-4",
+      "driver": "r3b-project",
+      "kind": "project",
+      "id": "01a29d6d-71ad-76c1-9b8e-e4333ae09c5d",
+      "note": "R3b pm-b 'members-page', app-made (no folder, no repository)"
+    },
+    {
+      "at": "2026-12-22T11:06:15.896Z",
+      "run": "r3b",
+      "profile": "/home/frp/fr-4",
+      "driver": "r3b-project",
+      "kind": "project",
+      "id": "01a29d6e-371a-7431-904e-1cc0bb2b2607",
+      "note": "R3b pm-c 'calendar-widget', app-made (no folder, no repository)"
+    },
+    {
+      "at": "2026-12-22T11:09:19.391Z",
+      "run": "r3b",
+      "profile": "/home/frp/fr-4",
+      "driver": "r3b-newtask",
+      "kind": "task",
+      "id": "01a29d70-f9ca-740a-83a6-c60cd16593a6",
+      "note": "R3b s11-pages"
+    },
+    {
+      "at": "2026-12-22T11:09:27.782Z",
+      "run": "r3b",
+      "profile": "/home/frp/fr-4",
+      "driver": "r3b-start",
+      "kind": "session",
+      "id": "01a29d71-1ced-76a2-abf6-542de28e0016",
+      "note": "R3b s11-s1"
+    },
+    {
+      "at": "2026-12-22T12:49:17.231Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dcc-7e85-716a-94b8-011a8ac332d1",
+      "note": "R4 t1-gitconfig"
+    },
+    {
+      "at": "2026-12-22T12:49:26.149Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dcc-a0f5-71eb-a2f1-1608ac9edf36",
+      "note": "R4 t2-inner"
+    },
+    {
+      "at": "2026-12-22T12:49:52.492Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dcd-0786-7604-b0ac-99dddd6baffe",
+      "note": "R4 t3-localonly"
+    },
+    {
+      "at": "2026-12-22T12:50:36.246Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dcd-b2fa-72a2-88a5-96338fcbfa40",
+      "note": "R4 t4-filter"
+    },
+    {
+      "at": "2026-12-22T12:51:54.883Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-start",
+      "kind": "session",
+      "id": "01a29dce-e923-779c-901a-d75f108b374b",
+      "note": "R4 r401-s1"
+    },
+    {
+      "at": "2026-12-22T13:00:20.179Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dd6-9bd1-7670-aae4-8428117fef39",
+      "note": "R4 s5-push"
+    },
+    {
+      "at": "2026-12-22T13:00:28.639Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dd6-bcd7-7346-baa8-6e8058b4dac9",
+      "note": "R4 s6-hook"
+    },
+    {
+      "at": "2026-12-22T13:00:37.142Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-newtask",
+      "kind": "task",
+      "id": "01a29dd6-de64-731e-8166-bb0323d89f26",
+      "note": "R4 s8-pushurl"
+    },
+    {
+      "at": "2026-12-22T13:01:08.975Z",
+      "run": "r4",
+      "profile": "/home/frp/fr-4",
+      "driver": "r4-start",
+      "kind": "session",
+      "id": "01a29dd7-5d22-7113-8304-6c2d239a3c5f",
+      "note": "R4 r403-s1"
+    }
+  ]
+}

@@ -1,0 +1,553 @@
+{
+ "lines_done": [
+  "setup",
+  "1",
+  "2",
+  "2a",
+  "3",
+  "4",
+  "4a",
+  "5",
+  "6",
+  "7",
+  "8 (partial: 8c only)",
+  "9",
+  "10",
+  "10a",
+  "11",
+  "12",
+  "13",
+  "14",
+  "15 (cancel retry passed in session 4; first try refused)",
+  "18 (books Full review sent back twice; Mark done anyway)",
+  "19 (how-to Full + sign-off; maybe in Chat; Accept the work; #80 not merged)",
+  "20 (reviewer task failed: changed no file)",
+  "8 (redo, one of two asks)",
+  "9 (redo)",
+  "16",
+  "17",
+  "21",
+  "22",
+  "23",
+  "24",
+  "8 (redo 2)",
+  "25 (driver commit skipped: Q2 = no)",
+  "26",
+  "27",
+  "28",
+  "R1-00 (part E: steps A, 1 (+ way round once), 19, 2 run; 4, 3, 5 not tried)"
+ ],
+ "next_line": "R1 done: lines 1-28 (parts A-D) and R1-00 (part E)",
+ "project_id": "01a29b6b-91ad-7796-adb0-6982453dc90f",
+ "tasks": [],
+ "pull_requests": {
+  "76": "take-over docs, closed (not merged)",
+  "77": "project docs, open, Merge ready",
+  "78": "hosting, MERGED 02:20:12Z (merge commit 8b6220d1)",
+  "79": "books, open, Merge ready (stacked kite/ test changes)",
+  "80": "how.html, open on GitHub but no longer listed by the app (task reopened by redo)",
+  "81": "index, open, blocked until how-to accepted (rebuilt without how.html 02:17:59Z)",
+  "82": "sitemap/README, open, blocked (rebuilt 02:18:04Z)",
+  "83": "tests, open, blocked (rebuilt 02:18:10Z)"
+ },
+ "open_questions": [
+  "Start figure vs card vs Overview: session 2 Start dialog said index about CHF 0.18 + up to 2 more about CHF 0.57 (start-check 0.186825 CHF); Overview showed no figure",
+  "Line 8a/8b (what is left? after the first task and mid-session) need a running session: do them in part C's next session",
+  "Line 9 was asked with 0 open tasks; ask it again in a running session if room",
+  "Session 3 gave the two how-to notes (line 10a, line 11) to the books, footer and reviewer tasks and marked them consumed; the how-to task did not run (waits for books)",
+  "line 24: the crashed run's sandbox container forerunner-01a29bcd-130c-72bb-8655-a2eae61a831a-15cb8f5e is still up after the restart (app-owned; not stopped by the driver)",
+  "container restarted at ~03:58Z (all processes gone); environment brought up again with up4.sh and start4.sh; the private dockerd was not started (needed only for runs)",
+  "#79-#83 and #86-#89 stay open on forerunner-sandbox; #79's 'changed after the review' blocks #80-#82 in the app"
+ ],
+ "running": [
+  "app 5196 (runuser 5188), daemon 5366, Xvfb 5166, tray 5176, vite 4960, chromium 4961 (all from part D's restart at ~04:01Z); private dockerd 8128 (the lead's, 04:52:44Z); no part E watcher left"
+ ],
+ "ledger": {
+  "R1_usd": 1.834808,
+  "step4_usd": 6.467351,
+  "fr4_cost_ledger_usd": 1.834808,
+  "at": "2026-12-22T02:22:55Z"
+ },
+ "project_name": "Book swap shelf",
+ "offer_pressed": "Take it over",
+ "updated_at": "2026-12-22T05:10:06.018Z",
+ "plan_requests": {
+  "plan1": "01a29b6c-4e2f-7480-8b8b-4e14abaecf5a",
+  "plan2": "01a29b6e-cd23-77a7-b2fa-36de1a8412a3",
+  "plan3": "01a29b70-2ff8-76bc-8212-7690352d2137"
+ },
+ "plan2_draft_seconds": 46.739,
+ "plan3_draft_seconds": 38.984,
+ "session_ids": [
+  "01a29b72-479a-7619-8a63-6e75f54cf9cc",
+  "01a29b6f-9b8d-73a5-a0ec-efed0c917ea2",
+  "01a29b6e-18d4-73f8-a4dd-8df25b204cd9",
+  "01a29b6b-91cc-7160-afec-7ee4bf1e7c4c"
+ ],
+ "task_ids": [
+  {
+   "id": "01a29b72-2c59-77a3-b5cf-f245d3b60a2d",
+   "title": "Compare three free hosting options in hosting.md",
+   "specialist": "researcher"
+  },
+  {
+   "id": "01a29b72-2c5a-76f2-b7cb-41f9350ade57",
+   "title": "Ask which days and hours the shelf is open",
+   "specialist": "person"
+  },
+  {
+   "id": "01a29b72-2c5a-76f3-a974-e330fd7f52e3",
+   "title": "Create books.csv, build.py, books.html and style.css",
+   "specialist": "coder"
+  },
+  {
+   "id": "01a29b72-2c5b-75e2-b30d-3bba8b7a2f4c",
+   "title": "Write how.html: take one, leave one",
+   "specialist": "coder"
+  },
+  {
+   "id": "01a29b72-2c5b-75e3-bf9d-e52118bfcf2d",
+   "title": "Write index.html with the opening times",
+   "specialist": "coder"
+  },
+  {
+   "id": "01a29b72-2c5c-7330-8df1-1df605ed3277",
+   "title": "Add sitemap.xml and swap/README.md",
+   "specialist": "coder"
+  },
+  {
+   "id": "01a29b72-2c5c-7331-815c-13cf4de66602",
+   "title": "Write unittest tests and verify the whole site",
+   "specialist": "tester"
+  }
+ ],
+ "note_given": "Overview Note for the next session, queue item 01a29b72-1c42-7491-a861-142321153238",
+ "part": "B done (complete); line 8a/8b open for the next running session",
+ "plan_requests_note": "plan1 rejected, plan2 changed, plan3 approved",
+ "prs": {
+  "take_over_docs_closed": 76,
+  "docs_from_plan": 77,
+  "hosting_task": 78,
+  "books_task": 79,
+  "index_task": 81,
+  "sitemap_task": 82,
+  "tests_task": 83,
+  "how_task": 80
+ },
+ "session_running": "none (sessions 1 and 2 completed)",
+ "question_card": "answered in line 6 at 02:03:2xZ (task done); decision record in the app docs/decisions/2026-12-22-project-decisions.md",
+ "skills_use_in": "All projects (not narrowed; part B may narrow to Book swap shelf)",
+ "first_critic_review_version": "critic@1.8.0+7626471c (OK, review 01a29b73-7b89)",
+ "running_pids": {
+  "xvfb": 29060,
+  "tray": 29067,
+  "app": 1310,
+  "daemon": 1619,
+  "vite": 14708,
+  "chromium": 14709
+ },
+ "review_links_on_utc": "2026-12-22T02:02:45.053Z",
+ "question_answered_utc": "2026-12-22T02:03:29.695Z",
+ "session2": {
+  "id": "01a29b80-96e4-7487-8178-3e19401ef40b",
+  "started_utc": "2026-12-22T02:07:05.349Z",
+  "note": "Every list on a page ends with the line 'Take one, leave one.'",
+  "base_usd": 1.520289,
+  "ended_utc": "2026-12-22T02:09:36.949Z",
+  "result": "3 done CHF 0.24 (index #81, sitemap/README #82, tests #83)"
+ },
+ "page_language_on_utc": "2026-12-22T02:07:17.157Z",
+ "merged": [
+  {
+   "pr": 78,
+   "pressed_utc": "2026-12-22T02:20:06.183Z",
+   "answer": "Merging #78.",
+   "left_waiting": true
+  }
+ ],
+ "skills_state": {
+  "house-style": "On (coder)",
+  "release-notes": "On (coder, tester; plan put it on the tests task only)",
+  "review-links": "On since 02:02:45Z (critic only, All projects)",
+  "page-language": "On since 02:07:17.157Z (every agent, All projects); session 2 logged the switched-on-after-start line; used from the next session"
+ },
+ "how_task": {
+  "id": "01a29b72-2c5b-75e2-b30d-3bba8b7a2f4c",
+  "status": "ready (reopened by chat redo 02:17Z)",
+  "queued_notes": [
+   "About \"Write how.html: take one, leave one\": one line per shelf (A, B and C). Add the criterion: the page says that children's books go on shelf C.",
+   "for \"Write how.html: take one, leave one\": one line per shelf (A, B and C)"
+  ],
+  "criteria_unchanged": true,
+  "drawer_skills": "house-style, page-language",
+  "note": "runs at the next Start (part C): line 10a check (one line per shelf) and line 11 criterion (children on shelf C) are judged on that run; line 19 (Full plus sign-off) can be set before it runs"
+ },
+ "line19_setup": {
+  "at": "2026-12-22T02:32:33.530Z",
+  "riskTier": 3
+ },
+ "footer_task": {
+  "id": "01a29b98-f5c9-75e5-ad5e-85b24d29f310",
+  "title": "the footer should show the year",
+  "criteria": [],
+  "created_utc": "2026-12-22T02:33:43.873Z",
+  "status_after_s5": "done (accepted, #84 open)"
+ },
+ "reviewer_task": {
+  "id": "01a29b99-8c2f-7575-8f04-bd2dedcf6940",
+  "title": "Review the pages for accessibility",
+  "created_utc": "2026-12-22T02:34:23.819Z"
+ },
+ "line18_setup": {
+  "at": "2026-12-22T02:35:35.798Z",
+  "redo_note": "Nothing is known to be wrong: run it again with the full review, so the page and build.py are tried in Docker.",
+  "riskTier": 2
+ },
+ "session3": {
+  "id": "01a29b9c-c023-7490-92e5-6168b44626f7",
+  "started_utc": "2026-12-22T02:37:50.699Z",
+  "note": "Every list on a page ends with the line 'Take one, leave one.'",
+  "base_usd": 1.838163,
+  "ended_utc": "2026-12-22T02:40:44.429Z",
+  "result": "Session over: 1 failed, 2 need you. CHF 0.50 (books full review sent back grade 84 -> retry card; footer asked 3 questions; reviewer failed: The run changed no file)"
+ },
+ "line15": {
+  "running_seen": "2026-12-22T02:38:09.761Z",
+  "cancel_pressed": "2026-12-22T02:40:07.818Z",
+  "status_left_running_s": 11.639,
+  "words": "Drops it. Its run stops and its changes are removed; Undo restores them unless the files changed.",
+  "moved": "(none)"
+ },
+ "session4": {
+  "id": "01a29ba4-0837-7515-94e4-a649c28ce916",
+  "started_utc": "2026-12-22T02:45:47.882Z",
+  "note": "Every list on a page ends with the line 'Take one, leave one.'",
+  "base_usd": 2.472758
+ },
+ "line15b": {
+  "running_seen": "2026-12-22T02:45:53.774Z",
+  "cancel_pressed": "2026-12-22T02:47:30.536Z",
+  "status_left_running_s": 31.312,
+  "words": "Drops it. Its run stops and its changes are removed; Undo restores them unless the files changed.",
+  "moved": "Cancelled \"the footer should show the year\": its run stopped and its changes are removed; Undo restores them unless the files changed. Undo In Changes"
+ },
+ "session5": {
+  "id": "01a29ba7-e13e-71f3-b393-45b6b86d57d0",
+  "started_utc": "2026-12-22T02:50:00.031Z",
+  "note": "Every list on a page ends with the line 'Take one, leave one.'",
+  "base_usd": 2.919144,
+  "ended": "2026-12-22T02:57:33Z",
+  "summary": "Session over: 1 done, 1 needs you. CHF 0.98."
+ },
+ "partC_updated": "2026-12-22T03:09:42Z",
+ "how_task_after_accept": {
+  "status": "done",
+  "label": "Accepted · waiting for you to merge",
+  "pr": 80,
+  "merged": false
+ },
+ "partD_tasks": {
+  "l21-t1": {
+   "id": "01a29bc4-2b5e-722e-a3ba-e5b9bc7b144c",
+   "title": "Add swap/rules.html with the shelf rules",
+   "created_utc": "2026-12-22T03:20:57.062Z"
+  },
+  "l22-t2": {
+   "id": "01a29bc5-7cea-755d-8801-17d6d0f4a910",
+   "title": "Add swap/faq.html with common questions",
+   "created_utc": "2026-12-22T03:22:23.457Z"
+  },
+  "l22-t3": {
+   "id": "01a29bc5-93d4-7315-9e28-e9292ffd0aec",
+   "title": "Add swap/donate.html: which books we take",
+   "created_utc": "2026-12-22T03:22:29.356Z"
+  },
+  "l23-t4": {
+   "id": "01a29bcc-fb44-72f7-b91b-df55f88ea3df",
+   "title": "Add swap/volunteers.html: how to help with the shelf",
+   "created_utc": "2026-12-22T03:30:34.574Z",
+   "pr": 88
+  },
+  "l24-t5": {
+   "id": "01a29bcd-130c-72bb-8655-a2eae61a831a",
+   "title": "Add swap/contact.html: how to reach us",
+   "created_utc": "2026-12-22T03:30:40.713Z",
+   "pr": 89
+  },
+  "l26-a": {
+   "id": "01a29bde-1fd8-77b7-ae5e-4496cfc38ea5",
+   "title": "Change the home page heading to 'Stairwell book swap'",
+   "created_utc": "2026-12-22T03:49:18.052Z",
+   "pr": 92
+  },
+  "l26-b": {
+   "id": "01a29bde-36cd-7548-8a68-39dd5d5f82d1",
+   "title": "Change the home page heading to 'Book swap shelf, house 12'",
+   "created_utc": "2026-12-22T03:49:23.932Z",
+   "pr": 93,
+   "pr_redo": 94
+  },
+  "l27-takeout": {
+   "id": "01a29be4-7821-7205-84f9-cff40b02f783",
+   "title": "That takes the work of \"Change the home page heading to 'Stairwell book swap'\"…",
+   "made_by": "chat",
+   "pr": 95
+  }
+ },
+ "partD_sessions": {
+  "l21": {
+   "id": "01a29bc4-737e-77fd-987c-399305bff515",
+   "started_by_driver": true,
+   "note": "Every list on a page ends with the line 'Take one, leave one.'",
+   "base_usd": 4.156063,
+   "at": "2026-12-22T03:21:13.145Z",
+   "hit": {
+    "type": "critic.review_started",
+    "at": "2026-12-22T03:21:34.645Z"
+   },
+   "pressed_utc": "2026-12-22T03:21:35.254Z",
+   "kind": "now",
+   "end_status": "killed",
+   "ended_utc": "2026-12-22T03:21:37.212Z",
+   "stopReason": "you"
+  },
+  "l22a": {
+   "id": "01a29bc6-3d75-77db-ba9d-afe1519cfb56",
+   "started_by_driver": true,
+   "note": "Every list on a page ends with the line 'Take one, leave one.'",
+   "base_usd": 4.191184,
+   "at": "2026-12-22T03:23:10.365Z",
+   "hit": {
+    "type": "critic.review_started",
+    "at": "2026-12-22T03:23:15.558Z"
+   },
+   "pressed_utc": "2026-12-22T03:23:15.889Z",
+   "kind": "after",
+   "end_status": "stopped",
+   "ended_utc": "2026-12-22T03:23:28.511Z",
+   "stopReason": "stopped_by_message"
+  },
+  "l22b": {
+   "id": "01a29bc7-c352-71fd-81b5-e7358a6a4ce3",
+   "started_by_driver": true,
+   "note": "Every list on a page ends with the line 'Take one, leave one.'",
+   "base_usd": 4.238873,
+   "at": "2026-12-22T03:24:50.238Z",
+   "hit": {
+    "type": "task.started",
+    "at": "2026-12-22T03:25:02.600Z"
+   },
+   "pressed_utc": "2026-12-22T03:25:07.952Z",
+   "kind": "all",
+   "end_status": "killed",
+   "ended_utc": "2026-12-22T03:25:09.812Z",
+   "stopReason": "stop_all"
+  },
+  "l22c": {
+   "id": "01a29bc9-64f2-74e7-962e-74e311a12167",
+   "started_utc": "2026-12-22T03:26:36.735Z",
+   "via": "Ctrl+K palette",
+   "note": "Every list on a page ends with the line 'Take one, leave one.'",
+   "base_usd": 4.269623,
+   "allow_pressed": "2026-12-22T03:26:20.718Z",
+   "refused_words": "",
+   "quit_review_task": "01a29bc5-7cea-755d-8801-17d6d0f4a910",
+   "quit_review_started": "2026-12-22T03:26:59.955Z",
+   "usd_at_quit": 4.298887
+  },
+  "l23b": {
+   "id": "01a29bce-6dd9-73da-9d58-f73b7f90bf2a",
+   "started_utc": "2026-12-22T03:32:06.681Z",
+   "note": "Every list on a page ends with the line 'Take one, leave one.'",
+   "base_usd": 4.412746,
+   "review_started": "2026-12-22T03:32:29.143Z",
+   "quit_exit": 0,
+   "usd_after_quit": 4.45712
+  },
+  "l23c": {
+   "id": "01a29bd1-43d3-7601-bf5a-15e7e9ea3cab",
+   "started_utc": "2026-12-22T03:35:12.521Z",
+   "note": "Use short sentences.",
+   "base_usd": 4.45712,
+   "crash_utc": "2026-12-22T03:35:44.855Z",
+   "crash_pid": 25692,
+   "contact_started": "2026-12-22T03:35:40.798Z"
+  },
+  "l24c": {
+   "id": "01a29bd6-3308-7249-aa3d-092e07ae644b",
+   "started_utc": "2026-12-22T03:40:35.914Z",
+   "note": null,
+   "base_usd": 4.5269
+  },
+  "l25r": {
+   "id": "01a29bdc-9a30-7168-adf1-891747140519",
+   "started_utc": "2026-12-22T03:47:35.547Z",
+   "note": null,
+   "base_usd": 4.611853
+  },
+  "l26": {
+   "id": "01a29bde-8338-7595-8b99-6d71e15d5387",
+   "started_utc": "2026-12-22T03:49:40.742Z",
+   "note": null,
+   "base_usd": 4.703477
+  },
+  "l26r": {
+   "id": "01a29be0-9205-718a-bad9-de3486787e86",
+   "started_utc": "2026-12-22T03:51:55.616Z",
+   "note": null,
+   "redo_note": "Keep 'Stairwell book swap' and add 'house 12' below it.",
+   "base_usd": 4.847713
+  },
+  "l27t": {
+   "id": "01a29be5-0739-70d7-ae13-e5df21972d07",
+   "started_utc": "2026-12-22T03:56:38.219Z",
+   "note": null,
+   "base_usd": 4.924256
+  }
+ },
+ "ledger_totals": {
+  "r1_usd": 5.178614,
+  "step4_usd": 9.811157,
+  "part_e_usd": 0.169414,
+  "at": "2026-12-22T05:10:06.018Z"
+ },
+ "partD_merges": {
+  "m77": {
+   "n": 77,
+   "pressed": "2026-12-22T03:43:23.193Z",
+   "answers": [
+    "+2048 ms Merging #77 as it is on GitHub now.",
+    "+3584 ms Merging #77 as it is on GitHub now. | Merging…",
+    "+9212 ms Merged #77."
+   ],
+   "github": {
+    "state": "closed",
+    "merged_at": "2026-12-22T03:43:29Z"
+   }
+  },
+  "m84": {
+   "n": 84,
+   "pressed": "2026-12-22T03:43:51.426Z",
+   "answers": [
+    "+2056 ms Merging #84.",
+    "+3078 ms Merging #84. | Merging…",
+    "+7669 ms Merged #84."
+   ],
+   "github": {
+    "state": "closed",
+    "merged_at": "2026-12-22T03:43:56Z"
+   }
+  },
+  "m85": {
+   "n": 85,
+   "pressed": "2026-12-22T03:44:11.006Z",
+   "answers": [
+    "+10697 ms Merging #85.",
+    "+14712 ms #85 is not merged yet: the row below says why."
+   ],
+   "github": {
+    "state": "open",
+    "merged_at": null
+   }
+  },
+  "m81": {
+   "n": 81,
+   "pressed": "2026-12-22T03:45:15.736Z",
+   "answers": [
+    "+3059 ms  | ERROR #79 changed after the review: look at the new commits, then merge it yourself on GitHub, or redo the task from its row in Tasks."
+   ],
+   "github": {
+    "state": "open",
+    "merged_at": null
+   }
+  }
+ },
+ "merge_mode": {
+  "value": "after_review",
+  "set_utc": "2026-12-22T03:46:56.813Z"
+ },
+ "partD_line27": {
+  "pressed": "2026-12-22T03:54:12.052Z",
+  "revert_pr": null
+ },
+ "partD_judged": {
+  "R1-15": "fail",
+  "R1-16": "fail",
+  "R1-17": "partial",
+  "R1-18": "fail",
+  "R1-19": "pass (no helper ran; send-back lessons listed and used)",
+  "R1-20": "fail",
+  "R1-21": "fail (Open folder not judged: no file manager on this container)"
+ },
+ "partE": {
+  "project_id": "01a29c20-3de5-7240-8a3d-ecbd69f7ca88",
+  "name": "watch-check",
+  "folder": "/home/frp/fr4-work/watch-check",
+  "created_utc": "2026-12-22T05:01:28.381Z",
+  "plan_request": "01a29c20-8cd2-7298-b51e-c9574286ddbb",
+  "plan_rejected_utc": "2026-12-22T05:01:59.662Z",
+  "tasks": {
+   "step1": {
+    "id": "01a29c21-6579-724a-9b90-cf52d4349621",
+    "title": "Add a heading \"Club notes\" to index.html.",
+    "created_utc": "2026-12-22T05:02:46.801Z",
+    "riskTier": 1
+   },
+   "step19": {
+    "id": "01a29c24-2b8e-7740-96bb-299d9aece5d5",
+    "title": "Add a short footer line to index.html.",
+    "created_utc": "2026-12-22T05:05:48.604Z",
+    "riskTier": 1
+   },
+   "step2": {
+    "id": "01a29c25-993a-7162-8cfd-d453d889b3e0",
+    "title": "Add a field \"room\" to every entry in data.json.",
+    "created_utc": "2026-12-22T05:07:22.227Z",
+    "riskTier": 1
+   }
+  },
+  "sessions": {
+   "step1": {
+    "id": "01a29c21-a8cd-7456-ba0c-2cda89dd0ffe",
+    "started_utc": "2026-12-22T05:03:01.241Z",
+    "base_usd": 5.044473,
+    "ended_utc": "2026-12-22T05:03:19.910Z"
+   },
+   "step1b": {
+    "id": "01a29c23-68e9-74e4-b5b4-0fac9c0953c2",
+    "started_utc": "2026-12-22T05:04:55.977Z",
+    "base_usd": 5.095521,
+    "ended_utc": "2026-12-22T05:05:16.647Z"
+   },
+   "step19": {
+    "id": "01a29c24-4c5a-774c-bfef-7db2e4cd7666",
+    "started_utc": "2026-12-22T05:05:54.189Z",
+    "base_usd": 5.138503,
+    "ended_utc": "2026-12-22T05:06:08.891Z"
+   },
+   "step2": {
+    "id": "01a29c25-b9d9-73dd-ad1a-deee8f722d2e",
+    "started_utc": "2026-12-22T05:07:27.769Z",
+    "base_usd": 5.168317,
+    "ended_utc": "2026-12-22T05:07:32.374Z"
+   }
+  },
+  "judged": {
+   "R1-00": "fail",
+   "R1-05": "not_judged (needs R1-00, which failed; runs[R1].stops)"
+  },
+  "steps": {
+   "project": "01a29c20-3de5-7240-8a3d-ecbd69f7ca88 made 05:01:28Z, plan rejected 05:01:52Z, USD 0.035273",
+   "step1": "coder: every path refused, 'I made no changes'; review needs you grade 10; no 'See what was checked'; USD 0.051048; way round once (answered the card with the folder path): 'This run has no worktree, and every path I tried was refused', USD 0.042982",
+   "step19": "same denial; row 'Needs your answer' (not 'Reviewed'); Reviews tab has no 'writes into the project's files'; USD 0.029814",
+   "step2": "same denial; coder asked a question at once; no review; no finding; USD 0.010297",
+   "step4": "not tried: nothing was measured or written to persist across a restart",
+   "step3": "not tried: needs a driver commit (hard rule 6) and a check that runs; no check runs on this route",
+   "step5": "not tried: the watch never runs on this route; a committed test (rule 6) would never be run"
+  },
+  "folder_sha256_data_json": "c8150d2d767a777db304f858c42c6dd62119b50c5eeb7ba0b9c4a6f7ef80a30c (unchanged after every run)",
+  "open_cards": "3 Inbox question cards of watch-check (steps 1, 19, 2) left as they are",
+  "usd": 0.169414,
+  "ended_utc": "2026-12-22T05:10:06.016Z"
+ }
+}
