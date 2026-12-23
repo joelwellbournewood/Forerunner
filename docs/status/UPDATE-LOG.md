@@ -1875,6 +1875,31 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   folder. Click **Put it back**: they return. New project with `C:\` as the link: it is refused, and
   says why.
 
+### U-124 The installed app, used as its owner will use it
+
+- **Status:** open.
+- **Found:** 2026-12-23, by the agent: the installed Linux app with the real Claude, a bookshop's website
+  in a folder and a reading club on GitHub, from the first start to finished and merged work.
+- **What worked:** installing, updating over the version before, setup, quitting and starting again, a crash and
+  Continue, a budget that stops to the cent, taking work out and putting it back, the Timeline, Chat's
+  answers from the records, and tasks on GitHub that were done, reviewed and merged by themselves.
+- **What did not:** the plan asked for the opening hours that stood in a file of the folder, and Chat could
+  not open that file; "the work starts once you answer its questions" started nothing; Continue offered too
+  little three times; a $0.18 script cost $1.43, sent back for old tests that disturb each other and an old
+  sentence in a document; a folder had to be typed; a closed card stayed in the open window; "Add a task
+  with full review: ..." was added with a light one; the setup spoke of GitHub as if every project needs it.
+- **Fix ([ADR 0132](../decisions/0132-what-is-already-there-is-read-and-chance-sends-nothing-back.md)):** all of the
+  above. Left for W7: a test file the coder puts beside a website's pages, and estimates that are still too
+  low or too high.
+- **Tests:** `packages/runtime/test/project-files-read.test.ts`, `start-owed.test.ts`,
+  `failed-before-task.test.ts`, `session-budget-card.test.ts`, `continuity-budget.test.ts`, `estimates.test.ts`;
+  `packages/critic/test/critic.test.ts`; `packages/commands/test/intent.test.ts`;
+  `apps/ui/test/home.test.tsx`, `shell-commands.test.ts`; `apps/desktop/src-tauri/src/folder.rs`.
+- **Check in the app:** New project, **Choose folder...**, a folder with a text file that holds some facts. The
+  plan uses them and does not ask for them. Approve it and answer its questions: the work starts with the
+  last answer. Ask Chat "what does <the file> say?". Give a session $0.05: its card's Continue names an
+  amount that finishes the task.
+
 ### U-123 One page shows a project's whole story
 
 - **Status:** open.

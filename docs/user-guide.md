@@ -908,9 +908,11 @@ the app was closed meanwhile, with no card; after about a day of waiting (the ch
 running, or GitHub not answering) it is left to you with a card that says which. A merge that
 waits for you always says why.
 
-**A project in a folder of yours.** Type a folder's full path under **Repository link** in New
-project (such as `C:\Users\you\Documents\Bookshop`) and the agents work right in that folder: you
-see their changes there as they make them, and nothing goes to GitHub.
+**A project in a folder of yours.** In New project press **Choose folder...**, or type the folder's
+full path under **Folder or GitHub repository** (such as `C:\Users\you\Documents\Bookshop`), and the
+agents work right in that folder: you see their changes there as they make them, and nothing goes to
+GitHub. The plan is made with what is already in the folder, so notes you keep there are read too (a file
+whose name says it holds a password or a key is never opened).
 
 - What goes in the folder is the work itself, and the documents of the plan you approved (under
   `docs`; the plan's card says so). Forerunner adds nothing of its own. If you use git there

@@ -136,6 +136,16 @@ Verification (ADR 0104, `types.ts`):
   failing tests beside old ones are the finding, by name; the same tests with another reason
   (`before.otherWay`) are told as "it failed before this task too, but in another way" and count.
   Test: `test/before-task.test.ts`.
+- **A check that fails now and then** (ADR 0132 item 5). The runtime ran a failed required check again on
+  the same files (runtime.md). `CheckResultEvidence.unsteady` stands on a run that passed after one that
+  failed only on old tests the task did not change: no finding; the evidence says "failed on an earlier
+  run of the same files ...; hold it against the work only if what it changed can explain it", and the
+  review row has `unsteady` for the task's drawer. `comesAndGoes` stands on a failure that passed when run
+  again and may be the task's: the finding asks for a check that passes every time.
+- **What was out of date before the task** (ADR 0132 item 6). The model's `doc_drift` is a medium finding,
+  except when it accepts the work and `olderDrift` reads in its words that the drift is older than the
+  task: then it is low. The code's own drift check has no such exception. Test: `test/critic.test.ts`
+  "a doc that was out of date before the task".
 - **What the work really ran** (ADR 0130 item 8). `ReviewEvidence.ran` holds the commands the task's runs
   since its last review ran, each with its exit and what it answered (its beginning and its end), from the
   audit log, and `earlierReports` what the runs before the last one reported. Both are sections of the

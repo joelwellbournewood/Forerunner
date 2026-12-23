@@ -870,3 +870,8 @@ subscription's usage resets", the 100% stop's words for a paused card that does 
 line nothing waits, so point 3 now gives the person's own step. The notification cut the
 sentence at its 140 characters, and a month past its cap let the project's line speak (point 1);
 both are fixed with the words.
+
+### Amended 2026-12-23 ([ADR 0132](0132-what-is-already-there-is-read-and-chance-sends-nothing-back.md), item 3)
+
+Continue on a pause's card offers what finishing takes: the work that is left or one tidy stop, whichever is
+more, and the review's most expensive call.

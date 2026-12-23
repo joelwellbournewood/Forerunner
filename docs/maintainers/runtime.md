@@ -3614,6 +3614,14 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   its lock file held, or when the task is there to repair the check (`isRepairOf`: its title or outcome says
   so, or it names the failing test or its file). `r.before` holds the comparison (critic.md); the check's
   output ends with what the run before the task showed. Test: `test/failed-before-task.test.ts`.
+- **A failed check runs again on the same files** (ADR 0132 item 5; `loop/unsteady-check.ts`,
+  `runAgainIfFailed`), before the comparison above, for the marker checks and for those
+  `watchedCheckRunner` runs. Every failing test in a file outside the task's `changedFiles`, by the file its
+  runner names, and no task that is there to repair or steady it: up to two more runs, and one that passes
+  is the check's result, with `unsteady.tests` and a line in its output. Else one more run, and a pass only
+  marks the failure (`comesAndGoes`). Not run again: a check that is not required, one that did not end by
+  itself or could not start (126, 127), and one that took over three minutes. Test:
+  `test/failed-before-task.test.ts` "a check that fails only now and then".
 - **Other languages' tests** (C-3, ADR 0110). `markerChecks` finds Python test files (`test_*.py`,
   `*_test.py`: `python3 -m pytest -q -p no:cacheprovider`, else `python3 -m unittest discover`
   for unittest tests), `Cargo.toml` (`cargo test --offline`, `CARGO_TARGET_DIR` under
@@ -5832,7 +5840,9 @@ in one project cancelled a task in another. Now:
 - **Read-only tools** (`src/conversation/read-tools.ts`): `tasks_list`, `task_get` (a task's
   runs, reports, files, review and cards, from `taskDetail`), `session_last` (the project's kept
   result; where none is kept, the newest session of the timeline, so "has had no session yet" is only said
-  when the list has none), `files_list`.
+  when the list has none), `files_list`, `file_read` (ADR 0132: one file of the project's folder by its path
+  or name, in parts, `loop/folder-read.ts`: nothing outside the folder, no link, no key file, `redact` on
+  the rest; the planning call gets the same folder's list and main texts as data, `planFilesBlock`).
   They change nothing, so they are plain tools (action class `read`), not registry commands:
   no change card, no change log row. A project a call names is found among the person's own
   (`scopeOf`), and the conversation's project is read through the same scope; another person's
@@ -13938,6 +13948,10 @@ starts, and a computer that stops being seen sends none, so the bar, Home and th
 - `GET /events` pokes `rt.running` on each heartbeat (every 15 s; the list goes out only when it
   changed, as before), and the session stream above pokes it when where its session runs changes
   ("" here, "seen" or "gone" elsewhere), so the bar turns with the page.
+- `GET /events` compares the inbox's open cards with those the window was told after each session event and
+  at each heartbeat, and sends `inbox.changed` when one is gone or new (ADR 0132 item 8: a pause's card
+  withdrawn because a new session took its task stood in the open window for 20 minutes). Test:
+  `session-budget-card.test.ts`.
 - The run indicator (`running` in compose.ts) remembers where each listed session ran when it last
   sent the list; a session whose place changed (or that is first listed as gone) emits `project`
   for its project after `run.changed`, so the project card, the Tasks tab and the Overview read
