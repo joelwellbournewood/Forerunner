@@ -499,7 +499,7 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
     await moneyHolds(w, sessionId, task.id);
   });
 
-  it("a daemon composed with no choice offers helpers (the default, HL-22): the coder asks one and it is booked; FORERUNNER_HELPERS=0 when the daemon starts leaves them off and nothing starts", async () => {
+  it("a daemon composed with no choice offers helpers (the default, HL-22): the coder asks one and it is booked", async () => {
     const on = await world({ offered: "default" });
     const task = await coderTask(on);
     const sessionId = await runSession(on);
@@ -511,15 +511,23 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
       "coder-helper",
     ]);
     await moneyHolds(on, sessionId, task.id);
-    // Any other value than 0 is not a way to switch them off: "1" and "true" keep the default.
-    for (const value of ["1", "true"]) {
+  });
+
+  // Each value is a daemon of its own: five in one test took 21 seconds on GitHub's Windows.
+  it.each(["1", "true"])(
+    'FORERUNNER_HELPERS="%s" is no way to switch helpers off: the default stays',
+    async (value) => {
       const kept = await world({ offered: "default", env: { FORERUNNER_HELPERS: value } });
       const keptTask = await coderTask(kept);
       await runSession(kept);
       const keptRuns = await kept.rt.store.run.forTask(keptTask.id);
       expect(keptRuns.filter((r) => r.parent_run_id !== null)).toHaveLength(1);
-    }
-    for (const value of ["0", " 0 "]) {
+    },
+  );
+
+  it.each(["0", " 0 "])(
+    'FORERUNNER_HELPERS="%s" when the daemon starts leaves helpers off, and nothing starts',
+    async (value) => {
       const off = await world({ offered: "default", env: { FORERUNNER_HELPERS: value } });
       const offTask = await coderTask(off);
       const offSession = await runSession(off);
@@ -528,8 +536,8 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
       for (const c of offCalls) expect(offered(c)).not.toContain("ask_helper");
       await nothingStarted(off, offSession, offTask.id);
       await moneyHolds(off, offSession, offTask.id);
-    }
-  });
+    },
+  );
 });
 
 type Hook = (input: Record<string, unknown>) => Promise<Record<string, unknown>>;
