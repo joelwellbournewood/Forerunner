@@ -437,3 +437,7 @@ it. Decided:
    those answer what the model proposed ("Shall I add the criterion?", then "go ahead with
    that"), and read as the paused task's Resume they asked about a task the line never meant.
    They keep the guard's "Nothing changed, ...". A title after "go ahead" still counts.
+
+### Amended 2026-12-23 ([ADR 0132](0132-what-is-already-there-is-read-and-chance-sends-nothing-back.md), item 1)
+
+Chat reads the files of a project's folder too (`file_read`), as data like every other record.

@@ -387,3 +387,104 @@ describe("Cancel task on a paused task's card (budget-resume)", () => {
     expect(after.outcome).toBe('"Long appendix" was cancelled. "Index of the appendix" is stuck.');
   }, 60_000);
 });
+
+/**
+ * ADR 0132: the installed app, 2026-12-23. A session of $0.06 said it "works until that budget is
+ * used" and stopped before its first step; "Continue ($0.08 more)" was then offered twice for a
+ * run whose own line said "too little for a tidy stop".
+ */
+describe("a session too small for the task's steps", () => {
+  it("Continue offers what three steps and the review's call take, not the same small amount again", async () => {
+    const clock = new SimulatedClock("2026-12-23T09:58:00Z");
+    const home = mkdtempSync(join(tmpdir(), "fr-small-budget-"));
+    // Its first step costs about what the session may spend, so the next one is refused.
+    const model = new FakeProvider({
+      clock,
+      latency: "none",
+      onNoMatch: "echo",
+      replies: [
+        submitReply({}, { times: Number.POSITIVE_INFINITY }),
+        closingReply(),
+        toolReply("list_dir", { path: "." }, "Looking at the folder first.", {
+          when: { lastUserIncludes: "History page" },
+          usage: { input_tokens: 14_000, output_tokens: 100 },
+        }),
+      ],
+    });
+    const { rt, req } = await compose(home, clock, model);
+    try {
+      const post = async (path: string, body: Json) =>
+        (await (await req(path, { method: "POST", body: JSON.stringify(body) })).json()) as Json;
+      const project = await post("/projects", { name: "Bookshop", goal: "A site" });
+      const task = await post(`/projects/${String(project.id)}/tasks`, {
+        title: "History page",
+        outcome: "history.html holds the street's history.",
+        acceptanceCriteria: ["history.html exists"],
+        priority: "high",
+        status: "ready",
+        dependsOn: [],
+        specialist: "coder",
+        riskTier: 1,
+      });
+      // Estimated far below its steps, as the walk's page was.
+      await rt.store.task.patch(String(task.id), { est_cost_usd_micro: 1_000 });
+      const started = await post("/sessions", {
+        agentId: rt.agent.id,
+        projectId: project.id,
+        trigger: "manual",
+        budgetUsdMicro: 20_000,
+      });
+      const sessionId = String((started.session as Json).id);
+      const card = await waitFor(
+        async () =>
+          ((await (await req("/inbox")).json()) as { requests: Json[] }).requests.find(
+            (r) => r.taskId === task.id && r.status === "open",
+          ),
+        async () => JSON.stringify(await rt.store.task.mustGet(String(task.id))),
+      );
+      const said = (await rt.store.event.list(sessionId, 0, 200))
+        .map((e) => String((e.payload as Json).text ?? ""))
+        .find((t) => t.startsWith("This run may spend"));
+      const label = String((card.choices as Json[])[0]?.label);
+      expect(said).toContain("too little for a tidy stop");
+      // Without the floor: "Continue ($0.04 more)", from the estimate's rest alone.
+      expect(label).toBe("Continue ($0.07 more)");
+
+      // The next Start takes the task without Continue, which closes the card: an open window is
+      // told at once (before, its badge and Home kept the card until the app was started again).
+      const stream = await req("/events");
+      const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+      const counts: number[] = [];
+      let text = "";
+      const listening = (async () => {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) return;
+          text += new TextDecoder().decode(value);
+          const frames = text.split("\n\n");
+          text = frames.pop() ?? "";
+          for (const f of frames)
+            if (f.includes("event: inbox.changed"))
+              counts.push(
+                (JSON.parse(/^data: (.*)$/m.exec(f)?.[1] ?? "{}") as { needsYouCount: number })
+                  .needsYouCount,
+              );
+        }
+      })().catch(() => undefined);
+      const seen = async () =>
+        `${counts.join(",")} ${(await rt.store.task.mustGet(String(task.id))).status}`;
+      await waitFor(async () => (counts.at(-1) === 1 ? true : undefined), seen);
+      await post("/sessions", {
+        agentId: rt.agent.id,
+        projectId: project.id,
+        trigger: "manual",
+        budgetUsdMicro: 3_000_000,
+      });
+      await waitFor(async () => (counts.at(-1) === 0 ? true : undefined), seen, 10_000);
+      await reader.cancel();
+      await listening;
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+});

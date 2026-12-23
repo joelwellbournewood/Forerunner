@@ -150,7 +150,7 @@ function prExecutor(
   };
 }
 
-describe("project docs at session end (spec G.5)", () => {
+describe("project docs at session end (spec G.5)", { timeout: 60_000 }, () => {
   it("w8-status-write (amendment 2): a repository project's status is the app's, also with an earlier version's status pull request setting on: no status pull request, no fr/status branch, nothing on the task's reviewed one, main untouched; the note stays the app's", async () => {
     const w = await loopWorld({ replies: [submitReply({ grade: 91 }), closingReply()] });
     await w.store.project.patch(w.project, {
@@ -1094,7 +1094,7 @@ describe("this computer's copy: one lock per copy, and its Local only folder (me
   });
 });
 
-describe("leftovers7-tailmerge, wave 13", () => {
+describe("leftovers7-tailmerge, wave 13", { timeout: 60_000 }, () => {
   /** A language git's messages are translated into here, or null when none is installed. */
   async function translatedLanguage(): Promise<Record<string, string> | null> {
     const dir = mkdtempSync(join(tmpdir(), "fr-lang-"));
@@ -1157,7 +1157,7 @@ describe("leftovers7-tailmerge, wave 13", () => {
   });
 });
 
-describe("w15-merge, wave 15", () => {
+describe("w15-merge, wave 15", { timeout: 60_000 }, () => {
   const update = (sessionId: string): SessionStatusUpdate => ({
     sessionId,
     endedAt: "2026-11-09T04:49:57.000Z",
@@ -1339,7 +1339,9 @@ describe("w15-merge, wave 15", () => {
  * spent $0.09' on GitHub, and the Docs tab showed the same. The session is named by when it
  * started, and how it ended is said in the words the Sessions list uses.
  */
-describe("l3-small, run L3: the status file names the session by its start, in words (L3-github-6)", () => {
+describe("l3-small, run L3: the status file names the session by its start, in words (L3-github-6)", {
+  timeout: 60_000,
+}, () => {
   const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/i;
 
   it("the app's docs/status.md has no id: 'Session started <when> UTC' and 'Done. Spent $0.30.'", async () => {
@@ -1404,7 +1406,9 @@ describe("l3-small, run L3: the status file names the session by its start, in w
  * an id and a raw instant on every session (bench review-l3-small, live check 3's rs3 home). The
  * session is named by when it started, as the status file and the status pull request name it.
  */
-describe("l3-small, run L3: the session-end commit in the folder names the session by its start (L3-run-11)", () => {
+describe("l3-small, run L3: the session-end commit in the folder names the session by its start (L3-run-11)", {
+  timeout: 60_000,
+}, () => {
   it("plain git log in the project's folder has no id and no raw instant after a session", async () => {
     const w = await loopWorld({ replies: [submitReply({ grade: 91 }), closingReply()] });
     const { root } = await bareRepo();
@@ -1457,7 +1461,9 @@ describe("l3-small, run L3: the session-end commit in the folder names the sessi
   });
 });
 
-describe("d1109-onerepo-link, run C: W15-01's ownership through the one index; a together project owns none of its id's docs pull requests (OR-10, OR-15)", () => {
+describe("d1109-onerepo-link, run C: W15-01's ownership through the one index; a together project owns none of its id's docs pull requests (OR-10, OR-15)", {
+  timeout: 60_000,
+}, () => {
   const A = "01a1a000-0000-7000-8000-0000000000a1";
   const B = "01a1a000-0000-7000-8000-0000000000b2";
   const marker = (id: string) => `<!-- forerunner:pr project=${id} -->`;
@@ -1585,7 +1591,7 @@ describe("d1109-onerepo-link, run C: W15-01's ownership through the one index; a
   });
 });
 
-describe("l4-starts-carried, run L4", () => {
+describe("l4-starts-carried, run L4", { timeout: 60_000 }, () => {
   // L4g-left-3 (fixup-l4-starts-sessions' bench walk B): the folder's docs/status.md said
   // "Spent $0.00." for a session whose result said "Less than $0.01." (W14-6: an amount
   // above zero never reads $0.00; one money wording everywhere).

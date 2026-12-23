@@ -65,6 +65,40 @@ export interface RunWrapUpLine {
   saveOnly: boolean;
 }
 
+/**
+ * ADR 0132: the least a run needs so it can work and still be told to wrap up in time: one step
+ * and the reserve kept to finish (`WRAP_UP_CALLS`). Below it a run has no warning (`saveOnly`):
+ * the Start check's figure for a budget too small, and the least a Continue adds.
+ */
+export function tidyRoomUsdMicro(stepUsdMicro: number): number {
+  // More than the steps themselves: at exactly their price the line is still `saveOnly`.
+  return stepUsdMicro > 0 ? (1 + WRAP_UP_CALLS) * stepUsdMicro + 1 : 0;
+}
+
+/**
+ * What a run keeps of a task's own budget for the review after it: the whole room, or nothing when
+ * that is more than half of what is left (`workRunCapOf` says why).
+ */
+export function reviewRoomKept(leftUsdMicro: number, reviewRoomUsdMicro: number): number {
+  const room = Math.max(0, Math.round(reviewRoomUsdMicro));
+  return room * 2 <= leftUsdMicro ? room : 0;
+}
+
+/**
+ * ADR 0132: what a task's own budget still has to hold for it to be finished and reviewed: its
+ * estimate left, at least a run that can be told to wrap up in time beside the room that run keeps
+ * for its review (`workRunCapOf`: the estimate's review part and one critic call's worst case).
+ */
+export function ownBudgetNeedUsdMicro(of: {
+  leftUsdMicro: number;
+  stepUsdMicro: number;
+  reviewPartUsdMicro: number;
+  reviewCallUsdMicro: number;
+}): number {
+  const least = tidyRoomUsdMicro(of.stepUsdMicro) + of.reviewPartUsdMicro;
+  return Math.max(of.leftUsdMicro, least) + of.reviewCallUsdMicro;
+}
+
 /** The wrap-up line of a run with this cap whose first call's worst case is `firstCallUsdMicro`. */
 export function wrapUpLineOf(capUsdMicro: number, firstCallUsdMicro: number): RunWrapUpLine {
   const first = Math.max(0, firstCallUsdMicro);
@@ -431,6 +465,15 @@ export class SessionBudget {
   wrapUpLineNow(runId: string): RunWrapUpLine | undefined {
     const line = this.runLines.get(runId);
     return line ? withoutRunState(lineAtStep(line, line.stepUsdMicro)) : undefined;
+  }
+
+  /**
+   * ADR 0132: what one step of the run may cost as it stood at its last call; its first call's
+   * worst case when that call was refused; 0 for a run never seen here.
+   */
+  stepWorstUsdMicro(runId: string): number {
+    const line = this.runLines.get(runId);
+    return line ? Math.max(line.stepUsdMicro, line.firstCallUsdMicro) : 0;
   }
 
   /**

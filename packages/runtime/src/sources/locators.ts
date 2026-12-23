@@ -184,7 +184,7 @@ function parseAnyHost(
  * POSIX path (`/home/me/site`, `//server/share`), a Windows path (`C:\Users\me\site`,
  * `C:/Users/me/site`, `\\server\share`), a `file:` address, a `~` path or a `./` or `../` path,
  * or anything this computer reads as an absolute path. A GitHub repository's name or address is
- * none of these. New project's "Repository link" takes either, and both are kept in
+ * none of these. New project's "Folder or GitHub repository" takes either, and both are kept in
  * `project.repos[0]`.
  */
 export function isFolderLink(text: string): boolean {

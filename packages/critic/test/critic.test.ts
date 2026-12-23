@@ -10,6 +10,7 @@ import { type ScriptedReply, textReply, toolReply } from "@forerunner/testenv";
 import { describe, expect, it, vi } from "vitest";
 import {
   MAX_EFFORT_TOKENS_CEILING,
+  olderDrift,
   REVIEW_TOKENS_PER_CALL,
   ruledSummary,
   VERDICT_ADJUSTED_AUDIT_TOOL,
@@ -803,6 +804,67 @@ describe("CriticService: rules in code", () => {
       expect(w.provider.calls).toHaveLength(0);
     } finally {
       await w.close();
+    }
+  });
+});
+
+describe("CriticService: a doc that was out of date before the task (ADR 0132)", () => {
+  const LIVE =
+    "docs/testing.md was updated for the new script and its tests. One sentence from before this task is still out of date: it says `node --test` runs only the kite tests.";
+
+  it("work the critic calls ready is accepted, and the old sentence is told", async () => {
+    const w = await world({ replies: [submitReply({ doc_drift: LIVE }), closingReply()] });
+    try {
+      const r = await w.critic.review(taskInput(w.ids.task, 2, baseEvidence()), w.ctx());
+      expect(r.verdict).toBe("accept");
+      const drift = r.findings.find((f) => f.description.startsWith("Doc drift: "));
+      expect(drift?.severity).toBe("low");
+      expect(drift?.requiredAction).toContain("before this task began");
+    } finally {
+      await w.close();
+    }
+  });
+
+  it("reads who left it out of date, and in doubt it was this task (the review of 2026-12-23)", () => {
+    for (const old of [
+      LIVE,
+      "docs/x.md was already out of date before this task: it names the old folder.",
+      "A pre-existing mismatch in docs/x.md: the list of scripts is in the wrong order.",
+      "The paragraph on hours predates this task and is outdated.",
+    ])
+      expect(olderDrift(old), old).toBe(true);
+    for (const ours of [
+      "docs/x.md still describes the page as it was before this task",
+      "docs/x.md was right before this task; now the list is out of date",
+      "docs/x.md shows the output from before this task",
+      "docs/x.md: a sentence from before this task is out of date, and the new option is missing",
+      "docs/x.md wasn't out of date before this task",
+      "The pre-existing section does not mention the new script",
+      "docs/x.md lists the flags there were before this change",
+      "The pre-existing table should name the new option",
+      // The second review, the same day.
+      "docs/prices.md has a line from before this change that gives euros; the page now shows dollars",
+      "The pre-existing section describes the old command name, which this task renamed",
+      "docs/usage.md predates this change and describes the old flag",
+      "A paragraph from before the change is now wrong because the script was renamed",
+      "README.md: the entry from before this task lists three commands, and there are now four",
+      "A stale line from before the change names the script this task moved",
+    ])
+      expect(olderDrift(ours), ours).toBe(false);
+  });
+
+  it("a doc this task left out of date still goes back, and so does one the critic does not call old", async () => {
+    for (const doc_drift of [
+      "docs/testing.md does not mention the new script",
+      "docs/testing.md is out of date; it was not out of date before this task",
+    ]) {
+      const w = await world({ replies: [submitReply({ doc_drift }), closingReply()] });
+      try {
+        const r = await w.critic.review(taskInput(w.ids.task, 2, baseEvidence()), w.ctx());
+        expect(r.verdict, doc_drift).toBe("revise");
+      } finally {
+        await w.close();
+      }
     }
   });
 });

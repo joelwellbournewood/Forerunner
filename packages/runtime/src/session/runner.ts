@@ -49,7 +49,12 @@ import {
   withoutNoActionGiven,
 } from "../daemon/task-words.ts";
 import type { AutonomyLevel } from "../enforcement/autonomy.ts";
-import { type OuterLine, SessionBudget } from "../enforcement/budget.ts";
+import {
+  type OuterLine,
+  ownBudgetNeedUsdMicro,
+  SessionBudget,
+  tidyRoomUsdMicro,
+} from "../enforcement/budget.ts";
 import type { KillSwitch } from "../enforcement/killswitch.ts";
 import type { SignedToken, TokenIssuer } from "../enforcement/token.ts";
 import {
@@ -5321,6 +5326,19 @@ export class SessionRunner {
                           waiting,
                           runItem,
                           pause.estimateLeftUncappedUsdMicro,
+                          { stepUsdMicro: budget.stepWorstUsdMicro(result.runId ?? "") },
+                        ),
+                      }
+                    : {}),
+                  // ADR 0132: at the session's budget or its specialist's limit, what the rest
+                  // takes to end tidily, its review's call included.
+                  ...(pause && result.budgetStop.source !== "task_budget"
+                    ? {
+                        finishUsdMicro: await this.finishRoomUsdMicro(
+                          waiting,
+                          runItem,
+                          pause.estimateLeftUncappedUsdMicro,
+                          budget.stepWorstUsdMicro(result.runId ?? ""),
                         ),
                       }
                     : {}),
@@ -5708,6 +5726,15 @@ export class SessionRunner {
     const leftOverRows = readyForResult.filter(
       (t) => !leftOutIds.has(t.id) && !leftToOthers.has(t.id) && !waitedForGitHub.has(t.id),
     );
+    // ADR 0132: one this session never took up (Continue names its own) may wait for Docker too.
+    const notTaken = leftOverRows.filter(
+      (t) => needsContainerSandbox(t) && !waitingForSandbox.some((w) => w.id === t.id),
+    );
+    if (notTaken.length && this.deps.sandboxGate) {
+      const now = await this.deps.sandboxGate.check().catch(() => null);
+      if (now && !now.ready)
+        waitingForSandbox.push(...notTaken.map((t) => ({ id: t.id, title: t.title })));
+    }
     const reviewKept: TaskRow[] = [];
     for (const t of leftOverRows)
       if (await reviewWaitsFor(store, t, this.reviewHere).catch(() => false)) reviewKept.push(t);
@@ -6723,8 +6750,9 @@ export class SessionRunner {
         ? fresh.est_cost_usd_micro
         : (item.wholeEstimateUsdMicro ?? item.estimateUsdMicro));
     const kept = await keptWorkFor(store, fresh);
-    const uncapped = estimateLeftUsdMicro(estimateUsdMicro, kept).usdMicro;
-    const left = { usdMicro: leftToPayUsdMicro(estimateUsdMicro, kept, fresh) };
+    const review = this.deps.planner.reviewPartOf?.(fresh);
+    const uncapped = estimateLeftUsdMicro(estimateUsdMicro, kept, review).usdMicro;
+    const left = { usdMicro: leftToPayUsdMicro(estimateUsdMicro, kept, fresh, review) };
     return {
       progress,
       ...(checks
@@ -6744,27 +6772,50 @@ export class SessionRunner {
 
   /**
    * d1116-budget-all (BA-5): what a task paused at its own budget needs beyond what is left of it,
-   * so one Continue lets it finish and be reviewed: its estimate left (`workUsdMicro`, uncapped;
-   * it holds the review part) plus one critic call's worst case, less what is left. For a review
-   * that waits, `review` gives the review part and the refused call's estimate: the review part
-   * plus the larger of that call and one call's worst case, less what is left. Never below 0.
+   * so one Continue lets it finish and be reviewed: `ownBudgetNeedUsdMicro` of its estimate left
+   * (`workUsdMicro`, uncapped; it holds the review part) and its steps, less what is left. For a
+   * review that waits, `of` gives the refused call's estimate: the review part plus the larger
+   * of that call and one call's worst case, less what is left. Never below 0.
    */
   private async needsAtTaskBudget(
     task: TaskRow,
     item: PlanItem,
     workUsdMicro: number,
-    review?: { refusedUsdMicro: number | null },
+    of: { stepUsdMicro: number } | { refusedUsdMicro: number | null } = { stepUsdMicro: 0 },
   ): Promise<number> {
     const fresh = (await this.deps.store.task.get(task.id).catch(() => undefined)) ?? task;
     const left = Math.max(0, fresh.budget_usd_micro - fresh.actual_cost_usd_micro);
     const worst =
       (await this.deps.critic?.reviewCallUsdMicro?.(fresh, item.specialist).catch(() => null))
         ?.worstUsdMicro ?? 0;
-    const needs = review
-      ? (this.deps.planner.reviewPartOf?.(fresh) ?? 0) +
-        Math.max(review.refusedUsdMicro ?? 0, worst)
-      : workUsdMicro + worst;
+    const part = this.deps.planner.reviewPartOf?.(fresh) ?? 0;
+    const needs =
+      "refusedUsdMicro" in of
+        ? part + Math.max(of.refusedUsdMicro ?? 0, worst)
+        : ownBudgetNeedUsdMicro({
+            leftUsdMicro: workUsdMicro,
+            stepUsdMicro: of.stepUsdMicro,
+            reviewPartUsdMicro: part,
+            reviewCallUsdMicro: worst,
+          });
     return Math.max(0, Math.round(needs - left));
+  }
+
+  /**
+   * ADR 0132: what a session (or one run) needs for the rest of a paused task: its estimate left,
+   * at least the three steps a run needs to be told to wrap up in time, and one critic call's
+   * worst case. The Start check asks the same of a budget too small for a first step.
+   */
+  private async finishRoomUsdMicro(
+    task: TaskRow,
+    item: PlanItem,
+    leftUsdMicro: number,
+    stepUsdMicro: number,
+  ): Promise<number> {
+    const worst =
+      (await this.deps.critic?.reviewCallUsdMicro?.(task, item.specialist).catch(() => null))
+        ?.worstUsdMicro ?? 0;
+    return Math.max(leftUsdMicro, tidyRoomUsdMicro(stepUsdMicro)) + worst;
   }
 
   /**
@@ -6953,7 +7004,12 @@ export class SessionRunner {
     const whole =
       this.deps.planner.wholeEstimateOf?.(task) ??
       (task.est_cost_usd_micro || task.budget_usd_micro || 500_000);
-    return leftToPayUsdMicro(whole, await keptWorkFor(this.deps.store, task), task);
+    return leftToPayUsdMicro(
+      whole,
+      await keptWorkFor(this.deps.store, task),
+      task,
+      this.deps.planner.reviewPartOf?.(task),
+    );
   }
 
   /**
@@ -8049,7 +8105,8 @@ export class StaticPlanner implements Planner {
         title: t.title,
         specialist: t.specialist ?? "coder",
         // `planEstimateUsdMicro` with the learned estimates, the task's own figure without.
-        estimateUsdMicro: reviewOnly ?? leftToPayUsdMicro(this.wholeEstimateOf(t), kept, t),
+        estimateUsdMicro:
+          reviewOnly ?? leftToPayUsdMicro(this.wholeEstimateOf(t), kept, t, this.reviewPartOf(t)),
       });
     }
     return {

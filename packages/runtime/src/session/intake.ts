@@ -55,6 +55,7 @@ import { SessionBudget } from "../enforcement/budget.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
 import { boundedPlanEstimate, taskSizeFactor } from "../estimates/model.ts";
 import { isProjectDocsPr, scaffoldBranchesOf } from "../loop/docs.ts";
+import { planFilesBlock } from "../loop/folder-read.ts";
 import { guideFactsOf, guideNameOf } from "../loop/guide.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
 import { linkedFolderHold, linkedFolderOf, projectFolderOf } from "../loop/project-folder.ts";
@@ -140,6 +141,7 @@ import {
   PERSON_SPECIALIST,
 } from "./person-questions.ts";
 import { waitForPlannedFiles } from "./plan-files.ts";
+import { keepStartOwed } from "./prepared-work.ts";
 import {
   applyProjectPlan,
   isShortBrief,
@@ -678,6 +680,15 @@ export interface IntakeDeps {
     project: ProjectRow,
   ) => Promise<{ announced: AnnouncedWork[]; merged: MergedWork[] } | null>;
   /**
+   * ADR 0132: the folder the plan is for, with what stands in it (the person's own folder, or
+   * this computer's copy of the repository, made first when there is none): the planning call is
+   * shown its files. Before, a plan for a folder with a half-made website asked for the opening
+   * hours that stood in a file there. Null, absent or a failure: planned from the brief alone.
+   */
+  projectFolder?: (
+    project: ProjectRow,
+  ) => Promise<{ root: string; what: string; skipTop?: readonly string[] } | null>;
+  /**
    * sk-carried-nc (W8j-pm5-phoneplan): each plan task's figure as the Inbox prices the card
    * (`planTaskViews` over the learned estimates; `planFiguresOf`), kept on the card as
    * `plan_figures` so the phone (the state service, which has no learned estimates) shows the
@@ -753,7 +764,8 @@ export type IntakePlanSize = "small" | "full";
 
 /**
  * The plan size a draft asks for (design §3.3, ADR 0103): small for a project without a
- * repository whose brief is short (`isShortBrief`: a sentence or two, no list), or one the
+ * repository (one linked to a folder too) whose brief is short (`isShortBrief`: a sentence or
+ * two, no list), or one the
  * person put in small-project mode; else what the brief needs. Only the request changes: the
  * project is not put in small-project mode, so a task that names no tier keeps light review and
  * the critic reviews a small plan's code tasks (the owner's decision of 2026-11-01; the first
@@ -764,7 +776,7 @@ export function intakePlanSize(
   brief: string,
 ): IntakePlanSize {
   if (project.small_project_mode) return "small";
-  return project.repos.length === 0 && isShortBrief(brief) ? "small" : "full";
+  return !repoRefOf(project.repos[0]) && isShortBrief(brief) ? "small" : "full";
 }
 
 /**
@@ -2404,6 +2416,7 @@ export class IntakeService {
         truncated,
         ask.size,
         ask.planOnly ?? null,
+        await this.filesFor(project),
       );
       // skills-agents (SK-26): each specialist's skills on in the project, by name, so the plan
       // can say which a task gets; no section when no specialist has one. F20 fixup: kept for the
@@ -2832,12 +2845,27 @@ export class IntakeService {
     };
   }
 
+  /** ADR 0132: what the project's folder holds now; nothing when it is empty or cannot be read. */
+  private async filesFor(project: ProjectRow): Promise<string[]> {
+    try {
+      const folder = await this.deps.projectFolder?.(project);
+      return folder ? planFilesBlock(folder.root, folder) : [];
+    } catch (e) {
+      this.logger.warn("the plan is made without the project's files: they could not be read", {
+        projectId: project.id,
+        error: errorMessage(e),
+      });
+      return [];
+    }
+  }
+
   private userMessage(
     project: ProjectRow,
     brief: string,
     truncated: boolean,
     size: IntakePlanSize,
     planOnly: PlanOnly | null = null,
+    files: readonly string[] = [],
   ): string {
     const repos = project.repos.length ? project.repos.join(", ") : "none";
     const lines = [
@@ -2865,6 +2893,7 @@ export class IntakeService {
         "BRIEF>>>",
       );
     }
+    if (files.length) lines.push("", ...files);
     if (planOnly) {
       // OR-08: what the project already has, quoted as data (titles are the person's and the
       // agents' words), so the plan adds only new work.
@@ -3005,15 +3034,23 @@ export class IntakeService {
         // "Approve and start" (design §3.3): the first session of the approved plan starts now
         // (or after the session that runs), as the person's own start (S-1, ADR 0118); the card
         // records it for its Done line.
-        await recordStart(
-          store,
-          row.id,
-          await startForPerson(store, this.deps.start, {
-            agentId: this.deps.agent.id,
-            projectId: project.id,
-            reason: "you approved the plan",
-          }),
-        );
+        const became = await startForPerson(store, this.deps.start, {
+          agentId: this.deps.agent.id,
+          projectId: project.id,
+          reason: "you approved the plan",
+        });
+        await recordStart(store, row.id, became);
+        // ADR 0132: all of its work waits on the person's answers: the last one starts it, as
+        // the card says.
+        if (became === "nothing_to_run") {
+          const ids = ((await store.humanRequest.get(row.id))?.change_card as JsonObject | null)
+            ?.task_ids;
+          if (Array.isArray(ids))
+            await keepStartOwed(store, project.id, {
+              since: this.deps.clock.nowIso(),
+              tasks: ids.filter((id): id is string => typeof id === "string"),
+            });
+        }
       } catch (e) {
         if (e instanceof ForerunnerError && e.details.reason === "applied_elsewhere") {
           // Another producer (the other install's sync) marked the row first; its transaction

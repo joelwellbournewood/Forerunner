@@ -136,6 +136,22 @@ Verification (ADR 0104, `types.ts`):
   failing tests beside old ones are the finding, by name; the same tests with another reason
   (`before.otherWay`) are told as "it failed before this task too, but in another way" and count.
   Test: `test/before-task.test.ts`.
+- **A check that fails now and then** (ADR 0132 item 5). The runtime ran a failed required check again on
+  the same files, and on the project as it was before the task (runtime.md). `compareWithRuns` takes several
+  runs of that project together: the same failure only when every test that failed now failed in one of them,
+  for a reason one of them gave, and no more failed than in the run most like it (`countsLike`: the runs'
+  failures are never added up); a run that names no test (`failedTests`) proves nothing. The runtime asks this
+  of every failed run of the task's files, each by itself.
+  `CheckResultEvidence.unsteady` stands on a run that passed after one that failed that way: a low finding
+  tells it (`findingForUnsteadyCheck`), its output holds the end of the failed run, and the review row has
+  `unsteady` for the task's drawer. `comesAndGoes` stands on a failure that passed on another run of the same
+  files and may be the task's: the finding asks for a check that passes every time.
+- **What was out of date before the task** (ADR 0132 item 6). The model's `doc_drift` is a medium finding,
+  except when it accepts the work and `olderDrift` reads in its words that the document was wrong before the
+  task ("was already out of date before"), or that a sentence of it is older and wrong ("one sentence from
+  before this task is out of date", "a pre-existing mismatch"): then it is low. A negation, "now", or a word of
+  what the document misses, still says or this task renamed makes it the task's. The code's own
+  drift check has no such exception. Test: `test/critic.test.ts` "a doc that was out of date before the task".
 - **What the work really ran** (ADR 0130 item 8). `ReviewEvidence.ran` holds the commands the task's runs
   since its last review ran, each with its exit and what it answered (its beginning and its end), from the
   audit log, and `earlierReports` what the runs before the last one reported. Both are sections of the

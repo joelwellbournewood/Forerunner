@@ -268,6 +268,13 @@ export function stepLine(tool: string, input: unknown, ctx: StepContext): string
       return fit("Reading the last session");
     case "files_list":
       return fit("Listing the project's files");
+    // ADR 0132: the file by its name; the path's folders are the person's own words too.
+    case "file_read": {
+      const path = input && typeof input === "object" ? (input as { path?: unknown }).path : null;
+      return fit(
+        typeof path === "string" && path.trim() ? `Reading ${path.trim()}` : "Reading a file",
+      );
+    }
     case "memory_record":
       return fit("Keeping that for later");
     // skills-agents (SK-30): a skill read; the name passed the name rule (lowercase words).

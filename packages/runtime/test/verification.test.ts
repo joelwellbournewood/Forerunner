@@ -237,6 +237,9 @@ describe("verification: nothing is Done without the right check", () => {
     // npm run build, then test (lint is empty: not a check), in the task's sandbox.
     expect(leases[0]?.calls.map((c) => c.argv.join(" "))).toEqual([
       "npm run --silent build",
+      // ADR 0132: a check that fails runs again, to see whether it fails every time.
+      "npm run --silent test",
+      "npm run --silent test",
       "npm run --silent test",
     ]);
     expect(opened[0]).toEqual({ tier: 0 });
@@ -518,7 +521,10 @@ describe("verification: a retry that changes no file is checked again", () => {
     // Every review ran the project's test, the ones after a run that changed nothing too.
     expect(leases).toHaveLength(result.reviews.length);
     for (const lease of leases)
-      expect(lease.calls.map((c) => c.argv.join(" "))).toEqual(["npm run --silent test"]);
+      expect(lease.calls.map((c) => c.argv.join(" "))).toEqual(
+        // Failed, and failed again twice (ADR 0132).
+        ["npm run --silent test", "npm run --silent test", "npm run --silent test"],
+      );
     expect(result.reviews.every((r) => r.verdict !== "accept")).toBe(true);
     expect((await w.store.task.mustGet(task.id)).status).not.toBe("done");
     // The failure is still open: no accept resolved it.
@@ -1520,6 +1526,9 @@ describe("verification: a command line tool, an API and a Python project are tri
     expect(leases.length).toBeGreaterThan(0);
     for (const l of leases)
       expect(l.calls.map((c) => c.argv.join(" "))).toEqual([
+        // Failed, and failed again twice (ADR 0132).
+        "npm exec -c node --test",
+        "npm exec -c node --test",
         "npm exec -c node --test",
         "npm run --silent test",
       ]);

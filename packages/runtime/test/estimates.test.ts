@@ -1146,9 +1146,11 @@ describe("d1109-oversize-start, run C: a task that resumes from kept work is pla
         ]),
       ),
     ).toBe(whole - usd(3.5));
-    // More kept than the estimate: a fifth of it.
+    // More kept than the estimate: a fifth of its work, and its review, which is still to come
+    // (ADR 0132; before, a fifth of the whole: less than the review alone for a small task).
     const passed = await taskWithRuns(w, [{ outcome: "paused", usd: usd(6.5) }]);
-    expect(await figure(passed)).toBe(Math.round(whole * 0.2));
+    const review = whole - usd(6);
+    expect(await figure(passed)).toBe(usd(6) * 0.2 + review);
     expect(estimateLeftUsdMicro(whole, await keptWorkFor(w.store, passed)).estimatePassed).toBe(
       true,
     );
@@ -1237,10 +1239,17 @@ describe("d1109-oversize-start, run C: a task that resumes from kept work is pla
     const check = await startCheck(deps, w.project, usd(0.05));
     expect(check.tooSmall?.map((t) => [t.taskId, t.of])).toEqual([[first.id, "session"]]);
     expect(tooSmallLine(check.tooSmall?.[0] as never)).toBe(
-      // Three steps and the review's call, with a fifth of the session kept for its end.
-      `This session's budget of $0.05 is too small to start "${first.title}" with. It needs about $0.25.`,
+      // More than three steps and the review's call, with a fifth of the session kept for its end.
+      `This session's budget of $0.05 is too small to start "${first.title}" with. It needs about $0.26.`,
     );
-    expect((await startCheck(deps, w.project, usd(0.25))).tooSmall).toEqual([]);
+    expect((await startCheck(deps, w.project, usd(0.26))).tooSmall).toEqual([]);
+    // The installed app, 2026-12-23 (ADR 0132): $0.06 (a work budget of $0.048) passed here at
+    // a step of $0.0475, and the run, whose own figure was a little higher, stopped before it.
+    const close = { ...deps, firstStepUsdMicro: async () => 47_500 };
+    expect((await startCheck(close, w.project, usd(0.06))).tooSmall).toMatchObject([
+      { taskId: first.id, of: "session" },
+    ]);
+    expect((await startCheck(close, w.project, usd(0.08))).tooSmall).toEqual([]);
     // A task's own budget counts what it spent before.
     await w.store.task.patch(first.id, {
       budget_usd_micro: usd(0.3),
@@ -1248,7 +1257,15 @@ describe("d1109-oversize-start, run C: a task that resumes from kept work is pla
     });
     const own = (await startCheck(deps, w.project, usd(5))).tooSmall ?? [];
     expect(own.map(tooSmallLine)).toEqual([
-      `"${first.title}": what is left of its budget of $0.30 is too small to go on with. It needs about $0.46 in all.`,
+      `"${first.title}": what is left of its budget of $0.30 is too small to go on with. It needs about $0.47 in all.`,
+    ]);
+    // With the review's part, which such a budget keeps out of the run (the review of 2026-12-23):
+    // $0.10 left would hold a step of $0.06, but the run may spend $0.05 of it.
+    await w.store.task.patch(first.id, { actual_cost_usd_micro: usd(0.2) });
+    expect((await startCheck(deps, w.project, usd(5))).tooSmall).toEqual([]);
+    const kept = { ...deps, reviewPartUsdMicro: () => usd(0.03) };
+    expect((await startCheck(kept, w.project, usd(5))).tooSmall).toMatchObject([
+      { taskId: first.id, of: "task", needsUsdMicro: usd(0.44) },
     ]);
   });
 });

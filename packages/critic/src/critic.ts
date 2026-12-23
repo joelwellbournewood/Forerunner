@@ -105,6 +105,7 @@ import {
   type CheckCommand,
   type CheckRunner,
   findingForFailedCheck,
+  findingForUnsteadyCheck,
   ranCheckLine,
   reviewTier0,
   runChecks,
@@ -1198,16 +1199,23 @@ export class CriticService {
       }
       evidence.push(...submitted.evidence, ...submitted.checks_run.map((c) => `ran: ${c}`));
       if (submitted.doc_drift && !noDocDrift(submitted.doc_drift)) {
+        // ADR 0132: told, and nothing goes back for it, when the critic accepts the work and says
+        // itself that what is out of date is older than the task.
+        const older = submitted.verdict === "accept" && olderDrift(submitted.doc_drift);
         add({
-          severity: "medium",
+          severity: older ? "low" : "medium",
           description: `${DOC_DRIFT}${submitted.doc_drift}`,
-          requiredAction: "Bring the maintainer doc back in line with the change",
+          requiredAction: older
+            ? "Not this task's to fix: it was out of date before this task began"
+            : "Bring the maintainer doc back in line with the change",
         });
       }
     }
 
     // A failed required check blocks accept at every tier (B.4), whatever the model said.
     for (const r of e.checkResults ?? []) {
+      const told = findingForUnsteadyCheck(r);
+      if (told) add(told);
       if (!r.passed) add(findingForFailedCheck(r));
     }
     // U-104 (F24): so does a test run that writes into the project's files, when this task's
@@ -1737,6 +1745,45 @@ export function noDocDrift(text: string): boolean {
   return /^\s*(?:none|no(?:\s+doc(?:s|umentation)?)?\s+drift|n\/a|not applicable)\b/i.test(text);
 }
 
+const BEFORE_IT = "before (?:this|the) (?:task|change|work)";
+const OUT_OF_DATE =
+  "out of date|out-of-date|outdated|wrong|stale|incorrect|inaccurate|mismatch(?:es)?|errors?|mistakes?|drift";
+/** The model says that it was wrong then: "already out of date before this task". */
+const WRONG_BEFORE = new RegExp(
+  `\\b(?:already|was|were|been) (?:\\w+ ){0,2}?(?:${OUT_OF_DATE}) (?:even |long |already )?${BEFORE_IT}\\b`,
+  "i",
+);
+/** Only that it is older, and out of date: "one sentence from before this task is still wrong". */
+const OLDER = new RegExp(
+  `\\bfrom ${BEFORE_IT}\\b|\\bpre-?dat(?:es|ed|ing) (?:this|the) (?:task|change|work)\\b|\\bpre-?existing\\b`,
+  "i",
+);
+const IS_OUT_OF_DATE = new RegExp(`\\b(?:${OUT_OF_DATE})\\b`, "i");
+/**
+ * Words that say a doc misses or contradicts the task's own change: "still describes the page as
+ * it was before this task", "does not mention the new option", "the entry is missing", "the page
+ * now shows dollars".
+ */
+const NEW_DRIFT =
+  /\b(?:not|cannot|never|nor|no|none|without|miss(?:es|ing)|lacks?|lacking|omits?|omitted|fails?|needs?|should|must|now)\b|n't\b|\bstill (?!(?:is |are )?(?:out of date|out-of-date|outdated|wrong|stale|incorrect)\b)\w+|\b(?:this|the) (?:task|change|work) (?:\w+ly )?(?!is\b|was\b|began\b|started\b)\w+(?:s|ed)\b|\b(?:because|since|due to)\b/i;
+/** In a sentence that only says it is older: what it describes is what the task changed. */
+const CHANGED = /\b(?:old|former|previous|renamed|moved|changed|removed|replaced|new)\b/i;
+
+/**
+ * Whether the model's `doc_drift` says that what is out of date is older than the task. Live
+ * (2026-12-23): work graded 92 and "ready to merge" went back for "One sentence from before this
+ * task is still out of date". It has to say that it was wrong before, or that it is older and out
+ * of date; any word of a gap the task itself left makes it the task's.
+ */
+export function olderDrift(text: string): boolean {
+  if (NEW_DRIFT.test(text)) return false;
+  return text
+    .split(/(?<=[.;])\s+/)
+    .some(
+      (s) => WRONG_BEFORE.test(s) || (OLDER.test(s) && IS_OUT_OF_DATE.test(s) && !CHANGED.test(s)),
+    );
+}
+
 export type { RuleAdjustment };
 
 /**
@@ -1754,6 +1801,7 @@ export function verificationOf(e: ReviewEvidence): VerificationRecord {
       // U-104: the files the run wrote, whole (the output above is cut).
       ...(wroteAny(c.wrote) ? { wrote: structuredClone(c.wrote) } : {}),
       ...(failedBeforeToo(c) ? { failedBefore: true as const } : {}),
+      ...(c.passed && c.unsteady ? { unsteady: true as const } : {}),
     })),
     tried: (e.tried ?? []).map((t) => ({ ...t, output: stripAnsi(t.output).slice(0, 2000) })),
     notChecked: [...(e.notChecked ?? [])],

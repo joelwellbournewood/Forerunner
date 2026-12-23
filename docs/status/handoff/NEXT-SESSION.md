@@ -492,17 +492,21 @@ faults (W7), the full Windows check) starts once the owner has tried Part 1.
 | 4. Tasks that build on each other (W4; ADR 0130, U-121) | done, pushed (`2fa7438`) |
 | 5. Back after a crash, money and status words (W5, W6; ADR 0131, U-122) | done, pushed (`2bb8a4d`): a crash trial, a code review (9 faults) and a walk through the app with the real Claude (20 points), all fixed |
 | 5b. The Timeline screen (W3b; ADR 0129 items 10 to 16, U-123) | done, in the commit that adds this line: an independent review (14 faults, all fixed) |
-| 6. The installable build, tried on Linux with the real Claude, then on the owner's PC | to do |
+| 6a. The installable build, tried on Linux with the real Claude (ADR 0132, U-124) | tried on `daffc49`: 15 faults, 13 fixed in the commit that adds this line, one was the test screen's, one left for W7; the review of the fixes found 14 more, all fixed |
+| 6b. The build with those fixes, once more on Linux, then on the owner's PC | next |
 
 - The timeline's **screen** is built as in the mock-up the owner was
   given a link to; they have not said yet whether it is right, so it may still change.
 - The owner asked to be asked again when real-Claude testing of Part 1 reaches USD 25; it stood at about
-  USD 10.5 on 2026-12-23.
+  USD 12.9 on 2026-12-23.
 - Left for Part 2. W4b: Home shows a second person's project of a shared store that Chat does not read.
   W7: a small limit a person sets can pause a task early, though the card knows what is left; a failed
   Bash command of a subscription run leaves no audit row; the phone's chat shows no agent and session
   lines and keeps no draft; its Continue starts a new session with the amount left, not on with the cut
-  one; estimates are weak ("about $0.03" for work that took $0.09). For the owner: under automatic merging
+  one; estimates are weak ("about $0.03" for work that took $0.09; on 33 real tasks a new project's first plan
+  was 3.9 times too high in the median, and tasks added in Chat too low); the coder puts a test file
+  beside a website's pages (a prompt change, so it needs the evals); Costs counts a run that was paused
+  or cut by a crash as "not accepted"; the Timeline of a one-day project shows no hours. For the owner: under automatic merging
   Forerunner's own docs pull requests and the ones of "Take this work out" still wait for a press; the
   plan-approved docs could join by themselves too.
 

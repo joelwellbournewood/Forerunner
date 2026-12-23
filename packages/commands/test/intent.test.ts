@@ -299,6 +299,48 @@ describe("IntentParser: English and German phrases", () => {
     expect(taskTitleOf("x".repeat(120))).toBe(`X${"x".repeat(78)}…`);
   });
 
+  it("a task with settings of its own is left to the agent, which can set them (ADR 0132)", async () => {
+    for (const line of [
+      "Add a task with full review: a small Node script that prints the next meeting date",
+      "add a task: write the opening page, with a full review",
+      "add a task after the shop page: a page with the opening hours",
+      "add a task: write the opening page with a budget of $2",
+      "add a task: write the opening page for at most $1.50",
+      "add a task as a draft: rewrite the about page",
+      "add a task: write the opening page with a $2 budget",
+      "add a task: write the opening page, budget $2",
+      "add a task: write the opening page, max $2",
+      "add a task: write the opening page (draft)",
+      "add a task: write the opening page, high risk",
+      "add a task: write the opening page and let me sign it off",
+      "add a task: write the opening page, critic review tier 3",
+      "add a task: write the opening page, spend no more than 2 dollars",
+      "add a task: write the opening page after the shop page",
+      "add a task: write the opening page, depends on the shop page",
+      "add a task: write the opening page, no review",
+      "add a task: write the opening page without a review",
+      "add a task: write the opening page once the shop page is done",
+      "neue Aufgabe: Startseite schreiben, sobald die Preisliste fertig ist",
+      "add a task: change the prices, with my sign-off",
+      "neue Aufgabe: Startseite schreiben, mit voller Prüfung",
+    ]) {
+      const r = await parser.parse(line, ctx());
+      expect(r.commands, line).toEqual([]);
+    }
+    // Words of the work itself that only look like a setting stay a task at once.
+    for (const [line, title] of [
+      ["add a task: review the shop page", "Review the shop page"],
+      [
+        "add a task: write a page with the budget of the fair",
+        "Write a page with the budget of the fair",
+      ],
+      ["add a task: list the books after 1950", "List the books after 1950"],
+    ] as const) {
+      const r = await parser.parse(line, ctx());
+      expect(r.commands[0]?.params.title, line).toBe(title);
+    }
+  });
+
   it("'add a task: …, priority high' sets the level, never as part of the title (U-041)", async () => {
     for (const [line, title, priority] of [
       ["add a task: fix the login, priority high", "fix the login", "high"],

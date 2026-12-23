@@ -46,6 +46,13 @@ export interface CheckResultEvidence {
    * files its run wrote then.
    */
   before?: { sameFailure: boolean; newFailures?: string[]; otherWay?: true; wrote?: string[] };
+  /**
+   * ADR 0132: this run passed, and an earlier one on the very same files failed on these tests,
+   * which fail now and then on the project as it was before this task too.
+   */
+  unsteady?: { tests: string[] };
+  /** ADR 0132: it failed on one run and passed on another of the same files; it may be the task's. */
+  comesAndGoes?: true;
 }
 
 /** What a failed check's output says of its failures (`readFailure`, ADR 0130 item 7). */
@@ -151,6 +158,8 @@ export interface VerificationRecord {
     wrote?: FolderWrites;
     /** ADR 0130 item 7: it failed the same way before this task, so it is not held against it. */
     failedBefore?: true;
+    /** ADR 0132: it passed, after a run that failed as it does now and then without this task. */
+    unsteady?: true;
   }[];
   tried: TriedEvidence[];
   /** What the runtime could not run or try, and why, in words (`ReviewEvidence.notChecked`). */
