@@ -1,6 +1,6 @@
 import { aboutUsd, CostLedger, credentialPolicyOf, formatUsd } from "@forerunner/billing";
 import type { CommandDef } from "@forerunner/commands";
-import { spokenProjectSummary, staticRisk } from "@forerunner/commands";
+import { removedProjectRefusal, spokenProjectSummary, staticRisk } from "@forerunner/commands";
 import { NO_ACTION_GIVEN, saidByName } from "@forerunner/critic";
 import { ForerunnerError, isAbsolute } from "@forerunner/platform";
 import type {
@@ -20,6 +20,7 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import { ENTITIES, type EntityDef, Repository } from "@forerunner/state";
+import { mergeModeOf } from "../loop/merge-mode.ts";
 import {
   capEffort,
   DEFAULT_LADDER,
@@ -43,7 +44,7 @@ import { CREDENTIAL_ASK_KEY } from "../session/credential-ask.ts";
 import { CREDENTIAL_REFUSED_KEY, goesOnAtWords } from "../session/credential-wait.ts";
 import { runCapOf } from "../session/executor.ts";
 import { lastResultBesideNext, PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
-import { rowsTotal, shareWords, usdWords } from "../session/money-words.ts";
+import { rowsTotal, usdWords } from "../session/money-words.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
 import { recordPlaceOf } from "../session/person-questions.ts";
 import { type PreparedContext, undoneDependencies } from "../session/prepared-work.ts";
@@ -98,7 +99,6 @@ import type {
 import { PERFORMANCE_DEFAULT_DAYS, PERFORMANCE_MAX_DAYS } from "./api-types.ts";
 import { costByCredentialWords } from "./credential-policy-view.ts";
 import {
-  costQuoteOf,
   detailCostUsdMicro,
   LEFT_TO_OTHERS_REASONS,
   lineCostUsdMicro,
@@ -729,6 +729,7 @@ export function taskView(
     claimedBy: t.claimed_by,
     claimExpires: t.claim_expires,
     dependsOn: t.depends_on,
+    buildsOn: t.builds_on ?? [],
     budget: money(t.budget_usd_micro),
     estimate: money(t.est_cost_usd_micro),
     actual: money(t.actual_cost_usd_micro),
@@ -907,15 +908,7 @@ export function eventViews(
         ? { specialist: known.specialist }
         : {}),
     };
-    const text = describeEvent(e.type, filled);
-    const {
-      costQuote: _own,
-      costQuoteAt: _at,
-      costQuoteMost: _most,
-      ...view
-    } = eventView(e, reviewed);
-    const quote = costQuoteOf(e.type, filled, e.cost_usd_micro, usdWords(e.cost_usd_micro), text);
-    return { ...view, text, ...(quote ?? {}) };
+    return { ...eventView(e, reviewed), text: describeEvent(e.type, filled) };
   });
 }
 
@@ -958,9 +951,6 @@ export function eventView(e: EventRow, reviewed?: ReadonlyMap<string, number>): 
   const lineUsdMicro = lineCostUsdMicro(e.type, payload, e.cost_usd_micro);
   const detailUsdMicro = detailCostUsdMicro(e.type, payload, e.cost_usd_micro, reviewed);
   const text = describeEvent(e.type, payload);
-  // fixup2 live-early (N5): the words the text says the line's own cost in, which the session
-  // page says its part of the spend in, and where it starts (`costQuoteOf`).
-  const quote = costQuoteOf(e.type, payload, e.cost_usd_micro, usdWords(e.cost_usd_micro), text);
   const level: EventView["level"] = /error|failed/.test(e.type)
     ? "error"
     : /escalat/.test(e.type) || payload.escalation
@@ -977,7 +967,6 @@ export function eventView(e: EventRow, reviewed?: ReadonlyMap<string, number>): 
     text,
     payload: e.payload,
     cost: money(e.cost_usd_micro),
-    ...(quote ?? {}),
     ...(lineUsdMicro !== e.cost_usd_micro ? { lineCost: money(lineUsdMicro) } : {}),
     ...(detailUsdMicro !== e.cost_usd_micro ? { detailCost: money(detailUsdMicro) } : {}),
     // w8f-own-devices (W8e-left-34): a session's end the restart wrote reads when it ended (the
@@ -1154,22 +1143,16 @@ function lineOf(type: string, p: Record<string, unknown>): string {
           )
         : null;
       const estimateWords = rows ? usdWords(rowsTotal(rows)) : money("estimateUsdMicro");
-      // A01 (W8j-lce-reviewround): the parts of what the session spent are shares of one total,
-      // cut as the log's shares are (`shareWords`), so they add up to the header's figure; before,
-      // each was rounded on its own and the line could say a cent more than the session spent.
-      const parts = (keys: readonly string[]) => shareWords(keys.map((key) => k(key)));
       // W15B-19: the work against the estimate, the reviews named apart (the estimate is the
       // work's: W15-18). Before: "$0.10 spent of a $0.23 estimate", reviews included.
       // d1116-budget-all (BA-8): a plan whose estimates hold the reviews: one figure, the
       // planned tasks' whole cost, against it; the session's own checks named apart. Metrics
       // written before read as written.
       if (m.counts === "all" && typeof m.tasksUsdMicro === "number") {
-        const [tasks, other] = parts(["tasksUsdMicro", "otherUsdMicro"]);
-        return `Session review measured: ${done}; the planned tasks cost ${tasks} against an estimate of ${estimateWords}${k("otherUsdMicro") > 0 ? `, and the session's own checks ${other}` : ""}.`;
+        return `Session review measured: ${done}; the planned tasks cost ${money("tasksUsdMicro")} against an estimate of ${estimateWords}${k("otherUsdMicro") > 0 ? `, and the session's own checks ${money("otherUsdMicro")}` : ""}.`;
       }
       if (typeof m.workUsdMicro === "number") {
-        const [work, reviews] = parts(["workUsdMicro", "reviewsUsdMicro"]);
-        return `Session review measured: ${done}; the work cost ${work} against an estimate of ${estimateWords}${k("reviewsUsdMicro") > 0 ? `, and the reviews ${reviews}` : ""}.`;
+        return `Session review measured: ${done}; the work cost ${money("workUsdMicro")} against an estimate of ${estimateWords}${k("reviewsUsdMicro") > 0 ? `, and the reviews ${money("reviewsUsdMicro")}` : ""}.`;
       }
       return `Session review measured: ${done}, ${money("actualUsdMicro")} spent of a ${estimateWords} estimate.`;
     }
@@ -1234,7 +1217,11 @@ export function messageView(m: MessageRow, fromName: string): MessageView {
 export async function crashContinueOf(
   store: StateStore,
   m: Pick<MessageRow, "type" | "project_id" | "body" | "created_at">,
-  opts: { projectWorks: (projectId: string) => Promise<boolean> },
+  opts: {
+    projectWorks: (projectId: string) => Promise<boolean>;
+    /** A Continue of that session waits in line already (the person pressed it). */
+    waitsInLine?: (sessionId: string) => boolean;
+  },
 ): Promise<MessageView["action"] | undefined> {
   if (m.type !== "info" || !m.project_id || !m.body.startsWith(INTERRUPTED_UPDATE_LEAD))
     return undefined;
@@ -1249,7 +1236,7 @@ export async function crashContinueOf(
       Date.parse(s.ended_at) <= at + 60_000
     );
   });
-  if (!ended) return undefined;
+  if (!ended || opts.waitsInLine?.(ended.id)) return undefined;
   // The review of run L4g (bench walk 7): once a later session of the project began (the
   // Continue's own, or a Start), that one went on with the work, so this Update offers nothing
   // more (as the session page's wait block, `waitBlockOf`): before, after Continue and Stop now
@@ -1263,24 +1250,9 @@ export async function crashContinueOf(
   // A01 (W8j-mgsk-leftcent): what is left is the amount set less the amount booked, cut to whole
   // cents; nothing to continue with under a cent. SK-hv-2: the one figure of the session's
   // wait block and of its continuation (`sessionLeftOf`).
-  const budgetLeft = sessionLeftOf(
-    ended,
-    await store.costLedger.sum({ sessionId: ended.id }).catch(() => null),
-  );
-  if (budgetLeft.usdMicro <= 0) return undefined;
-  const released = ((ended.handoff ?? {}) as { released?: unknown }).released;
-  const ids = Array.isArray(released)
-    ? released.filter((x): x is string => typeof x === "string")
-    : [];
-  let ready = false;
-  for (const id of ids) {
-    const t = await store.task.get(id).catch(() => undefined);
-    if (t?.status === "ready") {
-      ready = true;
-      break;
-    }
-  }
-  if (!ready) return undefined;
+  const left = await interruptedLeft(store, ended);
+  if (!left) return undefined;
+  const { budgetLeft } = left;
   return {
     kind: "continue",
     label: "Continue",
@@ -1289,6 +1261,38 @@ export async function crashContinueOf(
     sessionId: ended.id,
     budgetLeft,
   };
+}
+
+/**
+ * What a session the restart ended can go on with: the titles of the tasks that are ready of the
+ * ones it released and the ones it had promised (the crash can fall between two tasks, or the
+ * task it cut can be cancelled since, and the rest still waits), and what is left of its budget.
+ * One cut before it had planned promised nothing, so any ready task is its work. Null when there
+ * is nothing to go on with, or the project was removed or joined another (a Start is refused).
+ * The Inbox's Update and the session's own page (`waitBlockOf`, F102) offer Continue by it.
+ */
+export async function interruptedLeft(
+  store: StateStore,
+  ended: SessionRow,
+): Promise<{ titles: string[]; budgetLeft: Money } | null> {
+  const handoff = (ended.handoff ?? {}) as { stop_reason?: unknown; released?: unknown };
+  if (handoff.stop_reason !== INTERRUPTED_STOP_REASON || !ended.project_id) return null;
+  const project = await store.project.get(ended.project_id);
+  if (!project || removedProjectRefusal(project)) return null;
+  const budgetLeft = sessionLeftOf(
+    ended,
+    await store.costLedger.sum({ sessionId: ended.id }).catch(() => null),
+  );
+  if (budgetLeft.usdMicro <= 0) return null;
+  const plan = (ended.plan ?? {}) as { promise?: { taskIds?: unknown } };
+  const promised = plan.promise?.taskIds;
+  const ready = runOrder(await store.task.readyTasks(ended.project_id, { limit: 200 }));
+  const own = new Set([
+    ...(Array.isArray(handoff.released) ? handoff.released : []),
+    ...(Array.isArray(promised) ? promised : ready.map((t) => t.id)),
+  ]);
+  const titles = ready.filter((t) => own.has(t.id)).map((t) => t.title);
+  return titles.length ? { titles, budgetLeft } : null;
 }
 
 /** What a request's option says on its button (`optionLabel`, `wiring/request-answers.ts`). */
@@ -1376,6 +1380,7 @@ export async function requestContexts(
   // L-20: which projects work on a repository (the plan card's line while Approve and start
   // writes its docs pull request).
   const onRepository = new Map<string, boolean>();
+  const mergesItself = new Set<string>();
   const ownFolder = new Set<string>();
   // fixup-w8-l4-leftovers-chat (W8a-left-24): what each project is linked to, for the record a
   // person-questions card's body names (kept in the app, not in the repository or the folder).
@@ -1401,6 +1406,7 @@ export async function requestContexts(
       const first = p?.repos[0]?.trim() ?? "";
       onRepository.set(r.project_id, !!first && !isAbsolute(first));
       if (first && isAbsolute(first)) ownFolder.add(r.project_id);
+      else if (first && mergeModeOf(p?.settings) === "after_review") mergesItself.add(r.project_id);
       recordPlaces.set(r.project_id, recordPlaceOf(p));
     }
     let tasks: TaskRow[] = [];
@@ -1447,6 +1453,7 @@ export async function requestContexts(
       projectName: r.project_id ? (projects.get(r.project_id) ?? null) : null,
       taskTitle: null,
       ...(r.project_id && onRepository.get(r.project_id) ? { projectRepository: true } : {}),
+      ...(r.project_id && mergesItself.has(r.project_id) ? { mergesItself: true } : {}),
       ...(r.project_id && ownFolder.has(r.project_id) ? { ownFolder: true } : {}),
       ...(r.status === "open"
         ? { credentialRefused: await credentialRefusedFor(store, r).catch(() => null) }

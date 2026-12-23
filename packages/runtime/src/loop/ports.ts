@@ -589,7 +589,9 @@ export interface ProjectDocsPort {
  * `not_allowed`: the gate (`mayMerge`) or the hooks refused the `merge_pr` call (the autonomy
  * level, the grant); `unverified`: the reviewed commit is not known (no task worktree at the
  * accept), so nothing proves the PR head is what the critic read; `checks_pending`: the checks
- * still run, the merge record waits and the git host watcher retries it; `blocked_by_rules`:
+ * still run, the merge record waits and the git host watcher retries it; `waits` (W4): what it
+ * builds on is not merged yet, or its branch must follow it first, as its record's sentence says;
+ * it merges by itself after that; `blocked_by_rules`:
  * the branch's rules need what Forerunner cannot give (an approving review, a code owner,
  * signed commits, ...); `merge_commits_off`: the repository or its rules allow no merge commit,
  * the only way Forerunner merges; `unreachable`: the host did not answer, the record waits;
@@ -606,6 +608,7 @@ export type MergeStatus =
   | "unverified"
   | "checks_failed"
   | "checks_pending"
+  | "waits"
   | "conflict"
   | "head_moved"
   | "host_updating"

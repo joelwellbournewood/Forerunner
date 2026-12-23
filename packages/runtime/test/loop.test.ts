@@ -180,7 +180,7 @@ describe("agent loop", () => {
     expect(provider.calls.length).toBe(calls);
   });
 
-  it("a call the kill switch cuts off keeps the input tokens its message_start reported in the run's usage and cost", async () => {
+  it("a call the kill switch cuts off counts what its message_start reported and what it had written, in the run's usage and cost", async () => {
     // The Anthropic adapter's shape for a killed call: message_start with the input side of the
     // bill, a first chunk, then `error: aborted` once the signal fires (no message_end).
     const h = harness();
@@ -230,9 +230,11 @@ describe("agent loop", () => {
     const res = await p;
     expect(res.outcome).toBe("killed");
     expect(res.modelCalls).toBe(1);
-    expect(res.usage).toEqual(startUsage);
+    // F95 (ADR 0131): the provider reports the output only at the end, so the words it had written
+    // ("the first words", 15 characters) count as about 4 tokens. Before: 0, though billed.
+    expect(res.usage).toEqual({ ...startUsage, output_tokens: 4 });
     // flatPricing: one micro-USD per input or output token
-    expect(res.costUsdMicro).toBe(5_000);
+    expect(res.costUsdMicro).toBe(5_004);
     // L3-run-5 (live check 3): the cut-off call is booked once, as any call is: one ledger row
     // with the run's ids (Costs, the session and the month read the ledger), the session's
     // budget (its spend), and one model_call_end (the runner books the task's cost from it, the
@@ -240,26 +242,26 @@ describe("agent loop", () => {
     // while the session, Costs and the month read $0.00.
     expect(h.ledger.entries).toHaveLength(1);
     expect(h.ledger.entries[0]).toMatchObject({
-      usdMicro: 5_000,
+      usdMicro: 5_004,
       runId: "run-1",
       sessionId: "sess-1",
       taskId: "task-1",
       tokensIn: 5_000,
-      tokensOut: 0,
+      tokensOut: 4,
       cacheReadTokens: 700,
     });
-    expect(b.snapshot().sessionSpentUsdMicro).toBe(5_000);
+    expect(b.snapshot().sessionSpentUsdMicro).toBe(5_004);
     const ends = events.filter((e) => e.type === "model_call_end");
     expect(ends).toHaveLength(1);
     // Its stop reason says the call was cut off, so no reader takes it for a finished call
     // (a spoken turn's held sentence, the time to first token: conversation.test.ts).
     expect(CUT_OFF_STOP_REASON).toBe("aborted");
-    expect(ends[0]).toMatchObject({ costUsdMicro: 5_000, stopReason: CUT_OFF_STOP_REASON });
+    expect(ends[0]).toMatchObject({ costUsdMicro: 5_004, stopReason: CUT_OFF_STOP_REASON });
     // Counted once: the run's total is not doubled by the booking.
     expect(events.at(-1)).toMatchObject({
       type: "run_end",
       outcome: "killed",
-      costUsdMicro: 5_000,
+      costUsdMicro: 5_004,
     });
   });
 

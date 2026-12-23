@@ -198,6 +198,9 @@ describe("the merge record and the merge step (ADR 0111)", { timeout: 180_000 },
       sentence: `The checks of #${pr.number} have not finished in a day: look at them on GitHub, then merge it.`,
     });
     expect((await inboxCards(m, t.id)).map((c) => c.body)).toEqual([stuck.sentence]);
+    // The person merges it on GitHub; the next one no longer waits behind it.
+    await m.github.mergePullRequest(REPO, pr.number, { method: "squash" });
+    await m.merge.retryWaiting();
     // GitHub silent for a day is not "the checks have not finished".
     const u = await m.runTask("Add footer", { afterPr: running });
     const prU = await m.pr(u.id);
@@ -374,8 +377,10 @@ describe("the merge record and the merge step (ADR 0111)", { timeout: 180_000 },
         choices: LEFT_OPEN_CHOICES,
       },
     ]);
-    // A ruleset says the same, on the card and in the daemon log.
+    // Somebody approves and merges it on GitHub; the next task then has nothing in front of it.
     m.host.setBranchProtection(FULL, "main", null);
+    await m.github.mergePullRequest(REPO, pr.number, { method: "squash" });
+    // A ruleset says the same, on the card and in the daemon log.
     m.host.setBranchRules(FULL, "main", [
       { type: "pull_request", parameters: { required_approving_review_count: 2 } },
     ]);

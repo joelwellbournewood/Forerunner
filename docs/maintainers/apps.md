@@ -408,40 +408,13 @@ a killed run split them on the screen tests as on the daemon, `fake-daemon-audie
 the cost beside a line is `shownCost`: the daemon's `lineCost` with Details off, so a critic's line
 that tells a run that could not do the work shows that run's cost too, and the daemon's
 `detailCost`, else the line's own `cost`, under Details, where the review's cost is on its own
-"Critic review" line and the critic's verdict line shows none of it, so both views add up to the
-session's spend, live-early W8j-lce-retrylogcost and its fixup (B2), `session.test.tsx`,
-`real-daemon-session-log-money.test.ts`; each line shows not its own figure rounded alone but its
-part of the session's spend, `shownFigures`: the running total of the view's lines (every line of
-the view, before the level filters, so a filter never moves a figure), to the nearest cent as every
-figure is, less the total before it, so the figures
-add up at the cents shown to the spend in the header and the last one ends on it; a line that
-moves the rounded total by nothing reads "less than $0.01", and a line whose text says its own
-figure (the daemon's `costQuote`, at `costQuoteAt`) says this one in its place, so a line says one figure (fixup2
-live-early, N5: three runs of $0.015 read $0.02 three times against a spend of $0.05;
-`session.test.tsx` 'fixup2 live-early', `session-log-figures.test.ts` over 600 random sessions
-at real prices, `real-daemon-session-log-money.test.ts`); a run paused or stopped at a limit
-says it in its sentence ("... ran out: it spent $0.02 and listed 2 things left to do; $0.03
-is kept for its review."), its budget and the room kept for its review keeping their own figures,
-and **Tasks in this session** says for each task the figures of its lines in the person's view
-added up (`taskFigures` through `sessionTaskWords`, always the view with Details off, so a task's
-share does not move when Details is ticked and is the figure its paused line says in both views:
-W8j-lce-sharetasks, `real-daemon-session-log-money.test.ts`), where those lines hold all the task spent
-in the session (the daemon's `spent` for it), else the daemon's `spentWords` (a run still in
-flight, a log read in part): so the tasks with the lines of no task add up to the spend in the
-header too (fixup3 live-early, R3: the paused guide read "it spent $0.03" beside $0.02 and
-$0.03 in Tasks in this session, the tasks $0.08 against the session's $0.07;
-`session.test.tsx` 'fixup3 live-early', `real-daemon-session-log-money.test.ts` 'a run paused at
-its budget after a priced task ...'). A01 (W8j-lce-quotematch, W8j-lce-stopquote; ADR 0008's
-amendment of 2026-12-09 on a line's own figure): the page says a line's part only at the daemon's `costQuoteAt`
-(before, a line without it had the last place its words appeared replaced, which could be in a
-task's title or the model's words); a part above the daemon's `costQuoteMost` (the limit the
-sentence names less the room it keeps, a helper's cap) reads that most and the cent goes to
-the nearest line, earlier first, whose part was cut down (`keepWithinMost`), so the parts still
-add up to the header; and a run's "this run spent $a, $b in all" whose part reaches what is
-left of b after its helpers says it in one figure, "it spent $b" (`sayPart`: before, "this run
-spent $0.13, $0.13 in all"). `session-log-figures.test.ts` over 400 random sessions of
-paused runs, `session.test.tsx` 'A01: the page says a line's part only
-where ...', `real-daemon-quote-anchor.test.ts`;
+"Critic review" line and the critic's verdict line shows none of it, so both views hold all the session spent, live-early W8j-lce-retrylogcost and its fixup (B2),
+`real-daemon-session-log-money.test.ts`; each figure is its own to the nearest cent (`formatMoney`),
+the same in the line's sentence, beside it, in **Tasks in this session** (the daemon's `spentWords`),
+in the task's drawer and in Costs, and where the lines then read as another total than the header's
+(`roundedApart`) the page says `ROUNDED_NOTE` under the log (`log-rounded`; F113 and F123, ADR 0131:
+before, a line showed its part of a running total, so a review of $0.10 in the drawer read $0.11
+in the log; `session.test.tsx` 'the session page says each amount as every other screen does');
 **Details** (`details-toggle`, the page's one Details checkbox) adds the
 `detail` events with their seq and type (`event-type`), the level filters and the raw payloads
 (`event-raw`). Its badge shows
@@ -2063,10 +2036,18 @@ for a new `daemon.json` without starting one.
 
 **Restart (`restart.rs`, `actions::handle_daemon_exit`).** When the daemon the shell started
 exits: read `<runtime>/restart.json`; the exit matches the request when it equals the file's
-`exitCode` (86 and 75 when absent). `decide_after_exit(code, request, consecutive)`:
+`exitCode` (86 and 75 when absent). `decide_after_exit(code, request, restarts, crashes)`:
 Restart (first time; or second time when the request says `rollback`), GiveUp (dialog with
-the log path), Crashed (any other non-zero code or a signal; dialog), Stopped (code 0; no
-dialog). The restart counter resets once the daemon has been healthy for 30 s. On Restart the
+the log path), Revive (any other non-zero code or a signal, up to `MAX_CRASH_RESTARTS` = 2 in a row, ADR
+0131: the splash says "Forerunner stopped unexpectedly. Starting it again…", then as Restart),
+Crashed (one more without staying up; the dialog "Forerunner keeps stopping"), Stopped (code 0; no
+dialog). The relaunches a request asked for and the starts after a crash are counted apart
+(`RestartCycle.consecutive`, `crashes`); both are forgotten once the daemon has been healthy for 30 s
+(`settle`, asked by the monitor and at each exit). `open_action` (the tray's Open, a second launch) starts
+the daemon also while the main window exists, when the daemon does not answer; for one the shell only
+attached to, Open asks `/health` itself (`open_asks_daemon`). The monitor starts such a daemon again when it
+crashed (`external_daemon_crashed`: its pid is dead, or on Windows six misses, and `daemon.json` still names
+it); one that stopped on purpose removed the file and is left stopped. On Restart the
 request file is removed, the splash says "Restarting…", the shell waits 3 s for a user service
 to bring a fresh `daemon.json`, else runs `bootstrap` again; `locate_fr` prefers the version
 `<data>/versions/current.json` names when its directory is a runnable install. For a daemon
@@ -2380,7 +2361,7 @@ staged version older than the bundle skipped and a newer one run on the bundled 
 left alone, and no verbatim path in any part of the command Node gets); `version` (release and
 pre-release order, non-versions); `selftest` (the flag and the report path, the log tail a
 failed report carries); `restart` (file parsing, exit-code matching, one restart then
-give up, rollback's extra relaunch, crash/stop, file round trip, the external "gone" rule per
+give up, rollback's extra relaunch, a crash started again twice, stop, file round trip, the external "gone" rule per
 signal, the external exit code); `actions` (email paths against the route table's source,
 the desktop paths and `desktopControl.active` against the desktop module's source, the
 external watch budget); `inject` (every field, JSON escaping, dev origin added once,

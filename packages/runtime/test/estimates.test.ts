@@ -1157,6 +1157,13 @@ describe("d1109-oversize-start, run C: a task that resumes from kept work is pla
         await taskWithRuns(w, [{ outcome: "paused", usd: usd(2.5) }], { budget: usd(3) }),
       ),
     ).toBe(usd(0.5));
+    // F124 (ADR 0131): its kept work passed the estimate and the person gave it more: as much
+    // again as it took so far, within what is left. Before, a fifth of the estimate that had
+    // just proved too low.
+    const more = (budget: number) =>
+      taskWithRuns(w, [{ outcome: "paused", usd: usd(6.5) }], { budget: usd(budget) });
+    expect(await figure(await more(20))).toBe(usd(6.5));
+    expect(await figure(await more(9))).toBe(usd(2.5));
     // A task that spent USD 4.00 and was redone from main (its last run finished): it starts
     // over, so its whole estimate.
     expect(await figure(await taskWithRuns(w, [{ outcome: "completed", usd: usd(4) }]))).toBe(

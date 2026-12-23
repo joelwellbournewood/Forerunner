@@ -14,7 +14,6 @@ use tauri::AppHandle;
 use tauri_plugin_notification::NotificationExt;
 
 use crate::actions::{self, shared};
-use crate::restart::STABLE_AFTER_SECS;
 use crate::secret::redact;
 use crate::sse::{DaemonEvent, SseParser, parse_daemon_event};
 use crate::state::{StreamMode, lock, needs_external_watch};
@@ -218,10 +217,9 @@ async fn run_monitor(app: AppHandle) {
                     s.status.running = h.running;
                     s.status.last_error = None;
                     s.status.failures = 0;
-                    let since = *s.restart.healthy_since.get_or_insert_with(Instant::now);
-                    if s.restart.consecutive > 0 && since.elapsed().as_secs() >= STABLE_AFTER_SECS {
+                    s.restart.healthy_since.get_or_insert_with(Instant::now);
+                    if s.restart.settle(Instant::now()) {
                         log::info!("the daemon stayed healthy; restart budget reset");
-                        s.restart.consecutive = 0;
                     }
                     was_unreachable
                 };
@@ -244,8 +242,14 @@ async fn run_monitor(app: AppHandle) {
                 };
                 tray::refresh(&app);
                 log::warn!("/health failed ({failures}): {e}");
-                if failures >= FAILURES_BEFORE_UNREACHABLE && !is_child && !expected {
-                    // Attach only; never start a daemon on the monitor's own initiative.
+                if is_child || expected {
+                    // The supervisor or the restart's own watch says how it ended.
+                } else if actions::attached_daemon_crashed(&app, failures) {
+                    // ADR 0131: as the shell's own, it is started again, or the dialog says why not.
+                    log::error!("the daemon the shell had attached to is gone");
+                    actions::handle_daemon_exit(app.clone(), None);
+                } else if failures >= FAILURES_BEFORE_UNREACHABLE {
+                    // Attach only: it was stopped on purpose, or another supervisor's comes up.
                     actions::bootstrap(app.clone(), false).await;
                 }
             }

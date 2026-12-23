@@ -452,8 +452,9 @@ with their milestone.
   a merge commit (`--no-ff`, never a fast-forward, so a branch that brought a dependency in
   always shows it), and keeps the commit under `DEPS_BASE_REF` (`refs/forerunner/deps-base`) in
   the task's worktree, with one ref per dependency held (`depsHeldRef`,
-  `refs/forerunner/deps/<task id>`, the commit of its branch merged in); the task's branch
-  starts there, so its specialist sees the work. Its PR still targets the default branch and
+  `refs/forerunner/deps/<task id>`, the commit of its branch merged in); the task's branch starts there, so its specialist sees the work. Since ADR 0130 that is every
+  accepted, unmerged task of the project on that repository, not only the ones it depends on, and the
+  task keeps their ids (`task.builds_on`). Its PR still targets the default branch and
   says `buildsOnText` ('Builds on #4 (not merged yet): this pull request includes its changes.
   Merge #4 first, or use Merge in Forerunner, which merges them in order.'; never "Merge in any
   order", which held only for GitHub's merge commits); `withBuildsOn` keeps that paragraph of
@@ -468,20 +469,19 @@ with their milestone.
   run reuses the base while nothing under it moved, `baseStillHolds`). **Rebuilds** (ADR 0111):
   `rebuildBranch` reads what each held dependency became (`heldState`: `open`; `in_main`, its
   commit is in the base, a merge commit, nothing to do; `copied`, merged by squash or rebase;
-  `closed`; `redone`, its task is not done or its open PR no longer carries the commit held;
-  `cancelled`) and, when one went away, rebuilds the branch: the base again with the
+  `closed`; `redoing`, its task is being done again; `cancelled`) and, when one went away, rebuilds the
+  branch: the base again with the
   dependencies still open, then `git rebase --onto <new base> DEPS_BASE_REF`, which replays only
   the task's own commits; the marker then names the new base, or is removed. A run does it
   before the inner executor (a resume) and again before its push; a rebuild that conflicts is
   aborted and files the rebase-conflict request with the dropped pull requests named
-  (`droppedWords`). `rebuildDependents(projectId, changedDependencyTaskId, hooks)` does it for
-  every done task of the project that waits for that one (directly or through others) and whose
-  worktree holds it (`rebuildTask` for one task), a task before those that build on it: a
-  rebuild that kept the task's own change records `refs/forerunner/rebuilt/<old head>` (the new
-  head) in its worktree, and a dependent holding the old head follows it (`rebuiltTo`: kept,
-  `open`) instead of reading it as redone (a 3-task chain on the bench, 2026-11-03, voided the
-  third task before this). Such a kept dependency is marked `rebuilt` (`HeldDependency.rebuilt`)
-  and the dependent is rebuilt onto its new head too (R-chain, leftovers7-merge2: when the
+  (`droppedWords`). `rebuildDependents(projectId, changedDependencyTaskId, hooks)` does it for every done task of the
+  project that builds on that one (`buildsOn`: `depends_on` and `builds_on`, directly or through
+  others) and whose worktree holds it (`rebuildTask` for one task), a task before those that build on
+  it. **While a task is done again nothing that builds on it moves** (`redoing`: kept, `waits`; ADR
+  0130); accepted again, its branch is open with another head. A kept dependency whose branch has a
+  new head, from a rebuild or a redo, is marked `rebuilt` (`HeldDependency.rebuilt`) and the dependent
+  is rebuilt onto it (R-chain, leftovers7-merge2: when the
   middle of a chain could not be rebuilt at first, the third had been rebuilt onto the middle's
   old head, which still held the first task's pre-squash commits, and nothing rebuilt it again);
   `rebuildDependents` passes each task it rebuilt in the pass on to the tasks after it

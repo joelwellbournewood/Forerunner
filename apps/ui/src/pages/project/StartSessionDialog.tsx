@@ -351,6 +351,28 @@ export function budgetHint(o: {
 }
 
 /**
+ * What is left of the limits above the session's own budget, and which of them ends the session
+ * first (F25, ADR 0131: the dialog filled in $3.00 and said "Left this month: $39.99" while the
+ * project's own budget had $0.50 left, and that ended the session).
+ */
+export function leftHint(
+  sessionUsd: number | null,
+  left: { monthLeft: MoneyLike | null; projectLeft: MoneyLike | null } | null | undefined,
+): string {
+  const month = left?.monthLeft?.usdMicro ?? null;
+  const project = left?.projectLeft?.usdMicro ?? null;
+  const first =
+    project !== null &&
+    (sessionUsd === null || project < sessionUsd) &&
+    (month === null || project <= month);
+  return [
+    month === null ? "" : ` Left this month: ${usdWords(month)}.`,
+    project === null ? "" : ` Left of this project's budget: ${usdWords(project)}`,
+    project === null ? "" : first ? ", so the session stops there first." : ".",
+  ].join("");
+}
+
+/**
  * Start a session for the project -> POST /sessions. Says first what the session will do, with
  * the real default budget filled in; refuses a start that would do nothing with the reason and
  * the button that unblocks it; after Start the person stays where they were (design §3.6).
@@ -682,9 +704,10 @@ export function StartSessionDialog({
                 budget,
                 touched: budgetTouched,
                 filledUsd,
-              })}The session stops when it is used; a fifth is kept for reviews.${
-                data?.monthLeft ? ` Left this month: ${usdWords(data.monthLeft.usdMicro)}.` : ""
-              }`}
+              })}The session stops when it is used; a fifth is kept for reviews.${leftHint(
+                parseUsd(budget) ?? data?.sessionBudget.usdMicro ?? null,
+                data,
+              )}`}
             >
               <input
                 className={INPUT_CLASS}

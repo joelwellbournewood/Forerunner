@@ -7,6 +7,10 @@ import { usdWords } from "@forerunner/runtime/session/money-words";
 
 export * from "@forerunner/runtime/session/money-words";
 
+/** Said beside a list whose figures, each to the cent, do not add up to its total as it reads. */
+export const ROUNDED_NOTE =
+  "Each figure is rounded to the cent, so a list can differ from the total by a few cents.";
+
 export interface MoneyLike {
   usdMicro: number;
 }

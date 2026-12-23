@@ -106,7 +106,7 @@ describe("the merge mode and a Merge pressed in the app survive a restart (merge
       autonomy_level: 2,
       summary_cache: {},
       data_assets: [],
-      settings: { members: [rt.agent.id] },
+      settings: { members: [rt.agent.id], merge_mode: "you" },
       small_project_mode: false,
       active: true,
     });

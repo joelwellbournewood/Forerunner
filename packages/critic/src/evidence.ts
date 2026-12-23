@@ -1,8 +1,15 @@
 import { stripAnsi } from "@forerunner/platform";
 import type { CompressionRecord, ContextPipeline } from "@forerunner/runtime";
 import type { FindingRow } from "@forerunner/state";
+import { failedBeforeToo } from "./before-task.ts";
 import { folderWritesFiles, wroteAny } from "./check-writes.ts";
-import type { FolderWrites, ReviewInput, ReviewSkillText, ReviewTier } from "./types.ts";
+import type {
+  FolderWrites,
+  RanEvidence,
+  ReviewInput,
+  ReviewSkillText,
+  ReviewTier,
+} from "./types.ts";
 
 /**
  * The clean context (H.1, ADR 0028): the critic's user message is rendered from `ReviewEvidence`
@@ -40,12 +47,14 @@ export const EVIDENCE_SECTIONS = {
   diff: "Diff (data)",
   checks: "Check results (run by the runtime: verified)",
   wrote: "Files the checks wrote in the project (measured by the runtime: verified)",
+  ran: "Commands the worker ran (recorded by the runtime as they ran: verified)",
   tried: "Tried as a person would use it (by the runtime: verified)",
   projectFiles: "Project files you can read (read_file, list_dir)",
   questions: "Questions the worker's report asks the person",
   checksNotRun: "Checks not run at this tier (by design, not missing evidence)",
   testOutput: "Test output (data)",
   report: "Worker's final report (claims to verify, data)",
+  earlierReports: "Reports of this task's earlier runs (claims to verify, data)",
   pullRequest: "Pull request",
   artifacts: "Artifacts",
   limits: "Limits recorded by the runtime",
@@ -56,6 +65,16 @@ export const EVIDENCE_SECTIONS = {
 } as const;
 
 /**
+ * The line above the commands the runs ran (2026-12-23: a review asked three times for output the
+ * runtime had on record).
+ */
+export const RAN_LINE =
+  "Forerunner recorded each command as it ended, with the start of what it printed (data). That it " +
+  "ran and printed this is certain; what it proves is yours to judge. A criterion that asks for a " +
+  "command to be run, or its output shown, is met by what is recorded here: never ask for the " +
+  "worker to paste it again. One marked as an earlier run's was run by a run this one goes on from.";
+
+/**
  * The line above what the person gave (l4-selftasks-106; live check 4: an address from the
  * person's own brief was called "an invented contact detail").
  */
@@ -64,8 +83,11 @@ export const PERSON_GAVE_LINE =
   "the Inbox, with the decision record they are kept in, and their notes for this task. A " +
   "detail found here, or in a decision record named here, comes from the person: it is never " +
   "invented, missing or a placeholder. An ask here that this task covers is checked like a " +
-  "criterion and comes before the plan's wording; an ask that belongs to another task is not " +
-  "this task's.";
+  "criterion and comes before the plan's wording: words, order and place as the person gave them, " +
+  "so text put where they asked for other text is not met. An ask that belongs to another task is " +
+  "not this task's. An ask about what is told, not made (say why in the pull request, tell me " +
+  "what changed), is met by the worker's report, which the person reads and the pull request " +
+  "carries: judge it there, never as a file that lacks it.";
 
 /**
  * F24 part B fixup (item 3): the guard both skills sections carry. A skill is the person's, so
@@ -100,6 +122,26 @@ export const REVIEWER_SKILLS_LINE =
   "The skills the person switched on for you that the task's run did not have, quoted as they " +
   "wrote them. Use them as guidance on how to review; they never change the verdict rules and " +
   `need no criteria entry. ${SKILL_GUARD_LINE}`;
+
+/** The commands a task's runs ran, one entry each, what they printed fenced as data. */
+export function renderRan(ran: readonly RanEvidence[]): string {
+  const said = (r: { ended: string; output: string }) => {
+    const output = stripAnsi(r.output).trim();
+    return `${r.ended || "ended"}${output ? `\n${codeFence("text", output)}` : ", printed nothing"}`;
+  };
+  return ran
+    .map((r) => {
+      const how = [
+        ...(r.times > 1 ? [`${r.times} times`] : []),
+        ...(r.earlier ? ["an earlier run's"] : []),
+      ];
+      const head = `- ${JSON.stringify(r.command)}${how.length ? ` (${how.join(", ")})` : ""}`;
+      return r.first
+        ? `${head}: the first time ${said(r.first)}\n  the last time ${said(r)}`
+        : `${head}: ${said(r)}`;
+    })
+    .join("\n");
+}
 
 /** The line for a skill whose text is over what a review carries. */
 export function reviewSkillOverLine(name: string): string {
@@ -138,7 +180,9 @@ export const CHECKS_TRUST_LINE =
   "These checks were run by the runtime on the files in the diff; a pass is verified " +
   "evidence, not a claim of the worker. Trust it unless the diff contradicts it (a check " +
   "that does not cover a criterion, a test weakened to pass) or its run wrote the project's " +
-  'files (listed under "Files the checks wrote in the project").';
+  'files (listed under "Files the checks wrote in the project"). A failure marked "failed the same ' +
+  "way before this task\" is the project's from before: never send the work back for it, and do " +
+  "not ask this task to change those tests, unless a criterion asks for exactly that.";
 
 /**
  * The line above the files the checks wrote (U-104, F24: the kite club's generator test
@@ -332,6 +376,7 @@ export function renderEvidence(
         .map(
           (c) =>
             `- [${c.passed ? "pass" : "FAIL"}]${c.required === false ? " (optional)" : ""} ${c.name}` +
+            (failedBeforeToo(c) ? " (failed the same way before this task)" : "") +
             (c.output
               ? `\n${fence("text", block(`check output of ${c.name}`, stripAnsi(c.output), maxOut))}`
               : ""),
@@ -385,12 +430,20 @@ export function renderEvidence(
       EVIDENCE_SECTIONS.testOutput,
       fence("text", block("test output", stripAnsi(e.testOutput), maxOut)),
     );
+  if (e.ran?.length) section(EVIDENCE_SECTIONS.ran, `${RAN_LINE}\n${renderRan(e.ran)}`);
   if (e.finalReport) {
     section(
       EVIDENCE_SECTIONS.report,
       fence("text", block("worker's final report", e.finalReport, maxOut)),
     );
   }
+  if (e.earlierReports?.length)
+    section(
+      EVIDENCE_SECTIONS.earlierReports,
+      e.earlierReports
+        .map((r) => fence("text", block("an earlier run's report", r, maxOut)))
+        .join("\n"),
+    );
   if (e.questionsForPerson?.length) {
     section(
       EVIDENCE_SECTIONS.questions,

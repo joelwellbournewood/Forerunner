@@ -380,6 +380,7 @@ import {
   startBudgetOf,
   startByOf,
 } from "../session/triggers.ts";
+import { tellAutomaticMerging } from "../setup/automatic-merging.ts";
 import { francsToDollars } from "../setup/francs-to-dollars.ts";
 import { readInstallRecord } from "../setup/install-record.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
@@ -549,7 +550,7 @@ import {
   runViews,
   type WaitingContinuation,
 } from "./run-indicator.ts";
-import { type ComposedSandbox, composeSandbox } from "./sandbox-wiring.ts";
+import { type ComposedSandbox, composeSandbox, installMark } from "./sandbox-wiring.ts";
 import { ShellPresence } from "./shells.ts";
 import { busyHere, startBlocked as startBlockedReason } from "./start-blocked.ts";
 import { createStartGate, type GatePassed, type StartGate } from "./start-gate.ts";
@@ -2186,6 +2187,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     await store.close().catch(() => undefined);
     throw e;
   }
+  await tellAutomaticMerging(store, human.id, agent.id).catch((e: unknown) =>
+    logger.warn("the notice about automatic merging was not filed", { error: errorMessage(e) }),
+  );
   // The principal as this process shows it (`RuntimeApp.agent`): a rename from Settings
   // (U-025) updates `name` in place, so nothing below keeps a copy of the name it started with.
   const principal: RuntimeApp["agent"] = { id: agent.id, name: agent.name };
@@ -2513,6 +2517,22 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         return { level: "project", capUsdMicro: l.cap, spentUsdMicro: l.spent };
     }
     return null;
+  };
+
+  /** F128 (ADR 0131): what counts against the month's cap or the project's budget, read now. */
+  const outerSpentOf = async (
+    scope: { humanId: string; projectId: string },
+    level: "month" | "project",
+  ): Promise<number | undefined> => {
+    const r = await checker.check(scope, 0, {
+      phase: "work",
+      caps: {
+        monthUsdMicro: Number.MAX_SAFE_INTEGER,
+        projectUsdMicro: Number.MAX_SAFE_INTEGER,
+        sessionUsdMicro: Number.MAX_SAFE_INTEGER,
+      },
+    });
+    return r.levels.find((l) => l.level === level)?.spent;
   };
 
   // Enforcement.
@@ -2933,6 +2953,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     clock,
     store,
     humanId: human.id,
+    home: installMark(dirs.data),
+    clearLeft: opts.recoverSessions ?? opts.startServices !== false,
     ...(opts.sandboxDetection ? { detection: opts.sandboxDetection } : {}),
     ...(opts.sandboxRun ? { run: opts.sandboxRun } : {}),
     ...(opts.sandboxWhich ? { which: opts.sandboxWhich } : {}),
@@ -3915,6 +3937,41 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     changed: (projectId) => events.emit("project", { id: projectId }),
     // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts.
     timeZone: zoneNow,
+    // ADR 0130 item 6: a new task as a question in the Inbox that waits for its answer; Yes makes
+    // the task as Chat makes one (in Changes, with its Undo).
+    askForTask: async (task, work) => {
+      const [tasks, cards] = await Promise.all([
+        store.task.list({ project_id: task.project_id } as never, { limit: 10_000 }),
+        store.humanRequest.list({ status: "open", project_id: task.project_id } as never, {
+          limit: 500,
+        }),
+      ]);
+      const asks = (card: unknown) =>
+        ((card as { calls?: CommandCall[] } | null)?.calls ?? []).some(
+          (c) => (c.params as { title?: unknown } | null)?.title === work.title,
+        );
+      if (
+        tasks.some((t) => t.title === work.title && t.status !== "done" && t.status !== "cancelled")
+      )
+        return "there";
+      if (cards.some((c) => asks(c.change_card))) return "asked";
+      const ctx = await commands.contextFor(
+        { ...proposalTurn(task.project_id), source: "text", recordsRead: true },
+        { actor: { kind: "agent", id: principal.id } },
+      );
+      const r = await commands.executor.execute({
+        name: "task.create",
+        params: {
+          title: work.title,
+          outcome: work.outcome,
+          acceptance_criteria: work.criteria,
+          ...(task.specialist ? { specialist: task.specialist } : {}),
+        },
+        ctx,
+      });
+      if (r.status === "refused") logger.warn("take-out task not asked for", { reason: r.reason });
+      return r.status === "pending" ? "asked" : null;
+    },
   });
   // merged-copy: the copy follows every merge (a session's, a retry's, Merge in the app, one
   // the watcher saw on GitHub).
@@ -4126,6 +4183,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     outerRemainder: (scope, ceiling) => hooks.outerRemainder(scope, ceiling),
     // R0-16 (U-116): the month's and the project's 80% lines, read at each task boundary.
     outerLine: outerLineOf,
+    outerSpent: outerSpentOf,
     live: liveSessions,
     // d1109-selftasks-run (ADR 0119): the agent keeps its task list right between tasks: one
     // planning call routed as the intake's (purpose interactive), changes through the command
@@ -5302,6 +5360,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         ...(result.stopCapUsdMicro !== undefined
           ? { stopCapUsdMicro: result.stopCapUsdMicro }
           : {}),
+        ...(result.stopUsedUsdMicro !== undefined
+          ? { stopUsedUsdMicro: result.stopUsedUsdMicro }
+          : {}),
+        ...(result.stopLimitLowered ? { stopLimitLowered: true } : {}),
         summary: result.summary,
         news: result.news,
         spentUsdMicro: result.spentUsdMicro,
@@ -7052,6 +7114,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             prepare: (req: PrepareRequest) => prepareWorkPort(req),
           }
         : {};
+    const acceptedVersion = (task: TaskRow) => merge.acceptedVersion(task, agent.id);
     const out = {
       // A change card from Chat, voice, the palette or the phone answered in the Inbox (U-029):
       // yes runs the change, no cancels it, on every install (the remote watcher, only built
@@ -7157,6 +7220,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         clock,
         humanId: human.id,
         agentId: agent.id,
+        acceptedVersion,
         ...resumeStart,
       }),
       // A critic review that failed (U-045): each option of its card does what it says.
@@ -7165,6 +7229,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         clock,
         humanId: human.id,
         agentId: agent.id,
+        acceptedVersion,
         ...resumeStart,
       }),
       signoffs: await syncSignoffAnswers({
@@ -7172,6 +7237,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         clock,
         humanId: human.id,
         agentId: agent.id,
+        acceptedVersion,
         ...resumeStart,
       }),
       // A task stopped at its own budget (live walk 2, B2): Raise the budget raises it and a

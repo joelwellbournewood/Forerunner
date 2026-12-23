@@ -12,9 +12,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
-import { formatUsd } from "../src/lib/money.ts";
+import { formatMoney, formatUsd } from "../src/lib/money.ts";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
-import { shownCost, shownFigures } from "../src/pages/SessionPage.tsx";
+import { shownCost } from "../src/pages/SessionPage.tsx";
 import { composeWithRolePlayer, eventually, ShiftedClock } from "./real-daemon-harness.ts";
 
 /**
@@ -256,10 +256,6 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     expect(person.find((e) => e.type === "helper.used")?.text).toBe(
       `The coder used the helper's draft (${kept} of ${addedCount} ${addedCount === 1 ? "line" : "lines"} kept).`,
     );
-    // The figures the page shows add up, the helper's amount on its own line, once.
-    const figures = shownFigures(person, false);
-    expect(figures.get(end?.id ?? "")?.text).toContain(" for ");
-
     // The drawer: the Helpers section says the same as the log.
     const drawer = await w.client.task(created.id);
     expect(drawer.helpers).toEqual([
@@ -741,7 +737,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
       // A paused run's own sentence ("this run spent $x") is its own row's amount.
       for (const e of events.filter((x) => x.type === "task.finished")) {
         const said = /this run spent ((?:less than )?\$[\d.]+)/.exec(e.text)?.[1];
-        if (said) expect(said).toBe(e.costQuote);
+        if (said) expect(said).toBe(formatMoney(e.cost));
       }
       expect(work.length).toBeGreaterThan(0);
       // A refused ask is said in plain words, never "used ask helper (failed)".

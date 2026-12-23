@@ -929,6 +929,9 @@ function RepositoryFiles({
     sentence: string;
     before: ProjectPullRequestsView | null;
   } | null>(null);
+  // The pull requests of a press the daemon has not answered yet: GitHub can take seconds, and the
+  // rows say "Merging…" from the click on (the trial of 23 Dec 2026: the buttons only turned grey).
+  const [asked, setAsked] = useState<number[]>([]);
   const [mergeError, setMergeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const rowsListed: ProjectPullRequestView[] = prs.data?.waiting ?? [];
@@ -983,12 +986,18 @@ function RepositoryFiles({
   // line kept the click's "Merging #12 and #13 in order." above rows that said neither could
   // merge). Unknown while the list cannot be read: the line goes and the error says why.
   const listed = prs.data !== null && prs.data !== undefined && !prs.data.error;
+  // Said as merging: listed so, or pressed and not yet read again since.
+  const showsMerging = (pr: ProjectPullRequestView) =>
+    inFlight(pr) ||
+    asked.includes(pr.number) ||
+    (pressed !== null && prs.data === pressed.before && pressed.order.includes(pr.number));
   const outcome =
     pressed && listed && !following
       ? pressedOutcome(pressed.order, waiting, prs.data?.closed ?? [])
       : null;
   const press = async (pr: ProjectPullRequestView) => {
     setBusy(true);
+    setAsked([...(pr.merge?.first ?? []), pr.number]);
     setMergeError(null);
     try {
       const answer = await client.mergePullRequest(projectId, pr.number);
@@ -1005,6 +1014,7 @@ function RepositoryFiles({
     } catch (e) {
       setMergeError(describeError(e));
     } finally {
+      setAsked([]);
       setBusy(false);
     }
   };
@@ -1148,7 +1158,7 @@ function RepositoryFiles({
                         <ExternalLink href={pr.url} variant="inline" testId="pr-waiting-link">
                           Open
                         </ExternalLink>
-                        {inFlight(pr) ? (
+                        {showsMerging(pr) ? (
                           <span
                             className="text-neutral-600 dark:text-neutral-400"
                             data-testid="pr-merging"
@@ -1171,7 +1181,7 @@ function RepositoryFiles({
                             Merge
                           </Button>
                         ) : null}
-                        {pr.merge?.first.length && pr.merge.canMerge && !inFlight(pr) ? (
+                        {pr.merge?.first.length && pr.merge.canMerge && !showsMerging(pr) ? (
                           <span className="text-xs text-neutral-500" data-testid="pr-merge-first">
                             Merges {andWords(pr.merge.first.map((n) => `#${n}`))} first.
                           </span>

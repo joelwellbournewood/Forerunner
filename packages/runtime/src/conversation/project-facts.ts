@@ -678,7 +678,7 @@ export function lastSessionBlock(project: ProjectRow, timeZone = "UTC"): string 
       lines.push(`Waiting for Docker: ${names(out.waitingForDocker).join(", ")}`);
     // In words (design §5.6; phase E: before, the raw reason, "Ended because: plan awaiting
     // approval"); a session that simply ran out of work says nothing more.
-    const ended = out.stopReason ? stopWords(out.stopReason, out.stopCapUsdMicro) : "";
+    const ended = out.stopReason ? stopWords(out.stopReason, out) : "";
     if (ended) lines.push(`How it ended: ${ended}`);
     if (typeof out.spentUsdMicro === "number" && out.spentUsdMicro > 0)
       // A01 fix-up 2: above zero under a cent "less than $0.01", never "$0.00".
@@ -717,9 +717,7 @@ export async function workingNowBlock(
     const project = projectId ? await store.project.get(projectId) : undefined;
     if (!project) return "";
     const o = outcomeOf(project);
-    const how = o.outcome?.stopReason
-      ? stopWords(o.outcome.stopReason, o.outcome.stopCapUsdMicro)
-      : "";
+    const how = o.outcome?.stopReason ? stopWords(o.outcome.stopReason, o.outcome) : "";
     const day = factDay(o.endedAt, here?.timezone);
     return [
       "# Working now",

@@ -266,6 +266,11 @@ export const ENTITIES: Record<string, EntityDef> = {
         "Whether the task's work is in the project's folder on this computer (migration 0017, W1, ADR 0127): 'in', and Take this work out can take it out; 'out', the person took it out and can put it back; NULL for a task of a GitHub project, one that changed no file, one whose cancel set its work aside, and every task stored before 0017. Written without a new `version` (`task.setFolderWork`).",
         { nullable: true },
       ),
+      json(
+        "builds_on",
+        "The accepted tasks, beyond those in `depends_on`, whose open pull requests the task's branch started from (migration 0019, W4, ADR 0130); NULL for none, a task of a project in a folder, and every task stored before 0019. Written without a new `version` (`task.setBuildsOn`).",
+        { nullable: true },
+      ),
     ],
     indexes: [
       { columns: ["project_id", "status"] },

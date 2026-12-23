@@ -121,10 +121,12 @@ export function ProjectRow({
 /**
  * A Needs you row's one button (design §3.2, P7-8): Answer, to the card in the Inbox; a card
  * with nothing to answer (no choice, no words) and a link of its own offers that link instead,
- * as the Inbox does (the refused key's "Save a new key" to the setup assistant).
+ * as the Inbox does (the refused key's "Save a new key" to the setup assistant). F126 (ADR 0131):
+ * so does a task paused at this month's cap, whose card can only cancel it ("Open Settings").
  */
 export function homeCardAction(r: HumanRequestView): { label: string; to: string } {
-  const own = (r.choices ?? []).length === 0 && r.reply === "none" ? r.links?.[0] : undefined;
+  const answers = (r.choices ?? []).filter((c) => c.label !== "Cancel task");
+  const own = answers.length === 0 && r.reply === "none" ? r.links?.[0] : undefined;
   if (own?.to) return { label: own.label, to: own.to };
   return { label: "Answer", to: `/inbox#card-${encodeURIComponent(r.id)}` };
 }

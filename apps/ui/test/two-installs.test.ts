@@ -17,6 +17,7 @@ import { removeHomes, settleSessions } from "../../../packages/runtime/test/help
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import { ApiError, type DaemonClient } from "../src/api/client.ts";
+import { youPressMerge } from "./real-daemon-harness.ts";
 import {
   composeTwo,
   followDefaultBranch,
@@ -128,11 +129,14 @@ describe("w8-two-homes, wave 8: harness", () => {
         expect((await principalOf(ada.client)).name).not.toBe((await principalOf(bob.client)).name);
 
         // Ada makes the project; its docs pull request is ada's.
-        const made = await ada.client.createProject({
-          name: "Team site",
-          goal: "A small site for the team",
-          repos: ["team/shared"],
-        });
+        const made = await youPressMerge(
+          ada.rt,
+          await ada.client.createProject({
+            name: "Team site",
+            goal: "A small site for the team",
+            repos: ["team/shared"],
+          }),
+        );
         const adaPrs = await two.pullRequests();
         expect(adaPrs.map((p) => [p.head.ref, p.authorLogin])).toEqual([
           ["fr/docs-scaffold", "ada"],
@@ -150,11 +154,14 @@ describe("w8-two-homes, wave 8: harness", () => {
           canWorkTogether: true,
           canTakeOver: false,
         });
-        const together = await bob.client.createProject({
-          ...body,
-          switch: true,
-          together: { project: made.id },
-        });
+        const together = await youPressMerge(
+          bob.rt,
+          await bob.client.createProject({
+            ...body,
+            switch: true,
+            together: { project: made.id },
+          }),
+        );
         // The same project: its id read from the repository at the press. (Its name is the
         // marker's once Ada's docs pull request is merged; before that it is the name Bob typed,
         // a finding for w8-together, not asserted here.)
@@ -688,6 +695,8 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
     'This repository is the Forerunner project "Team site". To work on it with Forerunner, link this repository in your own Forerunner and choose Work together; do not start a second project on it.';
   const AFTER_REVIEW =
     "- The Forerunner that made this project merges the pull requests it opens itself once its critic accepted them.";
+  const YOU_MERGE =
+    "- The person who made this project presses Merge in Forerunner for the pull requests its Forerunner opens.";
 
   /** A file on a branch of the stand-in's bare repository, or null. */
   async function show(bare: string, ref: string, path: string): Promise<string | null> {
@@ -703,12 +712,15 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
   async function merge(home: Home, two: TwoHomes, projectId: string, number: number) {
     const answer = await home.client.mergePullRequest(projectId, number);
     expect(answer.state, answer.sentence).toBe("queued");
-    await until(
+    await merged(two, number);
+  }
+  /** Waits for GitHub to say that a pull request merged. */
+  const merged = (two: TwoHomes, number: number) =>
+    until(
       `#${number} to merge`,
       async () => !!(await two.pullRequests()).find((p) => p.number === number)?.merged,
       async () => JSON.stringify((await two.pullRequests()).map((p) => [p.number, p.state])),
     );
-  }
 
   it("http: Ada's docs pull request brings AGENTS.md, CLAUDE.md and no docs/status.md; a fact she changes gives one docs pull request, none after her restart; Bob's together project writes no doc set, marker or guide over two sessions, a change of its own and a restart, and his Docs tab says whose the guide is; each home's decision file goes in its own task pull request under the day's name and both merge", async () => {
     const two = await composeTwo({ host: "http" });
@@ -729,9 +741,7 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
       expect([docsPr?.head.ref, docsPr?.authorLogin]).toEqual(["fr/docs-scaffold", "ada"]);
       const agents = (await show(bare, "fr/docs-scaffold", "AGENTS.md")) ?? "";
       expect(agents).toContain(WORK_TOGETHER);
-      expect(agents).toContain(
-        "- The person who made this project presses Merge in Forerunner for the pull requests its Forerunner opens.",
-      );
+      expect(agents).toContain(AFTER_REVIEW);
       expect(agents).toContain("- Never push to `main`.");
       expect(await show(bare, "fr/docs-scaffold", "CLAUDE.md")).toBe("@AGENTS.md\n");
       expect(await show(bare, "fr/docs-scaffold", "docs/status.md")).toBeNull();
@@ -750,9 +760,6 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
       );
       expect(adaRun.pr, await adaRun.statuses()).toBeDefined();
       expect(adaRun.pr?.authorLogin).toBe("ada");
-      expect(
-        await show(bare, adaRun.pr?.head.ref ?? "", `docs/decisions/${day}-hosting.md`),
-      ).not.toBeNull();
       expect(
         (await two.pullRequests()).filter((p) => p.head.ref.startsWith("fr/docs-scaffold")),
       ).toHaveLength(1);
@@ -777,12 +784,10 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
       );
       expect(bobRun.pr, await bobRun.statuses()).toBeDefined();
       expect(bobRun.pr?.authorLogin).toBe("bob");
-      expect(
-        await show(bare, bobRun.pr?.head.ref ?? "", `docs/decisions/${day}-domain.md`),
-      ).not.toBeNull();
-      // One decision pull request from each home: both merge, with no name conflict.
-      await merge(ada, two, made.id, adaRun.pr?.number ?? 0);
-      await merge(bob, two, made.id, bobRun.pr?.number ?? 0);
+      // One decision pull request from each home: each joins after its review (the default, ADR
+      // 0130), with no name conflict.
+      await merged(two, adaRun.pr?.number ?? 0);
+      await merged(two, bobRun.pr?.number ?? 0);
       expect(await show(bare, "main", `docs/decisions/${day}-hosting.md`)).not.toBeNull();
       expect(await show(bare, "main", `docs/decisions/${day}-domain.md`)).not.toBeNull();
 
@@ -790,7 +795,7 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
       // no doc set, marker or guide from his home, and no write to the docs branch.
       // w8-own-devices (W8-own-9): who merges is changed with settings.set, as the Settings
       // row does; PUT /projects/:id/settings refuses a key a command owns.
-      await setMergeMode(bob.client, made.id, "after_review");
+      await setMergeMode(bob.client, made.id, "you");
       const bobAgain = await runOneTask(bob, two, made.id, "Write the contact page in contact.md");
       expect(bobAgain.pr, await bobAgain.statuses()).toBeDefined();
       await bob.restart();
@@ -837,7 +842,7 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
       // request with the new sentence; after her daemon starts again, none more.
       // w8-own-devices (W8-own-9): who merges is changed with settings.set, as the Settings
       // row does; PUT /projects/:id/settings refuses a key a command owns.
-      await setMergeMode(ada.client, made.id, "after_review");
+      await setMergeMode(ada.client, made.id, "you");
       await runOneTask(ada, two, made.id, "Write the team page in team.md");
       const guidePrs = async () =>
         (await two.pullRequests()).filter(
@@ -846,7 +851,7 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
       const opened = await guidePrs();
       expect(opened.map((p) => p.authorLogin)).toEqual(["ada"]);
       const updated = (await show(bare, opened[0]?.head.ref ?? "", "AGENTS.md")) ?? "";
-      expect(updated).toContain(AFTER_REVIEW);
+      expect(updated).toContain(YOU_MERGE);
       expect(updated).toContain(WORK_TOGETHER);
       await ada.restart();
       await runOneTask(ada, two, made.id, "Write the news page in news.md");
@@ -1744,11 +1749,12 @@ describe("w8-together, wave 8: join together", () => {
         );
 
       // A scaffold run (as a take-over's Try again runs it), then a fact Ada changes (who
-      // merges) and the guide's refresh at her session's end.
+      // merges: she does, no longer Forerunner by itself) and the guide's refresh at her
+      // session's end.
       await ada.rt.docs.scaffoldProject(await ada.rt.store.project.mustGet(kite.id));
       // w8-own-devices (W8-own-9): who merges is changed with settings.set, as the Settings
       // row does; PUT /projects/:id/settings refuses a key a command owns.
-      await setMergeMode(ada.client, kite.id, "after_review");
+      await setMergeMode(ada.client, kite.id, "you");
       const refreshed = await ada.rt.docs.refreshGuide(await ada.rt.store.project.mustGet(kite.id));
       expect(refreshed.changed).toBe(true);
       const opened = await adaDocsPrs();
@@ -1756,7 +1762,7 @@ describe("w8-together, wave 8: join together", () => {
         ["fr/docs-scaffold-kite-club", "ada"],
       ]);
       expect(await show(bare, "fr/docs-scaffold-kite-club", "AGENTS.md")).toContain(
-        "merges the pull requests it opens itself once its critic accepted them.",
+        "- The person who made this project presses Merge in Forerunner for the pull requests its Forerunner opens.",
       );
       expect(onBobs()).toEqual([]);
       expect(await headOf(bare, "fr/docs-scaffold")).toBe(bobsHead);
@@ -1811,7 +1817,7 @@ describe("w8-together, wave 8: join together", () => {
       const before = two.writesBy("ada").length;
       // w8-own-devices (W8-own-9): who merges is changed with settings.set, as the Settings
       // row does; PUT /projects/:id/settings refuses a key a command owns.
-      await setMergeMode(ada.client, kite.id, "after_review");
+      await setMergeMode(ada.client, kite.id, "you");
       const out = await ada.rt.docs.refreshGuide(await ada.rt.store.project.mustGet(kite.id));
       expect(out).toEqual({ changed: false, prUrl: null });
       expect(
@@ -2535,18 +2541,24 @@ describe("w8-shared-repo, wave 8: names", () => {
         expect((await principalOf(home.client)).name).toBe(agentName);
       }
 
-      const made = await ada.client.createProject({
-        name: "Team site",
-        goal: "A small site for the team",
-        repos: ["team/shared"],
-      });
-      await bob.client.createProject({
-        name: "Bob's site",
-        goal: "The team's site",
-        repos: ["team/shared"],
-        switch: true,
-        together: { project: made.id },
-      });
+      const made = await youPressMerge(
+        ada.rt,
+        await ada.client.createProject({
+          name: "Team site",
+          goal: "A small site for the team",
+          repos: ["team/shared"],
+        }),
+      );
+      await youPressMerge(
+        bob.rt,
+        await bob.client.createProject({
+          name: "Bob's site",
+          goal: "The team's site",
+          repos: ["team/shared"],
+          switch: true,
+          together: { project: made.id },
+        }),
+      );
       const adaRun = await runOneTask(ada, two, made.id, "Write the contact page in contact.md");
       expect(adaRun.pr, await adaRun.statuses()).toBeDefined();
       const bobRun = await runOneTask(bob, two, made.id, "Write the about page in about.md");
@@ -3329,18 +3341,24 @@ describe("w8i-words-nc, wave 8: a take-out cut by a crash after its pull request
     const work = mkdtempSync(join(tmpdir(), "fr-two-take-out-"));
     try {
       const { ada, bob } = two;
-      const made = await ada.client.createProject({
-        name: "Team site",
-        goal: "A small site for the team",
-        repos: ["team/shared"],
-      });
-      await bob.client.createProject({
-        name: "Bob's site",
-        goal: "The team's site",
-        repos: ["team/shared"],
-        switch: true,
-        together: { project: made.id },
-      });
+      const made = await youPressMerge(
+        ada.rt,
+        await ada.client.createProject({
+          name: "Team site",
+          goal: "A small site for the team",
+          repos: ["team/shared"],
+        }),
+      );
+      await youPressMerge(
+        bob.rt,
+        await bob.client.createProject({
+          name: "Bob's site",
+          goal: "The team's site",
+          repos: ["team/shared"],
+          switch: true,
+          together: { project: made.id },
+        }),
+      );
       const TITLE = "Write the about page in about.md";
       const bobRun = await runOneTask(bob, two, made.id, TITLE);
       const prBob = bobRun.pr?.number ?? 0;

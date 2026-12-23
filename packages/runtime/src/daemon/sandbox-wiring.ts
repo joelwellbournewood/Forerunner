@@ -1,5 +1,8 @@
-import { type Clock, errorMessage, log, type Platform } from "@forerunner/platform";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { type Clock, errorMessage, join, log, type Platform, resolve } from "@forerunner/platform";
 import type { HumanRequestRow, StateStore } from "@forerunner/state";
+import { removeLeftSandboxes } from "../sandbox/container.ts";
 import type { EngineDetection } from "../sandbox/detect.ts";
 import {
   type BuildRunnerImage,
@@ -33,6 +36,9 @@ export interface SandboxWiringDeps {
   clock: Clock;
   store: StateStore;
   humanId: string;
+  /** This install, named on its containers; `clearLeft` ends those a dead daemon left (ADR 0131). */
+  home?: string;
+  clearLeft?: boolean;
   /** Tests: a fixed engine detection (no `docker info`); the image is still inspected. */
   detection?: EngineDetection;
   run?: RunFn;
@@ -61,6 +67,36 @@ export interface ComposedSandbox {
   syncAnswers(): Promise<{ cancelled: number }>;
   /** Stops a running download (the daemon's stop). */
   close(): Promise<void>;
+}
+
+/** Names this data folder for `installMark`, made at its first start. */
+const INSTALL_MARK_FILE = "sandbox-owner";
+
+/**
+ * Which install a container belongs to (`SandboxWiringDeps.home`). The folder's path alone does
+ * not say it: two computers, or a container and its host, can share one Docker engine and keep
+ * their data at the same path, and each would end the other's running work. So the folder keeps
+ * a random id too; the path stays part of it, for a copied folder.
+ */
+export function installMark(dataDir: string): string {
+  const file = join(dataDir, INSTALL_MARK_FILE);
+  const read = () => {
+    try {
+      return readFileSync(file, "utf8").trim();
+    } catch {
+      return "";
+    }
+  };
+  let id = read();
+  if (!id) {
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(file, `${randomUUID()}\n`, { mode: 0o600 });
+    id = read();
+  }
+  return createHash("sha256")
+    .update(`${resolve(dataDir)}\n${id}`)
+    .digest("hex")
+    .slice(0, 16);
 }
 
 /** `author_agent` and `change_card.key` of the one Inbox notice. */
@@ -149,6 +185,7 @@ export async function composeSandbox(deps: SandboxWiringDeps): Promise<ComposedS
     store,
     audit: store.auditLog,
     readiness,
+    ...(deps.home ? { home: deps.home } : {}),
     ...(deps.pinProcessForEveryTier ? { pinnedProcess: true } : {}),
     ...(deps.run ? { run: deps.run } : {}),
     ...(deps.which ? { which: deps.which } : {}),
@@ -290,7 +327,27 @@ export async function composeSandbox(deps: SandboxWiringDeps): Promise<ComposedS
     }
   };
 
+  // F103: once, as soon as the engine answers (Docker may start after Forerunner). Asked again
+  // before each plan while it did not work, so one refusal of a busy engine is not the last word.
+  let cleared: "no" | "asking" | "yes" = deps.home && deps.clearLeft ? "no" : "yes";
+  const clearLeft = (r: SandboxReadiness): void => {
+    if (cleared !== "no" || r.pinned || !deps.home || r.engine === "none") return;
+    cleared = "asking";
+    void removeLeftSandboxes({ engine: r.engine, home: deps.home, run: deps.run })
+      .then((n) => {
+        cleared = "yes";
+        if (n > 0) logger.info("sandboxes a stopped Forerunner left are ended", { count: n });
+      })
+      .catch((e: unknown) => {
+        cleared = "no";
+        logger.warn("left sandboxes not ended; asked again before the next plan", {
+          error: errorMessage(e),
+        });
+      });
+  };
+
   readiness.onChange((next, prev) => {
+    clearLeft(next);
     void (async () => {
       try {
         if (next.state === "ready") {
@@ -309,7 +366,11 @@ export async function composeSandbox(deps: SandboxWiringDeps): Promise<ComposedS
   });
 
   const gate: SandboxGate = {
-    check: async () => answerOf(await readiness.check({ force: true }), platform),
+    check: async () => {
+      const now = await readiness.check({ force: true });
+      clearLeft(now);
+      return answerOf(now, platform);
+    },
     waiting: async ({ tasks, projectId }) => {
       const waiting = tasks.map((t) => ({ id: t.id, title: t.title }));
       lastTasks.set(projectId, waiting);

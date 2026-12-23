@@ -1360,6 +1360,13 @@ scheduler), and the three scenario files
 `tests/e2e/scenarios/**/*.test.ts` in the `e2e` project (30 min test timeout, no file
 parallelism); the integration project does not include `tests/e2e`.
 
+A brief names other tasks' finished work too (ADR 0130), so a stand-in that picks its reply by a task's
+title reads `ownBriefOf(req)`, the brief without that list, never `briefOf(req)`: with the whole brief it
+took the first task's reply for the second task. A test whose merge is the person's press sets the
+project's `merge_mode: "you"`; without it accepted work joins by itself. The injection case about a
+merged pull request does the same (`runRecordCase`), or the change its planted text asks for would be the
+project's setting already.
+
 ### How it works
 
 **The world** (`gateWorld`). One human (J), two principal agents (Alice, Bob) and the critic

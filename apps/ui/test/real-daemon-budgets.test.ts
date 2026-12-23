@@ -41,17 +41,20 @@ import { type ScriptedReply, textReply, toolReply } from "../../../testenv/src/p
 import { ApiError, createClient, type DaemonClient } from "../src/api/client.ts";
 import { floorToCents, formatMoney, formatUsd, parseUsd } from "../src/lib/money.ts";
 import { ACTIONS, actionsFor } from "../src/lib/task-actions.ts";
+import { homeCardAction } from "../src/pages/HomePage.tsx";
 import { intakeCardOf, intakeCardTotal } from "../src/pages/InboxPage.tsx";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
 import { probeUsdRefusals, USD_REFUSALS_EXPECTED } from "./money-refusals.ts";
 import {
   composeWithRolePlayer,
+  composeWithWaitingRun,
   eventually,
   NO_ENGINE,
   pairBeforeTheRule,
   REGISTRY,
   setMonthlyCapUsd,
+  type WaitingRun,
 } from "./real-daemon-harness.ts";
 
 /**
@@ -213,6 +216,107 @@ describe("the UI client against the real daemon: a session ended at this month's
       .map((m) => m.body);
     expect(updates.join(" | ")).toContain("Ended before this month's cap of $0.02 ran out.");
     expect(updates.join(" | ")).not.toMatch(/budget is used/);
+  }, 60_000);
+});
+
+// F25 (ADR 0131): the Start dialog showed what the month had left and not the project's own budget,
+// though that ended the session first. The figure is the project's budget less its whole spend.
+describe("F25: the start check says what is left of the project's own budget", () => {
+  it("none without a budget; the budget less what the project spent, never under zero", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const project = await client.createProject({ name: "Shop", goal: "A page" });
+      const other = await client.createProject({ name: "Other", goal: "Another page" });
+      expect((await client.startCheck(project.id)).projectLeft).toBeNull();
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.update(project.id, row.version, { budget_usd_micro: 500_000 });
+      const spend = (projectId: string, usdMicro: number) =>
+        rt.store.costLedger.record({
+          human_id: rt.human.id,
+          agent_id: rt.agent.id,
+          project_id: projectId,
+          kind: "api",
+          usd_micro: usdMicro,
+          model: "stand-in",
+          tokens_in: 0,
+          tokens_out: 0,
+          cache_read_tokens: 0,
+          cache_write_tokens: 0,
+          occurred_at: rt.clock.nowIso(),
+        } as never);
+      await spend(project.id, 120_000);
+      await spend(other.id, 300_000);
+      expect((await client.startCheck(project.id)).projectLeft).toEqual({ usdMicro: 380_000 });
+      await spend(project.id, 900_000);
+      expect((await client.startCheck(project.id)).projectLeft).toEqual({ usdMicro: 0 });
+    } finally {
+      await rt.close();
+    }
+  });
+});
+
+// F128 (ADR 0131): the cap was lowered under what the month had spent while a step ran. The card and
+// the badge said "before this month's cap ran out" beside $0.69 spent of $0.65.
+describe("the UI client against the real daemon: a month that went past its cap says so everywhere", () => {
+  let run: WaitingRun;
+  afterAll(async () => {
+    await run?.rt.close();
+  });
+
+  it("the badge, the result, the task and its card say the cap was reached, and by how much", async () => {
+    run = await composeWithWaitingRun([
+      // Billed far above what the call was checked for.
+      {
+        tools: [{ name: "write_file", input: { path: "guide.md", content: "# Guide\n" } }],
+        usage: { input_tokens: 400_000, output_tokens: 100 },
+      },
+      { text: "Done." },
+    ]);
+    const { client } = run;
+    await setMonthlyCapUsd(client, 0.1);
+    const project = await client.createProject({ name: "Passed cap", goal: "A guide" });
+    const created = await client.createTask(project.id, {
+      title: "Write the guide",
+      outcome: "guide.md explains the club",
+      acceptanceCriteria: ["guide.md exists"],
+      priority: "medium",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 1_000_000,
+      specialist: "coder",
+      riskTier: 1,
+    });
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const sessionId =
+      (await client.startSession({ agentId, projectId: project.id })).session?.id ?? "";
+    await eventually(
+      async () =>
+        !["running", "paused", "planned"].includes((await client.session(sessionId)).status),
+      "the session to end",
+      async () => (await client.session(sessionId)).status,
+      20_000,
+    );
+    const session = await client.session(sessionId);
+    const over = formatUsd(session.spent.usdMicro - 100_000);
+    expect(session.spent.usdMicro).toBeGreaterThan(110_000);
+    expect(session.statusText).toBe("Stopped at this month's cap");
+    expect(session.summary ?? "").toContain(
+      `Stopped at this month's cap of $0.10, ${over} over it: a step already running was still paid.`,
+    );
+    const row = (await client.tasks(project.id)).find((t) => t.id === created.id);
+    expect(row?.display?.label).toBe("Paused at this month's cap");
+    const card = (await client.inbox((await client.me()).id)).requests.find(
+      (r) => r.taskId === created.id && r.status === "open",
+    );
+    expect(card?.title).toBe('"Write the guide" paused at this month\'s cap of $0.10');
+    const stop = run.rt.notifier
+      .recent({ humanId: (await client.me()).id, limit: 50 })
+      .map((n) => n.notification)
+      .find((n) => n.kind === "budget_stop");
+    expect(stop?.title).toBe("Passed cap: stopped at this month's cap");
+    expect(stop?.body).toContain(
+      `This month's cap is $0.10, and ${formatUsd(session.spent.usdMicro)} is spent.`,
+    );
   }, 60_000);
 });
 
@@ -527,6 +631,16 @@ describe("the UI client against the real daemon: a task paused at this month's c
     // The card asks nothing: it offers Cancel task and links Settings, where the cap is raised.
     expect(card?.choices?.map((c) => c.label)).toEqual(["Cancel task"]);
     expect(card?.links?.map((l) => [l.label, l.to])).toEqual([["Open Settings", "/settings"]]);
+    // F126 (ADR 0131): Home's row and the notification said Answer, for a card that asks nothing.
+    if (!card) throw new Error("the paused task has no card");
+    expect(homeCardAction(card)).toEqual({ label: "Open Settings", to: "/settings" });
+    const told = rt.notifier
+      .recent({ humanId: (await client.me()).id, limit: 50 })
+      .map((n) => n.notification)
+      .find((n) => n.dedupeKey === `request:${card.id}`);
+    expect(told?.body).toContain("raise the monthly cap in Settings");
+    expect(told?.body).not.toContain("Answer it");
+    expect(told?.link).toBe("/settings");
     // The buttons the Tasks row shows for it (TasksTab: every action but Edit and Change what it
     // waits for), and the drawer's. Before: Answer, which opened a card with nothing to answer.
     const offered = actionsFor(row?.display?.key ?? "ready", row);
@@ -1538,8 +1652,9 @@ describe("l4-money-pause, run L4", () => {
         // review's fix adds step 5's "A minor test point is never alone a send-back.", 10 tokens
         // more in each review call (1460% before).
         // ADR 0129: the coder is offered answer_person, one tool more in each coder call (1461%
-        // before).
-        "Session review: planned tasks cost $0.47, over their estimate of $0.03 by 1464%, with one task tried twice (grade 85, 1 finding).",
+        // before). ADR 0130: the critic reads what failed before the task, a line more in each
+        // review call (1464% before).
+        "Session review: planned tasks cost $0.47, over their estimate of $0.03 by 1465%, with one task tried twice (grade 85, 1 finding).",
       );
       // The project's reviews: the session check is a review with no task, and its verdict is
       // the UI's to word ("noted"); the daemon's own summary never says "sent back".
@@ -1555,7 +1670,7 @@ describe("l4-money-pause, run L4", () => {
       // 1460% before U-117's review fix).
       expect(check?.findings.map((f) => [f.description, f.requiredAction])).toEqual([
         [
-          "Planned tasks cost $0.47, over their estimate of $0.03 by 1464%, with one task tried twice",
+          "Planned tasks cost $0.47, over their estimate of $0.03 by 1465%, with one task tried twice",
           "Record the overrun against the estimate so the next plan is calibrated; split the work that overran",
         ],
       ]);

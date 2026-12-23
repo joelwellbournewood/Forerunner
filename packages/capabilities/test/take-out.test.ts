@@ -157,7 +157,8 @@ describe("taking merged work out by the way it was merged (merged-actions)", {
       { "price.txt": "1\n2\nTHREE\n4\n5\n6\n7\n8\n" },
     ]);
     const merged = await gh.mergePullRequest(REPO, pr.number, { sha: pr.head.sha });
-    await host.seedCommit(
+    await host.seedCommit(REPO, { "other.txt": "x\n" }, "a change elsewhere", "main");
+    const later = await host.seedCommit(
       REPO,
       { "price.txt": "1\n2\nTHREE and more\n4\n5\n6\n7\n8\n" },
       "a later change",
@@ -165,7 +166,8 @@ describe("taking merged work out by the way it was merged (merged-actions)", {
     );
     const branches = await gh.listBranches(REPO);
     const out = await takeOut(task, pr.number, merged.sha ?? "", pr.head.sha);
-    expect(out).toEqual({ kind: "conflict", files: ["price.txt"] });
+    // The commit that changed the same file after it is named, the one elsewhere is not.
+    expect(out).toEqual({ kind: "conflict", files: ["price.txt"], later: [later.sha] });
     expect((await gh.listBranches(REPO)).map((b) => b.name)).toEqual(branches.map((b) => b.name));
     expect(existsSync(cloneOf(task))).toBe(false);
   });

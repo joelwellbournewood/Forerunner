@@ -1,4 +1,4 @@
-import { rowsTotal, shareWords, usdWords as wordsOfUsd } from "@forerunner/billing";
+import { rowsTotal, usdWords as wordsOfUsd } from "@forerunner/billing";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type {
   FindingStatus,
@@ -993,26 +993,15 @@ export async function reviewSession(opts: ReviewSessionOptions): Promise<ReviewO
   // (BA-8): a plan whose estimates hold the reviews sets the planned tasks' whole cost against
   // it, and names the session's own checks apart.
   const otherUsd = checks.metrics.otherUsdMicro ?? 0;
-  // A01 (W8j-lce-reviewround): the two parts are shares of the cost said before them, so they add
-  // up to it as the session log's do: the first, and what is left of the cost.
-  const split = (firstUsd: number): [string, string] => {
-    const first = Math.min(spentUsd, firstUsd);
-    const [a = "", b = ""] = shareWords([first, spentUsd - first]);
-    return [a, b];
-  };
+  // F123 (ADR 0128): each amount to the cent on its own, as the tasks and Costs say it, and no total
+  // beside its two parts (the session's header says it): rounded apart they need not add up.
+  const partUsd = (n: number | undefined) => usdWords(Math.min(spentUsd, n ?? 0));
+  const all = checks.metrics.counts === "all";
   const costText =
-    checks.metrics.counts === "all"
-      ? otherUsd > 0
-        ? (() => {
-            const [tasks, other] = split(checks.metrics.tasksUsdMicro ?? 0);
-            return `cost ${usdWords(spentUsd)} (the planned tasks ${tasks} against an estimate of ${estimateText}, the session's own checks ${other})`;
-          })()
-        : `cost ${usdWords(spentUsd)} against an estimate of ${estimateText}`
-      : reviewsUsd > 0
-        ? (() => {
-            const [work, reviews] = split(checks.metrics.workUsdMicro ?? 0);
-            return `cost ${usdWords(spentUsd)} (work ${work} against an estimate of ${estimateText}, reviews ${reviews})`;
-          })()
+    all && otherUsd > 0
+      ? `the planned tasks cost ${partUsd(checks.metrics.tasksUsdMicro)} against an estimate of ${estimateText}, the session's own checks ${partUsd(otherUsd)}`
+      : !all && reviewsUsd > 0
+        ? `the work cost ${partUsd(checks.metrics.workUsdMicro)} against an estimate of ${estimateText}, the reviews ${partUsd(reviewsUsd)}`
         : `cost ${usdWords(spentUsd)} against an estimate of ${estimateText}`;
   // l4-chat-carried (SC-13): replaced tasks are said apart, out of the planned count.
   const replacedN = checks.metrics.replacedTasks ?? 0;

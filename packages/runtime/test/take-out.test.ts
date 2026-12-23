@@ -2,9 +2,8 @@ import type { GitHost, PullRequestInfo, TakeOutGitResult } from "@forerunner/cap
 import { SimulatedClock } from "@forerunner/platform";
 import { openStore } from "@forerunner/state";
 import { describe, expect, it } from "vitest";
-import { requestView } from "../src/daemon/views.ts";
+import type { TakeOutTask } from "../src/daemon/take-out-words.ts";
 import { TaskTakeOut } from "../src/loop/take-out.ts";
-import { requestOpened } from "../src/notifications/producers.ts";
 
 /**
  * TaskTakeOut (merged-actions) with the host and the git step stood in: a second press while
@@ -13,6 +12,9 @@ import { requestOpened } from "../src/notifications/producers.ts";
  * so the row says it after a restart. The git step itself is tested on the fake GitHub
  * (capabilities `take-out.test.ts`), the route and the screens in apps/ui.
  */
+/** A later merge on main. */
+const L = "l".repeat(40);
+
 describe("TaskTakeOut", () => {
   async function world(
     opts: { title?: string; result?: (pushed: TakeOutGitResult) => TakeOutGitResult } = {},
@@ -69,8 +71,19 @@ describe("TaskTakeOut", () => {
         return opts.result ? opts.result(pushed) : pushed;
       },
     };
-    const takeOut = new TaskTakeOut({ store, host, git, humanId: human.id, agentId: agent.id });
-    return { store, task, later, takeOut, opened, release, host, human };
+    const asked: TakeOutTask[] = [];
+    const takeOut = new TaskTakeOut({
+      store,
+      host,
+      git,
+      humanId: human.id,
+      agentId: agent.id,
+      askForTask: async (_task, work) => {
+        asked.push(work);
+        return "asked";
+      },
+    });
+    return { store, task, later, takeOut, opened, release, host, human, agent, asked };
   }
 
   it("a second press while the first runs is refused; one pull request is opened, naming the task built on it; a record is made for a merge that had none", async () => {
@@ -127,44 +140,74 @@ describe("TaskTakeOut", () => {
     expect(body).not.toContain("squash");
   });
 
-  it("a conflict files one notice whose title survives a colon in the task's title: the Inbox, Home and the notification read the whole title, then one sentence (review of merged-actions)", async () => {
-    // The review's bench walk: "Write the README: what the page does and how to open it" read
-    // as the Inbox title '"Write the README' with the rest of the title in the body, and as
-    // Home's line 'Corner Shop: "Write the README'. Planner titles often hold a colon.
-    const title = "Write the README: what the page does and how to open it";
-    const w = await world({ title, result: () => ({ kind: "conflict", files: ["README.md"] }) });
+  it("work that cannot simply be undone names the later work and asks for a task that takes it out by hand (F111)", async () => {
+    // The owner's page: the heading's task could not be taken out, and the app said "undo it on
+    // GitHub by hand". Nothing said which later work stood in the way.
+    const w = await world({
+      title: "Change the heading",
+      result: () => ({ kind: "conflict", files: ["index.html"], later: ["x".repeat(40), L] }),
+    });
+    const other = await w.store.task.insert({
+      project_id: w.task.project_id,
+      title: "Add the house number",
+      status: "done",
+    });
+    await w.store.mergeRecord.insert({
+      task_id: other.id,
+      project_id: w.task.project_id,
+      agent_id: w.agent.id,
+      pr_number: 6,
+      pr_url: "https://github.com/o/shop/pull/6",
+      reviewed_head_sha: "r".repeat(40),
+      state: "merged",
+      approval: "mode",
+      merge_sha: L,
+      sentence: "",
+    } as never);
     w.release();
-    expect((await w.takeOut.takeOut(w.task.id)).state).toBe("conflict");
-    // A second press files no second notice.
-    await w.takeOut.takeOut(w.task.id);
-    const open = await w.store.humanRequest.list({ status: "open" } as never, { limit: 10 });
-    expect(open).toHaveLength(1);
-    const row = open[0];
-    if (!row) throw new Error("no notice");
-    const view = requestView(row, "Corner Shop");
-    expect(view.title).toBe(
-      '"Write the README: what the page does and how to…" could not be taken out',
-    );
-    expect(view.body).toBe(
-      "Later work changed the same lines in README.md: undo it on GitHub by hand, or ask in Chat for a task that does it.",
-    );
-    expect((view.choices ?? []).map((c) => [c.label, c.explain])).toEqual([
-      ["Got it", "Closes this card; its work stays in main."],
+    const answer = await w.takeOut.takeOut(w.task.id);
+    expect(answer).toMatchObject({
+      state: "conflict",
+      sentence:
+        '"Change the heading" cannot simply be undone: "Add the house number" changed the same lines in index.html after it. Your Inbox asks if an agent should take it out by hand.',
+      // The task that waited for it, and the one that changed the same file after it.
+      builtOn: ["Add the till", "Add the house number"],
+    });
+    expect(w.asked).toEqual([
+      {
+        title: "Take out: Change the heading",
+        outcome:
+          'Nothing of "Change the heading" (#4) is left in index.html. A plain undo does not fit, because the same lines changed after it: take its changes out by hand.',
+        criteria: [
+          "What #4 added or changed in index.html is gone.",
+          'Kept as it is, and it works: what "Add the house number" changed there.',
+        ],
+      },
     ]);
-    expect(view.reply).toBe("none");
-    // Home's Needs you line is the project's name and this title (HomePage.tsx).
-    expect(`${view.projectName}: ${view.title}`).toBe(
-      'Corner Shop: "Write the README: what the page does and how to…" could not be taken out',
-    );
-    // The notification is titled from the same words, the project's name first; its 60
-    // characters shorten the quoted name, never what happened.
-    const note = requestOpened(row, w.human.id, { projectName: "Corner Shop" });
-    expect(note.title).toMatch(/^Corner Shop: "Write the [^"]*…" could not be taken out$/);
-    expect(note.title.length).toBeLessThanOrEqual(60);
-    // Answered: what happens next, not an echo of the click.
-    const answered = requestView({ ...row, status: "answered", answer: "Got it" }, "Corner Shop");
-    expect(answered.outcome).toBe(
-      'Nothing changed: "Write the README: what the page does and how to…" stays in main.',
+  });
+
+  it("a take-out that opens names what changed the same files after it, though it never waited for it", async () => {
+    const w = await world({ result: (pushed) => ({ ...pushed, later: [L] }) });
+    const other = await w.store.task.insert({
+      project_id: w.task.project_id,
+      title: "Add a voucher",
+      status: "done",
+    });
+    await w.store.mergeRecord.insert({
+      task_id: other.id,
+      project_id: w.task.project_id,
+      agent_id: w.agent.id,
+      pr_number: 6,
+      pr_url: "https://github.com/o/shop/pull/6",
+      reviewed_head_sha: "r".repeat(40),
+      state: "merged",
+      approval: "mode",
+      merge_sha: L,
+      sentence: "",
+    } as never);
+    w.release();
+    expect((await w.takeOut.takeOut(w.task.id)).sentence).toBe(
+      'Opened #9 to take "Add the cart" out: merge it to remove the work and check "Add the till" and "Add a voucher", which built on it, or close it to keep the work.',
     );
   });
 });

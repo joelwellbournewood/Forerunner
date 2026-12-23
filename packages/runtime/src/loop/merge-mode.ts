@@ -1,8 +1,8 @@
 /**
- * Who merges a repository project's accepted work (merge-in-app, the owner's decision of
- * 2026-11-02; ADR 0111 amended): `you`, the default, worded "You press Merge" (each accepted
- * task's pull request waits for the person's Merge in the app); `after_review`, worded "Merge
- * automatically after review" (Forerunner merges it once the critic accepted it). The mode, not
+ * Who merges a repository project's accepted work (merge-in-app, ADR 0111 amended):
+ * `after_review`, the default since the owner's D7 of 2026-12-22 (ADR 0130), worded "Merge
+ * automatically after review" (Forerunner merges it once the critic accepted it); `you`, worded
+ * "You press Merge" (each accepted task's pull request waits for the person's Merge in the app). The mode, not
  * the autonomy level, frees a merge: level 3 Trusted alone no longer merges. Kept in
  * `project.settings.merge_mode` and changed with `settings.set merge_mode`; the merge gate
  * (`mayMerge`) reads it again at every call.
@@ -14,11 +14,11 @@ export const MERGE_MODE_SETTING = "merge_mode";
 export const MERGE_MODES = ["you", "after_review"] as const;
 export type MergeMode = (typeof MERGE_MODES)[number];
 
-/** The mode a project's settings hold: `after_review` only when set so, else `you`. */
+/** The mode a project's settings hold: `you` only when the person chose it, else `after_review`. */
 export function mergeModeOf(
   settings: Readonly<Record<string, unknown>> | null | undefined,
 ): MergeMode {
-  return settings?.[MERGE_MODE_SETTING] === "after_review" ? "after_review" : "you";
+  return settings?.[MERGE_MODE_SETTING] === "you" ? "you" : "after_review";
 }
 
 /** Each mode as the person reads it (Settings, the Overview's line, the change card). */

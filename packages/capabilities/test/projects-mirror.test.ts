@@ -167,6 +167,7 @@ function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
     skills: null,
     skills_seen: null,
     folder_work: null,
+    builds_on: null,
     ...overrides,
   };
 }

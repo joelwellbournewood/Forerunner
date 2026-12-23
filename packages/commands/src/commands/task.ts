@@ -31,6 +31,7 @@ import {
 import { fileTheWordsWrite, writesNoFileLine } from "@forerunner/runtime/registry/tools";
 import { dropKeptForRedo } from "@forerunner/runtime/session/review-pending";
 import {
+  buildsOn,
   canTransition,
   type JsonObject,
   type JsonValue,
@@ -603,6 +604,25 @@ export async function waitingOn(
   );
 }
 
+/** The finished tasks whose work builds on this one's: the question before a Redo names them. */
+async function builtOn(
+  ctx: Pick<CommandContext, "store">,
+  task: Pick<TaskRow, "id" | "project_id">,
+): Promise<string[]> {
+  const all = await ctx.store.task.forProject(task.project_id, {}, { limit: 10_000 });
+  return all
+    .filter((t) => t.status === "done" && buildsOn(t).includes(task.id))
+    .map((t) => t.title);
+}
+
+/** ADR 0130 item 4 (F82): what a redo means for what was built on the work. */
+function redoAsk(t: string, on: readonly string[]): string {
+  if (!on.length) return `Redo ${t}?`;
+  return `Redo ${t}? ${namesList(on)} ${on.length === 1 ? "builds" : "build"} on it and ${
+    on.length === 1 ? "stays as it is" : "stay as they are"
+  } until the new work is accepted.`;
+}
+
 /** What a Cancel of the task does to its work now, for its read-back (`moveAsk`). */
 async function cancelWorkFor(
   ctx: CommandContext,
@@ -691,6 +711,8 @@ export function moveAsk(
    * worded from the status, the pull request and `live`.
    */
   work?: CancelWorkKind | null,
+  /** The finished tasks that build on it (`builtOn`), for a Redo. */
+  on: readonly string[] = [],
 ): string {
   const t = movedName(task);
   if (to === "cancelled") {
@@ -723,7 +745,7 @@ export function moveAsk(
   if (to === "ready" && from === "draft") return `Make ${t} ready?`;
   if (to === "ready" && from === "failed") return `Try ${t} again? It is ready again.`;
   if (to === "ready" && from === "cancelled") return `Reopen ${t}? It is ready again.`;
-  if (to === "ready" && from === "done") return `Redo ${t}?`;
+  if (to === "ready" && from === "done") return redoAsk(t, on);
   if (to === "ready") return `Resume ${t}? It is ready again.`;
   return `Mark ${t} ${statusWords(to)}?`;
 }
@@ -1588,6 +1610,7 @@ export const taskTransition: CommandDef<TaskTransitionParams> = {
           params.to === "cancelled"
             ? await cancelWorkFor(ctx, task, ctx.ports.liveWork?.(task.id))
             : undefined,
+          await builtOn(ctx, task),
         ),
         task,
         params.to,
@@ -2068,7 +2091,7 @@ async function moveCard(
     // L4-selftasks-120: a note the model made up is read back, so the yes covers it.
     ask: await withPreview(
       ctx,
-      `${moveAsk(named, task.status, to)}${noteClause(ctx, params.note)}`,
+      `${moveAsk(named, task.status, to, 0, undefined, undefined, await builtOn(ctx, task))}${noteClause(ctx, params.note)}`,
       task,
       to,
     ),

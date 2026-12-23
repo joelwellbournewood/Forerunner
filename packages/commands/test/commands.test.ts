@@ -1410,6 +1410,33 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
     await w.store.close();
   });
 
+  it("the question before a redo names the finished tasks that build on the work (F82, ADR 0130)", async () => {
+    const w = await world();
+    const task = (title: string, more: Record<string, unknown> = {}) =>
+      w.store.task.insert({ project_id: w.pharma.id, title, status: "done", ...more } as never);
+    const header = await task("Write the header");
+    const redo = async () =>
+      (
+        await w.executor.execute({
+          name: "task.reopen",
+          params: { task: "header" },
+          ctx: w.ctx({ source: "chat" }),
+        })
+      ).card?.ask;
+    expect(await redo()).toMatch(/^Redo "Write the header"\?(?! .*build)/);
+    await task("Write the menu", { depends_on: [header.id] });
+    expect(await redo()).toContain(
+      'Redo "Write the header"? "Write the menu" builds on it and stays as it is until the new work is accepted.',
+    );
+    // One that never waited for it, and only started from the project with it in.
+    await task("Write the footer", { builds_on: [header.id] });
+    await task("Check the links", { status: "ready", depends_on: [header.id] });
+    expect(await redo()).toContain(
+      '"Write the menu" and "Write the footer" build on it and stay as they are until the new work is accepted.',
+    );
+    await w.store.close();
+  });
+
   it("email.mode.set writes the capability row the email module reads, and undo restores the mode", async () => {
     const w = await world();
     const r = done(

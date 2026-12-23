@@ -20,6 +20,15 @@ Problems and their status, released or not, are tracked in
   appears right there, with nothing of Forerunner's left in it and git of your own untouched. What
   you change while a task runs stays yours. **Take this work out** and **Put it back** undo and
   redo any task's work in the folder (U-118, ADR 0127).
+- **Finished work joins by itself**: work that passes its review joins the project and the next task
+  starts from it, with all that was finished before. **You press Merge** stays a choice. A redo leaves
+  the work built on it alone until the new work is accepted, and an old failing test no longer sends a
+  new task back. An Inbox card names your projects this now applies to. A plan no longer makes up a
+  spending limit for a task, and a task that goes on after a pause keeps what it had already run
+  (U-121, ADR 0130).
+- **Back after a crash**: when Forerunner's background service stops by itself, the app starts it again
+  and says so; the session it cut waits for your **Continue**, also on its own page, and its Docker
+  sandboxes are ended (U-122, ADR 0131).
 - **Rename your agent** in Settings → Your agent; it was always "Alice" (U-025).
 - **Mark all read** in the inbox marks every unread message read with one click (U-020).
 - **Questions only you can answer** (the stack, hosting, a repository) come to the Inbox as
@@ -108,6 +117,10 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- An amount reads the same on every screen: a review was $0.11 in the session's log and $0.10 on its
+  task. A limit that was passed says what is spent of it, the Start dialog names the limit that ends the
+  session first, a paused task given more budget is no longer promised at "about $0.01", and a stopped
+  answer counts what it had written (U-122, ADR 0131).
 - The reviewer's test rule is rewritten so that correct code is not sent back for a test that
   covers only part of it when the task's brief explicitly limits the change to files that are not
   tests, and so that the review does not say your brief asked for tests when it did not. Before, a

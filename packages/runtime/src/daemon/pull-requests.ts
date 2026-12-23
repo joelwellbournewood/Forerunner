@@ -3,7 +3,13 @@ import type { GitHost, PullRequestInfo, RepoRef } from "@forerunner/capabilities
 import { ACCEPTED_WITHOUT_REVIEW } from "@forerunner/critic";
 import { errorMessage, ForerunnerError, log, redact } from "@forerunner/platform";
 import { dirname, join } from "@forerunner/platform/paths";
-import type { MergeRecordRow, ProjectRow, StateStore, TaskRow } from "@forerunner/state";
+import {
+  buildsOn,
+  type MergeRecordRow,
+  type ProjectRow,
+  type StateStore,
+  type TaskRow,
+} from "@forerunner/state";
 import { githubLimitSentence, githubLimitWords } from "../github-limit-words.ts";
 import {
   docsPrListing,
@@ -400,6 +406,15 @@ function mergeOfRecord(
       // the automatic mode merges by itself and "You press Merge" leaves for the click.
       if (record.approval === "person")
         return { state: "queued", canMerge: false, sentence: null, ...none };
+      // W4 (review of 2026-12-23): one that waits for the work it builds on says so; it read
+      // "Merging…" for as long as that work waited for the person.
+      if (mode === "after_review" && record.sentence.trim())
+        return {
+          state: "waiting_checks",
+          canMerge: false,
+          sentence: record.sentence.trim(),
+          ...none,
+        };
       return mode === "after_review"
         ? { state: "merging", canMerge: false, sentence: null, ...none }
         : { state: "ready", canMerge: true, sentence: null, ...none };
@@ -1406,7 +1421,7 @@ export class ProjectPullRequests {
     const { store } = this.deps;
     const out: TaskRow[] = [];
     const seen = new Set<string>([task.id]);
-    const stack = [...(task.depends_on ?? [])];
+    const stack = buildsOn(task);
     while (stack.length) {
       const id = stack.pop() as string;
       if (seen.has(id)) continue;
@@ -1418,7 +1433,7 @@ export class ProjectPullRequests {
         if (record?.state !== "merged" || record.pr_url !== dep.pr_url) out.push(dep);
         continue;
       }
-      stack.push(...(dep.depends_on ?? []));
+      stack.push(...buildsOn(dep));
     }
     return out;
   }
@@ -1671,7 +1686,7 @@ export class ProjectPullRequests {
   ): { first: number[]; notAccepted: string | null } {
     const first: number[] = [];
     let notAccepted: string | null = null;
-    for (const id of task.depends_on ?? []) {
+    for (const id of buildsOn(task)) {
       if (seen.has(id)) continue;
       seen.add(id);
       const dep = byId.get(id);

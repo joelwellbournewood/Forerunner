@@ -616,11 +616,17 @@ export function wrapUpSentWords(
   const grown =
     applied?.reserveUsdMicro !== undefined &&
     applied.reserveUsdMicro > (line?.reserveUsdMicro ?? 0) &&
-    usd(applied.reserveUsdMicro) !== (line ? usd(line.reserveUsdMicro) : "")
-      ? `, keeping ${usd(applied.reserveUsdMicro)} to finish`
-      : "";
+    usd(applied.reserveUsdMicro) !== (line ? usd(line.reserveUsdMicro) : "");
+  // F152 (ADR 0131): a step that cost more than it could be expected to (a reply cut off at its
+  // length limit) took the run past the point before it was told: said as it was.
+  if (line && spentUsdMicro >= line.lineUsdMicro)
+    return `Told the ${who} to wrap up: it spent ${usd(spentUsdMicro)} of ${usd(capUsdMicro)}. Its last step cost more than expected and took it past ${usd(line.lineUsdMicro)}.`;
+  // F127 (ADR 0131): the start line named one point and this line another; the reason is said
+  // instead of a second point.
+  if (grown)
+    return `Told the ${who} to wrap up: it spent ${usd(spentUsdMicro)} of ${usd(capUsdMicro)}. Its steps cost more now that it has read more, so it keeps ${usd(applied?.reserveUsdMicro ?? 0)} to finish.`;
   return at
-    ? `Told the ${who} to wrap up: it spent ${usd(spentUsdMicro)} of ${usd(capUsdMicro)}, and its next step could take it past ${usd(at.lineUsdMicro)}${grown}.`
+    ? `Told the ${who} to wrap up: it spent ${usd(spentUsdMicro)} of ${usd(capUsdMicro)}, and its next step could take it past ${usd(at.lineUsdMicro)}.`
     : `Told the ${who} to wrap up: it spent ${usd(spentUsdMicro)} of ${usd(capUsdMicro)}.`;
 }
 

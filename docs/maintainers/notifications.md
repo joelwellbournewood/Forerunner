@@ -291,7 +291,8 @@ stopped by you" back to them. Now:
   category and the person's rule), so `requestOpened`'s title and body equal the card's ("Use
   your API key until 08:26?" in the person's zone; before, 07:26 in UTC). A card with nothing to
   answer (no choice, `reply: "none"`) and one link ends on its own sentence and opens that link
-  (a refused key's card: the setup assistant), never "Answer it in the Inbox.". The ask card's
+  (a refused key's card: the setup assistant), never "Answer it in the Inbox."; so does a task paused at this
+month's cap or the project's budget, whose card can only cancel it (F126, ADR 0131). The ask card's
   words take "now" from its `filed_at`, never from the clock of the reader.
 - **The refused and ask cards speak for the credential wait.** `ToldByCards.credential` is set
   when the person has an open refused card or ask card for the source the session's wait names

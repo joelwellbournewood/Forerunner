@@ -57,6 +57,7 @@ import {
   inProcessFetch,
   NO_ENGINE,
   REGISTRY,
+  ShiftedClock,
   WAITING_CALL,
   type WaitingRun,
 } from "./real-daemon-harness.ts";
@@ -4555,7 +4556,9 @@ describe("l4-starts-sessions, run L4", () => {
       await first.rt.close();
     }
 
-    const second = await composeWithRolePlayer({}, { env, dirs, stateUrl, tryIt: false });
+    // Forerunner starts again an hour later.
+    const clock = new ShiftedClock("2026-03-05T09:00:00Z");
+    const second = await composeWithRolePlayer({}, { env, dirs, stateUrl, tryIt: false, clock });
     try {
       const me = await second.client.me();
       const crash = async () =>
@@ -4570,6 +4573,14 @@ describe("l4-starts-sessions, run L4", () => {
       // cents (before: the USD cap less the USD spent).
       const left = floorToCents(interrupted.budgetCap.usdMicro - interrupted.spent.usdMicro);
       expect(offered?.budgetLeft?.usdMicro).toBe(left);
+      // F102 (ADR 0131): its own page offers the same Continue (before: "Interrupted: ..." with
+      // no button, and Start on the Overview was the only way on).
+      expect(interrupted.waitBlock).toMatchObject({
+        text: 'Forerunner closed while this ran: "Welcome page in welcome.html" waits.',
+        action: "continue",
+        projectId,
+        budgetLeft: { usdMicro: left },
+      });
       // The Continue, as the Start dialog sends it; the critic takes its time, so the
       // continuation is still at work when the person presses Stop now on its page.
       second.bench.criticDelayMs = 60_000;
@@ -4606,6 +4617,7 @@ describe("l4-starts-sessions, run L4", () => {
       const update = await crash();
       expect(update?.body).toMatch(/^Your last session was interrupted when Forerunner closed\./);
       expect(update?.action).toBeUndefined();
+      expect((await second.client.session(interruptedId)).waitBlock ?? null).toBeNull();
       // A Continue of the interrupted session sent after that (a Start dialog left open, the
       // phone) goes on with what is left of its promise: the continuation's spend is taken from
       // it, never the whole of it again.
@@ -5841,7 +5853,7 @@ describe("w8i-redo-minor-b, wave 8: a session that ended on an error says so (W8
 // w8j-start-truth, wave 8 (W8i-mb-alldone). A Start pressed while a session runs waits its turn;
 // when that session does the project's last task, the waiting one finds every task done. Before,
 // the Overview's Last result said "Nothing could run: no task is ready." beside the header's
-// "Done: all 1 task.", as if something were missing; now one sentence says nothing was left.
+// "Done: 1 task.", as if something were missing; now one sentence says nothing was left.
 describe("w8j-start-truth, wave 8: a Start that finds every task done says nothing was left to run (W8i-mb-alldone)", () => {
   let run: WaitingRun | undefined;
   afterEach(async () => {
@@ -5896,7 +5908,7 @@ describe("w8j-start-truth, wave 8: a Start that finds every task done says nothi
     );
     await settleSessions(rt);
     const card = await client.project(project.id);
-    expect(card.statusLine?.text).toBe("Done: all 1 task.");
+    expect(card.statusLine?.text).toBe("Done: 1 task.");
     const last = (await client.projectSummary(project.id)).lastSession;
     // Before: "Nothing could run: no task is ready." beside the header's Done line.
     expect(last?.summary).toBe("Nothing was left to run.");
@@ -6111,4 +6123,179 @@ describe("w8j-plain-words, wave 8: one sentence for one fact, the amount as set 
       }
     }
   }, 60_000);
+});
+
+describe("Continue after Forerunner closed on a session (the review of 2026-12-23, ADR 0131)", () => {
+  const homes: string[] = [];
+  afterAll(() => {
+    removeHomes(homes);
+  });
+
+  /** A project whose session a dead process left, as its rows stand after a crash. */
+  const cutSession = async (
+    rt: RuntimeApp,
+    name: string,
+    tasks: Array<{ title: string; status: "ready" | "in_progress" | "done" }>,
+  ) => {
+    const project = await rt.store.project.insert({
+      name,
+      goal: "Pages",
+      stage: "build",
+      status: "active",
+      budget_usd_micro: 50_000_000,
+      autonomy_level: 2,
+    } as never);
+    const ids: string[] = [];
+    for (const t of tasks)
+      ids.push(
+        (
+          await rt.store.task.insert({
+            project_id: project.id,
+            title: t.title,
+            outcome: `${t.title} is written`,
+            acceptance_criteria: ["it is written"],
+            risk_tier: 1,
+            specialist: "coder",
+            status: "ready",
+          } as never)
+        ).id,
+      );
+    const planned = await rt.store.session.insert({
+      agent_id: rt.agent.id,
+      project_id: project.id,
+      trigger: "manual",
+      plan: { promise: { taskIds: ids } },
+      reason: "the plan",
+      budget_cap_usd_micro: 5_000_000,
+      step_cap: 200,
+      status: "planned",
+      runner: "pc",
+      author_agent: rt.agent.id,
+    } as never);
+    const session = await rt.store.session.start(planned.id, planned.version);
+    for (const [i, t] of tasks.entries()) {
+      if (t.status === "ready") continue;
+      const claim = await rt.store.task.claim(ids[i] ?? "", rt.agent.id, 3_600_000);
+      if (!claim.ok) throw new Error("not claimed");
+      let row = await rt.store.task.transition(
+        claim.task.id,
+        claim.task.version,
+        "in_progress",
+        "started work",
+      );
+      if (t.status !== "done") continue;
+      row = await rt.store.task.transition(row.id, row.version, "in_review", "written");
+      await rt.store.task.transition(row.id, row.version, "done", "accepted");
+    }
+    return { projectId: project.id, sessionId: session.id, taskIds: ids };
+  };
+
+  it("is offered for the promised rest, is one start however often it is pressed, says that it waits and can be cancelled; a removed project offers none", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-continue-"));
+    homes.push(home);
+    const env = { FORERUNNER_HOME: home };
+    const dirs = appDirs({ env });
+    const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+    const first = await composeWithRolePlayer({}, { env, dirs, stateUrl });
+    // The crash fell between two tasks: the first was accepted, the second not begun.
+    const between = await cutSession(first.rt, "Quote page", [
+      { title: "Welcome page in welcome.html", status: "done" },
+      { title: "Prices page in prices.html", status: "ready" },
+    ]);
+    // The task it cut is cancelled by the person afterwards; the other promised one waits.
+    const cancelled = await cutSession(first.rt, "Bakery site", [
+      { title: "Welcome page in welcome.html", status: "in_progress" },
+      { title: "Opening hours in hours.html", status: "ready" },
+    ]);
+    await first.rt.close();
+
+    const { rt, client, bench } = await composeWithRolePlayer(
+      {},
+      { env, dirs, stateUrl, tryIt: false },
+    );
+    try {
+      const me = await client.me();
+      const page = async (id: string) => (await client.session(id)).waitBlock ?? null;
+      const offers = async () =>
+        (await client.inbox(me.id)).messages.flatMap((m) => (m.action ? [m.action.kind] : []));
+      expect(await page(between.sessionId)).toMatchObject({
+        text: 'Forerunner closed while this ran: "Prices page in prices.html" waits.',
+        action: "continue",
+        budgetLeft: { usdMicro: 5_000_000 },
+      });
+      const cut = await rt.store.task.mustGet(cancelled.taskIds[0] ?? "");
+      await rt.store.task.transition(cut.id, cut.version, "cancelled", "Cancelled by you");
+      expect(await page(cancelled.sessionId)).toMatchObject({
+        text: 'Forerunner closed while this ran: "Opening hours in hours.html" waits.',
+        action: "continue",
+      });
+
+      // Another project's session works, its review under way.
+      const other = await client.createProject({ name: "Garden site", goal: "Pages" });
+      await client.createTask(other.id, {
+        title: "Garden page in garden.html",
+        outcome: "garden.html shows the garden",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      bench.criticDelayMs = 60_000;
+      const works = await client.startSession({ agentId: rt.agent.id, projectId: other.id });
+      expect(works.result, JSON.stringify(works)).toBe("started");
+      const press = () =>
+        client.startSession({
+          agentId: rt.agent.id,
+          projectId: between.projectId,
+          continues: between.sessionId,
+        });
+      const pressed = [await press(), await press()];
+      expect(pressed.map((p) => p.result)).toEqual(["queued", "queued"]);
+      // Before: each press queued one more session, each with all that was left.
+      expect(pressed[1]?.startId).toBe(pressed[0]?.startId);
+      expect(pressed[1]?.sentence).toBe(
+        'A session of Quote page already starts after the session on "Garden site".',
+      );
+      const inLine = () => rt.scheduler.pendingStarts(rt.agent.id).length;
+      expect(inLine()).toBe(1);
+      expect(await page(between.sessionId)).toMatchObject({
+        state: "goes_on",
+        text: 'Goes on with "Prices page in prices.html" after the session on "Garden site".',
+        action: "cancel",
+      });
+      // Cancelled: offered again, and pressed again it is one start again.
+      expect((await client.cancelContinuation(between.projectId)).cancelled).toBe(true);
+      expect(inLine()).toBe(0);
+      expect(await page(between.sessionId)).toMatchObject({ action: "continue" });
+      await press();
+      await press();
+      bench.criticDelayMs = 0;
+      await client.stopSession(works.session?.id ?? "", "stopped from the live view");
+      const rest = async () =>
+        (await rt.store.session.forProject(between.projectId)).filter(
+          (s) => s.id !== between.sessionId,
+        );
+      await eventually(
+        async () => (await rest()).some((s) => s.ended_at),
+        "the continuation to end (60 s)",
+        async () => JSON.stringify((await rest()).map((s) => s.status)),
+        60_000,
+      );
+      await settleSessions(rt);
+      expect((await rest()).map((s) => s.budget_cap_usd_micro)).toEqual([5_000_000]);
+      expect(await page(between.sessionId)).toBeNull();
+
+      // Removed: a Start of it is refused, so nothing is offered.
+      const row = await rt.store.project.mustGet(cancelled.projectId);
+      await rt.store.project.update(row.id, row.version, {
+        status: "archived",
+        active: false,
+        settings: { ...row.settings, removed_name: row.name },
+      } as never);
+      expect(await page(cancelled.sessionId)).toBeNull();
+      expect(await offers()).toEqual([]);
+    } finally {
+      bench.criticDelayMs = 0;
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
 });

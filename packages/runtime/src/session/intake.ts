@@ -124,7 +124,7 @@ import {
   saveLink,
 } from "./credential-wait.ts";
 import { unappliedBlockingAnswers } from "./findings.ts";
-import { withOwnersContent } from "./intake-content.ts";
+import { withAskedBudgets, withOwnersContent } from "./intake-content.ts";
 import {
   DRAFT_LOST_WORDS,
   draftingPlanSentence,
@@ -2075,8 +2075,13 @@ export class IntakeService {
     // person task the work waits on, whatever the model planned (live L-11: the bakery's menu,
     // hours and address became placeholders and the person was never asked); a change of the
     // person's that drops that step is the plan as the model redrafted it (review of 2026-11-02).
+    const theirWords = [given, project.goal].filter(Boolean).join("\n");
     const drafted = withBoundedEstimates(
-      withOwnersContent(called.proposal, [given, project.goal].filter(Boolean).join("\n"), changes),
+      withAskedBudgets(
+        withOwnersContent(called.proposal, theirWords, changes),
+        theirWords,
+        changes,
+      ),
     );
     // The plan-only form writes no document, whatever the reply drafted. U-110 (X-6): a task
     // whose criteria name a file only another task of the plan writes waits for that task, or,
@@ -2772,7 +2777,8 @@ export class IntakeService {
           ]),
       "",
       "Rules: every task has a unique key; priority is low, medium or high (high runs first, medium",
-      "when unsure); dependsOn names keys of this plan only; leave riskTier",
+      "when unsure); dependsOn names keys of this plan only; leave budgetUsdMicro out (Forerunner",
+      "limits what each task spends) unless the brief gives that task an amount; leave riskTier",
       `out unless the task clearly needs a higher one. specialist is a registry name, written exactly:`,
       "coder, tester, reviewer, researcher, science-evaluator, designer, writer-marketing,",
       "data-analyst, migration-specialist, ops-deploy (left out, coder), or person for a question",

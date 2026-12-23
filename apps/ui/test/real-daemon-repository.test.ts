@@ -59,6 +59,7 @@ import {
   REGISTRY,
   type RecordingFront,
   recordingFront,
+  youPressMerge,
 } from "./real-daemon-harness.ts";
 
 /**
@@ -151,7 +152,7 @@ describe("the UI client against the real daemon: a project linked to a repositor
       error: null,
       errorKind: null,
       // merge-in-app: who merges the project's accepted work, for the Overview's line.
-      mode: { key: "you", label: "You press Merge" },
+      mode: { key: "after_review", label: "Merge automatically after review" },
     });
     // The docs are on main: the Docs tab reads them as present.
     const docs = await client.docs(project.id);
@@ -744,11 +745,14 @@ describe("w15-merge, wave 15: a merge that waits for its task's folder (W15-05)"
     let { rt, client } = await compose();
     try {
       const agentId = (await client.agents())[0]?.id ?? "";
-      const project = await client.createProject({
-        name: "Folder wait",
-        goal: "A page and its footer",
-        repos: ["alice/w15folder"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Folder wait",
+          goal: "A page and its footer",
+          repos: ["alice/w15folder"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write the page in page.html",
         outcome: "page.html holds the page",
@@ -910,11 +914,14 @@ describe("w15-tail, wave 15 run B", () => {
     let { rt, client } = await world.compose();
     try {
       const me = (await client.me()).id;
-      const project = await client.createProject({
-        name: "Redo keeps my commit",
-        goal: "A page",
-        repos: [world.repo],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Redo keeps my commit",
+          goal: "A page",
+          repos: [world.repo],
+        }),
+      );
       const t = await client.createTask(project.id, {
         title: "Write the page in page.html",
         outcome: "page.html holds the page",
@@ -2086,16 +2093,20 @@ describe("d1109-onerepo-join, run C", () => {
     try {
       // Site is made through New project (its creation row has an Undo); Kite club through the
       // store, as before the rule.
-      const site = await client.createProject({
-        name: "Site",
-        goal: "A site",
-        repos: ["o/site"],
-        switch: true,
-      });
+      const site = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Site",
+          goal: "A site",
+          repos: ["o/site"],
+          switch: true,
+        }),
+      );
       const kite = await rt.store.project.insert({
         name: "Kite club",
         goal: "Kites",
         repos: ["https://github.com/O/site.git"],
+        settings: { merge_mode: "you" },
       });
       await rt.store.project.patch(site.id, {
         settings: {
@@ -2524,12 +2535,18 @@ describe("d1109-onerepo-join, run C", () => {
     const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock });
     let { rt, client } = await compose();
     try {
-      const site = await client.createProject({ name: "Site", goal: "A site", repos: [FULL] });
-      const kite = await pairBeforeTheRule(rt, client, {
-        name: "Kite club",
-        goal: "Kites",
-        repos: [FULL],
-      });
+      const site = await youPressMerge(
+        rt,
+        await client.createProject({ name: "Site", goal: "A site", repos: [FULL] }),
+      );
+      const kite = await youPressMerge(
+        rt,
+        await pairBeforeTheRule(rt, client, {
+          name: "Kite club",
+          goal: "Kites",
+          repos: [FULL],
+        }),
+      );
       /** A done task of Kite club with its pull request on the host, as a session leaves it. */
       const doneTask = async (
         title: string,
@@ -3332,11 +3349,14 @@ describe("l4-github-carried, run L4", () => {
     const w = await repoWorld("l4close");
     let { rt, client } = await w.compose();
     try {
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/l4close"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/l4close"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/about.txt about the club",
         outcome: "kite/about.txt tells the club's story",
@@ -4903,7 +4923,7 @@ describe("w8-shared-repo, wave 8: Work together without push access (W8-repo-1)"
         "No tasks yet",
         "Budget per session: $5.00",
         "Project budget: no project budget",
-        "Who merges: You press Merge",
+        "Who merges: Merge automatically after review",
         "Research reads: any public website",
       ]);
     } finally {
@@ -5220,7 +5240,7 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  it("GET /projects/:id: 'Done: all 1 task. 1 pull request and the docs one wait for you to merge.' says the plan's docs pull request with the task's, as the Last result counts them (W8h-wf6-prcount), within 80 characters (fixup-w8h-words-redo), before and after the daemon starts again on the same home, before any listing of the pull requests (before: no docs after a restart)", async () => {
+  it("GET /projects/:id: 'Done: 1 task. 1 pull request and the docs one wait for you to merge.' says the plan's docs pull request with the task's, as the Last result counts them (W8h-wf6-prcount), within 80 characters (fixup-w8h-words-redo), before and after the daemon starts again on the same home, before any listing of the pull requests (before: no docs after a restart)", async () => {
     const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8e-docs-"));
     homes.push(work);
     const bare = join(work, "w8edocs.git");
@@ -5286,12 +5306,12 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       ]);
       // w8h-words-redo (W8h-wf6-prcount, never cut): the header and the Last result count the
       // same pull requests: the task's, the one the session left; the header says the docs pull
-      // request apart. Before: "Done: all 1 task. 2 pull requests wait for you to merge." beside
+      // request apart. Before: "Done: 1 task. 2 pull requests wait for you to merge." beside
       // "Left 1 reviewed pull request for you to merge."
       // fixup-w8h-words-redo: in one clause, within design §5 rule 1's 80 characters (the area's
-      // first words, "Done: all 1 task. 1 pull request waits for you to merge, and the docs pull
+      // first words, "Done: 1 task. 1 pull request waits for you to merge, and the docs pull
       // request too.", were 87 on every repository project whose docs pull request waits).
-      const header = "Done: all 1 task. 1 pull request and the docs one wait for you to merge.";
+      const header = "Done: 1 task. 1 pull request and the docs one wait for you to merge.";
       expect(header.length).toBeLessThanOrEqual(80);
       // The Overview lists them once (its rows: the task's and the docs pull request).
       const rows = (await client.projectPullRequests(project.id)).waiting;
@@ -5332,7 +5352,7 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
         rt.events.off("project", onProject);
       }
       expect((await client.project(project.id)).statusLine?.text).toBe(
-        "Done: all 1 task. 1 pull request waits for you to merge.",
+        "Done: 1 task. 1 pull request waits for you to merge.",
       );
     } finally {
       await settleSessions(rt);

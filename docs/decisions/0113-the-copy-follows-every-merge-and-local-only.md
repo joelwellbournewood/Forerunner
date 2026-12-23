@@ -3,7 +3,7 @@
 Date: 2026-11-03
 Status: accepted (the owner's decisions of 2026-11-02 on merging: "local_copy", "local_only_folder"
 and "own_folder: No"); amended by 'merged-actions' (2026-11-08): the preview of a pull request,
-which takes the copy's lock, Take this work out, and Autopilot asks
+which takes the copy's lock, Take this work out, and Autopilot asks; point 2 amended by 0130: a take-out git cannot undo is offered as a task
 
 ## Context
 
@@ -171,10 +171,9 @@ session's plan and from the chat.
    the default branch) is pushed through the `neverPush` guard, never to the default branch, and
    a pull request "Take out: <title>" is opened whose body, like the answer, names the done tasks
    that built on it ("Later tasks built on it: ... Their work may need it: check them before you
-   merge this."). A revert that conflicts with later work pushes nothing and files one Inbox
-   notice per task (`take_out:conflict:<task>`, "... could not be taken out by itself. Later work
-   changed the same lines in price.ts: undo it on GitHub by hand, or ask in Chat for a task that
-   does it."), which asks nothing of a task. The merge record keeps the take-out
+   merge this."). A revert that conflicts with later work pushes nothing and says so (since ADR 0130, a card in the
+   Inbox asks whether an agent should take the work out by hand, and names the later tasks; before,
+   a notice left it to the person). The merge record keeps the take-out
    (`take_out_pr_number`, `take_out_pr_url`, `take_out_state`; migration 0007), so the row reads
    "Taken out in #9 (waiting for you to merge)", then "Taken out in #9"; the Overview lists it
    under Waiting for you to merge in its own group with merge-in-app's Merge, which merges it as
@@ -190,9 +189,8 @@ every poll, whether main moved or not, and `TaskTakeOut.settle` asks the host ab
 take-out: one request per open take-out per poll, none when none is open) and at the Overview's
 next read of the pull requests. A one-commit pull request squash-merged and one rebase-merged leave
 the same shape in git; its one commit is taken back either way and the take-out's words say
-"merged", not which (`takeOutPlan`'s `sure`). The conflict notice is worded from its card (the
-task's title and the files: `takeOutNoticeCard` in `request-words.ts`), so a title holding ": "
-reads whole; the repository offer likewise (`repoOfferCard`). The take-out's clone beside the
+"merged", not which (`takeOutPlan`'s `sure`). The repository offer is worded from its card (`repoOfferCard` in `request-words.ts`), so a title
+holding ": " reads whole. The take-out's clone beside the
 task's worktree is removed once its push or conflict is done. The take-out record and the
 preview (its `preview.json` and git worktree) are read back by a daemon started again on the same
 home (`apps/ui/test/real-daemon.test.ts`, "a take-out and a preview survive a restart").

@@ -12,6 +12,7 @@ import { type RequestWordsContext, requestWords } from "../daemon/request-words.
 import { plainPlurals, withoutIds } from "../daemon/task-words.ts";
 import type { KillReport, KillScope } from "../enforcement/killswitch.ts";
 import type { InjectionReport } from "../injection/scan.ts";
+import { CANCEL_TASK_OPTION } from "../session/budget-card.ts";
 import { usdWords } from "../session/money-words.ts";
 import { isNewsLine, stopWords } from "../session/result.ts";
 import {
@@ -213,7 +214,8 @@ export type RequestNames = {
  * own title with the project's name ('Quote page: "Style the page" failed 4 times'), the body
  * its first sentence and "Answer it in the Inbox." A card with nothing to answer (no choice, no
  * reply) and one link says its own sentence and opens that link (a refused key's card: the
- * setup assistant), never "Answer it in the Inbox." (L4-creds-3).
+ * setup assistant), never "Answer it in the Inbox." (L4-creds-3). F126 (ADR 0131): nor does a task
+ * paused at this month's cap or the project's budget, whose card can only cancel it.
  */
 export function requestOpened(
   req: HumanRequestRow,
@@ -226,7 +228,9 @@ export function requestOpened(
     taskTitle: names.taskTitle ?? null,
   });
   const onlyLink =
-    words.choices.length === 0 && words.reply === "none" && words.links.length === 1
+    words.choices.every((c) => c.label === CANCEL_TASK_OPTION) &&
+    words.reply === "none" &&
+    words.links.length === 1
       ? words.links[0]
       : undefined;
   return {
@@ -253,6 +257,10 @@ export interface SessionEndFacts {
    * budget; ADR 0112), in dollars: the budget stop's body says it first.
    */
   stopCapUsdMicro?: number;
+  /** F128 (ADR 0131): what the whole month or project had spent when that limit ended it. */
+  stopUsedUsdMicro?: number;
+  /** That limit was higher when the session began (`StopFigures`). */
+  stopLimitLowered?: boolean;
   summary: string;
   /**
    * The result's lines without what an open Inbox card already says (the runner's
@@ -397,13 +405,22 @@ export function sessionEnded(humanId: string, r: SessionEndFacts): Notification 
 }
 
 /** The outer limit's amount, as the budget stop's body says it first ("This month's cap is $0.23."). */
-function limitAmount(stopReason: string, capUsdMicro: number | undefined): string {
+function limitAmount(
+  stopReason: string,
+  capUsdMicro: number | undefined,
+  usedUsdMicro?: number,
+): string {
   if (typeof capUsdMicro !== "number" || capUsdMicro <= 0) return "";
+  // F128 (ADR 0131): what is spent of it, once it was reached.
+  const used =
+    usedUsdMicro !== undefined && usedUsdMicro >= capUsdMicro
+      ? `, and ${usdWords(usedUsdMicro)} is spent`
+      : "";
   switch (stopReason) {
     case MONTH_CAP_STOP:
-      return `This month's cap is ${formatUsd(capUsdMicro)}.`;
+      return `This month's cap is ${formatUsd(capUsdMicro)}${used}.`;
     case PROJECT_BUDGET_STOP:
-      return `The project's budget is ${formatUsd(capUsdMicro)}.`;
+      return `The project's budget is ${formatUsd(capUsdMicro)}${used}.`;
     default:
       return "";
   }
@@ -444,7 +461,7 @@ export function budgetStop(humanId: string, r: SessionEndFacts): Notification {
     .join(" ")
     .replace(/The session's budget is used\.\s*/g, "");
   // The title says the limit: its sentence is not said again.
-  if (limit) text = text.split(stopWords(r.stopReason, r.stopCapUsdMicro, usd)).join(" ");
+  if (limit) text = text.split(stopWords(r.stopReason, r)).join(" ");
   const said = text
     .replace(/\s{2,}/g, " ")
     // The result's money line ends it ("$0.04.", "Less than $0.01."): the body says it.
@@ -461,7 +478,7 @@ export function budgetStop(humanId: string, r: SessionEndFacts): Notification {
       // fixup-w8-l4-leftovers (L4i-left-28): as the result says: "ended before" while some of the
       // limit was left, "stopped at" once the session spent all of it.
       limit
-        ? outerLimitPassed({ spentUsdMicro: usd, stopCapUsdMicro: r.stopCapUsdMicro })
+        ? outerLimitPassed(r)
           ? `stopped at ${limit}`
           : // The title has 60 characters: the share's shorter name keeps it whole.
             `ended before ${r.stopReason === PLAN_SHARE_STOP ? "your subscription's share" : limit} ran out`
@@ -469,7 +486,11 @@ export function budgetStop(humanId: string, r: SessionEndFacts): Notification {
     ),
     body: bodyOf(
       limit
-        ? [limitAmount(r.stopReason, r.stopCapUsdMicro), `The session spent ${spent}.`, said]
+        ? [
+            limitAmount(r.stopReason, r.stopCapUsdMicro, r.stopUsedUsdMicro),
+            `The session spent ${spent}.`,
+            said,
+          ]
             .filter(Boolean)
             .join(" ")
         : said,

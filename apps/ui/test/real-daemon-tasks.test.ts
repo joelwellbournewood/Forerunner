@@ -65,6 +65,7 @@ import {
   REGISTRY,
   ShiftedClock,
   YES_TO_WHAT_L4,
+  youPressMerge,
 } from "./real-daemon-harness.ts";
 
 /**
@@ -620,7 +621,7 @@ describe("the UI client against the real daemon: a retry that changes no file is
     await rt?.close();
   });
 
-  it("a code task whose project test always fails: every review runs the test, also after a run that changed nothing, and the task is never Done", async () => {
+  it("a code task that breaks the project's test: every review runs the test, also after a run that changed nothing, and the task is never Done", async () => {
     // Bench walk C: reviews 1 and 2 ran the failing test and sent the work back; attempt 3
     // rewrote src/clamp.js as it was, review 3 had no files, no checks and accepted, and the
     // accept closed the failed test: "Done · Reviewed" with the test still failing.
@@ -632,9 +633,16 @@ describe("the UI client against the real daemon: a retry that changes no file is
       join(folder, "package.json"),
       JSON.stringify({ name: "clamp-lib", private: true, scripts: { test: "node fail.js" } }),
     );
+    // It passes until the task's file is there: a test that failed before the task is not held
+    // against it (ADR 0130; the next case).
     writeFileSync(
       join(folder, "fail.js"),
-      "console.log('not ok 1 - clamp keeps 5 inside 0..3');\nprocess.exit(1);\n",
+      [
+        'if (!require("fs").existsSync("src/clamp.js")) process.exit(0);',
+        "console.log('not ok 1 - clamp keeps 5 inside 0..3');",
+        "process.exit(1);",
+        "",
+      ].join("\n"),
     );
     const clamp = await client.createTask(project.id, {
       title: "Add clamp in src/clamp.js",
@@ -681,6 +689,43 @@ describe("the UI client against the real daemon: a retry that changes no file is
     expect(detail.review?.open).toContain(
       'Make the check "test" pass; if it failed before this task, say so and why under "Questions for the person:"',
     );
+  }, 90_000);
+
+  it("a project test that failed the same way before the task: the work is accepted, and the drawer says the test failed before it (ADR 0130)", async () => {
+    const project = await client.createProject({ name: "Old lib", goal: "A tiny maths library" });
+    const folder = (await client.projectFiles(project.id)).folder ?? "";
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "package.json"),
+      JSON.stringify({ name: "old-lib", private: true, scripts: { test: "node fail.js" } }),
+    );
+    writeFileSync(
+      join(folder, "fail.js"),
+      "console.log('not ok 1 - season is 2026');\nprocess.exit(1);\n",
+    );
+    const task = await client.createTask(project.id, {
+      title: "Add round in src/round.js",
+      outcome: "src/round.js exports round(x)",
+      acceptanceCriteria: ["round(1.4) is 1"],
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const started = await client.startSession({ agentId, projectId: project.id });
+    const sessionId = started.session?.id ?? "";
+    await eventually(
+      async () => (await client.session(sessionId)).status !== "running",
+      "the session to end",
+      async () => (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+      60_000,
+    );
+    const detail = await client.task(task.id);
+    expect(detail.task.status, JSON.stringify(detail.review)).toBe("done");
+    expect(detail.runs.filter((r) => r.kind === "work")).toHaveLength(1);
+    expect(detail.review?.evidence?.checks.find((c) => c.name === "test")).toMatchObject({
+      passed: false,
+      failedBefore: true,
+    });
   }, 90_000);
 
   it("a project test that rewrites a file of the project: the drawer's evidence names the file and what became of it, the critic is told, and a task that did not cause it is still accepted (U-104)", async () => {
@@ -856,7 +901,12 @@ describe("the UI client against the real daemon: what was checked survives a res
       const made = await dataProject(first.client, "Data tests");
       projectId = made.project.id;
       folder = made.folder;
-      // The task adds a test file: the run of the project's test writing data.json is its to fix.
+      // The project's test writes data.json only with the task's test file there: a file the test
+      // wrote before the task too is not held against it (ADR 0130), this one is its to fix.
+      writeFileSync(
+        join(folder, "gen.js"),
+        `if (!require("fs").existsSync("test/data.test.js")) process.exit(0);\n${readFileSync(join(folder, "gen.js"), "utf8")}`,
+      );
       const task = await first.client.createTask(projectId, {
         title: "Add test/data.test.js",
         outcome: "test/data.test.js checks data.json",
@@ -3545,8 +3595,16 @@ describe("polish-words, wave 13: the Inbox cards through the real daemon", () =>
     const two = await intakeCard(repo.id, ["Write the note", "Check the note"]);
     const card2 = (await client.inbox(me.id)).requests.find((r) => r.id === two.id);
     const approve2 = card2?.choices?.find((c) => c.label === "Approve and start");
-    expect(approve2?.explain).toBe("Writes these 2 tasks and starts working on them now.");
+    // ADR 0130: what a yes means where a website is published from the repository.
+    expect(approve2?.explain).toBe(
+      "Writes these 2 tasks and starts working on them now. Finished work joins the repository by itself after its review; if a website is published from it, that work goes live.",
+    );
     expect(approve2?.working).toBe("Writing the plan and its docs pull request…");
+    await youPressMerge(rt, repo);
+    const card3 = (await client.inbox(me.id)).requests.find((r) => r.id === two.id);
+    expect(card3?.choices?.find((c) => c.label === "Approve and start")?.explain).toBe(
+      "Writes these 2 tasks and starts working on them now.",
+    );
   });
 
   it("a project budget's card opens Settings at Other settings; Cancel promises nothing untrue (P7-18, P7-19)", async () => {
@@ -4704,7 +4762,10 @@ describe("w15-chat, wave 15", () => {
   it("a Yes in the Inbox the change cannot take any more says so in one line, on its card (W15-75)", async () => {
     const { rt, client } = await composeW15();
     try {
-      const project = await client.createProject({ name: "Merging", goal: "Merge words" });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({ name: "Merging", goal: "Merge words" }),
+      );
       const asked = await client.executeCommands({
         commands: [
           {
@@ -11056,7 +11117,10 @@ describe("w8i-words-nc, wave 8: a refused card says once that its Yes was not ap
   it("POST /requests/:id/answer and GET /inbox: the card's line says the Yes was not applied; no Update says it again", async () => {
     const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
     try {
-      const project = await client.createProject({ name: "Merging", goal: "Merge words" });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({ name: "Merging", goal: "Merge words" }),
+      );
       const asked = await client.executeCommands({
         commands: [
           {
@@ -11110,7 +11174,10 @@ describe("w8i-words-nc, wave 8: a refused card says once that its Yes was not ap
     };
     let { rt, client } = await composeWithRolePlayer({}, over);
     try {
-      const project = await client.createProject({ name: "Merging", goal: "Merge words" });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({ name: "Merging", goal: "Merge words" }),
+      );
       const asked = await client.executeCommands({
         commands: [
           {
@@ -11244,8 +11311,14 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
     let { rt, client } = await composeWithRolePlayer({}, persisted);
     try {
       const me = await client.me();
-      const project = await client.createProject({ name: "Merging", goal: "Merge words" });
-      const other = await client.createProject({ name: "Waiting", goal: "Wait words" });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({ name: "Merging", goal: "Merge words" }),
+      );
+      const other = await youPressMerge(
+        rt,
+        await client.createProject({ name: "Waiting", goal: "Wait words" }),
+      );
       // A widening asks a yes (a narrowing back to "you" is done at once).
       const ask = async (p: { id: string }) => {
         const asked = await client.executeCommands({
@@ -11280,7 +11353,10 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
       expect((await rt.store.project.mustGet(project.id)).settings.merge_mode).toBe("after_review");
 
       // The same change confirmed on this PC (the executor's `verdict: confirmed`) reads the same.
-      const third = await client.createProject({ name: "Confirming", goal: "Confirm words" });
+      const third = await youPressMerge(
+        rt,
+        await client.createProject({ name: "Confirming", goal: "Confirm words" }),
+      );
       const viaConfirm = await ask(third);
       expect((await client.confirmCommand(viaConfirm.id, { answer: "yes" })).status).toBe("done");
       expect(await line(viaConfirm.id)).toBe(

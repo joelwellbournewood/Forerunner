@@ -18,6 +18,7 @@ import {
   MERGE_MODE_WORDS,
   MERGE_MODES,
   mergeModeEffect,
+  mergeModeOf,
 } from "@forerunner/runtime/loop/merge-mode";
 import {
   STATUS_ISSUE_EFFECT,
@@ -428,9 +429,9 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     effect: (value) => (value === false ? STATUS_ISSUE_EFFECT.off : STATUS_ISSUE_EFFECT.on),
     display: (value) => (value === false ? "off" : "on"),
   },
-  // merge-in-app (the owner's decision of 2026-11-02, ADR 0111 amended): who merges a
-  // repository project's accepted work. "you" (the default): each pull request waits for the
-  // person's Merge in the app; "after_review": Forerunner merges it once the critic accepted it.
+  // merge-in-app (ADR 0111 amended; the default is the owner's D7 of 2026-12-22, ADR 0130): who
+  // merges a repository project's accepted work. "after_review" (the default): Forerunner merges
+  // it once the critic accepted it; "you": each pull request waits for the person's Merge.
   // Separate from the autonomy level, which frees no merge. Turning it on asks a yes, with
   // what it means; turning it off acts at once.
   [MERGE_MODE_SETTING]: {
@@ -439,11 +440,12 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     scope: "project",
     risk: "medium",
     schema: z.enum(MERGE_MODES),
-    narrows: (to) => to !== "after_review",
+    currentOf: (settings) => mergeModeOf(settings),
+    narrows: (to) => to === "you",
     description:
-      "Who merges a repository project's accepted work: you (each pull request waits for your Merge on the Overview; the default) or after_review (Forerunner merges it once the critic accepted it).",
-    display: (value) => MERGE_MODE_WORDS[value === "after_review" ? "after_review" : "you"],
-    effect: (value) => mergeModeEffect(value === "after_review" ? "after_review" : "you"),
+      "Who merges a repository project's accepted work: after_review (Forerunner merges it once the critic accepted it; the default) or you (each pull request waits for your Merge on the Overview).",
+    display: (value) => MERGE_MODE_WORDS[value === "you" ? "you" : "after_review"],
+    effect: (value) => mergeModeEffect(value === "you" ? "you" : "after_review"),
   },
   // budget-resume (the owner's decision of 2026-11-02, ADR 0112 amended): off (the default), a
   // paused task's work in progress stays on this computer, on its branch; on, it is pushed to

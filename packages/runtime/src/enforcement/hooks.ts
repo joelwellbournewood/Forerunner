@@ -18,6 +18,7 @@ import { getPath } from "../agent/tools.ts";
 import { helperMayCall } from "../helpers/tools.ts";
 import { type InjectionReport, wrapUntrusted } from "../injection/scan.ts";
 import type { Usage } from "../provider/types.ts";
+import { RUN_COMMAND_TOOL } from "../registry/tools.ts";
 import { inOtherRunsCopy } from "../skills/copy-path.ts";
 import { ALWAYS_HUMAN, type AutonomyDecision, decideAutonomy } from "./autonomy.ts";
 import type { RunWrapUpLine, SessionBudget } from "./budget.ts";
@@ -601,6 +602,11 @@ export class EnforcementHooks {
       ? this.deps.tokens.authentic(ctx.token)
       : this.deps.tokens.verify(ctx.token, this.deps.clock.now());
     let content = this.deps.secrets.redact(result.content);
+    // What a command printed is recorded as it printed it, its start and its end (a test run says
+    // how it went last): the review and the task's next run read it (`session/ran-commands.ts`).
+    const recorded = COMMAND_TOOLS.has(tool.name)
+      ? bothEnds(scrubSummary(this.deps.secrets, content), 200, 600)
+      : null;
     let report: InjectionReport | null = null;
     if (result.untrusted) {
       const wrapped = wrapUntrusted(content, result.untrusted.source, result.untrusted.origin);
@@ -623,7 +629,7 @@ export class EnforcementHooks {
       humanId: claims.ownerHumanId,
       tool: tool.name,
       inputSummary: this.summary(redactForDisplay(input)),
-      resultSummary: this.summary(content),
+      resultSummary: recorded ?? this.summary(content),
       allowed: true,
       costUsdMicro: result.costUsdMicro ?? 0,
       occurredAt: this.deps.clock.nowIso(),
@@ -832,6 +838,14 @@ function stringify(v: unknown): string {
 
 function summarize(s: string, max = 300): string {
   return s.length > max ? `${s.slice(0, max)}…(${s.length} chars)` : s;
+}
+
+/** The tools of both drivers that run a command. */
+const COMMAND_TOOLS = new Set([RUN_COMMAND_TOOL, "Bash"]);
+
+/** A long text's first `head` and last `tail` characters. */
+function bothEnds(s: string, head: number, tail: number): string {
+  return s.length > head + tail ? `${s.slice(0, head)}\n…\n${s.slice(-tail)}` : s;
 }
 
 const SECRET_REF = /secret:[A-Za-z0-9_][A-Za-z0-9_.-]*/g;

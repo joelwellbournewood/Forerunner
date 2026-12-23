@@ -77,6 +77,7 @@ export function taskView(t: TaskRow, booked?: BookedSum): TaskViewType {
     acceptanceCriteria: t.acceptance_criteria,
     riskTier: t.risk_tier,
     status: t.status,
+    buildsOn: t.builds_on ?? [],
     // The level, never the stored number (U-041), as the daemon answers it.
     priority: priorityLevel(t.priority),
     claimedBy: t.claimed_by,

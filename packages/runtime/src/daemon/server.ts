@@ -86,6 +86,7 @@ import {
   elsewhereOf,
   endDeadSession,
   goneComputerStatus,
+  INTERRUPTED_STOP_REASON,
   isIntakeSession,
   namesOf,
   runsElsewhereSentence,
@@ -242,6 +243,7 @@ import { createQueueRoutes } from "./queue-routes.ts";
 import { endQuitStoppedSessions, quitEndDeps, sessionsQuitStops } from "./quit-ends.ts";
 import type { RestartRequestFile } from "./restart.ts";
 import {
+  CANCEL_LINE_EXPLAIN,
   CANCEL_WAIT_EXPLAIN,
   RUN_CHANGED_EVENT,
   resultAfterWait,
@@ -282,6 +284,7 @@ import {
   effortCapsOf,
   eventView,
   eventViews,
+  interruptedLeft,
   lessonView,
   messageView,
   milestoneView,
@@ -1245,6 +1248,11 @@ export function createDaemonApp(
           e.req.projectId === projectId &&
           (startByOf(e.req) === "person" || startByOf(e.req) === "continuation"),
       );
+  /** The start under way or in line that goes on with this ended session (its Continue). */
+  const continueOf = (sessionId: string) =>
+    [rt.scheduler.activeStart(rt.agent.id), ...rt.scheduler.pendingStarts(rt.agent.id)].find(
+      (e) => e?.req.continues === sessionId,
+    );
   /**
    * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
    * person's session kept to go on after its credential wait (the wait's own words), a Start kept
@@ -2293,6 +2301,7 @@ export function createDaemonApp(
         monthLeftUsd === null
           ? null
           : ((await rt.startGate.monthLeftMoney?.().catch(() => null)) ?? money(monthLeftUsd)),
+      projectLeft: await rt.startGate.projectLeftMoney(projectId).catch(() => null),
       monthPause,
       waiting: r.waiting.map((w) => ({
         taskId: w.taskId,
@@ -2626,16 +2635,29 @@ export function createDaemonApp(
     // Only behind another project's session: starts behind the project's own session keep
     // their order, one after the other (U-043).
     const behindId = rt.scheduler.activeStart(body.agentId)?.req.projectId;
-    const already =
-      body.projectId &&
-      !body.continues &&
-      body.agentId === rt.agent.id &&
-      behindId &&
-      behindId !== body.projectId
+    // The review of 2026-12-23: a Continue is answered so too, whatever is before it: its budget
+    // is all that was left of the ended session, so a second one in line had that again.
+    const ofProject =
+      body.projectId && body.agentId === rt.agent.id && behindId && behindId !== body.projectId
         ? personStartInLine(body.projectId)
         : undefined;
-    if (already && body.projectId) {
-      const name = (await rt.store.project.get(body.projectId))?.name ?? "This project";
+    const already = (body.continues ? continueOf(body.continues) : undefined) ?? ofProject;
+    if (already?.result === "started") {
+      const row = await sessionOfStart(rt.store, body.agentId, already);
+      const view: StartSessionView = {
+        result: "started",
+        startId: already.id,
+        session: row
+          ? sessionView(row, (await rt.store.agent.get(row.agent_id))?.name ?? row.agent_id)
+          : null,
+        ...pause,
+      };
+      return c.json(view, 202);
+    }
+    if (already) {
+      const projectId = already.req.projectId ?? body.projectId;
+      const name =
+        (projectId ? await rt.store.project.get(projectId) : undefined)?.name ?? "This project";
       const behind = behindId
         ? (await rt.store.project.get(behindId).catch(() => undefined))?.name
         : undefined;
@@ -2726,13 +2748,47 @@ export function createDaemonApp(
    */
   const waitBlockOf = async (s: SessionRow): Promise<SessionView["waitBlock"]> => {
     const handoff = (s.handoff ?? {}) as { stop_reason?: unknown };
-    if (handoff.stop_reason !== CREDENTIAL_WAIT_STOP || !s.project_id || !s.ended_at) return null;
+    const cut = handoff.stop_reason === INTERRUPTED_STOP_REASON;
+    if ((!cut && handoff.stop_reason !== CREDENTIAL_WAIT_STOP) || !s.project_id || !s.ended_at)
+      return null;
     const projectId = s.project_id;
+    // A removed project, or one that joined another, starts nothing: nothing of it is offered.
+    const project = await rt.store.project.get(projectId);
+    if (!project || removedProjectRefusal(project)) return null;
     const later = await rt.store.session.forProject(projectId, { limit: 20 });
     if (
       later.some((r) => r.id !== s.id && r.created_at > (s.ended_at ?? "") && !isIntakeSession(r))
     )
       return null;
+    // F102 (ADR 0131): a session a crash or a forced close cut goes on from its own page too.
+    if (cut) {
+      const rest = await interruptedLeft(rt.store, s);
+      if (!rest) return null;
+      const more = rest.titles.length - 1;
+      // Its Continue was pressed and waits behind another project's session: said, not offered.
+      if (continueOf(s.id)) {
+        const active = rt.scheduler.activeStart(rt.agent.id)?.req.projectId;
+        const behind = active
+          ? (await rt.store.project.get(active).catch(() => undefined))?.name
+          : undefined;
+        return {
+          state: "goes_on",
+          text: `Goes on with "${shortTitle(rest.titles[0] ?? "", 40)}"${more ? ` and ${more} more` : ""} after the session ${behind ? `on "${shortTitle(behind, 40)}"` : "that works now"}.`,
+          action: "cancel",
+          explain: CANCEL_LINE_EXPLAIN,
+          projectId,
+          budgetLeft: rest.budgetLeft,
+        };
+      }
+      return {
+        state: "stopped",
+        text: `Forerunner closed while this ran: "${shortTitle(rest.titles[0] ?? "", 40)}"${more ? ` and ${more} more wait` : " waits"}.`,
+        action: "continue",
+        explain: `Opens Start with the rest of this session and the ${formatUsd(rest.budgetLeft.usdMicro)} left of its budget.`,
+        projectId,
+        budgetLeft: rest.budgetLeft,
+      };
+    }
     const left = runOrder(await rt.store.task.readyTasks(projectId, { limit: 200 }));
     const names = left.length
       ? `"${shortTitle(left[0]?.title ?? "", 40)}"${left.length > 1 ? ` and ${left.length - 1} more` : ""}`
@@ -3465,6 +3521,7 @@ export function createDaemonApp(
       const action = await crashContinueOf(rt.store, m, {
         projectWorks: async (projectId) =>
           (await rt.store.session.active(rt.agent.id)).some((s) => s.project_id === projectId),
+        waitsInLine: (sessionId) => !!continueOf(sessionId),
       }).catch(() => undefined);
       msgViews.push({
         ...messageView({ ...m, body }, names.get(m.from_agent_id) ?? m.from_agent_id),

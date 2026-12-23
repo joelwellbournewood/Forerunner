@@ -10,7 +10,7 @@ import { PUSH_HELD_FILE } from "../../../packages/capabilities/src/githost/pr-ex
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import type { DaemonClient } from "../src/api/client.ts";
-import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
+import { composeWithRolePlayer, eventually, youPressMerge } from "./real-daemon-harness.ts";
 
 /**
  * live-early fixup 2 (W8j-stf-sourcewords, the binding rule "fix the whole rule on every path"):
@@ -123,11 +123,14 @@ describe("live-early fixup 2: GitHub's rate limit on Close (W8j-stf-sourcewords)
     const w = await limitWorld("limitclose", { "README.md": "# limitclose\n" });
     const { rt, client } = await w.compose();
     try {
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/limitclose"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/limitclose"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/about.txt about the club",
         outcome: "kite/about.txt tells the club's story",
@@ -288,11 +291,14 @@ describe("live-early fixup 2: GitHub's rate limit on Merge, Open this version an
     const w = await limitWorld("limitmerge", { "README.md": "# limitmerge\n" });
     const { rt, client } = await w.compose();
     try {
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/limitmerge"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/limitmerge"],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/about.txt about the club",
         outcome: "kite/about.txt tells the club's story",
@@ -424,11 +430,14 @@ describe("live-early fixup 3: GitHub's rate limit on the Start that opens a wait
       return id;
     };
     try {
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/limitkept"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/limitkept"],
+        }),
+      );
       // A first task runs with GitHub answering, so this computer has the project's copy.
       await client.createTask(project.id, {
         title: "Write kite/about.txt about the club",
@@ -805,11 +814,14 @@ describe("live-early fixup 4: a Start that does a new task while GitHub's limit 
       return id;
     };
     try {
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/limitnew"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/limitnew"],
+        }),
+      );
       // A first task runs with GitHub answering, so this computer has the project's copy.
       await client.createTask(project.id, {
         title: "Write kite/about.txt about the club",
@@ -1194,11 +1206,14 @@ describe("U-110: GitHub's rate limit on the pull request of a finished, paid tas
       return id;
     };
     try {
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: ["alice/paidlimit"],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/paidlimit"],
+        }),
+      );
       // A first task runs with GitHub answering: its pull request and the docs one open.
       await client.createTask(project.id, {
         title: "Write kite/about.txt about the club",

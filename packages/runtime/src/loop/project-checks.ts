@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { firstSnapshotRef, LOCAL_ONLY_DIR } from "@forerunner/capabilities";
+import { DEPS_BASE_REF, firstSnapshotRef, LOCAL_ONLY_DIR } from "@forerunner/capabilities";
 import type { CheckCommand } from "@forerunner/critic";
 import {
   gitRunEnv,
@@ -177,56 +177,65 @@ function realScript(name: string, s: unknown): string | null {
   return s;
 }
 
-type RunFn = (argv: readonly string[], opts: RunOptions) => Promise<RunResult>;
+export type RunFn = (argv: readonly string[], opts: RunOptions) => Promise<RunResult>;
 
 /**
- * The `package.json` scripts of the task's folder before the task (L-5), from git: the folder's
- * first commit for the task ("Workspace before ... (task <id>)", written before its first run on
- * a project without a repository), else the merge base with the repository's default branch (a
- * task's branch). Null when git cannot tell; `{ scripts: {} }` when there was no package.json.
+ * The commit a task's work started from, read in its folder with git; null when git cannot tell.
+ *
+ * - The folder's first snapshot for the task (work in a project's own folder), by its ref or, from
+ *   an earlier version, by the commit whose message names the task's id (L3-run-11).
+ * - The base a branch that holds other accepted work started from (`DEPS_BASE_REF`, ADR 0130):
+ *   what those tasks changed was there before this one.
+ * - Else where the branch left the repository's default branch.
+ */
+export async function commitBeforeTask(
+  root: string,
+  taskId: string,
+  run: RunFn,
+): Promise<string | null> {
+  const git = async (args: string[]) => {
+    const r = await run(["git", "-c", "core.fsmonitor=false", ...args], {
+      cwd: root,
+      ...gitRunEnv(root),
+      allowFailure: true,
+      timeoutMs: 30_000,
+    });
+    return r.code === 0 ? r.stdout.trim() : "";
+  };
+  const commitAt = (ref: string) => git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+  if ((await git(["rev-parse", "--is-inside-work-tree"])) !== "true") return null;
+  const named = await git([
+    ...["log", "--format=%H", "--fixed-strings"],
+    ...[`--grep=(task ${taskId})`, "--reverse"],
+  ]);
+  const base =
+    named.split(/\r?\n/).find((l) => l.trim()) ||
+    (await commitAt(firstSnapshotRef(taskId))) ||
+    (await commitAt(DEPS_BASE_REF)) ||
+    ((await commitAt("origin/HEAD")) && (await git(["merge-base", "origin/HEAD", "HEAD"])));
+  const sha = (base || "").trim();
+  return /^[0-9a-f]{7,64}$/i.test(sha) ? sha : null;
+}
+
+/**
+ * The `package.json` scripts of the task's folder before the task (L-5), from git
+ * (`commitBeforeTask`). Null when git cannot tell; `{ scripts: {} }` when there was no
+ * package.json.
  */
 export async function scriptsBefore(
   root: string,
   taskId: string,
   run: RunFn,
 ): Promise<ScriptsBefore | null> {
-  const git = (args: string[]) =>
-    run(["git", ...args], {
+  try {
+    const base = await commitBeforeTask(root, taskId, run);
+    if (!base) return null;
+    const shown = await run(["git", "show", `${base}:package.json`], {
       cwd: root,
       ...gitRunEnv(root),
       allowFailure: true,
       timeoutMs: 30_000,
     });
-  try {
-    if ((await git(["rev-parse", "--is-inside-work-tree"])).code !== 0) return null;
-    const mine = await git([
-      "log",
-      "--format=%H",
-      "--fixed-strings",
-      `--grep=(task ${taskId})`,
-      "--reverse",
-    ]);
-    // An earlier version's first snapshot named the task's id in its message; since run L3 the
-    // first snapshot is found by its ref (L3-run-11).
-    let base = mine.code === 0 ? (mine.stdout.split(/\r?\n/).find((l) => l.trim()) ?? "") : "";
-    if (!base) {
-      const first = await git([
-        "rev-parse",
-        "--verify",
-        "--quiet",
-        `${firstSnapshotRef(taskId)}^{commit}`,
-      ]);
-      base = first.code === 0 ? first.stdout.trim() : "";
-    }
-    if (!base) {
-      const origin = await git(["rev-parse", "--verify", "--quiet", "origin/HEAD"]);
-      if (origin.code !== 0) return null;
-      const mb = await git(["merge-base", "origin/HEAD", "HEAD"]);
-      base = mb.code === 0 ? mb.stdout.trim() : "";
-    }
-    base = base.trim();
-    if (!/^[0-9a-f]{7,64}$/i.test(base)) return null;
-    const shown = await git(["show", `${base}:package.json`]);
     if (shown.code !== 0) return { scripts: {} };
     const pkg = JSON.parse(shown.stdout) as { scripts?: Record<string, unknown> };
     const scripts: Record<string, string> = {};

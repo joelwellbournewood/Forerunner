@@ -140,6 +140,10 @@ export interface LastSessionOutcome {
    * `budget_project`, ADR 0112), in dollars: the result's "Ended before this month's cap of $0.23 ran out."
    */
   stopCapUsdMicro?: number;
+  /** F128 (ADR 0131): what the whole month or project had spent when that limit ended it. */
+  stopUsedUsdMicro?: number;
+  /** That limit was higher when the session began: its own steps did not pass it. */
+  stopLimitLowered?: boolean;
   /**
    * The work waits for a Claude credential (U-078): the sentence, as the session ended on it
    * ("Waits until 15:40 (your subscription's limit) and starts by itself.", "Waits for a new
@@ -238,6 +242,8 @@ export interface ResultFacts {
    * (`unreachable`, tried again). One line named both before.
    */
   checksPendingPrs?: number;
+  /** W4 (ADR 0130): those that merge once what they build on is merged (`waits`). */
+  behindPrs?: number;
   unansweredPrs?: number;
   /**
    * live-early fixup 2 (W8j-stf-sourcewords): those GitHub's rate limit held (`rate_limited`,
@@ -345,6 +351,7 @@ export function taskCheckLeftOutLine(
 /** Merge outcomes that merge by themselves later (merge-in-app): not left for the person. */
 export const MERGE_WAITS: ReadonlySet<string> = new Set([
   "checks_pending",
+  "waits",
   "unreachable",
   // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held it; tried again too.
   "rate_limited",
@@ -469,18 +476,43 @@ function holdGroups(list: readonly LeftToOther[]): {
   return { byLogin, waits };
 }
 
+/** The figures of a stop at an outer limit, as a session's outcome keeps them (`stopWords`). */
+export interface StopFigures {
+  /** The limit's amount. */
+  stopCapUsdMicro?: number;
+  /** What this session spent. */
+  spentUsdMicro?: number;
+  /** What the whole month or project had spent, all sessions together. */
+  stopUsedUsdMicro?: number;
+  /** The limit was higher when the session began. */
+  stopLimitLowered?: boolean;
+}
+
+/**
+ * F128 (ADR 0131): how a limit came to be passed, after "Stopped at this month's cap of $0.65":
+ * ", $0.04 over it: a step already running was still paid", or, when this session's steps are not
+ * the reason (the limit was lowered below what was spent, or passed before it began), ": $5.00 is
+ * spent already". Nothing under a cent.
+ */
+function overLimitWords(o: StopFigures): string {
+  const { stopCapUsdMicro: cap = 0, stopUsedUsdMicro: used = 0 } = o;
+  const over = used - cap;
+  if (cap <= 0 || over < 10_000) return "";
+  return o.stopLimitLowered || used - (o.spentUsdMicro ?? 0) >= cap
+    ? `: ${usdWords(used)} is spent already`
+    : `, ${usdWords(over)} over it: a step already running was still paid`;
+}
+
 /**
  * How the session ended, in words, or "" when it simply ran out of work. A pause at an outer
  * limit names it, with its amount when known (`capUsdMicro`, ADR 0112).
  */
-export function stopWords(
-  stopReason: string,
-  capUsdMicro?: number,
-  spentUsdMicro?: number,
-): string {
+export function stopWords(stopReason: string, o: StopFigures = {}): string {
+  const capUsdMicro = o.stopCapUsdMicro;
   // fixup-w8-l4-leftovers (L4i-left-28): "Stopped at" only when the session's spend reached the
   // limit (a call billed more than it was checked for), as its badge says (`outerLimitPassed`).
-  const passed = outerLimitPassed({ spentUsdMicro, stopCapUsdMicro: capUsdMicro });
+  const passed = outerLimitPassed(o);
+  const over = passed ? overLimitWords(o) : "";
   // R0-16 (U-116): the session finished its task and started no new one past an 80% line.
   const line = lineLevelOf(stopReason);
   if (line) return lineSentence(line, capUsdMicro, true);
@@ -490,7 +522,7 @@ export function stopWords(
     case MONTH_CAP_STOP:
     case PROJECT_BUDGET_STOP:
       return passed
-        ? `Stopped at ${stopLimitWords(stopReason, capUsdMicro)}.`
+        ? `Stopped at ${stopLimitWords(stopReason, capUsdMicro)}${over}.`
         : `Ended before ${stopLimitWords(stopReason, capUsdMicro)} ran out.`;
     case PLAN_SHARE_STOP:
       return "Ended before the share of your Claude subscription that Forerunner may use ran out.";
@@ -736,7 +768,7 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       // an error says so, and what to do; before, one that failed before its first task read only
       // '"X" is ready to continue.', as if it had simply not got to it.
       if (o.endedOnError) return [endedOnErrorSentence(f, o)];
-      const stop = stopWords(o.stopReason, o.stopCapUsdMicro, o.spentUsdMicro);
+      const stop = stopWords(o.stopReason, o);
       return stop ? [stop] : [];
     },
   },
@@ -871,6 +903,13 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
             f.checksPendingPrs === 1
               ? "1 reviewed pull request merges by itself once its checks pass."
               : `${f.checksPendingPrs} reviewed pull requests merge by themselves once their checks pass.`,
+          ]
+        : []),
+      ...(f.behindPrs
+        ? [
+            f.behindPrs === 1
+              ? "1 reviewed pull request merges by itself once the work it builds on is merged."
+              : `${f.behindPrs} reviewed pull requests merge by themselves once the work they build on is merged.`,
           ]
         : []),
       ...(f.unansweredPrs

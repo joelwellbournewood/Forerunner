@@ -209,7 +209,7 @@ describe("a rebuild card's Redo across a restart (R-rebuildcard fix-up)", {
       autonomy_level: 2,
       summary_cache: {},
       data_assets: [],
-      settings: { members: [rt.agent.id] },
+      settings: { members: [rt.agent.id], merge_mode: "you" },
       small_project_mode: false,
       active: true,
     });

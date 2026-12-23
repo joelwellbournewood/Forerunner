@@ -1,7 +1,7 @@
 # 0058 — Project docs: in the repository by pull request, the status doc rewritten per session
 
 Date: 2026-10-23
-Status: accepted
+Status: accepted (amended by 0130: accepted work is merged after its review unless the project chose "You press Merge")
 
 ## Context
 

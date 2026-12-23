@@ -28,14 +28,15 @@ import {
   SystemClock,
   safeSegment,
 } from "@forerunner/platform";
-import type {
-  HumanRequestRow,
-  JsonObject,
-  MergeRecordRow,
-  MergeRecordState,
-  ProjectRow,
-  StateStore,
-  TaskRow,
+import {
+  buildsOn,
+  type HumanRequestRow,
+  type JsonObject,
+  type MergeRecordRow,
+  type MergeRecordState,
+  type ProjectRow,
+  type StateStore,
+  type TaskRow,
 } from "@forerunner/state";
 import { z } from "zod";
 import type { ToolExecutionContext, ToolResult, ToolSpec } from "../agent/tools.ts";
@@ -914,17 +915,38 @@ export interface MergeLook {
   /** Whether the repository runs automatic checks (on the reviewed head or on the base). */
   hasChecks(): Promise<boolean>;
   /**
-   * The open pull requests the task builds on that are not merged yet, by number; `merging`
-   * when that one's own merge is under way or waits (queued, merging, waiting for its checks).
+   * W4 (ADR 0130): the files both the base and the pull request changed since they parted; null
+   * when it cannot tell.
    */
-  openDependencies(): Promise<{ number: number; merging: boolean }[]>;
+  bothChanged(): Promise<string[] | null>;
+  /**
+   * The open pull requests the task builds on that are not merged yet, by number; `merging`
+   * when that one's own merge is under way or waits (queued, merging, waiting for its checks);
+   * `again` (W4) when its task is being done again, so it is not accepted now.
+   */
+  openDependencies(): Promise<{ number: number; merging: boolean; again?: boolean }[]>;
+  /**
+   * Of the merged pull requests this one builds on, those taken out of the project again after its
+   * work began: its change was made and reviewed with work that is not there any more.
+   */
+  takenOut(): Promise<number[]>;
 }
+
+/** What `mergeRecord.pin` writes: the version of a task's pull request that was accepted. */
+export type PinnedVersion = Parameters<StateStore["mergeRecord"]["pin"]>[0];
 
 /** The record's `approved_by` for a merge the project's mode freed (the audit row says it too). */
 export const MERGE_MODE_APPROVAL = `the project's merge mode (${MERGE_MODE_WORDS.after_review})`;
 
 function prList(numbers: readonly number[]): string {
   return listWords(numbers.map(prName));
+}
+
+/** Up to three files by name, the rest as a number. */
+function fileList(files: readonly string[]): string {
+  return files.length > 3
+    ? `${files.slice(0, 3).join(", ")} and ${files.length - 3} more ${files.length === 4 ? "file" : "files"}`
+    : listWords(files);
 }
 
 /**
@@ -935,14 +957,15 @@ function prList(numbers: readonly number[]): string {
  * - The person's Merge in the app always approves (`authority.kind === "person"`), and so does
  *   a record their click approved that then waited (its checks, a restart): the retry merges it
  *   once the pull requests its task builds on are merged (in order; until then it waits).
- * - Unattended, only the project's merge mode "Merge automatically after review" merges; "You
- *   press Merge", the default, leaves every pull request for the person's Merge. No autonomy
- *   level frees a merge (the owner's decision of 2026-11-02: merging is its own per-project
+ * - Unattended, only the project's merge mode "Merge automatically after review", the default
+ *   (ADR 0130), merges; "You press Merge" leaves every pull request for the person's Merge, and
+ *   in both a pull request waits for the ones its task builds on (W4). No autonomy level frees a merge (the owner's decision of 2026-11-02: merging is its own per-project
  *   setting, separate from level 3, which also allows much more).
  * - In the automatic mode, when the base moved since the review with work the reviewed head
  *   does not hold, the base is merged in first and the repository's checks must pass on that
- *   head (`update`); a repository with no automatic checks has nothing that tests the two
- *   together, so that pull request waits for the person's Merge, with one sentence.
+ *   head (`update`). A repository with no automatic checks has nothing that tests the two
+ *   together: the work goes in when the two changed different files, and otherwise waits for the
+ *   person's Merge, with one sentence that names the files (W4).
  */
 export async function mayMerge(
   project:
@@ -985,17 +1008,48 @@ export async function mayMerge(
       reason: `the project's merge mode is "${MERGE_MODE_WORDS.you}"`,
       sentence: `${pr} waits for you to merge it: press Merge on the Overview.`,
     };
+  // W4: in order. Work it was built on that still waits for the person (or is being done again)
+  // never reaches main inside this one, and once that is merged this one follows by itself.
+  const before = (await look?.openDependencies()) ?? [];
+  if (before.length) {
+    const names = prList(before.map((d) => d.number));
+    const again = before.some((d) => d.again);
+    const sentence = again
+      ? `${pr} builds on ${names}, which is being done again: it merges once that is accepted and merged.`
+      : `${pr} merges after ${names}.`;
+    return {
+      allowed: false,
+      wait: true,
+      code: "autonomy_insufficient",
+      reason: `${pr} merges after ${names}`,
+      sentence,
+    };
+  }
+  // W4 (review of 2026-12-23): what it was built on was merged and then taken out ("Take this work
+  // out") while it ran or was reviewed: whether it makes sense alone is the person's to say.
+  const gone = (await look?.takenOut()) ?? [];
+  if (gone.length) {
+    const what = `it builds on ${prList(gone)}, which ${gone.length === 1 ? "was" : "were"} taken out of the project since`;
+    return {
+      allowed: false,
+      code: "autonomy_insufficient",
+      reason: what,
+      sentence: `${pr} waits for you: ${what}. Press Merge if it should go in without ${gone.length === 1 ? "it" : "them"}.`,
+    };
+  }
   // A conflict is the tool's to find and say (with the files, on a card): it merges nothing.
   const change = look ? await look.baseChange() : "none";
   if (change !== "adds") return { allowed: true, approval: "mode", by: MERGE_MODE_APPROVAL };
   if (await look?.hasChecks())
     return { allowed: true, approval: "mode", by: MERGE_MODE_APPROVAL, update: true };
+  const both = (await look?.bothChanged()) ?? null;
+  if (both && !both.length) return { allowed: true, approval: "mode", by: MERGE_MODE_APPROVAL };
+  const what = both ? `main also changed ${fileList(both)}` : "main changed";
   return {
     allowed: false,
     code: "autonomy_insufficient",
-    reason:
-      "main changed since the review, and the repository has no automatic checks to test the two together",
-    sentence: `${pr} waits for you: main changed since the review, and this repository has no automatic checks to test the two together. Press Merge if it should go in.`,
+    reason: `${what} since the review, and the repository has no automatic checks to test the two together`,
+    sentence: `${pr} waits for you: ${what} since the review, and this repository has no automatic checks to test the two together. Press Merge if it should go in.`,
   };
 }
 
@@ -1113,13 +1167,13 @@ export class ReviewedPrMerge implements MergePort {
    * (a dependency closed, redone or cancelled) and left the record to the person with its
    * sentence and one card; `owed`: the check could not run (the folder was busy or GitHub did not
    * answer), the record owes the rebuild and no merge goes ahead until it ran (R-lock). Nothing
-   * for a task that builds on nothing, or without the check wired. `o.pressed`: the person's
-   * press asks it before its answer (`BranchCheckOptions`).
+   * for a task that builds on nothing, or without the check wired; a check that threw is one that
+   * could not run. `o.pressed`: the person's press asks it before its answer (`BranchCheckOptions`).
    */
   async checkBranchNow(task: TaskRow, o: BranchCheckOptions = {}): Promise<BranchVerdict> {
     const none: BranchVerdict = { left: null, owed: false };
     const check = this.branchCheck;
-    if (!check || !task.pr_url || !(task.depends_on ?? []).length) return none;
+    if (!check || !task.pr_url || !buildsOn(task).length) return none;
     try {
       return await check(task, o);
     } catch (e) {
@@ -1127,7 +1181,7 @@ export class ReviewedPrMerge implements MergePort {
         taskId: task.id,
         error: errorMessage(e),
       });
-      return none;
+      return { left: null, owed: true };
     }
   }
 
@@ -1162,6 +1216,77 @@ export class ReviewedPrMerge implements MergePort {
   }
 
   /**
+   * W4 (ADR 0130, F107): what the record of a task holds when the person accepts it themselves
+   * ("Accept the work", "Mark done anyway"): the version its last run left, which their card is
+   * about, so Merge compares with that one and not with an older review. A commit someone pushed
+   * to the branch since is not part of it (the app never showed it to them): the merge then finds
+   * the head moved and says so (review of 2026-12-23: GitHub's head at the moment of the answer was
+   * pinned, and a collaborator's commit merged by itself). Null without a pull request.
+   */
+  async acceptedVersion(task: TaskRow, agentId: string): Promise<PinnedVersion | null> {
+    if (!task.pr_url) return null;
+    const ref = parsePullUrl(task.pr_url);
+    const shown = ref
+      ? await this.deps.host.getPullRequest(ref.repo, ref.number).catch(() => null)
+      : null;
+    if (shown && shown.state !== "open") return null;
+    return this.versionOf(task, task.pr_url, agentId, shown?.head.sha ?? null);
+  }
+
+  /**
+   * The commit to pin: where the task's folder is, with the base it was read on. `onHost`: the
+   * pull request's head; pinned in its place when the folder holds it and more (a commit there
+   * that never reached GitHub is not what would merge). No folder: nothing says which version the
+   * review read, and the merge is left to the person (`unverified`).
+   */
+  private async versionOf(
+    task: TaskRow,
+    prUrl: string,
+    agentId: string,
+    onHost: string | null = null,
+  ): Promise<PinnedVersion> {
+    const worktree = this.worktreeOf(task);
+    let reviewed: string | null = null;
+    let reviewedBase: string | null = null;
+    let ownChange: string | null = null;
+    if (worktree) {
+      const git = new GitOps({ cwd: worktree, untranslated: true });
+      try {
+        // R-lock: read between steps in the folder, never in the middle of a rebuild there.
+        await inWorktree(worktree, async () => {
+          let at = await git.headSha();
+          if (
+            onHost &&
+            onHost !== at &&
+            (await git.hasRef(onHost)) &&
+            (await git.isAncestor(onHost))
+          )
+            at = onHost;
+          reviewed = at;
+          const base = await this.baseRefOf(git, prUrl);
+          if (base) {
+            reviewedBase = await git.resolveRef(base);
+            ownChange = await ownChangeId(git, base, at).catch(() => null);
+          }
+        });
+      } catch (e) {
+        this.logger.warn("worktree head unreadable", { taskId: task.id, error: errorMessage(e) });
+      }
+    }
+    return {
+      task_id: task.id,
+      project_id: task.project_id,
+      agent_id: agentId,
+      pr_number: parsePullUrl(prUrl)?.number ?? 0,
+      pr_url: prUrl,
+      reviewed_head_sha: reviewed ?? "",
+      reviewed_base_sha: reviewedBase,
+      own_change_id: ownChange,
+      author_agent: agentId,
+    };
+  }
+
+  /**
    * After an accepting review: pin the reviewed commit in the task's merge record (the
    * worktree's HEAD now, before anything moves it, in every mode and at every level), then
    * merge through `mergeRecorded`. Null without a PR.
@@ -1170,44 +1295,15 @@ export class ReviewedPrMerge implements MergePort {
     const { task } = req;
     if (!task.pr_url) return null;
     const prUrl = task.pr_url;
-    const parsed = parsePullUrl(prUrl);
     if (this.inFlight.has(task.id)) {
       const current = await this.deps.store.mergeRecord.forTask(task.id);
       return current ? this.outcomeOf(current, "checks_pending") : null;
     }
     this.inFlight.add(task.id);
     try {
-      const worktree = this.worktreeOf(task);
-      let reviewed: string | null = null;
-      let reviewedBase: string | null = null;
-      let ownChange: string | null = null;
-      if (worktree) {
-        const git = new GitOps({ cwd: worktree, untranslated: true });
-        try {
-          // R-lock: read between steps in the folder, never in the middle of a rebuild there.
-          await inWorktree(worktree, async () => {
-            reviewed = await git.headSha();
-            const base = await this.baseRefOf(git, prUrl);
-            if (base) {
-              reviewedBase = await git.resolveRef(base);
-              ownChange = await ownChangeId(git, base).catch(() => null);
-            }
-          });
-        } catch (e) {
-          this.logger.warn("worktree head unreadable", { taskId: task.id, error: errorMessage(e) });
-        }
-      }
-      const record = await this.deps.store.mergeRecord.pin({
-        task_id: task.id,
-        project_id: task.project_id,
-        agent_id: req.agentId,
-        pr_number: parsed?.number ?? 0,
-        pr_url: prUrl,
-        reviewed_head_sha: reviewed ?? "",
-        reviewed_base_sha: reviewedBase,
-        own_change_id: ownChange,
-        author_agent: req.agentId,
-      });
+      const record = await this.deps.store.mergeRecord.pin(
+        await this.versionOf(task, prUrl, req.agentId),
+      );
       return await this.run(
         record,
         { kind: "session" },
@@ -1512,7 +1608,8 @@ export class ReviewedPrMerge implements MergePort {
   private async buildsOnTask(taskId: string, onId: string): Promise<boolean> {
     const { store } = this.deps;
     const seen = new Set<string>([taskId]);
-    const stack = [...((await store.task.get(taskId))?.depends_on ?? [])];
+    const from = await store.task.get(taskId);
+    const stack = from ? buildsOn(from) : [];
     while (stack.length) {
       const id = stack.pop() as string;
       if (id === onId) return true;
@@ -1522,7 +1619,7 @@ export class ReviewedPrMerge implements MergePort {
       if (!dep?.pr_url) continue;
       const record = await store.mergeRecord.forTask(id);
       if (record?.state === "merged" && record.pr_url === dep.pr_url) continue;
-      stack.push(...(dep.depends_on ?? []));
+      stack.push(...buildsOn(dep));
     }
     return false;
   }
@@ -1635,24 +1732,21 @@ export class ReviewedPrMerge implements MergePort {
       record = await store.mergeRecord.move(record.id, record.state, { reviewed_head_sha: head });
     }
 
-    // L3-github-1 (R-lock, ADR 0111 amended 2026-11-15): outside a session (the person's Merge,
-    // a card's Merge, the retry pass) what the branch holds is checked right before the merge,
-    // as the session's merge port checks it (`DependentBranches.mergePort`): work it builds on
-    // that went away since (a pull request closed on GitHub, a task redone or cancelled) is
-    // taken out first and the review is void. Before (live check 3, G7), the person's Merge
-    // seconds after a dependency's close merged the closed work into main, because only the
-    // watcher's next poll looked. A rebuild that only dropped what main has moves the record to
-    // the rebuilt head, and the merge goes on there; one that could not run leaves it owed.
-    if (!session) {
-      const checked = await this.checkBranchNow(task);
-      if (checked.left)
-        return this.outcomeOf(
-          checked.left,
-          checked.left.last_outcome === "rebuild_conflict" ? "conflict" : "head_moved",
-        );
-      record = (await store.mergeRecord.get(record.id)) ?? record;
-      if (record.state === "merged") return this.outcomeOf(record, "merged");
-    }
+    // L3-github-1 (R-lock, ADR 0111 amended 2026-11-15): what the branch holds is checked right
+    // before every merge (the accept in a session, the person's Merge, a card's Merge, the retry
+    // pass): work it builds on that went away since (a pull request closed on GitHub, a task
+    // redone or cancelled) is taken out first and the review is void. Before (live check 3, G7),
+    // the person's Merge seconds after a dependency's close merged the closed work into main,
+    // because only the watcher's next poll looked. A rebuild that only dropped what main has
+    // moves the record to the rebuilt head, and the merge goes on there; one that could not run
+    // leaves it owed. The review of W4 (2026-12-23): the accept's own check compared nothing with
+    // what was reviewed and went on when it could not run, so a collaborator's commit and work
+    // closed on GitHub merged by themselves; now the accept pins first and takes this same check.
+    const checked = await this.checkBranchNow(task);
+    if (checked.left) return this.leftOutcome(checked.left);
+    record = (await store.mergeRecord.get(record.id)) ?? record;
+    if (record.state === "merged") return this.outcomeOf(record, "merged");
+    if (checked.owed && !record.rebuild_owed_for) return this.outcomeOf(record, "waits");
 
     const worktree = this.worktreeOf(task);
     const runId = newId(clock.now());
@@ -1674,8 +1768,15 @@ export class ReviewedPrMerge implements MergePort {
         this.lookFor(record, task, worktree),
       );
       // The person's Merge that waits for the pull requests it builds on (merge-in-app): not
-      // a refusal; the record stays as it is and the next retry asks again.
-      if (!gate.allowed && gate.wait) return this.outcomeOf(record, "checks_pending");
+      // a refusal; the record stays as it is and the next retry asks again. W4: one that merges by
+      // itself says on its row what it waits for.
+      if (!gate.allowed && gate.wait) {
+        if (record.approval === "none" && record.sentence !== gate.sentence)
+          record = await store.mergeRecord.move(record.id, record.state, {
+            sentence: gate.sentence,
+          });
+        return this.outcomeOf(record, "waits");
+      }
       if (!gate.allowed) {
         await this.deps.audit.append({
           sessionId: token.claims.sessionId,
@@ -1704,7 +1805,7 @@ export class ReviewedPrMerge implements MergePort {
       if (record.rebuild_owed_for) {
         // TM-4: when the rebuild cannot run because the task's folder holds changes nobody
         // committed, the record says so (the rows read it); the merge still waits.
-        return this.outcomeOf(await this.sayOwedWait(record, task, worktree), "checks_pending");
+        return this.outcomeOf(await this.sayOwedWait(record, task, worktree), "waits");
       }
       const claimed = await store.mergeRecord.claim(record);
       // Another process took it between the read and now: that one merges it.
@@ -2031,6 +2132,28 @@ export class ReviewedPrMerge implements MergePort {
           return "adds";
         }
       },
+      bothChanged: async () => {
+        if (!ref || !worktree || !record.reviewed_head_sha) return null;
+        try {
+          // `baseChange`, asked just before, fetched the base.
+          const pr = await host.getPullRequest(ref.repo, ref.number);
+          const git = new GitOps({ cwd: worktree, untranslated: true });
+          return await inWorktree(worktree, async () => {
+            const base = `origin/${pr.base.ref}`;
+            // A renamed file under both its names: an edit here and a rename there meet in it.
+            const both = { renames: false };
+            const theirs = new Set(await git.changedFiles(record.reviewed_head_sha, base, both));
+            const ours = await git.changedFiles(base, record.reviewed_head_sha, both);
+            return ours.filter((f) => theirs.has(f));
+          });
+        } catch (e) {
+          this.logger.warn("files changed on both sides not read", {
+            taskId: task.id,
+            error: errorMessage(e),
+          });
+          return null;
+        }
+      },
       hasChecks: async () => {
         if (!ref || !record.reviewed_head_sha) return false;
         try {
@@ -2048,9 +2171,26 @@ export class ReviewedPrMerge implements MergePort {
           return true;
         }
       },
+      takenOut: async () => {
+        const gone: number[] = [];
+        for (const id of buildsOn(task)) {
+          const dep = await store.mergeRecord.forTask(id);
+          if (dep?.state !== "merged" || !dep.take_out_pr_number) continue;
+          if (dep.take_out_state === "closed" || !ref || !worktree) continue;
+          const out = await host.getPullRequest(ref.repo, dep.take_out_pr_number).catch(() => null);
+          // Merged on GitHub a moment ago, or as this copy knows it.
+          if (!(out?.merged || dep.take_out_state === "merged")) continue;
+          const had = out?.mergeCommitSha
+            ? await this.holds(worktree, record, out.mergeCommitSha).catch(() => false)
+            : false;
+          // The branch began after it was taken out: nothing under it went away.
+          if (!had) gone.push(dep.pr_number);
+        }
+        return gone.sort((a, b) => a - b);
+      },
       openDependencies: async () => {
-        const open: { number: number; merging: boolean }[] = [];
-        for (const id of task.depends_on ?? []) {
+        const open: { number: number; merging: boolean; again?: boolean }[] = [];
+        for (const id of buildsOn(task)) {
           const dep = await store.task.get(id);
           if (!dep?.pr_url) continue;
           const depRecord = await store.mergeRecord.forTask(dep.id);
@@ -2065,11 +2205,35 @@ export class ReviewedPrMerge implements MergePort {
             (depRecord.state === "queued" ||
               depRecord.state === "merging" ||
               depRecord.state === "waiting_checks");
-          open.push({ number: depRef.number, merging });
+          open.push({
+            number: depRef.number,
+            merging,
+            ...(dep.status === "done" ? {} : { again: true }),
+          });
         }
         return open.sort((a, b) => a.number - b.number);
       },
     };
+  }
+
+  /** Whether the record's reviewed commit has `sha` (a commit of main) in its history. */
+  private async holds(worktree: string, record: MergeRecordRow, sha: string): Promise<boolean> {
+    const head = record.reviewed_head_sha;
+    if (!head) return false;
+    const git = await this.gitWithToken(worktree, record);
+    return inWorktree(worktree, async () => {
+      if (!(await git.hasRef(sha))) await git.fetch();
+      return (await git.hasRef(sha)) && (await git.hasRef(head)) && git.isAncestor(sha, head);
+    });
+  }
+
+  /** Git in a task's folder, with the token its fetches need. */
+  private async gitWithToken(worktree: string, record: MergeRecordRow): Promise<GitOps> {
+    const token = await resolveGitToken(this.deps.token);
+    const ref = parsePullUrl(record.pr_url);
+    const repo = token && ref ? await this.deps.host.getRepo(ref.repo) : null;
+    const auth = token && repo ? gitAuthFor(token, repo.cloneUrl) : undefined;
+    return new GitOps({ cwd: worktree, ...(auth ? { auth } : {}), untranslated: true });
   }
 
   /** Whether `head` (on the host) keeps exactly the record's reviewed change. */
@@ -2251,6 +2415,23 @@ export class ReviewedPrMerge implements MergePort {
         error: errorMessage(e),
       });
     }
+  }
+
+  /** What the branch check left to the person, with the card it filed. */
+  private async leftOutcome(record: MergeRecordRow): Promise<MergeOutcome> {
+    const card = (
+      await this.deps.store.humanRequest.list(
+        { task_id: record.task_id, status: "open" } as never,
+        { limit: 50 },
+      )
+    ).find((row) => (row.change_card as JsonObject | null)?.key === MERGE_LEFT_OPEN_KEY);
+    return {
+      ...this.outcomeOf(
+        record,
+        record.last_outcome === "rebuild_conflict" ? "conflict" : "head_moved",
+      ),
+      ...(card ? { humanRequestId: card.id } : {}),
+    };
   }
 
   /** The record as an outcome, for a caller that finds the merge already running or done. */

@@ -15,12 +15,13 @@ import {
 import type { TaskExecutionResult, TaskExecutor, WaitingPullRequest } from "@forerunner/runtime";
 import { type GithubLimit, githubLimitOf } from "@forerunner/runtime/github-limit-words";
 import { repositoryOfLink } from "@forerunner/runtime/sources/locators";
-import type {
-  HumanRequestRow,
-  JsonObject,
-  JsonValue,
-  StateStore,
-  TaskRow,
+import {
+  buildsOn,
+  type HumanRequestRow,
+  type JsonObject,
+  type JsonValue,
+  type StateStore,
+  type TaskRow,
 } from "@forerunner/state";
 import { ensureBaseBranch } from "./base-branch.ts";
 // branch-rules.ts reads DEPS_BASE_REF from this module; both are used only inside functions.
@@ -327,12 +328,6 @@ export function withBuildsOn(body: string, line: string): string {
  * rebuild reads them when a dependency's pull request is merged, closed or redone.
  */
 export const DEPS_HELD_PREFIX = "refs/forerunner/deps/";
-/**
- * Where a task's worktree records that its branch was rebuilt with the same own change:
- * `refs/forerunner/rebuilt/<old head>` names the new head. A task that built on the old head
- * follows it (in a chain, the next one is rebuilt onto it), not voided as redone.
- */
-export const REBUILT_PREFIX = "refs/forerunner/rebuilt/";
 export function depsHeldRef(taskId: string): string {
   return `${DEPS_HELD_PREFIX}${safeSegment(taskId)}`;
 }
@@ -605,8 +600,8 @@ export type HeldState =
   | "copied"
   /** Its pull request was closed without merging. */
   | "closed"
-  /** Its task is being redone, or its pull request no longer carries the work held. */
-  | "redone"
+  /** Its task is being done again (W4): what builds on it stays as it is until that is accepted. */
+  | "redoing"
   /** Its task was cancelled. */
   | "cancelled";
 
@@ -621,14 +616,18 @@ export interface HeldDependency {
   state: HeldState;
   /**
    * R-chain (leftovers7-merge2): open, but its branch carries the work held only as a rebuild of
-   * it (`rebuiltTo`: the same change on a new head). The dependent still builds on the old
-   * head, which may hold work its own rebuild dropped, so it is brought onto the new head.
+   * it (the same change on a new head), or its task was done again and accepted with
+   * another change (W4). The dependent still builds on the old head, so it is brought onto the
+   * new one.
    */
   rebuilt?: boolean;
 }
 
 /** Dropped from the base without being in the default branch: the review read work that is gone. */
-export const VOIDING_STATES: ReadonlySet<HeldState> = new Set(["closed", "redone", "cancelled"]);
+export const VOIDING_STATES: ReadonlySet<HeldState> = new Set(["closed", "cancelled"]);
+
+/** What stays in a dependent's branch: open work, also while its task is being done again (W4). */
+const KEPT_STATES: ReadonlySet<HeldState> = new Set(["open", "redoing"]);
 
 /**
  * A dependent branch checked against what it builds on (ADR 0111): what it holds, what a
@@ -649,8 +648,10 @@ export interface DependentRebuild {
   /** `ownChangeId` before and after; null when it could not be told. */
   ownBefore: string | null;
   ownAfter: string | null;
-  /** A dependency was dropped whose work is not in the default branch (closed, redone, cancelled). */
+  /** A dependency was dropped whose work is not in the default branch (closed, cancelled). */
   voids: boolean;
+  /** W4: nothing was done, because a task it builds on is being done again. */
+  waits?: boolean;
 }
 
 /** What `rebuildDependents` did for one dependent task. */
@@ -661,7 +662,8 @@ export interface DependentOutcome {
   prUrl: string | null;
   /**
    * `waits` (W15-03): not looked at, because a task it builds on could not be rebuilt cleanly
-   * in the same pass (`STUCK_REBUILDS`); it still holds that one's old head and stays owed.
+   * in the same pass (`STUCK_REBUILDS`), or because one is being done again (W4); it still
+   * holds that one's old head and stays owed.
    */
   result: "unchanged" | "rebuilt" | "conflict" | "held" | "busy" | "failed" | "waits";
   rebuild?: DependentRebuild;
@@ -699,9 +701,6 @@ export function droppedWords(d: Pick<HeldDependency, "number" | "title" | "state
   switch (d.state) {
     case "closed":
       return `${name}, which was closed`;
-    case "redone":
-      // P7-7: true whenever read; "which is being redone" stayed on the card after the redo.
-      return `${name}, whose task was reopened`;
     case "cancelled":
       return `${name}, whose task was cancelled`;
     case "copied":
@@ -1469,7 +1468,7 @@ export class PrTaskExecutor implements TaskExecutor {
     // its pull request opened on the merged one's branch. It goes on a fresh branch now.
     let freshFromMerged = false;
     if (!existingPr && branch === kept.branch) {
-      const fresh = await this.freshBranch(git, target, branch);
+      const fresh = await this.freshBranch(git, target, task, branch);
       if (fresh !== branch) {
         branch = fresh;
         await git.createBranch(branch, kept.sha);
@@ -2049,7 +2048,7 @@ export class PrTaskExecutor implements TaskExecutor {
     // (the old name with a short suffix): a branch GitHub keeps after a merge (delete-on-merge
     // off) never makes its push fail, and the old pull request stays as it was.
     if (task.branch && !existingPr && !another && !prUnknown)
-      branch = await this.freshBranch(git, target, task.branch);
+      branch = await this.freshBranch(git, target, task, task.branch);
     if (branch !== task.branch) await this.deps.store.task.patch(task.id, { branch });
     // budget-resume: the task's own work in progress (a pause, a question, a stop) on its local
     // branch: this run continues from it. "Drop the branch and retry from scratch" drops it.
@@ -2075,7 +2074,14 @@ export class PrTaskExecutor implements TaskExecutor {
     // C-49 (ADR 0106): the done tasks this one waits for whose pull requests are not merged
     // yet. Their branches are merged into this task's before it runs, so it sees their work;
     // its own pull request still targets the default branch.
-    const unmerged = await this.unmergedOrKnown(task, target, git);
+    // W4 (ADR 0130): and all other accepted work of the project that is not merged yet, so two
+    // tasks never write the same new file apart. A branch that starts again starts from what is
+    // accepted now, not from what an earlier one held.
+    if (!resume) await this.deps.store.task.setBuildsOn(task.id, []);
+    /** The base has the branch's whole change already: this run starts from the base. */
+    let inBaseAlready = false;
+    let unmerged = await this.unmergedOrKnown(task, target, git);
+    const others = await this.otherAccepted(git, task, target, unmerged);
     if (resume) {
       if (wip) {
         // The local branch as the last run left it (never `checkout -B` from the host); what a
@@ -2132,15 +2138,30 @@ export class PrTaskExecutor implements TaskExecutor {
       // A branch that holds merged-in work (the dependencies' marker, or a merge commit since
       // it left the base) is kept up to date by merging, never rebased (ADR 0111): a rebase
       // would copy that work into the branch as new commits.
-      if (unmerged.length > 0 || (await holdsMergedWork(git, `origin/${target.base}`))) {
+      if (
+        unmerged.length > 0 ||
+        others.length > 0 ||
+        (await holdsMergedWork(git, `origin/${target.base}`))
+      ) {
         // A later run of the task keeps the base its work started from while nothing under it
         // moved (a new merge commit each run would only add noise to its pull request).
-        if (!(await this.baseStillHolds(git, target, unmerged))) {
-          const built = await this.dependencyBase(git, target, unmerged);
+        if (!(await this.baseStillHolds(git, target, [...unmerged, ...others]))) {
+          let built = await this.dependencyBase(git, target, unmerged, others);
           await git.checkout(branch);
           if (!built.ok)
             return { outcome: "needs_human", summary: built.words, costUsdMicro: 0, branch };
-          const merged = await git.mergeFrom(built.sha, mergeMessage(unmerged, target.base));
+          let merged = await git.mergeFrom(
+            built.sha,
+            mergeMessage([...unmerged, ...built.brought], target.base),
+          );
+          // Work it did not ask for that clashes with what it wrote already stays out.
+          if (!merged.ok && built.brought.length) {
+            built = await this.dependencyBase(git, target, unmerged);
+            await git.checkout(branch);
+            if (!built.ok)
+              return { outcome: "needs_human", summary: built.words, costUsdMicro: 0, branch };
+            merged = await git.mergeFrom(built.sha, mergeMessage(unmerged, target.base));
+          }
           if (!merged.ok)
             return this.conflict(ctx, {
               git,
@@ -2154,24 +2175,40 @@ export class PrTaskExecutor implements TaskExecutor {
               merging: true,
             });
           await this.setDepsBase(git, built.sha, built.held);
+          unmerged = [...unmerged, ...built.brought];
+          await this.keepBuildsOn(task, unmerged, await this.buildsOnNow(task));
         }
-      } else if (wip && !(await git.isAncestor(`origin/${target.base}`))) {
+      } else if (!(await git.isAncestor(`origin/${target.base}`))) {
         // budget-resume: work in progress is brought up to date by merging the base in, never
         // rebased (ADR 0111's no-replay rule: it may be on the host already). A conflict goes
         // to the person's conflict card, never a git error.
-        const merged = await git.mergeFrom(`origin/${target.base}`, mergeMessage([], target.base));
-        if (!merged.ok)
+        // W4 (review of 2026-12-23): a branch of the task's own commits (sent back, redone) moves
+        // onto the base as its push would move it, but before the run: other tasks were merged
+        // meanwhile, and the run wrote without their work. When the two clash it stays as it was
+        // (its brief says whose work is not in it), and the push asks the person, as before.
+        const synced = wip
+          ? await git.mergeFrom(`origin/${target.base}`, mergeMessage([], target.base))
+          : await git.rebaseOnto(`origin/${target.base}`);
+        if (!synced.ok && wip)
           return this.conflict(ctx, {
             git,
             dir,
             branch,
             target,
-            conflicts: merged.conflicts,
+            conflicts: synced.conflicts,
             costUsdMicro: 0,
             force: !!restarted,
             superseded: answered?.row ?? null,
             merging: true,
           });
+        if (!synced.ok)
+          this.logger.info("a task's branch clashes with the base before its run", {
+            taskId: task.id,
+            branch,
+            conflicts: synced.conflicts,
+          });
+        inBaseAlready =
+          !wip && synced.ok && !(await this.holdsOwnChange(git, target, excluded, true));
       }
     } else {
       // W15B-01: the `checkout -B` below runs over a local branch of the same name whenever the
@@ -2183,12 +2220,14 @@ export class PrTaskExecutor implements TaskExecutor {
       if (hold) return hold;
       let depsBase: string | null = null;
       let held: { taskId: string; sha: string }[] = [];
-      if (unmerged.length > 0) {
-        const built = await this.dependencyBase(git, target, unmerged);
+      if (unmerged.length + others.length > 0) {
+        const built = await this.dependencyBase(git, target, unmerged, others);
         if (!built.ok)
           return { outcome: "needs_human", summary: built.words, costUsdMicro: 0, branch };
-        depsBase = built.sha;
         held = built.held;
+        if (unmerged.length + built.brought.length > 0) depsBase = built.sha;
+        unmerged = [...unmerged, ...built.brought];
+        await this.keepBuildsOn(task, unmerged);
       }
       await this.setDepsBase(git, depsBase, held);
       // "Drop the branch and retry from scratch", or a fresh branch: it starts again from the
@@ -2238,6 +2277,12 @@ export class PrTaskExecutor implements TaskExecutor {
         commit.committed || !!existingPr || lastKnownPr,
       ))
     ) {
+      if (inBaseAlready)
+        return this.endUpToDate(task, target, existingPr, {
+          ...result,
+          outcome: "failed",
+          checksPassed: false,
+        });
       const why = dropped ? "redone" : "empty";
       const closed = existingPr ? await this.closeEmptied(target, existingPr, task, why) : false;
       return {
@@ -2454,7 +2499,8 @@ export class PrTaskExecutor implements TaskExecutor {
       if (existingPr && openedForAnotherTask(existingPr, task.id)) {
         own = await this.unusedBranch(git, target, taskBranchName(task));
         existingPr = undefined;
-      } else if (!existingPr && task.branch) own = await this.freshBranch(git, target, branch);
+      } else if (!existingPr && task.branch)
+        own = await this.freshBranch(git, target, task, branch);
       if (own !== branch) {
         await git.createBranch(own, "HEAD");
         branch = own;
@@ -2986,7 +3032,7 @@ export class PrTaskExecutor implements TaskExecutor {
         seen.add(id);
         const dep = await this.deps.store.task.get(id);
         if (!dep || dep.project_id !== task.project_id) continue;
-        await visit(dep.depends_on ?? []);
+        await visit(buildsOn(dep));
         if (dep.status !== "done" || !dep.branch) continue;
         const pr = (
           await this.deps.host.listPullRequests(target.repo, { state: "open", head: dep.branch })
@@ -3001,8 +3047,107 @@ export class PrTaskExecutor implements TaskExecutor {
         });
       }
     };
-    await visit(task.depends_on ?? []);
+    await visit(await this.buildsOnNow(task));
     return out;
+  }
+
+  /** What `task` builds on as it is stored now: its branch's start may be newer than the row. */
+  private async buildsOnNow(task: TaskRow): Promise<string[]> {
+    return buildsOn((await this.deps.store.task.get(task.id)) ?? task);
+  }
+
+  /**
+   * W4 (ADR 0130): the project's other accepted work on this repository whose pull request is
+   * still open, in the order it was opened: what a task's branch starts from besides what it
+   * waits for. Work that builds on `task` itself (it is being done again) is left out. When
+   * GitHub does not answer, as this copy knows it.
+   */
+  private async otherAccepted(
+    git: GitOps,
+    task: TaskRow,
+    target: Target,
+    needs: readonly UnmergedDependency[],
+  ): Promise<UnmergedDependency[]> {
+    const tasks = await this.deps.store.task.list({ project_id: task.project_id } as never, {
+      limit: 10_000,
+    });
+    const byId = new Map(tasks.map((t) => [t.id, t]));
+    const onTask = (id: string, seen: Set<string>): boolean => {
+      if (id === task.id) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const t = byId.get(id);
+      return !!t && buildsOn(t).some((d) => onTask(d, seen));
+    };
+    const known = new Set(needs.map((n) => n.taskId));
+    const accepted = tasks.filter(
+      (t) => t.status === "done" && t.branch && !known.has(t.id) && !onTask(t.id, new Set()),
+    );
+    if (!accepted.length) return [];
+    let open: { branch: string; number: number; url: string }[];
+    try {
+      open = (await this.deps.host.listPullRequests(target.repo, { state: "open" })).map((p) => ({
+        branch: p.head.ref,
+        number: p.number,
+        url: p.htmlUrl,
+      }));
+    } catch (e) {
+      if (!githubDidNotAnswer(e)) throw e;
+      open = [];
+      for (const t of accepted) {
+        const number = Number(/\/pull\/(\d+)/.exec(t.pr_url ?? "")?.[1] ?? Number.NaN);
+        const ref = `origin/${t.branch}`;
+        if (!Number.isFinite(number) || !(await git.hasRef(ref))) continue;
+        if (!(await git.isAncestor(ref, `origin/${target.base}`)))
+          open.push({ branch: t.branch as string, number, url: t.pr_url as string });
+      }
+    }
+    return accepted
+      .flatMap((t) => {
+        const pr = open.find((p) => p.branch === t.branch);
+        return pr
+          ? [{ taskId: t.id, title: t.title, branch: pr.branch, number: pr.number, url: pr.url }]
+          : [];
+      })
+      .sort((a, b) => a.number - b.number);
+  }
+
+  /**
+   * The accepted work the branch holds, kept on the task (`builds_on`, W4), without what it waits
+   * for by name. What those tasks build on themselves is in the list too: with the middle one of
+   * a chain closed, the last one still waits for the first (review of 2026-12-23).
+   */
+  private async keepBuildsOn(
+    task: TaskRow,
+    held: readonly UnmergedDependency[],
+    /** What a branch that goes on held already (one of them may be done again right now). */
+    before: readonly string[] = [],
+  ): Promise<void> {
+    const waits = new Set(task.depends_on ?? []);
+    await this.deps.store.task.setBuildsOn(
+      task.id,
+      [...new Set([...held.map((h) => h.taskId), ...before])].filter((id) => !waits.has(id)),
+    );
+  }
+
+  /**
+   * W4: a task done again after its pull request was merged starts on a new branch; what was
+   * built on the merged one has that work in the default branch and no longer waits for this
+   * task. One whose rebuild after that merge is still owed keeps it until it ran.
+   */
+  private async nothingBuildsOnItNow(task: TaskRow): Promise<void> {
+    const tasks = await this.deps.store.task.list({ project_id: task.project_id } as never, {
+      limit: 10_000,
+    });
+    for (const t of tasks) {
+      if (!t.builds_on?.includes(task.id)) continue;
+      const record = await this.deps.store.mergeRecord.forTask(t.id);
+      if (record?.rebuild_owed_for === task.id) continue;
+      await this.deps.store.task.setBuildsOn(
+        t.id,
+        t.builds_on.filter((id) => id !== task.id),
+      );
+    }
   }
 
   /**
@@ -3011,14 +3156,21 @@ export class PrTaskExecutor implements TaskExecutor {
    * merged with a merge commit, never a fast-forward (ADR 0111), so a branch that brought a
    * dependency in always shows it, and `held` names the commit of each one merged. A
    * dependency whose work conflicts with the base or with another one stops here, in words for
-   * the person's card: nothing is dropped silently.
+   * the person's card: nothing is dropped silently. `others` (W4) is accepted work the task did
+   * not ask for: brought in when it fits, left out when it does not (`brought` names what was).
    */
   private async dependencyBase(
     git: GitOps,
     target: Target,
     unmerged: readonly UnmergedDependency[],
+    others: readonly UnmergedDependency[] = [],
   ): Promise<
-    | { ok: true; sha: string; held: { taskId: string; sha: string }[] }
+    | {
+        ok: true;
+        sha: string;
+        held: { taskId: string; sha: string }[];
+        brought: UnmergedDependency[];
+      }
     | { ok: false; words: string; conflicts: string[] }
   > {
     await git.checkout(`origin/${target.base}`);
@@ -3050,7 +3202,27 @@ export class PrTaskExecutor implements TaskExecutor {
       merged.push(dep);
       held.push({ taskId: dep.taskId, sha: tip });
     }
-    return { ok: true, sha: await git.headSha(), held };
+    const brought: UnmergedDependency[] = [];
+    for (const other of others) {
+      const ref = `origin/${other.branch}`;
+      const tip = await git.resolveRef(ref);
+      if (!tip) continue;
+      const r = await git.mergeFrom(
+        ref,
+        `Build on "${other.title}" (pull request #${other.number})`,
+        { noFastForward: true },
+      );
+      if (!r.ok) {
+        this.logger.info("accepted work left out of a task's start: it conflicts", {
+          pr: other.number,
+          files: r.conflicts.slice(0, 20),
+        });
+        continue;
+      }
+      brought.push(other);
+      held.push({ taskId: other.taskId, sha: tip });
+    }
+    return { ok: true, sha: await git.headSha(), held, brought };
   }
 
   /**
@@ -3118,13 +3290,19 @@ export class PrTaskExecutor implements TaskExecutor {
    * then a fresh name, the old one with `-r2`, `-r3`, ..., that neither the host's branches nor
    * any pull request has used.
    */
-  private async freshBranch(git: GitOps, target: Target, current: string): Promise<string> {
+  private async freshBranch(
+    git: GitOps,
+    target: Target,
+    task: TaskRow,
+    current: string,
+  ): Promise<string> {
     const prs = await this.deps.host.listPullRequests(target.repo, {
       state: "all",
       head: current,
     });
     if (prs.some((p) => p.state === "open") || !prs.some((p) => p.state === "closed"))
       return current;
+    if (prs.some((p) => p.merged)) await this.nothingBuildsOnItNow(task);
     return this.unusedBranch(git, target, current.replace(/-r\d+$/, ""), 2);
   }
 
@@ -3192,25 +3370,18 @@ export class PrTaskExecutor implements TaskExecutor {
     if (!dep) return { ...base, number: null, state: "open" };
     if (dep.status === "cancelled")
       return { ...base, number: numberOf(dep.pr_url), state: "cancelled" };
-    if (dep.status !== "done") return { ...base, number: numberOf(dep.pr_url), state: "redone" };
+    if (dep.status !== "done") return { ...base, number: numberOf(dep.pr_url), state: "redoing" };
     const prs = dep.branch
       ? await this.deps.host.listPullRequests(target.repo, { state: "all", head: dep.branch })
       : [];
     const open = prs.find((p) => p.state === "open");
     if (open) {
-      // The open pull request still carries the work held (it may have moved on since), or the
-      // same change rebuilt (the dependency was itself rebuilt onto main: this one follows it).
+      // The open pull request carries the work held as it was (main may have been merged into it
+      // since): nothing to do. On a new head, the same change rebuilt (R-chain), or the task done
+      // again and accepted (W4): kept, and the dependent is brought onto it.
       const tip = await git.resolveRef(`origin/${dep.branch}`);
-      const carries = !!tip && (await git.isAncestor(e.sha, tip));
-      if (carries || !tip)
-        return { ...base, number: open.number, state: carries ? "open" : "redone" };
-      const rebuilt = await this.rebuiltTo(dep.id, e.sha);
-      const follows =
-        !!rebuilt && (await git.hasRef(rebuilt)) && (await git.isAncestor(rebuilt, tip));
-      // R-chain: the same change on a new head: kept, and the dependent is brought onto it.
-      return follows
-        ? { ...base, number: open.number, state: "open", rebuilt: true }
-        : { ...base, number: open.number, state: "redone" };
+      const same = !tip || (await this.sameWork(git, target, e.sha, tip));
+      return { ...base, number: open.number, state: "open", ...(same ? {} : { rebuilt: true }) };
     }
     const latest = [...prs].sort((a, b) => b.number - a.number);
     const merged = latest.find((p) => p.merged);
@@ -3219,22 +3390,21 @@ export class PrTaskExecutor implements TaskExecutor {
   }
 
   /**
-   * The head `sha` of a task's branch was rebuilt to with the same own change (following a
-   * chain of rebuilds), read in that task's worktree; null when it was not.
+   * Whether `tip`, a task branch's head now, carries what a dependent of it holds (`sha`) as it
+   * was: `sha` with nothing but the default branch merged in since. A new head (the branch was
+   * rebuilt or started again) or more work of the task (done again, W4) does not.
    */
-  private async rebuiltTo(taskId: string, sha: string): Promise<string | null> {
-    const dir = join(this.deps.worktreeRoot, safeSegment(taskId));
-    if (!existsSync(join(dir, ".git"))) return null;
-    const git = new GitOps({ cwd: dir });
-    let at: string | null = null;
-    let from = sha;
-    for (let hop = 0; hop < 20; hop++) {
-      const next = await git.resolveRef(`${REBUILT_PREFIX}${from}`);
-      if (!next) break;
-      at = next;
-      from = next;
-    }
-    return at;
+  private async sameWork(git: GitOps, target: Target, sha: string, tip: string): Promise<boolean> {
+    if (sha === tip) return true;
+    if (!(await git.isAncestor(sha, tip))) return false;
+    const base = `origin/${target.base}`;
+    const changeOf = async (head: string) => {
+      const from = await git.mergeBase(base, head);
+      return from ? git.patchId(from, head) : null;
+    };
+    const [was, now] = [await changeOf(sha), await changeOf(tip)];
+    // Not to be told: as before W4, the branch that carries the held commit carries the work.
+    return !was || !now || was === now;
   }
 
   /** The tasks `task` waits for, and those they wait for, in the same project. */
@@ -3247,11 +3417,11 @@ export class PrTaskExecutor implements TaskExecutor {
         seen.add(id);
         const dep = await this.deps.store.task.get(id);
         if (!dep || dep.project_id !== task.project_id) continue;
-        await visit(dep.depends_on ?? []);
+        await visit(buildsOn(dep));
         out.push(dep);
       }
     };
-    await visit(task.depends_on ?? []);
+    await visit(await this.buildsOnNow(task));
     return out;
   }
 
@@ -3273,8 +3443,9 @@ export class PrTaskExecutor implements TaskExecutor {
     if (!marker || !(await git.isAncestor(marker))) return null;
     const branch = await git.currentBranch();
     const held = await this.heldDependencies(git, task, target, marker);
-    const dropped = held.filter((h) => h.state !== "open" && h.state !== "in_main");
-    const kept = held.filter((h) => h.state === "open");
+    const redoing = held.some((h) => h.state === "redoing");
+    const dropped = held.filter((h) => !KEPT_STATES.has(h.state) && h.state !== "in_main");
+    const kept = held.filter((h) => KEPT_STATES.has(h.state));
     const before = await git.headSha();
     const base = `origin/${target.base}`;
     const out: DependentRebuild = {
@@ -3291,6 +3462,8 @@ export class PrTaskExecutor implements TaskExecutor {
       ownAfter: null,
       voids: dropped.some((d) => VOIDING_STATES.has(d.state)),
     };
+    // W4: one it builds on is being done again: the branch stays as it is until that is accepted.
+    if (redoing) return { ...out, dropped: [], voids: false, waits: true };
     // R-chain: a dependency kept that was itself rebuilt since is followed onto its new head
     // (in a chain whose middle could not be rebuilt at first, the third still held the old one).
     if (!dropped.length && !kept.some((k) => k.rebuilt)) return out;
@@ -3317,9 +3490,6 @@ export class PrTaskExecutor implements TaskExecutor {
     await this.setDepsBase(git, newBase, newHeld);
     out.after = await git.headSha();
     out.ownAfter = await ownChangeId(git, base).catch(() => null);
-    // The same change on a new head: what built on the old head follows it (`rebuiltTo`).
-    if (out.ownBefore && out.ownBefore === out.ownAfter)
-      await git.setRef(`${REBUILT_PREFIX}${before}`, out.after);
     this.logger.info("dependent branch rebuilt", {
       taskId: task.id,
       branch,
@@ -3351,10 +3521,10 @@ export class PrTaskExecutor implements TaskExecutor {
       },
     );
     // A task before the tasks that build on it: in a chain, each one follows the one before it
-    // once that one was rebuilt (`rebuiltTo`).
+    // once that one was rebuilt.
     const todo: { task: TaskRow; depth: number }[] = [];
     for (const t of done) {
-      if (t.id === changedDependencyTaskId || !t.branch || !(t.depends_on ?? []).length) continue;
+      if (t.id === changedDependencyTaskId || !t.branch || !buildsOn(t).length) continue;
       const deps = await this.dependencyTasks(t);
       if (!deps.some((d) => d.id === changedDependencyTaskId)) continue;
       todo.push({ task: t, depth: deps.length });
@@ -3485,6 +3655,7 @@ export class PrTaskExecutor implements TaskExecutor {
     const held0 = await git.resolveRef(DEPS_BASE_REF);
     if (held0 && (await git.isAncestor(held0, hostHead))) {
       const held = await this.heldDependencies(git, task, target, held0);
+      if (held.some((h) => h.state === "redoing")) return { ...found, result: "waits" };
       if (!held.some((h) => (h.state !== "open" && h.state !== "in_main") || h.rebuilt)) {
         await this.syncBuildsOn(
           target,
@@ -3522,6 +3693,7 @@ export class PrTaskExecutor implements TaskExecutor {
     const heldRefs = await git.refsUnder(DEPS_HELD_PREFIX);
     const r = await this.rebuildBranch(git, task, target);
     if (!r) return found;
+    if (r.waits) return { ...found, result: "waits", rebuild: r };
     if (!r.rebuilt) {
       // Nothing went away; a dependency merged with a merge commit leaves the line naming the
       // ones still open.
@@ -3746,11 +3918,16 @@ export class PrTaskExecutor implements TaskExecutor {
       (await this.carriesDependencyWork(git, req.task, mergeSha))
     )
       return { kind: "unknown_shape" };
+    // ADR 0130 item 6 (F111): what changed the same files after it, so the answer can name it.
+    const touched = new Set<string>();
+    for (const c of plan.commits)
+      for (const f of await git.filesBetween(`${c}^1`, c)) touched.add(f);
+    const later = await git.commitsChanging(mergeSha, base, [...touched]);
     await git.createBranch(req.branch, base);
     const reverted = await git.revert(plan.commits, plan.mainline ? { mainline: 1 } : {});
     if (!reverted.ok) {
       await git.resetHard(base);
-      return { kind: "conflict", files: reverted.conflicts };
+      return { kind: "conflict", files: reverted.conflicts, later };
     }
     await git.push(req.branch, { force: true, defaultBranch: target.base });
     this.logger.info("work taken out", {
@@ -3767,6 +3944,7 @@ export class PrTaskExecutor implements TaskExecutor {
       sure: plan.sure,
       commits: plan.commits,
       mergeSha,
+      later,
     };
   }
 
@@ -3783,14 +3961,14 @@ export class PrTaskExecutor implements TaskExecutor {
     const [before, merged] = await git.parentsOf(mergeSha);
     if (!before || !merged) return false;
     const seen = new Set<string>([task.id]);
-    const queue = [...(task.depends_on ?? [])];
+    const queue = await this.buildsOnNow(task);
     while (queue.length) {
       const id = queue.shift() as string;
       if (seen.has(id)) continue;
       seen.add(id);
       const dep = await this.deps.store.task.get(id);
       if (!dep) continue;
-      queue.push(...(dep.depends_on ?? []));
+      queue.push(...buildsOn(dep));
       const heads = new Set<string>();
       const record = await this.deps.store.mergeRecord.forTask(dep.id).catch(() => undefined);
       if (record?.reviewed_head_sha) heads.add(record.reviewed_head_sha);
@@ -4637,8 +4815,10 @@ export type TakeOutGitResult =
        * default branch's history for a merged-through take-out). Absent from older callers.
        */
       mergeSha?: string;
+      /** The commits on the default branch after it that changed the same files, oldest first. */
+      later?: string[];
     }
-  | { kind: "conflict"; files: string[] }
+  | { kind: "conflict"; files: string[]; later?: string[] }
   | { kind: "unknown_shape" }
   | { kind: "not_in_main" }
   | { kind: "no_repository" }

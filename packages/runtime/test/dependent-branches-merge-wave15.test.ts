@@ -444,7 +444,7 @@ describe("w15-merge, wave 15: the Tasks tab's Redo on a task with a conflict not
     m.writes.set("Write the page", { "index.html": "<h1>one</h1>\n" });
     m.writes.set("Write the other page", { "index.html": "<h1>two</h1>\n" });
     const a = await m.runTask("Write the page");
-    const b = await m.runTask("Write the other page");
+    const b = await m.runTask("Write the other page", { beside: [a.id] });
     expect((await m.mergeByPerson(a.id)).status).toBe("merged");
     return { m, a, b, prB: await m.prNumber(b.id) };
   }
@@ -612,7 +612,7 @@ describe("w15-merge, wave 15: GitHub works out mergeability lazily (W15-07)", {
     m.writes.set("Write the page", { "index.html": "<h1>one</h1>\n" });
     m.writes.set("Write the other page", { "index.html": "<h1>two</h1>\n" });
     const a = await m.runTask("Write the page");
-    const b = await m.runTask("Write the other page");
+    const b = await m.runTask("Write the other page", { beside: [a.id] });
     const prB = await m.prNumber(b.id);
     await m.poll();
     // As GitHub does: the first read after a change answers mergeable null.
@@ -748,7 +748,7 @@ describe("w15-tail, wave 15 run B: a Redo or a Try again never drops a commit ma
     m.writes.set("Write the page", { "index.html": "<h1>one</h1>\n" });
     m.writes.set("Write the other page", { "index.html": "<h1>two</h1>\n" });
     const a = await m.runTask("Write the page");
-    const b = await m.runTask("Write the other page");
+    const b = await m.runTask("Write the other page", { beside: [a.id] });
     expect((await m.mergeByPerson(a.id)).status).toBe("merged");
     await m.poll();
     expect(await m.cards(b.id)).toHaveLength(1);

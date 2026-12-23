@@ -2,9 +2,9 @@ import type { StateStore, TaskRow, WaitsOn } from "@forerunner/state";
 import type { HeldStartTask } from "../daemon/start-words.ts";
 import {
   type EstimatePort,
-  estimateLeftUsdMicro,
   type KeptWork,
   keptWorkFor,
+  leftToPayUsdMicro,
   planEstimateUsdMicro,
   reviewOnlyPriceUsdMicro,
   withinTaskBudget,
@@ -363,11 +363,7 @@ export async function startCheck(
     }
     return estimates
       ? planEstimateUsdMicro(estimates, t, kept, githubTokens, deps.skillTokens?.(t) ?? 0)
-      : withinTaskBudget(
-          estimateLeftUsdMicro(t.est_cost_usd_micro || t.budget_usd_micro || fallback, kept)
-            .usdMicro,
-          t,
-        );
+      : leftToPayUsdMicro(t.est_cost_usd_micro || t.budget_usd_micro || fallback, kept, t);
   };
   const waiting = await store.task.waitingTasks(projectId);
   const prices = new Map<string, number>();

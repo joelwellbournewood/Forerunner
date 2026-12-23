@@ -361,7 +361,7 @@ export const RUN_EVENT_TYPES = [
 ] as const;
 
 // Cancel's sentence lives in a file the browser build can read (no imports).
-export { CANCEL_WAIT_EXPLAIN } from "./run-wait-words.ts";
+export { CANCEL_LINE_EXPLAIN, CANCEL_WAIT_EXPLAIN } from "./run-wait-words.ts";
 
 /**
  * The prepared outcomes (`change_card.start`, d1109-starts-engine S-2) after which the answered

@@ -124,6 +124,23 @@ Verification (ADR 0104, `types.ts`):
   whether the failure is the task's, and such a report goes to the person (the runtime's U-022
   path). Test: `test/critic.test.ts` "a failed check or a page that threw is resolved only by a
   passing re-run".
+- **A check that failed before the task too** (ADR 0130 item 7; `before-task.ts`). Whose failure it is, is
+  decided in code, and any doubt counts against the task. `readFailure` reads from a failed run's whole
+  output (`CheckResultEvidence.failed`, taken before `output` is cut to its end) each failing test as
+  often as it is named, with its file where the runner tells it (node in both of its forms, vitest, jest,
+  mocha, go, pytest, unittest, cargo, tsc, eslint, biome), the lines that say why, without times and
+  counts, and how many failures it counts, by word. `compareWithBefore` says the same failure
+  (`failedBeforeToo`) only when every failing test of now failed then, as often; every line that says
+  why was there then; no count rose; and both runs ended by themselves with the same exit code, not 126
+  or 127 (the command never started). It is told in the verdict and never sends the work back. New
+  failing tests beside old ones are the finding, by name; the same tests with another reason
+  (`before.otherWay`) are told as "it failed before this task too, but in another way" and count.
+  Test: `test/before-task.test.ts`.
+- **What the work really ran** (ADR 0130 item 8). `ReviewEvidence.ran` holds the commands the task's runs
+  since its last review ran, each with its exit and what it answered (its beginning and its end), from the
+  audit log, and `earlierReports` what the runs before the last one reported. Both are sections of the
+  evidence (`EVIDENCE_SECTIONS.ran`, `earlierReports`), so output a report leaves out is not asked for
+  again: in the trial of 2026-12-23 a task went back three times for it.
 - **Checks that write into the project** (U-104 part A, F24; `check-writes.ts`). The runtime
   measures what each check's run wrote in the task's folder and puts the work back
   (`FolderWatch`, runtime.md); `CheckResultEvidence.wrote` (`FolderWrites`) carries the files.
@@ -835,11 +852,11 @@ Money in its findings and evidence goes through `usdWords` of `@forerunner/billi
 exceeded its estimate $0.10 by 100%"): the nearest cent, "less than $0.01" above zero under a cent, and
 "$0.00" for nothing spent or a figure the data does not hold, never "$NaN". The session's budget in the
 evidence and the over-budget finding is the one the person set (`session.budget_cap_usd_micro`). Tests:
-`test/session-review-a01-fixup2.test.ts` and `apps/ui/test/real-daemon-quote-anchor.test.ts` (the Reviews
-tab and the session log through the real daemon). The summary's cost
-with its two parts ("cost $0.28 (the planned tasks ... the session's own checks ...)", or
-work and reviews) splits the booked cost into shares of it (`centShares`), so the parts add up to the cost before them; the daemon's log line
-for `critic.session_review_metrics` does the same (`daemon/views.ts`). Tests:
+`test/session-review-a01-fixup2.test.ts` and `apps/ui/test/real-daemon-review-cent.test.ts` (the Reviews
+tab and the session log through the real daemon). Where the cost has two parts the summary says each
+beside what it is ("the planned tasks cost $0.20 against an estimate of $0.19, the session's own checks
+$0.02", or the work and the reviews), each to the cent on its own and with no total before them, as the
+daemon's log line for `critic.session_review_metrics` does (`daemon/views.ts`; ADR 0131). Tests:
 `test/session-review.test.ts` (L3-run-2 and l4-chat-carried read the cut figures),
 `packages/runtime/test/session-review-inbox.test.ts` (449,999 micro-dollars on the
 card and in the corrected summary). d1116-budget-all
@@ -849,14 +866,14 @@ writes since) is set against what its planned tasks cost, their ledger rows (the
 the session has no ledger row; `SessionReviewData.countsAll`, `plannedTasksUsdMicro`), and the
 session's own spend on no planned task (the task check, lesson reviews) is named apart and never
 counted in an overrun (`metrics.counts`, `tasksUsdMicro`, `otherUsdMicro`): "Planned tasks cost
-$0.17, over their estimate of $0.05 by 240%"; "cost $0.28 (the planned tasks $0.20
-against an estimate of $0.19, the session's own checks $0.02)", or "cost $0.17 against
+$0.17, over their estimate of $0.05 by 240%"; "the planned tasks cost $0.20 against an
+estimate of $0.19, the session's own checks $0.02", or "cost $0.17 against
 an estimate of $0.05" with nothing else spent. A plan written before the mark, whose estimate
 was the work's, reads as written: the overrun check sets the work's cost against it, the ledger
 less the critic's Run rows (`metrics.workUsdMicro`, `metrics.reviewsUsdMicro`; W15-18), and names
 the reviews apart ("Session work cost $0.12 exceeded its estimate $0.05 by 140% (the
-reviews, $0.05 more, are not in the estimate)"; "cost 
-$0.25 (work $0.15 against an estimate of $0.14, reviews $0.10)"); without reviews the words
+reviews, $0.05 more, are not in the estimate)"; "the work cost $0.15
+against an estimate of $0.14, the reviews $0.10"); without reviews the words
 are as before. Tests: `test/session-review.test.ts` "d1116-budget-all, run C". The estimate is the plan's figure
 the person saw on the plan line and in the Start dialog, each task counted once (L3-run-2, live
 check 3): `planEstimateOf` skips an item the runner marked `again` (a task taken again after a

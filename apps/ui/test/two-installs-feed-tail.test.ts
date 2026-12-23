@@ -38,7 +38,17 @@ import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import { ApiError, type DaemonClient } from "../src/api/client.ts";
+import { youPressMerge } from "./real-daemon-harness.ts";
 import { composeTwo, type Home, type TwoHomes } from "./two-installs.ts";
+
+/**
+ * A specialist's model call for this task. Its run names it: the brief of a later task lists the
+ * finished work its files hold already (ADR 0130), so the title alone stands in that one's too.
+ */
+const isWorkOn = (r: ModelRequest, title: string) => {
+  const role = detectRole(r);
+  return role.role === "specialist" && role.task === title;
+};
 
 async function until(what: string, ok: () => Promise<boolean>, saw: () => Promise<string>) {
   const end = Date.now() + 60_000;
@@ -86,20 +96,29 @@ function intervalPasses(): () => Promise<void> {
   };
 }
 
-/** Ada's project on team/shared and Bob's together with it. */
+/**
+ * Ada's project on team/shared and Bob's together with it. Each presses Merge (ADR 0130: a new
+ * project merges by itself after the review): the cases here are about what waits.
+ */
 async function teamSite(two: TwoHomes) {
-  const made = await two.ada.client.createProject({
-    name: "Team site",
-    goal: "A small site for the team",
-    repos: ["team/shared"],
-  });
-  await two.bob.client.createProject({
-    name: "Bob's site",
-    goal: "The team's site",
-    repos: ["team/shared"],
-    switch: true,
-    together: { project: made.id },
-  });
+  const made = await youPressMerge(
+    two.ada.rt,
+    await two.ada.client.createProject({
+      name: "Team site",
+      goal: "A small site for the team",
+      repos: ["team/shared"],
+    }),
+  );
+  await youPressMerge(
+    two.bob.rt,
+    await two.bob.client.createProject({
+      name: "Bob's site",
+      goal: "The team's site",
+      repos: ["team/shared"],
+      switch: true,
+      together: { project: made.id },
+    }),
+  );
   return made;
 }
 
@@ -220,14 +239,9 @@ describe("w8-feed-tail, wave 8: a refused push never makes you pay twice (W8d-le
       });
       const statuses = async () =>
         (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
-      const specialistCalls = () =>
-        bob.modelCalls.filter(
-          (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
-        ).length;
+      const specialistCalls = () => bob.modelCalls.filter((r) => isWorkOn(r, title)).length;
       // Lowered while the specialist works: the clone went through, GitHub refuses the push.
-      const held = bob.holdModelCalls(
-        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
-      );
+      const held = bob.holdModelCalls((r) => isWorkOn(r, title));
       const agent = await principalOf(bob.client);
       const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
       await held.waiting;
@@ -383,9 +397,7 @@ describe("w8-feed-tail, wave 8: a ready task another Forerunner works on waits, 
         riskTier: 1,
         specialist: "coder",
       });
-      const held = ada.holdModelCalls(
-        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
-      );
+      const held = ada.holdModelCalls((r) => isWorkOn(r, title));
       release = () => held.release();
       const agent = await principalOf(ada.client);
       await ada.client.startSession({ agentId: agent.id, projectId: made.id });
@@ -750,8 +762,7 @@ describe("w8f-feed-nc, wave 8: a kept push is brought up to date and never paid 
     });
     const statuses = async () =>
       (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
-    const isSpecialist = (r: ModelRequest) =>
-      detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title);
+    const isSpecialist = (r: ModelRequest) => isWorkOn(r, title);
     const specialistCalls = () => bob.modelCalls.filter(isSpecialist).length;
     let reviewed = false;
     const held = bob.holdModelCalls((r) => {
@@ -916,10 +927,7 @@ describe("w8f-feed-nc, wave 8: the same work waiting for the other's Merge is no
       if (!bobPr) throw new Error("no pull request of bob's");
       const statuses = async () =>
         (await ada.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
-      const adaCalls = () =>
-        ada.modelCalls.filter(
-          (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
-        ).length;
+      const adaCalls = () => ada.modelCalls.filter((r) => isWorkOn(r, title)).length;
       const sessionId = await startAndWait(ada, made.id, statuses);
       expect(adaCalls(), await statuses()).toBe(0);
       expect((await ada.client.tasks(made.id)).find((t) => t.title === title)?.status).toBe(
@@ -1090,9 +1098,7 @@ describe("w8f-feed-nc, wave 8: once her work waits for Merge, Bob's Next no long
           riskTier: 1,
           specialist: "coder",
         });
-      const held = ada.holdModelCalls(
-        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
-      );
+      const held = ada.holdModelCalls((r) => isWorkOn(r, title));
       release = () => held.release();
       const agent = await principalOf(ada.client);
       const started = await ada.client.startSession({ agentId: agent.id, projectId: made.id });
@@ -1760,9 +1766,7 @@ describe("w8f-start-money, wave 8: the Start dialog counts only the work this Fo
       riskTier: 1,
       specialist: "coder",
     });
-    const held = ada.holdModelCalls(
-      (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
-    );
+    const held = ada.holdModelCalls((r) => isWorkOn(r, title));
     const agent = await principalOf(ada.client);
     await ada.client.startSession({ agentId: agent.id, projectId });
     await held.waiting;
@@ -2066,8 +2070,7 @@ describe("w8g-github-work, wave 8: when GitHub does not answer, the work goes on
         (await bob.client.tasks(made.id))
           .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
           .join(", ");
-      const isWork = (r: ModelRequest) =>
-        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(OFFLINE);
+      const isWork = (r: ModelRequest) => isWorkOn(r, OFFLINE);
       const workCalls = () => bob.modelCalls.filter(isWork).length;
       // GitHub goes away while the coder works: the clone and the first reads went through.
       const held = bob.holdModelCalls(isWork);
@@ -2167,10 +2170,7 @@ describe("w8g-github-work, wave 8: when GitHub does not answer, the work goes on
         (await bob.client.tasks(made.id))
           .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
           .join(", ");
-      const callsFor = (title: string) =>
-        bob.modelCalls.filter(
-          (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
-        ).length;
+      const callsFor = (title: string) => bob.modelCalls.filter((r) => isWorkOn(r, title)).length;
       const first = await bob.client.createTask(made.id, {
         title: FIRST,
         outcome: "welcome.md says welcome",
@@ -2186,11 +2186,14 @@ describe("w8g-github-work, wave 8: when GitHub does not answer, the work goes on
         await statuses(),
       ).toEqual(["open"]);
       // A project of Bob's own on team/empty, never run on his computer.
-      const notes = await bob.client.createProject({
-        name: "Bob's notes",
-        goal: "Notes for the team",
-        repos: ["team/empty"],
-      });
+      const notes = await youPressMerge(
+        bob.rt,
+        await bob.client.createProject({
+          name: "Bob's notes",
+          goal: "Notes for the team",
+          repos: ["team/empty"],
+        }),
+      );
       const notesTask = await bob.client.createTask(notes.id, {
         title: NOTES,
         outcome: "notes.md holds the notes",
@@ -2610,8 +2613,7 @@ describe("w8g-github-work, wave 8: kept work whose review waited is merged as an
       (await bob.client.tasks(made.id))
         .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
         .join(", ");
-    const isWork = (r: ModelRequest) =>
-      detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(OFFLINE);
+    const isWork = (r: ModelRequest) => isWorkOn(r, OFFLINE);
     const workCalls = () => bob.modelCalls.filter(isWork).length;
     const held = bob.holdModelCalls(isWork);
     const agent = await principalOf(bob.client);
@@ -3499,8 +3501,7 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
         (await bob.client.tasks(made.id))
           .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
           .join(", ");
-      const isWork = (r: ModelRequest) =>
-        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(OFFLINE);
+      const isWork = (r: ModelRequest) => isWorkOn(r, OFFLINE);
       const workCalls = () => bob.modelCalls.filter(isWork).length;
       const held = bob.holdModelCalls(isWork);
       const agent = await principalOf(bob.client);
@@ -3896,8 +3897,7 @@ describe("w8h-github-work-rest, wave 8: a kept push refused for another reason s
         (await bob.client.tasks(made.id))
           .map((t) => `${t.title}=${t.status} (${t.display?.label}: ${t.display?.detail})`)
           .join(", ");
-      const isWork = (r: ModelRequest) =>
-        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title);
+      const isWork = (r: ModelRequest) => isWorkOn(r, title);
       const workCalls = () => bob.modelCalls.filter(isWork).length;
       const held = bob.holdModelCalls(isWork);
       const agent = await principalOf(bob.client);
@@ -4009,8 +4009,7 @@ describe("w8h-github-work-rest, wave 8: kept work whose review was stopped is no
         (await bob.client.tasks(made.id))
           .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
           .join(", ");
-      const isWork = (r: ModelRequest) =>
-        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(OFFLINE);
+      const isWork = (r: ModelRequest) => isWorkOn(r, OFFLINE);
       const isReview = (r: ModelRequest) =>
         detectRole(r).role === "critic" && JSON.stringify(r.messages).includes(OFFLINE);
       const workCalls = () => bob.modelCalls.filter(isWork).length;
@@ -4656,8 +4655,7 @@ describe("w8h-github-words, wave 8: work whose review you stopped is reviewed ne
         (await bob.client.tasks(made.id))
           .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
           .join(", ");
-      const isWork = (r: ModelRequest) =>
-        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(NOTE);
+      const isWork = (r: ModelRequest) => isWorkOn(r, NOTE);
       const isReview = (r: ModelRequest) =>
         detectRole(r).role === "critic" && JSON.stringify(r.messages).includes(NOTE);
       const workCalls = () => bob.modelCalls.filter(isWork).length;
@@ -4801,10 +4799,7 @@ describe("w8h-github-words, wave 8: with only GitHub's API down, a new task's co
         (await bob.client.tasks(made.id))
           .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
           .join(", ");
-      const callsFor = (title: string) =>
-        bob.modelCalls.filter(
-          (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
-        ).length;
+      const callsFor = (title: string) => bob.modelCalls.filter((r) => isWorkOn(r, title)).length;
       // A first session while GitHub answers: the repository's address is known here from now on.
       await bob.client.createTask(made.id, {
         title: FIRST,
@@ -5198,11 +5193,14 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
       for (const title of FOUR) expect(stillText).not.toContain(prStillWaitsLine(title));
 
       // A project never run on this computer: its four tasks cannot begin.
-      const notes = await bob.client.createProject({
-        name: "Bob's notes",
-        goal: "Notes for the team",
-        repos: ["team/empty"],
-      });
+      const notes = await youPressMerge(
+        bob.rt,
+        await bob.client.createProject({
+          name: "Bob's notes",
+          goal: "Notes for the team",
+          repos: ["team/empty"],
+        }),
+      );
       for (const title of FOUR)
         await bob.client.createTask(notes.id, {
           title,

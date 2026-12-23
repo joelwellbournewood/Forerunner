@@ -219,7 +219,7 @@ describe("w15-words, wave 15 run B", () => {
         '"Write the note" needs less than $0.01, more than this session\'s work budget: the tasks before it leave too little to start it, so it waits for the next session.',
       );
       expect(waits).not.toContain("$0.00");
-      expect(stopWords("budget_project", 3_000)).toBe(
+      expect(stopWords("budget_project", { stopCapUsdMicro: 3_000 })).toBe(
         "Ended before the project's budget of less than $0.01 ran out.",
       );
     });

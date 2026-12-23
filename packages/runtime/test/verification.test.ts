@@ -1468,21 +1468,26 @@ describe("verification: a command line tool, an API and a Python project are tri
       "package.json": JSON.stringify({ name: "clamp", scripts: { test: "node --test" } }),
       "src/clamp.js": "export const clamp = (x) => x;\n",
     });
-    // One sandbox per review (the sent-back work is reviewed again in the same session).
+    // One sandbox per review (the sent-back work is reviewed again in the same session), and one
+    // for the copy of the project as it was before the task (ADR 0130), where the test passed.
     const leases: FakeSandbox[] = [];
+    const before: FakeSandbox[] = [];
     const w = await loopWorld({
       diff: null,
       replies: [submitReply({ grade: 90 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
       critic: {
         sandbox: {
-          open: async () => {
-            const sandbox = new FakeSandbox({ worktree: root })
-              .script(/npm exec -c node --test$/, {
-                code: 1,
-                stdout: "not ok 2 - round2\n# fail 1",
-              })
+          open: async (req: { worktree: string }) => {
+            const copy = req.worktree !== root;
+            const sandbox = new FakeSandbox({ worktree: req.worktree })
+              .script(
+                /npm exec -c node --test$/,
+                copy
+                  ? { code: 0, stdout: "ok 2 - round2\n# pass 2" }
+                  : { code: 1, stdout: "not ok 2 - round2\n# fail 1" },
+              )
               .script(/npm run --silent test/, { code: 0, stdout: "ok 1 - clamp\n# pass 1" });
-            leases.push(sandbox);
+            (copy ? before : leases).push(sandbox);
             return { sandbox, engine: "fake", warnings: [] };
           },
         },
@@ -1518,6 +1523,10 @@ describe("verification: a command line tool, an API and a Python project are tri
         "npm exec -c node --test",
         "npm run --silent test",
       ]);
+    // Before the task, only what failed now is run.
+    expect(before.length).toBeGreaterThan(0);
+    for (const l of before)
+      expect(l.calls.map((c) => c.argv.join(" "))).toEqual(["npm exec -c node --test"]);
     const v = await verificationOfTask(w, task.id);
     expect(v?.checks.map((c) => [c.name, c.passed, c.required])).toEqual([
       ["test", false, true],

@@ -20,6 +20,7 @@ import { MIGRATION_0015 } from "./0015-merge-merged-at.ts";
 import { MIGRATION_0016 } from "./0016-task-skills-seen.ts";
 import { MIGRATION_0017 } from "./0017-task-folder-work.ts";
 import { MIGRATION_0018 } from "./0018-queue-item-message.ts";
+import { MIGRATION_0019 } from "./0019-task-builds-on.ts";
 import { createTableSql } from "./generate.ts";
 import type { Migration } from "./types.ts";
 
@@ -51,6 +52,7 @@ export {
   MIGRATION_0016,
   MIGRATION_0017,
   MIGRATION_0018,
+  MIGRATION_0019,
 };
 
 const logger = log("state:migrations");
@@ -75,6 +77,7 @@ export const MIGRATIONS: readonly Migration[] = [
   MIGRATION_0016,
   MIGRATION_0017,
   MIGRATION_0018,
+  MIGRATION_0019,
 ];
 
 const MIGRATIONS_TABLE = "schema_migrations";

@@ -119,7 +119,7 @@ export function continueLabel(moreUsdMicro: number): string {
 export function budgetStopTitle(
   task: Pick<TaskRow, "title">,
   stop: Pick<BudgetStop, "capUsdMicro" | "source" | "specialist" | "stoppedBy"> &
-    Partial<Pick<BudgetStop, "spentUsdMicro">>,
+    Partial<Pick<BudgetStop, "spentUsdMicro" | "usedUsdMicro">>,
   /**
    * l4-money-pause, run L4 (L4-money-111, live check 4): the specialist finished and only its
    * review waits for room (TR-14): '"X" is done; its review waits for room in its budget'.
@@ -138,7 +138,9 @@ export function budgetStopTitle(
   // project's budget of $0.06' with half of it unspent). Only a run that went past it (a
   // call billed more than it was checked for) says it paused at it.
   const outer = outerLimitPausedWords(stop.source);
-  if (outer && (stop.stoppedBy === "wrap_up" || limitLeftAtStop(stop))) return `${title} ${outer}`;
+  const passed = stop.usedUsdMicro !== undefined && !limitLeftAtStop(stop);
+  if (outer && !passed && (stop.stoppedBy === "wrap_up" || limitLeftAtStop(stop)))
+    return `${title} ${outer}`;
   if (stop.stoppedBy === "wrap_up")
     switch (stop.source) {
       case "task_budget":
@@ -198,6 +200,7 @@ export async function retitleOpenBudgetCards(store: StateStore): Promise<number>
         ...(typeof card.spent_usd_micro === "number"
           ? { spentUsdMicro: card.spent_usd_micro }
           : {}),
+        ...(typeof card.used_usd_micro === "number" ? { usedUsdMicro: card.used_usd_micro } : {}),
       },
       { reviewWaits: card.review_waits === true },
     );
@@ -332,6 +335,7 @@ export async function fileBudgetStopCard(
       specialist: stop.specialist,
       cap_usd_micro: stop.capUsdMicro,
       spent_usd_micro: stop.spentUsdMicro,
+      ...(stop.usedUsdMicro !== undefined ? { used_usd_micro: stop.usedUsdMicro } : {}),
       continue_usd_micro: more,
       stopped_by: stop.stoppedBy ?? input.handoff?.stoppedBy ?? "budget",
       done: left.done,

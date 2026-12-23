@@ -567,6 +567,8 @@ export const TaskReviewEvidence = z.object({
       name: z.string(),
       passed: z.boolean(),
       output: z.string(),
+      /** ADR 0130: it failed the same way before the task began, so it is not held against it. */
+      failedBefore: z.literal(true).optional(),
       /**
        * U-104 (F24): the files of the project the check's run wrote, every one, with what became
        * of it ("content changed, put back as it was", "rewritten with the same content", "new,
@@ -620,6 +622,8 @@ export const TaskView = z.object({
   claimedBy: z.string().nullable(),
   claimExpires: z.string().nullable(),
   dependsOn: z.array(z.string()),
+  /** ADR 0130: the other accepted tasks whose work its branch started from. */
+  buildsOn: z.array(z.string()).default([]),
   budget: Money,
   estimate: Money,
   /**
@@ -1134,26 +1138,6 @@ export const EventView = z.object({
    * cost, so each figure is on one line and Details adds up to the session's spend too.
    */
   detailCost: Money.optional(),
-  /**
-   * fixup2 live-early (N5): the words the line's `text` says its own cost in ("$0.02" in
-   * 'Finished "X" ($0.02).', at its end; fixup3 live-early, R3: "$0.03" in a paused run's
-   * '... ran out: it spent $0.03 and listed 2 things left to do.'). The session page shows
-   * each line's part of the session's spend (the rounded running total), so the figures add up
-   * as read, and says that part in these words' place where it reads otherwise. Absent: the text
-   * says no figure of its own.
-   */
-  costQuote: z.string().optional(),
-  /**
-   * fixup3 live-early (R3): where `costQuote` starts in `text` (a paused run's sentence names its
-   * budget and the room kept for its review too, which can read the same figure).
-   */
-  costQuoteAt: z.number().int().nonnegative().optional(),
-  /**
-   * A01 (W8j-lce-stopquote): the most, in whole cents, the page may say in `costQuote`'s place
-   * for the line's sentence to stay true (the limit it names less the room kept for its review, a
-   * helper's cap, below the task's spend in all). Absent: no bound.
-   */
-  costQuoteMost: z.number().int().nonnegative().optional(),
   at: z.string(),
   /** Escalations and warnings are highlighted. */
   level: z.enum(["info", "warning", "escalation", "error"]),
@@ -2607,6 +2591,8 @@ export const StartCheckView = z.object({
     .default(null),
   /** What is left of the person's monthly cap this month; a larger session budget is refused. */
   monthLeft: Money.nullable().default(null),
+  /** F25 (ADR 0131): what is left of the project's own budget; null when it has none. */
+  projectLeft: Money.nullable().default(null),
   /**
    * w8f-start-money (W8e-left-8, ADR 0118 amended 2026-11-30): asked without a budget, a start
    * runs with the project's session budget and is not refused above the month's cap; when that

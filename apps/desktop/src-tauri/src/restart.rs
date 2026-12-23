@@ -19,6 +19,8 @@ pub const RESTART_REQUEST_FILE: &str = "restart.json";
 pub const RESTART_EXIT_CODES: &[i32] = &[86, 75];
 /// Automatic relaunches per request before the shell gives up.
 pub const MAX_RESTARTS: u32 = 1;
+/// Starts after a crash, in a row, before the shell stops trying and says so (ADR 0131).
+pub const MAX_CRASH_RESTARTS: u32 = 2;
 /// A relaunched daemon must stay healthy this long before the restart counter resets, so a
 /// build that boots, answers `/health` and dies again cannot loop.
 pub const STABLE_AFTER_SECS: u64 = 30;
@@ -97,18 +99,24 @@ pub enum ExitAction {
     /// A restart was requested but the budget is spent: show the dialog, keep the request
     /// file for the human.
     GiveUp { reason: String },
-    /// Any other non-zero exit (or a signal): show the dialog with the log path.
+    /// Any other non-zero exit (or a signal): start it again (ADR 0131). Before, the dialog
+    /// sent the person to the tray's Open, which only showed the window on a dead daemon.
+    Revive { code: Option<i32> },
+    /// It crashed again and again without staying up: show the dialog with the log path.
     Crashed { code: Option<i32> },
     /// Exit code 0: stopped on purpose (`fr kill`, a service stop). No dialog.
     Stopped,
 }
 
 /// `code` is `None` when the process ended by a signal. `consecutive_restarts` counts the
-/// relaunches since the daemon was last healthy for `STABLE_AFTER_SECS`.
+/// relaunches a request asked for since the daemon was last healthy for `STABLE_AFTER_SECS`,
+/// `crash_restarts` the starts after a crash: apart, so a crash in the middle of an update never
+/// costs the previous version its relaunch, nor a repaired crash the next update its own.
 pub fn decide_after_exit(
     code: Option<i32>,
     request: Option<&RestartRequest>,
     consecutive_restarts: u32,
+    crash_restarts: u32,
 ) -> ExitAction {
     if let (Some(c), Some(req)) = (code, request)
         && is_restart_exit(c, req)
@@ -135,6 +143,7 @@ pub fn decide_after_exit(
     }
     match code {
         Some(0) => ExitAction::Stopped,
+        other if crash_restarts < MAX_CRASH_RESTARTS => ExitAction::Revive { code: other },
         other => ExitAction::Crashed { code: other },
     }
 }
@@ -167,6 +176,23 @@ pub fn external_daemon_gone(
                 || consecutive_misses >= MISSES_WITHOUT_REQUEST
         }
     }
+}
+
+/// Whether a daemon the shell did not start crashed (the app was closed hard and opened again
+/// beside a service that went on, ADR 0131). `file_left`: `daemon.json` still names it; a daemon
+/// that stops on purpose removes the file first, and is left stopped. The misses are the
+/// monitor's, one each 10 s, so half a minute more without a pid signal is enough: the start
+/// that follows still waits for a daemon that is only slow.
+pub fn external_daemon_crashed(
+    consecutive_misses: u32,
+    pid_alive: Option<bool>,
+    file_left: bool,
+) -> bool {
+    file_left
+        && match pid_alive {
+            Some(alive) => !alive && consecutive_misses > 0,
+            None => consecutive_misses >= 2 * FAILURES_BEFORE_UNREACHABLE,
+        }
 }
 
 /// The exit code to feed `decide_after_exit` for a daemon the shell did not start and so
@@ -212,11 +238,11 @@ mod tests {
             parse_restart_request(r#"{"schema":1,"targetVersion":"0.2.0","exitCode":0}"#).unwrap();
         assert_eq!(zero.exit_code, None);
         assert_eq!(
-            decide_after_exit(Some(0), Some(&zero), 0),
+            decide_after_exit(Some(0), Some(&zero), 0, 0),
             ExitAction::Stopped
         );
         assert!(matches!(
-            decide_after_exit(Some(86), Some(&zero), 0),
+            decide_after_exit(Some(86), Some(&zero), 0, 0),
             ExitAction::Restart { .. }
         ));
     }
@@ -272,14 +298,14 @@ mod tests {
         assert_eq!(external_exit_code(Some(&bare)), Some(RESTART_EXIT_CODES[0]));
         assert_eq!(external_exit_code(None), None);
         assert_eq!(
-            decide_after_exit(external_exit_code(Some(&req)), Some(&req), 0),
+            decide_after_exit(external_exit_code(Some(&req)), Some(&req), 0, 0),
             ExitAction::Restart {
                 reason: "update".into()
             }
         );
         assert_eq!(
-            decide_after_exit(external_exit_code(None), None, 0),
-            ExitAction::Crashed { code: None }
+            decide_after_exit(external_exit_code(None), None, 0, 0),
+            ExitAction::Revive { code: None }
         );
     }
 
@@ -296,12 +322,12 @@ mod tests {
     fn first_restart_is_taken_second_gives_up() {
         let req = request("update", Some(86));
         assert_eq!(
-            decide_after_exit(Some(86), Some(&req), 0),
+            decide_after_exit(Some(86), Some(&req), 0, 0),
             ExitAction::Restart {
                 reason: "update".into()
             }
         );
-        match decide_after_exit(Some(86), Some(&req), 1) {
+        match decide_after_exit(Some(86), Some(&req), 1, 0) {
             ExitAction::GiveUp { reason } => assert!(reason.contains("2 time(s)")),
             other => panic!("expected GiveUp, got {other:?}"),
         }
@@ -311,13 +337,13 @@ mod tests {
     fn a_rollback_after_the_first_restart_gets_one_more_relaunch() {
         let rollback = request("rollback", Some(86));
         assert_eq!(
-            decide_after_exit(Some(86), Some(&rollback), 1),
+            decide_after_exit(Some(86), Some(&rollback), 1, 0),
             ExitAction::Restart {
                 reason: "rollback".into()
             }
         );
         assert!(matches!(
-            decide_after_exit(Some(86), Some(&rollback), 2),
+            decide_after_exit(Some(86), Some(&rollback), 2, 0),
             ExitAction::GiveUp { .. }
         ));
     }
@@ -325,28 +351,28 @@ mod tests {
     #[test]
     fn other_exits_are_crashes_or_a_clean_stop() {
         let req = request("update", Some(86));
-        assert_eq!(decide_after_exit(Some(0), None, 0), ExitAction::Stopped);
+        assert_eq!(decide_after_exit(Some(0), None, 0, 0), ExitAction::Stopped);
         assert_eq!(
-            decide_after_exit(Some(0), Some(&req), 0),
+            decide_after_exit(Some(0), Some(&req), 0, 0),
             ExitAction::Stopped
         );
         assert_eq!(
-            decide_after_exit(Some(1), None, 0),
-            ExitAction::Crashed { code: Some(1) }
+            decide_after_exit(Some(1), None, 0, 0),
+            ExitAction::Revive { code: Some(1) }
         );
         // A stale request next to a crash is still a crash.
         assert_eq!(
-            decide_after_exit(Some(1), Some(&req), 0),
-            ExitAction::Crashed { code: Some(1) }
+            decide_after_exit(Some(1), Some(&req), 0, 0),
+            ExitAction::Revive { code: Some(1) }
         );
         assert_eq!(
-            decide_after_exit(None, Some(&req), 0),
-            ExitAction::Crashed { code: None }
+            decide_after_exit(None, Some(&req), 0, 0),
+            ExitAction::Revive { code: None }
         );
         // The restart code without a request file is a crash (ADR 0029: "every other exit").
         assert_eq!(
-            decide_after_exit(Some(86), None, 0),
-            ExitAction::Crashed { code: Some(86) }
+            decide_after_exit(Some(86), None, 0, 0),
+            ExitAction::Revive { code: Some(86) }
         );
     }
 
@@ -368,5 +394,70 @@ mod tests {
         assert_eq!(read_restart_request(&dir), None);
         remove_restart_request(&dir); // idempotent
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADR 0131: a crash is started again twice; the third in a row stops and is said.
+    #[test]
+    fn a_crash_is_started_again_until_it_does_not_stay_up() {
+        for before in 0..MAX_CRASH_RESTARTS {
+            assert_eq!(
+                decide_after_exit(None, None, 0, before),
+                ExitAction::Revive { code: None }
+            );
+        }
+        assert_eq!(
+            decide_after_exit(Some(137), None, 0, MAX_CRASH_RESTARTS),
+            ExitAction::Crashed { code: Some(137) }
+        );
+    }
+
+    /// The review of 2026-12-23: an update whose new version crashed once before its health
+    /// check failed: the previous version still gets its relaunch, and a crash that was repaired
+    /// a moment ago does not take the next update's.
+    #[test]
+    fn crashes_and_planned_restarts_are_counted_apart() {
+        let rollback = request("rollback", Some(86));
+        assert_eq!(
+            decide_after_exit(Some(86), Some(&rollback), 1, 1),
+            ExitAction::Restart {
+                reason: "rollback".into()
+            }
+        );
+        let update = request("update", Some(86));
+        assert_eq!(
+            decide_after_exit(Some(86), Some(&update), 0, 2),
+            ExitAction::Restart {
+                reason: "update".into()
+            }
+        );
+        assert_eq!(
+            decide_after_exit(Some(1), None, 2, 1),
+            ExitAction::Revive { code: Some(1) }
+        );
+    }
+
+    /// A service the app only attached to is started again when it crashed; one that was stopped
+    /// (`fr kill` and a service stop remove `daemon.json`) is not, nor one that is only slow.
+    #[test]
+    fn an_attached_daemon_that_crashed_is_told_from_one_that_was_stopped() {
+        assert!(external_daemon_crashed(1, Some(false), true));
+        assert!(!external_daemon_crashed(1, Some(false), false));
+        assert!(!external_daemon_crashed(0, Some(false), true));
+        assert!(!external_daemon_crashed(50, Some(true), true));
+        assert!(!external_daemon_crashed(
+            2 * FAILURES_BEFORE_UNREACHABLE - 1,
+            None,
+            true
+        ));
+        assert!(external_daemon_crashed(
+            2 * FAILURES_BEFORE_UNREACHABLE,
+            None,
+            true
+        ));
+        assert!(!external_daemon_crashed(
+            2 * FAILURES_BEFORE_UNREACHABLE,
+            None,
+            false
+        ));
     }
 }

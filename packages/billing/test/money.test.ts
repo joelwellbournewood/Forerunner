@@ -6,7 +6,6 @@ import {
   amountsInWords,
   assertMicro,
   ceilToCents,
-  centShares,
   DOLLARS_ONLY,
   floorToCents,
   formatAmount,
@@ -17,6 +16,7 @@ import {
   numberHasMoreThanTwoDecimals,
   parseUsd,
   ratioOf,
+  roundedApart,
   roundHalfUp,
   roundToCents,
   rowsTotal,
@@ -123,12 +123,18 @@ describe("a figure as a person reads it (ADR 0128)", () => {
     expect(() => floorToCents(1.5)).toThrow(/integer/);
   });
 
-  it("parts of a total add up to the total as it reads", () => {
-    // Each part is under half a cent; together they are a cent and a half.
-    expect(centShares([5_000, 5_000, 5_000])).toEqual([0, 10_000, 10_000]);
-    const parts = [123_456, 7_891, 40_002, 3];
-    const sum = centShares(parts).reduce((a, b) => a + b, 0);
-    expect(sum).toBe(roundToCents(parts.reduce((a, b) => a + b, 0)));
+  it("a list whose figures read as another total than theirs is known, so the screen says why", () => {
+    // Three times $0.015 reads three times $0.02, beside $0.05 (F113, F123: each keeps its own).
+    expect(roundedApart([15_000, 15_000, 15_000], 45_000)).toBe(true);
+    expect(roundedApart([20_000, 30_000], 50_000)).toBe(false);
+    // "less than $0.01" beside "$3.00", under "$3.01".
+    expect(roundedApart([6_000, 3_000_000], 3_006_000)).toBe(true);
+    // Under a cent, in one row or in three: nothing on the screen differs (the review of
+    // 2026-12-23: a session of $0.004 had the line about rounding).
+    expect(roundedApart([4_000], 4_000)).toBe(false);
+    expect(roundedApart([4_000, 4_000, 4_000], 12_000)).toBe(false);
+    // A list that does not hold the whole total is no rounding matter.
+    expect(roundedApart([15_000], 45_000)).toBe(false);
   });
 
   it("a total beside its rows is the sum of what the rows say", () => {

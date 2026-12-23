@@ -10,7 +10,7 @@ import {
   CriticService,
   DEFAULT_WORK_TIER,
   escalationCeiling,
-  type FolderWrites,
+  type FailureFacts,
   type FollowupDecision,
   type MeasuredFinding,
   measuredFindingOf,
@@ -22,6 +22,7 @@ import {
   type ReviewOutput,
   type ReviewSkills,
   type ReviewTier,
+  readFailure,
   reportOnlyCheck,
   retryCardWords,
   saidByName,
@@ -61,7 +62,7 @@ import type { EffectiveModelConfig } from "../models/settings.ts";
 import type { ProviderRegistry } from "../provider/registry.ts";
 import type { ModelTier } from "../provider/types.ts";
 import type { Sandbox } from "../sandbox/types.ts";
-import type { RunSandboxPort } from "../session/executor.ts";
+import type { RunSandboxLease, RunSandboxPort } from "../session/executor.ts";
 import { screenLessons } from "../session/lessons.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
 import {
@@ -72,13 +73,14 @@ import {
   wentAheadWithout,
 } from "../session/person-questions.ts";
 import { reviewRefusalOf, shareGoesOn, withReviewWait } from "../session/review-refusal.ts";
-import { continuesLine, personContextOf } from "../session/task-context.ts";
+import { continuesLine, earlierRunsOf, personContextOf } from "../session/task-context.ts";
 import { keptSourcesOf, type WebSource, webSourceEvidence } from "../session/web-sources.ts";
 import { isSkillName, skillClaim } from "../skills/name.ts";
 import { runSkillsArtifact, runSkillsOf } from "../skills/record.ts";
 import type { SkillEntry } from "../skills/resolve.ts";
 import { reviewSkillList, reviewSkillsTokens, reviewSkillTexts } from "../skills/review.ts";
 import type { RunSkillBook } from "../skills/tool.ts";
+import { BeforeTask } from "./before-task.ts";
 import { FolderWatch, type Released } from "./folder-watch.ts";
 import {
   type CriticPort,
@@ -662,6 +664,7 @@ export class CriticLoop implements CriticPort {
       workSessionId,
     }).catch(() => null);
     const continues = await continuesLine(store, task).catch(() => null);
+    const { ran, earlierReports } = await earlierRunsOf(store, task.id, result.runId);
     const evidence: ReviewEvidence = {
       acceptanceCriteria: task.acceptance_criteria.length
         ? task.acceptance_criteria
@@ -675,6 +678,8 @@ export class CriticLoop implements CriticPort {
       // W15-25: the site rule the run read pages under, which the critic judges a refusal by.
       ...(result.webRule ? { webRule: result.webRule } : {}),
       finalReport: report,
+      ...(ran.length ? { ran } : {}),
+      ...(earlierReports.length ? { earlierReports } : {}),
       ...(questions.length ? { questionsForPerson: questions } : {}),
       notChecked: [
         ...(own.skipped ? [own.skipped] : []),
@@ -811,10 +816,7 @@ export class CriticLoop implements CriticPort {
           task,
           worktree: root,
           allowedDomains: [],
-          timeoutMs: Math.max(
-            PROJECT_CHECK_TIMEOUT_MS,
-            checks.reduce((n, c) => n + (c.timeoutMs ?? 120_000), 0),
-          ),
+          timeoutMs: checksTimeoutMs(checks),
           signal: req.signal ?? new AbortController().signal,
         });
         hideFromPersonsGit(root, TRY_FOLDER);
@@ -858,33 +860,67 @@ export class CriticLoop implements CriticPort {
     let output: ReviewOutput;
     // U-104: one watch of the task's folder for the review's checks (the copies are kept once).
     const watch = root ? new FolderWatch(root, this.deps.run ?? runProcess) : undefined;
+    // ADR 0130 item 7: a check that fails runs again on the project as it was before the task, in
+    // a copy with a sandbox of its own.
+    const { sandbox: port } = this.deps;
+    const before = root
+      ? new BeforeTask(
+          root,
+          task,
+          this.deps.run ?? runProcess,
+          lease && port
+            ? (copy) =>
+                port.open({
+                  task,
+                  worktree: copy,
+                  allowedDomains: [],
+                  timeoutMs: checksTimeoutMs(checks),
+                  signal: req.signal ?? new AbortController().signal,
+                })
+            : undefined,
+        )
+      : undefined;
     try {
       if (root) {
         const held = lease;
         // A check's output is read, not shown in a terminal: no colour (`PLAIN_CHECK_ENV`).
-        const exec: ExecFn = held
-          ? (argv, o) =>
-              held.sandbox.run(argv, {
-                timeoutMs: o.timeoutMs,
-                maxOutputBytes: 256 * 1024,
-                env: { ...PLAIN_CHECK_ENV, ...(o.env ?? {}) },
-                ...(req.signal ? { signal: req.signal } : {}),
-              })
-          : (argv, o) =>
-              runProcess(argv, {
-                cwd: root,
-                allowFailure: true,
-                timeoutMs: o.timeoutMs,
-                env: withoutForcedColour({ ...process.env, ...(o.env ?? {}) }),
-                ...(req.signal ? { signal: req.signal } : {}),
-              });
+        const execIn = (folder: string, held: RunSandboxLease | null): ExecFn =>
+          held
+            ? (argv, o) =>
+                held.sandbox.run(argv, {
+                  timeoutMs: o.timeoutMs,
+                  maxOutputBytes: 256 * 1024,
+                  env: { ...PLAIN_CHECK_ENV, ...(o.env ?? {}) },
+                  ...(req.signal ? { signal: req.signal } : {}),
+                })
+            : (argv, o) =>
+                runProcess(argv, {
+                  cwd: folder,
+                  allowFailure: true,
+                  timeoutMs: o.timeoutMs,
+                  env: withoutForcedColour({ ...process.env, ...(o.env ?? {}) }),
+                  ...(req.signal ? { signal: req.signal } : {}),
+                });
         // L3-research-4: `node --test` runs with the daemon's own Node in the process sandbox and
         // on this computer (a person's PATH may have none), with the image's `node` in a container.
         const node = held && held.sandbox.kind !== "process" ? "node" : process.execPath;
         for (const m of markers) {
-          const r = await runMarkerCheck(m, exec, root, { node, watch });
-          if ("notRun" in r) evidence.notChecked?.push(r.notRun);
-          else evidence.checkResults = [...(evidence.checkResults ?? []), r.result];
+          const r = await runMarkerCheck(m, execIn(root, held), root, { node, watch });
+          if ("notRun" in r) {
+            evidence.notChecked?.push(r.notRun);
+            continue;
+          }
+          // ADR 0130 item 7: whose failure it is, from the same check on the project as it was
+          // before the task (its own test files then).
+          await before?.compare(r.result, async (copy) => {
+            const then = markerChecks(copy.root).find((c) => c.name === m.name);
+            if (!then) return null;
+            const ran = await runMarkerCheck(then, execIn(copy.root, copy.lease), copy.root, {
+              node,
+            });
+            return "result" in ran ? ran.result : null;
+          });
+          evidence.checkResults = [...(evidence.checkResults ?? []), r.result];
         }
         if (held && (plan.commands.length || plan.servers.length)) {
           const ran = await runTries(plan, {
@@ -910,14 +946,14 @@ export class CriticLoop implements CriticPort {
       const reviewHelpers = await this.reviewHelpersFor(task.id, evidence.diff ?? "");
       // U-104: the configured checks and the project's scripts are watched as the marker
       // checks are, in the sandbox or (a world with no sandbox port) on this computer.
-      const inner = lease
-        ? sandboxCheckRunner(lease.sandbox)
-        : (this.deps.checkRunner ?? new ProcessCheckRunner());
+      const runnerOn = (l: RunSandboxLease | null) =>
+        l ? sandboxCheckRunner(l.sandbox) : (this.deps.checkRunner ?? new ProcessCheckRunner());
+      const inner = runnerOn(lease);
       const review = (budgetUsdMicro = req.budgetUsdMicro) =>
         (lease || watch
           ? new CriticService({
               ...this.serviceDeps(sessionContext?.pipeline),
-              checkRunner: watch ? watchedCheckRunner(inner, watch) : inner,
+              checkRunner: watch ? watchedCheckRunner(inner, watch, before, runnerOn) : inner,
             })
           : criticService
         ).review(
@@ -983,6 +1019,7 @@ export class CriticLoop implements CriticPort {
       });
     } finally {
       await lease?.sandbox.destroy().catch(() => {});
+      await before?.close();
       // The try's own files (samples, a build folder of the checks) never stay in the folder.
       if (root) rmSync(join(root, TRY_FOLDER), { recursive: true, force: true });
     }
@@ -1495,9 +1532,23 @@ export function sandboxCheckRunner(sandbox: Sandbox): CheckRunner {
         passed: r.code === 0 && !r.timedOut,
         output: tail ? `${head}\n${tail}` : head,
         required: cmd.required !== false,
+        ...failingIn(r, body),
       };
     },
   };
+}
+
+/** What a failed run's whole output says of its failures, read before it is cut to its end. */
+function failingIn(r: RunResult, body: string): { failed?: FailureFacts } {
+  return (r.code === 0 && !r.timedOut) || r.truncated ? {} : { failed: readFailure(body) };
+}
+
+/** How long a sandbox for a review's checks may stand. */
+function checksTimeoutMs(checks: readonly CheckCommand[]): number {
+  return Math.max(
+    PROJECT_CHECK_TIMEOUT_MS,
+    checks.reduce((n, c) => n + (c.timeoutMs ?? 120_000), 0),
+  );
 }
 
 /** A changed file as the review compares it: forward slashes, no leading "./". */
@@ -1546,14 +1597,7 @@ type ExecFn = (
 
 type MarkerOutcome =
   | {
-      result: {
-        name: string;
-        passed: boolean;
-        output: string;
-        required: boolean;
-        /** U-104: what the run wrote in the project's files (the toolchain's left out). */
-        wrote?: FolderWrites;
-      };
+      result: CheckResultEvidence;
     }
   | { notRun: string };
 
@@ -1601,9 +1645,15 @@ export async function runMarkerCheck(
  * marker checks and can write into it as a test does. What the run wrote is measured, the work
  * put back, and the check's result carries the files (`wrote`) and a note in its output. A
  * build, lint or typecheck script's new files are left in place (its output); the finding it
- * gets is low, never blocking (`checkWritesFindings`).
+ * gets is low, never blocking (`checkWritesFindings`). With `before`, a check that failed or wrote
+ * runs once more on the project as it was before the task (ADR 0130 item 7).
  */
-export function watchedCheckRunner(inner: CheckRunner, watch: FolderWatch): CheckRunner {
+export function watchedCheckRunner(
+  inner: CheckRunner,
+  watch: FolderWatch,
+  before?: BeforeTask,
+  runnerOn: (lease: RunSandboxLease | null) => CheckRunner = () => inner,
+): CheckRunner {
   return {
     async run(cmd, opts) {
       const held = await watch.hold({
@@ -1620,6 +1670,14 @@ export function watchedCheckRunner(inner: CheckRunner, watch: FolderWatch): Chec
           if (released.wrote) r.wrote = released.wrote;
         }
       }
+      await before?.compare(r, (copy) => {
+        // A check that names a folder of its own outside the project has none in the copy.
+        if (cmd.cwd && /^([a-zA-Z]:)?[\\/]/.test(cmd.cwd)) return Promise.resolve(null);
+        return watchedCheckRunner(runnerOn(copy.lease), new FolderWatch(copy.root)).run(cmd, {
+          ...opts,
+          cwd: copy.root,
+        });
+      });
       return r;
     },
   };
@@ -1657,6 +1715,7 @@ async function markerCheckIn(m: MarkerCheck, exec: ExecFn, root: string): Promis
         passed: r.code === 0 && !r.timedOut,
         output: tail ? `${head}\n${tail}` : head,
         required: true,
+        ...failingIn(r, body),
       },
     };
   }

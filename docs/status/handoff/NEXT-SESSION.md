@@ -478,6 +478,29 @@ thresholds to pass; push an unsigned commit; print a key or token.
   content reached GitHub (W1b). R4-06, R4-07, R5c, R6 (Windows) and R7 were not run: they wait
   for the fixed build (section 7).
 
+### Where Part 1 stands (2026-12-23)
+
+The owner said "Start Part 1" on 2026-12-22: a person with one computer, work step after step. Part 2
+(a folder and GitHub kept in step, agents side by side, two people (W4b), the cloud (W8), the smaller
+faults (W7), the full Windows check) starts once the owner has tried Part 1.
+
+| Piece | State |
+| --- | --- |
+| 1. Agents work in the person's own folder (W1, W1b; ADR 0127, U-118) | done, pushed |
+| 2. US dollars everywhere (W2; ADR 0128, U-119) | done, pushed |
+| 3. Chat and the timeline's data (W3, W3b's record; ADR 0129, U-120) | done, pushed (`fc399c6`) |
+| 4. Tasks that build on each other (W4; ADR 0130, U-121) | done, in the commit that adds this table |
+| 5. Back after a crash, money and status words (W5, W6; ADR 0131, U-122) | coded; review, Rust checks and suites to do |
+| 6. The installable build, tried on Linux with the real Claude, then on the owner's PC | to do |
+
+- The timeline's **screen** (W3b) waits for the owner's view on the mock-up they were given a link to.
+- The owner asked to be asked again when real-Claude testing of Part 1 reaches USD 25; it stood at about
+  USD 9 on 2026-12-23.
+- Left for Part 2. W4b: Home shows a second person's project of a shared store that Chat does not read.
+  W7: a small limit a person sets can pause a task early, though the card knows what is left; a failed
+  Bash command of a subscription run leaves no audit row; the phone's chat shows no agent and session
+  lines and keeps no draft; the phone page in a browser is refused as "bad signature" after a reload.
+
 ## 7. Acceptance at the end (the owner's build check)
 
 On the Desktop app build of the final head, installed on Linux, with the real model:

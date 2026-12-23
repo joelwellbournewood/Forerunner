@@ -60,8 +60,8 @@ import {
   KEPT_WORK_OUTCOMES,
   type KeptWork,
   keptWorkFor,
+  leftToPayUsdMicro,
   reviewOnlyPriceUsdMicro,
-  withinTaskBudget,
 } from "../estimates/model.ts";
 import {
   type GithubLimit,
@@ -732,6 +732,13 @@ export interface BudgetStop {
    * card says it beside what was spent). Absent: nothing kept.
    */
   roomUsdMicro?: number;
+  /**
+   * F128 (ADR 0131): at this month's cap or the project's budget, what the whole month or project
+   * had spent at the stop. A cap lowered while a step ran is passed by what that step cost.
+   */
+  usedUsdMicro?: number;
+  /** That limit was higher when the session began: the person lowered it since. */
+  limitLowered?: boolean;
 }
 
 export interface TaskExecutor {
@@ -1165,6 +1172,10 @@ export interface SessionResult {
    * project's budget: ADR 0112), in dollars; the budget-stop notification names it.
    */
   stopCapUsdMicro?: number;
+  /** F128 (ADR 0131): what that month or project had spent by then, all sessions together. */
+  stopUsedUsdMicro?: number;
+  /** That limit was higher when the session began (`StopFigures`, result.ts). */
+  stopLimitLowered?: boolean;
   /** What the human said during the session and the task each line reached (spec O.9). */
   heard: HeardDelivery[];
   /**
@@ -1291,6 +1302,11 @@ export interface SessionRunnerDeps {
    * meanwhile lets the next task start. Absent: only the lines a run's calls met apply.
    */
   outerLine?: (scope: { humanId: string; projectId: string }) => Promise<OuterLine | null>;
+  /** F128 (ADR 0131): what counts against this month's cap or the project's budget, read now. */
+  outerSpent?: (
+    scope: { humanId: string; projectId: string },
+    level: "month" | "project",
+  ) => Promise<number | undefined>;
   /**
    * w8-status-read (W8-read-1, -2, -4, -5, -7; ADR 0117 amendment of 2026-11-29): GitHub's status
    * read at the session's start (a checklist step after the git fetch, before the plan) and before
@@ -2200,6 +2216,32 @@ export class SessionRunner {
     let stopReason = "completed";
     /** The amount of the outer limit a task's pause ended the session at (ADR 0112), if any. */
     let stopCapUsdMicro: number | null = null;
+    /** F128 (ADR 0131): the whole month's or project's spend at a stop there, for its words. */
+    let stopUsedUsdMicro: number | null = null;
+    let stopLimitLowered = false;
+    const limitsAtStart = {
+      project: project?.budget_usd_micro ?? 0,
+      month:
+        (await store.human.get(agent.owner_human_id).catch(() => undefined))
+          ?.monthly_cap_usd_micro ?? 0,
+    };
+    const usedAt = async (
+      source: BudgetStopSource,
+      capUsdMicro: number,
+    ): Promise<Pick<BudgetStop, "usedUsdMicro" | "limitLowered">> => {
+      if (!project || (source !== "month" && source !== "project")) return {};
+      const used = await this.deps
+        .outerSpent?.({ humanId: agent.owner_human_id, projectId: project.id }, source)
+        .catch(() => undefined);
+      const before = limitsAtStart[source];
+      return used !== undefined
+        ? {
+            usedUsdMicro: used,
+            // 0 is no limit: one set while the session worked is lower than none.
+            ...(before === 0 || capUsdMicro < before ? { limitLowered: true } : {}),
+          }
+        : {};
+    };
     /** R0-16 (U-116): the session's log said the outer 80% line it met (`session.budget_line`). */
     let outerLineSaid = false;
     let status: SessionRow["status"] = "completed";
@@ -4866,17 +4908,19 @@ export class SessionRunner {
               // again when the attempt and the changed files are unchanged (W15-27,
               // `keepForReview` / `reviewOnlyResult`), else it runs the task again first.
               const source = reviewStopSource(refusal.level, reviewed.capSource);
+              const capUsdMicro =
+                source === "task_budget"
+                  ? now.budget_usd_micro
+                  : source === "session"
+                    ? budget.limits.budgetUsdMicro
+                    : (refusal.capUsdMicro ?? budget.limits.budgetUsdMicro);
               const stop: BudgetStop = {
-                capUsdMicro:
-                  source === "task_budget"
-                    ? now.budget_usd_micro
-                    : source === "session"
-                      ? budget.limits.budgetUsdMicro
-                      : (refusal.capUsdMicro ?? budget.limits.budgetUsdMicro),
+                capUsdMicro,
                 spentUsdMicro: now.actual_cost_usd_micro,
                 source,
                 specialist: result.specialist ?? runItem.specialist,
                 stoppedBy: "budget",
+                ...(await usedAt(source, capUsdMicro)),
               };
               // L4-money-111: the work is done; the title says only the review waits.
               const title = budgetStopTitle(now, stop, { reviewWaits: true });
@@ -4933,6 +4977,8 @@ export class SessionRunner {
                 stopReason = budgetStopReasonOf(source);
                 // The subscription's share is a fraction, not money: no amount is kept.
                 stopCapUsdMicro = source === "plan" ? null : stop.capUsdMicro;
+                stopUsedUsdMicro = stop.usedUsdMicro ?? null;
+                stopLimitLowered = stop.limitLowered === true;
                 skipped.push(...queue.map((i) => i.taskId));
                 queue.length = 0;
                 break;
@@ -5161,6 +5207,12 @@ export class SessionRunner {
             result.outcome === "needs_human" ||
             (result.outcome === "paused" && !!result.budgetStop)
           ) {
+            // F128 (ADR 0131): what the whole month or project had spent, for every place's words.
+            if (result.budgetStop)
+              Object.assign(
+                result.budgetStop,
+                await usedAt(result.budgetStop.source, result.budgetStop.capUsdMicro),
+              );
             // ADR 0112 (amended by budget-resume): a paused run (a budget of any level, or a
             // wrap-up with work left) is no work for the critic and no failed try: it waits on
             // one card, filed at the first stop of any kind, which names the limit and offers
@@ -5296,6 +5348,8 @@ export class SessionRunner {
                 // (the leftovers of wave 7: it was stored as if it were money).
                 stopCapUsdMicro =
                   result.budgetStop.source === "plan" ? null : result.budgetStop.capUsdMicro;
+                stopUsedUsdMicro = result.budgetStop.usedUsdMicro ?? null;
+                stopLimitLowered = result.budgetStop.limitLowered === true;
               }
               skipped.push(...queue.map((i) => i.taskId));
               queue.length = 0;
@@ -5754,7 +5808,12 @@ export class SessionRunner {
       // The outer limit's amount, while the session still ends there (ADR 0112).
       ...(stopCapUsdMicro !== null &&
       (stopLimitWords(stopReason) !== null || lineLevelOf(stopReason) !== null)
-        ? { stopCapUsdMicro: stopCapUsdMicro }
+        ? {
+            stopCapUsdMicro: stopCapUsdMicro,
+            ...(stopUsedUsdMicro !== null && stopLimitWords(stopReason) !== null
+              ? { stopUsedUsdMicro, ...(stopLimitLowered ? { stopLimitLowered } : {}) }
+              : {}),
+          }
         : {}),
       ...(credentialWait
         ? {
@@ -5838,6 +5897,7 @@ export class SessionRunner {
       openPrs: merges.filter((m) => m.status !== "merged" && !MERGE_WAITS.has(m.status)).length,
       // W15-70: the checks that still run and a GitHub that did not answer, said apart.
       checksPendingPrs: merges.filter((m) => m.status === "checks_pending").length,
+      behindPrs: merges.filter((m) => m.status === "waits").length,
       unansweredPrs: merges.filter((m) => m.status === "unreachable").length,
       // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit, said as its limit.
       limitedPrs: merges.filter((m) => m.status === "rate_limited").length,
@@ -6495,6 +6555,10 @@ export class SessionRunner {
       ...(outcome.stopCapUsdMicro !== undefined
         ? { stopCapUsdMicro: outcome.stopCapUsdMicro }
         : {}),
+      ...(outcome.stopUsedUsdMicro !== undefined
+        ? { stopUsedUsdMicro: outcome.stopUsedUsdMicro }
+        : {}),
+      ...(outcome.stopLimitLowered ? { stopLimitLowered: true } : {}),
       heard,
     };
   }
@@ -6640,11 +6704,9 @@ export class SessionRunner {
       (fresh.est_cost_usd_micro > 0
         ? fresh.est_cost_usd_micro
         : (item.wholeEstimateUsdMicro ?? item.estimateUsdMicro));
-    const uncapped = estimateLeftUsdMicro(
-      estimateUsdMicro,
-      await keptWorkFor(store, fresh),
-    ).usdMicro;
-    const left = { usdMicro: withinTaskBudget(uncapped, fresh) };
+    const kept = await keptWorkFor(store, fresh);
+    const uncapped = estimateLeftUsdMicro(estimateUsdMicro, kept).usdMicro;
+    const left = { usdMicro: leftToPayUsdMicro(estimateUsdMicro, kept, fresh) };
     return {
       progress,
       ...(checks
@@ -6873,10 +6935,7 @@ export class SessionRunner {
     const whole =
       this.deps.planner.wholeEstimateOf?.(task) ??
       (task.est_cost_usd_micro || task.budget_usd_micro || 500_000);
-    return withinTaskBudget(
-      estimateLeftUsdMicro(whole, await keptWorkFor(this.deps.store, task)).usdMicro,
-      task,
-    );
+    return leftToPayUsdMicro(whole, await keptWorkFor(this.deps.store, task), task);
   }
 
   /**
@@ -7972,9 +8031,7 @@ export class StaticPlanner implements Planner {
         title: t.title,
         specialist: t.specialist ?? "coder",
         // `planEstimateUsdMicro` with the learned estimates, the task's own figure without.
-        estimateUsdMicro:
-          reviewOnly ??
-          withinTaskBudget(estimateLeftUsdMicro(this.wholeEstimateOf(t), kept).usdMicro, t),
+        estimateUsdMicro: reviewOnly ?? leftToPayUsdMicro(this.wholeEstimateOf(t), kept, t),
       });
     }
     return {

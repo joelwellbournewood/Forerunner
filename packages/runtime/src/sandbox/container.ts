@@ -152,6 +152,8 @@ export interface ContainerSandboxOptions {
   /** `--user uid:gid`; keeps worktree files owned by the host user on rootful Docker. */
   user?: string;
   taskId?: string;
+  /** The install the container is of, so a later start of it finds what a crash left (ADR 0131). */
+  home?: string;
   run?: RunFn;
   clock?: Clock;
   egress?: ContainerEgressOptions;
@@ -177,6 +179,7 @@ export interface ContainerRunArgvInput {
   env?: Record<string, string>;
   user?: string;
   taskId?: string;
+  home?: string;
   /** Proxy URL as seen from inside the container (allowlist mode). */
   proxyUrl?: string;
   /** The sandbox's internal network (required in allowlist mode). */
@@ -195,6 +198,7 @@ export interface EgressSidecarArgvInput {
   image: string;
   name: string;
   taskId?: string;
+  home?: string;
   /** Host the relay connects to (the proxy on the host as the engine's network sees it). */
   upstreamHost: string;
   upstreamPort: number;
@@ -229,8 +233,7 @@ export function buildContainerRunArgv(input: ContainerRunArgvInput): string[] {
     });
   }
   const argv: string[] = [engine, "run", "-d", "--rm", "--name", input.name];
-  argv.push("--label", "forerunner.sandbox=1");
-  if (input.taskId) argv.push("--label", `forerunner.task=${input.taskId}`);
+  argv.push(...sandboxLabels(input));
   const relabel = input.selinuxRelabel ? ",relabel=private" : "";
   argv.push("--mount", `type=bind,src=${input.worktree},dst=${CONTAINER_WORKDIR}${relabel}`);
   // U-114: the folder's git, again, read-only (the engine mounts the deeper path second). The
@@ -275,24 +278,89 @@ export function buildContainerRunArgv(input: ContainerRunArgvInput): string[] {
   return argv;
 }
 
+/** What marks a container or network as Forerunner's: the task it is for, the install it is of. */
+function sandboxLabels(of: { taskId?: string; home?: string; role?: "egress" }): string[] {
+  const labels = ["--label", "forerunner.sandbox=1"];
+  if (of.role) labels.push("--label", `forerunner.role=${of.role}`);
+  if (of.home) labels.push("--label", `forerunner.home=${of.home}`);
+  if (of.taskId) labels.push("--label", `forerunner.task=${of.taskId}`);
+  return labels;
+}
+
 /** `docker|podman network create --internal ...` for the sandbox's private network. */
 export function buildNetworkCreateArgv(
   engine: "docker" | "podman",
   networkName: string,
   taskId?: string,
+  home?: string,
 ): string[] {
-  const argv = [engine, "network", "create", "--internal", "--label", "forerunner.sandbox=1"];
-  if (taskId) argv.push("--label", `forerunner.task=${taskId}`);
-  argv.push(networkName);
-  return argv;
+  return [
+    engine,
+    "network",
+    "create",
+    "--internal",
+    ...sandboxLabels({ taskId, home }),
+    networkName,
+  ];
+}
+
+/** The names this process gave its containers and networks: they are in use, or its own to end. */
+const madeHere = new Set<string>();
+
+/**
+ * F103 (ADR 0131): ends the containers, relays and networks a daemon of this install left when it
+ * died (a crash, a power cut): each names the install (`forerunner.home`), and none this process
+ * made is touched. Another install's on the same engine are its own. Returns how many it ended;
+ * throws, after ending what it can, when the engine did not list them or one stayed, so that the
+ * caller asks again.
+ */
+export async function removeLeftSandboxes(opts: {
+  engine: "docker" | "podman";
+  home: string;
+  run?: RunFn;
+}): Promise<number> {
+  const run = opts.run ?? platformRun;
+  const ours = [
+    "--filter",
+    "label=forerunner.sandbox=1",
+    "--filter",
+    `label=forerunner.home=${opts.home}`,
+  ];
+  let ended = 0;
+  const stayed: string[] = [];
+  const sweep = async (list: string[], remove: string[]): Promise<void> => {
+    const r = await run([opts.engine, ...list, ...ours], { allowFailure: true, timeoutMs: 60_000 });
+    if (r.code !== 0) {
+      stayed.push(r.stderr.trim() || `${opts.engine} ${list[0]} ended with code ${r.code}`);
+      return;
+    }
+    for (const name of r.stdout.split(/\r?\n/).map((n) => n.trim())) {
+      if (!name || madeHere.has(name)) continue;
+      const gone = await run([opts.engine, ...remove, name], {
+        allowFailure: true,
+        timeoutMs: 60_000,
+      });
+      if (gone.code === 0) ended += 1;
+      // Gone by itself since the list (`--rm`): nothing stayed.
+      else if (!/no such|not found/i.test(gone.stderr)) stayed.push(gone.stderr.trim() || name);
+    }
+  };
+  await sweep(["ps", "-a", "--format", "{{.Names}}"], ["rm", "-f"]);
+  // A network goes once nothing is in it.
+  await sweep(["network", "ls", "--format", "{{.Name}}"], ["network", "rm"]);
+  if (stayed.length)
+    throw new ForerunnerError("unavailable", `sandboxes not ended: ${stayed.join("; ")}`, {
+      details: { ended, stayed: stayed.length },
+      retryable: true,
+    });
+  return ended;
 }
 
 /** `docker|podman run` for the egress relay sidecar on the engine's default network. */
 export function buildEgressSidecarArgv(input: EgressSidecarArgvInput): string[] {
   const { engine } = input;
   const argv = [engine, "run", "-d", "--rm", "--name", input.name];
-  argv.push("--label", "forerunner.sandbox=1", "--label", "forerunner.role=egress");
-  if (input.taskId) argv.push("--label", `forerunner.task=${input.taskId}`);
+  argv.push(...sandboxLabels({ ...input, role: "egress" }));
   argv.push("--network", defaultNetworkName(engine));
   if (engine === "docker") argv.push("--add-host", `${hostAlias(engine)}:host-gateway`);
   argv.push("--security-opt", "no-new-privileges", "--cap-drop", "ALL");
@@ -460,6 +528,7 @@ export class ContainerSandbox implements Sandbox {
     const readOnlyGit = await taskGitFolder(worktree);
     const image = resolveRunnerImage(opts.image);
     const name = ContainerSandbox.containerName(opts.taskId);
+    for (const n of [name, networkNameFor(name), sidecarNameFor(name)]) madeHere.add(n);
     const run = opts.run ?? platformRun;
     const clock = opts.clock ?? systemClock;
     const logger = log("sandbox:container");
@@ -501,7 +570,7 @@ export class ContainerSandbox implements Sandbox {
       let proxyUrl: string | undefined;
       if (opts.network.mode === "allowlist") {
         networkName = networkNameFor(name);
-        await engineRun(buildNetworkCreateArgv(opts.engine, networkName, opts.taskId));
+        await engineRun(buildNetworkCreateArgv(opts.engine, networkName, opts.taskId, opts.home));
         const route = opts.egress?.route ?? "gateway";
         const proxyOpts = {
           allow: opts.network.domains,
@@ -532,6 +601,7 @@ export class ContainerSandbox implements Sandbox {
               image: opts.egress?.sidecarImage ?? image,
               name: sidecarName,
               taskId: opts.taskId,
+              home: opts.home,
               upstreamHost: opts.egress?.advertisedHost ?? hostAlias(opts.engine),
               upstreamPort: proxy.port,
               listenPort: EGRESS_RELAY_PORT,
@@ -577,6 +647,7 @@ export class ContainerSandbox implements Sandbox {
         env: opts.env,
         user: opts.user,
         taskId: opts.taskId,
+        home: opts.home,
         proxyUrl,
         networkName: networkName ?? undefined,
         selinuxRelabel: opts.selinuxRelabel,

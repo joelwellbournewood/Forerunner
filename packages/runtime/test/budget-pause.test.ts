@@ -362,7 +362,7 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     // $0.04)" was not what was left, since the call that would pass the line brings it).
     expect(
       said.some((l) =>
-        /^Told the coder to wrap up: it spent \$[\d.]+ of \$0\.25, and its next step could take it past \$0\.20\.$/.test(
+        /^Told the coder to wrap up: it spent \$0\.21 of \$0\.25\. Its last step cost more than expected and took it past \$0\.20\.$/.test(
           l,
         ),
       ),
@@ -1321,6 +1321,20 @@ describe("w15-run, wave 15: the wrap-up's words say what is true (W15-16)", () =
     );
     expect(wrapUpSentWords("researcher", 23_236, 150_000, line)).toBe(
       "Told the researcher to wrap up: it spent $0.02 of $0.15, and its next step could take it past $0.07.",
+    );
+    // F127 (ADR 0131): live check 5, a month's cap: "before a step could pass $0.10", then nine
+    // seconds later "could take it past $0.07, keeping $0.11 to finish". One point is named.
+    expect(
+      wrapUpSentWords("researcher", 40_000, 150_000, line, {
+        lineUsdMicro: 40_001,
+        reserveUsdMicro: 109_999,
+      }),
+    ).toBe(
+      "Told the researcher to wrap up: it spent $0.04 of $0.15. Its steps cost more now that it has read more, so it keeps $0.11 to finish.",
+    );
+    // F152 (ADR 0131): "its next step could take it past $0.08" after $0.086 was spent.
+    expect(wrapUpSentWords("writer", 86_000, 150_000, line)).toBe(
+      "Told the writer to wrap up: it spent $0.09 of $0.15. Its last step cost more than expected and took it past $0.07.",
     );
   });
 
@@ -4047,7 +4061,8 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
       );
       const spentAtWrap = booked.slice(0, wrapAt).reduce((a, b) => a + b, 0);
       expect(spentAtWrap).toBeLessThanOrEqual(line.lineUsdMicro);
-      // The wrap-up line names the line that applied, and it is true: the next step could pass it.
+      // F127 (ADR 0131): a reserve that grew is said with its reason, never as a second point
+      // beside the start line's; the next step could pass the line that applied.
       const applied =
         checks[wrapAt]?.result?.type === "return"
           ? (checks[wrapAt]?.result?.value.applied as RunWrapUpLine | undefined)
@@ -4056,7 +4071,7 @@ describe("F7: a researcher whose context grew wraps up in time and writes its fi
       expect(spentAtWrap + Number(checks[wrapAt]?.args[4])).toBeGreaterThan(applied.lineUsdMicro);
       expect(applied.reserveUsdMicro).toBeGreaterThan(line.reserveUsdMicro);
       expect(log).toContain(
-        `Told the researcher to wrap up: it spent ${usd(spentAtWrap)} of ${usd(cap)}, and its next step could take it past ${usd(applied.lineUsdMicro)}, keeping ${usd(applied.reserveUsdMicro)} to finish.`,
+        `Told the researcher to wrap up: it spent ${usd(spentAtWrap)} of ${usd(cap)}. Its steps cost more now that it has read more, so it keeps ${usd(applied.reserveUsdMicro)} to finish.`,
       );
     },
     120_000,

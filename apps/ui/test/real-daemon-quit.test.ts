@@ -52,6 +52,7 @@ import {
   NO_ENGINE,
   REGISTRY,
   ShiftedClock,
+  youPressMerge,
 } from "./real-daemon-harness.ts";
 
 /**
@@ -832,11 +833,14 @@ describe("w8j-quit-wait, wave 8 (fixup): Quit waits for the approvals sync under
     let ended: { afterRelease: boolean } | null = null;
     try {
       const me = await client.me();
-      const project = await client.createProject({
-        name: "Kite club",
-        goal: "The club's pages",
-        repos: [`alice/${name}`],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: [`alice/${name}`],
+        }),
+      );
       const a = await client.createTask(project.id, {
         title: "Write kite/club.txt with one line",
         outcome: "kite/club.txt holds one line",
@@ -1088,11 +1092,14 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
     let { rt, client } = await w.start();
     const held = holdMerges(w.gitHost);
     try {
-      const project = await client.createProject({
-        name: "Quit merge",
-        goal: "A page",
-        repos: [w.full],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Quit merge",
+          goal: "A page",
+          repos: [w.full],
+        }),
+      );
       const task = await rt.store.task.insert({
         project_id: project.id,
         title: "Add the page",
@@ -1199,11 +1206,14 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
     rt: RuntimeApp,
     client: DaemonClient,
   ) {
-    const project = await client.createProject({
-      name: "Merge while GitHub updates",
-      goal: "A page",
-      repos: [w.full],
-    });
+    const project = await youPressMerge(
+      rt,
+      await client.createProject({
+        name: "Merge while GitHub updates",
+        goal: "A page",
+        repos: [w.full],
+      }),
+    );
     const task = await rt.store.task.insert({
       project_id: project.id,
       title: "Add the page",
@@ -1404,11 +1414,14 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
     let listed = 0;
     let listingHeld = false;
     try {
-      const project = await client.createProject({
-        name: "Quit listing",
-        goal: "A page",
-        repos: [w.full],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Quit listing",
+          goal: "A page",
+          repos: [w.full],
+        }),
+      );
       const task = await rt.store.task.insert({
         project_id: project.id,
         title: "Add the page",
@@ -1534,11 +1547,14 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
     const lostLine =
       "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again.";
     try {
-      const project = await client.createProject({
-        name: "Quit lost",
-        goal: "A page",
-        repos: [w.full],
-      });
+      const project = await youPressMerge(
+        rt,
+        await client.createProject({
+          name: "Quit lost",
+          goal: "A page",
+          repos: [w.full],
+        }),
+      );
       const task = await rt.store.task.insert({
         project_id: project.id,
         title: "Add the page",
@@ -1768,11 +1784,14 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
         "The Merge you pressed before quitting did not go through: GitHub did not answer. Press Merge again.";
       const home = join(w.work, "home");
       try {
-        const project = await client.createProject({
-          name: "Quit both",
-          goal: "A page",
-          repos: [w.full],
-        });
+        const project = await youPressMerge(
+          rt,
+          await client.createProject({
+            name: "Quit both",
+            goal: "A page",
+            repos: [w.full],
+          }),
+        );
         // The project's first skills read makes this computer's copy of the repository.
         expect(
           (await rt.skills.catalog.forProject(project.id))

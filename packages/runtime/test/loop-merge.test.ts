@@ -94,8 +94,8 @@ interface MergeWorld {
 async function mergeWorld(opts: {
   autonomy: 2 | 3;
   /**
-   * The project's merge mode (merge-in-app): what frees the merge after an accept. Unset: the
-   * default, "you" (the person presses Merge).
+   * The project's merge mode (merge-in-app): what frees the merge after an accept. Unset here:
+   * "you" (the person presses Merge).
    */
   mode?: MergeMode;
   replies?: ScriptedReply[];
@@ -131,7 +131,7 @@ async function mergeWorld(opts: {
   await w.store.project.patch(w.project, {
     repos: [FULL],
     autonomy_level: opts.autonomy,
-    ...(opts.mode ? { settings: { merge_mode: opts.mode } } : {}),
+    settings: { merge_mode: opts.mode ?? "you" },
   });
   const worktreeRoot = join(root, "worktrees");
   await mkdir(worktreeRoot, { recursive: true });
@@ -339,7 +339,7 @@ describe("merge of a reviewed PR after an accepting review (spec J.9)", {
     expect(await requestsFor(m.w, taskId)).toEqual([]);
   });
 
-  it("the default mode ('You press Merge'): the gate refuses merge_pr as autonomy_insufficient with the audit row, no approval is asked, the PR stays open", async () => {
+  it("'You press Merge': the gate refuses merge_pr as autonomy_insufficient with the audit row, no approval is asked, the PR stays open", async () => {
     const m = await mergeWorld({ autonomy: 2 });
     const { taskId, result } = await m.run();
     expect(result.completed).toEqual([taskId]);
@@ -438,10 +438,9 @@ describe("merge of a reviewed PR after an accepting review (spec J.9)", {
     expect(request?.why).toContain("src/feature.ts");
   });
 
-  it("a base that moved elsewhere, on a repository with no automatic checks: the automatic mode leaves it to the person's Merge with one sentence, nothing rebased or forced", async () => {
-    // merge-in-app (the owner's decision of 2026-11-02): before, a base that moved was merged
-    // in by the automatic merge at once, although nothing tested the combined result on a
-    // repository without checks. The person's Merge merges it as it is (merge-record (a)).
+  it("a base that moved in other files, on a repository with no automatic checks: the automatic mode merges it, nothing rebased or forced (W4, ADR 0130)", async () => {
+    // Before W4 any change on main left it to the person's Merge. It still waits, with the
+    // files named, where the two changed the same one (tasks-build-on-each-other.test.ts).
     const m = await mergeWorld({
       autonomy: 2,
       mode: "after_review",
@@ -450,17 +449,11 @@ describe("merge of a reviewed PR after an accepting review (spec J.9)", {
       },
     });
     const { taskId, result } = await m.run();
-    const pr = await m.pr();
-    expect(pr).toMatchObject({ merged: false, state: "open" });
-    expect(result.merges[0]).toMatchObject({ status: "not_allowed" });
-    const record = await m.w.store.mergeRecord.forTask(taskId);
-    expect(record).toMatchObject({ state: "left_to_you", last_outcome: "not_allowed" });
-    expect(record?.sentence).toBe(
-      `#${pr.number} waits for you: main changed since the review, and this repository has no automatic checks to test the two together. Press Merge if it should go in.`,
-    );
+    expect(await m.pr()).toMatchObject({ merged: true, state: "closed" });
+    expect(result.merges[0]).toMatchObject({ status: "merged" });
+    expect(await m.w.store.mergeRecord.forTask(taskId)).toMatchObject({ state: "merged" });
     const forced = m.host.events().filter((e) => e.event === "push" && e.payload.forced === true);
     expect(forced).toEqual([]);
-    // Nothing for the person to fix: no card, the Overview's Merge is the way.
     expect(await requestsFor(m.w, taskId)).toEqual([]);
   });
 
@@ -1003,8 +996,14 @@ describe("the daemon's merge step (spec J.9)", { timeout: 120_000 }, () => {
     expect(d.task.reason).toContain("merged");
   });
 
-  it("level 3 Trusted alone no longer merges (the owner's decision of 2026-11-02): in the default mode the PR stays open for the person's Merge, one refused audit_log row", async () => {
-    const d = await daemonMerge(3);
+  it("a project with no choice of its own merges after the review (the owner's D7, ADR 0130)", async () => {
+    const d = await daemonMerge(2);
+    expect(d.outcome).toMatchObject({ status: "merged" });
+    expect(d.pr).toMatchObject({ merged: true, state: "closed" });
+  });
+
+  it("level 3 Trusted alone does not merge (the owner's decision of 2026-11-02): with 'You press Merge' the PR stays open for the person's Merge, one refused audit_log row", async () => {
+    const d = await daemonMerge(3, "you");
     expect(d.outcome).toMatchObject({ status: "not_allowed" });
     expect(d.pr).toMatchObject({ merged: false, state: "open" });
     expect(d.rows).toHaveLength(1);
@@ -1015,7 +1014,7 @@ describe("the daemon's merge step (spec J.9)", { timeout: 120_000 }, () => {
   });
 
   it("level 2 on the daemon's session grant and hooks: the refusal is an autonomy_insufficient audit_log row and the PR stays open", async () => {
-    const d = await daemonMerge(2);
+    const d = await daemonMerge(2, "you");
     expect(d.outcome).toMatchObject({ status: "not_allowed" });
     expect(d.rows).toHaveLength(1);
     expect(d.rows[0]?.allowed).toBe(false);

@@ -843,7 +843,7 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
           : [`${later}; the Overview says when`, later]
         : [waitFor(" on the Overview"), waitFor("")]
     ).map(sentence);
-    const head = `Done: all ${plural(total, "task")}`;
+    const head = `Done: ${total === 1 ? "" : "all "}${plural(total, "task")}`;
     const taken = takenOut ? `; ${takenOut} taken out` : "";
     // fixup-w8h-words-redo: the taken-out count (the person's own Take this work out, said on
     // each such task's row) is said while the line has room; what waits for the person stays.

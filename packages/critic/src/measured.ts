@@ -10,7 +10,12 @@ import type { TriedEvidence, VerificationRecord } from "./types.ts";
  * failed; the task was "Done · Reviewed".
  */
 export type MeasuredFinding =
-  | { kind: "check"; name: string }
+  | {
+      kind: "check";
+      name: string;
+      /** It failed the same way before the task (ADR 0130 item 7): told, resolved by a pass. */
+      notCaused?: true;
+    }
   | { kind: "tried"; target: string; problem: string }
   /**
    * U-104 (F24): a check whose run wrote into the project's files, blamed on this task
@@ -48,7 +53,10 @@ export function triedProblems(output: string): string[] {
 /** The measurement a finding states, or null for a finding the model or a rule wrote. */
 export function measuredFindingOf(description: string): MeasuredFinding | null {
   const check = /^Check failed: (.+)$/.exec(description);
-  if (check?.[1]) return { kind: "check", name: check[1] };
+  if (check?.[1])
+    return check[1].endsWith(NOT_CAUSED_BY_TASK)
+      ? { kind: "check", name: check[1].slice(0, -NOT_CAUSED_BY_TASK.length), notCaused: true }
+      : { kind: "check", name: check[1] };
   const wrote = /^The check "(.+)" writes into the project's files$/.exec(description);
   if (wrote?.[1]) return { kind: "wrote", name: wrote[1] };
   const tried = /^Tried (.+?): (.+)$/.exec(description);
@@ -63,7 +71,7 @@ export function measuredFindingOf(description: string): MeasuredFinding | null {
 
 /**
  * Whether this review's own measurements resolve a measured finding: true when the check ran
- * again and passed, the check that wrote into the project ran again and wrote nothing, or the
+ * again and passed (or failed only as it did before the task), the check that wrote into the project ran again and wrote nothing, or the
  * page was tried again without that problem; false when it was not
  * measured again or failed again (the finding stays open); null for a finding nothing measured,
  * which the verdict decides as before.
@@ -77,7 +85,8 @@ export function resolvedByRerun(
   if (!verification) return false;
   if (m.kind === "check") {
     const runs = verification.checks.filter((c) => c.name === m.name);
-    return runs.length > 0 && runs.every((c) => c.passed);
+    // A failure this review found was there before the task is no longer this task's to mend.
+    return runs.length > 0 && runs.every((c) => c.passed || (!m.notCaused && c.failedBefore));
   }
   if (m.kind === "wrote") {
     const runs = verification.checks.filter((c) => c.name === m.name);

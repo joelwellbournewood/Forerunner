@@ -201,9 +201,10 @@ describe("dependent branches stay true, composed (ADR 0111)", { timeout: 240_000
       dependsOn: [a.id],
       afterPr: (pr) => m.check(pr.headSha, "in_progress"),
     });
-    expect(await m.record(b.id)).toMatchObject({ state: "waiting_checks" });
     const prA = await m.prNumber(a.id);
     const prB = await m.prNumber(b.id);
+    // ADR 0130: it merges after the one it builds on, and says so.
+    expect(await m.record(b.id)).toMatchObject({ sentence: `#${prB} merges after #${prA}.` });
     // The person closes the dependency's pull request.
     await m.close(a.id);
     await m.poll();
@@ -365,25 +366,32 @@ describe("dependent branches stay true, composed (ADR 0111)", { timeout: 240_000
     expect((await m.record(b.id)).reviewed_head_sha).toBe(pr.head.sha);
   });
 
-  it("(d) a dependency redone: the dependent is rebuilt without it at the next poll, its review is void", async () => {
+  it("(d) a dependency being done again: the dependent keeps its branch and its review, says what it waits for, and no poll rewrites it (F82, ADR 0130)", async () => {
+    // Before: a redo rebuilt every pull request built on the task within a minute, without its
+    // work, and voided their reviews, though the task was about to be accepted again.
     const m = await chainWorld({ level: 2 });
     const a = await m.runTask("Add page");
     const b = await m.runTask("Add footer", { dependsOn: [a.id] });
-    const prA = await m.prNumber(a.id);
     const prB = await m.prNumber(b.id);
+    const before = await m.record(b.id);
+    const head = (await m.pr(b.id)).head.sha;
     // Redo of A (the Tasks tab's Redo).
     const done = await m.w.store.task.mustGet(a.id);
     await m.w.store.task.reopen(a.id, done.version, "ready", "Redo asked by you");
     await m.poll();
-    expect(await m.prFiles(prB)).toEqual([m.fileOf("Add footer")]);
-    expect(await m.record(b.id)).toMatchObject({
-      state: "left_to_you",
-      sentence: `#${prB} was rebuilt without #${prA}, whose task was reopened. It was reviewed with #${prA}'s changes, so it waits for you: look at it, then merge it or redo the task.`,
-    });
-    // A later poll changes nothing more.
-    const head = (await m.pr(b.id)).head.sha;
     await m.poll();
     expect((await m.pr(b.id)).head.sha).toBe(head);
+    expect(await m.prFiles(prB)).toEqual([m.fileOf("Add footer"), m.fileOf("Add page")]);
+    expect(await m.record(b.id)).toMatchObject({ reviewed_head_sha: before.reviewed_head_sha });
+    // Merge now would take the old version of A with it: it waits for the new one.
+    expect((await m.mergeByPerson(b.id)).status).not.toBe("merged");
+    const project = await m.w.store.project.mustGet(m.w.project);
+    const view = await new ProjectPullRequests({ store: m.w.store, host: m.github }).view(project);
+    expect(view.waiting.find((w) => w.number === prB)?.merge).toMatchObject({
+      canMerge: false,
+      sentence: `#${prB} builds on "Add page", which is not accepted yet: it can merge once that one is.`,
+    });
+    expect((await m.pr(b.id)).merged).toBe(false);
   });
 
   it("(d) a dependency cancelled: the dependent is rebuilt without it at the next poll, its review is void", async () => {
@@ -587,7 +595,7 @@ describe("dependent branches stay true, composed (ADR 0111)", { timeout: 240_000
     m.writes.set("Write the page", { "index.html": "<h1>one</h1>\n" });
     m.writes.set("Write the other page", { "index.html": "<h1>two</h1>\n" });
     const a = await m.runTask("Write the page");
-    const b = await m.runTask("Write the other page");
+    const b = await m.runTask("Write the other page", { beside: [a.id] });
     const prB = await m.prNumber(b.id);
     await m.poll();
     expect(await m.cards(b.id)).toEqual([]);
@@ -662,7 +670,7 @@ describe("dependent branches stay true, composed (ADR 0111)", { timeout: 240_000
     m.writes.set("Retitle the app", { "README.md": "# one\n" });
     m.writes.set("Retitle the app again", { "README.md": "# two\n" });
     const a = await m.runTask("Retitle the app");
-    const b = await m.runTask("Retitle the app again");
+    const b = await m.runTask("Retitle the app again", { beside: [a.id] });
     const prB = await m.prNumber(b.id);
     expect((await m.mergeByPerson(a.id)).status).toBe("merged");
     await m.poll();
@@ -706,7 +714,7 @@ describe("dependent branches stay true, composed (ADR 0111)", { timeout: 240_000
     m.writes.set("Write the page", { "index.html": "<h1>one</h1>\n" });
     m.writes.set("Write the other page", { "index.html": "<h1>two</h1>\n" });
     const a = await m.runTask("Write the page");
-    const b = await m.runTask("Write the other page");
+    const b = await m.runTask("Write the other page", { beside: [a.id] });
     const prB = await m.prNumber(b.id);
     expect((await m.mergeByPerson(a.id)).status).toBe("merged");
     await m.poll();
@@ -759,7 +767,7 @@ describe("dependent branches stay true, composed (ADR 0111)", { timeout: 240_000
     m.writes.set("Write the page", { "index.html": "<h1>one</h1>\n" });
     m.writes.set("Write the other page", { "index.html": "<h1>two</h1>\n" });
     const a = await m.runTask("Write the page");
-    const b = await m.runTask("Write the other page");
+    const b = await m.runTask("Write the other page", { beside: [a.id] });
     const c = await m.runTask("Check both pages", { dependsOn: [a.id, b.id] });
     expect(c.status).toBe("needs_human");
     const [prA, prB] = [await m.prNumber(a.id), await m.prNumber(b.id)];
@@ -803,7 +811,7 @@ describe("leftovers7-tailmerge, wave 13", { timeout: 240_000 }, () => {
     m.writes.set("Write the page", { "index.html": "<h1>one</h1>\n" });
     m.writes.set("Write the other page", { "index.html": "<h1>two</h1>\n" });
     const a = await m.runTask("Write the page");
-    const b = await m.runTask("Write the other page");
+    const b = await m.runTask("Write the other page", { beside: [a.id] });
     const prB = await m.prNumber(b.id);
     expect((await m.mergeByPerson(a.id)).status).toBe("merged");
     return { m, a, b, prB };

@@ -437,9 +437,14 @@ export function stillWaitsText(waits: EndedWaits): string | null {
  * more than it was checked for can take a run past it. Without both figures: not passed.
  */
 export function outerLimitPassed(
-  o: { spentUsdMicro?: unknown; stopCapUsdMicro?: unknown } | null | undefined,
+  o:
+    | { spentUsdMicro?: unknown; stopCapUsdMicro?: unknown; stopUsedUsdMicro?: unknown }
+    | null
+    | undefined,
 ): boolean {
-  const spent = o?.spentUsdMicro;
+  // F128 (ADR 0131): what the whole month or project had spent, when the session kept it; a cap
+  // lowered while it worked was passed while the session's own spend stayed far below it.
+  const spent = o?.stopUsedUsdMicro ?? o?.spentUsdMicro;
   const cap = o?.stopCapUsdMicro;
   return typeof spent === "number" && typeof cap === "number" && cap > 0 && spent >= cap;
 }

@@ -1,7 +1,7 @@
 # 0106 — An empty linked repository gets Forerunner's first commit; the status update never rides on a task's pull request
 
 Date: 2026-11-02
-Status: accepted (point 6 amended by 0111: merges are merge commits; a dependent branch is kept true and its pull request says to merge in order, never "Merge in any order")
+Status: accepted (point 6 amended by 0111: merges are merge commits; a dependent branch is kept true and its pull request says to merge in order, never "Merge in any order"; amended by 0130: a task starts from every accepted, unmerged task of the project)
 
 ## Context
 

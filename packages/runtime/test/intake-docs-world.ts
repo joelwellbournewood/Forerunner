@@ -192,7 +192,9 @@ export async function world(o: WorldOptions) {
     name: "App",
     goal: "The club's season page",
     repos: [FULL],
-    settings: { members: [rt.agent.id] },
+    // The orders are the person's: every merge here is a press of theirs (ADR 0130: without the
+    // choice, a task's accepted work merges by itself).
+    settings: { members: [rt.agent.id], merge_mode: "you" },
   });
   const api = async (path: string, init: RequestInit = {}) => {
     const res = await fetch(`${host.baseUrl}/repos/${FULL}${path}`, {

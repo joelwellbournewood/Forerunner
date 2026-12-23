@@ -534,6 +534,36 @@ describe("PM intake (A.2): the brief becomes docs, milestones, tasks and a first
     ]);
   });
 
+  it("a task's limit counts only when the person wrote that amount; the planner's own is dropped (live, 2026-12-23: a task paused after $0.04 at a limit nobody had set)", async () => {
+    const projectId = await createProject({
+      name: "Limits",
+      goal: "Order the work",
+      brief: "A tiny app: scaffold, CI, sign-in. Spend at most $0.50 on the sign-in.",
+    });
+    const p = proposal();
+    const [scaffold, ci] = p.plan.milestones[0]?.tasks ?? [];
+    const signin = p.plan.milestones[1]?.tasks[0];
+    if (!scaffold || !ci || !signin) throw new Error("proposal changed");
+    Object.assign(scaffold, { budgetUsdMicro: 300_000 });
+    Object.assign(ci, { budgetUsdMicro: 250_000 });
+    Object.assign(signin, { budgetUsdMicro: 500_000 });
+    replies.push({ text: JSON.stringify(p) });
+    const res = await req(`/projects/${projectId}/intake`, { method: "POST", body: "{}" });
+    expect(res.status).toBe(202);
+    expect(provider.calls.at(-1)?.system).toContain(
+      "leave budgetUsdMicro out (Forerunner\nlimits what each task spends) unless the brief gives that task an amount",
+    );
+    const requestId = String((await json(res)).requestId);
+    const row = await rt.store.humanRequest.mustGet(requestId);
+    await answer(requestId, String(requestView(row, null).options[0]));
+    const tasks = await rt.store.task.list({ project_id: projectId } as never);
+    expect(Object.fromEntries(tasks.map((t) => [t.title, t.budget_usd_micro]))).toEqual({
+      "Scaffold the repository": 0,
+      "Set up continuous integration": 0,
+      "Sign-in flow": 500_000,
+    });
+  });
+
   it("a rejecting answer writes nothing and leaves a note for the next session", async () => {
     const projectId = await createProject({
       name: "Delta",

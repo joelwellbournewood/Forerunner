@@ -1,6 +1,6 @@
 import type { CostView } from "../../api/client.ts";
 import { Badge, ErrorBanner, Loading, Money } from "../../components/ui.tsx";
-import { roundToCents, rowsTotal } from "../../lib/money.ts";
+import { ROUNDED_NOTE, roundedApart } from "../../lib/money.ts";
 import { formatDayMonth } from "../../lib/time.ts";
 import { useAsync } from "../../lib/use-async.ts";
 import { useClient } from "../../store/context.tsx";
@@ -36,12 +36,6 @@ export function acceptedWords(bucket: Bucket): string {
   if (tries <= 0) return wait || "—";
   const figure = `${bucket.accepted} / ${tries} (${Math.round((bucket.accepted / tries) * 100)}%)`;
   return wait ? `${figure}, ${wait}` : figure;
-}
-
-/** Whether a table that holds the whole total reads as another one, each figure to the cent. */
-function roundedApart(rows: readonly Bucket[], total: number): boolean {
-  const costs = rows.map((r) => r.cost.usdMicro);
-  return costs.reduce((sum, c) => sum + c, 0) === total && rowsTotal(costs) !== roundToCents(total);
 }
 
 function BucketTable({ title, rows, testId }: { title: string; rows: Bucket[]; testId: string }) {
@@ -192,10 +186,13 @@ export function CostsTab({ projectId }: { projectId: string }) {
         </p>
       ))}
       {[data.byModel, data.bySpecialist, data.byTask].some((rows) =>
-        roundedApart(rows, data.totals.usdMicro),
+        roundedApart(
+          rows.map((r) => r.cost.usdMicro),
+          data.totals.usdMicro,
+        ),
       ) ? (
         <p className="text-xs text-neutral-500" data-testid="cost-rounded">
-          Each figure is rounded to the cent, so a list can differ from the total by a few cents.
+          {ROUNDED_NOTE}
         </p>
       ) : null}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

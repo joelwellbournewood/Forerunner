@@ -614,17 +614,21 @@ export function leftOpenLine(
   switch (status) {
     case "checks_pending":
       return `${PR} merges when its checks pass.`;
+    case "waits":
+      return sentence.trim() || `${PR} merges once the work it builds on is merged.`;
     case "unreachable":
       return `GitHub did not answer about ${pr}: Forerunner tries the merge again.`;
     // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit, never "did not answer".
     case "rate_limited":
       return `GitHub's limit on changes held up ${pr}: Forerunner tries the merge again.`;
     case "not_allowed":
-      return /main changed since the review/i.test(reason)
+      return /main (?:changed|also changed .+) since the review/i.test(reason)
         ? `${PR} waits for you: main changed since the review, and nothing tests the two together. Press Merge on the Overview if it should go in.`
-        : /builds on #\d+/i.test(reason)
-          ? `${PR} waits for you: what it builds on was not merged.`
-          : `${PR} waits for you to merge it: press Merge on the Overview.`;
+        : /taken out of the project since/i.test(reason)
+          ? `${PR} waits for you: work it builds on was taken out of the project. Press Merge on the Overview if it should go in without it.`
+          : /builds on #\d+/i.test(reason)
+            ? `${PR} waits for you: what it builds on was not merged.`
+            : `${PR} waits for you to merge it: press Merge on the Overview.`;
     case "head_moved":
       return `${PR} changed after the review, so it waits for you (Inbox).`;
     // F19: GitHub kept refusing the merge while the pull request was still the reviewed one.

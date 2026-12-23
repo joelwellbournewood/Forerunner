@@ -150,6 +150,11 @@ export interface StartGate {
    * the ledger booked this month; null without a cap.
    */
   monthLeftMoney?(): Promise<{ usdMicro: number } | null>;
+  /**
+   * F25 (ADR 0131): what is left of the project's own budget, as the month's; null without one.
+   * The Start dialog names it, so the person sees which limit ends the session first.
+   */
+  projectLeftMoney(projectId: string): Promise<{ usdMicro: number } | null>;
   /** The month's cap sentence for a budget above what is left, or null. */
   monthRefusal(budgetUsdMicro: number | undefined): Promise<string | null>;
   /**
@@ -233,6 +238,12 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     return leftMoney(cap, bookedUsdOf(spent, spent.usd_micro));
   };
   const monthLeftUsdMicro = async () => (await monthLeftMoney())?.usdMicro ?? null;
+  const projectLeftMoney = async (projectId: string) => {
+    const budget = (await deps.store.project.get(projectId))?.budget_usd_micro ?? 0;
+    if (!(budget > 0)) return null;
+    const spent = await deps.store.costLedger.sum({ projectId });
+    return leftMoney(budget, bookedUsdOf(spent, spent.usd_micro));
+  };
   /** What is left of the month in words, the figure the start check's "Left this month" shows. */
   const leftWords = async (leftUsd: number) =>
     formatUsd((await monthLeftMoney().catch(() => null))?.usdMicro ?? leftUsd);
@@ -443,6 +454,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     lapseClaims,
     monthLeftUsdMicro,
     monthLeftMoney,
+    projectLeftMoney,
     monthRefusal,
     monthPause,
     monthKeptAt,

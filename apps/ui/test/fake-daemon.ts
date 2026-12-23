@@ -231,7 +231,6 @@ import {
   docsRebuiltSentence,
 } from "@forerunner/runtime/daemon/docs-rebuild-words";
 import {
-  costQuoteOf,
   detailCostUsdMicro,
   eventAudience,
   lineCostUsdMicro,
@@ -279,7 +278,6 @@ import {
   folderPutBackSentence,
   folderTakenOutSentence,
   quoted,
-  TAKE_OUT_NOTICE_PREFIX,
   takeOutConflictSentence,
   takeOutOpenedSentence,
 } from "@forerunner/runtime/daemon/take-out-words";
@@ -293,6 +291,7 @@ import { helperEventLine } from "@forerunner/runtime/helpers/event-line";
 import {
   MERGE_MODE_WORDS,
   mergeModeEffect,
+  mergeModeOf,
   mergesAfterSentence,
 } from "@forerunner/runtime/loop/merge-mode";
 import { fastModeDescription, fastModeEffect } from "@forerunner/runtime/models/fast-mode";
@@ -2177,6 +2176,7 @@ function fakeStartCheck(
     // Both set by the route: what is left of the month's cap, and (w8f-start-money, W8e-left-8)
     // whether that pauses a start that names no budget.
     monthLeft: null,
+    projectLeft: null,
     monthPause: null,
     pullRequestsWaiting,
     // helpers-core (HL-8), as the daemon: each specialist of the tasks the session takes once,
@@ -2641,6 +2641,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     desktop: { revoked: false, revokedReason: null, control: { ...DESKTOP_OFF } },
     speedQuality: {},
     settingValues: {
+      // The person chose to press Merge on Atlas: its pull requests wait on the Overview.
+      "merge_mode:proj_atlas": "you",
       ...(options.credentialPolicy?.stored
         ? { credential_policy: options.credentialPolicy.stored }
         : {}),
@@ -4505,6 +4507,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       claimedBy: null,
       claimExpires: null,
       dependsOn: deps.ids,
+      buildsOn: [],
       budget: money(parsed.data.budgetUsdMicro ?? 0),
       estimate: money(0),
       actual: money(0),
@@ -4740,7 +4743,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     );
     if (busy) return reply("refused", folderBusySentence(task.title, busy, to === "in"));
     const later = state.tasks
-      .filter((t) => t.status === "done" && t.dependsOn.includes(task.id))
+      .filter((t) => t.status === "done" && [...t.dependsOn, ...t.buildsOn].includes(task.id))
       .map((t) => t.title);
     const move = {
       files: ["index.html", "style.css"],
@@ -4800,7 +4803,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     while (frontier.length) {
       const next: string[] = [];
       for (const t of state.tasks)
-        if (!seen.has(t.id) && t.dependsOn.some((d) => frontier.includes(d))) {
+        if (!seen.has(t.id) && [...t.dependsOn, ...t.buildsOn].some((d) => frontier.includes(d))) {
           seen.add(t.id);
           next.push(t.id);
           if (t.status === "done") builtOn.push(t.title);
@@ -4808,35 +4811,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       frontier = next;
     }
     if (state.takeOutConflict) {
-      const files = [...state.takeOutConflict];
-      const sentence = takeOutConflictSentence(task.title, files);
-      const key = `${TAKE_OUT_NOTICE_PREFIX}${task.id}`;
-      const open = state.requests.some(
-        (r) => r.status === "open" && (r.changeCard as { key?: unknown } | null)?.key === key,
-      );
-      if (!open) {
-        const project = state.projects.find((p) => p.id === task.projectId);
-        state.requests.push({
-          id: nextId("req"),
-          projectId: task.projectId,
-          projectName: project?.name ?? null,
-          taskId: null,
-          taskTitle: null,
-          sessionId: null,
-          kind: "info",
-          why: sentence,
-          steps: [],
-          options: [],
-          blocking: false,
-          risk: "low",
-          changeCard: { key, task_id: task.id, task_title: task.title, files },
-          status: "open",
-          answer: null,
-          createdAt: new Date().toISOString(),
-          version: 1,
-        });
-        emit("inbox.changed", { blockingCount: blockingCount() });
-      }
+      // The Inbox's question for a task that does it by hand is the daemon's own (a change card).
+      const sentence = takeOutConflictSentence(task.title, state.takeOutConflict, [], "asked");
       return c.json({ state: "conflict", sentence, number: null, url: null, builtOn });
     }
     const prs = state.pullRequests[task.projectId] ?? { waiting: [], error: null };
@@ -5203,6 +5179,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // w8f-start-money (W8e-left-8), as the daemon: asked without a budget, a start runs with the
     // project's and the month's cap pauses its work when that is above what is left.
     view.monthLeft = money(monthLeftUsd);
+    // F25 (ADR 0131), as the daemon's start gate: what is left of the project's own budget.
+    const own = state.projects.find((p) => p.id === c.req.param("id"));
+    view.projectLeft =
+      own && own.budget.usdMicro > 0
+        ? money(floorToCents(Math.max(0, own.budget.usdMicro - own.spend.usdMicro)))
+        : null;
     view.monthPause = fakeMonthPause(
       Number.isInteger(raw) && raw > 0 ? raw : undefined,
       view.sessionBudget.usdMicro,
@@ -5767,8 +5749,39 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   };
   app.get("/sessions/:id", (c) => {
     const s = state.sessions.find((x) => x.id === c.req.param("id"));
-    return s ? c.json(sessionOut(s)) : errorBody(c, 404, "not_found", "no such session");
+    if (!s) return errorBody(c, 404, "not_found", "no such session");
+    const rest = s.waitBlock === undefined ? interruptedLeft(s) : null;
+    return c.json({
+      ...sessionOut(s),
+      ...(rest && s.projectId
+        ? {
+            waitBlock: {
+              state: "stopped",
+              text: `Forerunner closed while this ran: "${rest.titles[0]}"${rest.titles.length > 1 ? ` and ${rest.titles.length - 1} more wait` : " waits"}.`,
+              action: "continue",
+              explain: `Opens Start with the rest of this session and the ${formatUsd(rest.left)} left of its budget.`,
+              projectId: s.projectId,
+              budgetLeft: { usdMicro: rest.left },
+            } satisfies SessionView["waitBlock"],
+          }
+        : {}),
+    });
   });
+  /** As the daemon's `interruptedLeft`: what an interrupted session can go on with, else null. */
+  function interruptedLeft(ended: SessionView): { titles: string[]; left: number } | null {
+    if (ended.stopReason !== "interrupted") return null;
+    const others = state.sessions.filter(
+      (s) => s.projectId === ended.projectId && s.id !== ended.id,
+    );
+    if (others.some((s) => ["running", "paused", "planned"].includes(s.status))) return null;
+    if (others.some((s) => (s.startedAt ?? "") > (ended.endedAt ?? ""))) return null;
+    // A01 (W8j-mgsk-leftcent): cut to whole cents, as the daemon's `leftMoney`.
+    const left = floorToCents(Math.max(0, ended.budgetCap.usdMicro - ended.spent.usdMicro));
+    const titles = state.tasks
+      .filter((t) => t.projectId === ended.projectId && t.status === "ready")
+      .map((t) => t.title);
+    return left > 0 && titles.length ? { titles, left } : null;
+  }
   /**
    * d1109-selftasks-chat (SC-6), as the daemon: a change line names its change log row and
    * whether its Undo works now, else why not in words.
@@ -6101,33 +6114,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     return c.json({
       requests,
       // L4-money-207, as the daemon's `crashContinueOf`: a restart's Update about an interrupted
-      // session offers Continue while a task of its project is ready, its budget has something
-      // left, no session of the project works now and none began since it ended.
+      // session offers Continue while there is something to go on with.
       messages: state.messages.map((m) => {
         if (m.type !== "info" || !m.projectId || !m.body.startsWith(INTERRUPTED_UPDATE_LEAD))
-          return m;
-        if (
-          state.sessions.some(
-            (s) =>
-              s.projectId === m.projectId && ["running", "paused", "planned"].includes(s.status),
-          )
-        )
           return m;
         const ended = state.sessions.find(
           (s) => s.projectId === m.projectId && s.stopReason === "interrupted",
         );
-        // A01 (W8j-mgsk-leftcent): cut to whole cents, as the daemon's `leftMoney`.
-        const left = ended
-          ? floorToCents(Math.max(0, ended.budgetCap.usdMicro - ended.spent.usdMicro))
-          : 0;
-        const ready = state.tasks.some((t) => t.projectId === m.projectId && t.status === "ready");
-        const later = state.sessions.some(
-          (s) =>
-            s.projectId === m.projectId &&
-            s.id !== ended?.id &&
-            (s.startedAt ?? "") > (ended?.endedAt ?? ""),
-        );
-        if (!ended || left <= 0 || !ready || later) return m;
+        const rest = ended ? interruptedLeft(ended) : null;
+        if (!ended || !rest) return m;
+        const { left } = rest;
         const budgetLeft = { usdMicro: left };
         return {
           ...m,
@@ -6223,6 +6219,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         claimedBy: null,
         claimExpires: null,
         dependsOn: from.dependsOn ?? [],
+        buildsOn: [],
         budget: money(0),
         estimate: money(0),
         actual: money(0),
@@ -6315,6 +6312,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
               acceptanceCriteria: (p.acceptance_criteria as string[] | undefined) ?? [],
               specialist: typeof p.specialist === "string" ? p.specialist : null,
               dependsOn: (p.depends_on as string[] | undefined) ?? [],
+              buildsOn: [],
             },
             "Added by the agent",
           );
@@ -6653,6 +6651,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     claimedBy: null,
     claimExpires: null,
     dependsOn: [],
+    buildsOn: [],
     budget: money(0),
     estimate: money(0),
     actual: money(0),
@@ -7088,6 +7087,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           claimedBy: null,
           claimExpires: null,
           dependsOn: [],
+          buildsOn: [],
           budget: money(0),
           estimate: money(0),
           actual: money(0),
@@ -9519,11 +9519,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   /** Where `settings.set` keeps a key's value: `key`, or `key:projectId` for a project key. */
   const settingSlot = (key: string, projectId: string | null) =>
     projectId ? `${key}:${projectId}` : key;
-  /** A project's merge mode as the daemon reads it (`mergeModeOf`, merge-in-app): "you" unless set. */
+  /** A project's merge mode, read by the daemon's own `mergeModeOf` (ADR 0130). */
   const mergeModeOfFake = (projectId: string): "you" | "after_review" =>
-    state.settingValues[settingSlot("merge_mode", projectId)] === "after_review"
-      ? "after_review"
-      : "you";
+    mergeModeOf({ merge_mode: state.settingValues[settingSlot("merge_mode", projectId)] });
   const MERGE_MODE_LABELS = MERGE_MODE_WORDS;
   const MERGE_MODE_EFFECTS = {
     you: mergeModeEffect("you"),
@@ -13030,10 +13028,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       if (id) reviewed.set(id, e.cost.usdMicro);
     }
     const detailUsdMicro = detailCostUsdMicro(type, fields, costUsdMicro, reviewed);
-    // fixup2 live-early (N5), as the daemon's `eventView`: the words the text says its own cost
-    // in, and where they start (fixup3, R3: a paused run's "it spent"), which the session page
-    // says the line's part of the spend in.
-    const quote = costQuoteOf(type, fields, costUsdMicro, formatUsd(costUsdMicro), text);
     const event: EventView = {
       id: nextId("ev"),
       sessionId: session.id,
@@ -13046,7 +13040,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // tells a run that could not do the work also shows that run's amount.
       ...(lineUsdMicro !== costUsdMicro ? { lineCost: money(lineUsdMicro) } : {}),
       ...(detailUsdMicro !== costUsdMicro ? { detailCost: money(detailUsdMicro) } : {}),
-      ...(quote ?? {}),
       at: new Date().toISOString(),
       level,
       // The daemon's split (design §3.7), with the line's payload (`fakeEventAudience`).

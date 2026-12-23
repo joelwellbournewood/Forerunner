@@ -398,6 +398,11 @@ export interface ModelProvider {
   ): Promise<number | undefined> | number | undefined;
 }
 
+/** Every input token of a call: fresh, read from the cache and written to it. */
+function usageInputTokens(u: Usage): number {
+  return u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens;
+}
+
 /** Collects a stream into a ModelResponse. Shared by every adapter. */
 export async function collectStream(
   stream: AsyncIterable<StreamEvent>,
@@ -420,6 +425,9 @@ export async function collectStream(
   };
   let billing: CallBilling | undefined;
   let raw: Record<string, unknown>[] | undefined;
+  // F95 (ADR 0131): the characters of the answer so far. The provider says the output tokens only
+  // at the end, so an answer stopped before it counted none, though what was written is billed.
+  let written = 0;
   const flushText = () => {
     if (text) {
       content.push({ type: "text", text });
@@ -446,9 +454,11 @@ export async function collectStream(
         break;
       case "text_delta":
         text += ev.text;
+        written += ev.text.length;
         break;
       case "thinking_delta":
         thinking += ev.text;
+        written += ev.text.length;
         break;
       case "tool_use_start":
         flushText();
@@ -457,6 +467,7 @@ export async function collectStream(
       case "tool_use_delta": {
         const t = tools.get(ev.id);
         if (t) t.json += ev.partial_json;
+        written += ev.partial_json.length;
         break;
       }
       case "tool_use_end": {
@@ -493,7 +504,12 @@ export async function collectStream(
           model,
           content,
           stop_reason: "error",
-          usage,
+          // Only for a call whose input was reported (it began, so it is billed), and about: four
+          // characters a token, as every provider counts before a call.
+          usage:
+            usage.output_tokens === 0 && usageInputTokens(usage) > 0
+              ? { ...usage, output_tokens: Math.ceil(written / 4) }
+              : usage,
           time_to_first_token_ms: ttft < 0 ? now() - t0 : ttft,
           duration_ms: now() - t0,
           ...(ev.billing ? { billing: ev.billing } : {}),
